@@ -5,8 +5,8 @@ package org.scalatest.consolidation
  * human-readable output.
  *
  * A node it names keeps its line, without its messages, where a node beneath it is kept. A scope is omitted where all
- * its child scopes and tests are omitted. A module, run or suite, a note, an alert and the summary line are never
- * omitted.
+ * its child scopes and tests are omitted. A module, run or suite and the summary line are never omitted. No filtering
+ * character names a note or an alert, so one is omitted only where its node is omitted or kept as a header.
  */
 enum FilteringCharacter {
 
@@ -28,21 +28,24 @@ enum FilteringCharacter {
   /** `r`: pending scopes. */
   case PendingScopes
 
-  private[consolidation] def names(node: AssembledNode): Boolean = {
-    val outcome = node.execution.outcome
-    this match {
-      case SucceededTests => node.kind == NodeKind.Test && outcome.contains(NodeOutcome.Succeeded)
-      case IgnoredTests => node.kind == NodeKind.Test && outcome.contains(NodeOutcome.Ignored)
-      case PendingTests => node.kind == NodeKind.Test && outcome.contains(NodeOutcome.Pending)
-      case PendingScopes => node.kind == NodeKind.Scope && outcome.contains(NodeOutcome.Pending)
-      case InfoMessages | MarkupMessages => false
-    }
-  }
+  private[consolidation] def names(node: AssembledNode): Boolean =
+    namedNode.exists((kind, outcome) => node.kind == kind && node.execution.outcome.contains(outcome))
 
-  private[consolidation] def names(message: ProvidedMessage): Boolean =
+  private[consolidation] def names(message: ProvidedMessage): Boolean = namedMessage.contains(message.kind)
+
+  private def namedNode: Option[(NodeKind, NodeOutcome)] =
     this match {
-      case InfoMessages => message.kind == MessageKind.Info
-      case MarkupMessages => message.kind == MessageKind.Markup
-      case SucceededTests | IgnoredTests | PendingTests | PendingScopes => false
+      case SucceededTests => Some((NodeKind.Test, NodeOutcome.Succeeded))
+      case IgnoredTests => Some((NodeKind.Test, NodeOutcome.Ignored))
+      case PendingTests => Some((NodeKind.Test, NodeOutcome.Pending))
+      case PendingScopes => Some((NodeKind.Scope, NodeOutcome.Pending))
+      case InfoMessages | MarkupMessages => None
+    }
+
+  private def namedMessage: Option[MessageKind] =
+    this match {
+      case InfoMessages => Some(MessageKind.Info)
+      case MarkupMessages => Some(MessageKind.Markup)
+      case SucceededTests | IgnoredTests | PendingTests | PendingScopes => None
     }
 }

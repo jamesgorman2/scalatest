@@ -127,6 +127,7 @@ private[consolidation] final class HumanReadableOutputLayout(showsDurations: Boo
     val childLines = if (execution.isCollapsed) Vector.empty else execution.children.map(nodeLines(_, depth + 1))
     val keepsAChild = childLines.exists(_.nonEmpty)
     val isNamed = filteringCharacters.exists(_.names(node))
+    val isKeptAsHeader = isNamed && keepsAChild
     val omitsAllChildren = childLines.nonEmpty && !keepsAChild
     val isOmitted = node.kind match {
       case NodeKind.Suite => false
@@ -136,8 +137,7 @@ private[consolidation] final class HumanReadableOutputLayout(showsDurations: Boo
     if (isOmitted)
       Vector.empty
     else {
-      // A named node kept as a header over a kept node shows none of its messages.
-      val messages = if (isNamed) Vector.empty else execution.messages
+      val messages = if (isKeptAsHeader) Vector.empty else execution.messages
       ownLines(node, depth) ++ contentLines(execution, messages, childLines, depth + 1) ++ endingLines(node, depth + 1) ++
         notRunCountLines(execution, depth + 1)
     }
