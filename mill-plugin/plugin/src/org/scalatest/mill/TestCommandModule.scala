@@ -19,8 +19,8 @@ object TestCommandModule extends ExternalModule {
    *   naming stdout, and any number of `-f`, each followed by the path of the file it names. A relative path resolves
    *   against the workspace root, and no two `-f` may name one file. An `-o` holds no output letter, `H`, `P`, or `H`
    *   with `P`; one holding `H` writes the human-readable output to stdout, and any other writes nothing there. An
-   *   `-f` holds `J`, `H`, `P`, or `H` with `P`. Several `-f` may be given: each holding `H` writes the human-readable
-   *   output to its file, and each holding `J` writes the JSON output to its file.
+   *   `-f` holds `J`, `H`, `P`, or `H` with `P`; one holding `H` writes the human-readable output to its file, and one
+   *   holding `J` writes the JSON output to its file.
    *   Each may also hold the formatting characters `w` and `d` and the filtering characters `c`, `x`, `e`, `o`, `m` and
    *   `r`, in any order and with repeats, as in `-oHwc`. Optionally `--` follows, then the arguments
    *   `mill <module>.testOnly` takes: class globs and, after a second `--`, framework arguments, as in

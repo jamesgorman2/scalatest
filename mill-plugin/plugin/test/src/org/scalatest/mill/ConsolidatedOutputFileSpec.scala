@@ -50,7 +50,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
       }
 
       for (letter <- writtenLetters) {
-        s"fail on an empty folder at its path, naming the ${letter.output} it was to hold, and keep the folder" in {
+        s"fail on an empty folder at its path, and keep the folder, for its ${letter.output}" in {
           withFolder { folder =>
             val path = Files.createDirectory(folder.resolve("output"))
             val file = ConsolidatedOutputFile(path, letter)
@@ -60,7 +60,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
         }
       }
 
-      "fail on a file it has no permission to delete, naming the output it was to hold, and keep the file" in {
+      "fail on a file it has no permission to delete, and keep the file" in {
         assume(scala.util.Properties.isWin, "a read-only file can be deleted from a writable folder outside Windows")
         withFolder { folder =>
           val path = Files.writeString(folder.resolve("tests.txt"), "left over")
@@ -95,7 +95,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
       }
 
       for (letter <- writtenLetters) {
-        s"fail with the cause, naming the ${letter.output} it was to hold, where a parent is a regular file" in {
+        s"fail with the cause where a parent is a regular file, for its ${letter.output}" in {
           withFolder { folder =>
             val blocker = Files.writeString(folder.resolve("blocker"), "a file")
             val path = blocker.resolve("output")

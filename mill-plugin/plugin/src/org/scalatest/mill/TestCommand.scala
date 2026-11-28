@@ -65,7 +65,7 @@ private[mill] final class TestCommand private (
     runTasks.foreach { runTask =>
       runTask.failureIn(runResults).foreach(failure => consolidation.addModuleFailure(runTask.module.name, failure))
     }
-    // Mill's filesystem checker refuses the writes to the files the -f arguments name, outside this task's `dest`.
+    // Mill's filesystem checker refuses writes outside this task's `dest`, such as to the files the -f arguments name.
     val endedState = BuildCtx.withFilesystemCheckerDisabled(consolidation.end(Some(now())))
     outputFiles.writeFailure.toLeft(()).flatMap { _ =>
       if (endedState.failed)

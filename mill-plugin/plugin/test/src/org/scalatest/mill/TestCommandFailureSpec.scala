@@ -159,7 +159,7 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
     }
 
     "an output file's path is a folder" should {
-      "name the path and the argument kind that names it" in {
+      "name the path and the -f that names it" in {
         TestCommandFailure.OutputPathIsFolder(jsonFile).message shouldBe
           s"The test command cannot delete $jsonPath, the file -fJ names: it is a folder"
         TestCommandFailure.OutputPathIsFolder(humanReadableFile).message shouldBe
@@ -168,7 +168,7 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
     }
 
     "an output file is not deleted" should {
-      "name the path, the argument kind that names it and the cause" in {
+      "name the path, the -f that names it and the cause" in {
         TestCommandFailure.OutputFileNotDeleted(jsonFile, new IOException("locked")).message shouldBe
           s"The test command cannot delete $jsonPath, the file -fJ names: java.io.IOException: locked"
         TestCommandFailure.OutputFileNotDeleted(humanReadableFile, new IOException("locked")).message shouldBe
@@ -177,7 +177,7 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
     }
 
     "an output file is not written" should {
-      "name the output, the path, the argument kind that names it and the cause" in {
+      "name the output, the path, the -f that names it and the cause" in {
         TestCommandFailure.OutputFilesNotWritten(Seq(OutputFileNotWritten(jsonFile, noSpaceLeft, None))).message shouldBe
           s"The test command cannot write its JSON output to $jsonPath, the file -fJ names: java.io.IOException: no space left"
         TestCommandFailure.OutputFilesNotWritten(Seq(OutputFileNotWritten(humanReadableFile, noSpaceLeft, None))).message shouldBe

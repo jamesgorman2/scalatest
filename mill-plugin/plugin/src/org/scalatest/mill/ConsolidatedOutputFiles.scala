@@ -15,7 +15,8 @@ private[mill] final class ConsolidatedOutputFiles(outputFiles: Seq[OutputFile], 
 
   private val files: Seq[ConsolidatedOutputFiles.FileAndCharacters] = outputFiles.flatMap(ConsolidatedOutputFiles.FileAndCharacters.from)
 
-  // The consolidation calls every sink from one call to its `end`, under its lock.
+  // Needs no lock of its own: the consolidation calls every sink within one call to its `end`, which holds the
+  // consolidation's lock.
   private val writeFailures: mutable.Map[ConsolidatedOutputFile, OutputFileNotWritten] = mutable.Map.empty
 
   /** Deletes each file in the order its `-f` was given, and stops at the first that cannot be deleted. */
