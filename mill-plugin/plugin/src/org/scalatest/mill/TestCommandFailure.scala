@@ -1,12 +1,15 @@
 package org.scalatest.mill
 
 import java.nio.file.Path
+import org.scalatest.consolidation.FilteringCharacter
+import org.scalatest.consolidation.FormattingCharacter
 import org.scalatest.consolidation.ModuleName
 import scala.util.control.NoStackTrace
 
 private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
-  case JsonOutputPathMissing
+  case OutputPathMissing(argument: String)
   case UnexpectedArgument(argument: String)
+  case OutputFilesNamingOneFile(earlierArgument: String, laterArgument: String, path: Path)
   case FrameworkArgumentAmongOwnArguments(argument: String)
   case FrameworkArgumentNotPassedOn(argument: String)
   case NoModuleSelector
@@ -23,11 +26,17 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
     val jsonOutputArgument = TestCommandArguments.jsonOutputArgument
     val separator = TestCommandArguments.separator
     val frameworkFlags = EnglishList.of(AllowedFlag.values.toSeq.map(_.text))
+    val formattingCharacters = EnglishList.of(FormattingCharacter.values.toSeq.map(OutputCharacters.letterOf(_).toString))
+    val filteringCharacters = EnglishList.of(FilteringCharacter.values.toSeq.map(OutputCharacters.letterOf(_).toString))
     this match {
-      case JsonOutputPathMissing =>
-        s"The test command's $jsonOutputArgument takes a path, but none follows it: $jsonOutputArgument"
+      case OutputPathMissing(argument) =>
+        s"The test command's $argument takes a path, but none follows it: $argument"
       case UnexpectedArgument(argument) =>
-        s"The test command takes at most one of -oH or a bare -o, and at most one $jsonOutputArgument followed by a path, but was given: $argument"
+        "The test command takes at most one -o, holding no output letter, H, P, or H with P, and any number of -f, each " +
+          "holding J, H, P, or H with P and followed by a path, at most one of them holding J; each may also hold the " +
+          s"formatting characters $formattingCharacters and the filtering characters $filteringCharacters; but was given: $argument"
+      case OutputFilesNamingOneFile(earlierArgument, laterArgument, path) =>
+        s"The test command takes at most one -f naming each file, but its $earlierArgument and $laterArgument both name $path"
       case FrameworkArgumentAmongOwnArguments(argument) =>
         s"The test command takes ScalaTest's $frameworkFlags only as framework arguments, after a second $separator, but was given among its own arguments: $argument"
       case FrameworkArgumentNotPassedOn(argument) =>

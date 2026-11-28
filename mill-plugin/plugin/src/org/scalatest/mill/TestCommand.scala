@@ -10,7 +10,6 @@ import mill.api.Task
 import mill.api.TaskCtx
 import org.scalatest.consolidation.BuildTool
 import org.scalatest.consolidation.Consolidation
-import org.scalatest.consolidation.HumanReadableOutputSink
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.ScalaTestArgument
 import scala.concurrent.duration.DurationInt
@@ -45,10 +44,7 @@ private[mill] final class TestCommand private (
       BuildCtx.withFilesystemCheckerDisabled(selection.modules.map(module => module -> clearedModuleFolder(module.name)).toMap)
     val output = ctx.log.streams.out
     val humanReadableSinks =
-      commandArguments.stdoutContent match {
-        case StdoutContent.HumanReadableOutput => Vector(HumanReadableOutputSink(_.writeTo(line => output.println(line))))
-        case StdoutContent.NoOutput => Vector.empty
-      }
+      Vector(commandArguments.stdout).filter(_.writesHumanReadableOutput).map(_.humanReadableSink(_.writeTo(line => output.println(line))))
     var jsonOutputWritten: Either[TestCommandFailure, Unit] = Right(())
     val consolidation = Consolidation.start(
       humanReadableSinks,
@@ -128,8 +124,8 @@ private[mill] object TestCommand {
       systemProperty: String => Option[String]
   ): Result[Unit] = {
     val outcome = for {
-      commandArguments <- TestCommandArguments.parse(arguments)
-      jsonOutputFile = commandArguments.jsonOutputPath.map(path => new JsonOutputFile(os.Path(path, BuildCtx.workspaceRoot).toNIO))
+      commandArguments <- TestCommandArguments.parse(arguments, BuildCtx.workspaceRoot.toNIO)
+      jsonOutputFile = commandArguments.jsonOutputPath.map(new JsonOutputFile(_))
       _ <- jsonOutputFile.map(file => BuildCtx.withFilesystemCheckerDisabled(file.delete())).getOrElse(Right(()))
       selection <- ModuleSelection.from(evaluator, commandArguments.moduleSelectors)
       // Fail-fast off lets every module's tests run, whatever happens to the others' tasks.

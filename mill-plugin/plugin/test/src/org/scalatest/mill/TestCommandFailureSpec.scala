@@ -13,16 +13,25 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
   private val path = Paths.get("out", "report.json")
 
   "A test command failure's message" when {
-    "-fJ has no path after it" should {
-      "say -fJ takes a path" in {
-        TestCommandFailure.JsonOutputPathMissing.message shouldBe "The test command's -fJ takes a path, but none follows it: -fJ"
+    "an -f has no path after it" should {
+      "say the -f takes a path, naming it" in {
+        TestCommandFailure.OutputPathMissing("-fHw").message shouldBe "The test command's -fHw takes a path, but none follows it: -fHw"
       }
     }
 
     "an argument is unexpected" should {
-      "say which arguments the command takes, naming the argument" in {
-        TestCommandFailure.UnexpectedArgument("-oP").message shouldBe
-          "The test command takes at most one of -oH or a bare -o, and at most one -fJ followed by a path, but was given: -oP"
+      "say which output arguments the command takes, with their output letters and characters, naming the argument" in {
+        TestCommandFailure.UnexpectedArgument("-oJ").message shouldBe
+          "The test command takes at most one -o, holding no output letter, H, P, or H with P, and any number of -f, each " +
+          "holding J, H, P, or H with P and followed by a path, at most one of them holding J; each may also hold the " +
+          "formatting characters w and d and the filtering characters c, x, e, o, m and r; but was given: -oJ"
+      }
+    }
+
+    "two -f name one file" should {
+      "name both arguments and the file" in {
+        TestCommandFailure.OutputFilesNamingOneFile("-fH", "-fJ", path).message shouldBe
+          s"The test command takes at most one -f naming each file, but its -fH and -fJ both name $path"
       }
     }
 

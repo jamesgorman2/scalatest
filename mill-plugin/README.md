@@ -15,7 +15,7 @@ Each plugin release is a release of this fork. The plugin, the fork's ScalaTest 
   - A module that sets `testBatchFrameworkTasks` is given no queue of its classes. Each fork group gets one worker, whatever the module's `testParallelism`. The worker is given the group's class list as `testForkGrouping` gives it, or, where class globs are given, the classes in that list that a class glob matches. Where more than one fork group holds a class to run, the workers run in parallel.
   - A module that does not set `testForkGrouping` has one fork group. Where no class glob is given, a module with no test class still runs one worker.
 - Test modules on Scala 3.3 or later. The fork is built with Scala 3.3.8, so a test module on Scala 2, 3.1 or 3.2 cannot use it.
-- Human-readable output on stdout, and JSON output to a file in the format [JSON.md](JSON.md) gives. The only output arguments are `-oH`, a bare `-o` and `-fJ <path>`.
+- Human-readable output on stdout, and JSON output to a file in the format [JSON.md](JSON.md) gives. The test command accepts `P` on an output argument, and `-fH`, but writes no progress output and nothing to an `-fH` file.
 
 ## Publishing
 
@@ -76,7 +76,7 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 
 | Tags | Files |
 |---|---|
-| `Arguments` | `TestCommandArguments`, `AllowedFlag`, `FrameworkArguments`, `ClassGlob`, `StdoutContent`, `RunArguments`, `ModuleScalaTestArguments`, `ModuleSelectorArgument`; `ScalaTestArgument` in the library |
+| `Arguments` | `TestCommandArguments`, `OutputArgumentKind`, `OutputCharacters`, `OutputLetter`, `OutputFile`, `AllowedFlag`, `FrameworkArguments`, `ClassGlob`, `RunArguments`, `ModuleScalaTestArguments`, `ModuleSelectorArgument`; `ScalaTestArgument` in the library |
 | `Modules` | `ModuleSelection`, `SelectedTestModule`, `ModuleCheck`, `ModuleCheckTask`, `CannotRunReason`, `ResolvedDependency`, `Organization`, `ArtifactName`, `LibraryVersion`, `FailFastOffEvaluator`, `EvaluatedTasks`, `FailedTask`, `FailedModuleCheck`, `ModuleSelectorFailure`, `ThrownException`, `TaskName` |
 | `Workers` | `JvmTestModuleInputs`, `WorkerLayout`, `ForkGroupLabel`, `PaddedIndex`, `PathUnderModule`, `WorkerRun`, `WorkerProcess`, `ProcessExit`, `DelegatingTaskCtx`, `ModuleFolder`, `ModuleFolderTaskCtx` |
 | `Capture` | `OutputCapture`, `LineSplitter`, `StreamLines`, `EventLogReader`, `EventLogFile`, `EventLogLines`, `WorkerTaskCtx` |
@@ -149,7 +149,7 @@ Nothing else in the build names the plugin. Mill's own test tasks, such as `mill
 ## Running the test command
 
 ```
-mill scalatest/test <module selectors> [-oH | -o] [-fJ <path>] [-- [<class globs>] [-- <framework arguments>]]
+mill scalatest/test <module selectors> [-o[H][P][<characters>]] [-f<letters>[<characters>] <path>]... [-- [<class globs>] [-- <framework arguments>]]
 ```
 
 For example, `mill scalatest/test core.test util.test`.
@@ -160,8 +160,12 @@ For example, `mill scalatest/test core.test util.test`.
   - The same class globs and framework arguments apply to every selected module.
   - Every selected module's tests run, whatever happens to the other modules' tests, whether or not Mill's `--keep-going` is given.
   - A module's tests start once every selected module's dependencies have resolved and that module has compiled. They do not wait for another selected module to compile.
-- **`-oH`, or no output argument**: stdout holds the human-readable output.
-- **`-o`**: stdout holds no consolidated output. The tests still run and decide the result.
+- **Output arguments**: at most one `-o`, which names stdout, and any number of `-f`, each followed by the path of the file it names. Each holds output letters, and may also hold formatting and filtering characters, in any order and with repeats: `-oPH` is `-oHP`.
+  - An `-o` holds no output letter, `H`, `P`, or `H` with `P`. An `-f` holds `J`, `H`, `P`, or `H` with `P`. At most one `-f` holds `J`.
+  - The formatting characters are `w` and `d`, and the filtering characters `c`, `x`, `e`, `o`, `m` and `r`.
+  - Two `-f` name one file where their paths, each resolved against the workspace root, are the same once their `.` and `..` segments are removed.
+- **`-oH`, or no `-o`**: stdout holds the human-readable output, in colour unless the `-o` holds `w`, and with durations where it holds `d`. An `-oHP` writes it too.
+- **An `-o` without `H`**, such as a bare `-o`, `-oP` or `-ow`: stdout holds no consolidated output. The tests still run and decide the result.
 - **`-fJ <path>`**: once every run has ended, the file at `<path>` holds the JSON output ([JSON.md](JSON.md)), whatever the tests' outcomes. A relative path resolves against the workspace root, the folder holding `build.mill`. Missing parent folders are created. Once the arguments are accepted, any file already at `<path>` is deleted, so a file there is always the JSON output of the latest test command that wrote one.
 - **`--`**: the arguments after it are read as `mill <module>.testOnly` reads its arguments: class globs, then framework arguments after a second `--`. For example, `mill scalatest/test core.test -- -- -n samples.Fast`. The test command accepts a framework argument only in one of these forms:
   - `-D` with a config map entry joined to it, such as `-Dcolour=blue`;
@@ -190,8 +194,9 @@ Where `propagateEnv` is on, each worker receives the variables that the `mill` l
 
 The test command fails before any test starts, and writes no consolidated output, in the cases below. It leaves the file at the `-fJ` path as it was when:
 
-- it is given any other output argument, such as `-oP`, `-oHd`, `-fH` or a second `-fJ`;
-- it is given `-fJ` with no path;
+- it is given an output argument it does not take, such as `-oJ`, `-oD`, `-fJH <path>`, `-fw <path>`, a second `-o` or a second `-fJ`;
+- it is given an `-f` with no path, such as an `-fH` as its last argument;
+- it is given two `-f` that name one file. The failure names the file;
 - a framework argument has none of the forms the test command accepts, such as `-oD`, `-s`, `foo`, a third `--`, `-n` with no value after it, `-W` followed by anything but two integers, `-D` with no config map entry, or a bare `-P`;
 - it is given one of `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` or `-W`, alone or with its value joined to it, before the first `--`, or anywhere if no `--` is given;
 - a folder is at the `-fJ` path, or the file there cannot be deleted.
