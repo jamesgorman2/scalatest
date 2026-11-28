@@ -55,13 +55,21 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
           else "The tests of these selected test modules cannot start:" +: failedChecks.flatMap(_.lines).map("  " + _)
         (cannotRunLines ++ failedCheckLines).mkString("\n")
       case OutputPathIsFolder(path, letter) =>
-        s"The test command cannot delete $path, the file ${OutputArgumentKind.File.argumentWith(letter)} names: it is a folder"
+        TestCommandFailure.cannotDelete(path, letter, "it is a folder")
       case OutputFileNotDeleted(path, letter, cause) =>
-        s"The test command cannot delete $path, the file ${OutputArgumentKind.File.argumentWith(letter)} names: $cause"
+        TestCommandFailure.cannotDelete(path, letter, cause.toString)
       case OutputFilesNotWritten(failures) =>
         failures.map(_.line).mkString("\n")
       case ModulesFailed(modules) =>
         s"The tests of ${EnglishList.of(modules.map(_.value))} failed"
     }
   }
+}
+
+private[mill] object TestCommandFailure {
+
+  def fileText(path: Path, letter: OutputLetter): String = s"$path, the file ${OutputArgumentKind.File.argumentWith(letter)} names"
+
+  private def cannotDelete(path: Path, letter: OutputLetter, reason: String): String =
+    s"The test command cannot delete ${fileText(path, letter)}: $reason"
 }

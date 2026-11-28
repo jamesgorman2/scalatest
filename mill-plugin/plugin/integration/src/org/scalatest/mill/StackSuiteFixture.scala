@@ -37,42 +37,37 @@ trait StackSuiteFixture extends SharedFixtureBuilds { this: Suite & GivenWhenThe
     build.anyTestWorkerStarted shouldBe false
   }
 
-  protected def andStdoutShouldHoldNoConsolidatedOutput(result: TestCommandResult): Unit = {
-    And("stdout should hold no consolidated output")
+  protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, result: TestCommandResult): Unit = {
+    keyword("stdout should hold no consolidated output")
     shouldHoldNoConsolidatedOutput(result)
   }
 
-  protected def thenTheFileShouldHoldTheHumanReadableOutput(build: FixtureBuild, file: os.SubPath, result: TestCommandResult): Unit = {
-    Then(s"the file $file should hold the human-readable output")
-    fileShouldHoldTheHumanReadableOutput(build, file, result)
+  protected def stdoutShouldHoldTheHumanReadableOutput(keyword: String => Unit, result: TestCommandResult): Unit = {
+    keyword("stdout should hold the human-readable output")
+    withClue(result.debugString) {
+      shouldHoldStackSuitesLines(result.treeLines.map(_.trim))
+      result.summaryLine shouldBe defined
+    }
   }
 
-  protected def andTheFileShouldHoldTheHumanReadableOutput(build: FixtureBuild, file: os.SubPath, result: TestCommandResult): Unit = {
-    And(s"the file $file should hold the human-readable output")
-    fileShouldHoldTheHumanReadableOutput(build, file, result)
-  }
-
-  private def fileShouldHoldTheHumanReadableOutput(build: FixtureBuild, file: os.SubPath, result: TestCommandResult): Unit =
+  protected def theFileShouldHoldTheHumanReadableOutput(keyword: String => Unit, build: FixtureBuild, file: os.SubPath, result: TestCommandResult): Unit = {
+    keyword(s"the file $file should hold the human-readable output")
     withClue(result.debugString) {
       val lines = os.read.lines(build.workspace / file).map(line => escapeSequence.replaceAllIn(line, "").trim)
-      lines should contain allOf ("StackSuite:", "- pushes", "- pops *** FAILED ***")
+      shouldHoldStackSuitesLines(lines)
       lines.lastOption.exists(_.startsWith("Suites: ")) shouldBe true
     }
-
-  protected def thenTheFileShouldHoldJsonOutputHoldingCoreTest(build: FixtureBuild, file: os.SubPath, result: TestCommandResult): Unit = {
-    Then(s"the file $file should hold JSON output whose root holds the module node core.test")
-    fileShouldHoldJsonOutputHoldingCoreTest(build, file, result)
   }
 
-  protected def andTheFileShouldHoldJsonOutputHoldingCoreTest(build: FixtureBuild, file: os.SubPath, result: TestCommandResult): Unit = {
-    And(s"the file $file should hold JSON output whose root holds the module node core.test")
-    fileShouldHoldJsonOutputHoldingCoreTest(build, file, result)
-  }
-
-  private def fileShouldHoldJsonOutputHoldingCoreTest(build: FixtureBuild, file: os.SubPath, result: TestCommandResult): Unit =
+  protected def theFileShouldHoldJsonOutputHoldingCoreTest(keyword: String => Unit, build: FixtureBuild, file: os.SubPath, result: TestCommandResult): Unit = {
+    keyword(s"the file $file should hold JSON output whose root holds the module node core.test")
     withClue(result.debugString) {
       val json = JsonNode.read(build.workspace / file)
       json.kind shouldBe NodeKind.Root
       json.contentNames shouldBe Seq("core.test")
     }
+  }
+
+  private def shouldHoldStackSuitesLines(lines: Seq[String]): Unit =
+    lines should contain allOf ("StackSuite:", "- pushes", "- pops *** FAILED ***")
 }

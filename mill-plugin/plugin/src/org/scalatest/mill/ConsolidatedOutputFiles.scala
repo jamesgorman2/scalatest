@@ -22,30 +22,25 @@ private[mill] final class ConsolidatedOutputFiles(outputFiles: Seq[OutputFile], 
   def delete(): Either[TestCommandFailure, Unit] =
     files.foldLeft[Either[TestCommandFailure, Unit]](Right(()))((deleted, next) => deleted.flatMap(_ => next.file.delete()))
 
-  /** A sink for each `-fH`, in the order given, with that argument's characters. */
   def humanReadableSinks: Seq[HumanReadableOutputSink] =
     files.filter(_.file.letter == OutputLetter.HumanReadable).map { humanReadable =>
-      humanReadable.characters.humanReadableSink(output => record(humanReadable.file, humanReadable.file.write(linesOf(output))))
+      humanReadable.characters.humanReadableSink(output => writeLines(humanReadable.file, output))
     }
 
-  private def linesOf(output: HumanReadableOutput)(writeText: String => Unit): Unit =
-    output.writeTo { line =>
-      writeText(line)
-      writeText(lineSeparator)
-    }
+  private def writeLines(file: ConsolidatedOutputFile, output: HumanReadableOutput): Unit =
+    writeRecordingFailure(file, writeText => output.writeTo(line => writeText(line + lineSeparator)))
 
-  /** One sink that writes the JSON output to the file of each `-fJ`, where any is given. */
   def jsonSink: Option[JsonOutput => Unit] = {
     val jsonFiles = files.map(_.file).filter(_.letter == OutputLetter.Json)
-    Option.when(jsonFiles.nonEmpty)(output => jsonFiles.foreach(file => record(file, file.write(output.writeTo))))
+    Option.when(jsonFiles.nonEmpty)(output => jsonFiles.foreach(file => writeRecordingFailure(file, output.writeTo)))
   }
 
-  private def record(file: ConsolidatedOutputFile, written: Either[OutputFileNotWritten, Unit]): Unit =
-    written.left.foreach(failure => writeFailures(file) = failure)
+  private def writeRecordingFailure(file: ConsolidatedOutputFile, writeText: (String => Unit) => Unit): Unit =
+    file.write(writeText).left.foreach(failure => writeFailures(file) = failure)
 
   /** Once the sinks have written, names each file that could not be written, in the order its `-f` was given. */
   def writeFailure: Option[TestCommandFailure] = {
-    val failures = files.flatMap(written => writeFailures.get(written.file))
+    val failures = files.map(_.file).flatMap(writeFailures.get)
     Option.when(failures.nonEmpty)(TestCommandFailure.OutputFilesNotWritten(failures))
   }
 }

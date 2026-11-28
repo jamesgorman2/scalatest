@@ -50,6 +50,6 @@ private[mill] final case class OutputFileNotWritten(
 ) {
 
   def line: String =
-    s"The test command cannot write its ${letter.output} to $path, the file ${OutputArgumentKind.File.argumentWith(letter)} names: $cause" +
+    s"The test command cannot write its ${letter.output} to ${TestCommandFailure.fileText(path, letter)}: $cause" +
       partlyWrittenFileDeleteFailure.fold("")(deleteFailure => s"; it cannot delete the partly written file either: $deleteFailure")
 }

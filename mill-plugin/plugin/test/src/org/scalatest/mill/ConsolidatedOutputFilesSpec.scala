@@ -1,6 +1,5 @@
 package org.scalatest.mill
 
-import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import org.scalatest.consolidation.Consolidation
@@ -22,16 +21,13 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
 
   private def withFolder[A](test: Path => A): A = TemporaryFolder.within("consolidated-output-files")(test)
 
-  private def read(path: Path): String = new String(Files.readAllBytes(path), StandardCharsets.UTF_8)
-
   private def outputFile(argument: String, letters: Set[OutputLetter], path: Path, formatting: Set[FormattingCharacter] = Set.empty): OutputFile =
     OutputFile(argument, OutputCharacters(letters, formatting), path)
 
   private def filesOf(outputFiles: OutputFile*): ConsolidatedOutputFiles = new ConsolidatedOutputFiles(outputFiles, lineSeparator)
 
-  // The consolidation also writes each output given in `alongside`, so a test can compare a file with what it was given.
-  private def writtenBy(files: ConsolidatedOutputFiles, alongside: HumanReadableOutputSink*): Unit = {
-    val consolidation = Consolidation.start(alongside.toVector ++ files.humanReadableSinks, jsonSink = files.jsonSink)
+  private def consolidate(into: ConsolidatedOutputFiles, alsoInto: Seq[HumanReadableOutputSink] = Seq.empty): Unit = {
+    val consolidation = Consolidation.start(alsoInto.toVector ++ into.humanReadableSinks, jsonSink = into.jsonSink)
     consolidation.addModuleFailure(ModuleName("core.test"), "the module failed to compile")
     consolidation.end()
   }
@@ -56,7 +52,7 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
 
           files.delete() shouldBe Right(())
           Seq(tests, report).filter(Files.exists(_)) shouldBe empty
-          read(progress) shouldBe "left over"
+          Files.readString(progress) shouldBe "left over"
         }
       }
 
@@ -75,7 +71,7 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
           val files = filesOf(outputFile("-fH", Set(HumanReadable), tests), outputFile("-fJ", Set(Json), report))
 
           files.delete() shouldBe Left(TestCommandFailure.OutputPathIsFolder(tests, HumanReadable))
-          read(report) shouldBe "left over"
+          Files.readString(report) shouldBe "left over"
         }
       }
     }
@@ -89,11 +85,11 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
           val (uncolouredSink, uncolouredLines) = humanReadableLines(withoutColour)
           val files = filesOf(outputFile("-fH", Set(HumanReadable), coloured), outputFile("-fHw", Set(HumanReadable), uncoloured, withoutColour))
 
-          writtenBy(files, colouredSink, uncolouredSink)
+          consolidate(into = files, alsoInto = Seq(colouredSink, uncolouredSink))
 
-          read(coloured) shouldBe colouredLines.map(_ + lineSeparator).mkString
-          read(uncoloured) shouldBe uncolouredLines.map(_ + lineSeparator).mkString
-          read(coloured) should not be read(uncoloured)
+          Files.readString(coloured) shouldBe colouredLines.map(_ + lineSeparator).mkString
+          Files.readString(uncoloured) shouldBe uncolouredLines.map(_ + lineSeparator).mkString
+          Files.readString(coloured) should not be Files.readString(uncoloured)
         }
       }
 
@@ -102,9 +98,9 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
           val both = folder.resolve("both.txt")
           val (sink, lines) = humanReadableLines(Set.empty)
 
-          writtenBy(filesOf(outputFile("-fHP", Set(HumanReadable, Progress), both)), sink)
+          consolidate(into = filesOf(outputFile("-fHP", Set(HumanReadable, Progress), both)), alsoInto = Seq(sink))
 
-          read(both) shouldBe lines.map(_ + lineSeparator).mkString
+          Files.readString(both) shouldBe lines.map(_ + lineSeparator).mkString
         }
       }
 
@@ -113,10 +109,10 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
           val report = folder.resolve("report.json")
           val other = folder.resolve("other.json")
 
-          writtenBy(filesOf(outputFile("-fJ", Set(Json), report), outputFile("-fJwd", Set(Json), other, FormattingCharacter.values.toSet)))
+          consolidate(into = filesOf(outputFile("-fJ", Set(Json), report), outputFile("-fJwd", Set(Json), other, FormattingCharacter.values.toSet)))
 
-          read(report) should startWith("{")
-          read(other) shouldBe read(report)
+          Files.readString(report) should startWith("{")
+          Files.readString(other) shouldBe Files.readString(report)
         }
       }
 
@@ -134,7 +130,7 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
       "report no failure where every file is written" in {
         withFolder { folder =>
           val files = filesOf(outputFile("-fH", Set(HumanReadable), folder.resolve("tests.txt")), outputFile("-fJ", Set(Json), folder.resolve("report.json")))
-          writtenBy(files)
+          consolidate(into = files)
           files.writeFailure shouldBe None
         }
       }
@@ -151,7 +147,7 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
             outputFile("-fH", Set(HumanReadable), other)
           )
 
-          writtenBy(files)
+          consolidate(into = files)
 
           Seq(report, other).filterNot(Files.exists(_)) shouldBe empty
           files.writeFailure should matchPattern {
@@ -167,7 +163,7 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
           val blockedTests = blocker.resolve("tests.txt")
           val files = filesOf(outputFile("-fJ", Set(Json), blockedReport), outputFile("-fH", Set(HumanReadable), blockedTests))
 
-          writtenBy(files)
+          consolidate(into = files)
 
           files.writeFailure.toSeq.flatMap {
             case TestCommandFailure.OutputFilesNotWritten(failures) => failures.map(failure => (failure.path, failure.letter))

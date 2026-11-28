@@ -2,7 +2,6 @@ package org.scalatest.mill
 
 import java.io.IOException
 import java.nio.file.AccessDeniedException
-import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 import org.scalatest.matchers.should
@@ -14,7 +13,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
 
   private def jsonFile(path: Path): ConsolidatedOutputFile = ConsolidatedOutputFile(path, OutputLetter.Json)
 
-  private def read(path: Path): String = new String(Files.readAllBytes(path), StandardCharsets.UTF_8)
+  private val writtenLetters: Seq[OutputLetter] = Seq(OutputLetter.Json, OutputLetter.HumanReadable)
 
   "A consolidated output file" when {
     "deleted" should {
@@ -36,7 +35,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
         withFolder { folder =>
           val blocker = Files.writeString(folder.resolve("blocker"), "a file")
           jsonFile(blocker.resolve("report.json")).delete() shouldBe Right(())
-          read(blocker) shouldBe "a file"
+          Files.readString(blocker) shouldBe "a file"
         }
       }
 
@@ -45,15 +44,17 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
           val path = Files.createDirectory(folder.resolve("report.json"))
           val kept = Files.writeString(path.resolve("keep.txt"), "kept")
           jsonFile(path).delete() shouldBe Left(TestCommandFailure.OutputPathIsFolder(path, OutputLetter.Json))
-          read(kept) shouldBe "kept"
+          Files.readString(kept) shouldBe "kept"
         }
       }
 
-      "fail on an empty folder at its path, and keep the folder" in {
-        withFolder { folder =>
-          val path = Files.createDirectory(folder.resolve("report.json"))
-          jsonFile(path).delete() shouldBe Left(TestCommandFailure.OutputPathIsFolder(path, OutputLetter.Json))
-          Files.isDirectory(path) shouldBe true
+      for (letter <- writtenLetters) {
+        s"fail on an empty folder at its path, naming the ${letter.output} it was to hold, and keep the folder" in {
+          withFolder { folder =>
+            val path = Files.createDirectory(folder.resolve("output"))
+            ConsolidatedOutputFile(path, letter).delete() shouldBe Left(TestCommandFailure.OutputPathIsFolder(path, letter))
+            Files.isDirectory(path) shouldBe true
+          }
         }
       }
 
@@ -66,18 +67,10 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
             ConsolidatedOutputFile(path, OutputLetter.HumanReadable).delete() should matchPattern {
               case Left(TestCommandFailure.OutputFileNotDeleted(`path`, OutputLetter.HumanReadable, _: AccessDeniedException)) =>
             }
-            read(path) shouldBe "left over"
+            Files.readString(path) shouldBe "left over"
           } finally {
             Files.setAttribute(path, "dos:readonly", false)
           }
-        }
-      }
-
-      "fail on a folder at its path, naming the output it was to hold" in {
-        withFolder { folder =>
-          val path = Files.createDirectory(folder.resolve("tests.txt"))
-          ConsolidatedOutputFile(path, OutputLetter.HumanReadable).delete() shouldBe
-            Left(TestCommandFailure.OutputPathIsFolder(path, OutputLetter.HumanReadable))
         }
       }
     }
@@ -87,7 +80,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
         withFolder { folder =>
           val path = Files.writeString(folder.resolve("report.json"), "left over, and longer than the output")
           jsonFile(path).write(output => output("""{"name":"café"}""")) shouldBe Right(())
-          read(path) shouldBe """{"name":"café"}"""
+          Files.readString(path) shouldBe """{"name":"café"}"""
         }
       }
 
@@ -95,16 +88,18 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
         withFolder { folder =>
           val path = folder.resolve("missing").resolve("nested").resolve("report.json")
           jsonFile(path).write(output => output("{}")) shouldBe Right(())
-          read(path) shouldBe "{}"
+          Files.readString(path) shouldBe "{}"
         }
       }
 
-      "fail with the cause, where a parent is a regular file" in {
-        withFolder { folder =>
-          val blocker = Files.writeString(folder.resolve("blocker"), "a file")
-          val path = blocker.resolve("report.json")
-          jsonFile(path).write(output => output("{}")) should matchPattern {
-            case Left(OutputFileNotWritten(`path`, OutputLetter.Json, _: IOException, None)) =>
+      for (letter <- writtenLetters) {
+        s"fail with the cause, naming the ${letter.output} it was to hold, where a parent is a regular file" in {
+          withFolder { folder =>
+            val blocker = Files.writeString(folder.resolve("blocker"), "a file")
+            val path = blocker.resolve("output")
+            ConsolidatedOutputFile(path, letter).write(output => output("{}")) should matchPattern {
+              case Left(OutputFileNotWritten(`path`, `letter`, _: IOException, None)) =>
+            }
           }
         }
       }
@@ -119,16 +114,6 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
           }
           written shouldBe Left(OutputFileNotWritten(path, OutputLetter.Json, cause, None))
           Files.exists(path) shouldBe false
-        }
-      }
-
-      "fail with the cause, naming the output it was to hold" in {
-        withFolder { folder =>
-          val blocker = Files.writeString(folder.resolve("reports"), "a file")
-          val path = blocker.resolve("tests.txt")
-          ConsolidatedOutputFile(path, OutputLetter.HumanReadable).write(output => output("Suites: 1 of 1 completed")) should matchPattern {
-            case Left(OutputFileNotWritten(`path`, OutputLetter.HumanReadable, _: IOException, None)) =>
-          }
         }
       }
     }

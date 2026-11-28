@@ -42,19 +42,6 @@ final class TestCommandOutputArgumentsSpec
 
   private def givenCalculatorSuite(): Unit = Given("core.test holds CalculatorSuite, whose test adds two numbers writes dividing now to stdout")
 
-  private def thenStdoutShouldHoldNoConsolidatedOutput(result: TestCommandResult): Unit = {
-    Then("stdout should hold no consolidated output")
-    shouldHoldNoConsolidatedOutput(result)
-  }
-
-  private def thenStdoutShouldHoldTheHumanReadableOutput(result: TestCommandResult): Unit = {
-    Then("stdout should hold the human-readable output")
-    withClue(result.debugString) {
-      result.treeLines.map(_.trim) should contain allOf ("StackSuite:", "- pushes", "- pops *** FAILED ***")
-      result.summaryLine shouldBe defined
-    }
-  }
-
   private def thenTheTestPushesShouldHaveRun(build: FixtureBuild, result: TestCommandResult): Unit = {
     Then("the test pushes should have run")
     withClue(result.debugString) {
@@ -126,7 +113,7 @@ final class TestCommandOutputArgumentsSpec
 
           thenTheTestCommandShouldFail(result, s"naming $argument", s"was given: $argument")
           andNeitherTestShouldHaveRun(build)
-          andStdoutShouldHoldNoConsolidatedOutput(result)
+          stdoutShouldHoldNoConsolidatedOutput(And, result)
         }
       }
     }
@@ -136,7 +123,7 @@ final class TestCommandOutputArgumentsSpec
         givenStackSuite()
         val result = whenInvokedWith("-oHP")(build.runTestCommand)
 
-        thenStdoutShouldHoldTheHumanReadableOutput(result)
+        stdoutShouldHoldTheHumanReadableOutput(Then, result)
       }
     }
 
@@ -148,7 +135,7 @@ final class TestCommandOutputArgumentsSpec
           givenStackSuite()
           val result = whenInvokedWith("-o", argument, "tests.txt")(build.runTestCommand)
 
-          thenTheFileShouldHoldTheHumanReadableOutput(build, os.sub / "tests.txt", result)
+          theFileShouldHoldTheHumanReadableOutput(Then, build, os.sub / "tests.txt", result)
         }
       }
     }
@@ -174,7 +161,7 @@ final class TestCommandOutputArgumentsSpec
           givenStackSuite()
           val result = whenInvokedWith(s"-o$character")(build.runTestCommand)
 
-          thenStdoutShouldHoldNoConsolidatedOutput(result)
+          stdoutShouldHoldNoConsolidatedOutput(Then, result)
         }
       }
     }
@@ -198,7 +185,7 @@ final class TestCommandOutputArgumentsSpec
         And("Mill colours its console output")
         val result = whenInvokedWith("-oHw")(build.runTestCommandWithColour)
 
-        thenStdoutShouldHoldTheHumanReadableOutput(result)
+        stdoutShouldHoldTheHumanReadableOutput(Then, result)
 
         And("no line of it should carry a colour")
         withClue(result.debugString) {
@@ -231,7 +218,7 @@ final class TestCommandOutputArgumentsSpec
 
           thenTheTestCommandShouldFail(result, "naming tests.txt", "both name ", s"${java.io.File.separator}tests.txt")
           andNeitherTestShouldHaveRun(build)
-          andStdoutShouldHoldNoConsolidatedOutput(result)
+          stdoutShouldHoldNoConsolidatedOutput(And, result)
         }
       }
     }

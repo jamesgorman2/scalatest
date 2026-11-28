@@ -17,10 +17,42 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
     os.write(build.workspace / "tests.txt", leftOver)
   }
 
-  private def thenTheTestCommandShouldFailNamingTestsTxtBeforeAnyTestStarts(build: FixtureBuild, result: TestCommandResult): Unit = {
-    thenTheTestCommandShouldFail(result, "naming tests.txt", (build.workspace / "tests.txt").toString)
-    andNeitherTestShouldHaveRun(build)
-    andStdoutShouldHoldNoConsolidatedOutput(result)
+  private def andPushesRecordsWhetherAFileExistsAtTestsTxt(build: FixtureBuild): Unit = {
+    And("StackSuite's test pushes records, when it starts, whether a file exists at tests.txt")
+    val pushesMarkerLine = """    Files.write(markers.resolve("StackSuite.pushes"), Array.emptyByteArray)"""
+    val recordingLines = Seq(
+      pushesMarkerLine,
+      """    val testsFile = Paths.get(sys.env("MILL_WORKSPACE_ROOT"), "tests.txt")""",
+      s"""    val testsFileState = if (Files.exists(testsFile)) "a file existed at tests.txt" else "$noFileExisted"""",
+      """    Files.write(markers.resolve(testsFileState), Array.emptyByteArray)"""
+    )
+    build.replaceInSample("StackSuite.scala", pushesMarkerLine, recordingLines.mkString("\n"))
+  }
+
+  private def andTheBuildAlsoHasMunitTest(build: FixtureBuild): Unit = {
+    And("the build also has the JVM test module munit.test, which tests with MUnit")
+    val munitModule = Seq(
+      "object munit extends ScalaModule {",
+      "  def scalaVersion = \"3.3.8\"",
+      "",
+      "  object test extends ScalaTests, TestModule.Munit {",
+      "    def mvnDeps = Seq(mvn\"org.scalameta::munit::1.2.4\")",
+      "  }",
+      "}"
+    )
+    build.appendToBuild(munitModule.mkString("\n"))
+  }
+
+  private def withAFileTheTestCommandHasNoPermissionToDeleteAtTestsTxt[A](build: FixtureBuild)(scenario: => A): A = {
+    And("a file that the test command has no permission to delete exists at tests.txt")
+    val testsFile = (build.workspace / "tests.txt").toNIO
+    Files.writeString(testsFile, leftOver)
+    Files.setAttribute(testsFile, "dos:readonly", true)
+    try {
+      scenario
+    } finally {
+      Files.setAttribute(testsFile, "dos:readonly", false)
+    }
   }
 
   private def humanReadableLinesOnStdout(result: TestCommandResult): Seq[String] = result.treeLines ++ result.summaryLine
@@ -47,7 +79,7 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
         os.exists(build.workspace / "reports") shouldBe false
         val result = whenInvokedWith("-fH", "reports/tests.txt")(build.runTestCommand)
 
-        thenTheFileShouldHoldTheHumanReadableOutput(build, os.sub / "reports" / "tests.txt", result)
+        theFileShouldHoldTheHumanReadableOutput(Then, build, os.sub / "reports" / "tests.txt", result)
       }
     }
 
@@ -56,9 +88,8 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
         givenStackSuite()
         val result = whenInvokedWith("-o", "-fH", "tests.txt")(build.runTestCommand)
 
-        Then("stdout should hold no consolidated output")
-        shouldHoldNoConsolidatedOutput(result)
-        andTheFileShouldHoldTheHumanReadableOutput(build, os.sub / "tests.txt", result)
+        stdoutShouldHoldNoConsolidatedOutput(Then, result)
+        theFileShouldHoldTheHumanReadableOutput(And, build, os.sub / "tests.txt", result)
       }
     }
 
@@ -67,7 +98,7 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
         givenStackSuite()
         val result = whenInvokedWith("-fH", "tests.txt", "-fH", "other.txt")(build.runTestCommand)
 
-        thenTheFileShouldHoldTheHumanReadableOutput(build, os.sub / "tests.txt", result)
+        theFileShouldHoldTheHumanReadableOutput(Then, build, os.sub / "tests.txt", result)
         And("the file other.txt should hold the same human-readable output as the file tests.txt")
         withClue(result.debugString) {
           os.read(build.workspace / "other.txt") shouldBe os.read(build.workspace / "tests.txt")
@@ -80,8 +111,8 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
         givenStackSuite()
         val result = whenInvokedWith("-fH", "tests.txt", "-fJ", "report.json")(build.runTestCommand)
 
-        thenTheFileShouldHoldTheHumanReadableOutput(build, os.sub / "tests.txt", result)
-        andTheFileShouldHoldJsonOutputHoldingCoreTest(build, os.sub / "report.json", result)
+        theFileShouldHoldTheHumanReadableOutput(Then, build, os.sub / "tests.txt", result)
+        theFileShouldHoldJsonOutputHoldingCoreTest(And, build, os.sub / "report.json", result)
       }
     }
 
@@ -90,8 +121,8 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
         givenStackSuite()
         val result = whenInvokedWith("-fJ", "report.json", "-fJ", "other.json")(build.runTestCommand)
 
-        thenTheFileShouldHoldJsonOutputHoldingCoreTest(build, os.sub / "report.json", result)
-        andTheFileShouldHoldJsonOutputHoldingCoreTest(build, os.sub / "other.json", result)
+        theFileShouldHoldJsonOutputHoldingCoreTest(Then, build, os.sub / "report.json", result)
+        theFileShouldHoldJsonOutputHoldingCoreTest(And, build, os.sub / "other.json", result)
       }
     }
 
@@ -102,7 +133,7 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
 
         thenTheTestCommandShouldFail(result, "saying that -fH takes a path", "-fH takes a path")
         andNeitherTestShouldHaveRun(build)
-        andStdoutShouldHoldNoConsolidatedOutput(result)
+        stdoutShouldHoldNoConsolidatedOutput(And, result)
       }
     }
 
@@ -111,17 +142,7 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
         givenStackSuite()
         build.addSuites("StackSuite")
         givenAFileAnEarlierTestCommandWrote(build)
-        And("StackSuite's test pushes records, when it starts, whether a file exists at tests.txt")
-        build.replaceInSample(
-          "StackSuite.scala",
-          """    Files.write(markers.resolve("StackSuite.pushes"), Array.emptyByteArray)""",
-          Seq(
-            """    Files.write(markers.resolve("StackSuite.pushes"), Array.emptyByteArray)""",
-            """    val testsFile = Paths.get(sys.env("MILL_WORKSPACE_ROOT"), "tests.txt")""",
-            s"""    val testsFileState = if (Files.exists(testsFile)) "a file existed at tests.txt" else "$noFileExisted"""",
-            """    Files.write(markers.resolve(testsFileState), Array.emptyByteArray)"""
-          ).mkString("\n")
-        )
+        andPushesRecordsWhetherAFileExistsAtTestsTxt(build)
         val result = whenInvokedWith("-fH", "tests.txt")(build.runTestCommand)
 
         Then("pushes should have recorded that no file existed at tests.txt")
@@ -135,18 +156,7 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
       sharedStackSuiteBuild.use { build =>
         givenStackSuite()
         givenAFileAnEarlierTestCommandWrote(build)
-        And("the build also has the JVM test module munit.test, which tests with MUnit")
-        build.appendToBuild(
-          Seq(
-            "object munit extends ScalaModule {",
-            "  def scalaVersion = \"3.3.8\"",
-            "",
-            "  object test extends ScalaTests, TestModule.Munit {",
-            "    def mvnDeps = Seq(mvn\"org.scalameta::munit::1.2.4\")",
-            "  }",
-            "}"
-          ).mkString("\n")
-        )
+        andTheBuildAlsoHasMunitTest(build)
         val result = whenInvokedWith("munit.test", "-fH", "tests.txt")(build.runTestCommand)
 
         Then("no file should exist at tests.txt")
@@ -163,7 +173,9 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
         os.makeDir(build.workspace / "tests.txt")
         val result = whenInvokedWith("-fH", "tests.txt")(build.runTestCommand)
 
-        thenTheTestCommandShouldFailNamingTestsTxtBeforeAnyTestStarts(build, result)
+        thenTheTestCommandShouldFail(result, "naming tests.txt", (build.workspace / "tests.txt").toString)
+        andNeitherTestShouldHaveRun(build)
+        stdoutShouldHoldNoConsolidatedOutput(And, result)
       }
     }
 
@@ -171,16 +183,12 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
       assume(scala.util.Properties.isWin, "a read-only file can be deleted from a writable folder outside Windows")
       sharedStackSuiteBuild.use { build =>
         givenStackSuite()
-        And("a file that the test command has no permission to delete exists at tests.txt")
-        val testsFile = build.workspace / "tests.txt"
-        os.write(testsFile, leftOver)
-        Files.setAttribute(testsFile.toNIO, "dos:readonly", true)
-        try {
+        withAFileTheTestCommandHasNoPermissionToDeleteAtTestsTxt(build) {
           val result = whenInvokedWith("-fH", "tests.txt")(build.runTestCommand)
 
-          thenTheTestCommandShouldFailNamingTestsTxtBeforeAnyTestStarts(build, result)
-        } finally {
-          Files.setAttribute(testsFile.toNIO, "dos:readonly", false)
+          thenTheTestCommandShouldFail(result, "naming tests.txt", (build.workspace / "tests.txt").toString)
+          andNeitherTestShouldHaveRun(build)
+          stdoutShouldHoldNoConsolidatedOutput(And, result)
         }
       }
     }
@@ -193,12 +201,8 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
         val result = whenInvokedWith("-oH", "-fH", "reports/tests.txt", "-fJ", "report.json")(build.runTestCommand)
 
         thenTheTestCommandShouldFail(result, "naming reports/tests.txt", (build.workspace / "reports" / "tests.txt").toString)
-        andTheFileShouldHoldJsonOutputHoldingCoreTest(build, os.sub / "report.json", result)
-        And("stdout should hold the human-readable output")
-        withClue(result.debugString) {
-          result.treeLines.map(_.trim) should contain allOf ("StackSuite:", "- pushes", "- pops *** FAILED ***")
-          result.summaryLine shouldBe defined
-        }
+        theFileShouldHoldJsonOutputHoldingCoreTest(And, build, os.sub / "report.json", result)
+        stdoutShouldHoldTheHumanReadableOutput(And, result)
       }
     }
 
@@ -210,7 +214,7 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
           givenStackSuite()
           val result = whenInvokedWith(s"-fJ$character", "report.json")(build.runTestCommand)
 
-          thenTheFileShouldHoldJsonOutputHoldingCoreTest(build, os.sub / "report.json", result)
+          theFileShouldHoldJsonOutputHoldingCoreTest(Then, build, os.sub / "report.json", result)
         }
       }
     }

@@ -1,6 +1,6 @@
 # ScalaTest's Mill plugin
 
-The plugin `com.edc:scalatest-mill_mill1_3` adds the test command `mill scalatest/test`. It runs the tests of one or more JVM test modules and writes their consolidated human-readable output to stdout and, on request, their consolidated JSON output to a file.
+The plugin `com.edc:scalatest-mill_mill1_3` adds the test command `mill scalatest/test`. It runs the tests of one or more JVM test modules and writes their consolidated human-readable output to stdout and, on request, their consolidated human-readable and JSON output to files.
 
 Each plugin release is a release of this fork. The plugin, the fork's ScalaTest artifacts and the consolidation library share one version, `3.2.20`.
 
@@ -15,7 +15,7 @@ Each plugin release is a release of this fork. The plugin, the fork's ScalaTest 
   - A module that sets `testBatchFrameworkTasks` is given no queue of its classes. Each fork group gets one worker, whatever the module's `testParallelism`. The worker is given the group's class list as `testForkGrouping` gives it, or, where class globs are given, the classes in that list that a class glob matches. Where more than one fork group holds a class to run, the workers run in parallel.
   - A module that does not set `testForkGrouping` has one fork group. Where no class glob is given, a module with no test class still runs one worker.
 - Test modules on Scala 3.3 or later. The fork is built with Scala 3.3.8, so a test module on Scala 2, 3.1 or 3.2 cannot use it.
-- Human-readable output on stdout, and JSON output to a file in the format [JSON.md](JSON.md) gives. The test command accepts `P` on an output argument, and `-fH`, but writes no progress output and nothing to an `-fH` file.
+- Human-readable output on stdout and to files, and JSON output to files in the format [JSON.md](JSON.md) gives. The test command accepts `P` on an output argument, but writes no progress output and nothing to an `-fP` file.
 
 ## Publishing
 
@@ -201,8 +201,9 @@ The test command fails before any test starts, and writes no consolidated output
 - it is given an `-f` with no path, such as an `-fH` as its last argument;
 - it is given two `-f` that name one file, which the failure names;
 - a framework argument has none of the forms the test command accepts, such as `-oD`, `-s`, `foo`, a third `--`, `-n` with no value after it, `-W` followed by anything but two integers, `-D` with no config map entry, or a bare `-P`;
-- it is given one of `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` or `-W`, alone or with its value joined to it, before the first `--`, or anywhere if no `--` is given;
-- a folder is at an `-fH` or `-fJ` path, or the file there cannot be deleted. The failure names the first such path, and the files of the `-f` after it are left as they were.
+- it is given one of `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` or `-W`, alone or with its value joined to it, before the first `--`, or anywhere if no `--` is given.
+
+It deletes the `-fH` and `-fJ` files in the order of their `-f`, and fails where a folder is at one of their paths or the file there cannot be deleted. The failure names that path. The files of the `-f` before it are deleted, and those of the `-f` after it are left as they were.
 
 It leaves nothing at any `-fH` or `-fJ` path when:
 
