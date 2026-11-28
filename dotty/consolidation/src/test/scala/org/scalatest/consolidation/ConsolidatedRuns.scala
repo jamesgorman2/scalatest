@@ -1,5 +1,6 @@
 package org.scalatest.consolidation
 
+import java.time.Instant
 import scala.collection.mutable
 import org.scalatest.Assertions
 import org.scalatest.events.BuiltEvent
@@ -133,13 +134,19 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
 
   def startedWithColour(output: OutputSink = new OutputSink): Consolidation = Consolidation.start(Vector(output.coloured))
 
-  def colourMarkedOutputAfter(act: Consolidation => Unit): ColourMarkedOutput = {
+  def outputAfter(
+    formattingCharacters: Seq[FormattingCharacter] = Vector.empty,
+    startedAt: Option[Instant] = None,
+    endedAt: Option[Instant] = None
+  )(act: Consolidation => Unit): OutputSink = {
     val output = new OutputSink
-    val consolidation = startedWithColour(output)
+    val consolidation = Consolidation.start(Vector(output.withFormatting(formattingCharacters*)), startedAt = startedAt)
     act(consolidation)
-    consolidation.end()
-    output.colourMarkedOutput
+    consolidation.end(endedAt)
+    output
   }
+
+  def colourMarkedOutputAfter(act: Consolidation => Unit): ColourMarkedOutput = outputAfter()(act).colourMarkedOutput
 
   def colourMarkedTreeFrom(eventLog: String): String = colourMarkedTreeFrom(TestRunPart.Events(eventLog))
 

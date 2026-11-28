@@ -7,7 +7,6 @@ package org.scalatest.consolidation
  * @param write receives the human-readable output once, from [[Consolidation#end]]
  * @param formattingCharacters the output is in colour unless these hold [[FormattingCharacter.WithoutColour]], and
  *                             shows durations only where they hold [[FormattingCharacter.Durations]]
- * @param filteringCharacters the kinds of node and message the output omits
  */
 final case class HumanReadableOutputSink(
   write: HumanReadableOutput => Unit,
@@ -18,6 +17,6 @@ final case class HumanReadableOutputSink(
   private[consolidation] def outputOf(root: ConsolidatedRoot): HumanReadableOutput = {
     val showsDurations = formattingCharacters.contains(FormattingCharacter.Durations)
     val coloured = !formattingCharacters.contains(FormattingCharacter.WithoutColour)
-    new HumanReadableOutput(new HumanReadableOutputWriter(showsDurations).lines(root), coloured)
+    new HumanReadableOutput(new HumanReadableOutputLayout(showsDurations).lines(root), coloured)
   }
 }

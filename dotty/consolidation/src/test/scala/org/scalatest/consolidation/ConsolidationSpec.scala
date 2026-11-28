@@ -30,7 +30,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
       "make the run with the factory it was given, passing the run's module and worker" in {
         var made = Vector.empty[(ModuleName, Option[Worker])]
         val consolidation = new Consolidation(
-          humanReadableOutputs = Vector.empty,
+          humanReadableSinks = Vector.empty,
           jsonOutput = None,
           moduleSelectors = Vector.empty,
           buildTool = None,

@@ -12,7 +12,7 @@ import org.scalatest.events.TestClassName
  * Every method is thread-safe.
  */
 final class Consolidation private[consolidation] (
-  humanReadableOutputs: Seq[HumanReadableOutputSink],
+  humanReadableSinks: Seq[HumanReadableOutputSink],
   jsonOutput: Option[JsonOutput => Unit],
   moduleSelectors: Seq[ModuleSelector],
   buildTool: Option[BuildTool],
@@ -189,7 +189,7 @@ final class Consolidation private[consolidation] (
     synchronized {
       requireOpen()
       val consolidated = root(endedAt, runs.toVector.map(_.assembled))
-      humanReadableOutputs.foreach(sink => sink.write(sink.outputOf(consolidated)))
+      humanReadableSinks.foreach(sink => sink.write(sink.outputOf(consolidated)))
       jsonOutput.foreach(sink => sink(new JsonOutput(consolidated)))
       currentState = currentState.withEnd
       currentState
@@ -255,22 +255,22 @@ object Consolidation {
    * Every sink is called only from [[Consolidation#end]], once. Until they return, every other method except
    * [[Consolidation#state]] waits.
    *
-   * @param humanReadableOutputs the sink of each human-readable output, with that output's formatting and filtering
-   *                             characters. If empty, no human-readable output is produced.
+   * @param humanReadableSinks the sink of each human-readable output, with that output's formatting and filtering
+   *                           characters. If empty, no human-readable output is produced.
    * @param jsonOutput the sink that receives the JSON output. If `None`, no JSON output is produced.
    * @param moduleSelectors the module selectors, in the order given, each with the test modules it resolved to
    * @param buildTool the build tool that started the runs
    * @param startedAt the time at which the consolidation started, measured by the caller's clock
    */
   def start(
-    humanReadableOutputs: Seq[HumanReadableOutputSink] = Vector.empty,
+    humanReadableSinks: Seq[HumanReadableOutputSink] = Vector.empty,
     jsonOutput: Option[JsonOutput => Unit] = None,
     moduleSelectors: Seq[ModuleSelector] = Vector.empty,
     buildTool: Option[BuildTool] = None,
     startedAt: Option[Instant] = None
   ): Consolidation =
     new Consolidation(
-      humanReadableOutputs,
+      humanReadableSinks,
       jsonOutput,
       moduleSelectors,
       buildTool,

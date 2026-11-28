@@ -10,23 +10,18 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
 
   import HumanReadableFormattingSpec.*
 
-  private def outputAfter(formattingCharacters: FormattingCharacter*)(act: Consolidation => Unit): OutputSink = {
-    val output = new OutputSink
-    val consolidation = Consolidation.start(Vector(output.withFormatting(formattingCharacters*)), startedAt = Some(Instant.ofEpochMilli(1000L)))
-    act(consolidation)
-    consolidation.end(Some(Instant.ofEpochMilli(4500L)))
-    output
-  }
+  private def timedOutputAfter(formattingCharacters: FormattingCharacter*)(act: Consolidation => Unit): OutputSink =
+    outputAfter(formattingCharacters, Some(Instant.ofEpochMilli(1000L)), Some(Instant.ofEpochMilli(4500L)))(act)
 
   private def treeWithDurations(act: Consolidation => Unit): String =
-    outputAfter(FormattingCharacter.WithoutColour, FormattingCharacter.Durations)(act).linesWithoutSummaryLine.mkString("\n")
+    timedOutputAfter(FormattingCharacter.WithoutColour, FormattingCharacter.Durations)(act).linesWithoutSummaryLine.mkString("\n")
 
   Feature("Colour, unless `w` is among the output's formatting characters") {
 
     Scenario("An output without `w` is in colour") {
       Given("a run of StackSpec, whose test pops fails")
       When("the library consolidates it into an output without formatting characters")
-      val output = outputAfter()(_.addRunOf(stackSpecRun))
+      val output = timedOutputAfter()(_.addRunOf(stackSpecRun))
 
       Then("the line of pops is red")
       output.colourMarkedOutput.treeLines should contain("      {red}- pops *** FAILED ***{reset}")
@@ -35,7 +30,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("An output with `w` has no colour") {
       Given("a run of StackSpec, whose test pops fails")
       When("the library consolidates it into an output with `w`")
-      val output = outputAfter(FormattingCharacter.WithoutColour)(_.addRunOf(stackSpecRun))
+      val output = timedOutputAfter(FormattingCharacter.WithoutColour)(_.addRunOf(stackSpecRun))
 
       Then("no line, the summary line among them, carries an ANSI escape sequence")
       output.lines should not be empty
@@ -81,7 +76,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("With `d`, a duration takes the colour of the end of its line") {
       Given("a run of StackSpec")
       When("the library consolidates it into a coloured output with `d`")
-      val output = outputAfter(FormattingCharacter.Durations)(_.addRunOf(stackSpecRun))
+      val output = timedOutputAfter(FormattingCharacter.Durations)(_.addRunOf(stackSpecRun))
 
       Then("the duration of pushes is green, and that of pops red")
       output.colourMarkedOutput.treeLines should contain allOf (
@@ -93,7 +88,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("Without `d`, no line carries a duration") {
       Given("a run of StackSpec, whose suite, scope and tests have durations, in the module core.test, timed")
       When("the library consolidates it into an output without `d`")
-      val output = outputAfter(FormattingCharacter.WithoutColour) { consolidation =>
+      val output = timedOutputAfter(FormattingCharacter.WithoutColour) { consolidation =>
         consolidation.timeModule(module, Some(Instant.ofEpochMilli(2000L)), Some(Instant.ofEpochMilli(2750L)))
         consolidation.addRunOf(stackSpecRun)
       }

@@ -17,7 +17,10 @@ import org.scalatest.tools.ThrowableView
 private[consolidation] final case class Segment(text: String, colour: Option[AnsiColor]) {
 
   def rendered(coloured: Boolean): String =
-    colour.filter(_ => coloured).fold(text)(colour => colour.code + text + StringReporter.ansiReset)
+    colour match {
+      case Some(shown) if coloured => shown.code + text + StringReporter.ansiReset
+      case _ => text
+    }
 
   def splitAtLineBreaks: Vector[Segment] = text.split("\n", -1).toVector.map(piece => Segment(piece.stripSuffix("\r"), colour))
 }
@@ -32,7 +35,7 @@ private[consolidation] final case class OutputLine(depth: Int, segments: Vector[
   def rendered(coloured: Boolean): String = ("  " * depth) + segments.map(_.rendered(coloured)).mkString
 }
 
-private[consolidation] final class HumanReadableOutputWriter(showsDurations: Boolean) {
+private[consolidation] final class HumanReadableOutputLayout(showsDurations: Boolean) {
 
   private val notRunNote = "*** NOT RUN ***"
 
@@ -108,7 +111,10 @@ private[consolidation] final class HumanReadableOutputWriter(showsDurations: Boo
   }
 
   private def withDuration(text: String, duration: Option[Duration]): String =
-    duration.filter(_ => showsDurations).fold(text)(shown => Resources.withDuration(text, StringReporter.makeDurationString(shown.toMillis)))
+    duration match {
+      case Some(shown) if showsDurations => Resources.withDuration(text, StringReporter.makeDurationString(shown.toMillis))
+      case _ => text
+    }
 
   private def withDuration(segments: Vector[Segment], duration: Option[Duration]): Vector[Segment] =
     segments.init :+ segments.last.copy(text = withDuration(segments.last.text, duration))
