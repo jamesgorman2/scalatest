@@ -1,6 +1,6 @@
 package samples
 
-final class CeaseSuite extends StopRequestingSuite {
+final class CeaseSuite extends StopperHoldingSuite {
   test("ceases") {
     requestRunStop()
   }

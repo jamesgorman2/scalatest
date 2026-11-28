@@ -1,6 +1,6 @@
 package samples
 
-final class HaltSuite extends StopRequestingSuite {
+final class HaltSuite extends StopperHoldingSuite {
   test("halts") {
     requestRunStop()
   }

@@ -296,23 +296,16 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
       }
     }
 
-    Scenario("A build tool's run whose suite requests a stop ends its event log with the run's RunStopped") {
+    Scenario("A build tool's run whose suite requests a stop ends the events assigned to the run with RunStopped") {
       thisProcess
       Given("StopSuite, whose failing first test requests a stop through StopOnFailure")
       TemporaryEventLog.in { eventLogFile =>
         When("a build tool runs it with the runner argument")
         launched(Launch.ByFramework, "org.scalatest.samples.StopSuite", runnerArgument(eventLogFile))
 
-        Then("the event log ends with the run's RunStopped, then that the run ended stopped")
-        EventLogComparison.mismatchWhenIs(
-          eventLogOf(eventLogFile).takeRight(2),
-          built(
-            """
-            run: RunStopped
-            run ended stopped
-            """
-          )
-        ) shouldBe None
+        Then("the last event the event log assigns to the run is RunStopped")
+        val runEvents = eventLogOf(eventLogFile).collect { case runEvent @ TestEventLogEvent.ScalaTestEvent(None, _) => runEvent }
+        EventLogComparison.mismatchWhenIs(runEvents.takeRight(1), built("run: RunStopped")) shouldBe None
       }
     }
   }

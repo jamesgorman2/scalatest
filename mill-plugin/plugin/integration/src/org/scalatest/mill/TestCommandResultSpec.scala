@@ -24,7 +24,7 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
 
   private lazy val sharedRunOfTwoSuitesThatEachStopTheRun: TestCommandResult =
     sharedResultBuild.use { build =>
-      build.addSuites("StopRequestingSuite", "HaltSuite", "CeaseSuite")
+      build.addSuites("StopperHoldingSuite", "HaltSuite", "CeaseSuite")
       build.addToTestModule("def testParallelism = false")
       build.runTestCommand("core.test")
     }
@@ -87,6 +87,7 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
 
     Scenario("A run that a test stops is shown stopped", AreaTag.HumanReadable) {
       Given("HaltSuite, whose one test \"halts\" requests that the run stop")
+      And("CeaseSuite, whose one test \"ceases\" requests that the run stop")
       When("the test command runs core.test")
       val result = sharedRunOfTwoSuitesThatEachStopTheRun
 

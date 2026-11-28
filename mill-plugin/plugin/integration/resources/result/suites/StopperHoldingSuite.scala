@@ -5,7 +5,7 @@ import org.scalatest.Status
 import org.scalatest.Stopper
 import org.scalatest.funsuite.AnyFunSuite
 
-abstract class StopRequestingSuite extends AnyFunSuite {
+abstract class StopperHoldingSuite extends AnyFunSuite {
 
   @volatile private var runStopper = Option.empty[Stopper]
 
