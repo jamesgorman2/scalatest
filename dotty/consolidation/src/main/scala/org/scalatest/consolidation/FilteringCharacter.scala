@@ -29,16 +29,16 @@ enum FilteringCharacter {
   case PendingScopes
 
   private[consolidation] def names(node: AssembledNode): Boolean =
-    namedNode.exists((kind, outcome) => node.kind == kind && node.execution.outcome.contains(outcome))
+    namedNode.exists(_.names(node))
 
   private[consolidation] def names(message: ProvidedMessage): Boolean = namedMessage.contains(message.kind)
 
-  private def namedNode: Option[(NodeKind, NodeOutcome)] =
+  private def namedNode: Option[FilteringCharacter.NamedNode] =
     this match {
-      case SucceededTests => Some((NodeKind.Test, NodeOutcome.Succeeded))
-      case IgnoredTests => Some((NodeKind.Test, NodeOutcome.Ignored))
-      case PendingTests => Some((NodeKind.Test, NodeOutcome.Pending))
-      case PendingScopes => Some((NodeKind.Scope, NodeOutcome.Pending))
+      case SucceededTests => Some(FilteringCharacter.NamedNode(NodeKind.Test, NodeOutcome.Succeeded))
+      case IgnoredTests => Some(FilteringCharacter.NamedNode(NodeKind.Test, NodeOutcome.Ignored))
+      case PendingTests => Some(FilteringCharacter.NamedNode(NodeKind.Test, NodeOutcome.Pending))
+      case PendingScopes => Some(FilteringCharacter.NamedNode(NodeKind.Scope, NodeOutcome.Pending))
       case InfoMessages | MarkupMessages => None
     }
 
@@ -48,4 +48,12 @@ enum FilteringCharacter {
       case MarkupMessages => Some(MessageKind.Markup)
       case SucceededTests | IgnoredTests | PendingTests | PendingScopes => None
     }
+}
+
+object FilteringCharacter {
+
+  private final case class NamedNode(kind: NodeKind, outcome: NodeOutcome) {
+
+    def names(node: AssembledNode): Boolean = node.kind == kind && node.execution.outcome.contains(outcome)
+  }
 }

@@ -7,8 +7,8 @@ package org.scalatest.consolidation
  * @param write receives the human-readable output once, from [[Consolidation#end]]
  * @param formattingCharacters the output is in colour unless these hold [[FormattingCharacter.WithoutColour]], and
  *                             shows durations only if they hold [[FormattingCharacter.Durations]]
- * @param filteringCharacters the output omits the lines of each node and message these name; its summary line still
- *                            counts every suite and test
+ * @param filteringCharacters the output omits the lines these name, as [[FilteringCharacter]] describes; its summary
+ *                            line still counts every suite and test
  */
 final case class HumanReadableOutputSink(
   write: HumanReadableOutput => Unit,
