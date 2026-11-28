@@ -96,6 +96,22 @@ final class FixtureBuild(tester: IntegrationTester) {
       ).mkString("\n")
     )
 
+  def writeFile(path: os.SubPath, text: String): Unit = os.write(workspace / path, text)
+
+  def makeFolder(path: os.SubPath): Unit = os.makeDir(workspace / path)
+
+  def removeAnythingAt(path: os.SubPath): Unit = os.remove.all(workspace / path)
+
+  def recordWhetherAFileExistsWhenPushesStarts(file: os.SubPath): Unit = {
+    val recordingLines = Seq(
+      FixtureBuild.pushesMarkerLine,
+      s"""    val recordedFile = Paths.get(sys.env("MILL_WORKSPACE_ROOT"), "$file")""",
+      s"""    val recordedFileState = if (Files.exists(recordedFile)) "a file existed at $file" else "${FixtureBuild.noFileExistedAt(file)}"""",
+      """    Files.write(markers.resolve(recordedFileState), Array.emptyByteArray)"""
+    )
+    replaceInSample("StackSuite.scala", FixtureBuild.pushesMarkerLine, recordingLines.mkString("\n"))
+  }
+
   def addSuites(suites: String*): Unit = addSuiteFiles(suites.map(suite => workspace / "suites" / s"$suite.scala"))
 
   def addSuiteFiles(sources: Seq[os.Path]): Unit = sources.foreach(source => addSuiteFile(source, source.last))
@@ -203,6 +219,10 @@ final class FixtureBuild(tester: IntegrationTester) {
 object FixtureBuild {
 
   def jobsArguments(jobs: Int): Seq[String] = Seq("-j", jobs.toString)
+
+  def noFileExistedAt(file: os.SubPath): String = s"no file existed at $file"
+
+  private val pushesMarkerLine: String = """    Files.write(markers.resolve("StackSuite.pushes"), Array.emptyByteArray)"""
 
   private def contents(path: os.Path): Map[os.SubPath, Seq[Byte]] =
     if (os.isFile(path))

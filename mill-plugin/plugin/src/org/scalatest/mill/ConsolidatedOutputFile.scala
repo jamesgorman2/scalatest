@@ -13,13 +13,13 @@ private[mill] final case class ConsolidatedOutputFile(path: Path, letter: Output
 
   def delete(): Either[TestCommandFailure, Unit] =
     if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
-      Left(TestCommandFailure.OutputPathIsFolder(path, letter))
+      Left(TestCommandFailure.OutputPathIsFolder(this))
     } else if (hasParentOtherThanFolder) {
       // A path whose parent is not a folder holds nothing to delete.
       Right(())
     } else {
       Try(Files.deleteIfExists(path)).toEither.left
-        .map(cause => TestCommandFailure.OutputFileNotDeleted(path, letter, cause))
+        .map(cause => TestCommandFailure.OutputFileNotDeleted(this, cause))
         .map(_ => ())
     }
 
@@ -28,9 +28,9 @@ private[mill] final case class ConsolidatedOutputFile(path: Path, letter: Output
 
   def write(writeOutput: (String => Unit) => Unit): Either[OutputFileNotWritten, Unit] =
     for {
-      writer <- Try(opened()).toEither.left.map(cause => OutputFileNotWritten(path, letter, cause, None))
+      writer <- Try(opened()).toEither.left.map(cause => OutputFileNotWritten(this, cause, None))
       _ <- Try(Using.resource(writer)(writer => writeOutput(text => writer.write(text)))).toEither.left
-        .map(cause => OutputFileNotWritten(path, letter, cause, deletePartlyWrittenFile()))
+        .map(cause => OutputFileNotWritten(this, cause, deletePartlyWrittenFile()))
     } yield ()
 
   private def opened(): Writer = {
@@ -41,17 +41,16 @@ private[mill] final case class ConsolidatedOutputFile(path: Path, letter: Output
   private def deletePartlyWrittenFile(): Option[Throwable] =
     Try(Files.deleteIfExists(path)).failed.toOption
 
-  def pathAndNamingArgument: String = s"$path, the file ${OutputArgumentKind.File.argumentWith(letter)} names"
+  def description: String = s"$path, the file ${OutputArgumentKind.File.argumentWith(letter)} names"
 }
 
 private[mill] final case class OutputFileNotWritten(
-    path: Path,
-    letter: OutputLetter,
+    file: ConsolidatedOutputFile,
     cause: Throwable,
     partlyWrittenFileDeleteFailure: Option[Throwable]
 ) {
 
   def line: String =
-    s"The test command cannot write its ${letter.output} to ${ConsolidatedOutputFile(path, letter).pathAndNamingArgument}: $cause" +
+    s"The test command cannot write its ${file.letter.output} to ${file.description}: $cause" +
       partlyWrittenFileDeleteFailure.fold("")(deleteFailure => s"; it cannot delete the partly written file either: $deleteFailure")
 }

@@ -25,11 +25,11 @@ private[mill] final class ConsolidatedOutputFiles(outputFiles: Seq[OutputFile], 
   /** A sink for each `-fH`, in the order its `-f` was given, that formats and filters with that argument's characters. */
   def humanReadableSinks: Seq[HumanReadableOutputSink] =
     files.filter(_.file.letter == OutputLetter.HumanReadable).map { humanReadable =>
-      humanReadable.characters.humanReadableSink(output => writeRecordingFailure(humanReadable.file, writeLines(output)))
+      humanReadable.characters.humanReadableSink(output => writeRecordingFailure(humanReadable.file, writerOfLines(output)))
     }
 
-  private def writeLines(output: HumanReadableOutput)(writeText: String => Unit): Unit =
-    output.writeTo(line => writeText(line + lineSeparator))
+  private def writerOfLines(output: HumanReadableOutput): (String => Unit) => Unit =
+    writeText => output.writeTo(line => writeText(line + lineSeparator))
 
   /** One sink that writes the JSON output to the file of every `-fJ`, or `None` when no `-fJ` is given. */
   def jsonSink: Option[JsonOutput => Unit] = {

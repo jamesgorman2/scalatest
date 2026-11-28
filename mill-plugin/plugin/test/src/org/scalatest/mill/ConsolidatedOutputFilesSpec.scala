@@ -70,7 +70,7 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
           val report = Files.writeString(folder.resolve("report.json"), "left over")
           val files = filesOf(outputFile("-fH", Set(HumanReadable), tests), outputFile("-fJ", Set(Json), report))
 
-          files.delete() shouldBe Left(TestCommandFailure.OutputPathIsFolder(tests, HumanReadable))
+          files.delete() shouldBe Left(TestCommandFailure.OutputPathIsFolder(ConsolidatedOutputFile(tests, HumanReadable)))
           Files.readString(report) shouldBe "left over"
         }
       }
@@ -151,7 +151,7 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
 
           Seq(report, other).filterNot(Files.exists(_)) shouldBe empty
           files.writeFailure should matchPattern {
-            case Some(TestCommandFailure.OutputFilesNotWritten(Seq(OutputFileNotWritten(`blocked`, HumanReadable, _, None)))) =>
+            case Some(TestCommandFailure.OutputFilesNotWritten(Seq(OutputFileNotWritten(ConsolidatedOutputFile(`blocked`, HumanReadable), _, None)))) =>
           }
         }
       }
@@ -166,9 +166,9 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
           consolidate(into = files)
 
           files.writeFailure.toSeq.flatMap {
-            case TestCommandFailure.OutputFilesNotWritten(failures) => failures.map(failure => (failure.path, failure.letter))
+            case TestCommandFailure.OutputFilesNotWritten(failures) => failures.map(_.file)
             case other => fail(s"expected the files not written, but got $other")
-          } shouldBe Seq((blockedReport, Json), (blockedTests, HumanReadable))
+          } shouldBe Seq(ConsolidatedOutputFile(blockedReport, Json), ConsolidatedOutputFile(blockedTests, HumanReadable))
         }
       }
     }

@@ -15,8 +15,8 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
   case NoModuleSelector
   case ModuleSelectorsWithNoTestModule(failures: Seq[ModuleSelectorFailure])
   case CannotRunModules(reasons: Seq[CannotRunReason], failedChecks: Seq[FailedModuleCheck])
-  case OutputPathIsFolder(path: Path, letter: OutputLetter)
-  case OutputFileNotDeleted(path: Path, letter: OutputLetter, cause: Throwable)
+  case OutputPathIsFolder(file: ConsolidatedOutputFile)
+  case OutputFileNotDeleted(file: ConsolidatedOutputFile, cause: Throwable)
   case OutputFilesNotWritten(failures: Seq[OutputFileNotWritten])
   case ModulesFailed(modules: Seq[ModuleName])
 
@@ -54,10 +54,10 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
           if (failedChecks.isEmpty) Seq.empty
           else "The tests of these selected test modules cannot start:" +: failedChecks.flatMap(_.lines).map("  " + _)
         (cannotRunLines ++ failedCheckLines).mkString("\n")
-      case OutputPathIsFolder(path, letter) =>
-        TestCommandFailure.cannotDelete(path, letter, "it is a folder")
-      case OutputFileNotDeleted(path, letter, cause) =>
-        TestCommandFailure.cannotDelete(path, letter, cause.toString)
+      case OutputPathIsFolder(file) =>
+        TestCommandFailure.cannotDelete(file, "it is a folder")
+      case OutputFileNotDeleted(file, cause) =>
+        TestCommandFailure.cannotDelete(file, cause.toString)
       case OutputFilesNotWritten(failures) =>
         failures.map(_.line).mkString("\n")
       case ModulesFailed(modules) =>
@@ -68,6 +68,6 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
 
 private[mill] object TestCommandFailure {
 
-  private def cannotDelete(path: Path, letter: OutputLetter, reason: String): String =
-    s"The test command cannot delete ${ConsolidatedOutputFile(path, letter).pathAndNamingArgument}: $reason"
+  private def cannotDelete(file: ConsolidatedOutputFile, reason: String): String =
+    s"The test command cannot delete ${file.description}: $reason"
 }
