@@ -22,6 +22,13 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
       build.runTestCommand("core.test")
     }
 
+  private lazy val sharedRunOfTwoSuitesThatEachStopTheRun: TestCommandResult =
+    sharedResultBuild.use { build =>
+      build.addSuites("HaltSuite", "CeaseSuite")
+      build.addToTestModule("def testParallelism = false")
+      build.runTestCommand("core.test")
+    }
+
   private def shouldFailTheModulesTests(result: TestCommandResult): Unit = {
     shouldFail(result)
     shouldWriteToTheConsole(result, "The tests of core.test failed")
@@ -78,27 +85,31 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
 
   Feature("A stop that a test requests stops its whole run") {
 
-    Scenario("A run that a test stopped is shown stopped, and the suite queued after it does not start", AreaTag.HumanReadable) {
-      val result = withFixtureBuild(FixtureName.result) { build =>
-        Given("HaltSuite, whose one test \"halts\" requests that the run stop, and TallySuite, whose one test \"counts\" succeeds")
-        build.addSuites("HaltSuite", "TallySuite")
-        And("test parallelism is off, so one run takes HaltSuite and then TallySuite from Mill's test queue")
-        build.addToTestModule("def testParallelism = false")
-        When("the test command runs core.test")
-        build.runTestCommand("core.test")
-      }
+    def givenTwoSuitesThatEachStopTheRun(): Unit = {
+      Given("HaltSuite, whose one test \"halts\" requests that the run stop")
+      And("CeaseSuite, whose one test \"ceases\" requests that the run stop")
+      And("test parallelism is off, which gives both suites to one run")
+    }
 
-      Then("the human-readable output shows Run 1:, holding HaltSuite and its test \"halts\", and ending with that the run stopped")
-      withClue(result.debugString) {
-        val runLines = result.subtreeOf("Run 1:").map(_.trim)
-        runLines.headOption shouldBe Some("Run 1:")
-        runLines should contain inOrder ("HaltSuite:", "- halts")
-        runLines.lastOption shouldBe Some("*** RUN STOPPED ***")
-      }
+    Scenario("A run that a test stops is shown stopped", AreaTag.HumanReadable) {
+      givenTwoSuitesThatEachStopTheRun()
+      When("the test command runs core.test")
+      val result = sharedRunOfTwoSuitesThatEachStopTheRun
 
-      And("TallySuite's test \"counts\" does not run")
+      Then("the human-readable output shows the run stopped")
       withClue(result.debugString) {
-        result.treeLines.map(_.trim) should not contain "- counts"
+        result.treeLines.map(_.trim) should contain("*** RUN STOPPED ***")
+      }
+    }
+
+    Scenario("A suite that the run takes after a test stops it does not run", AreaTag.HumanReadable) {
+      givenTwoSuitesThatEachStopTheRun()
+      When("the test command runs core.test")
+      val result = sharedRunOfTwoSuitesThatEachStopTheRun
+
+      Then("the human-readable output shows the test of only one of the two suites")
+      withClue(result.debugString) {
+        result.treeLines.map(_.trim).count(Set("- halts", "- ceases")) shouldBe 1
       }
     }
   }

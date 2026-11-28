@@ -141,20 +141,21 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
   protected def frameworkRunner(arguments: Seq[String], remoteArguments: Seq[String] = Nil): SbtRunner =
     new Framework().runner(arguments.toArray, remoteArguments.toArray, getClass.getClassLoader)
 
+  private val subclassFingerprint: SubclassFingerprint =
+    new Framework().fingerprints.collectFirst { case subclass: SubclassFingerprint => subclass }.get
+
   protected def execute(runner: SbtRunner, suiteClassName: String, eventHandler: EventHandler, logger: Logger, nestedSuiteIds: Seq[String]): Unit = {
-    val fingerprint = new Framework().fingerprints.collectFirst { case subclass: SubclassFingerprint => subclass }.get
     // Framework, given a suite by name, runs none of the tests of the suites it nests unless the task also selects their suite IDs.
     val selectors = Array[Selector](new SuiteSelector) ++ nestedSuiteIds.map(suiteId => new NestedSuiteSelector(suiteId))
-    var tasks = runner.tasks(Array(new TaskDef(suiteClassName, fingerprint, true, selectors))).toList
+    var tasks = runner.tasks(Array(new TaskDef(suiteClassName, subclassFingerprint, true, selectors))).toList
     while (tasks.nonEmpty) {
       tasks = tasks.head.execute(eventHandler, Array(logger)).toList ::: tasks.tail
     }
   }
 
   protected def executeInOrder(runner: SbtRunner, suiteClassNames: Seq[String]): Unit = {
-    val fingerprint = new Framework().fingerprints.collectFirst { case subclass: SubclassFingerprint => subclass }.get
     // All of the run's tasks are created before any executes, as sbt creates them.
-    val tasks = runner.tasks(suiteClassNames.map(suiteClassName => new TaskDef(suiteClassName, fingerprint, true, Array[Selector](new SuiteSelector))).toArray)
+    val tasks = runner.tasks(suiteClassNames.map(suiteClassName => new TaskDef(suiteClassName, subclassFingerprint, true, Array[Selector](new SuiteSelector))).toArray)
     tasks.foreach(_.execute(_ => (), Array(new RecordingLogger)))
   }
 

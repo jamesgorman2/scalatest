@@ -502,7 +502,6 @@ class Framework extends SbtFramework {
       }
 
     def execute(eventHandler: EventHandler, loggers: Array[Logger]) = {
-      // As under Runner, a stop that any suite of the run requested keeps every suite not yet started from starting.
       if (stopper.stopRequested)
         Array.empty[Task]
       else if (accessible || runnable) {
@@ -780,7 +779,9 @@ class Framework extends SbtFramework {
     val tracker = new Tracker
     val summaryCounter = new SummaryCounter
     val runStartTime = System.currentTimeMillis
-    private val stopper = Stopper.default
+    // Only with the emitter on do the run's suites share one Stopper, so that, as under Runner, a stop that one suite
+    // requests keeps every suite not yet started from starting. With it off each suite has its own, as in ScalaTest 3.2.20.
+    private val runStopper: Option[Stopper] = testEventLogEmitter.map(_ => Stopper.default)
 
     val dispatchReporter = ReporterFactory.getDispatchReporter(repConfig, None, None, loader, Some(resultHolder), detectSlowpokes, slowpokeDetectionDelay, slowpokeDetectionPeriod)
 
@@ -858,7 +859,7 @@ class Framework extends SbtFramework {
           configSet,
           execSvc,
           startOfTopLevelSuite,
-          stopper
+          runStopper.getOrElse(Stopper.default)
         )
 
     private def filterWildcard(paths: List[String], taskDefs: Array[TaskDef]): Array[TaskDef] =
@@ -899,11 +900,10 @@ class Framework extends SbtFramework {
         val duration = System.currentTimeMillis - runStartTime
         val summary = new Summary(summaryCounter.testsSucceededCount.get, summaryCounter.testsFailedCount.get, summaryCounter.testsIgnoredCount.get, summaryCounter.testsPendingCount.get,
                                   summaryCounter.testsCanceledCount.get, summaryCounter.suitesCompletedCount.get, summaryCounter.suitesAbortedCount.get, summaryCounter.scopesPendingCount.get)
-        val runStopped = stopper.stopRequested
-        if (runStopped)
-          sendRunEvent(RunStopped(tracker.nextOrdinal(), Some(duration), Some(summary)))
-        else
-          sendRunEvent(RunCompleted(tracker.nextOrdinal(), Some(duration), Some(summary)))
+        sendRunEvent(
+          if (runStopper.exists(_.stopRequested)) RunStopped(tracker.nextOrdinal(), Some(duration), Some(summary))
+          else RunCompleted(tracker.nextOrdinal(), Some(duration), Some(summary))
+        )
         dispatchReporter.dispatchDisposeAndWaitUntilDone()
 
         execSvc.shutdown()
@@ -913,7 +913,7 @@ class Framework extends SbtFramework {
         if (testEventLogEmitter.isDefined) ""
         else
           StringReporter.summaryFragments(
-            !runStopped,
+            true,
             Some(duration),
             Some(summary),
             Vector.empty ++ summaryCounter.reminderEventsQueue.asScala,

@@ -27,6 +27,12 @@ final class FrameworkStopSpec extends AnyWordSpec with Matchers with TestEventLo
         case stopped: RunStopped => stopped
         case aborted: RunAborted => aborted
       }
+
+    def runStopped: RunStopped =
+      closingRunEvents match {
+        case Vector(stopped: RunStopped) => stopped
+        case other => fail(s"expected the run to close with RunStopped alone, but it closed with $other")
+      }
   }
 
   // StopOnFailure requests a stop when the suite's first test, a, fails.
@@ -34,9 +40,9 @@ final class FrameworkStopSpec extends AnyWordSpec with Matchers with TestEventLo
   private val laterSuite = classOf[samples.AddSuite].getName
   private val otherSuite = classOf[samples.SqrtPropSpec].getName
 
-  private def finishedRunOf(suiteClassNames: String*): FinishedRun = {
+  private def finishedRunOf(arguments: Seq[String], suiteClassNames: String*): FinishedRun = {
     val (reported, summary) = RunRecordingReporter.eventsReportedAlongside {
-      val runner = frameworkRunner(List("-C", classOf[RunRecordingReporter].getName))
+      val runner = frameworkRunner(arguments ++ List("-C", classOf[RunRecordingReporter].getName))
       val executed = Try(executeInOrder(runner, suiteClassNames))
       val summary = runner.done()
       executed.get
@@ -45,51 +51,78 @@ final class FrameworkStopSpec extends AnyWordSpec with Matchers with TestEventLo
     FinishedRun(reported, summary)
   }
 
-  "A build tool's run" when {
+  private def finishedRunWithoutTheEmitterOf(suiteClassNames: String*): FinishedRun = finishedRunOf(Nil, suiteClassNames*)
+
+  private def finishedRunWithTheEmitterOf(suiteClassNames: String*): FinishedRun = {
+    thisProcess
+    TemporaryEventLog.in(eventLogFile => finishedRunOf(runnerArgument(eventLogFile), suiteClassNames*))
+  }
+
+  "A build tool's run with the emitter off" when {
+
+    "a test of its first suite requests a stop" should {
+
+      "still start the suites after that suite" in {
+        finishedRunWithoutTheEmitterOf(stoppingSuite, laterSuite).startedSuites shouldBe Vector(stoppingSuite, laterSuite)
+      }
+
+      "close with RunCompleted" in {
+        finishedRunWithoutTheEmitterOf(stoppingSuite, laterSuite).closingRunEvents.map(_.getClass) shouldBe Vector(classOf[RunCompleted])
+      }
+
+      "return the summary of a completed run from done" in {
+        finishedRunWithoutTheEmitterOf(stoppingSuite, laterSuite).summary should include("Run completed in")
+      }
+    }
+  }
+
+  "A build tool's run with the emitter on" when {
 
     "a test of its first suite requests a stop" should {
 
       "start none of the suites after that suite" in {
-        val run = finishedRunOf(stoppingSuite, laterSuite)
-        run.startedSuites shouldBe Vector(stoppingSuite)
-        run.startedTests shouldBe Vector("a")
+        finishedRunWithTheEmitterOf(stoppingSuite, laterSuite).startedSuites shouldBe Vector(stoppingSuite)
+      }
+
+      "start none of that suite's tests after the one that requested the stop" in {
+        finishedRunWithTheEmitterOf(stoppingSuite, laterSuite).startedTests shouldBe Vector("a")
       }
 
       "still complete the suite whose test requested the stop" in {
-        finishedRunOf(stoppingSuite, laterSuite).completedSuites shouldBe Vector(stoppingSuite)
+        finishedRunWithTheEmitterOf(stoppingSuite, laterSuite).completedSuites shouldBe Vector(stoppingSuite)
       }
 
-      "close with RunStopped, carrying the run's duration and the summary of what it ran" in {
-        finishedRunOf(stoppingSuite, laterSuite).closingRunEvents match {
-          case Vector(stopped: RunStopped) =>
-            stopped.duration shouldBe defined
-            stopped.summary.map(summary => (summary.testsFailedCount, summary.testsSucceededCount, summary.suitesCompletedCount)) shouldBe
-              Some((1, 0, 1))
-          case other => fail(s"expected the run to close with RunStopped alone, but it closed with $other")
-        }
+      "close with RunStopped, carrying the run's duration" in {
+        finishedRunWithTheEmitterOf(stoppingSuite, laterSuite).runStopped.duration shouldBe defined
       }
 
-      "return the summary of a stopped run from done" in {
-        finishedRunOf(stoppingSuite, laterSuite).summary should include("Run stopped after")
+      "close with RunStopped, carrying the summary of what the run ran" in {
+        finishedRunWithTheEmitterOf(stoppingSuite, laterSuite).runStopped.summary
+          .map(summary => (summary.testsFailedCount, summary.testsSucceededCount, summary.suitesCompletedCount)) shouldBe Some((1, 0, 1))
       }
     }
 
     "none of its tests requests a stop" should {
 
-      "start every suite and close with RunCompleted" in {
-        val run = finishedRunOf(laterSuite, otherSuite)
-        run.startedSuites shouldBe Vector(laterSuite, otherSuite)
-        run.closingRunEvents.map(_.getClass) shouldBe Vector(classOf[RunCompleted])
+      "start every suite" in {
+        finishedRunWithTheEmitterOf(laterSuite, otherSuite).startedSuites shouldBe Vector(laterSuite, otherSuite)
+      }
+
+      "close with RunCompleted" in {
+        finishedRunWithTheEmitterOf(laterSuite, otherSuite).closingRunEvents.map(_.getClass) shouldBe Vector(classOf[RunCompleted])
       }
     }
 
     "it follows a run that a test stopped" should {
 
-      "start every suite and close with RunCompleted" in {
-        finishedRunOf(stoppingSuite)
-        val run = finishedRunOf(laterSuite, otherSuite)
-        run.startedSuites shouldBe Vector(laterSuite, otherSuite)
-        run.closingRunEvents.map(_.getClass) shouldBe Vector(classOf[RunCompleted])
+      "start every suite" in {
+        finishedRunWithTheEmitterOf(stoppingSuite)
+        finishedRunWithTheEmitterOf(laterSuite, otherSuite).startedSuites shouldBe Vector(laterSuite, otherSuite)
+      }
+
+      "close with RunCompleted" in {
+        finishedRunWithTheEmitterOf(stoppingSuite)
+        finishedRunWithTheEmitterOf(laterSuite, otherSuite).closingRunEvents.map(_.getClass) shouldBe Vector(classOf[RunCompleted])
       }
     }
   }
