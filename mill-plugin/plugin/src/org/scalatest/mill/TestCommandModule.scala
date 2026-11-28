@@ -11,14 +11,14 @@ import mill.util.TokenReaders.millEvaluatorTokenReader
 object TestCommandModule extends ExternalModule {
 
   /**
-   * Runs the tests of every JVM test module the module selectors resolve to, each once, and writes their human-readable
-   * output to stdout, unless an `-o` without `H` is given, and, where an `-fJ` is given, their JSON output to a file.
+   * Runs the tests of every JVM test module the module selectors resolve to, each once. Writes their human-readable
+   * output to stdout unless an `-o` without `H` is given, and their JSON output to the file an `-fJ` names.
    *
    * @param arguments one or more module selectors and, in any order among them, output arguments: at most one `-o`,
    *   naming stdout, and any number of `-f`, each followed by the path of the file it names. A relative path resolves
-   *   against the workspace root, and no two `-f` may name one file. An output argument holds output letters: an `-o`
-   *   holds none, to write nothing to stdout, `H`, to write the human-readable output there, `P`, or `H` with `P`; an
-   *   `-f` holds `J`, to write the JSON output to its file, `H`, `P`, or `H` with `P`, and at most one `-f` holds `J`.
+   *   against the workspace root, and no two `-f` may name one file. An `-o` holds no output letter, `H`, `P`, or `H`
+   *   with `P`; one holding `H` writes the human-readable output to stdout, and any other writes nothing there. An
+   *   `-f` holds `J`, `H`, `P`, or `H` with `P`; at most one `-f` holds `J`, and it writes the JSON output to its file.
    *   Each may also hold the formatting characters `w` and `d` and the filtering characters `c`, `x`, `e`, `o`, `m` and
    *   `r`, in any order and with repeats, as in `-oHwc`. Optionally `--` follows, then the arguments
    *   `mill <module>.testOnly` takes: class globs and, after a second `--`, framework arguments, as in

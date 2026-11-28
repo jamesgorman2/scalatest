@@ -164,7 +164,7 @@ For example, `mill scalatest/test core.test util.test`.
   - An `-o` holds no output letter, `H`, `P`, or `H` with `P`. An `-f` holds `J`, `H`, `P`, or `H` with `P`. At most one `-f` holds `J`.
   - The formatting characters are `w` and `d`, and the filtering characters `c`, `x`, `e`, `o`, `m` and `r`.
   - Two `-f` name one file where their paths, each resolved against the workspace root, are the same once their `.` and `..` segments are removed.
-- **`-oH`, or no `-o`**: stdout holds the human-readable output, in colour unless the `-o` holds `w`, with durations where it holds `d`, and without the nodes and messages its filtering characters omit. An `-oHP` writes it too.
+- **An `-o` with `H`, such as `-oH` or `-oHP`, or no `-o`**: stdout holds the human-readable output, in colour unless the `-o` holds `w`, with durations where it holds `d`, and without the nodes and messages its filtering characters omit.
 - **An `-o` without `H`**, such as a bare `-o`, `-oP` or `-ow`: stdout holds no consolidated output. The tests still run and decide the result.
 - **`-fJ <path>`**: once every run has ended, the file at `<path>` holds the JSON output ([JSON.md](JSON.md)), whatever the tests' outcomes. A relative path resolves against the workspace root, the folder holding `build.mill`. Missing parent folders are created. Once the arguments are accepted, any file already at `<path>` is deleted, so a file there is always the JSON output of the latest test command that wrote one.
 - **`--`**: the arguments after it are read as `mill <module>.testOnly` reads its arguments: class globs, then framework arguments after a second `--`. For example, `mill scalatest/test core.test -- -- -n samples.Fast`. The test command accepts a framework argument only in one of these forms:
@@ -196,7 +196,7 @@ The test command fails before any test starts, and writes no consolidated output
 
 - it is given an output argument it does not take, such as `-oJ`, `-oD`, `-fJH <path>`, `-fw <path>`, a second `-o` or a second `-fJ`;
 - it is given an `-f` with no path, such as an `-fH` as its last argument;
-- it is given two `-f` that name one file. The failure names the file;
+- it is given two `-f` that name one file, which the failure names;
 - a framework argument has none of the forms the test command accepts, such as `-oD`, `-s`, `foo`, a third `--`, `-n` with no value after it, `-W` followed by anything but two integers, `-D` with no config map entry, or a bare `-P`;
 - it is given one of `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` or `-W`, alone or with its value joined to it, before the first `--`, or anywhere if no `--` is given;
 - a folder is at the `-fJ` path, or the file there cannot be deleted.

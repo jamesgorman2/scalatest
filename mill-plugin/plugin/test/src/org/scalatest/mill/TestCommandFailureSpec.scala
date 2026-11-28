@@ -22,9 +22,10 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
     "an argument is unexpected" should {
       "say which output arguments the command takes, with their output letters and characters, naming the argument" in {
         TestCommandFailure.UnexpectedArgument("-oJ").message shouldBe
-          "The test command takes at most one -o, holding no output letter, H, P, or H with P, and any number of -f, each " +
-          "holding J, H, P, or H with P and followed by a path, at most one of them holding J; each may also hold the " +
-          "formatting characters w and d and the filtering characters c, x, e, o, m and r; but was given: -oJ"
+          "The test command takes at most one -o and any number of -f, each -f followed by a path. " +
+          "An -o holds no output letter, H, P, or H with P. An -f holds J, H, P, or H with P, and at most one -f holds J. " +
+          "Either may also hold the formatting characters w and d and the filtering characters c, x, e, o, m and r. " +
+          "It was given: -oJ"
       }
     }
 

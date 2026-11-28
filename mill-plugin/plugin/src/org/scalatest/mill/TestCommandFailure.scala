@@ -34,10 +34,11 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
       case OutputPathMissing(argument) =>
         s"The test command's $argument takes a path, but none follows it: $argument"
       case UnexpectedArgument(argument) =>
-        s"The test command takes at most one $stdoutFlag, holding ${OutputArgumentKind.Stdout.outputLetterSetsText}, and any number of $fileFlag, " +
-          s"each holding ${OutputArgumentKind.File.outputLetterSetsText} and followed by a path, at most one of them holding ${OutputLetter.Json.character}; " +
-          s"each may also hold the formatting characters $formattingCharacters and the filtering characters $filteringCharacters; " +
-          s"but was given: $argument"
+        s"The test command takes at most one $stdoutFlag and any number of $fileFlag, each $fileFlag followed by a path. " +
+          s"An $stdoutFlag holds ${OutputArgumentKind.Stdout.outputLetterSetsText}. " +
+          s"An $fileFlag holds ${OutputArgumentKind.File.outputLetterSetsText}, and at most one $fileFlag holds ${OutputLetter.Json.character}. " +
+          s"Either may also hold the formatting characters $formattingCharacters and the filtering characters $filteringCharacters. " +
+          s"It was given: $argument"
       case OutputFilesNamingOneFile(earlierArgument, laterArgument, path) =>
         s"The test command takes at most one $fileFlag naming each file, but its $earlierArgument and $laterArgument both name $path"
       case FrameworkArgumentAmongOwnArguments(argument) =>

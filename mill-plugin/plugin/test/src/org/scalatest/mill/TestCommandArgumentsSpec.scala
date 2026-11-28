@@ -52,7 +52,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
 
   "The test command's arguments" when {
     "given no output argument" should {
-      "take stdout as -oHP takes it, and name no file" in {
+      "read stdout as -oHP, and name no file" in {
         parsed("core.test") shouldBe expected(stdout = OutputCharacters(Set(HumanReadable, Progress)))
       }
     }
@@ -85,12 +85,12 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
     }
 
     "given formatting and filtering characters on an output argument" should {
-      "read each formatting character as the one it names" in {
+      "read w as no colour and d as durations" in {
         stdout("-oHw").formattingCharacters shouldBe Set(FormattingCharacter.WithoutColour)
         stdout("-oHd").formattingCharacters shouldBe Set(FormattingCharacter.Durations)
       }
 
-      "read each filtering character as the one it names" in {
+      "read each filtering character as the kind of node or message it names" in {
         val namedByCharacter = Seq(
           "c" -> FilteringCharacter.SucceededTests,
           "x" -> FilteringCharacter.IgnoredTests,
@@ -148,7 +148,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
     }
 
     "given -fH, -fP or -fHP followed by a path" should {
-      "name the file at the path, as no JSON output file" in {
+      "name the file at the path, but not as the JSON output file" in {
         outputFiles("-fH", "tests.txt", "-fP", "progress.txt", "-fPH", "both.txt") shouldBe Seq(
           OutputFile("-fH", OutputCharacters(Set(HumanReadable)), inWorkspace("tests.txt")),
           OutputFile("-fP", OutputCharacters(Set(Progress)), inWorkspace("progress.txt")),
@@ -242,7 +242,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
         }
       }
 
-      "reject it beside the output arguments it takes, naming it" in {
+      "reject it beside output arguments the test command takes, naming it" in {
         rejection("core.test", "-oH", "-fJ", "report.json", "-fHq", "other.txt") shouldBe TestCommandFailure.UnexpectedArgument("-fHq")
       }
     }

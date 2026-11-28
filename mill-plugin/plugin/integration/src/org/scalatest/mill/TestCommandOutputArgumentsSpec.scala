@@ -179,7 +179,7 @@ final class TestCommandOutputArgumentsSpec
       }
     }
 
-    Scenario("The formatting character w on -oH reaches stdout's human-readable output, which has no colour") {
+    Scenario("-oHw writes the human-readable output to stdout without colour") {
       sharedStackSuiteBuild.use { build =>
         givenStackSuite()
         And("Mill colours its console output")
@@ -211,7 +211,7 @@ final class TestCommandOutputArgumentsSpec
     )
 
     for (arguments <- twoOutputFilesNamingOneFile) {
-      Scenario(s"Two -f arguments that name one file, ${arguments.mkString(" ")}, fail the test command, naming the file") {
+      Scenario(s"Two -f arguments that name one file fail the test command, naming the file: ${arguments.mkString(" ")}") {
         sharedStackSuiteBuild.use { build =>
           givenStackSuite()
           val result = whenInvokedWith(arguments*)(build.runTestCommand)
