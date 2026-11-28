@@ -64,6 +64,12 @@ trait FixtureBuilds { this: should.Matchers =>
       build.anyTestWorkerStarted shouldBe false
     }
 
+  protected def shouldHoldNoConsolidatedOutput(result: TestCommandResult): Unit =
+    withClue(result.debugString) {
+      result.treeLines shouldBe empty
+      result.summaryLinesAnywhereOnTheConsole shouldBe empty
+    }
+
   protected def shouldWriteToTheConsole(result: TestCommandResult, text: String): Unit =
     withClue(result.debugString) {
       result.consoleText should include(text)
@@ -98,8 +104,7 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
 
   protected def andTheConsoleShouldShowNoConsolidatedOutput(result: TestCommandResult): Unit = {
     And("Mill's console shows no consolidated output")
-    result.treeLines shouldBe empty
-    result.summaryLinesAnywhereOnTheConsole shouldBe empty
+    shouldHoldNoConsolidatedOutput(result)
   }
 
   protected def shouldStartNoTestAndWriteNoConsolidatedOutput(build: FixtureBuild, result: TestCommandResult): Unit =

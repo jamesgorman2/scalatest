@@ -37,10 +37,4 @@ trait StackSuiteFixture extends SharedFixtureBuilds { this: Suite & GivenWhenThe
     And("stdout should hold no consolidated output")
     shouldHoldNoConsolidatedOutput(result)
   }
-
-  protected def shouldHoldNoConsolidatedOutput(result: TestCommandResult): Unit =
-    withClue(result.debugString) {
-      result.treeLines shouldBe empty
-      result.summaryLinesAnywhereOnTheConsole shouldBe empty
-    }
 }

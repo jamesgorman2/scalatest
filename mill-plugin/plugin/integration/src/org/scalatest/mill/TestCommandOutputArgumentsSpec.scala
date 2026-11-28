@@ -13,7 +13,6 @@ final class TestCommandOutputArgumentsSpec
     extends AnyFeatureSpec
     with GivenWhenThen
     with should.Matchers
-    with SingleModuleFixture
     with StackSuiteFixture {
 
   private val sharedCalculatorSuiteBuild: SharedFixtureBuild =
