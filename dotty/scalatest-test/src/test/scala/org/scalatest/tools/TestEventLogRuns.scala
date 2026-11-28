@@ -57,13 +57,15 @@ object RunRecordingReporter {
 
   private val current = new AtomicReference(new ConcurrentLinkedQueue[Event])
 
-  def eventsReportedIn(launch: => Unit): Vector[Event] = synchronized {
+  def eventsReportedIn(launch: => Unit): Vector[Event] = eventsReportedAlongside(launch)._1
+
+  def eventsReportedAlongside[A](launch: => A): (Vector[Event], A) = synchronized {
     // Specs run in parallel, so every run given a RunRecordingReporter must be launched here: one launched elsewhere
     // records into whichever caller's recording is current.
     val recording = new ConcurrentLinkedQueue[Event]
     current.set(recording)
-    launch
-    recording.asScala.toVector
+    val launched = launch
+    (recording.asScala.toVector, launched)
   }
 }
 
@@ -147,6 +149,13 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     while (tasks.nonEmpty) {
       tasks = tasks.head.execute(eventHandler, Array(logger)).toList ::: tasks.tail
     }
+  }
+
+  protected def executeInOrder(runner: SbtRunner, suiteClassNames: Seq[String]): Unit = {
+    val fingerprint = new Framework().fingerprints.collectFirst { case subclass: SubclassFingerprint => subclass }.get
+    // All of the run's tasks are created before any executes, as sbt creates them.
+    val tasks = runner.tasks(suiteClassNames.map(suiteClassName => new TaskDef(suiteClassName, fingerprint, true, Array[Selector](new SuiteSelector))).toArray)
+    tasks.foreach(_.execute(_ => (), Array(new RecordingLogger)))
   }
 
   protected def execute(runner: SbtRunner, suiteClassName: String, logger: Logger, nestedSuiteIds: Seq[String]): Unit =

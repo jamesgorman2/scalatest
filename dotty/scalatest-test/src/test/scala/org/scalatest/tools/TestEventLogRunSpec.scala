@@ -33,6 +33,12 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
       "a suite mixing in StopOnFailure whose first test fails",
       Launch.ByRunner,
       "stopped"
+    ),
+    EndedRun(
+      "org.scalatest.samples.StopSuite",
+      "a suite mixing in StopOnFailure whose first test fails",
+      Launch.ByFramework,
+      "stopped"
     )
   )
 
@@ -266,6 +272,42 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
         } finally {
           endThreadsLeftByDoneThrowing(runner, subProcessServer)
         }
+      }
+    }
+  }
+
+  Feature("A build tool's run that a test stops") {
+
+    Scenario("A build tool's run whose first suite's test requests a stop writes nothing of its later suite, and ends stopped") {
+      thisProcess
+      Given("StopSuite, which mixes in StopOnFailure and whose first test fails, then AddSuite, whose one test succeeds")
+      TemporaryEventLog.in { eventLogFile =>
+        When("a build tool runs them, in that order, in one run with the runner argument")
+        val runner = frameworkRunner(runnerArgument(eventLogFile))
+        try executeInOrder(runner, List("org.scalatest.samples.StopSuite", "samples.AddSuite")) finally runner.done()
+        val events = eventLogOf(eventLogFile)
+
+        Then("the event log holds StopSuite's start and completion, then the run's RunStopped and that the run ended stopped, in that order")
+        EventLogComparison.mismatchWhenHoldsInOrder(
+          events,
+          built(
+            """
+            run started
+            run: RunStarting(testCount: 0)
+            structure
+              suite "StopSuite", class "org.scalatest.samples.StopSuite"
+                test "a", label "- a"
+                test "b", label "- b"
+            suite "StopSuite": SuiteStarting
+            suite "StopSuite": SuiteCompleted
+            run: RunStopped
+            run ended stopped
+            """
+          )
+        ) shouldBe None
+
+        And("the event log gives AddSuite no structure")
+        classNamesGivenTo("AddSuite", events) shouldBe empty
       }
     }
   }

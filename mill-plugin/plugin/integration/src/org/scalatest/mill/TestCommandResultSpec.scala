@@ -76,6 +76,33 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
     }
   }
 
+  Feature("A stop that a test requests stops its whole run") {
+
+    Scenario("A run that a test stopped is shown stopped, and the suite queued after it does not start", AreaTag.HumanReadable) {
+      val result = withFixtureBuild(FixtureName.result) { build =>
+        Given("HaltSuite, whose one test \"halts\" requests that the run stop, and TallySuite, whose one test \"counts\" succeeds")
+        build.addSuites("HaltSuite", "TallySuite")
+        And("test parallelism is off, so one run takes HaltSuite and then TallySuite from Mill's test queue")
+        build.addToTestModule("def testParallelism = false")
+        When("the test command runs core.test")
+        build.runTestCommand("core.test")
+      }
+
+      Then("the human-readable output shows Run 1:, holding HaltSuite and its test \"halts\", and ending with that the run stopped")
+      withClue(result.debugString) {
+        val runLines = result.subtreeOf("Run 1:").map(_.trim)
+        runLines.headOption shouldBe Some("Run 1:")
+        runLines should contain inOrder ("HaltSuite:", "- halts")
+        runLines.lastOption shouldBe Some("*** RUN STOPPED ***")
+      }
+
+      And("TallySuite's test \"counts\" does not run")
+      withClue(result.debugString) {
+        result.treeLines.map(_.trim) should not contain "- counts"
+      }
+    }
+  }
+
   Feature("The test command's failure lists no test") {
 
     Scenario("A failed test is not named outside the human-readable output", AreaTag.HumanReadable) {
