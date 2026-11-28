@@ -107,13 +107,14 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
     shouldHoldNoConsolidatedOutput(result)
   }
 
-  protected def shouldStartNoTestAndWriteNoConsolidatedOutput(build: FixtureBuild, result: TestCommandResult): Unit =
+  protected def shouldStartNoTestAndWriteNoConsolidatedOutput(build: FixtureBuild, result: TestCommandResult): Unit = {
     withClue(result.debugString) {
       andNoFileShouldExistInTheMarkers(build)
 
       And("nothing exists at <report>")
       os.exists(build.jsonOutputFile) shouldBe false
-
-      andTheConsoleShouldShowNoConsolidatedOutput(result)
     }
+
+    andTheConsoleShouldShowNoConsolidatedOutput(result)
+  }
 }

@@ -49,9 +49,9 @@ final class AnotherGoalFailsFirstSpec extends AnyFeatureSpec with GivenWhenThen 
           And("the file at <report> has the content and modification time it had before mill was invoked")
           os.read(build.jsonOutputFile) shouldBe reportBefore
           os.mtime(build.jsonOutputFile) shouldBe reportModifiedBefore
-
-          andTheConsoleShouldShowNoConsolidatedOutput(result)
         }
+
+        andTheConsoleShouldShowNoConsolidatedOutput(result)
       }
     }
 
