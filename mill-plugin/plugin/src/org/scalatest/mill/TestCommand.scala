@@ -18,7 +18,7 @@ import scala.concurrent.duration.DurationInt
 private[mill] final class TestCommand private (
     failFastOffEvaluator: Evaluator,
     commandArguments: TestCommandArguments,
-    jsonOutputFile: Option[JsonOutputFile],
+    outputFiles: ConsolidatedOutputFiles,
     selection: ModuleSelection,
     ctx: TaskCtx,
     now: () => Instant,
@@ -46,11 +46,10 @@ private[mill] final class TestCommand private (
     val output = ctx.log.streams.out
     val stdout = commandArguments.stdout
     val writeToStdout: HumanReadableOutput => Unit = humanReadableOutput => humanReadableOutput.writeTo(line => output.println(line))
-    val humanReadableSinks = Option.when(stdout.writesHumanReadableOutput)(stdout.humanReadableSink(writeToStdout)).toVector
-    var jsonOutputWritten: Either[TestCommandFailure, Unit] = Right(())
+    val stdoutSink = Option.when(stdout.writesHumanReadableOutput)(stdout.humanReadableSink(writeToStdout))
     val consolidation = Consolidation.start(
-      humanReadableSinks,
-      jsonSink = jsonOutputFile.map(file => json => jsonOutputWritten = BuildCtx.withFilesystemCheckerDisabled(file.write(json.writeTo))),
+      stdoutSink.toVector ++ outputFiles.humanReadableSinks,
+      jsonSink = outputFiles.jsonSink,
       moduleSelectors = selection.moduleSelectors,
       buildTool = Some(BuildTool("Mill", BuildInfo.millVersion)),
       startedAt = Some(now())
@@ -66,8 +65,9 @@ private[mill] final class TestCommand private (
     runTasks.foreach { runTask =>
       runTask.failureIn(runResults).foreach(failure => consolidation.addModuleFailure(runTask.module.name, failure))
     }
-    val endedState = consolidation.end(Some(now()))
-    jsonOutputWritten.flatMap { _ =>
+    // Mill's filesystem checker refuses the writes to the files the -f arguments name, outside this task's `dest`.
+    val endedState = BuildCtx.withFilesystemCheckerDisabled(consolidation.end(Some(now())))
+    outputFiles.writeFailure.toLeft(()).flatMap { _ =>
       if (endedState.failed)
         Left(TestCommandFailure.ModulesFailed(consolidation.modulesFailingTheTestCommand))
       else
@@ -127,11 +127,11 @@ private[mill] object TestCommand {
   ): Result[Unit] = {
     val outcome = for {
       commandArguments <- TestCommandArguments.parse(arguments, BuildCtx.workspaceRoot.toNIO)
-      jsonOutputFile = commandArguments.jsonOutputPath.map(new JsonOutputFile(_))
-      _ <- jsonOutputFile.map(file => BuildCtx.withFilesystemCheckerDisabled(file.delete())).getOrElse(Right(()))
+      outputFiles = new ConsolidatedOutputFiles(commandArguments.outputFiles, System.lineSeparator())
+      _ <- BuildCtx.withFilesystemCheckerDisabled(outputFiles.delete())
       selection <- ModuleSelection.from(evaluator, commandArguments.moduleSelectors)
       // Fail-fast off lets every module's tests run, whatever happens to the others' tasks.
-      testCommand = new TestCommand(FailFastOffEvaluator.from(evaluator), commandArguments, jsonOutputFile, selection, ctx, now, systemProperty)
+      testCommand = new TestCommand(FailFastOffEvaluator.from(evaluator), commandArguments, outputFiles, selection, ctx, now, systemProperty)
       _ <- testCommand.checkAndRunTests()
     } yield ()
     outcome.fold(failure => Result.Failure(failure.message), _ => Result.Success(()))

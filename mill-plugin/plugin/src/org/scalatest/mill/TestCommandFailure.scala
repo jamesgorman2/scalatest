@@ -15,15 +15,14 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
   case NoModuleSelector
   case ModuleSelectorsWithNoTestModule(failures: Seq[ModuleSelectorFailure])
   case CannotRunModules(reasons: Seq[CannotRunReason], failedChecks: Seq[FailedModuleCheck])
-  case JsonOutputPathIsFolder(path: Path)
-  case JsonOutputNotDeleted(path: Path, cause: Throwable)
-  case JsonOutputNotWritten(path: Path, cause: Throwable, partlyWrittenFileDeleteFailure: Option[Throwable])
+  case OutputPathIsFolder(path: Path, letter: OutputLetter)
+  case OutputFileNotDeleted(path: Path, letter: OutputLetter, cause: Throwable)
+  case OutputFilesNotWritten(failures: Seq[OutputFileNotWritten])
   case ModulesFailed(modules: Seq[ModuleName])
 
   override def getMessage: String = message
 
   def message: String = {
-    val jsonOutputArgument = TestCommandArguments.jsonOutputArgument
     val separator = TestCommandArguments.separator
     val stdoutFlag = OutputArgumentKind.Stdout.flag
     val fileFlag = OutputArgumentKind.File.flag
@@ -36,7 +35,7 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
       case UnexpectedArgument(argument) =>
         s"The test command takes at most one $stdoutFlag and any number of $fileFlag, each $fileFlag followed by a path. " +
           s"An $stdoutFlag holds ${OutputArgumentKind.Stdout.outputLetterSetsText}. " +
-          s"An $fileFlag holds ${OutputArgumentKind.File.outputLetterSetsText}, and at most one $fileFlag holds ${OutputLetter.Json.character}. " +
+          s"An $fileFlag holds ${OutputArgumentKind.File.outputLetterSetsText}. " +
           s"Either may also hold the formatting characters $formattingCharacters and the filtering characters $filteringCharacters. " +
           s"It was given: $argument"
       case OutputFilesNamingOneFile(earlierArgument, laterArgument, path) =>
@@ -55,13 +54,12 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
           if (failedChecks.isEmpty) Seq.empty
           else "The tests of these selected test modules cannot start:" +: failedChecks.flatMap(_.lines).map("  " + _)
         (cannotRunLines ++ failedCheckLines).mkString("\n")
-      case JsonOutputPathIsFolder(path) =>
-        s"The test command cannot delete $path, the file $jsonOutputArgument names: it is a folder"
-      case JsonOutputNotDeleted(path, cause) =>
-        s"The test command cannot delete $path, the file $jsonOutputArgument names: $cause"
-      case JsonOutputNotWritten(path, cause, partlyWrittenFileDeleteFailure) =>
-        s"The test command cannot write its JSON output to $path, the file $jsonOutputArgument names: $cause" +
-          partlyWrittenFileDeleteFailure.fold("")(deleteFailure => s"; it cannot delete the partly written file either: $deleteFailure")
+      case OutputPathIsFolder(path, letter) =>
+        s"The test command cannot delete $path, the file ${OutputArgumentKind.File.argumentWith(letter)} names: it is a folder"
+      case OutputFileNotDeleted(path, letter, cause) =>
+        s"The test command cannot delete $path, the file ${OutputArgumentKind.File.argumentWith(letter)} names: $cause"
+      case OutputFilesNotWritten(failures) =>
+        failures.map(_.line).mkString("\n")
       case ModulesFailed(modules) =>
         s"The tests of ${EnglishList.of(modules.map(_.value))} failed"
     }

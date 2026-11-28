@@ -13,14 +13,9 @@ private[mill] final case class TestCommandArguments(
     outputFiles: Seq[OutputFile],
     classGlobs: Seq[ClassGlob],
     frameworkArguments: Seq[ScalaTestArgument.Flagged]
-) {
-
-  def jsonOutputPath: Option[Path] = outputFiles.find(_.characters.writesJsonOutput).map(_.path)
-}
+)
 
 private[mill] object TestCommandArguments {
-
-  val jsonOutputArgument: String = OutputArgumentKind.File.flag + OutputLetter.Json.character
 
   val separator: String = "--"
 
@@ -69,8 +64,6 @@ private[mill] object TestCommandArguments {
       workspaceRoot: Path
   ): Either[TestCommandFailure, (TestCommandArguments, List[String])] =
     afterArgument match {
-      case _ if characters.writesJsonOutput && parsed.jsonOutputPath.isDefined =>
-        Left(TestCommandFailure.UnexpectedArgument(argument))
       case Nil =>
         Left(TestCommandFailure.OutputPathMissing(argument))
       case path :: _ if AllowedFlag.isHeldBy(path) =>

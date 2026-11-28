@@ -140,6 +140,19 @@ final class TestCommandOutputArgumentsSpec
       }
     }
 
+    val fileArgumentsHoldingHAndP = Seq("-fHP", "-fPH")
+
+    for (argument <- fileArgumentsHoldingHAndP) {
+      Scenario(s"-o $argument tests.txt writes the human-readable output to the file tests.txt", AreaTag.Json, AreaTag.HumanReadable) {
+        sharedStackSuiteBuild.use { build =>
+          givenStackSuite()
+          val result = whenInvokedWith("-o", argument, "tests.txt")(build.runTestCommand)
+
+          thenTheFileShouldHoldTheHumanReadableOutput(build, os.sub / "tests.txt", result)
+        }
+      }
+    }
+
     val outputArgumentsHoldingOnlyP = Seq(Seq("-oP"), Seq("-fP", "tests.txt"))
 
     for (arguments <- outputArgumentsHoldingOnlyP) {

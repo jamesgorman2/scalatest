@@ -10,7 +10,11 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
 
-  private val path = Paths.get("out", "report.json")
+  private val jsonPath = Paths.get("out", "report.json")
+
+  private val humanReadablePath = Paths.get("out", "tests.txt")
+
+  private val noSpaceLeft = new IOException("no space left")
 
   "A test command failure's message" when {
     "an -f has no path after it" should {
@@ -23,7 +27,7 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
       "say which output arguments the command takes, with their output letters and characters, naming the argument" in {
         TestCommandFailure.UnexpectedArgument("-oJ").message shouldBe
           "The test command takes at most one -o and any number of -f, each -f followed by a path. " +
-          "An -o holds no output letter, H, P, or H with P. An -f holds J, H, P, or H with P, and at most one -f holds J. " +
+          "An -o holds no output letter, H, P, or H with P. An -f holds J, H, P, or H with P. " +
           "Either may also hold the formatting characters w and d and the filtering characters c, x, e, o, m and r. " +
           "It was given: -oJ"
       }
@@ -31,8 +35,8 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
 
     "two -f name one file" should {
       "name both arguments and the file" in {
-        TestCommandFailure.OutputFilesNamingOneFile("-fH", "-fJ", path).message shouldBe
-          s"The test command takes at most one -f naming each file, but its -fH and -fJ both name $path"
+        TestCommandFailure.OutputFilesNamingOneFile("-fH", "-fJ", jsonPath).message shouldBe
+          s"The test command takes at most one -f naming each file, but its -fH and -fJ both name $jsonPath"
       }
     }
 
@@ -150,30 +154,48 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "the JSON output path is a folder" should {
-      "name the path" in {
-        TestCommandFailure.JsonOutputPathIsFolder(path).message shouldBe
-          s"The test command cannot delete $path, the file -fJ names: it is a folder"
+    "an output file's path is a folder" should {
+      "name the path and the argument kind that names it" in {
+        TestCommandFailure.OutputPathIsFolder(jsonPath, OutputLetter.Json).message shouldBe
+          s"The test command cannot delete $jsonPath, the file -fJ names: it is a folder"
+        TestCommandFailure.OutputPathIsFolder(humanReadablePath, OutputLetter.HumanReadable).message shouldBe
+          s"The test command cannot delete $humanReadablePath, the file -fH names: it is a folder"
       }
     }
 
-    "the JSON output file is not deleted" should {
-      "name the path and the cause" in {
-        TestCommandFailure.JsonOutputNotDeleted(path, new IOException("locked")).message shouldBe
-          s"The test command cannot delete $path, the file -fJ names: java.io.IOException: locked"
+    "an output file is not deleted" should {
+      "name the path, the argument kind that names it and the cause" in {
+        TestCommandFailure.OutputFileNotDeleted(jsonPath, OutputLetter.Json, new IOException("locked")).message shouldBe
+          s"The test command cannot delete $jsonPath, the file -fJ names: java.io.IOException: locked"
+        TestCommandFailure.OutputFileNotDeleted(humanReadablePath, OutputLetter.HumanReadable, new IOException("locked")).message shouldBe
+          s"The test command cannot delete $humanReadablePath, the file -fH names: java.io.IOException: locked"
       }
     }
 
-    "the JSON output is not written" should {
-      "name the path and the cause" in {
-        TestCommandFailure.JsonOutputNotWritten(path, new IOException("no space left"), None).message shouldBe
-          s"The test command cannot write its JSON output to $path, the file -fJ names: java.io.IOException: no space left"
+    "an output file is not written" should {
+      "name the output, the path, the argument kind that names it and the cause" in {
+        TestCommandFailure.OutputFilesNotWritten(Seq(OutputFileNotWritten(jsonPath, OutputLetter.Json, noSpaceLeft, None))).message shouldBe
+          s"The test command cannot write its JSON output to $jsonPath, the file -fJ names: java.io.IOException: no space left"
+        TestCommandFailure.OutputFilesNotWritten(Seq(OutputFileNotWritten(humanReadablePath, OutputLetter.HumanReadable, noSpaceLeft, None))).message shouldBe
+          s"The test command cannot write its human-readable output to $humanReadablePath, the file -fH names: java.io.IOException: no space left"
       }
 
       "also name the failed delete of the partly written file" in {
-        TestCommandFailure.JsonOutputNotWritten(path, new IOException("no space left"), Some(new IOException("locked"))).message shouldBe
-          s"The test command cannot write its JSON output to $path, the file -fJ names: java.io.IOException: no space left" +
+        TestCommandFailure.OutputFilesNotWritten(Seq(OutputFileNotWritten(jsonPath, OutputLetter.Json, noSpaceLeft, Some(new IOException("locked"))))).message shouldBe
+          s"The test command cannot write its JSON output to $jsonPath, the file -fJ names: java.io.IOException: no space left" +
             "; it cannot delete the partly written file either: java.io.IOException: locked"
+      }
+    }
+
+    "several output files are not written" should {
+      "name each, one to a line, in the order given" in {
+        val failures = Seq(
+          OutputFileNotWritten(humanReadablePath, OutputLetter.HumanReadable, noSpaceLeft, None),
+          OutputFileNotWritten(jsonPath, OutputLetter.Json, noSpaceLeft, None)
+        )
+        TestCommandFailure.OutputFilesNotWritten(failures).message shouldBe
+          s"The test command cannot write its human-readable output to $humanReadablePath, the file -fH names: java.io.IOException: no space left\n" +
+            s"The test command cannot write its JSON output to $jsonPath, the file -fJ names: java.io.IOException: no space left"
       }
     }
   }

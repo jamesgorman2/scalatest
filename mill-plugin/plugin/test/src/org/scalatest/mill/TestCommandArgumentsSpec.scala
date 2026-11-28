@@ -125,11 +125,10 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
     }
 
     "given -fJ followed by a path" should {
-      "take the path, resolved against the workspace root, as the JSON output file's path, wherever the module selector stands" in {
+      "name the file at the path, resolved against the workspace root, wherever the module selector stands" in {
         val withJsonReport = expected(outputFiles = Seq(jsonReport))
         parsed("core.test", "-fJ", "report.json") shouldBe withJsonReport
         parsed("-fJ", "report.json", "core.test") shouldBe withJsonReport
-        parsed("core.test", "-fJ", "report.json").jsonOutputPath shouldBe Some(inWorkspace("report.json"))
       }
 
       "keep the meaning of -oH or a bare -o beside it" in {
@@ -139,22 +138,21 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
 
       "keep an absolute path" in {
         val absolute = Paths.get("elsewhere", "report.json").toAbsolutePath
-        parsed("core.test", "-fJ", absolute.toString).jsonOutputPath shouldBe Some(absolute)
+        outputFiles("-fJ", absolute.toString).map(_.path) shouldBe Seq(absolute)
       }
 
       "remove the path's . and .. segments" in {
-        parsed("core.test", "-fJ", "reports/../out/./report.json").jsonOutputPath shouldBe Some(inWorkspace("out").resolve("report.json"))
+        outputFiles("-fJ", "reports/../out/./report.json").map(_.path) shouldBe Seq(inWorkspace("out").resolve("report.json"))
       }
     }
 
     "given -fH, -fP or -fHP followed by a path" should {
-      "name the file at the path, but not as the JSON output file" in {
+      "name the file at the path" in {
         outputFiles("-fH", "tests.txt", "-fP", "progress.txt", "-fPH", "both.txt") shouldBe Seq(
           OutputFile("-fH", OutputCharacters(Set(HumanReadable)), inWorkspace("tests.txt")),
           OutputFile("-fP", OutputCharacters(Set(Progress)), inWorkspace("progress.txt")),
           OutputFile("-fPH", OutputCharacters(Set(HumanReadable, Progress)), inWorkspace("both.txt"))
         )
-        parsed("core.test", "-fH", "tests.txt").jsonOutputPath shouldBe None
       }
     }
 
@@ -174,6 +172,8 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
           TestCommandFailure.OutputFilesNamingOneFile("-fH", "-fH", inWorkspace("tests.txt"))
         rejection("core.test", "-fH", "tests.txt", "-fJ", "tests.txt") shouldBe
           TestCommandFailure.OutputFilesNamingOneFile("-fH", "-fJ", inWorkspace("tests.txt"))
+        rejection("core.test", "-fJ", "report.json", "-fJ", "report.json") shouldBe
+          TestCommandFailure.OutputFilesNamingOneFile("-fJ", "-fJ", inWorkspace("report.json"))
       }
 
       "reject them where their paths differ only in . and .. segments" in {
@@ -205,9 +205,11 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
     }
 
     "given a second -fJ" should {
-      "reject it, naming it" in {
-        rejection("core.test", "-fJ", "report.json", "-fJ", "other.json") shouldBe TestCommandFailure.UnexpectedArgument("-fJ")
-        rejection("core.test", "-fJ", "report.json", "-fJc", "other.json") shouldBe TestCommandFailure.UnexpectedArgument("-fJc")
+      "name each file, in the order given" in {
+        outputFiles("-fJ", "report.json", "-fJc", "other.json") shouldBe Seq(
+          jsonReport,
+          OutputFile("-fJc", OutputCharacters(Set(Json), filteringCharacters = Set(FilteringCharacter.SucceededTests)), inWorkspace("other.json"))
+        )
       }
     }
 
