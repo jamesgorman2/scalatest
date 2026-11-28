@@ -18,7 +18,7 @@ final class HumanReadableOutputsSpec extends AnyFeatureSpec with GivenWhenThen w
         Vector(uncoloured.uncoloured, withDurations.withFormatting(FormattingCharacter.Durations))
       )
 
-      When("the library consolidates a run whose test adds fails into both")
+      When("the library consolidates into both outputs a run whose test adds fails")
       consolidation.addRunOf(failedRun)
       consolidation.end()
 
@@ -38,7 +38,7 @@ final class HumanReadableOutputsSpec extends AnyFeatureSpec with GivenWhenThen w
       consolidation.addRunOf(failedRun)
       consolidation.end()
 
-      Then("both receive the same lines, the summary line among them")
+      Then("both receive the same lines, including the summary line")
       first.lines should not be empty
       second.lines shouldBe first.lines
     }

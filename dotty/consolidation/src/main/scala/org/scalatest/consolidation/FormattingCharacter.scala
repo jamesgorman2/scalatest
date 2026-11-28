@@ -6,6 +6,6 @@ enum FormattingCharacter {
   /** `w`: prints the lines without colour. */
   case WithoutColour
 
-  /** `d`: prints the duration of each node shown that has one, as ScalaTest's `-oD` prints a test's duration. */
+  /** `d`: prints the duration of each shown node that has one, as ScalaTest's `-oD` does for a test. */
   case Durations
 }

@@ -32,7 +32,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
       When("the library consolidates it into an output with `w`")
       val output = timedOutputAfter(FormattingCharacter.WithoutColour)(_.addRunOf(stackSpecRun))
 
-      Then("no line, the summary line among them, carries an ANSI escape sequence")
+      Then("no line, including the summary line, carries an ANSI escape sequence")
       output.lines should not be empty
       all(output.lines) should not include "\u001b"
     }
@@ -41,7 +41,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
   Feature("Durations, only where `d` is among the output's formatting characters") {
 
     Scenario("With `d`, the line of each test, scope, suite and module with a duration ends with that duration") {
-      Given("a run of StackSpec, whose suite, scope and tests have durations, in the module core.test, timed for 750 milliseconds")
+      Given("the module core.test, timed for 750 milliseconds, with a run of StackSpec whose suite, scope and tests have durations")
       When("the library consolidates it into an output with `d`")
       val tree = treeWithDurations { consolidation =>
         consolidation.timeModule(module, Some(Instant.ofEpochMilli(2000L)), Some(Instant.ofEpochMilli(2750L)))
@@ -86,7 +86,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     }
 
     Scenario("Without `d`, no line carries a duration") {
-      Given("a run of StackSpec, whose suite, scope and tests have durations, in the module core.test, timed")
+      Given("the timed module core.test, with a run of StackSpec whose suite, scope and tests have durations")
       When("the library consolidates it into an output without `d`")
       val output = timedOutputAfter(FormattingCharacter.WithoutColour) { consolidation =>
         consolidation.timeModule(module, Some(Instant.ofEpochMilli(2000L)), Some(Instant.ofEpochMilli(2750L)))
@@ -121,7 +121,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
       tree should startWith("Consolidated tests: (3 seconds, 500 milliseconds)\n")
     }
 
-    Scenario("With `d`, the line of a completed run with no output, and of the root with no failure or output, stay hidden") {
+    Scenario("With `d`, a completed run with no output and a root with no failure or output still show no line") {
       Given("a completed run, whose RunCompleted carries a duration, and no failure or output attached to the root")
       When("the library consolidates it into an output with `d`")
       val tree = treeWithDurations(_.addRunOf(stackSpecRun))
@@ -131,7 +131,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
       tree should not include "Consolidated tests:"
     }
 
-    Scenario("With `d`, the line of an ignored test, which has no duration, is unchanged") {
+    Scenario("With `d`, the line of an ignored test carries no duration") {
       Given("a run of CalculatorSuite, whose test adds is ignored")
       When("the library consolidates it into an output with `d`")
       val tree = treeWithDurations(
@@ -143,7 +143,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
       tree should not include "!!! IGNORED !!! ("
     }
 
-    Scenario("With `d`, the line of a module whose tests did not start, which has no duration, is unchanged") {
+    Scenario("With `d`, the line of a module whose tests did not start carries no duration") {
       Given("a module whose tests did not start, with its failure attached and no times")
       When("the library consolidates it into an output with `d`")
       val tree = treeWithDurations(_.addModuleFailure(module, "core.test failed to compile"))
@@ -192,7 +192,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
           |    - adds""".stripExpectedMargin
     }
 
-    Scenario("With `d`, a scope and a test whose closing ScalaTest never reported carry no duration") {
+    Scenario("With `d`, a scope and a test whose closing events ScalaTest never reported carry no duration") {
       Given("a run that aborted inside the test adds, in the scope Calculator, after both opened")
       When("the library consolidates it into an output with `d`")
       val tree = treeWithDurations(
