@@ -10,7 +10,7 @@ Decisions behind `../ARCHITECTURE.md` on how each event's place in the test stru
 - Inferring each node's parent from `Ordinal` prefixes, as IntelliJ's reporter does (`../ARCHITECTURE.md` § External systems), fails under the `Framework`, where every task of a run shares one linear ordinal tracker.
 - Handing only the events core sends to the emitter misses the events user code builds and sends itself, and those of an instance run where no invocation context is set.
 
-**Reasoning** An event without an origin carries only the `suiteId` and test name it names, which are ambiguous across a run, and nothing names its node once the events of different suites and tests merge. A structure wrapper on each suite, nested suite and test receives it before that merge and hands it to the emitter with its own node, below which the event's data names its node. This keeps the structure without changing any event, so the build tool still receives the test-interface events 3.2.20 sends (`../SPECIFICATION.md` R-051).
+**Reasoning** An event without an origin carries only the `suiteId` and test name it names, which are ambiguous across a run, and nothing names its node once the events of different suites and tests merge. A structure wrapper on each suite, nested suite and test receives such an event before that merge and hands it to the emitter with the wrapper's own node. The event's data then names the event's node at or below the wrapper's node. This keeps the structure without changing any event, so the build tool still receives the test-interface events 3.2.20 sends (`../SPECIFICATION.md` R-051).
 
 **Costs** Every path that builds `Args` for a suite or test must install a wrapper.
 
@@ -68,7 +68,7 @@ Decisions behind `../ARCHITECTURE.md` on how each event's place in the test stru
 
 **Alternatives** Registering such an instance as its run starts needs a process-wide map of instances, which every run in the JVM consults, `../SPECIFICATION.md` R-001 runs included.
 
-**Reasoning** No context is set only where user code runs an instance on a thread it started or on an `ExecutionContext` it supplied, which the engine cannot see into. Its events still reach the structure wrapper of the enclosing suite or test through `args.reporter`, which assigns them, as it assigns the events user code builds, at or below its own node.
+**Reasoning** No context is set only where user code runs an instance on a thread it started or on an `ExecutionContext` it supplied, which the engine cannot see into. Such an instance's events still reach the structure wrapper of the enclosing suite or test through `args.reporter`. That wrapper assigns them at or below its own node, as it assigns the events user code builds.
 
 **Costs** Such an instance's scopes are lost, so its tests sit directly under its suite, and two such instances with one `suiteId` under one node merge. An event of such an instance that reaches no wrapper is lost.
 
@@ -83,7 +83,7 @@ Decisions behind `../ARCHITECTURE.md` on how each event's place in the test stru
 - A child node for each such instance leaves the tests a `@WrapWith` wrapper or a per-test trait's suite declares as nodes that never start.
 - Naming the sites that run such instances misses a custom wrapper and any user code that does the same.
 
-**Reasoning** Such an instance reports the suite's own name, suite ID and test names, so 3.2.20's reporters already see it as that suite. One rule at registration covers every site, with no class-specific code. Where the instance registers other tests than the suite declared, its further `structure` replaces them.
+**Reasoning** Such an instance reports the suite's own name, suite ID and test names, so 3.2.20's reporters already see it as that suite. One rule at registration covers every site, with no class-specific code. Where the instance registers tests other than those the suite declared, a further `structure` replaces the declared tests with the instance's.
 
 **Costs** A suite that runs another suite sharing its `suiteId` as a distinct suite outside its tests has that suite's runs merged into its own node.
 
@@ -95,10 +95,10 @@ Decisions behind `../ARCHITECTURE.md` on how each event's place in the test stru
 
 **Alternatives**
 
-- An ID the emitter mints for each suite instance needs a process-wide map of instances, which every run in the JVM pays for, and delays the events of an instance placed late.
+- An ID the emitter mints for each suite instance needs a process-wide map of instances, which every run in the JVM pays for, and makes the emitter hold an instance's events until the emitter learns the instance's place in the test structure.
 - An ID from the `suiteId` alone merges the helper suites of two tests into one node with two parents.
 
-**Reasoning** The engine sets the invocation context, the node and execution the code on a thread runs in, around each top-level suite's run, a suite's run outside its tests, its test bodies, distributor tasks and tasks on its own async `ExecutionContext`. An instance therefore knows its parent as it starts. Its ID then follows from the parent's node path and its own place under it, and the `structure` that contains a node is written before the node's first event.
+**Reasoning** The engine sets the invocation context (the node and execution the code on a thread runs in) around each site `../ARCHITECTURE.md` § Modules § ScalaTest core, Emitter lists. An instance therefore knows its parent as it starts. Its ID then follows from the parent's node path and its own place under it, and the `structure` that contains a node is written before the node's first event.
 
 **Costs** IDs grow with nesting, and a helper suite that two tests run is two nodes.
 

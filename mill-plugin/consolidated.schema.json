@@ -206,7 +206,7 @@
           "$ref": "#/$defs/discovery"
         },
         "outcome": {
-          "description": "The run's outcome where it aborted or stopped. A run that does not finish, whose event stream ends before it records how the run ended, is `aborted`. Absent where the run completed.",
+          "description": "The run's outcome where it aborted or stopped. A run that does not finish, whose event stream ends without recording how the run ended, is `aborted`. Absent where the run completed.",
           "enum": ["aborted", "stopped"]
         },
         "reason": {

@@ -23,7 +23,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 
 - An emitter in ScalaTest that sends one run's events, test structure and the output it captures in a single test event log.
 - A consolidation library that produces the consolidated output from many runs.
-- A Mill plugin that hosts the consolidation library, reads the test event log of each run it starts, and adds the consolidated test command, which runs the tests of every test module its module selectors name, with the emitter on.
+- A Mill plugin that hosts the consolidation library, reads the test event log of each run it starts, and adds the consolidated test command. The consolidated test command runs the tests of every test module its module selectors name, with the emitter on.
 - The consolidated test command's output arguments:
   - progress and human-readable output on its stdout or in files;
   - JSON output in files;
@@ -113,7 +113,7 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 ### Outcomes and durations
 
 - R-098a Every test has a recorded outcome. 
-- R-098b A scope has an outcome only when that execution is pending or aborted.
+- R-098b An execution of a scope has an outcome only when that execution is pending or aborted.
 - R-098c An execution of a suite has an outcome only when that execution is aborted. 
 - R-098d A run has an outcome only when the run is aborted or stopped. 
 - R-098e A module has an outcome only when an error is attached to it.
@@ -138,13 +138,13 @@ A throwable is compared on its class, its message and its chain of causes, and, 
   - optional class globs and framework arguments, as Mill's `testOnly` takes them, applying alike to every selected test module;
   - whether the consolidated test command halts on the first failure (`--halt-on-failure`) or runs every selected test module.
 - R-126 A build can define a module that presets a consolidated test command's arguments, such as module selectors and tags, so that a `mill` command naming only that module runs that consolidated test command.
-- R-125a The consolidated test command accepts and passes on the following ScalaTest arguments with their values: `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` or `-W`.
+- R-125a The consolidated test command accepts and passes on the following ScalaTest arguments with their values: `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W`.
 - R-125b The consolidated test command fails on any unknown arguments
 - R-056a Unless `--halt-on-failure` is given, the consolidated test command runs the tests of every selected test module whatever happens to other modules' runs, whether or not Mill's `--keep-going` is given.
 
 ### ScalaTest Arguments
 
-- R-142 any test module `testArgsDefault` arguments not in  `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` or `-W` are suppressed and not passed to ScalaTest. An argument ScalaTest does not recognise fails the consolidated test command before any test starts, naming it.
+- R-142 A test module's `testArgsDefault` arguments outside `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W` are suppressed and not passed to ScalaTest. An argument ScalaTest does not recognise fails the consolidated test command before any test starts, naming the argument.
 
 ### Running the tests
 
@@ -169,10 +169,10 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-027 Human-readable and JSON output are written after the last run has ended.
 - R-106h The consolidated test command writes its output on stdout through Mill, with Mill's line prefix.
 - R-047 The consolidated test command writes no JUnit XML report.
-- R-040 Nothing that a run a consolidated test command starts writes to stdout or stderr reaches the console except through the consolidated output.
+- R-040 Nothing written to stdout or stderr by a run that a consolidated test command starts reaches the console except through the consolidated output.
 - R-129 No line that Mill's test runner writes for a test class it runs, such as `Running Test Class <name>`, is captured from the processes of a run a consolidated test command starts.
 - R-050a the consolidated test command neither captures nor changes the output of other tasks named on the same `mill` command line, or Mill's own output
-- R-050b when the consolidated test command is run with tasks, or run multiple times within a single invocation of `mill`, it may interleave output
+- R-050b when the consolidated test command is run with other tasks, or run multiple times within a single invocation of `mill`, it may interleave output
 - R-044 For each run a consolidated test command starts, the console does not show the following outside the consolidated output:
   - Mill's list of failed tests;
   - the progress Mill's test runner shows for the tests of the run's module, such as each worker's current test class and the count of classes completed;
@@ -204,14 +204,14 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-106b Human-readable output prints the node tree with each child indented from its parent.
 - R-106c Human-readable output prints every module, suite, scope and test of the node tree, except:
   - where a filtering character removes nodes
-  - where a subtree contains identical aborted messages, only the root is printed
+  - where a subtree contains identical aborted messages, only the subtree's top node is printed
 - R-106d Human-readable output prints each node's outcome and outcome message.
 - R-106e Human-readable output prints the output attached to each node, less what the filtering characters given omit
 - R-106f Human-readable output prints in colour, unless the `w` formatting character is given
 - R-106g Human-readable output prints durations only when the `d` formatting character is given
 - R-143 Human-readable output shows the root only where the root failed or has output attached.
 - R-144 Human-readable output shows a run only where the run has output attached, the run aborted or stopped, or the run was assigned test classes and ran none of them.
-- R-140 Human-readable output starts after the last progress output, if they are enabled together
+- R-140 Human-readable output starts after the last progress output, if human-readable and progress output are enabled together
 - R-141 Human-readable output ends with a summary line that is identical to the last progress output, regardless of whether progress output was enabled.
 
 ### JSON output

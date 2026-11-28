@@ -16,7 +16,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ## A run that did not complete fails the test command, even where Mill's test task passes it.
 
-**Alternatives** Passing or failing it as Mill's test task does keeps the two results alike, but lets a build whose tests never finished look green.
+**Alternatives** Passing or failing such a run as Mill's test task does keeps the two results alike, but lets a build whose tests never finished look green.
 
 **Reasoning** A run that did not complete leaves tests unrun, a gap in coverage whatever ended it (`../SPECIFICATION.md` R-046c, R-137).
 
@@ -30,9 +30,9 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Alternatives**
 
-- Running it as Mill does, showing only what its processes wrote to stdout and stderr and whether it passed, supports mixed builds, but every requirement on test structure, failures and test output would need an exemption for it.
-- Skipping it with a warning yields a report that looks complete when it is not.
-- Showing it with an outcome of its own (R-098e) lets the other modules run, but spends a whole test run on a command already bound to fail.
+- Running such a module as Mill does, showing only what its processes wrote to stdout and stderr and whether it passed, supports mixed builds, but every requirement on test structure, failures and test output would need an exemption for that module.
+- Skipping such a module with a warning yields a report that looks complete when it is not.
+- Showing such a module with an outcome of its own (R-098e) lets the other modules run, but spends a whole test run on a command already bound to fail.
 
 **Reasoning** Every requirement then holds for every run in the consolidated output, and the failure comes before any time is spent on tests (`../SPECIFICATION.md` R-059).
 
@@ -66,7 +66,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Reasoning** Where the user trades coverage for speed, the output still shows which modules did not run.
 
-**Costs** Under it, which modules report depends on timing again, as under Mill's fail-fast, because modules run unordered and in parallel.
+**Costs** Under `--halt-on-failure`, which modules report depends on timing again, as under Mill's fail-fast, because modules run unordered and in parallel.
 
 **Settled by** [Which runs does one set of consolidated output cover, and how does the user start it?](https://github.com/jamesgorman2/scalatest/issues/35).
 
@@ -88,8 +88,8 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Alternatives**
 
-- Leaving it to Mill's own console error omits it from the report (`../SPECIFICATION.md` R-098e).
-- Showing it without failing the test command lets a build whose tests never ran look green.
+- Leaving such a module to Mill's own console error omits the module from the report (`../SPECIFICATION.md` R-098e).
+- Showing such a module without failing the test command lets a build whose tests never ran look green.
 
 **Reasoning** A module that did not run is a gap in coverage whatever stopped it, so the test command fails (R-046c, R-137) and the consolidated output shows both that it did not run and why (R-098e). Counting it as a failure makes `--halt-on-failure` stop on it as on any other (R-055).
 
@@ -108,7 +108,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Reasoning** Of the Mill mechanisms examined, only an exclusive command that takes the `Evaluator` has a start, an end and the failure path (`../research/mill-command-lifetime.md` § 2, § 3). Confining the plugin's replacement of a module's test task to that command keeps `../SPECIFICATION.md` R-003 and R-060 without the replacement having to stand aside for other launches.
 
-**Costs** Users run a command other than `mill __.test`, built on evaluator commands that Mill documents as experimental, and get no consolidated output when an earlier goal on the command line fails without `--keep-going` (`../SPECIFICATION.md` R-062). `+` cannot join module selectors, one set of class globs and framework arguments applies to every module (R-055), and nothing covers `testLocal` or `testCached`.
+**Costs** Users run a command other than `mill __.test`. That command is built on evaluator commands that Mill documents as experimental, and gives no consolidated output when an earlier goal on the command line fails without `--keep-going` (`../SPECIFICATION.md` R-062). `+` cannot join module selectors, one set of class globs and framework arguments applies to every module (R-055), and nothing covers `testLocal` or `testCached`.
 
 **Settled by** [Which runs does one set of consolidated output cover, and how does the user start it?](https://github.com/jamesgorman2/scalatest/issues/35).
 
@@ -118,9 +118,9 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Alternatives** A plugin trait mixed into each test module, exposing the protected `testTask` and `aheadOfTimeDiscoveredTestClassesIfNeeded`, needs every module definition changed; a selected module without it would be neither run, as `../SPECIFICATION.md` § Scope requires, nor failed by R-059.
 
-**Reasoning** `../SPECIFICATION.md` § Scope and the entry "Only an explicit test command produces consolidated output…" have the test command run any test module its selectors name, so the plugin must reach each module's tests from outside it (R-092). With no trait, evaluating the module's public `testForked` or `testOnly` with the plugin's own `TaskCtx` did so on every runtime, and driving Mill's test queue from the plugin did so on the JVM. Both kept each run's output off the console, gave it to the plugin (R-040, R-097a), and matched Mill's own task (R-053a, R-053b); driving the test queue also held R-044 (`capture-and-console.md` "`../SPECIFICATION.md` R-040, R-097a and R-044 hold on every runtime, though meeting them needs Mill API that Mill does not keep stable.").
+**Reasoning** `../SPECIFICATION.md` § Scope and the entry "Only an explicit test command produces consolidated output…" have the test command run any test module its selectors name, so the plugin must reach each module's tests from outside it (R-092). With no trait, evaluating the module's public `testForked` or `testOnly` with the plugin's own `TaskCtx` did so on every runtime, and driving Mill's test queue from the plugin did so on the JVM. Both kept each run's output off the console, gave it to the plugin (R-040, R-097a), and matched Mill's own task (R-053a, R-053b). Driving the test queue also held R-044 (`capture-and-console.md` "`../SPECIFICATION.md` R-040, R-097a and R-044 hold on every runtime, though meeting them needs Mill API that Mill does not keep stable.").
 
-**Costs** On Scala.js and Native the plugin relies on Mill's own test body running correctly under a `TaskCtx` it did not build, and on the JVM it drives Mill's test queue itself (`architecture-running-tests.md` "The plugin runs a module's test discovery itself…"); a Mill change can break either route at run time, not compile time.
+**Costs** On Scala.js and Native the plugin relies on Mill's own test body running correctly under a `TaskCtx` it did not build, and on the JVM it drives Mill's test queue itself (`architecture-running-tests.md` "The plugin runs a module's test discovery itself…"). A Mill change can break either route at run time, not compile time.
 
 **Settled by**
 
@@ -213,7 +213,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Alternatives** Passing a cancelled test, as ScalaTest 3.2.20 does under sbt and Mill's test task, keeps existing builds green, but lets a build whose tests did not run for want of a precondition look green.
 
-**Reasoning** A test is cancelled where a precondition it needs is not met, so it did not test what it was written to test. If that did not fail the test command, a cancelled test would be an error a build could ignore, and no error should be ignorable (`../SPECIFICATION.md` R-046a, R-137).
+**Reasoning** A test is cancelled where a precondition it needs is not met, so it did not test what it was written to test. If a cancelled test did not fail the test command, it would be an error a build could ignore, and no error should be ignorable (`../SPECIFICATION.md` R-046a, R-137).
 
 **Costs** A build with a cancelled test passes under Mill's test task and ScalaTest 3.2.20 and fails under the test command.
 

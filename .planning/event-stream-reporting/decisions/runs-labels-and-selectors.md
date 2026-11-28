@@ -10,7 +10,7 @@ Decisions behind `../SPECIFICATION.md` on which node an error or a discovery run
 - Showing a run whose tests failed moves a suite out of the module's list whenever one of its tests fails, though the failure is the test's and the run did nothing unusual.
 - Hiding a run that was assigned test classes and ran none leaves nothing in the output to tie the missing classes to a worker.
 
-**Reasoning** Runs are recorded so that a reader can see when suites may have run in parallel, and human-readable output hides that unless the run itself matters: its own output, how it ended, or work it accepted and did not do. A worker that was started but did no work is not interesting; a worker that accepted work and did none is.
+**Reasoning** Runs are recorded so that a reader can see when suites may have run in parallel, and human-readable output hides a run unless the run itself matters: its own output, how it ended, or work it accepted and did not do. A worker that was started but did no work is not interesting; a worker that accepted work and did none is.
 
 **Costs** The human-readable output does not show which suites shared a worker unless the run is shown; a reader who needs that reads the JSON output.
 
@@ -23,7 +23,7 @@ Decisions behind `../SPECIFICATION.md` on which node an error or a discovery run
 **Alternatives**
 
 - Keeping such errors on the root, each naming its module in its message, leaves a tool parsing messages to learn which module failed.
-- Moving only the failures of a module's tests not starting or of its class globs matching no test leaves the module's other failures, such as a worker failing to start, on the root.
+- Moving to the module only two failures, its tests not starting and its class globs matching no test, leaves the module's other failures, such as a worker failing to start, on the root.
 
 **Reasoning** This fork exists so that tools read test output without parsing its text. The tree already names each module, so a module's node is where a reader looks for that module's failures.
 
