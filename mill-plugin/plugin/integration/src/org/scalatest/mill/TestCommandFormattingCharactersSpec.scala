@@ -167,6 +167,22 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
       }
     }
 
+    Scenario("With d, a stopped run's line ends with the run's duration") {
+      withStackSpecBuild { build =>
+        givenStackSpec()
+        And("core.test also holds the suite HaltSuite, an AnyFunSuite whose one test halts requests that the run stop")
+        build.addSuites("HaltSuite")
+        val result = whenInvokedWith("-oHd")(build.runTestCommand)
+
+        Then(
+          "in the human-readable output on stdout, the line for the stopped run should be the run's line followed by a space and the run's duration in parentheses, such as Run 1: (850 milliseconds)"
+        )
+        withClue(result.debugString) {
+          result.treeLines.map(_.trim).filter(_.startsWith("Run ")).map(Durations.replaced) shouldBe Seq("Run 1: (<duration>)")
+        }
+      }
+    }
+
     for (hidden <- hiddenNodes) {
       Scenario(s"With d, the line of ${hidden.node} stays hidden") {
         sharedStackSpecBuild.use { build =>
