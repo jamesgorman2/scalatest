@@ -25,7 +25,8 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
 
   private val failedPopsLine: String = "- pops *** FAILED ***"
 
-  // The cases' values are methods: a case's constructor argument would read the enclosing suite's testsTxt as null.
+  // The cases' values are methods: the compiler builds this enum's cases at the start of the suite's constructor,
+  // before testsTxt is assigned, so a case's constructor argument would read testsTxt as null.
   private enum HumanReadableOutputPlace {
     case OnStdout
     case InTestsTxt
@@ -68,25 +69,44 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
     }
   }
 
-  private def linesFor(nodeLine: String, result: TestCommandResult): Seq[String] =
-    result.treeLines.map(_.trim).filter(line => line == nodeLine || line.startsWith(s"$nodeLine "))
+  private def linesFor(line: String, result: TestCommandResult): Seq[String] =
+    result.treeLines.map(_.trim).filter(printed => printed == line || printed.startsWith(s"$line "))
 
-  private def theLineShouldEndWithItsDuration(node: String, nodeLine: String, result: TestCommandResult): Unit = {
+  private def runLines(result: TestCommandResult): Seq[String] =
+    result.treeLines.map(_.trim).filter(_.startsWith("Run "))
+
+  private def theLineShouldEndWithItsDuration(description: String, line: String, result: TestCommandResult): Unit = {
     Then(
-      s"in the human-readable output on stdout, the line for $node should be $nodeLine followed by a space and the duration of $node in parentheses, such as $nodeLine (12 milliseconds)"
+      s"in the human-readable output on stdout, the line for $description should be $line followed by a space and the duration of $description in parentheses, such as $line (12 milliseconds)"
     )
-    lineShouldEndWithADuration(nodeLine, result)
+    linesShouldBeOneEndingWithADuration(linesFor(line, result), line, result)
   }
 
-  private def lineShouldEndWithADuration(nodeLine: String, result: TestCommandResult): Unit =
+  private def theStoppedRunsLineShouldEndWithItsDuration(result: TestCommandResult): Unit = {
+    Then(
+      "in the human-readable output on stdout, the line for the stopped run should be the run's line followed by a space and the run's duration in parentheses, such as Run 1: (850 milliseconds)"
+    )
+    linesShouldBeOneEndingWithADuration(runLines(result), "Run 1:", result)
+  }
+
+  private def linesShouldBeOneEndingWithADuration(lines: Seq[String], line: String, result: TestCommandResult): Unit =
     withClue(result.debugString) {
-      linesFor(nodeLine, result).map(Durations.replaced) shouldBe Seq(s"$nodeLine (<duration>)")
+      lines.map(Durations.replaced) shouldBe Seq(s"$line (<duration>)")
     }
 
-  private def theLineShouldBe(node: String, nodeLine: String, result: TestCommandResult): Unit = {
-    Then(s"in the human-readable output on stdout, the line for $node should be $nodeLine")
+  private def theLineShouldBe(description: String, line: String, result: TestCommandResult): Unit = {
+    Then(s"in the human-readable output on stdout, the line for $description should be $line")
     withClue(result.debugString) {
-      linesFor(nodeLine, result) shouldBe Seq(nodeLine)
+      linesFor(line, result) shouldBe Seq(line)
+    }
+  }
+
+  private def noLineShouldStartWith(lineStart: String, result: TestCommandResult): Unit = {
+    Then(s"the human-readable output on stdout should hold no line starting $lineStart")
+    // The root's line would come before the first module's line, where the tree's lines start.
+    withClue(result.debugString) {
+      result.treeLines should not be empty
+      result.unprefixedStdoutLines.map(_.trim).filter(_.startsWith(lineStart)) shouldBe empty
     }
   }
 
@@ -177,10 +197,7 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
         build.addSuites("HaltSuite")
         val result = whenInvokedWith("-oHd")(build.runTestCommand)
 
-        Then(
-          "in the human-readable output on stdout, the line for the stopped run should be the run's line followed by a space and the run's duration in parentheses, such as Run 1: (850 milliseconds)"
-        )
-        lineShouldEndWithADuration("Run 1:", result)
+        theStoppedRunsLineShouldEndWithItsDuration(result)
       }
     }
 
@@ -190,13 +207,7 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
           givenStackSpec()
           val result = whenInvokedWith("-oHd")(build.runTestCommand)
 
-          Then(s"the human-readable output on stdout should hold no line starting ${hidden.lineStart}")
-          // The root's line would come before the first module's line, where the tree's lines start.
-          val stdoutLines = result.unprefixedStdoutLines.map(_.trim)
-          withClue(result.debugString) {
-            result.treeLines should not be empty
-            stdoutLines.filter(_.startsWith(hidden.lineStart)) shouldBe empty
-          }
+          noLineShouldStartWith(hidden.lineStart, result)
         }
       }
     }
