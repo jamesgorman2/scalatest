@@ -29,9 +29,6 @@ trait SeveralModulesFixture extends JsonOutputFixture with SharedFixtureBuilds w
   protected def andAlphaTestHoldsAlpha1AndAlpha2AndBetaTestHoldsBeta1(): Unit =
     And("alpha.test holds the suites Alpha1 and Alpha2, whose classes are samples.Alpha1 and samples.Alpha2, and beta.test holds the suite Beta1, whose class is samples.Beta1")
 
-  protected def andEachArgumentReachesMillAsWritten(): Unit =
-    And("each argument of a mill command line reaches mill exactly as written, with no shell expansion")
-
   protected def andNothingExistsAtTheReport(): Unit =
     And("<report> is an absolute path at which nothing exists")
 
@@ -41,15 +38,8 @@ trait SeveralModulesFixture extends JsonOutputFixture with SharedFixtureBuilds w
   protected def addToTestModule(build: FixtureBuild, module: String, members: String*): Unit =
     build.replaceInBuild(moduleWithEmptyTestModule(module), moduleWithTestModuleHolding(module, members*))
 
-  protected def moduleWithEmptyTestModule(module: String): String =
-    Seq(
-      s"object $module extends SampleModule {",
-      "  object test extends SampleTests",
-      "}"
-    ).mkString("\n")
-
   protected def replaceInSuite(build: FixtureBuild, module: String, suite: String)(from: String, to: String): Unit =
-    build.replaceInSource(build.workspace / module / "test" / "src" / "samples" / s"$suite.scala", from, to)
+    build.replaceInSource(build.samplesOf(module) / s"$suite.scala", from, to)
 
   protected def runTestCommandWithTwoJobsParsingJsonOutput(build: FixtureBuild, millFlags: String*)(selectors: String*): (TestCommandResult, JsonNode) =
     build.resultAndJsonOutput(runTestCommandWithTwoJobsWritingJsonOutput(build, millFlags*)(selectors*))

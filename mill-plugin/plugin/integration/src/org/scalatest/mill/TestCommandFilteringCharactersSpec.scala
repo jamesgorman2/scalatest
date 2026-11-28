@@ -7,11 +7,15 @@ import org.scalatest.mill.tags.AreaTag
 import org.scalatest.mill.tags.HumanReadable
 
 @HumanReadable
-final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with SharedFixtureBuilds {
+final class TestCommandFilteringCharactersSpec
+    extends AnyFeatureSpec
+    with GivenWhenThen
+    with should.Matchers
+    with SharedFixtureBuilds
+    with FixtureBuildSteps
+    with CoreTestCommandStep {
 
   private val testsTxt: os.SubPath = os.sub / "tests.txt"
-
-  private val queueTestSamples: os.SubPath = os.sub / "queue" / "test" / "src" / "samples"
 
   private val sharedStackSpecBuild: SharedFixtureBuild =
     sharedFixtureBuild(
@@ -21,68 +25,102 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
         .and(WorkspaceReset.nothingAt(testsTxt))
     )(_ => ())
 
-  private val escapeSequence = "\u001b\\[[0-9;]*[A-Za-z]".r
-
   private val indentationOfOneLevel: String = "  "
 
-  private val stackSpecFile: String = "StackSpec.scala"
+  private final case class DataTable(header: Seq[String], rows: Seq[Seq[String]]) {
 
-  private val aSetLine: String = """  describe("A set") {"""
+    def text: String = {
+      val lines = header +: rows
+      val widths = header.indices.map(column => lines.map(_(column).length).max)
+      lines.map(cells => cells.zip(widths).map((cell, width) => cell.padTo(width, ' ')).mkString("    | ", " | ", " |")).mkString("\n")
+    }
+  }
 
-  private val aHeapLine: String = """  describe("A heap") {"""
-
-  private val whenEmptyLine: String = """    describe("when empty") {"""
-
-  private def givenStackSpec(): Unit =
-    Given(
-      "core.test holds StackSpec, an AnyFunSpec whose scope A stack holds pushes, which sends the note pushed, then succeeds; " +
-        "pops, which sends the info checked, the markup popped and the note noted, then fails; peeks, which is ignored; " +
-        "and clears, which is pending; and whose scope when empty, in the scope A set, holds has size 0, which succeeds"
+  private val stackSpecsScopesAndTests: DataTable =
+    DataTable(
+      Seq("scope", "test", "what the test does"),
+      Seq(
+        Seq("A stack", "pushes", "sends the note pushed, then succeeds"),
+        Seq("A stack", "pops", "sends the info checked, the markup popped and the note noted, then fails"),
+        Seq("A stack", "peeks", "is ignored"),
+        Seq("A stack", "clears", "is pending"),
+        Seq("when empty in A set", "has size 0", "succeeds")
+      )
     )
 
-  private def addScopeToStackSpec(build: FixtureBuild, scopeLines: String*): Unit =
-    build.replaceInSample(stackSpecFile, aSetLine, (scopeLines :+ "" :+ aSetLine).mkString("\n"))
+  private enum StackSpecScope(val name: String, depth: Int) {
+    case AQueue extends StackSpecScope("A queue", 1)
+    case AHeap extends StackSpecScope("A heap", 1)
+    case WhenEmpty extends StackSpecScope("when empty", 2)
+
+    def line: String = "  " * depth + s"""describe("$name") {"""
+
+    def indentedInside(code: String): String = "  " * (depth + 1) + code
+  }
+
+  private enum TestOfAPendingScope(val description: String, val source: String) {
+    case Shrinks extends TestOfAPendingScope("shrinks, which fails", """it("shrinks") { fail("the heap is empty") }""")
+    case Skips extends TestOfAPendingScope("skips, which is ignored", """ignore("skips") {}""")
+    case Grows extends TestOfAPendingScope("grows, which succeeds", """it("grows") {}""")
+  }
+
+  private final class StackSpecSample(build: FixtureBuild) {
+
+    private val fileName: String = "StackSpec.scala"
+
+    private val aSetLine: String = """  describe("A set") {"""
+
+    def addPendingScope(scope: StackSpecScope, tests: TestOfAPendingScope*): Unit = {
+      val scopeLines = scope.line +: tests.map(test => scope.indentedInside(test.source)) :+ scope.indentedInside("pending") :+ "  }"
+      build.replaceInSample(fileName, aSetLine, (scopeLines :+ "" :+ aSetLine).mkString("\n"))
+    }
+
+    def sendInfoOutsideTheTests(scope: StackSpecScope, info: String): Unit =
+      build.replaceInSample(fileName, scope.line, Seq(scope.line, scope.indentedInside(s"""info("$info")""")).mkString("\n"))
+  }
+
+  extension (build: FixtureBuild) {
+
+    private def stackSpec: StackSpecSample = new StackSpecSample(build)
+  }
+
+  private def givenTheBackground(): Unit = {
+    givenABuildThatAddsTheMillPlugin()
+    And(
+      "the build's JVM test module core.test tests with com.edc::scalatest at that release and holds the suite StackSpec, an AnyFunSpec with these scopes and tests:\n" +
+        stackSpecsScopesAndTests.text
+    )
+    andEachArgumentReachesMillAsWritten()
+  }
 
   private def andStackSpecAlsoHoldsThePendingScopeAQueue(build: FixtureBuild): Unit = {
     And("StackSpec also holds the scope A queue, which is pending and holds no test")
-    addScopeToStackSpec(build, """  describe("A queue") {""", "    pending", "  }")
+    build.stackSpec.addPendingScope(StackSpecScope.AQueue)
   }
 
-  private def andStackSpecAlsoHoldsThePendingScopeAHeapHolding(build: FixtureBuild, testDescription: String, testLine: String): Unit = {
-    And(s"StackSpec also holds the scope A heap, which is pending and holds only the test $testDescription")
-    addScopeToStackSpec(build, aHeapLine, s"    $testLine", "    pending", "  }")
+  private def andStackSpecAlsoHoldsThePendingScopeAHeapHolding(build: FixtureBuild, test: TestOfAPendingScope): Unit = {
+    And(s"StackSpec also holds the scope A heap, which is pending and holds only the test ${test.description}")
+    build.stackSpec.addPendingScope(StackSpecScope.AHeap, test)
   }
 
-  private def andAHeapSendsTheInfoHeaped(build: FixtureBuild): Unit = {
-    And("StackSpec's scope A heap sends the info heaped outside its test")
-    build.replaceInSample(stackSpecFile, aHeapLine, Seq(aHeapLine, """    info("heaped")""").mkString("\n"))
+  private def andTheScopeSendsTheInfoOutsideItsTest(build: FixtureBuild, scope: StackSpecScope, info: String): Unit = {
+    And(s"StackSpec's scope ${scope.name} sends the info $info outside its test")
+    build.stackSpec.sendInfoOutsideTheTests(scope, info)
   }
-
-  private def andWhenEmptySendsTheInfoBuilt(build: FixtureBuild): Unit = {
-    And("StackSpec's scope when empty sends the info built outside its test")
-    build.replaceInSample(stackSpecFile, whenEmptyLine, Seq(whenEmptyLine, """      info("built")""").mkString("\n"))
-  }
-
-  private def whenInvokedWith(build: FixtureBuild, arguments: String*): TestCommandResult = {
-    When(s"mill scalatest/test ${arguments.mkString(" ")} is invoked")
-    build.runTestCommand(arguments*)
-  }
-
-  private def humanReadableLines(result: TestCommandResult): Seq[String] = (result.treeLines ++ result.summaryLine).map(_.trim)
 
   private def stdoutShouldHoldTheLine(keyword: String => Unit, result: TestCommandResult, line: String): Unit = {
     keyword(s"the human-readable output on stdout should hold the line $line")
     withClue(result.debugString) {
-      humanReadableLines(result) should contain(line)
+      result.humanReadableLines.map(_.trim) should contain(line)
     }
   }
 
   private def stdoutShouldHoldNoLine(keyword: String => Unit, result: TestCommandResult, line: String): Unit = {
     keyword(s"the human-readable output on stdout should hold no line $line")
     withClue(result.debugString) {
-      // Without the module's line, stdout holds no human-readable output, and so trivially no line.
-      humanReadableLines(result) should contain("[core.test]")
-      humanReadableLines(result) should not contain line
+      // Stdout holding no human-readable output would hold no line trivially.
+      result.humanReadableLines should not be empty
+      result.humanReadableLines.map(_.trim) should not contain line
     }
   }
 
@@ -104,10 +142,10 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
     )
 
     for ((character, line) <- filteringCharactersAndTheLineEachOmits) {
-      Scenario(s"The filtering character $character omits the line $line") {
+      Scenario(s"The filtering character $character omits $line") {
         sharedStackSpecBuild.use { build =>
-          givenStackSpec()
-          val result = whenInvokedWith(build, "core.test", s"-oH$character")
+          givenTheBackground()
+          val result = whenInvokedWith(s"-oH$character")(build.runTestCommand)
 
           stdoutShouldHoldNoLine(Then, result, line)
           stdoutShouldHoldTheLine(And, result, "- pops *** FAILED ***")
@@ -117,9 +155,9 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("The filtering character r omits a pending scope") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
+        givenTheBackground()
         andStackSpecAlsoHoldsThePendingScopeAQueue(build)
-        val result = whenInvokedWith(build, "core.test", "-oHr")
+        val result = whenInvokedWith("-oHr")(build.runTestCommand)
 
         stdoutShouldHoldNoLine(Then, result, "A queue (pending)")
         stdoutShouldHoldTheLine(And, result, "- pops *** FAILED ***")
@@ -128,22 +166,22 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("Without a filtering character, every line is shown") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
+        givenTheBackground()
         andStackSpecAlsoHoldsThePendingScopeAQueue(build)
-        val result = whenInvokedWith(build, "core.test", "-oH")
+        val result = whenInvokedWith("-oH")(build.runTestCommand)
 
         val everyLine = Seq("- pushes", "- peeks !!! IGNORED !!!", "- clears (pending)", "[info] checked", "[markup] popped", "A queue (pending)")
-        Then(s"the human-readable output on stdout should hold each of these lines: ${everyLine.mkString(", ")}")
+        Then(s"the human-readable output on stdout should hold each of these lines:\n${DataTable(Seq("line"), everyLine.map(Seq(_))).text}")
         withClue(result.debugString) {
-          humanReadableLines(result) should contain allElementsOf everyLine
+          result.humanReadableLines.map(_.trim) should contain allElementsOf everyLine
         }
       }
     }
 
     Scenario("The filtering character o keeps a note") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
-        val result = whenInvokedWith(build, "core.test", "-oHo")
+        givenTheBackground()
+        val result = whenInvokedWith("-oHo")(build.runTestCommand)
 
         stdoutShouldHoldTheLine(Then, result, "[note] noted")
       }
@@ -151,8 +189,8 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("Two filtering characters on one argument each omit their lines") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
-        val result = whenInvokedWith(build, "core.test", "-oHcx")
+        givenTheBackground()
+        val result = whenInvokedWith("-oHcx")(build.runTestCommand)
 
         stdoutShouldHoldNoLine(Then, result, "- pushes")
         stdoutShouldHoldNoLine(And, result, "- peeks !!! IGNORED !!!")
@@ -161,10 +199,10 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("Under c, each succeeded execution of a test is omitted") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
+        givenTheBackground()
         And("core.test also holds the suite RetrySpec, an AnyFunSpec whose test retries is executed twice in one execution of the suite, failing first and succeeding second")
         build.addSuites("RetrySpec")
-        val result = whenInvokedWith(build, "core.test", "-oHc")
+        val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
         stdoutShouldHoldTheLine(Then, result, "- retries *** FAILED ***")
         stdoutShouldHoldNoLine(And, result, "- retries")
@@ -173,8 +211,8 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("Under c, the note pushed attached to the omitted test pushes is omitted") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
-        val result = whenInvokedWith(build, "core.test", "-oHc")
+        givenTheBackground()
+        val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
         stdoutShouldHoldNoLine(Then, result, "[note] pushed")
       }
@@ -182,9 +220,9 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("Under c, the info built attached to the omitted scope when empty is omitted") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
-        andWhenEmptySendsTheInfoBuilt(build)
-        val result = whenInvokedWith(build, "core.test", "-oHc")
+        givenTheBackground()
+        andTheScopeSendsTheInfoOutsideItsTest(build, StackSpecScope.WhenEmpty, "built")
+        val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
         stdoutShouldHoldNoLine(Then, result, "[info] built")
       }
@@ -192,8 +230,8 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("Under c, the info checked attached to the kept test pops is kept") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
-        val result = whenInvokedWith(build, "core.test", "-oHc")
+        givenTheBackground()
+        val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
         stdoutShouldHoldTheLine(Then, result, "[info] checked")
       }
@@ -201,10 +239,10 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("Under r, the info attached to a pending scope kept as a header is omitted") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
-        andStackSpecAlsoHoldsThePendingScopeAHeapHolding(build, "shrinks, which fails", """it("shrinks") { fail("the heap is empty") }""")
-        andAHeapSendsTheInfoHeaped(build)
-        val result = whenInvokedWith(build, "core.test", "-oHr")
+        givenTheBackground()
+        andStackSpecAlsoHoldsThePendingScopeAHeapHolding(build, TestOfAPendingScope.Shrinks)
+        andTheScopeSendsTheInfoOutsideItsTest(build, StackSpecScope.AHeap, "heaped")
+        val result = whenInvokedWith("-oHr")(build.runTestCommand)
 
         stdoutShouldHoldNoLine(Then, result, "[info] heaped")
       }
@@ -212,9 +250,9 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("Under r, a pending scope holding a failed test keeps its line above that test") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
-        andStackSpecAlsoHoldsThePendingScopeAHeapHolding(build, "shrinks, which fails", """it("shrinks") { fail("the heap is empty") }""")
-        val result = whenInvokedWith(build, "core.test", "-oHr")
+        givenTheBackground()
+        andStackSpecAlsoHoldsThePendingScopeAHeapHolding(build, TestOfAPendingScope.Shrinks)
+        val result = whenInvokedWith("-oHr")(build.runTestCommand)
 
         stdoutShouldHoldTheLine(Then, result, "A heap (pending)")
         andTheLineShouldAppearOneLevelUnder(result, "- shrinks *** FAILED ***", "A heap (pending)")
@@ -223,10 +261,10 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("Under c, a succeeded test that runs a suite keeps its line above that suite") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
+        givenTheBackground()
         And("core.test also holds the suite OuterSpec, an AnyFunSpec whose test delegates runs the suite InnerSuite, then succeeds")
         build.addSuites("OuterSpec", "InnerSuite")
-        val result = whenInvokedWith(build, "core.test", "-oHc")
+        val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
         stdoutShouldHoldTheLine(Then, result, "- delegates")
         andTheLineShouldAppearOneLevelUnder(result, "InnerSuite:", "- delegates")
@@ -235,9 +273,9 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("Under rx, a pending scope whose only test is ignored is omitted") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
-        andStackSpecAlsoHoldsThePendingScopeAHeapHolding(build, "skips, which is ignored", """ignore("skips") {}""")
-        val result = whenInvokedWith(build, "core.test", "-oHrx")
+        givenTheBackground()
+        andStackSpecAlsoHoldsThePendingScopeAHeapHolding(build, TestOfAPendingScope.Skips)
+        val result = whenInvokedWith("-oHrx")(build.runTestCommand)
 
         stdoutShouldHoldNoLine(Then, result, "A heap (pending)")
       }
@@ -245,8 +283,8 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("Nested scopes whose one test succeeded are omitted under c") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
-        val result = whenInvokedWith(build, "core.test", "-oHc")
+        givenTheBackground()
+        val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
         stdoutShouldHoldNoLine(Then, result, "A set")
         stdoutShouldHoldNoLine(And, result, "when empty")
@@ -255,8 +293,8 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("A scope with a test left after c is kept") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
-        val result = whenInvokedWith(build, "core.test", "-oHc")
+        givenTheBackground()
+        val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
         stdoutShouldHoldTheLine(Then, result, "A stack")
       }
@@ -264,9 +302,9 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("Under c, a scope whose only test succeeded is omitted though it holds a message") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
-        andWhenEmptySendsTheInfoBuilt(build)
-        val result = whenInvokedWith(build, "core.test", "-oHc")
+        givenTheBackground()
+        andTheScopeSendsTheInfoOutsideItsTest(build, StackSpecScope.WhenEmpty, "built")
+        val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
         stdoutShouldHoldNoLine(Then, result, "when empty")
       }
@@ -274,9 +312,9 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("Under c, a pending scope whose one test succeeded is omitted") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
-        andStackSpecAlsoHoldsThePendingScopeAHeapHolding(build, "grows, which succeeds", """it("grows") {}""")
-        val result = whenInvokedWith(build, "core.test", "-oHc")
+        givenTheBackground()
+        andStackSpecAlsoHoldsThePendingScopeAHeapHolding(build, TestOfAPendingScope.Grows)
+        val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
         stdoutShouldHoldNoLine(Then, result, "A heap (pending)")
       }
@@ -284,9 +322,9 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("Under c, a scope with no children is kept") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
+        givenTheBackground()
         andStackSpecAlsoHoldsThePendingScopeAQueue(build)
-        val result = whenInvokedWith(build, "core.test", "-oHc")
+        val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
         stdoutShouldHoldTheLine(Then, result, "A queue (pending)")
       }
@@ -297,14 +335,13 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
     for (line <- linesOfNodesFilteringNeverOmits) {
       Scenario(s"Under c, the line $line of a node holding only succeeded tests is kept") {
         sharedStackSpecBuild.use { build =>
-          givenStackSpec()
+          givenTheBackground()
           And(
             "the build also has the JVM test module queue.test, which tests with com.edc::scalatest at that release and holds only the suite QueueSpec, " +
               "an AnyFunSpec whose one test enqueues requests that the run stop, then succeeds"
           )
-          build.appendToBuild(Seq("object queue extends SampleModule {", "  object test extends SampleTests", "}").mkString("\n"))
-          os.copy(build.workspace / "suites" / "QueueSpec.scala", build.workspace / queueTestSamples / "QueueSpec.scala", createFolders = true)
-          val result = whenInvokedWith(build, "core.test", "queue.test", "-oHc")
+          addModuleWhoseTestModuleHolds(build, "queue", "QueueSpec")
+          val result = whenInvokedWith("queue.test", "-oHc")(build.runTestCommand)
 
           stdoutShouldHoldTheLine(Then, result, line)
         }
@@ -313,8 +350,8 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("The summary line under c still counts the succeeded tests") {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
-        val result = whenInvokedWith(build, "core.test", "-oHc")
+        givenTheBackground()
+        val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
         Then("the summary line on stdout should count 2 succeeded tests")
         withClue(result.debugString) {
@@ -325,13 +362,13 @@ final class TestCommandFilteringCharactersSpec extends AnyFeatureSpec with Given
 
     Scenario("c on -oH leaves the file's succeeded tests", AreaTag.Json) {
       sharedStackSpecBuild.use { build =>
-        givenStackSpec()
-        val result = whenInvokedWith(build, "core.test", "-oHc", "-fH", testsTxt.toString)
+        givenTheBackground()
+        val result = whenInvokedWith("-oHc", "-fH", testsTxt.toString)(build.runTestCommand)
 
         stdoutShouldHoldNoLine(Then, result, "- pushes")
         And(s"the human-readable output in the file $testsTxt should hold the line - pushes")
         withClue(result.debugString) {
-          os.read.lines(build.workspace / testsTxt).map(line => escapeSequence.replaceAllIn(line, "").trim) should contain("- pushes")
+          build.uncolouredHumanReadableLinesIn(testsTxt).map(_.trim) should contain("- pushes")
         }
       }
     }

@@ -45,6 +45,18 @@ trait FixtureBuilds { this: should.Matchers =>
       "}"
     ).mkString("\n")
 
+  protected def moduleWithEmptyTestModule(module: String): String =
+    Seq(
+      s"object $module extends SampleModule {",
+      "  object test extends SampleTests",
+      "}"
+    ).mkString("\n")
+
+  protected def addModuleWhoseTestModuleHolds(build: FixtureBuild, module: String, suites: String*): Unit = {
+    build.appendToBuild(moduleWithEmptyTestModule(module))
+    build.addSuitesTo(module, suites*)
+  }
+
   protected def indented(levels: Int)(code: String): String =
     code.linesIterator.map(line => if (line.isEmpty) line else "  " * levels + line).mkString("\n")
 
@@ -85,6 +97,9 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
 
   protected def givenABuildThatAddsTheMillPlugin(): Unit =
     Given("a Mill 1.3.1 build that adds the Mill plugin, at the release of this fork under test, as the entry com.edc::scalatest-mill of its build.mill header's mvnDeps")
+
+  protected def andEachArgumentReachesMillAsWritten(): Unit =
+    And("each argument of a mill command line reaches mill exactly as written, with no shell expansion")
 
   protected def andAnEarlierTestCommandWroteTheReport(): Unit =
     And("<report> is an absolute path at which a file exists that an earlier test command wrote")

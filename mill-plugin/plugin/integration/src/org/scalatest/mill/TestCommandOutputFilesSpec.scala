@@ -42,8 +42,6 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
     build.addMunitTestModule()
   }
 
-  private def humanReadableLinesOnStdout(result: TestCommandResult): Seq[String] = result.treeLines ++ result.summaryLine
-
   Feature("Output files") {
 
     Scenario("The file holds the lines that stdout shows, without Mill's prefix", AreaTag.Json, AreaTag.HumanReadable) {
@@ -54,7 +52,7 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
         Then("the file tests.txt should hold the lines of the human-readable output on stdout, in the same order, each without Mill's prefix")
         withClue(result.debugString) {
           result.prefixedHumanReadableLines.filter(TestCommandResult.millPrefix.findPrefixOf(_).isDefined) should not be empty
-          os.read.lines(build.workspace / testsTxt) shouldBe humanReadableLinesOnStdout(result)
+          os.read.lines(build.workspace / testsTxt) shouldBe result.humanReadableLines
         }
       }
     }
@@ -66,7 +64,7 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
         val result = whenInvokedWith("-fH", "reports/tests.txt")(build.runTestCommand)
 
         Then("the file reports/tests.txt below the build's workspace root should hold the human-readable output")
-        shouldHoldTheHumanReadableOutput(build.workspace / reports / "tests.txt", result)
+        shouldHoldTheHumanReadableOutput(build, reports / "tests.txt", result)
       }
     }
 

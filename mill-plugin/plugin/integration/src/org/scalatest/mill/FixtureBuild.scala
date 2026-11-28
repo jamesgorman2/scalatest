@@ -26,6 +26,8 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def samples: os.Path = testSources / "samples"
 
+  def samplesOf(module: String): os.Path = workspace / module / "test" / "src" / "samples"
+
   def jsonOutputFile: os.Path = workspace / "report.json"
 
   def markersFolder: os.Path = workspace / "markers"
@@ -103,6 +105,14 @@ final class FixtureBuild(tester: IntegrationTester) {
   def addSuiteFiles(sources: Seq[os.Path]): Unit = sources.foreach(source => addSuiteFile(source, source.last))
 
   def addSuiteFile(source: os.Path, fileName: String): Unit = os.copy(source, samples / fileName, createFolders = true)
+
+  def addSuitesTo(module: String, suites: String*): Unit = suites.foreach(suite => addSuiteFileTo(module, workspace / "suites" / s"$suite.scala"))
+
+  def addSuiteFileTo(module: String, source: os.Path): Unit = os.copy(source, samplesOf(module) / source.last, createFolders = true)
+
+  def humanReadableOutputIn(file: os.SubPath): String = os.read(workspace / file)
+
+  def uncolouredHumanReadableLinesIn(file: os.SubPath): Seq[String] = os.read.lines(workspace / file).map(TestCommandResult.withoutEscapes)
 
   def eval(arguments: Seq[String]): IntegrationTester.EvalResult = tester.eval(arguments)
 

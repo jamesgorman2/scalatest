@@ -19,6 +19,8 @@ final case class TestCommandResult(eval: IntegrationTester.EvalResult) {
 
   def prefixedHumanReadableLines: Seq[String] = prefixedTreeLines ++ prefixedSummaryLine
 
+  def humanReadableLines: Seq[String] = treeLines ++ summaryLine
+
   def consoleLinesOutsideHumanReadableOutput: Seq[String] = {
     val start = stdoutLines.indexOfSlice(prefixedHumanReadableLines)
     val outsideOnStdout =
@@ -86,7 +88,7 @@ object TestCommandResult {
 
   private val escapeSequence = "\u001b\\[[0-9;]*[A-Za-z]".r
 
-  private def withoutEscapes(line: String): String = escapeSequence.replaceAllIn(line, "")
+  def withoutEscapes(line: String): String = escapeSequence.replaceAllIn(line, "")
 
   private val colourSequence = "\u001b\\[([0-9;]*)m".r
 

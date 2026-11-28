@@ -29,8 +29,6 @@ trait StackSuiteFixture extends SharedFixtureBuilds with CoreTestCommandStep wit
 
   private def addStackSuite(build: FixtureBuild): Unit = build.addSuites("StackSuite")
 
-  private val escapeSequence = "\u001b\\[[0-9;]*[A-Za-z]".r
-
   private val filesLeftWithoutDeletePermission: mutable.Buffer[os.Path] = mutable.Buffer.empty
 
   // A file left without delete permission would stop the shared build's reset, and the next run's workspace set-up, from deleting it.
@@ -107,12 +105,12 @@ trait StackSuiteFixture extends SharedFixtureBuilds with CoreTestCommandStep wit
 
   protected def theFileShouldHoldTheHumanReadableOutput(keyword: String => Unit, build: FixtureBuild, file: os.SubPath, result: TestCommandResult): Unit = {
     keyword(s"the file $file should hold the human-readable output")
-    shouldHoldTheHumanReadableOutput(build.workspace / file, result)
+    shouldHoldTheHumanReadableOutput(build, file, result)
   }
 
-  protected def shouldHoldTheHumanReadableOutput(file: os.Path, result: TestCommandResult): Unit =
+  protected def shouldHoldTheHumanReadableOutput(build: FixtureBuild, file: os.SubPath, result: TestCommandResult): Unit =
     withClue(result.debugString) {
-      val lines = os.read.lines(file).map(line => escapeSequence.replaceAllIn(line, "").trim)
+      val lines = build.uncolouredHumanReadableLinesIn(file).map(_.trim)
       shouldHoldStackSuitesLines(lines)
       lines.lastOption.exists(_.startsWith("Suites: ")) shouldBe true
     }

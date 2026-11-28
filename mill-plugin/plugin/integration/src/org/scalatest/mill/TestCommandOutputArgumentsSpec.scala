@@ -161,7 +161,7 @@ final class TestCommandOutputArgumentsSpec
 
           Then("the file other.txt should hold the same human-readable output as the file tests.txt")
           withClue(result.debugString) {
-            os.read(build.workspace / "other.txt") shouldBe os.read(build.workspace / "tests.txt")
+            build.humanReadableOutputIn(os.sub / "other.txt") shouldBe build.humanReadableOutputIn(os.sub / "tests.txt")
           }
         }
       }

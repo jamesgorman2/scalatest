@@ -19,7 +19,7 @@ final class DiscoveryOutputAcrossModulesSpec extends AnyFeatureSpec with GivenWh
   }
 
   private def addNoisyToBetaTest(build: FixtureBuild): Unit =
-    os.copy(build.workspace / "noisy" / "Noisy.java", build.workspace / "beta" / "test" / "src" / "samples" / "Noisy.java")
+    build.addSuiteFileTo("beta", build.workspace / "noisy" / "Noisy.java")
 
   Feature("Class globs and framework arguments across modules") {
 
