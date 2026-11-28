@@ -9,7 +9,7 @@ abstract class StopperHoldingSuite extends AnyFunSuite {
 
   @volatile private var runStopper = Option.empty[Stopper]
 
-  // A test body cannot reach the run's stopper, so the suite holds it for the test that runs.
+  // A test body cannot reach args.stopper, so runTest keeps it for requestRunStop.
   override protected def runTest(testName: String, args: Args): Status = {
     runStopper = Some(args.stopper)
     super.runTest(testName, args)

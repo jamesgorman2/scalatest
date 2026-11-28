@@ -91,7 +91,7 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
       When("the test command runs core.test")
       val result = sharedRunOfTwoSuitesThatEachStopTheRun
 
-      Then("the human-readable output shows Run 1:, ending with that the run stopped")
+      Then("the human-readable output shows Run 1:, ending with the line that says the run stopped")
       withClue(result.debugString) {
         val runLines = result.subtreeOf("Run 1:").map(_.trim)
         runLines.headOption shouldBe Some("Run 1:")
@@ -99,7 +99,7 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
       }
     }
 
-    Scenario("A suite that the run takes after a test stops it does not run", AreaTag.HumanReadable) {
+    Scenario("After a test stops the run, the run's later suite does not run", AreaTag.HumanReadable) {
       Given("HaltSuite, whose one test \"halts\" requests that the run stop")
       And("CeaseSuite, whose one test \"ceases\" requests that the run stop")
       And("both suites go to one run")

@@ -779,8 +779,8 @@ class Framework extends SbtFramework {
     val tracker = new Tracker
     val summaryCounter = new SummaryCounter
     val runStartTime = System.currentTimeMillis
-    // Only with the emitter on do the run's suites share one Stopper, so that, as under Runner, a stop that one suite
-    // requests keeps every suite not yet started from starting. With it off each suite has its own, as in ScalaTest 3.2.20.
+    // With the emitter on, the run's suites share one Stopper, so a stop one suite requests stops the suites not yet
+    // started, as under Runner. With it off, each suite has its own Stopper, as in ScalaTest 3.2.20.
     private val runStopper: Option[Stopper] = testEventLogEmitter.map(_ => Stopper.default)
 
     val dispatchReporter = ReporterFactory.getDispatchReporter(repConfig, None, None, loader, Some(resultHolder), detectSlowpokes, slowpokeDetectionDelay, slowpokeDetectionPeriod)

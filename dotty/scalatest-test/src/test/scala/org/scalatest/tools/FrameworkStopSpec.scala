@@ -35,7 +35,7 @@ final class FrameworkStopSpec extends AnyWordSpec with Matchers with TestEventLo
       }
   }
 
-  // StopOnFailure requests a stop when the suite's first test, a, fails.
+  // StopSuite mixes in StopOnFailure, so its failing first test, "a", requests a stop.
   private val stoppingSuite = classOf[org.scalatest.samples.StopSuite].getName
   private val laterSuite = classOf[samples.AddSuite].getName
   private val otherSuite = classOf[samples.SqrtPropSpec].getName
@@ -96,7 +96,7 @@ final class FrameworkStopSpec extends AnyWordSpec with Matchers with TestEventLo
         finishedRunWithTheEmitterOf(stoppingSuite, laterSuite).runStopped.duration shouldBe defined
       }
 
-      "close with RunStopped, carrying the summary of what the run ran" in {
+      "close with RunStopped, carrying the run's summary" in {
         finishedRunWithTheEmitterOf(stoppingSuite, laterSuite).runStopped.summary
           .map(summary => (summary.testsFailedCount, summary.testsSucceededCount, summary.suitesCompletedCount)) shouldBe Some((1, 0, 1))
       }
