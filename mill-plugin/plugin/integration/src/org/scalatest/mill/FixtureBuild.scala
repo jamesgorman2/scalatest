@@ -83,6 +83,19 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def appendToBuild(definition: String): Unit = editBuild(build => s"$build\n$definition\n")
 
+  def addMunitTestModule(): Unit =
+    appendToBuild(
+      Seq(
+        "object munit extends ScalaModule {",
+        "  def scalaVersion = \"3.3.8\"",
+        "",
+        "  object test extends ScalaTests, TestModule.Munit {",
+        "    def mvnDeps = Seq(mvn\"org.scalameta::munit::1.2.4\")",
+        "  }",
+        "}"
+      ).mkString("\n")
+    )
+
   def addSuites(suites: String*): Unit = addSuiteFiles(suites.map(suite => workspace / "suites" / s"$suite.scala"))
 
   def addSuiteFiles(sources: Seq[os.Path]): Unit = sources.foreach(source => addSuiteFile(source, source.last))

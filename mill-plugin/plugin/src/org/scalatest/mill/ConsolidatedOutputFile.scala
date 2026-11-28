@@ -26,10 +26,10 @@ private[mill] final case class ConsolidatedOutputFile(path: Path, letter: Output
   private def hasParentOtherThanFolder: Boolean =
     Option(path.getParent).exists(parent => !Files.isDirectory(parent))
 
-  def write(writeText: (String => Unit) => Unit): Either[OutputFileNotWritten, Unit] =
+  def write(writeOutput: (String => Unit) => Unit): Either[OutputFileNotWritten, Unit] =
     for {
       writer <- Try(opened()).toEither.left.map(cause => OutputFileNotWritten(path, letter, cause, None))
-      _ <- Try(Using.resource(writer)(writer => writeText(text => writer.write(text)))).toEither.left
+      _ <- Try(Using.resource(writer)(writer => writeOutput(text => writer.write(text)))).toEither.left
         .map(cause => OutputFileNotWritten(path, letter, cause, deletePartlyWrittenFile()))
     } yield ()
 
@@ -40,6 +40,8 @@ private[mill] final case class ConsolidatedOutputFile(path: Path, letter: Output
 
   private def deletePartlyWrittenFile(): Option[Throwable] =
     Try(Files.deleteIfExists(path)).failed.toOption
+
+  def pathAndNamingArgument: String = s"$path, the file ${OutputArgumentKind.File.argumentWith(letter)} names"
 }
 
 private[mill] final case class OutputFileNotWritten(
@@ -50,6 +52,6 @@ private[mill] final case class OutputFileNotWritten(
 ) {
 
   def line: String =
-    s"The test command cannot write its ${letter.output} to ${TestCommandFailure.fileText(path, letter)}: $cause" +
+    s"The test command cannot write its ${letter.output} to ${ConsolidatedOutputFile(path, letter).pathAndNamingArgument}: $cause" +
       partlyWrittenFileDeleteFailure.fold("")(deleteFailure => s"; it cannot delete the partly written file either: $deleteFailure")
 }

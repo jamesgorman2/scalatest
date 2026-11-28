@@ -68,8 +68,6 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
 
 private[mill] object TestCommandFailure {
 
-  def fileText(path: Path, letter: OutputLetter): String = s"$path, the file ${OutputArgumentKind.File.argumentWith(letter)} names"
-
   private def cannotDelete(path: Path, letter: OutputLetter, reason: String): String =
-    s"The test command cannot delete ${fileText(path, letter)}: $reason"
+    s"The test command cannot delete ${ConsolidatedOutputFile(path, letter).pathAndNamingArgument}: $reason"
 }
