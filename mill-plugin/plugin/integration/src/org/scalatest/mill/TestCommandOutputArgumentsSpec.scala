@@ -13,7 +13,8 @@ final class TestCommandOutputArgumentsSpec
     extends AnyFeatureSpec
     with GivenWhenThen
     with should.Matchers
-    with SingleModuleFixture {
+    with SingleModuleFixture
+    with StackSuiteFixture {
 
   private val sharedCalculatorSuiteBuild: SharedFixtureBuild =
     sharedFixtureBuild(FixtureName.arguments, WorkspaceReset.noModuleFolders)(_.addSuites("CalculatorSuite"))
@@ -36,54 +37,16 @@ final class TestCommandOutputArgumentsSpec
     // when it ends.
     line.matches(Regex.quote(prefix + testCommandTaskName) + """( [0-9]+(\.[0-9]+)?(ms|s|m))?""")
 
-  private val sharedStackSuiteBuild: SharedFixtureBuild =
-    sharedFixtureBuild(
-      FixtureName.arguments,
-      WorkspaceReset.noModuleFolders
-        .and(WorkspaceReset.noMarkersFolder)
-        .and(WorkspaceReset.nothingAt(os.sub / "tests.txt", os.sub / "other.txt", os.sub / "report.json", os.sub / "reports"))
-    )(_.addSuites("StackSuite"))
-
   private val pushesMarker: String = "StackSuite.pushes"
 
   private val colourMarker: Regex = """\{(red|green|yellow|cyan|reset|sgr [^}]*)\}""".r
 
   private def givenCalculatorSuite(): Unit = Given("core.test holds CalculatorSuite, whose test adds two numbers writes dividing now to stdout")
 
-  private def givenStackSuite(): Unit = Given("core.test holds StackSuite, an AnyFunSuite whose test pushes succeeds and whose test pops fails")
-
-  private def whenInvokedWith(arguments: String*)(run: Seq[String] => TestCommandResult): TestCommandResult = {
-    val testCommandArguments = "core.test" +: arguments
-    When(s"mill scalatest/test ${testCommandArguments.mkString(" ")} is invoked")
-    run(testCommandArguments)
-  }
-
-  private def thenTheTestCommandShouldFail(result: TestCommandResult, messageDescription: String, messageTexts: String*): Unit = {
-    Then(s"Mill should report that the test command failed, with a message $messageDescription")
-    shouldFail(result)
-    messageTexts.foreach(shouldWriteToTheConsole(result, _))
-  }
-
-  private def andNeitherTestShouldHaveRun(build: FixtureBuild): Unit = {
-    And("neither pushes nor pops should have run")
-    build.anyTestWorkerStarted shouldBe false
-  }
-
-  private def andStdoutShouldHoldNoConsolidatedOutput(result: TestCommandResult): Unit = {
-    And("stdout should hold no consolidated output")
-    shouldHoldNoConsolidatedOutput(result)
-  }
-
   private def thenStdoutShouldHoldNoConsolidatedOutput(result: TestCommandResult): Unit = {
     Then("stdout should hold no consolidated output")
     shouldHoldNoConsolidatedOutput(result)
   }
-
-  private def shouldHoldNoConsolidatedOutput(result: TestCommandResult): Unit =
-    withClue(result.debugString) {
-      result.treeLines shouldBe empty
-      result.summaryLinesAnywhereOnTheConsole shouldBe empty
-    }
 
   private def thenStdoutShouldHoldTheHumanReadableOutput(result: TestCommandResult): Unit = {
     Then("stdout should hold the human-readable output")
@@ -257,38 +220,6 @@ final class TestCommandOutputArgumentsSpec
           thenTheTestCommandShouldFail(result, "naming tests.txt", "both name ", s"${java.io.File.separator}tests.txt")
           andNeitherTestShouldHaveRun(build)
           andStdoutShouldHoldNoConsolidatedOutput(result)
-        }
-      }
-    }
-  }
-
-  Feature("Output files") {
-
-    Scenario("An -fH as the last argument fails the test command before any test starts") {
-      sharedStackSuiteBuild.use { build =>
-        givenStackSuite()
-        val result = whenInvokedWith("-fH")(build.runTestCommand)
-
-        thenTheTestCommandShouldFail(result, "saying that -fH takes a path", "-fH takes a path")
-        andNeitherTestShouldHaveRun(build)
-        andStdoutShouldHoldNoConsolidatedOutput(result)
-      }
-    }
-
-    val charactersOnAnFj = Seq("c", "w", "d")
-
-    for (character <- charactersOnAnFj) {
-      Scenario(s"An -fJ with the character $character writes the JSON output") {
-        sharedStackSuiteBuild.use { build =>
-          givenStackSuite()
-          val result = whenInvokedWith(s"-fJ$character", "report.json")(build.runTestCommand)
-
-          Then("the file report.json should hold JSON output whose root holds the module node core.test")
-          withClue(result.debugString) {
-            val json = build.jsonOutput
-            json.kind shouldBe NodeKind.Root
-            json.contentNames shouldBe Seq("core.test")
-          }
         }
       }
     }
