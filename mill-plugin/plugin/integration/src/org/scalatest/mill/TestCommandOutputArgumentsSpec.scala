@@ -153,6 +153,22 @@ final class TestCommandOutputArgumentsSpec
       }
     }
 
+    val ordersAndRepeatsOfFHwc = Seq("-fHcw", "-fcwH", "-fHHwwcc")
+
+    for (variant <- ordersAndRepeatsOfFHwc) {
+      Scenario(s"$variant writes the output that -fHwc writes", AreaTag.Json, AreaTag.HumanReadable) {
+        sharedStackSuiteBuild.use { build =>
+          givenStackSuite()
+          val result = whenInvokedWith("-fHwc", "tests.txt", variant, "other.txt")(build.runTestCommand)
+
+          Then("the file other.txt should hold the same human-readable output as the file tests.txt")
+          withClue(result.debugString) {
+            os.read(build.workspace / "other.txt") shouldBe os.read(build.workspace / "tests.txt")
+          }
+        }
+      }
+    }
+
     val charactersOnAnOWithNoOutputLetter = Seq("w", "c")
 
     for (character <- charactersOnAnOWithNoOutputLetter) {
