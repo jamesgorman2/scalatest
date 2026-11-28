@@ -13,29 +13,28 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val reports: os.SubPath = os.sub / "reports"
 
-  private final case class EntryAtTestsTxt(name: String, whyItCannotExistHere: Option[String], create: FixtureBuild => Unit)
+  private final case class WorkspaceEntry(name: String, whyItCannotExistHere: Option[String], create: (os.Path, os.SubPath) => Unit)
 
-  private val fileAnEarlierTestCommandWrote: EntryAtTestsTxt =
-    EntryAtTestsTxt("a file that an earlier test command wrote", None, _.writeFile(testsTxt, leftOver))
+  private def fileHolding(name: String, text: String): WorkspaceEntry =
+    WorkspaceEntry(name, None, (workspace, path) => new WorkspaceEntries(workspace).writeFile(path, text))
 
-  private def andTheEntryExistsAtTestsTxt(build: FixtureBuild, entry: EntryAtTestsTxt): Unit = {
-    And(s"${entry.name} exists at tests.txt")
-    entry.create(build)
+  private val fileAnEarlierTestCommandWrote: WorkspaceEntry = fileHolding("a file that an earlier test command wrote", leftOver)
+
+  private val aFile: WorkspaceEntry = fileHolding("a file", "a file")
+
+  private def andTheEntryExistsAt(build: FixtureBuild, entry: WorkspaceEntry, path: os.SubPath): Unit = {
+    And(s"${entry.name} exists at $path")
+    entry.create(build.workspace, path)
   }
 
   private def andTheWorkspaceHoldsNoFolderReports(build: FixtureBuild): Unit = {
     And("the build's workspace holds no folder reports")
-    build.removeAnythingAt(reports)
-  }
-
-  private def andAFileExistsAtReports(build: FixtureBuild): Unit = {
-    And("a file exists at reports")
-    build.writeFile(reports, "a file")
+    new WorkspaceEntries(build.workspace).removeAnythingAt(reports)
   }
 
   private def andPushesRecordsWhetherAFileExistsAtTestsTxt(build: FixtureBuild): Unit = {
     And("StackSuite's test pushes records, when it starts, whether a file exists at tests.txt")
-    build.recordWhetherAFileExistsWhenPushesStarts(testsTxt)
+    new StackSuiteSample(build).recordWhetherAFileExistsWhenPushesStarts(testsTxt)
   }
 
   private def andTheBuildAlsoHasMunitTest(build: FixtureBuild): Unit = {
@@ -126,16 +125,15 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
     }
 
     Scenario("A file an earlier test command wrote is gone before the first test starts", AreaTag.Json) {
-      withFixtureBuild(FixtureName.arguments) { build =>
+      withStackSuiteBuild { build =>
         givenStackSuite()
-        build.addSuites("StackSuite")
-        andTheEntryExistsAtTestsTxt(build, fileAnEarlierTestCommandWrote)
+        andTheEntryExistsAt(build, fileAnEarlierTestCommandWrote, testsTxt)
         andPushesRecordsWhetherAFileExistsAtTestsTxt(build)
         val result = whenInvokedWith("-fH", "tests.txt")(build.runTestCommand)
 
         Then("pushes should have recorded that no file existed at tests.txt")
         withClue(result.debugString) {
-          build.markers should contain(FixtureBuild.noFileExistedAt(testsTxt))
+          build.markers should contain(StackSuiteSample.noFileExistedAt(testsTxt))
         }
       }
     }
@@ -143,7 +141,7 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("A test module the test command cannot run leaves no file at the path", AreaTag.Json) {
       sharedStackSuiteBuild.use { build =>
         givenStackSuite()
-        andTheEntryExistsAtTestsTxt(build, fileAnEarlierTestCommandWrote)
+        andTheEntryExistsAt(build, fileAnEarlierTestCommandWrote, testsTxt)
         andTheBuildAlsoHasMunitTest(build)
         val result = whenInvokedWith("munit.test", "-fH", "tests.txt")(build.runTestCommand)
 
@@ -155,11 +153,11 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
     }
 
     val obstaclesAtTestsTxt = Seq(
-      EntryAtTestsTxt("a folder", None, _.makeFolder(testsTxt)),
-      EntryAtTestsTxt(
+      WorkspaceEntry("a folder", None, (workspace, path) => new WorkspaceEntries(workspace).makeFolder(path)),
+      WorkspaceEntry(
         "a file that the test command has no permission to delete",
         Option.unless(scala.util.Properties.isWin)("a read-only file can be deleted from a writable folder outside Windows"),
-        build => filesWithoutDeletePermission.write(build.workspace / testsTxt, leftOver)
+        (workspace, path) => new FilesWithoutDeletePermission(workspace).write(path, leftOver)
       )
     )
 
@@ -168,7 +166,7 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
         obstacle.whyItCannotExistHere.foreach(reason => cancel(reason))
         sharedStackSuiteBuild.use { build =>
           givenStackSuite()
-          andTheEntryExistsAtTestsTxt(build, obstacle)
+          andTheEntryExistsAt(build, obstacle, testsTxt)
           val result = whenInvokedWith("-fH", "tests.txt")(build.runTestCommand)
 
           thenTheTestCommandShouldFail(result, "naming tests.txt", (build.workspace / testsTxt).toString)
@@ -181,7 +179,7 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("An -fH path inside a file fails the test command with the other outputs written", AreaTag.Json, AreaTag.HumanReadable) {
       sharedStackSuiteBuild.use { build =>
         givenStackSuite()
-        andAFileExistsAtReports(build)
+        andTheEntryExistsAt(build, aFile, reports)
         val result = whenInvokedWith("-oH", "-fH", "reports/tests.txt", "-fJ", "report.json")(build.runTestCommand)
 
         thenTheTestCommandShouldFail(result, "naming reports/tests.txt", (build.workspace / reports / "tests.txt").toString)

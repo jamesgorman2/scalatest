@@ -1,10 +1,13 @@
 package org.scalatest.mill
 
+import java.nio.file.Files
 import org.scalatest.GivenWhenThen
 import org.scalatest.Outcome
 import org.scalatest.TestSuite
 import org.scalatest.TestSuiteMixin
 import org.scalatest.matchers.should
+
+import scala.collection.mutable
 
 trait StackSuiteFixture extends SharedFixtureBuilds with TestSuiteMixin { this: TestSuite & GivenWhenThen & should.Matchers =>
 
@@ -16,19 +19,58 @@ trait StackSuiteFixture extends SharedFixtureBuilds with TestSuiteMixin { this: 
         .and(
           WorkspaceReset.nothingAt(os.sub / "tests.txt", os.sub / "other.txt", os.sub / "report.json", os.sub / "other.json", os.sub / "reports")
         )
-    )(_.addSuites("StackSuite"))
+    )(addStackSuite)
+
+  protected def withStackSuiteBuild[A](test: FixtureBuild => A): A =
+    withFixtureBuild(FixtureName.arguments) { build =>
+      addStackSuite(build)
+      test(build)
+    }
+
+  private def addStackSuite(build: FixtureBuild): Unit = build.addSuites("StackSuite")
 
   private val escapeSequence = "\u001b\\[[0-9;]*[A-Za-z]".r
 
-  protected val filesWithoutDeletePermission: FilesWithoutDeletePermission = new FilesWithoutDeletePermission
+  private val filesLeftWithoutDeletePermission: mutable.Buffer[os.Path] = mutable.Buffer.empty
 
   // A file left without delete permission would stop the shared build's reset, and the next run's workspace set-up, from deleting it.
   abstract protected override def withFixture(test: NoArgTest): Outcome =
     try {
       super.withFixture(test)
     } finally {
-      filesWithoutDeletePermission.restoreDeletePermission()
+      filesLeftWithoutDeletePermission.filter(os.exists(_)).foreach(file => Files.setAttribute(file.toNIO, "dos:readonly", false))
+      filesLeftWithoutDeletePermission.clear()
     }
+
+  protected final class FilesWithoutDeletePermission(workspace: os.Path) {
+
+    def write(path: os.SubPath, text: String): Unit = {
+      val file = workspace / path
+      os.write(file, text)
+      filesLeftWithoutDeletePermission += file
+      Files.setAttribute(file.toNIO, "dos:readonly", true)
+    }
+  }
+
+  protected final class StackSuiteSample(build: FixtureBuild) {
+
+    def recordWhetherAFileExistsWhenPushesStarts(file: os.SubPath): Unit = {
+      val recordingLines = Seq(
+        StackSuiteSample.pushesMarkerLine,
+        s"""    val recordedFile = Paths.get(sys.env("MILL_WORKSPACE_ROOT"), "$file")""",
+        s"""    val recordedFileState = if (Files.exists(recordedFile)) "a file existed at $file" else "${StackSuiteSample.noFileExistedAt(file)}"""",
+        """    Files.write(markers.resolve(recordedFileState), Array.emptyByteArray)"""
+      )
+      build.replaceInSample("StackSuite.scala", StackSuiteSample.pushesMarkerLine, recordingLines.mkString("\n"))
+    }
+  }
+
+  protected object StackSuiteSample {
+
+    def noFileExistedAt(file: os.SubPath): String = s"no file existed at $file"
+
+    private val pushesMarkerLine: String = """    Files.write(markers.resolve("StackSuite.pushes"), Array.emptyByteArray)"""
+  }
 
   protected def givenStackSuite(): Unit = Given("core.test holds StackSuite, an AnyFunSuite whose test pushes succeeds and whose test pops fails")
 

@@ -43,7 +43,8 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
         withFolder { folder =>
           val path = Files.createDirectory(folder.resolve("report.json"))
           val kept = Files.writeString(path.resolve("keep.txt"), "kept")
-          jsonFile(path).delete() shouldBe Left(TestCommandFailure.OutputPathIsFolder(jsonFile(path)))
+          val file = jsonFile(path)
+          file.delete() shouldBe Left(TestCommandFailure.OutputPathIsFolder(file))
           Files.readString(kept) shouldBe "kept"
         }
       }
@@ -52,7 +53,8 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
         s"fail on an empty folder at its path, naming the ${letter.output} it was to hold, and keep the folder" in {
           withFolder { folder =>
             val path = Files.createDirectory(folder.resolve("output"))
-            ConsolidatedOutputFile(path, letter).delete() shouldBe Left(TestCommandFailure.OutputPathIsFolder(ConsolidatedOutputFile(path, letter)))
+            val file = ConsolidatedOutputFile(path, letter)
+            file.delete() shouldBe Left(TestCommandFailure.OutputPathIsFolder(file))
             Files.isDirectory(path) shouldBe true
           }
         }
@@ -107,12 +109,13 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
       "fail with the cause, and leave nothing at its path, where the output fails part way through" in {
         withFolder { folder =>
           val path = folder.resolve("report.json")
+          val file = jsonFile(path)
           val cause = new IOException("no space left")
-          val written = jsonFile(path).write { output =>
+          val written = file.write { output =>
             output("""{"kind":"root",""")
             throw cause
           }
-          written shouldBe Left(OutputFileNotWritten(jsonFile(path), cause, None))
+          written shouldBe Left(OutputFileNotWritten(file, cause, None))
           Files.exists(path) shouldBe false
         }
       }
