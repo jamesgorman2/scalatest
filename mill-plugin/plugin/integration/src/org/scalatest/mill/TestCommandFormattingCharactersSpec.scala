@@ -107,8 +107,9 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
   private def noLineShouldStartWith(lineStart: String, result: TestCommandResult): Unit = {
     Then(s"the human-readable output on stdout should hold no line starting $lineStart")
     withClue(result.debugString) {
-      // The root's line would come before the first module's line, where the tree's lines start.
+      // Without a printed tree, no line would start with anything, and the check below would pass for nothing.
       result.treeLines should not be empty
+      // The root's line would come before the first module's line, where the tree's lines start, so search all of stdout.
       trimmedLinesStartingWith(lineStart, result.unprefixedStdoutLines) shouldBe empty
     }
   }
