@@ -281,7 +281,7 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
     Scenario("A build tool's run whose first suite requests a stop gives its later suite no structure") {
       thisProcess
       Given("StopSuite, whose failing first test requests a stop through StopOnFailure")
-      And("AddSuite, whose one test succeeds")
+      And("AddSuite, which has one test")
       TemporaryEventLog.in { eventLogFile =>
         When("a build tool runs them, in that order, in one run with the runner argument")
         val runner = frameworkRunner(runnerArgument(eventLogFile))
@@ -293,6 +293,26 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
 
         And("the event log gives AddSuite no structure")
         classNamesGivenTo("AddSuite", events) shouldBe empty
+      }
+    }
+
+    Scenario("A build tool's run whose suite requests a stop ends its event log with the run's RunStopped") {
+      thisProcess
+      Given("StopSuite, whose failing first test requests a stop through StopOnFailure")
+      TemporaryEventLog.in { eventLogFile =>
+        When("a build tool runs it with the runner argument")
+        launched(Launch.ByFramework, "org.scalatest.samples.StopSuite", runnerArgument(eventLogFile))
+
+        Then("the event log ends with the run's RunStopped, then that the run ended stopped")
+        EventLogComparison.mismatchWhenIs(
+          eventLogOf(eventLogFile).takeRight(2),
+          built(
+            """
+            run: RunStopped
+            run ended stopped
+            """
+          )
+        ) shouldBe None
       }
     }
   }

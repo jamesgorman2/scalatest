@@ -24,7 +24,7 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
 
   private lazy val sharedRunOfTwoSuitesThatEachStopTheRun: TestCommandResult =
     sharedResultBuild.use { build =>
-      build.addSuites("HaltSuite", "CeaseSuite")
+      build.addSuites("StopRequestingSuite", "HaltSuite", "CeaseSuite")
       build.addToTestModule("def testParallelism = false")
       build.runTestCommand("core.test")
     }
@@ -85,25 +85,23 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
 
   Feature("A stop that a test requests stops its whole run") {
 
-    def givenTwoSuitesThatEachStopTheRun(): Unit = {
-      Given("HaltSuite, whose one test \"halts\" requests that the run stop")
-      And("CeaseSuite, whose one test \"ceases\" requests that the run stop")
-      And("test parallelism is off, which gives both suites to one run")
-    }
-
     Scenario("A run that a test stops is shown stopped", AreaTag.HumanReadable) {
-      givenTwoSuitesThatEachStopTheRun()
+      Given("HaltSuite, whose one test \"halts\" requests that the run stop")
       When("the test command runs core.test")
       val result = sharedRunOfTwoSuitesThatEachStopTheRun
 
-      Then("the human-readable output shows the run stopped")
+      Then("the human-readable output shows Run 1:, ending with that the run stopped")
       withClue(result.debugString) {
-        result.treeLines.map(_.trim) should contain("*** RUN STOPPED ***")
+        val runLines = result.subtreeOf("Run 1:").map(_.trim)
+        runLines.headOption shouldBe Some("Run 1:")
+        runLines.lastOption shouldBe Some("*** RUN STOPPED ***")
       }
     }
 
     Scenario("A suite that the run takes after a test stops it does not run", AreaTag.HumanReadable) {
-      givenTwoSuitesThatEachStopTheRun()
+      Given("HaltSuite, whose one test \"halts\" requests that the run stop")
+      And("CeaseSuite, whose one test \"ceases\" requests that the run stop")
+      And("both suites go to one run")
       When("the test command runs core.test")
       val result = sharedRunOfTwoSuitesThatEachStopTheRun
 
