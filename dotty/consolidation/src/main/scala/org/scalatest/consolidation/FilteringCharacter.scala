@@ -1,6 +1,8 @@
 package org.scalatest.consolidation
 
-/** A filtering character of an output argument, which names one kind of node or message. */
+/** A filtering character of an output argument, which omits one kind of node or message from that argument's output.
+  * The library carries it to the writer but does not yet apply it.
+  */
 enum FilteringCharacter {
 
   /** `c`: succeeded tests. */
