@@ -86,8 +86,8 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
   Feature("A stop that a test requests stops its whole run") {
 
     Scenario("A run that a test stops is shown stopped", AreaTag.HumanReadable) {
-      Given("HaltSuite, whose one test \"halts\" requests that the run stop")
-      And("CeaseSuite, whose one test \"ceases\" requests that the run stop")
+      Given("HaltSuite, whose one test requests that the run stop")
+      And("CeaseSuite, whose one test requests that the run stop")
       When("the test command runs core.test")
       val result = sharedRunOfTwoSuitesThatEachStopTheRun
 
