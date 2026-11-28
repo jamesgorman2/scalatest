@@ -35,7 +35,7 @@ private[consolidation] final case class OutputLine(depth: Int, segments: Vector[
   def rendered(coloured: Boolean): String = ("  " * depth) + segments.map(_.rendered(coloured)).mkString
 }
 
-private[consolidation] final class HumanReadableOutputLayout(showsDurations: Boolean) {
+private[consolidation] final class HumanReadableOutputLayout(showsDurations: Boolean, filteringCharacters: Set[FilteringCharacter]) {
 
   private val notRunNote = "*** NOT RUN ***"
 
@@ -83,7 +83,7 @@ private[consolidation] final class HumanReadableOutputLayout(showsDurations: Boo
 
   private def outputLines(output: RunOutput, depth: Int): Vector[OutputLine] =
     output match {
-      case RunOutput.Message(message) => messageLines(message, depth)
+      case RunOutput.Message(message) => shownMessageLines(Vector(message), depth)
       case RunOutput.Captured(line) => linesOf(line, depth)
     }
 
@@ -123,27 +123,56 @@ private[consolidation] final class HumanReadableOutputLayout(showsDurations: Boo
 
   private def nodeLines(node: AssembledNode, depth: Int): Vector[OutputLine] = {
     val execution = node.execution
-    val duration = node.reportedDuration
-    node.node match {
-      case suite: StructureNode.Suite =>
-        linesOf(withDuration(suiteNameLine(suite.name), duration), depth, AnsiGreen) ++ contentLines(execution, depth + 1) ++
-          suiteEndingLines(suite, execution, depth + 1) ++ notRunCountLines(execution, depth + 1)
-      case scope: StructureNode.Scope =>
-        linesOf(withDuration(scopeLine(scope, execution.outcome), duration), depth) ++ contentLines(execution, depth + 1) ++ notRunCountLines(execution, depth + 1)
-      case test: StructureNode.Test =>
-        testLines(test, execution, duration, depth) ++ contentLines(execution, depth + 1) ++ notRunCountLines(execution, depth + 1)
+    // A collapsed node's children are not shown, so none of them is omitted.
+    val childLines = if (execution.isCollapsed) Vector.empty else execution.children.map(nodeLines(_, depth + 1))
+    val keepsAChild = childLines.exists(_.nonEmpty)
+    val isNamed = filteringCharacters.exists(_.names(node))
+    val omitsAllChildren = childLines.nonEmpty && !keepsAChild
+    val isOmitted = node.kind match {
+      case NodeKind.Suite => false
+      case NodeKind.Scope => (isNamed && !keepsAChild) || omitsAllChildren
+      case NodeKind.Test => isNamed && !keepsAChild
+    }
+    if (isOmitted)
+      Vector.empty
+    else {
+      // A named node kept as a header over a kept node shows none of its messages.
+      val messages = if (isNamed) Vector.empty else execution.messages
+      ownLines(node, depth) ++ contentLines(execution, messages, childLines, depth + 1) ++ endingLines(node, depth + 1) ++
+        notRunCountLines(execution, depth + 1)
     }
   }
 
-  private def contentLines(execution: AssembledExecution, depth: Int): Vector[OutputLine] = {
-    def messagesAfter(childrenBefore: Int): Vector[OutputLine] =
-      execution.messages.filter(_.childrenBefore == childrenBefore).flatMap(placed => messageLines(placed.message, depth))
-    if (execution.isCollapsed)
-      execution.messages.flatMap(placed => messageLines(placed.message, depth))
-    else
-      execution.children.zipWithIndex.flatMap((child, childrenBefore) => messagesAfter(childrenBefore) ++ nodeLines(child, depth)) ++
-        messagesAfter(execution.children.size)
+  private def ownLines(node: AssembledNode, depth: Int): Vector[OutputLine] = {
+    val execution = node.execution
+    val duration = node.reportedDuration
+    node.node match {
+      case suite: StructureNode.Suite =>
+        linesOf(withDuration(suiteNameLine(suite.name), duration), depth, AnsiGreen)
+      case scope: StructureNode.Scope =>
+        linesOf(withDuration(scopeLine(scope, execution.outcome), duration), depth)
+      case test: StructureNode.Test =>
+        testLines(test, execution, duration, depth)
+    }
   }
+
+  private def contentLines(execution: AssembledExecution, messages: Vector[PlacedMessage], childLines: Vector[Vector[OutputLine]], depth: Int): Vector[OutputLine] = {
+    def messagesAfter(childrenBefore: Int): Vector[OutputLine] =
+      shownMessageLines(messages.filter(_.childrenBefore == childrenBefore).map(_.message), depth)
+    if (execution.isCollapsed)
+      shownMessageLines(messages.map(_.message), depth)
+    else
+      childLines.zipWithIndex.flatMap((lines, childrenBefore) => messagesAfter(childrenBefore) ++ lines) ++ messagesAfter(childLines.size)
+  }
+
+  private def endingLines(node: AssembledNode, depth: Int): Vector[OutputLine] =
+    node.node match {
+      case suite: StructureNode.Suite => suiteEndingLines(suite, node.execution, depth)
+      case _ => Vector.empty
+    }
+
+  private def shownMessageLines(messages: Vector[ProvidedMessage], depth: Int): Vector[OutputLine] =
+    messages.filterNot(message => filteringCharacters.exists(_.names(message))).flatMap(messageLines(_, depth))
 
   private def notRunCountLines(execution: AssembledExecution, depth: Int): Vector[OutputLine] = {
     val notRun = if (execution.isCollapsed) execution.descendants.filter(_.execution.outcome.contains(NodeOutcome.NotRun)) else Vector.empty
