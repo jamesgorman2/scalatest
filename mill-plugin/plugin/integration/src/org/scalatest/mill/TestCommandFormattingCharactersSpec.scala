@@ -7,10 +7,8 @@ import org.scalatest.matchers.should
 import org.scalatest.mill.tags.AreaTag
 import org.scalatest.mill.tags.HumanReadable
 
-import scala.util.matching.Regex
-
 @HumanReadable
-final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with SharedFixtureBuilds {
+final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with SharedFixtureBuilds with CoreTestCommandStep {
 
   private val testsTxt: os.SubPath = os.sub / "tests.txt"
 
@@ -27,32 +25,32 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
 
   private val failedPopsLine: String = "- pops *** FAILED ***"
 
-  private val colourMarker: Regex = """\{(red|green|yellow|cyan|reset|sgr [^}]*)\}""".r
+  // The cases' values are methods: a case's constructor argument would read the enclosing suite's testsTxt as null.
+  private enum HumanReadableOutputPlace {
+    case OnStdout
+    case InTestsTxt
 
-  private final case class HumanReadableOutputPlace(
-      description: String,
-      areaTags: Seq[Tag],
-      colourMarkedLines: (FixtureBuild, TestCommandResult) => Seq[String]
-  )
+    def description: String =
+      this match {
+        case OnStdout   => "on stdout"
+        case InTestsTxt => s"in the file $testsTxt"
+      }
 
-  private val onStdout: HumanReadableOutputPlace =
-    HumanReadableOutputPlace("on stdout", Nil, (_, result) => result.colourMarkedHumanReadableLines)
+    def areaTags: Seq[Tag] =
+      this match {
+        case OnStdout   => Nil
+        case InTestsTxt => Seq(AreaTag.Json)
+      }
 
-  private val inTestsTxt: HumanReadableOutputPlace =
-    HumanReadableOutputPlace(
-      s"in the file $testsTxt",
-      Seq(AreaTag.Json),
-      (build, _) => os.read.lines(build.workspace / testsTxt).map(TestCommandResult.colourMarked)
-    )
+    def colourMarkedLines(build: FixtureBuild, result: TestCommandResult): Seq[String] =
+      this match {
+        case OnStdout   => result.colourMarkedHumanReadableLines
+        case InTestsTxt => os.read.lines(build.workspace / testsTxt).map(TestCommandResult.colourMarked)
+      }
+  }
 
   private def givenStackSpec(): Unit =
     Given("core.test holds StackSpec, an AnyFunSpec whose scope A stack holds the test pushes, which succeeds, and the test pops, which fails")
-
-  private def whenInvokedWith(arguments: String*)(run: Seq[String] => TestCommandResult): TestCommandResult = {
-    val testCommandArguments = "core.test" +: arguments
-    When(s"mill scalatest/test ${testCommandArguments.mkString(" ")} is invoked")
-    run(testCommandArguments)
-  }
 
   private def theFailedPopsLineShouldBeRed(keyword: String => Unit, place: HumanReadableOutputPlace, build: FixtureBuild, result: TestCommandResult): Unit = {
     keyword(s"in the human-readable output ${place.description}, the line $failedPopsLine should be red")
@@ -66,7 +64,7 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
     val lines = place.colourMarkedLines(build, result)
     withClue(result.debugString) {
       lines.map(_.trim) should contain(failedPopsLine)
-      lines.filter(line => colourMarker.findFirstIn(line).isDefined) shouldBe empty
+      lines.filter(TestCommandResult.carriesAColour) shouldBe empty
     }
   }
 
@@ -77,10 +75,13 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
     Then(
       s"in the human-readable output on stdout, the line for $node should be $nodeLine followed by a space and the duration of $node in parentheses, such as $nodeLine (12 milliseconds)"
     )
+    lineShouldEndWithADuration(nodeLine, result)
+  }
+
+  private def lineShouldEndWithADuration(nodeLine: String, result: TestCommandResult): Unit =
     withClue(result.debugString) {
       linesFor(nodeLine, result).map(Durations.replaced) shouldBe Seq(s"$nodeLine (<duration>)")
     }
-  }
 
   private def theLineShouldBe(node: String, nodeLine: String, result: TestCommandResult): Unit = {
     Then(s"in the human-readable output on stdout, the line for $node should be $nodeLine")
@@ -89,7 +90,7 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
     }
   }
 
-  private final case class NodeWithADuration(node: String, nodeLine: String)
+  private final case class NodeWithADuration(description: String, line: String)
 
   private val nodesWithADuration = Seq(
     NodeWithADuration("the test pushes", "- pushes"),
@@ -98,7 +99,7 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
     NodeWithADuration("the module core.test", "[core.test]")
   )
 
-  private final case class NodeWithoutADuration(state: String, setUp: FixtureBuild => Unit, node: String, nodeLine: String)
+  private final case class NodeWithoutADuration(state: String, setUp: FixtureBuild => Unit, description: String, line: String)
 
   private val nodesWithoutADuration = Seq(
     NodeWithoutADuration(
@@ -110,7 +111,7 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
     NodeWithoutADuration("core.test fails to compile", _.addSuites("DoesNotCompile"), "the module core.test", "[core.test]")
   )
 
-  private final case class HiddenNode(node: String, lineStart: String)
+  private final case class HiddenNode(description: String, lineStart: String)
 
   private val hiddenNodes = Seq(
     HiddenNode("a run that completed", "Run 1:"),
@@ -119,7 +120,8 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
 
   Feature("Formatting characters") {
 
-    val outputsWithoutW = Seq(Seq("-oH") -> onStdout, Seq("-o", "-fH", "tests.txt") -> inTestsTxt)
+    val outputsWithoutW =
+      Seq(Seq("-oH") -> HumanReadableOutputPlace.OnStdout, Seq("-o", "-fH", "tests.txt") -> HumanReadableOutputPlace.InTestsTxt)
 
     for ((arguments, place) <- outputsWithoutW) {
       Scenario(s"Human-readable output ${place.description} without w is in colour", place.areaTags*) {
@@ -132,7 +134,8 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
       }
     }
 
-    val outputsWithW = Seq(Seq("-oHw") -> onStdout, Seq("-o", "-fHw", "tests.txt") -> inTestsTxt)
+    val outputsWithW =
+      Seq(Seq("-oHw") -> HumanReadableOutputPlace.OnStdout, Seq("-o", "-fHw", "tests.txt") -> HumanReadableOutputPlace.InTestsTxt)
 
     for ((arguments, place) <- outputsWithW) {
       Scenario(s"Human-readable output ${place.description} with w has no colour", place.areaTags*) {
@@ -146,23 +149,23 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
     }
 
     for (withADuration <- nodesWithADuration) {
-      Scenario(s"With d, the line for ${withADuration.node} ends with its duration") {
+      Scenario(s"With d, the line for ${withADuration.description} ends with its duration") {
         sharedStackSpecBuild.use { build =>
           givenStackSpec()
           val result = whenInvokedWith("-oHd")(build.runTestCommand)
 
-          theLineShouldEndWithItsDuration(withADuration.node, withADuration.nodeLine, result)
+          theLineShouldEndWithItsDuration(withADuration.description, withADuration.line, result)
         }
       }
     }
 
     for (withADuration <- nodesWithADuration) {
-      Scenario(s"Without d, the line for ${withADuration.node} has no duration") {
+      Scenario(s"Without d, the line for ${withADuration.description} has no duration") {
         sharedStackSpecBuild.use { build =>
           givenStackSpec()
           val result = whenInvokedWith("-oH")(build.runTestCommand)
 
-          theLineShouldBe(withADuration.node, withADuration.nodeLine, result)
+          theLineShouldBe(withADuration.description, withADuration.line, result)
         }
       }
     }
@@ -177,21 +180,19 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
         Then(
           "in the human-readable output on stdout, the line for the stopped run should be the run's line followed by a space and the run's duration in parentheses, such as Run 1: (850 milliseconds)"
         )
-        withClue(result.debugString) {
-          result.treeLines.map(_.trim).filter(_.startsWith("Run ")).map(Durations.replaced) shouldBe Seq("Run 1: (<duration>)")
-        }
+        lineShouldEndWithADuration("Run 1:", result)
       }
     }
 
     for (hidden <- hiddenNodes) {
-      Scenario(s"With d, the line of ${hidden.node} stays hidden") {
+      Scenario(s"With d, the line of ${hidden.description} stays hidden") {
         sharedStackSpecBuild.use { build =>
           givenStackSpec()
           val result = whenInvokedWith("-oHd")(build.runTestCommand)
 
           Then(s"the human-readable output on stdout should hold no line starting ${hidden.lineStart}")
           // The root's line would come before the first module's line, where the tree's lines start.
-          val stdoutLines = result.stdoutLines.map(line => TestCommandResult.millPrefix.replaceFirstIn(line, "").trim)
+          val stdoutLines = result.unprefixedStdoutLines.map(_.trim)
           withClue(result.debugString) {
             result.treeLines should not be empty
             stdoutLines.filter(_.startsWith(hidden.lineStart)) shouldBe empty
@@ -201,14 +202,14 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
     }
 
     for (withoutADuration <- nodesWithoutADuration) {
-      Scenario(s"With d, the line for ${withoutADuration.node}, which has no duration, is unchanged") {
+      Scenario(s"With d, the line for ${withoutADuration.description}, which has no duration, is unchanged") {
         withStackSpecBuild { build =>
           givenStackSpec()
           And(withoutADuration.state)
           withoutADuration.setUp(build)
           val result = whenInvokedWith("-oHd")(build.runTestCommand)
 
-          theLineShouldBe(withoutADuration.node, withoutADuration.nodeLine, result)
+          theLineShouldBe(withoutADuration.description, withoutADuration.line, result)
         }
       }
     }
@@ -218,8 +219,8 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
         givenStackSpec()
         val result = whenInvokedWith("-oHw", "-fH", "tests.txt")(build.runTestCommand)
 
-        noLineShouldCarryAColour(Then, onStdout, build, result)
-        theFailedPopsLineShouldBeRed(And, inTestsTxt, build, result)
+        noLineShouldCarryAColour(Then, HumanReadableOutputPlace.OnStdout, build, result)
+        theFailedPopsLineShouldBeRed(And, HumanReadableOutputPlace.InTestsTxt, build, result)
       }
     }
   }

@@ -9,7 +9,7 @@ import org.scalatest.matchers.should
 
 import scala.collection.mutable
 
-trait StackSuiteFixture extends SharedFixtureBuilds with TestSuiteMixin { this: TestSuite & GivenWhenThen & should.Matchers =>
+trait StackSuiteFixture extends SharedFixtureBuilds with CoreTestCommandStep with TestSuiteMixin { this: TestSuite & GivenWhenThen & should.Matchers =>
 
   protected val sharedStackSuiteBuild: SharedFixtureBuild =
     sharedFixtureBuild(
@@ -80,12 +80,6 @@ trait StackSuiteFixture extends SharedFixtureBuilds with TestSuiteMixin { this: 
   }
 
   protected def givenStackSuite(): Unit = Given("core.test holds StackSuite, an AnyFunSuite whose test pushes succeeds and whose test pops fails")
-
-  protected def whenInvokedWith(arguments: String*)(run: Seq[String] => TestCommandResult): TestCommandResult = {
-    val testCommandArguments = "core.test" +: arguments
-    When(s"mill scalatest/test ${testCommandArguments.mkString(" ")} is invoked")
-    run(testCommandArguments)
-  }
 
   protected def thenTheTestCommandShouldFail(result: TestCommandResult, messageDescription: String, messageTexts: String*): Unit = {
     Then(s"Mill should report that the test command failed, with a message $messageDescription")

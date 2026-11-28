@@ -38,8 +38,6 @@ final class TestCommandOutputArgumentsSpec
 
   private val pushesMarker: String = "StackSuite.pushes"
 
-  private val colourMarker: Regex = """\{(red|green|yellow|cyan|reset|sgr [^}]*)\}""".r
-
   private def givenCalculatorSuite(): Unit = Given("core.test holds CalculatorSuite, whose test adds two numbers writes dividing now to stdout")
 
   private def thenTheTestPushesShouldHaveRun(build: FixtureBuild, result: TestCommandResult): Unit = {
@@ -205,7 +203,7 @@ final class TestCommandOutputArgumentsSpec
 
         And("no line of it should carry a colour")
         withClue(result.debugString) {
-          result.colourMarkedHumanReadableLines.filter(line => colourMarker.findFirstIn(line).isDefined) shouldBe empty
+          result.colourMarkedHumanReadableLines.filter(TestCommandResult.carriesAColour) shouldBe empty
         }
       }
     }

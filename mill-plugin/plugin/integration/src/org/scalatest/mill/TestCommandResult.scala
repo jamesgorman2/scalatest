@@ -9,6 +9,8 @@ final case class TestCommandResult(eval: IntegrationTester.EvalResult) {
 
   def stdoutLines: Seq[String] = eval.out.linesIterator.toSeq
 
+  def unprefixedStdoutLines: Seq[String] = stdoutLines.map(TestCommandResult.withoutMillPrefix)
+
   def stderrLines: Seq[String] = eval.err.linesIterator.toSeq
 
   def consoleLines: Seq[String] = stdoutLines ++ stderrLines
@@ -93,11 +95,16 @@ object TestCommandResult {
     // sets only the foreground, so both are a reset.
     Map("0" -> "{reset}", "39" -> "{reset}", "31" -> "{red}", "32" -> "{green}", "33" -> "{yellow}", "36" -> "{cyan}")
 
+  private val unknownColourMarker: Regex = """\{sgr [^}]*\}""".r
+
   def colourMarked(line: String): String =
     colourSequence.replaceAllIn(
       line,
       sequence => Regex.quoteReplacement(colourMarkers.getOrElse(sequence.group(1), s"{sgr ${sequence.group(1)}}"))
     )
+
+  def carriesAColour(colourMarkedLine: String): Boolean =
+    colourMarkers.values.exists(colourMarkedLine.contains) || unknownColourMarker.findFirstIn(colourMarkedLine).isDefined
 
   def withoutResetsBeforeAColour(marked: String): String =
     // Mill drops each reset directly followed by a colour when it re-renders a line to add its prefix; the line's
