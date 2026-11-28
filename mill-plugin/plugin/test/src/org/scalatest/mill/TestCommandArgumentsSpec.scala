@@ -21,7 +21,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
   private val coreTest: Seq[ModuleSelectorArgument] = Seq(ModuleSelectorArgument("core.test"))
 
   private def expected(
-      stdout: OutputCharacters = TestCommandArguments.withoutStdoutArgument,
+      stdout: OutputCharacters = TestCommandArguments.defaultStdout,
       outputFiles: Seq[OutputFile] = Nil,
       moduleSelectors: Seq[ModuleSelectorArgument] = coreTest,
       classGlobs: Seq[ClassGlob] = Nil

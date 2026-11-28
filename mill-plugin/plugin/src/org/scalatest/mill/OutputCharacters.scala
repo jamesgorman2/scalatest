@@ -5,7 +5,6 @@ import org.scalatest.consolidation.FormattingCharacter
 import org.scalatest.consolidation.HumanReadableOutput
 import org.scalatest.consolidation.HumanReadableOutputSink
 
-/** The output letters, formatting characters and filtering characters of one output argument, each a set. */
 private[mill] final case class OutputCharacters(
     outputLetters: Set[OutputLetter],
     formattingCharacters: Set[FormattingCharacter] = Set.empty,
@@ -29,17 +28,16 @@ private[mill] final case class OutputCharacters(
 
 private[mill] object OutputCharacters {
 
-  /** `None` where any of the characters is not an output letter, a formatting character or a filtering character. */
   def from(characters: String): Option[OutputCharacters] =
     characters.foldLeft(Option(OutputCharacters(Set.empty)))((parsed, character) => parsed.flatMap(_.adding(character)))
 
-  def letterOf(formatting: FormattingCharacter): Char =
+  def characterOf(formatting: FormattingCharacter): Char =
     formatting match {
       case FormattingCharacter.WithoutColour => 'w'
       case FormattingCharacter.Durations => 'd'
     }
 
-  def letterOf(filtering: FilteringCharacter): Char =
+  def characterOf(filtering: FilteringCharacter): Char =
     filtering match {
       case FilteringCharacter.SucceededTests => 'c'
       case FilteringCharacter.IgnoredTests => 'x'
@@ -49,7 +47,7 @@ private[mill] object OutputCharacters {
       case FilteringCharacter.PendingScopes => 'r'
     }
 
-  private def formattingCharacterOf(character: Char): Option[FormattingCharacter] = FormattingCharacter.values.find(letterOf(_) == character)
+  private def formattingCharacterOf(character: Char): Option[FormattingCharacter] = FormattingCharacter.values.find(characterOf(_) == character)
 
-  private def filteringCharacterOf(character: Char): Option[FilteringCharacter] = FilteringCharacter.values.find(letterOf(_) == character)
+  private def filteringCharacterOf(character: Char): Option[FilteringCharacter] = FilteringCharacter.values.find(characterOf(_) == character)
 }

@@ -23,9 +23,9 @@ object TestCommandModule extends ExternalModule {
    *   `r`, in any order and with repeats, as in `-oHwc`. Optionally `--` follows, then the arguments
    *   `mill <module>.testOnly` takes: class globs and, after a second `--`, framework arguments, as in
    *   `core.test util.test -fJ report.json -- samples.Alpha* -- -n samples.Fast`. The class globs and framework
-   *   arguments apply alike to every selected module. A framework argument is ScalaTest's `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` or `-W` with its
-   *   values. The command fails on any other framework argument, and on any of these flags given before the first `--`,
-   *   or anywhere if no `--` is given.
+   *   arguments apply alike to every selected module. A framework argument is ScalaTest's `-D`, `-n`, `-l`, `-P`, `-m`,
+   *   `-w`, `-F`, `-T`, `-t`, `-z`, `-S` or `-W` with its values. The command fails on any other framework argument, and
+   *   on any of these flags given before the first `--`, or anywhere if no `--` is given.
    */
   def test(evaluator: Evaluator, arguments: mainargs.Leftover[String]): Task.Command[Unit] =
     Task.Command(exclusive = true) {

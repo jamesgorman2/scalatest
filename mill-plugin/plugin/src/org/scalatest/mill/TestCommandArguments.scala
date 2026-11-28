@@ -24,10 +24,10 @@ private[mill] object TestCommandArguments {
 
   val separator: String = "--"
 
-  val withoutStdoutArgument: OutputCharacters = OutputCharacters(Set(OutputLetter.HumanReadable, OutputLetter.Progress))
+  val defaultStdout: OutputCharacters = OutputCharacters(Set(OutputLetter.HumanReadable, OutputLetter.Progress))
 
   private val noArguments: TestCommandArguments =
-    TestCommandArguments(Vector.empty, withoutStdoutArgument, outputFiles = Vector.empty, classGlobs = Nil, frameworkArguments = Nil)
+    TestCommandArguments(Vector.empty, defaultStdout, outputFiles = Vector.empty, classGlobs = Nil, frameworkArguments = Nil)
 
   def parse(arguments: Seq[String], workspaceRoot: Path): Either[TestCommandFailure, TestCommandArguments] = {
     val (ownArguments, fromFirstSeparator) = arguments.span(_ != separator)
@@ -69,7 +69,6 @@ private[mill] object TestCommandArguments {
       workspaceRoot: Path
   ): Either[TestCommandFailure, (TestCommandArguments, List[String])] =
     afterArgument match {
-      // The test command writes at most one JSON output file.
       case _ if characters.writesJsonOutput && parsed.jsonOutputPath.isDefined =>
         Left(TestCommandFailure.UnexpectedArgument(argument))
       case Nil =>

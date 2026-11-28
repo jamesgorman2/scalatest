@@ -26,15 +26,16 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
     val jsonOutputArgument = TestCommandArguments.jsonOutputArgument
     val separator = TestCommandArguments.separator
     val frameworkFlags = EnglishList.of(AllowedFlag.values.toSeq.map(_.text))
-    val formattingCharacters = EnglishList.of(FormattingCharacter.values.toSeq.map(OutputCharacters.letterOf(_).toString))
-    val filteringCharacters = EnglishList.of(FilteringCharacter.values.toSeq.map(OutputCharacters.letterOf(_).toString))
+    val formattingCharacters = EnglishList.of(FormattingCharacter.values.toSeq.map(OutputCharacters.characterOf(_).toString))
+    val filteringCharacters = EnglishList.of(FilteringCharacter.values.toSeq.map(OutputCharacters.characterOf(_).toString))
     this match {
       case OutputPathMissing(argument) =>
         s"The test command's $argument takes a path, but none follows it: $argument"
       case UnexpectedArgument(argument) =>
-        "The test command takes at most one -o, holding no output letter, H, P, or H with P, and any number of -f, each " +
-          "holding J, H, P, or H with P and followed by a path, at most one of them holding J; each may also hold the " +
-          s"formatting characters $formattingCharacters and the filtering characters $filteringCharacters; but was given: $argument"
+        s"The test command takes at most one -o, holding ${OutputArgumentKind.Stdout.outputLetterSetsText}, and any number of -f, " +
+          s"each holding ${OutputArgumentKind.File.outputLetterSetsText} and followed by a path, at most one of them holding J; " +
+          s"each may also hold the formatting characters $formattingCharacters and the filtering characters $filteringCharacters; " +
+          s"but was given: $argument"
       case OutputFilesNamingOneFile(earlierArgument, laterArgument, path) =>
         s"The test command takes at most one -f naming each file, but its $earlierArgument and $laterArgument both name $path"
       case FrameworkArgumentAmongOwnArguments(argument) =>

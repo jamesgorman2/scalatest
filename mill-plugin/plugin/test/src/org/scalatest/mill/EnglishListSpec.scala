@@ -30,4 +30,30 @@ final class EnglishListSpec extends AnyWordSpec with should.Matchers {
       }
     }
   }
+
+  "An English list of alternatives" when {
+    "of several items" should {
+      "separate them with commas, and the last with a comma and or" in {
+        EnglishList.ofAlternatives(Seq("a", "b", "c")) shouldBe "a, b, or c"
+      }
+    }
+
+    "of two items" should {
+      "join them with or" in {
+        EnglishList.ofAlternatives(Seq("a", "b")) shouldBe "a or b"
+      }
+    }
+
+    "of one item" should {
+      "be that item" in {
+        EnglishList.ofAlternatives(Seq("a")) shouldBe "a"
+      }
+    }
+
+    "of no items" should {
+      "be empty" in {
+        EnglishList.ofAlternatives(Nil) shouldBe ""
+      }
+    }
+  }
 }

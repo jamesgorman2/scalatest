@@ -43,8 +43,12 @@ private[mill] final class TestCommand private (
     val moduleFolders =
       BuildCtx.withFilesystemCheckerDisabled(selection.modules.map(module => module -> clearedModuleFolder(module.name)).toMap)
     val output = ctx.log.streams.out
+    val stdout = commandArguments.stdout
     val humanReadableSinks =
-      Vector(commandArguments.stdout).filter(_.writesHumanReadableOutput).map(_.humanReadableSink(_.writeTo(line => output.println(line))))
+      if (stdout.writesHumanReadableOutput)
+        Vector(stdout.humanReadableSink(humanReadableOutput => humanReadableOutput.writeTo(line => output.println(line))))
+      else
+        Vector.empty
     var jsonOutputWritten: Either[TestCommandFailure, Unit] = Right(())
     val consolidation = Consolidation.start(
       humanReadableSinks,
