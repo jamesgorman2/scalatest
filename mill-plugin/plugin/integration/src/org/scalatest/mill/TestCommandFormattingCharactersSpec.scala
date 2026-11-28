@@ -69,11 +69,18 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
     }
   }
 
+  private def trimmedLinesStartingWith(lineStart: String, lines: Seq[String]): Seq[String] =
+    lines.map(_.trim).filter(_.startsWith(lineStart))
+
   private def linesFor(line: String, result: TestCommandResult): Seq[String] =
-    result.treeLines.map(_.trim).filter(printed => printed == line || printed.startsWith(s"$line "))
+    trimmedLinesStartingWith(line, result.treeLines).filter(printed => printed == line || printed.startsWith(s"$line "))
 
   private def runLines(result: TestCommandResult): Seq[String] =
-    result.treeLines.map(_.trim).filter(_.startsWith("Run "))
+    trimmedLinesStartingWith("Run ", result.treeLines)
+
+  // The root's line would come before the first module's line, where the tree's lines start.
+  private def stdoutLinesStartingWithWhenTheTreePrinted(lineStart: String, result: TestCommandResult): Option[Seq[String]] =
+    Option.when(result.treeLines.nonEmpty)(trimmedLinesStartingWith(lineStart, result.unprefixedStdoutLines))
 
   private def theLineShouldEndWithItsDuration(description: String, line: String, result: TestCommandResult): Unit = {
     Then(
@@ -103,10 +110,8 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
 
   private def noLineShouldStartWith(lineStart: String, result: TestCommandResult): Unit = {
     Then(s"the human-readable output on stdout should hold no line starting $lineStart")
-    // The root's line would come before the first module's line, where the tree's lines start.
     withClue(result.debugString) {
-      result.treeLines should not be empty
-      result.unprefixedStdoutLines.map(_.trim).filter(_.startsWith(lineStart)) shouldBe empty
+      stdoutLinesStartingWithWhenTheTreePrinted(lineStart, result) shouldBe Some(Nil)
     }
   }
 
