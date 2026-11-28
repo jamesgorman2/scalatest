@@ -12,6 +12,8 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def workspace: os.Path = tester.workspacePath
 
+  def workspaceEntries: WorkspaceEntries = new WorkspaceEntries(workspace)
+
   def fixtureSource: os.Path = tester.workspaceSourcePath
 
   def filesDifferingFromTheFixture(path: os.SubPath): Seq[os.SubPath] = {

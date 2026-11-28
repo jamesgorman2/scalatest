@@ -72,6 +72,13 @@ trait StackSuiteFixture extends SharedFixtureBuilds with TestSuiteMixin { this: 
     private val pushesMarkerLine: String = """    Files.write(markers.resolve("StackSuite.pushes"), Array.emptyByteArray)"""
   }
 
+  extension (build: FixtureBuild) {
+
+    protected def stackSuite: StackSuiteSample = new StackSuiteSample(build)
+
+    protected def filesWithoutDeletePermission: FilesWithoutDeletePermission = new FilesWithoutDeletePermission(build.workspace)
+  }
+
   protected def givenStackSuite(): Unit = Given("core.test holds StackSuite, an AnyFunSuite whose test pushes succeeds and whose test pops fails")
 
   protected def whenInvokedWith(arguments: String*)(run: Seq[String] => TestCommandResult): TestCommandResult = {
