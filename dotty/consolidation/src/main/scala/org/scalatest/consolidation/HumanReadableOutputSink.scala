@@ -2,11 +2,13 @@ package org.scalatest.consolidation
 
 /**
  * A sink for one human-readable output, with the formatting and filtering characters of the output argument that names
- * it. Each sink's characters apply to its output alone.
+ * it. Each sink's formatting characters apply to its output alone.
  *
  * @param write receives the human-readable output once, from [[Consolidation#end]]
  * @param formattingCharacters the output is in colour unless these hold [[FormattingCharacter.WithoutColour]], and
  *                             shows durations only where they hold [[FormattingCharacter.Durations]]
+ * @param filteringCharacters the filtering characters of the output argument, carried with the sink and not applied to
+ *                            its output
  */
 final case class HumanReadableOutputSink(
   write: HumanReadableOutput => Unit,
