@@ -17,10 +17,10 @@ import org.scalatest.tools.ThrowableView
 private[consolidation] final case class Segment(text: String, colour: Option[AnsiColor]) {
 
   def rendered(coloured: Boolean): String =
-    colour match {
-      case Some(shown) if coloured => shown.code + text + StringReporter.ansiReset
-      case _ => text
-    }
+    if (coloured)
+      colour.map(_.code + text + StringReporter.ansiReset).getOrElse(text)
+    else
+      text
 
   def splitAtLineBreaks: Vector[Segment] = text.split("\n", -1).toVector.map(piece => Segment(piece.stripSuffix("\r"), colour))
 }
@@ -111,10 +111,12 @@ private[consolidation] final class HumanReadableOutputLayout(showsDurations: Boo
   }
 
   private def withDuration(text: String, duration: Option[Duration]): String =
-    duration match {
-      case Some(shown) if showsDurations => Resources.withDuration(text, StringReporter.makeDurationString(shown.toMillis))
-      case _ => text
-    }
+    if (showsDurations)
+      duration.map(durationText).map(Resources.withDuration(text, _)).getOrElse(text)
+    else
+      text
+
+  private def durationText(duration: Duration): String = StringReporter.makeDurationString(duration.toMillis)
 
   private def withDuration(segments: Vector[Segment], duration: Option[Duration]): Vector[Segment] =
     segments.init :+ segments.last.copy(text = withDuration(segments.last.text, duration))

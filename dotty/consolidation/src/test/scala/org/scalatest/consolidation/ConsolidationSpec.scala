@@ -31,7 +31,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
         var made = Vector.empty[(ModuleName, Option[Worker])]
         val consolidation = new Consolidation(
           humanReadableSinks = Vector.empty,
-          jsonOutput = None,
+          jsonSink = None,
           moduleSelectors = Vector.empty,
           buildTool = None,
           startedAt = None,
@@ -265,17 +265,12 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
 
     "ended with colour off" should {
       "write the same text as with colour on, without ANSI escape sequences" in {
-        def consolidatedOutput(formattingCharacters: FormattingCharacter*): OutputSink = {
-          val output = new OutputSink
-          val consolidation = Consolidation.start(Vector(output.withFormatting(formattingCharacters*)))
-          consolidation.addRunOf(runOfCalculatorSuite("""test "adds": TestStarting""", """test "adds": TestFailed"""))
-          consolidation.end()
-          output
-        }
+        def outputWith(formattingCharacters: FormattingCharacter*): OutputSink =
+          outputAfter(formattingCharacters)(_.addRunOf(runOfCalculatorSuite("""test "adds": TestStarting""", """test "adds": TestFailed""")))
 
-        val uncoloured = consolidatedOutput(FormattingCharacter.WithoutColour)
+        val uncoloured = outputWith(FormattingCharacter.WithoutColour)
         uncoloured.lines.mkString should not include "\u001b"
-        uncoloured.lines shouldBe consolidatedOutput().lines.map(_.replaceAll("\u001b\\[[0-9;]*m", ""))
+        uncoloured.lines shouldBe outputWith().lines.map(_.replaceAll("\u001b\\[[0-9;]*m", ""))
         uncoloured.linesWithoutSummaryLine shouldBe Vector("[core.test]", "  CalculatorSuite:", "    - adds *** FAILED ***")
       }
     }

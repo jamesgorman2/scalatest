@@ -8,7 +8,7 @@ final class JsonOutputSpec extends AnyWordSpec with should.Matchers with Consoli
 
   private def piecesOf(message: String): Vector[String] = {
     var pieces = Vector.empty[String]
-    val consolidation = Consolidation.start(jsonOutput = Some(json => json.writeTo(piece => pieces :+= piece)))
+    val consolidation = Consolidation.start(jsonSink = Some(json => json.writeTo(piece => pieces :+= piece)))
     consolidation.addRootFailure(message)
     consolidation.end()
     pieces

@@ -51,7 +51,7 @@ final class HumanReadableOutputsSpec extends AnyFeatureSpec with GivenWhenThen w
           HumanReadableOutputSink(_ => written :+= "first"),
           HumanReadableOutputSink(_ => written :+= "second")
         ),
-        jsonOutput = Some(_ => written :+= "json")
+        jsonSink = Some(_ => written :+= "json")
       )
       consolidation.addRunOf(failedRun)
 
@@ -65,7 +65,7 @@ final class HumanReadableOutputsSpec extends AnyFeatureSpec with GivenWhenThen w
     Scenario("A consolidation started with no human-readable output still writes its JSON output") {
       Given("a consolidation started with a JSON sink and no human-readable output")
       val json = new JsonSink
-      val consolidation = Consolidation.start(jsonOutput = Some(json))
+      val consolidation = Consolidation.start(jsonSink = Some(json))
 
       When("the library consolidates a run")
       consolidation.addRunOf(failedRun)

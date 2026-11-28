@@ -52,7 +52,7 @@ private[mill] final class TestCommand private (
     var jsonOutputWritten: Either[TestCommandFailure, Unit] = Right(())
     val consolidation = Consolidation.start(
       humanReadableSinks,
-      jsonOutput = jsonOutputFile.map(file => json => jsonOutputWritten = BuildCtx.withFilesystemCheckerDisabled(file.write(json.writeTo))),
+      jsonSink = jsonOutputFile.map(file => json => jsonOutputWritten = BuildCtx.withFilesystemCheckerDisabled(file.write(json.writeTo))),
       moduleSelectors = selection.moduleSelectors,
       buildTool = Some(BuildTool("Mill", BuildInfo.millVersion)),
       startedAt = Some(now())

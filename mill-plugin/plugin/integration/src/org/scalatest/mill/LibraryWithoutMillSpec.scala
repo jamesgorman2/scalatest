@@ -96,7 +96,7 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
     var written = Option.empty[String]
     val buildTool = json("buildTool")
     val consolidation = Consolidation.start(
-      jsonOutput = Some { output =>
+      jsonSink = Some { output =>
         val text = new StringBuilder
         output.writeTo(piece => text.append(piece))
         written = Some(text.toString)
