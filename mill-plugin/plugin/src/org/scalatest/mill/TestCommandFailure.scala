@@ -25,6 +25,8 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
   def message: String = {
     val jsonOutputArgument = TestCommandArguments.jsonOutputArgument
     val separator = TestCommandArguments.separator
+    val stdoutFlag = OutputArgumentKind.Stdout.flag
+    val fileFlag = OutputArgumentKind.File.flag
     val frameworkFlags = EnglishList.of(AllowedFlag.values.toSeq.map(_.text))
     val formattingCharacters = EnglishList.of(FormattingCharacter.values.toSeq.map(OutputCharacters.characterOf(_).toString))
     val filteringCharacters = EnglishList.of(FilteringCharacter.values.toSeq.map(OutputCharacters.characterOf(_).toString))
@@ -32,12 +34,12 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
       case OutputPathMissing(argument) =>
         s"The test command's $argument takes a path, but none follows it: $argument"
       case UnexpectedArgument(argument) =>
-        s"The test command takes at most one -o, holding ${OutputArgumentKind.Stdout.outputLetterSetsText}, and any number of -f, " +
-          s"each holding ${OutputArgumentKind.File.outputLetterSetsText} and followed by a path, at most one of them holding J; " +
+        s"The test command takes at most one $stdoutFlag, holding ${OutputArgumentKind.Stdout.outputLetterSetsText}, and any number of $fileFlag, " +
+          s"each holding ${OutputArgumentKind.File.outputLetterSetsText} and followed by a path, at most one of them holding ${OutputLetter.Json.character}; " +
           s"each may also hold the formatting characters $formattingCharacters and the filtering characters $filteringCharacters; " +
           s"but was given: $argument"
       case OutputFilesNamingOneFile(earlierArgument, laterArgument, path) =>
-        s"The test command takes at most one -f naming each file, but its $earlierArgument and $laterArgument both name $path"
+        s"The test command takes at most one $fileFlag naming each file, but its $earlierArgument and $laterArgument both name $path"
       case FrameworkArgumentAmongOwnArguments(argument) =>
         s"The test command takes ScalaTest's $frameworkFlags only as framework arguments, after a second $separator, but was given among its own arguments: $argument"
       case FrameworkArgumentNotPassedOn(argument) =>

@@ -4,7 +4,7 @@ import org.scalatest.mill.OutputLetter.HumanReadable
 import org.scalatest.mill.OutputLetter.Json
 import org.scalatest.mill.OutputLetter.Progress
 
-private[mill] enum OutputArgumentKind(flag: String, outputLetterSets: Seq[Set[OutputLetter]]) {
+private[mill] enum OutputArgumentKind(val flag: String, outputLetterSets: Seq[Set[OutputLetter]]) {
   case Stdout extends OutputArgumentKind("-o", Seq(Set.empty, Set(HumanReadable), Set(Progress), Set(HumanReadable, Progress)))
   case File extends OutputArgumentKind("-f", Seq(Set(Json), Set(HumanReadable), Set(Progress), Set(HumanReadable, Progress)))
 

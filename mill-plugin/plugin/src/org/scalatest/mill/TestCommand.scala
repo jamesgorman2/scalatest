@@ -10,6 +10,7 @@ import mill.api.Task
 import mill.api.TaskCtx
 import org.scalatest.consolidation.BuildTool
 import org.scalatest.consolidation.Consolidation
+import org.scalatest.consolidation.HumanReadableOutput
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.ScalaTestArgument
 import scala.concurrent.duration.DurationInt
@@ -44,11 +45,8 @@ private[mill] final class TestCommand private (
       BuildCtx.withFilesystemCheckerDisabled(selection.modules.map(module => module -> clearedModuleFolder(module.name)).toMap)
     val output = ctx.log.streams.out
     val stdout = commandArguments.stdout
-    val humanReadableSinks =
-      if (stdout.writesHumanReadableOutput)
-        Vector(stdout.humanReadableSink(humanReadableOutput => humanReadableOutput.writeTo(line => output.println(line))))
-      else
-        Vector.empty
+    val writeToStdout: HumanReadableOutput => Unit = humanReadableOutput => humanReadableOutput.writeTo(line => output.println(line))
+    val humanReadableSinks = Option.when(stdout.writesHumanReadableOutput)(stdout.humanReadableSink(writeToStdout)).toVector
     var jsonOutputWritten: Either[TestCommandFailure, Unit] = Right(())
     val consolidation = Consolidation.start(
       humanReadableSinks,

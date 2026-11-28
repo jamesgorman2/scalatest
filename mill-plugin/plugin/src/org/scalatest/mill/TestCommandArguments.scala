@@ -20,7 +20,7 @@ private[mill] final case class TestCommandArguments(
 
 private[mill] object TestCommandArguments {
 
-  val jsonOutputArgument: String = "-fJ"
+  val jsonOutputArgument: String = OutputArgumentKind.File.flag + OutputLetter.Json.character
 
   val separator: String = "--"
 

@@ -58,8 +58,8 @@ final class TestCommandOutputArgumentsSpec
     run(testCommandArguments)
   }
 
-  private def thenTheTestCommandShouldFail(result: TestCommandResult, withAMessage: String, messageTexts: String*): Unit = {
-    Then(s"Mill should report that the test command failed, with a message $withAMessage")
+  private def thenTheTestCommandShouldFail(result: TestCommandResult, messageDescription: String, messageTexts: String*): Unit = {
+    Then(s"Mill should report that the test command failed, with a message $messageDescription")
     shouldFail(result)
     messageTexts.foreach(shouldWriteToTheConsole(result, _))
   }
@@ -74,22 +74,31 @@ final class TestCommandOutputArgumentsSpec
     shouldHoldNoConsolidatedOutput(result)
   }
 
+  private def thenStdoutShouldHoldNoConsolidatedOutput(result: TestCommandResult): Unit = {
+    Then("stdout should hold no consolidated output")
+    shouldHoldNoConsolidatedOutput(result)
+  }
+
   private def shouldHoldNoConsolidatedOutput(result: TestCommandResult): Unit =
     withClue(result.debugString) {
       result.treeLines shouldBe empty
       result.summaryLinesAnywhereOnTheConsole shouldBe empty
     }
 
-  private def shouldHoldTheHumanReadableOutput(result: TestCommandResult): Unit =
+  private def thenStdoutShouldHoldTheHumanReadableOutput(result: TestCommandResult): Unit = {
+    Then("stdout should hold the human-readable output")
     withClue(result.debugString) {
       result.treeLines.map(_.trim) should contain allOf ("StackSuite:", "- pushes", "- pops *** FAILED ***")
       result.summaryLine shouldBe defined
     }
+  }
 
-  private def shouldHaveRunPushes(build: FixtureBuild, result: TestCommandResult): Unit =
+  private def thenTheTestPushesShouldHaveRun(build: FixtureBuild, result: TestCommandResult): Unit = {
+    Then("the test pushes should have run")
     withClue(result.debugString) {
       os.exists(build.markersFolder / pushesMarker) shouldBe true
     }
+  }
 
   Feature("Output arguments") {
 
@@ -165,8 +174,7 @@ final class TestCommandOutputArgumentsSpec
         givenStackSuite()
         val result = whenInvokedWith("-oHP")(build.runTestCommand)
 
-        Then("stdout should hold the human-readable output")
-        shouldHoldTheHumanReadableOutput(result)
+        thenStdoutShouldHoldTheHumanReadableOutput(result)
       }
     }
 
@@ -178,8 +186,7 @@ final class TestCommandOutputArgumentsSpec
           givenStackSuite()
           val result = whenInvokedWith(arguments*)(build.runTestCommand)
 
-          Then("the test pushes should have run")
-          shouldHaveRunPushes(build, result)
+          thenTheTestPushesShouldHaveRun(build, result)
         }
       }
     }
@@ -192,8 +199,7 @@ final class TestCommandOutputArgumentsSpec
           givenStackSuite()
           val result = whenInvokedWith(s"-o$character")(build.runTestCommand)
 
-          Then("stdout should hold no consolidated output")
-          shouldHoldNoConsolidatedOutput(result)
+          thenStdoutShouldHoldNoConsolidatedOutput(result)
         }
       }
     }
@@ -217,8 +223,7 @@ final class TestCommandOutputArgumentsSpec
         And("Mill colours its console output")
         val result = whenInvokedWith("-oHw")(build.runTestCommandWithColour)
 
-        Then("stdout should hold the human-readable output")
-        shouldHoldTheHumanReadableOutput(result)
+        thenStdoutShouldHoldTheHumanReadableOutput(result)
 
         And("no line of it should carry a colour")
         withClue(result.debugString) {
@@ -233,8 +238,7 @@ final class TestCommandOutputArgumentsSpec
         val result =
           whenInvokedWith("-fH", "tests.txt", "-fH", "other.txt", "-fP", "reports/tests.txt", "-fJ", "report.json")(build.runTestCommand)
 
-        Then("the test pushes should have run")
-        shouldHaveRunPushes(build, result)
+        thenTheTestPushesShouldHaveRun(build, result)
       }
     }
 
@@ -245,7 +249,7 @@ final class TestCommandOutputArgumentsSpec
     )
 
     for (arguments <- twoOutputFilesNamingOneFile) {
-      Scenario(s"Two -f naming one file, ${arguments.mkString(" ")}, fail the test command, naming the file") {
+      Scenario(s"Two -f arguments that name one file, ${arguments.mkString(" ")}, fail the test command, naming the file") {
         sharedStackSuiteBuild.use { build =>
           givenStackSuite()
           val result = whenInvokedWith(arguments*)(build.runTestCommand)
@@ -256,6 +260,9 @@ final class TestCommandOutputArgumentsSpec
         }
       }
     }
+  }
+
+  Feature("Output files") {
 
     Scenario("An -fH as the last argument fails the test command before any test starts") {
       sharedStackSuiteBuild.use { build =>

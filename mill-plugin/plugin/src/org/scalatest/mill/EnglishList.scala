@@ -2,18 +2,17 @@ package org.scalatest.mill
 
 private[mill] object EnglishList {
 
-  def of(items: Seq[String]): String =
-    items match {
-      case Seq() => ""
-      case Seq(only) => only
-      case _ => s"${items.init.mkString(", ")} and ${items.last}"
-    }
+  def of(items: Seq[String]): String = joined(items, conjunction = "and", serialComma = false)
 
-  def ofAlternatives(items: Seq[String]): String =
+  def ofAlternatives(items: Seq[String]): String = joined(items, conjunction = "or", serialComma = true)
+
+  private def joined(items: Seq[String], conjunction: String, serialComma: Boolean): String =
     items match {
       case Seq() => ""
       case Seq(only) => only
-      case Seq(first, second) => s"$first or $second"
-      case _ => s"${items.init.mkString(", ")}, or ${items.last}"
+      case Seq(first, second) => s"$first $conjunction $second"
+      case _ =>
+        val beforeLast = if (serialComma) s", $conjunction " else s" $conjunction "
+        s"${items.init.mkString(", ")}$beforeLast${items.last}"
     }
 }
