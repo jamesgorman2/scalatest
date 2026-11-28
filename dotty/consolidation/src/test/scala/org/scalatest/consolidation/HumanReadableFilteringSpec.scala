@@ -31,25 +31,65 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val stackSpecTests = Vector("- pushes", "- pops *** FAILED ***", "- peeks !!! IGNORED !!!", "- clears (pending)", "- has size 0")
 
-  private final case class ShownLine(what: String, context: String, eventLog: String, line: String)
+  private final case class ShownLine(subject: String, context: Vector[String], eventLog: String, line: String)
 
-  private val linesOtherScenariosOmit = Vector(
-    ShownLine("a run's own info", "a run that stopped, holding the info discovered 1 suite of no suite", stoppedRunWithMessages, "[info] discovered 1 suite"),
-    ShownLine("a run's own markup", "a run that stopped, holding the markup *all added* of no suite", stoppedRunWithMessages, "[markup] *all added*"),
-    ShownLine("a suite's info", "a run of CalculatorSuite, which sends the info warming up outside its test", calculatorSuiteWarmingUpRun, "[info] warming up"),
-    ShownLine("a collapsed scope's info", "a run of PartlyRunSpec, whose collapsed scope A repo sent the info connecting", partlyRunSpecRun(connecting), "[info] connecting"),
-    ShownLine("a pending scope's info", "a run of HeapSpec, whose pending scope A heap sends the info heaped", heapSpecRun(shrinksFails, heaped), "[info] heaped"),
-    ShownLine("a succeeded test's note", "a run of OuterSpec, whose succeeded test delegates sends the note delegated", outerSpecRun(delegated), "[note] delegated"),
-    ShownLine("a pending scope whose one test succeeded", "a run of HeapSpec, whose test shrinks succeeded", heapSpecRun(shrinksSucceeds), "A heap (pending)"),
-    ShownLine("a pending scope whose only test is ignored", "a run of HeapSpec, whose test shrinks was ignored", heapSpecRun(shrinksIgnored), "A heap (pending)"),
-    ShownLine("an aborted scope whose tests all succeeded", "a run of RepoSpec, which aborted while the scope A repo was open", repoSpecRun, "A repo *** ABORTED ***")
+  private val linesFilteringCharactersOmit = Vector(
+    ShownLine("a run's own info", Vector("a run that stopped", "the run holds the info discovered 1 suite of no suite"), stoppedRunWithMessages, "[info] discovered 1 suite"),
+    ShownLine("a run's own markup", Vector("a run that stopped", "the run holds the markup *all added* of no suite"), stoppedRunWithMessages, "[markup] *all added*"),
+    ShownLine("a suite's info", Vector("a run of CalculatorSuite, which sends the info warming up outside its test"), calculatorSuiteRun(warmingUp), "[info] warming up"),
+    ShownLine(
+      "a collapsed scope's info",
+      Vector("a run of PartlyRunSpec, whose suite aborted while its scope A repo was open", "the scope A repo sent the info connecting"),
+      partlyRunSpecRun(connecting),
+      "[info] connecting"
+    ),
+    ShownLine(
+      "a pending scope's info",
+      Vector("a run of HeapSpec, whose pending scope A heap holds only the failed test shrinks", "the scope A heap sends the info heaped"),
+      heapSpecRun(shrinksFails, heaped),
+      "[info] heaped"
+    ),
+    ShownLine(
+      "a succeeded test's note",
+      Vector("a run of OuterSpec, whose test delegates ran the suite InnerSuite", "the test delegates sent the note delegated", "the test delegates succeeded"),
+      outerSpecRun(delegated),
+      "[note] delegated"
+    ),
+    ShownLine(
+      "a pending scope whose one test succeeded",
+      Vector("a run of HeapSpec, whose pending scope A heap holds only the succeeded test shrinks"),
+      heapSpecRun(shrinksSucceeds),
+      "A heap (pending)"
+    ),
+    ShownLine(
+      "a pending scope whose only test is ignored",
+      Vector("a run of HeapSpec, whose pending scope A heap holds only the ignored test shrinks"),
+      heapSpecRun(shrinksIgnored),
+      "A heap (pending)"
+    ),
+    ShownLine(
+      "an aborted scope whose tests all succeeded",
+      Vector("a run of RepoSpec, whose scope A repo holds only the succeeded test reads", "the run aborted while the scope A repo was open"),
+      repoSpecRun,
+      "A repo *** ABORTED ***"
+    ),
+    ShownLine(
+      "a succeeded execution of a test",
+      Vector("a run of RetrySpec, whose test retries failed on its first execution", "the test retries succeeded on its second execution"),
+      retrySpecRun,
+      "- retries"
+    )
   )
+
+  private final case class RunMessage(letter: String, character: FilteringCharacter, kind: String, text: String)
+
+  private val runMessages = Vector(RunMessage("o", InfoMessages, "info", "discovered 1 suite"), RunMessage("m", MarkupMessages, "markup", "*all added*"))
 
   Feature("Each filtering character omits the lines of what it names") {
 
     Scenario("Without a filtering character, every line is shown") {
       Given("a run of StackSpec, with a succeeded, a failed, an ignored and a pending test")
-      And("its tests and scopes send messages of each kind")
+      And("its tests and scopes send an info, a markup, a note and an alert")
       And("its pending scope A queue holds no test")
       When("the library consolidates it into an output without filtering characters")
       val tree = treeUnder()(stackSpecRun)
@@ -75,9 +115,10 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
           |    A queue (pending)""".stripExpectedMargin
     }
 
-    for (shown <- linesOtherScenariosOmit) {
-      Scenario(s"Without a filtering character, ${shown.what} is shown") {
-        Given(shown.context)
+    for (shown <- linesFilteringCharactersOmit) {
+      Scenario(s"Without a filtering character, ${shown.subject} is shown") {
+        Given(shown.context.head)
+        shown.context.tail.foreach(And(_))
         When("the library consolidates it into an output without filtering characters")
         val lines = linesUnder()(shown.eventLog)
 
@@ -113,7 +154,6 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("`e` omits each pending test") {
       val clears = "- clears (pending)"
       Given("a run of StackSpec, whose test clears is pending")
-      And("the scope A queue is pending")
       When("the library consolidates it into an output with `e`")
       val lines = linesUnder(PendingTests)(stackSpecRun)
 
@@ -121,7 +161,14 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       lines should not contain clears
       And("every other test is kept")
       lines should contain allElementsOf stackSpecTests.filterNot(_ == clears)
-      And("the pending scope A queue is kept")
+    }
+
+    Scenario("`e` keeps a pending scope") {
+      Given("a run of StackSpec, whose scope A queue is pending")
+      When("the library consolidates it into an output with `e`")
+      val lines = linesUnder(PendingTests)(stackSpecRun)
+
+      Then("the pending scope A queue is kept")
       lines should contain("A queue (pending)")
     }
 
@@ -184,21 +231,22 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       lines should not contain "- peeks !!! IGNORED !!!"
     }
 
-    for ((letter, character, kind, text) <- Vector(("o", InfoMessages, "info", "discovered 1 suite"), ("m", MarkupMessages, "markup", "*all added*"))) {
-      Scenario(s"`$letter` omits a run's own $kind") {
-        Given(s"a run that stopped, holding the $kind $text of no suite")
-        When(s"the library consolidates it into an output with `$letter`")
-        val lines = linesUnder(character)(stoppedRunWithMessages)
+    for (message <- runMessages) {
+      Scenario(s"`${message.letter}` omits a run's own ${message.kind}") {
+        Given("a run that stopped")
+        And(s"the run holds the ${message.kind} ${message.text} of no suite")
+        When(s"the library consolidates it into an output with `${message.letter}`")
+        val lines = linesUnder(message.character)(stoppedRunWithMessages)
 
-        Then(s"the run's $kind is omitted")
-        lines should not contain s"[$kind] $text"
+        Then(s"the run's ${message.kind} is omitted")
+        lines should not contain s"[${message.kind}] ${message.text}"
       }
     }
 
     Scenario("`o` omits a suite's info") {
       Given("a run of CalculatorSuite, which sends the info warming up outside its test")
       When("the library consolidates it into an output with `o`")
-      val lines = linesUnder(InfoMessages)(calculatorSuiteWarmingUpRun)
+      val lines = linesUnder(InfoMessages)(calculatorSuiteRun(warmingUp))
 
       Then("the suite's info is omitted")
       lines should not contain "[info] warming up"
@@ -217,23 +265,8 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("`c` omits only the executions of a test that succeeded") {
       Given("a run of RetrySpec, whose test retries failed on its first execution")
       And("the test retries succeeded on its second execution")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "RetrySpec", class "samples.RetrySpec"
-            test "retries", label "- retries"
-        suite "RetrySpec": SuiteStarting
-        test "retries": TestStarting
-        test "retries": TestFailed(message: "not yet")
-        test "retries" execution 2: TestStarting
-        test "retries" execution 2: TestSucceeded
-        suite "RetrySpec": SuiteCompleted
-        run ended completed
-        """
-
       When("the library consolidates it into an output with `c`")
-      val lines = linesUnder(SucceededTests)(eventLog)
+      val lines = linesUnder(SucceededTests)(retrySpecRun)
 
       Then("only the failed execution is shown")
       lines.filter(_.startsWith("- retries")) shouldBe Vector("- retries *** FAILED ***")
@@ -431,7 +464,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
   Feature("Filtering characters apply only to the output they are given with") {
 
-    Scenario("`c` on one human-readable output leaves another human-readable output unchanged") {
+    Scenario("`c` on one of two human-readable outputs applies to that output alone") {
       Given("an output with `c`")
       val withC = new OutputSink
       And("an output without filtering characters")
@@ -586,34 +619,39 @@ private object HumanReadableFilteringSpec {
     run ended aborted
     """
 
-  val calculatorSuiteWarmingUpRun: String =
+  val retrySpecRun: String =
     """
     run started
     structure
-      suite "CalculatorSuite", class "samples.CalculatorSuite"
-        test "adds", label "- adds"
-    suite "CalculatorSuite": SuiteStarting
-    suite "CalculatorSuite": InfoProvided(message: "warming up")
-    test "adds": TestStarting
-    test "adds": TestSucceeded
-    suite "CalculatorSuite": SuiteCompleted
+      suite "RetrySpec", class "samples.RetrySpec"
+        test "retries", label "- retries"
+    suite "RetrySpec": SuiteStarting
+    test "retries": TestStarting
+    test "retries": TestFailed(message: "not yet")
+    test "retries" execution 2: TestStarting
+    test "retries" execution 2: TestSucceeded
+    suite "RetrySpec": SuiteCompleted
     run ended completed
     """
 
-  def stoppedRun(runMessages: String*): String =
+  val warmingUp: String = """suite "CalculatorSuite": InfoProvided(message: "warming up")"""
+
+  def calculatorSuiteRun(suiteMessages: String = "", runEnding: String = "run ended completed"): String =
     s"""
     run started
     structure
       suite "CalculatorSuite", class "samples.CalculatorSuite"
         test "adds", label "- adds"
     suite "CalculatorSuite": SuiteStarting
+    $suiteMessages
     test "adds": TestStarting
     test "adds": TestSucceeded
     suite "CalculatorSuite": SuiteCompleted
-    ${runMessages.mkString("\n    ")}
-    run: RunStopped
-    run ended stopped
+    $runEnding
     """
+
+  def stoppedRun(runMessages: String*): String =
+    calculatorSuiteRun(runEnding = (runMessages :+ "run: RunStopped" :+ "run ended stopped").mkString("\n    "))
 
   val stoppedRunWithMessages: String =
     stoppedRun("""run: InfoProvided(message: "discovered 1 suite")""", """run: MarkupProvided(text: "*all added*")""")
