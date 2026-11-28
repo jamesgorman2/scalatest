@@ -48,7 +48,7 @@ final class JsonOutputWriterSpec extends AnyWordSpec with should.Matchers with C
         val withoutJson = new OutputSink
         endedWithOneRun(startedWithColour(withoutJson))
         val withJson = new OutputSink
-        endedWithOneRun(Consolidation.start(withJson, coloured = true, jsonOutput = Some(new JsonSink)))
+        endedWithOneRun(Consolidation.start(Vector(withJson.coloured), jsonOutput = Some(new JsonSink)))
         withoutJson.lines shouldBe withJson.lines
       }
     }
@@ -68,7 +68,7 @@ final class JsonOutputWriterSpec extends AnyWordSpec with should.Matchers with C
       "give it the JSON output after writing the whole human-readable output" in {
         val humanReadable = new OutputSink
         var humanReadableLinesBeforeJson = Option.empty[Vector[String]]
-        endedWithOneRun(Consolidation.start(humanReadable, coloured = false, jsonOutput = Some(_ => humanReadableLinesBeforeJson = Some(humanReadable.lines))))
+        endedWithOneRun(Consolidation.start(Vector(humanReadable.uncoloured), jsonOutput = Some(_ => humanReadableLinesBeforeJson = Some(humanReadable.lines))))
         humanReadableLinesBeforeJson shouldBe Some(humanReadable.lines)
       }
     }
@@ -80,8 +80,6 @@ final class JsonOutputWriterSpec extends AnyWordSpec with should.Matchers with C
       "hold them, with its outcome and duration, in a fixed order" in {
         val json = new JsonSink
         val consolidation = Consolidation.start(
-          new OutputSink,
-          coloured = false,
           jsonOutput = Some(json),
           moduleSelectors = Vector(ModuleSelector("__.test", Vector(ModuleName("app.test"), module)), moduleSelectedAsItself),
           buildTool = Some(BuildTool("Mill", "1.3.1")),
@@ -112,7 +110,7 @@ final class JsonOutputWriterSpec extends AnyWordSpec with should.Matchers with C
     "given only its start time" should {
       "have no duration" in {
         val json = new JsonSink
-        Consolidation.start(new OutputSink, coloured = false, jsonOutput = Some(json), startedAt = Some(Instant.ofEpochMilli(1000L))).end()
+        Consolidation.start(jsonOutput = Some(json), startedAt = Some(Instant.ofEpochMilli(1000L))).end()
         json.root.keys should contain("startedAt")
         json.root.keys should contain noneOf ("endedAt", "duration")
       }
@@ -121,7 +119,7 @@ final class JsonOutputWriterSpec extends AnyWordSpec with should.Matchers with C
     "given no module selector" should {
       "hold an empty list of them" in {
         val json = new JsonSink
-        Consolidation.start(new OutputSink, coloured = false, jsonOutput = Some(json)).end()
+        Consolidation.start(jsonOutput = Some(json)).end()
         json.root("moduleSelectors") shouldBe arrayOf()
       }
     }

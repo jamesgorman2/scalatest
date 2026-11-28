@@ -67,6 +67,13 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
     def colourMarkedTree: String = colourMarkedOutput.tree
 
     def colourMarkedOutput: ColourMarkedOutput = ColourMarkedOutput(lines.map(ConsolidatedRuns.withColoursMarked))
+
+    def coloured: HumanReadableOutputSink = withFormatting()
+
+    def uncoloured: HumanReadableOutputSink = withFormatting(FormattingCharacter.WithoutColour)
+
+    def withFormatting(characters: FormattingCharacter*): HumanReadableOutputSink =
+      HumanReadableOutputSink(_.writeTo(this), characters.toSet)
   }
 
   final case class ColourMarkedOutput(lines: Vector[String]) {
@@ -124,7 +131,7 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
   def workerAt(forkGroup: Int, workerIndex: Int): Worker =
     Worker(ForkGroup.at(forkGroup), WorkerIndex(workerIndex))
 
-  def startedWithColour(output: OutputSink = new OutputSink): Consolidation = Consolidation.start(output, coloured = true)
+  def startedWithColour(output: OutputSink = new OutputSink): Consolidation = Consolidation.start(Vector(output.coloured))
 
   def colourMarkedOutputAfter(act: Consolidation => Unit): ColourMarkedOutput = {
     val output = new OutputSink

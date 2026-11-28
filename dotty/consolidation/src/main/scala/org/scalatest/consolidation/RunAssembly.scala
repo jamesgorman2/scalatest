@@ -186,6 +186,14 @@ private[consolidation] final case class AssembledNode(node: StructureNode, execu
     }
   }
 
+  // Unlike `duration`, never measured from a start or end that ScalaTest did not report, such as the time the
+  // consolidation aborted the node.
+  def reportedDuration: Option[Duration] =
+    kind match {
+      case NodeKind.Scope => for (opening <- execution.opening; closing <- execution.closing) yield Duration.between(opening.at, closing.at)
+      case _ => execution.closing.flatMap(_.duration)
+    }
+
   def threadName: Option[String] =
     kind match {
       case NodeKind.Scope => None

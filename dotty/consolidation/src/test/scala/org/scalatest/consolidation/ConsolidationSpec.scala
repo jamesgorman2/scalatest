@@ -30,8 +30,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
       "make the run with the factory it was given, passing the run's module and worker" in {
         var made = Vector.empty[(ModuleName, Option[Worker])]
         val consolidation = new Consolidation(
-          new OutputSink,
-          coloured = false,
+          humanReadableOutputs = Vector.empty,
           jsonOutput = None,
           moduleSelectors = Vector.empty,
           buildTool = None,
@@ -255,7 +254,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
     "given a captured line after the run's event stream has ended" should {
       "show the line under the run" in {
         val output = new OutputSink
-        val consolidation = Consolidation.start(output, coloured = false)
+        val consolidation = Consolidation.start(Vector(output.uncoloured))
         val feeds = mutable.ArrayBuffer.empty[RunFeed]
         consolidation.addRun(module)(feed => feeds += feed)
         feeds.head.add(CapturedLine.Stdout("late"))
@@ -266,17 +265,17 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
 
     "ended with colour off" should {
       "write the same text as with colour on, without ANSI escape sequences" in {
-        def consolidatedOutput(coloured: Boolean): OutputSink = {
+        def consolidatedOutput(formattingCharacters: FormattingCharacter*): OutputSink = {
           val output = new OutputSink
-          val consolidation = Consolidation.start(output, coloured)
+          val consolidation = Consolidation.start(Vector(output.withFormatting(formattingCharacters*)))
           consolidation.addRunOf(runOfCalculatorSuite("""test "adds": TestStarting""", """test "adds": TestFailed"""))
           consolidation.end()
           output
         }
 
-        val uncoloured = consolidatedOutput(coloured = false)
+        val uncoloured = consolidatedOutput(FormattingCharacter.WithoutColour)
         uncoloured.lines.mkString should not include "\u001b"
-        uncoloured.lines shouldBe consolidatedOutput(coloured = true).lines.map(_.replaceAll("\u001b\\[[0-9;]*m", ""))
+        uncoloured.lines shouldBe consolidatedOutput().lines.map(_.replaceAll("\u001b\\[[0-9;]*m", ""))
         uncoloured.linesWithoutSummaryLine shouldBe Vector("[core.test]", "  CalculatorSuite:", "    - adds *** FAILED ***")
       }
     }
