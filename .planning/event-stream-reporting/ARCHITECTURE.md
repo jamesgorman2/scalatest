@@ -66,14 +66,14 @@ Its own components are:
 - **Assembly** — builds each run's test structure from its event stream as it arrives.
   - It keeps each node's events against the node's ID, by execution, apart from the structure. The writers report each suite's latest structure, with those events.
   - Each node takes the parent its `structure` declares, which for a suite or scope the format requires to be its node path without the last place. A suite or scope takes its name from the `structure` that contains it. A test takes its parent scope, its name and its label from the latest `structure` that contains the test.
-  - A node the latest structure lacks stays at the place it last had, whether or not it has events (`SPECIFICATION.md` R-130b).
+  - A node the latest structure lacks stays at the place it last had, whether or not it has events (§ APIs § The emitter and the Mill plugin, "What the run sends").
 - **Runs that do not finish** — applies `SPECIFICATION.md` R-095a, R-095b and R-102 to each run whose event stream ends without its `runEnded` event (§ APIs § The emitter and the Mill plugin, "What the library takes").
   - Among the test classes each process was assigned, it finds each class that no run reported as a suite, and adds that class as a suite node aborted with reason *not run* (`SPECIFICATION.md` R-095a; § Modules § Mill plugin, Test manifest).
-- **Consolidation** — builds the one node tree every output uses (`SPECIFICATION.md` R-020, R-096a, R-136): the root, each module under the root, and each run under its module, beside what the library's other operations add (§ APIs § The Mill plugin and the consolidation library).
+- **Consolidation** — builds the one node tree every output uses (`SPECIFICATION.md` R-020, R-096a) from each run's event stream, each process's assigned test classes, and what the caller adds of the test command's own execution (§ APIs § The Mill plugin and the consolidation library): the root, each module under the root, and each run under its module.
   - A run is one execution of `Runner`, so each module whose tests start has at least one run (`.docs/ubiquitous-language.md` **Run**).
   - A run in a forked JVM is a run node under its module, and the run's top-level suites sit under that run node. Any other run has no run node: its top-level suites sit directly under its module (`SPECIFICATION.md` R-135).
   - A run's own state and the output captured against the run are held on the run's run node, or on the run's module where the run has no run node.
-- **Writers** — write the progress, human-readable and JSON output (`SPECIFICATION.md` R-026, R-027). The human-readable and JSON writers run at **End** (§ APIs § The Mill plugin and the consolidation library).
+- **Writers** — write the progress, human-readable and JSON output (`SPECIFICATION.md` R-090c, R-027). The human-readable and JSON writers run at **End** (§ APIs § The Mill plugin and the consolidation library).
   - The human-readable output ends with a summary line. Once every event stream has ended, progress output's summary equals that line, whether or not progress output is on (`SPECIFICATION.md` R-141).
 - **Consolidation state** — records whether the consolidation has ended, whether anything has failed the test command, whether any test result has reached each module, and whether each module has ended abnormally (§ APIs § The Mill plugin and the consolidation library, **Read the consolidation state**, **Read whether a module has a test result**, **Read whether a module has ended abnormally**).
 
@@ -142,13 +142,13 @@ Its own components are:
      - each written as it reaches the emitter: at its send site where it has an origin, else at the wrapper that hands it off. The event log can therefore be ahead of the run's reporters, as where a user's reporter drops an event or a sorter still withholds one when the process dies;
      - each one assigned to a suite, scope or test with its *execution path*: the number of the execution of each node from the top-level suite down to the event's own node that the event's execution ran in. Those nodes are the places of the event's node path, plus, for each test among those places, the scopes between the test's suite and the test. The latest `structure` that contains that test gives those scopes. A scope can run more than once in one execution of its suite. A helper suite's events name the execution of the test that ran the helper suite;
      - events and messages attached to the run rather than to a suite, assigned to the run. Among them are the run events (`RunStarting`, `RunCompleted`, `RunStopped`, `RunAborted`, `DiscoveryStarting` and `DiscoveryCompleted`), which carry the run's own state: its expected test count, config map, discovery, times and summary and, where the run aborted, its message and throwable (`decisions/architecture-test-event-log.md` "The run's own state travels in the test event log as run events among the ScalaTest events.");
-  4. the `runEnded` event, written once on every runtime, recording how the run ended (`SPECIFICATION.md` R-074a, R-074b). The emitter derives it:
-     - where the runner sends a closing run event, from that event alone, and writes it after that event: `RunCompleted` as completed, `RunStopped` as stopped and `RunAborted` as aborted. On the JVM `Framework`'s `done` sends `RunStopped` where a suite of the run requested a stop through the run's one `Stopper`, and `RunCompleted` otherwise;
+  4. the `runEnded` event, written once on every runtime, recording how the run ended (`SPECIFICATION.md` R-074a). The emitter derives it:
+     - where the runner sends a closing run event, from that event alone, and writes it after that event: `RunCompleted` as completed, `RunStopped` as stopped and `RunAborted` as aborted. On the JVM `Framework`'s `done` sends `RunCompleted`;
      - otherwise from the runner's `done`, as completed.
 
   What the run sends:
 
-  - `structure` events and ScalaTest events repeat for each top-level suite. No run sends a whole-run tree before it starts its first suite (`decisions/run-that-does-not-finish.md` "A suite's scopes and tests come from the run, one suite at a time…").
+  - `structure` events and ScalaTest events repeat for each top-level suite. The nodes a run registers are the union of the nodes its `structure` events contain. No run sends a whole-run tree before it starts its first suite (`decisions/run-that-does-not-finish.md` "A suite's scopes and tests come from the run, one suite at a time…").
   - A run given no task sends no `structure` event. Of the ScalaTest events, such a run sends only those assigned to the run. Such a run sends the `runEnded` event only if the run ends.
   - The event log carries only what the consolidated output shows or uses (`decisions/event-log-contract.md` "A test event log carries what the consolidated output shows or uses, not the whole event."). Event log reading receives everything the event log carries without loss or alteration, so that the consolidated output can meet `SPECIFICATION.md` R-011.
   - What a run sends does not depend on the run's reporter configuration, so that the consolidated output does not depend on it either (`SPECIFICATION.md` R-063).
@@ -203,19 +203,24 @@ The Mill plugin is the library's only caller (`decisions/event-log-contract.md` 
     - `-D` with a config map entry joined to it, such as `-Dcolour=blue`;
     - `-P` with a thread count of 1 or more joined to it, such as `-P4`;
     - one of `-n`, `-l`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W`, with nothing joined to it, followed by the values ScalaTest's runner takes after that flag;
-  - on each argument before its first `--`, to find one of the ScalaTest flags `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W`, alone or with its value joined to it;
+  - on each argument before its first `--`, to find one of the ScalaTest flags `SPECIFICATION.md` R-125a lists, alone or with its value joined to it;
   - on the module's `testArgsDefault` arguments, once it has resolved the module and before it runs the module's test discovery or starts its tests. It fails where any is `Unrecognised`, and keeps each `Flagged` whose flag `SPECIFICATION.md` R-142 lists (§ Data flow).
 - **Build the runner argument** (§ APIs § The emitter and the Mill plugin): given what the argument carries, returns the argument, from core's runner argument definition (§ Modules § ScalaTest core), which the plugin, outside core's package, cannot read. The argument carries the event log file's absolute path or, under `JsDom`, the framing prefix and this test command's nonce. The test command calls it for each run it starts.
 - **Decode a line of a run's test event log**: given one whole line without its `\n`, and under `JsDom` without its frame, returns the event the line encodes, from core's decoder (§ Modules § ScalaTest core, Codec), which the plugin, outside core's package, cannot call. Where the line cannot be decoded, it throws an exception naming the line and why. Event log reading calls it for each line, then adds each event to the run's event stream (**Add a run**).
   - The plugin sees an event only as a handle exposing the `runStarted` event's PID and start time, which it watches the run's process by (§ APIs § The emitter and the Mill plugin, "The end of a run's event stream").
 - **Start** a consolidation, given:
-  - a sink for each output on stdout and in each file (`SPECIFICATION.md` R-048, R-049a, R-049b):
-    - progress output on stdout: one sink for the summary of counts, which the caller redraws in place on Mill's prompt where it can (R-089, R-090a–R-090e, R-091);
-    - each human-readable output: any number of sinks, each with the formatting and filtering characters of the `-o` or `-f` that names its output (R-138, R-139). **End** hands each sink its own human-readable output once. The Mill plugin gives one sink for stdout where the test command writes human-readable output there, and one sink for each `-fH`;
-    - the JSON output: at most one streaming sink, to which **End** hands the JSON output once, after every human-readable output. The JSON output gives the sink its text piece by piece, so the consolidation never holds the whole text in memory. The sink chooses where to write it. The Mill plugin gives one JSON sink where any `-fJ` is given, and that sink writes the JSON output to the file of each `-fJ`;
-    - every other output: one text sink.
+  - the sinks of the outputs on stdout and in each file (`SPECIFICATION.md` R-048, R-049a, R-049b). Each sink takes the characters of the `-o` or `-f` that names its output (R-138, R-139):
+    - progress output: any number of sinks, each with its formatting characters. The library hands each sink the progress summary as events arrive (R-090a–R-090e). The caller redraws the summary on stdout in place on Mill's prompt where it can (R-089, R-091);
+    - human-readable output: any number of sinks, each with its formatting and filtering characters;
+    - JSON output: any number of streaming sinks, each with its filtering characters. The JSON output gives each sink its text piece by piece, so the consolidation never holds the whole text in memory.
 
-    The Mill plugin writes each file an `-fH` or `-fJ` names through its own buffered UTF-8 writer. If a file's write fails part way, the plugin deletes that file, so each file holds its whole output or nothing. If that delete also fails, the failure message says so;
+    The Mill plugin gives these sinks:
+    - for stdout, a progress sink and a human-readable sink where the test command writes that output there (R-048);
+    - for each `-f` whose output letters include `P`, a progress sink;
+    - for each `-f` whose output letters include `H`, a human-readable sink. The progress sink and the human-readable sink of one `-fHP` write to that one file;
+    - for each `-fJ`, a JSON sink.
+
+    A sink that cannot write its output handles that failure itself and returns, so the library still hands every other sink its output. The Mill plugin's sinks record each file they could not write, and the test command reads that record after **End** (**Read the consolidation state**);
   - each module selector, with the test modules it resolved to;
   - where the caller gives them, the name and version of the build tool that started the runs, whether that version is supported, and a warning to show;
   - where the caller gives it, the root's start time: the time, by the caller's clock, at which the consolidation starts.
@@ -237,15 +242,21 @@ The Mill plugin is the library's only caller (`decisions/event-log-contract.md` 
 - **Attach output or a failure to a module**: given a module and output or a failure, attaches it to the module, adding the module's node where the module has none yet (R-072b, R-097b, R-098e). Output is in the form **Add a run** takes it.
   - The caller attaches each failure it can attribute to one selected module this way. Such failures include a fork group failing to lay out, a worker failing to start, and the failure of a runner that is not a run.
   - The caller attaches the output of a runner that is not a run, such as Mill's discovery runner, to the module the runner ran for. Such a runner adds no node (R-072a).
-- **Attach output or a failure to the root**: given output or a failure that the caller cannot attribute to one selected module, attaches it to the root (R-072b, R-098f). Output is in the form **Add a run** takes it. The test command attaches nothing to the root.
-- **End**, which the caller calls once every run's event stream has ended. Where the caller gives it, **End** takes the root's end time: the time, by the caller's clock, at which every run has ended. The library hands each human-readable output and the JSON output to its sink. **End** calls each sink once and holds the consolidation's lock while the sink writes. The consolidation state is ended once **End** returns, after that output is written.
+- **Attach output or a failure to the root**: given output or a failure that the caller cannot attribute to one selected module, attaches it to the root (R-072b, R-098f). Output is in the form **Add a run** takes it.
+  - The test command attaches to the root each failure it meets after **Start** that no one selected module's task gives, such as its second nested evaluation (§ Data flow) failing as a whole.
+- **End**, which the caller calls once every run's event stream has ended. Where the caller gives it, **End** takes the root's end time: the time, by the caller's clock, at which every run has ended.
+  - **End** hands each progress sink its last progress output, then each human-readable sink its own human-readable output once, then each JSON sink its own JSON output once. A file that takes both progress and human-readable output therefore holds them in the order `SPECIFICATION.md` R-140 requires.
+  - **End** holds the consolidation's lock while the sinks write. The consolidation state is ended once **End** returns, after that output is written.
 - **Read the consolidation state**: returns, at once and at any time from **Start**, one of *open*, *open, failed*, *ended* and *ended, failed* (`decisions/architecture-library-and-modules.md` "The consolidation library, not the Mill plugin, decides whether the test command has failed." and "The library gives the consolidation state as a synchronous read of four states…").
   - The state becomes failed, and stays failed, when (`SPECIFICATION.md` R-046a, R-046b, R-046c, R-137):
     - an event reporting a failure is added to a run's event stream;
     - the library gives a run an outcome other than completed, whether from the run's `runEnded` event or by aborting the run with reason *process failed* (`SPECIFICATION.md` R-102), as when the caller ends the run's event stream without the `runEnded` event (**Add a run**);
     - the caller adds a process that ended before any run existed in it, or adds a module whose tests did not start;
     - the caller attaches a failure to a module or to the root.
-  - The test command reads the state after **End**. The test command fails where the state is *ended, failed*, or where any file an `-fH` or `-fJ` names cannot be written. Where any such file cannot be written, the test command's failure names every such file, and every other output is still written. Otherwise the test command's failure names the modules that **Read the modules that failed the test command** returns. Nothing else decides R-137 for it: the result of Mill's test-runner subprocess call plays no part.
+  - The test command reads the state after **End**. The test command fails where the state is *ended, failed* (`SPECIFICATION.md` R-137), or where its sinks recorded a file they could not write (R-146).
+    - Where its sinks recorded such a file, the test command's failure names every such file.
+    - Otherwise, the test command's failure names the modules that **Read the modules that failed the test command** returns.
+    - The result of Mill's test-runner subprocess call plays no part in whether the test command fails.
 - **Read whether a module has a test result**: given a module, returns, at any time from **Start** and under the consolidation's lock, whether an event reporting a test as succeeded, failed, ignored, pending or canceled, or a suite as aborted, has been added to the event stream of any of the module's runs. The library's own aborting of a suite, such as with reason *not run* (`SPECIFICATION.md` R-095a), does not count. The test command reads it once every test process of the module has ended and before **End** (§ Modules § Mill plugin, Test command).
 - **Read whether a module has ended abnormally**: given a module, returns, at any time from **Start** and under the consolidation's lock, whether:
   - a failure is attached to the module;
@@ -294,6 +305,8 @@ Before it starts any of a module's test processes, the test command knows the mo
   - for a module that does not set `testBatchFrameworkTasks`, as the queue it lays out for each fork group from its own discovery, which starts no test;
   - for a module that sets `testBatchFrameworkTasks`, as the class list it gives each fork group's worker;
 - on Scala.js and Native, as the classes the class globs keep among the test classes it learns itself before it evaluates the test task, because Mill's test task discovers them only inside its own body (`research/mill-worker-channels.md` § 4).
+
+Once its arguments parse, and before it resolves its module selectors, the test command deletes each existing file an `-f` names (`SPECIFICATION.md` R-077). Every later failure before **Start** therefore leaves each such file deleted (R-059). Where a folder is at such a path, or a file there cannot be deleted, the test command fails at once, naming the path (R-145).
 
 Before any test starts, the test command checks each selected JVM test module. It does so in a first nested evaluation of its own, with fail-fast off, over one anonymous check task for each such module:
 
@@ -367,6 +380,14 @@ flowchart LR
 ## External systems
 
 - **Mill** — hosts the plugin in its JVM. Its fork grouping, test parallelism, test queue and `testBatchFrameworkTasks` decide which processes run each module's tests. The test command must start the processes they decide, including on the JVM, where it drives the test queue itself or, for a module that sets `testBatchFrameworkTasks`, starts each fork group's worker through `TestModuleUtil.callTestRunnerSubprocess` (`SPECIFICATION.md` R-053a, R-053b). `ScalaJSModule.testFrameworkInstance` uses the module's `jsEnvConfig` only to build the JS environment, and `TestScalaNativeModule.testTask` uses `nativeLink` only as the test binary. That is what lets the test command swap in a launcher (`research/js-stdout-launcher.md` § 2.1; `research/mill-test-without-module-trait.md` § 3.3).
+  - The test command depends on these Mill internals, which Mill's compatibility policy does not cover, so a Mill release can break them at run time without a compile error:
+    - evaluator commands, which Mill documents as experimental, since the test command is one (`decisions/test-command.md` "Only an explicit test command produces consolidated output…");
+    - `@experimental` `TestModuleUtil`, through which the test command starts every JVM worker;
+    - `@internal` `internalWorker`, `TestResult`, `TestRunnerUtils.globFilter` and `mill.javalib.api.internal.ZincOp`, reflection on a module's protected test-discovery member, and a copy of Mill's test-queue scheduling, with which the test command runs a JVM module's discovery and test queue itself (`decisions/architecture-running-tests.md` "The plugin runs a module's test discovery itself…");
+    - Mill's `@internal` test queue and claim layout (§ Modules § Mill plugin, Test manifest);
+    - reflection on a `private val` of Mill's evaluator, and a copy of `mill.exec.Execution`, for the nested evaluations with fail-fast off (`decisions/architecture-running-tests.md` "The test command runs every selected module's tests in one nested evaluation of its own…");
+    - prompt ordering in `mill.internal`, which keeps the progress summary on Mill's prompt through the nested evaluation (`decisions/capture-and-console.md` "Progress output is a summary of the number of suites and tests expected to run…");
+    - Mill's own Scala.js and Native test body running under a `TaskCtx` the test command built, with the values of `jsEnvConfig`, `nativeLink` and `testReportXml` replaced (`decisions/architecture-running-tests.md` "The plugin installs each launcher by replacing a task's value…").
 - **Scala.js and Native test adapters** — launch the Node VM or native binary that runs a Scala.js or Native run, in Mill's own working directory, and pass the run's arguments to its runner unchanged, including in `JsDom` window code (`research/js-environment-channels.md` § 2.2; `research/node-native-file-channel.md` § 7). Under Mill's test task each run executes in one Node VM or native binary, which carries no other run and exits shortly after it (`research/js-native-structure-and-capture.md` § 1.3; `research/node-native-file-channel.md` § 4, § 5.2).
   - The Scala.js adapter runs the `jsEnvConfig`'s `executable` with its `args` and `env`. When it closes a run it calls `destroyForcibly()` on that process, which on Linux closes Mill's pipes to it and discards what Mill had not read (`research/jsdom-channel.md` § 4).
   - The Native adapter runs `<CROSSCOMPILING_EMULATOR words> <binaryFile> <port>` on Mill's own stdin, stdout and stderr (`inheritIO()`), so no byte the binary writes passes through Mill's JVM (`research/js-native-channels.md` § 1.2, § 5.2).

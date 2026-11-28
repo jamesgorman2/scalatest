@@ -1,30 +1,32 @@
 # Decisions: capture and the console
 
-Decisions behind `../SPECIFICATION.md` on what is captured from each run and how the console is shared with Mill, newest first.
+Decisions behind `../SPECIFICATION.md` on what is captured from each run and how the console is shared with Mill, oldest first.
 
-## Progress output is a summary of the number of suites and tests expected to run and their current completion state, redrawn in place (`../SPECIFICATION.md` R-090a, R-090b, R-090c, R-090d, R-090e, R-089).
+## What a run's processes write to stdout and stderr is captured and shown with the run's results.
 
 **Alternatives**
 
-**Reasoning**
+- Streaming it to the console shows it as it is written, but it interleaves across runs, which is the problem this epic addresses.
+- Writing it to a file for each run keeps the consolidated output to what came in the test event log, but separates a crash message from the run it explains.
+- Discarding it loses the only account of some runs that did not complete.
 
-**Costs**
+**Reasoning** A JVM or native-code message is often the only explanation of a run that did not complete, and the run's results are where a reader looks for it. Capturing everything also means no run prints for itself, so nothing interleaves.
 
-**Settled by**
+**Costs** What a run's processes write reaches the console only with the human-readable output, once every run has ended, not as they write it.
+
+**Settled by** [Under the plugin, what happens to each run's own reporter output and raw worker output?](https://github.com/jamesgorman2/scalatest/issues/23).
 
 ---
 
-## Test output and worker output are told apart by their source, not by the route or thread of the write that captures them.
+## Under the test command, Mill's own console results for a module's tests are replaced by the consolidated output.
 
-**Alternatives** Defining test output by write route and thread makes a test's `println` test output, but not the same line from a pool thread the test uses, or through a C `printf` on Native.
+**Alternatives** Leaving Mill's list of failed tests, its test progress and ScalaTest's end-of-run summary on the console needs no change to Mill's test task, but each speaks for one run and misleads when several runs are active.
 
-**Reasoning** A reader means by test output what the suite, scope or test wrote, however it was written. Routes and thread rules then decide only which node output is captured against (`../SPECIFICATION.md` R-097b).
+**Reasoning** Progress output and human-readable output report every run of the command at once, so a second per-run account of the same results adds only repetition in another format (`../SPECIFICATION.md` R-044).
 
-**Costs** A C `printf` in a Native test, and the output of concurrent async tests on Scala.js, are test output yet land on a broader node than the one that wrote them.
+**Costs** The test command's result does not list the failed tests, so a tool reading Mill's failure report sees only that the test command failed.
 
-**Settled by** [What do the capture requirements hold where a write cannot be caught, tied to one node, or kept off the console?](https://github.com/jamesgorman2/scalatest/issues/33).
-
-**See** `../research/js-native-structure-and-capture.md` § 4.2.
+**Settled by** [Under the plugin, what happens to each run's own reporter output and raw worker output?](https://github.com/jamesgorman2/scalatest/issues/23).
 
 ---
 
@@ -59,30 +61,43 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 
 ---
 
-## Under the test command, Mill's own console results for a module's tests are replaced by the consolidated output.
+## Test output and worker output are told apart by their source, not by the route or thread of the write that captures them.
 
-**Alternatives** Leaving Mill's list of failed tests, its test progress and ScalaTest's end-of-run summary on the console needs no change to Mill's test task, but each speaks for one run and misleads when several runs are active.
+**Alternatives** Defining test output by write route and thread makes a test's `println` test output, but not the same line from a pool thread the test uses, or through a C `printf` on Native.
 
-**Reasoning** Progress output and human-readable output report every run of the command at once, so a second per-run account of the same results adds only repetition in another format (`../SPECIFICATION.md` R-044).
+**Reasoning** A reader means by test output what the suite, scope or test wrote, however it was written. Routes and thread rules then decide only which node output is captured against (`../SPECIFICATION.md` R-097b).
 
-**Costs** The test command's result does not list the failed tests, so a tool reading Mill's failure report sees only that the test command failed.
+**Costs** A C `printf` in a Native test, and the output of concurrent async tests on Scala.js, are test output yet land on a broader node than the one that wrote them.
 
-**Settled by** [Under the plugin, what happens to each run's own reporter output and raw worker output?](https://github.com/jamesgorman2/scalatest/issues/23).
+**Settled by** [What do the capture requirements hold where a write cannot be caught, tied to one node, or kept off the console?](https://github.com/jamesgorman2/scalatest/issues/33).
+
+**See** `../research/js-native-structure-and-capture.md` § 4.2.
 
 ---
 
-## What a run's processes write to stdout and stderr is captured and shown with the run's results.
+## Progress output is a summary of the number of suites and tests expected to run and how many of each have ended so far, redrawn in place (`../SPECIFICATION.md` R-090a, R-090b, R-090c, R-090d, R-090e, R-089).
 
 **Alternatives**
 
-- Streaming it to the console shows it as it is written, but it interleaves across runs, which is the problem this epic addresses.
-- Writing it to a file for each run keeps the consolidated output to what came in the test event log, but separates a crash message from the run it explains.
-- Discarding it loses the only account of some runs that did not complete.
+- Streaming a single character for each test result or suite failure needs raw writes, because `Task.log` passes only whole lines, and the prompt's redraws overwrite raw writes.
+- Pausing Mill's prompt while the tests run, and writing raw, needs the `private[mill]` `withPromptPaused`.
+- Requiring Mill's `--ticker false` makes the user pass it on every command, since the plugin cannot set it.
+- Whole lines alone give no live sense of a long run's progress.
 
-**Reasoning** A JVM or native-code message is often the only explanation of a run that did not complete, and the run's results are where a reader looks for it. Capturing everything also means no run prints for itself, so nothing interleaves.
+**Reasoning** `Task.log.ticker` and `Task.log` are public with no annotation: Mill rewrites the ticker's detail in place on the test command's own prompt line, and clears and redraws its prompt around `Task.log` lines without leaving a stale prompt. The test command runs every selected module's tests in one evaluation nested inside it, and the summary survives that evaluation only when the evaluation logs through the command's `Task.log`, which keys every nested task's prompt line to sort after the command's. Logged otherwise, nested tasks' lines hide the summary or take the command's prompt line, against `../SPECIFICATION.md` R-089 and R-091.
 
-**Costs**
+**Costs** The summary is cut to the console width and gone once that evaluation returns, while event streams may still be ending, and Mill has lost a `Task.log` line in some runs under Windows pseudo-consoles, for an unknown cause, against R-091. R-089 rests on prompt ordering in `mill.internal`, which has no compatibility promise, and logging that evaluation through `Task.log` prefixes its tasks' console lines `1-<n>]` instead of `<n>]` (R-050a).
 
-**Settled by** [Under the plugin, what happens to each run's own reporter output and raw worker output?](https://github.com/jamesgorman2/scalatest/issues/23).
+**Settled by**
+
+- [How do the consolidated progress output and Mill's own prompt share the console?](https://github.com/jamesgorman2/scalatest/issues/36).
+- [Does Task.log.ticker keep the test command's summary, and Task.log its lines, through the nested evaluation?](https://github.com/jamesgorman2/scalatest/issues/47).
+
+**See**
+
+- `../research/mill-command-lifetime.md` § 4.2.
+- `../research/mill-nested-keep-going.md` § 2.1, § 3.3.
+- `../research/emitter-plugin-spike.md` § 8.2, § 8.4.
+- `../research/nested-prompt-console.md` § 2–6.
 
 ---

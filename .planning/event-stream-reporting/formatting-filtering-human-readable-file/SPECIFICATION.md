@@ -524,7 +524,8 @@ Each epic requirement this feature addresses, with the criteria that address it:
 | `../SPECIFICATION.md` R-106g | AC-013, AC-014, AC-031, AC-032, AC-033                                                                                 |
 | `../SPECIFICATION.md` R-049a | AC-001, AC-002, AC-003, AC-007, AC-024, AC-025, AC-043, AC-044                                                         |
 | `../SPECIFICATION.md` R-049b | AC-004, AC-005, AC-006, AC-027                                                                                         |
-| `../SPECIFICATION.md` R-055  | AC-001, AC-003, AC-004, AC-011, AC-012, AC-016, AC-023, AC-026, AC-028, AC-043                                         |
 | `../SPECIFICATION.md` R-020  | AC-001, AC-003, AC-005, AC-030                                                                                         |
 | `../SPECIFICATION.md` R-077  | AC-008, AC-029                                                                                                         |
+| `../SPECIFICATION.md` R-145  | AC-029                                                                                                                 |
+| `../SPECIFICATION.md` R-146  | AC-030                                                                                                                 |
 | `../SPECIFICATION.md` R-059  | AC-009                                                                                                                 |

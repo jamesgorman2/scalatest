@@ -1,108 +1,31 @@
 # Architecture decisions: running a module's tests
 
-Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's tests under Mill, which processes it starts them through, and how it knows the test classes each took, newest first.
+Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's tests under Mill, which processes it starts them through, and how it knows the test classes each took, oldest first.
 
-## Inside the nested evaluation, each selected JVM test module's tests run in an anonymous task the test command builds for the module, downstream of only that module's inputs.
-
-**Alternatives** Running each module's tests in the command's body once the nested evaluation has evaluated every module's inputs holds every module's tests until the slowest module compiles, against `../SPECIFICATION.md` R-056b.
-
-**Reasoning** On Mill 1.3.1, in four cold runs, each module's anonymous task started 0.01 s to 0.18 s after the module's own compile. The anonymous task of a module that compiled 15 s after another module's compile had failed still ran. No worker's output reached the console on any worker path: queue workers forked through `fork.async`, a queue worker on the anonymous task's own thread, and batch workers.
-
-**Costs** An anonymous task has no `dest` and runs under Mill's filesystem checker, so the module run must turn the checker off to write the module folder. A module whose inputs fail never runs its anonymous task, so the test command learns of that module only from the nested evaluation's results.
-
-**Settled by** [Many modules in one test command - The fail-fast-off nested evaluation on Mill 1.3.1](https://github.com/jamesgorman2/scalatest/issues/242).
-
-**See** `../research/mill-nested-module-run.md` § 3, § 4, § 5.
-
----
-
-## The test manifest is compiled from Mill's test queue and claim files on the JVM, and no manifest file is written.
+## The test command runs every selected module's tests in one nested evaluation of its own with fail-fast off, rather than relying on Mill's `--keep-going`.
 
 **Alternatives**
 
-- Each run writing the classes it is given into its own test event log records nothing for a process that dies before its runner is constructed.
-- A manifest file the test command writes before any test process starts, with an entry per fork group, repeats what the queue already records and cannot say which worker of the group took a class.
+- Re-running the goals that fail-fast skipped, through public API only, starts their tests late and drops the console summary between rounds.
+- Falling back to such rounds when reflection fails adds a code path that runs only after a Mill change has likely broken other internals too.
+- Requiring `--keep-going` on the command line adds a flag to every run, and without it scheduling decides which modules report (`../SPECIFICATION.md` R-056a).
+- Setting `--keep-going` in the build's `mill-opts` turns fail-fast off for every Mill command in the project.
 
-**Reasoning** On the JVM the test command lays out each fork group's queue before it starts any worker, and each claim a worker makes is a file in the `processFolder` the test command started it in. Those files are on disk whatever the worker then does, so a class no run reported is tied to the worker that claimed it, and a class no worker claimed is still in its queue. On Scala.js and Native, Mill's test task gives a module one run in one process, so the test classes the test command knows are that process's.
+**Reasoning** The nested evaluation is one `execute` call on a copy of `mill.exec.Execution`, made by reflection with `failFast` off, which meets `../SPECIFICATION.md` R-056a without `--keep-going`. On Mill 1.1.10 and on Mill 1.3.1, the nested evaluation ran every module's tests after another module's compile had failed. Each module's tests started on that module's own compile, with the results and start times that `--keep-going` gives. R-044, R-089 and R-092 already rest on Mill internals that a Mill change can break at run time (`capture-and-console.md` "`../SPECIFICATION.md` R-040, R-097a and R-044 hold on every runtime…" and "Progress output is a summary of the number of suites and tests expected to run…"; `test-command.md` "A test module needs no change to its definition…"), and the JVM routes that met R-044 were observed only on the copy. Meeting R-056a through the copy adds one more such dependency, not a new kind of risk.
 
-**Costs** The manifest rests on Mill's `@internal` queue and claim layout; on Windows two workers' `claim.log` can record one class, so a class counts as reported if any run reported it. On Scala.js and Native the test command must learn the module's test classes itself, ahead of Mill's test task, which no prototype has tried.
-
-**Settled by** The user, on 2026-11-11, under no sub-issue of the plan.
-
-**See**
-
-- `../research/mill-test-worker-args.md` § 1.2, § 2.2, § 2.3.
-- `../research/mill-worker-channels.md` § 3.1, § 4.
-- `../research/mill-parallel-worker-capture.md` § 5, § 6.
-- `../research/emitter-plugin-spike.md` § 2.
-- `../research/node-native-file-channel.md` § 5.2.
-
----
-
-## Every Native test binary starts through a launcher compiled with the module's toolchain, which writes the binary's stdout and stderr to files of its own.
-
-**Alternatives**
-
-- Leaving the binary on the stdio it inherits from Mill passes none of its output through Mill's JVM, so the output reaches the console or the Mill daemon's files, never the plugin.
-- A script launcher fails wherever `CROSSCOMPILING_EMULATOR` names `qemu-user`, which cannot load a script.
-
-**Reasoning** With a launcher in the binary's place, on Windows and Linux, nothing the binary wrote reached the console, whether written from Scala, through C `stdio`, by a child process sharing the binary's stdio, or before `abort()`, and the plugin read that output from the files, each stream in order. Mill's exit status, test results and adapter warnings matched Mill's own Native test task. A launcher compiled with the module's `nativeClang`, which starts `<emulator words> <binary> <port>` itself, did the same under `qemu-user`. Its header gives the PID and start time of a binary that dies before any run exists in it, which no test event log carries.
-
-**Costs** The test command compiles a launcher for every Native module it runs. The compiled launcher has run only on Linux, under `--no-daemon` and for the host's architecture, never on Windows or macOS, and none has yet run with a header or with its paths compiled in.
+**Costs** The route reaches a `private val` of Mill's evaluator by reflection and copies `mill.exec.Execution`, both outside Mill's compatibility policy, so a Mill release that changes either breaks the route at run time; the copy may also briefly draw its own failure count on Mill's prompt. On Mill 1.3.1 the nested evaluation gives up the command's exclusive lease, so another launcher sharing the daemon can rewrite a task the nested evaluation depends on, and Mill then retries the whole nested evaluation, which would run each module's tests again.
 
 **Settled by**
 
-- [Does a wrapper executable deliver a Native run's stdout and stderr to the plugin and keep them off the console?](https://github.com/jamesgorman2/scalatest/issues/41).
-- [Can the test command run a module's tests without the module mixing in a plugin trait?](https://github.com/jamesgorman2/scalatest/issues/45).
+- [Does the test command hold R-056 through Mill internals, or does R-056 accept a later start for modules fail-fast skipped?](https://github.com/jamesgorman2/scalatest/issues/44).
+- [Many modules in one test command - The fail-fast-off nested evaluation on Mill 1.3.1](https://github.com/jamesgorman2/scalatest/issues/242).
 
 **See**
 
-- `../research/native-stdio-wrapper.md` § 2, § 3, § 4, § 5.
-- `../research/js-native-channels.md` § 5.2.
-
----
-
-## The plugin installs each launcher by replacing a task's value in its own evaluation of the module's test task: `jsEnvConfig`'s on Scala.js, `nativeLink`'s on Native.
-
-**Alternatives**
-
-- A plugin-built `TestAdapter` re-implements Mill's discovery and task loop, and puts adapter versions on the build's class path in place of the module's.
-- Overriding `jsEnvConfig` or `testTask` in the module changes the module's definition, against `../SPECIFICATION.md` R-092.
-
-**Reasoning** Both are named tasks upstream of the tasks the plugin evaluates, so the plugin can put its own value in their place while the module's definition stays unchanged (R-092). Mill's own test body then runs, producing its results and JUnit XML. Tests ran under the launcher in 112 of 112 Scala.js module runs, and on Native the exit status and JUnit XML test cases matched Mill's own task.
-
-**Costs** The swap relies on Mill's test task using each value only as `../ARCHITECTURE.md` § External systems describes, so a Mill change there breaks it at run time, not compile time. Mill's own test body also writes the module's JUnit XML report into the task folder of that evaluation, which is the module folder, so the plugin must also replace `testReportXml`'s value with `None` there (`../SPECIFICATION.md` R-047).
-
-**Settled by**
-
-- [Can the test command run a module's tests without the module mixing in a plugin trait?](https://github.com/jamesgorman2/scalatest/issues/45).
-- [Which channel carries a Scala.js run's event stream in the `JsDom` JS environment?](https://github.com/jamesgorman2/scalatest/issues/52).
-
-**See**
-
-- `../research/js-stdout-launcher.md` § 2.
-- `../research/mill-test-without-module-trait.md` § 2.3, § 3.3, § 4, § 6.
-
----
-
-## Every Scala.js VM starts through a launcher the plugin supplies, which writes the VM's stdout and stderr to files of its own.
-
-**Alternatives**
-
-- Reading the VM's stdout and stderr through Mill's pipes lost 64 417 bytes already handed to the operating system on Linux when the adapter's `destroyForcibly()` closed the pipe, and would have meant narrowing `../SPECIFICATION.md` R-097a.
-- A Node `--require` preload that sends `process.stdout` and `process.stderr` to files misses Node's fatal-error report, which bypasses `process.stderr`.
-- A `.cmd` or PowerShell launcher on Windows cannot place the VM in a job object without compiled code, so killing it would orphan the VM, as killing the C launcher without a job object did.
-
-**Reasoning** Node writes to a file synchronously, so under `NodeJs` and `JsDom`, on Windows and Linux, it queued nothing at any exit, no byte reached a launcher's file after the VM's exit, and every byte the VM had handed to the operating system was read. Node behaved so whether the VM exited, died or was killed, and whether the reader kept up or paused. The launcher's header gives every VM's PID, which `JsDom` window code cannot learn. On Windows and Linux it also gives the VM's start time, which matched `ProcessHandle`'s for 112 of 112 VMs.
-
-**Costs** The plugin ships a Windows launcher binary, which Windows on ARM64 runs under emulation, and it adds about 12 ms to each VM's start-up on Windows. The launcher has not run on macOS.
-
-**Settled by** [Which channel carries a Scala.js run's event stream in the `JsDom` JS environment?](https://github.com/jamesgorman2/scalatest/issues/52).
-
-**See**
-
-- `../research/js-stdout-launcher.md` § 2.3, § 3, § 5, § 7.
-- `../research/jsdom-channel.md` § 4.
+- `../research/mill-nested-keep-going.md` § 3, § 4.1, § 4.4, § 5.
+- `../research/mill-nested-module-run.md` § 2, § 3.1, § 6.
+- `../research/mill-runner-progress-without-trait.md` § 1, § 9.
+- `../research/nested-prompt-console.md` § 4.
 
 ---
 
@@ -130,29 +53,106 @@ Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's
 
 ---
 
-## The test command runs every selected module's tests in one nested evaluation of its own with fail-fast off, rather than relying on Mill's `--keep-going`.
+## Every Scala.js VM starts through a launcher the plugin supplies, which writes the VM's stdout and stderr to files of its own.
 
 **Alternatives**
 
-- Re-running the goals that fail-fast skipped, through public API only, starts their tests late and drops the console summary between rounds.
-- Falling back to such rounds when reflection fails adds a code path that runs only after a Mill change has likely broken other internals too.
-- Requiring `--keep-going` on the command line adds a flag to every run, and without it scheduling decides which modules report (`../SPECIFICATION.md` R-056a).
-- Setting `--keep-going` in the build's `mill-opts` turns fail-fast off for every Mill command in the project.
+- Reading the VM's stdout and stderr through Mill's pipes lost 64 417 bytes already handed to the operating system on Linux when the adapter's `destroyForcibly()` closed the pipe, and would have meant narrowing `../SPECIFICATION.md` R-097a.
+- A Node `--require` preload that sends `process.stdout` and `process.stderr` to files misses Node's fatal-error report, which bypasses `process.stderr`.
+- A `.cmd` or PowerShell launcher on Windows cannot place the VM in a job object without compiled code, so killing it would orphan the VM, as killing the C launcher without a job object did.
 
-**Reasoning** The nested evaluation is one `execute` call on a copy of `mill.exec.Execution`, made by reflection with `failFast` off, which meets `../SPECIFICATION.md` R-056a without `--keep-going`. On Mill 1.1.10 and on Mill 1.3.1, the nested evaluation ran every module's tests after another module's compile had failed. Each module's tests started on that module's own compile, with the results and start times that `--keep-going` gives. R-044, R-089 and R-092 already rest on Mill internals that a Mill change can break at run time (`capture-and-console.md` "`../SPECIFICATION.md` R-040, R-097a and R-044 hold on every runtime…" and "Progress output is a summary of the number of suites and tests expected to run…"; `test-command.md` "A test module needs no change to its definition…"), and the JVM routes that met R-044 were observed only on the copy. Meeting R-056a through the copy adds one more such dependency, not a new kind of risk.
+**Reasoning** Node writes to a file synchronously, so under `NodeJs` and `JsDom`, on Windows and Linux, it queued nothing at any exit, no byte reached a launcher's file after the VM's exit, and every byte the VM had handed to the operating system was read. Node behaved so whether the VM exited, died or was killed, and whether the reader kept up or paused. The launcher's header gives every VM's PID, which `JsDom` window code cannot learn. On Windows and Linux it also gives the VM's start time, which matched `ProcessHandle`'s for 112 of 112 VMs.
 
-**Costs** The route reaches a `private val` of Mill's evaluator by reflection and copies `mill.exec.Execution`, both outside Mill's compatibility policy, so a Mill release that changes either breaks the route at run time; the copy may also briefly draw its own failure count on Mill's prompt. On Mill 1.3.1 the nested evaluation gives up the command's exclusive lease, so another launcher sharing the daemon can rewrite a task the nested evaluation depends on, and Mill then retries the whole nested evaluation, which would run each module's tests again.
+**Costs** The plugin ships a Windows launcher binary, which Windows on ARM64 runs under emulation, and it adds about 12 ms to each VM's start-up on Windows. The launcher has not run on macOS.
 
-**Settled by**
-
-- [Does the test command hold R-056 through Mill internals, or does R-056 accept a later start for modules fail-fast skipped?](https://github.com/jamesgorman2/scalatest/issues/44).
-- [Many modules in one test command - The fail-fast-off nested evaluation on Mill 1.3.1](https://github.com/jamesgorman2/scalatest/issues/242).
+**Settled by** [Which channel carries a Scala.js run's event stream in the `JsDom` JS environment?](https://github.com/jamesgorman2/scalatest/issues/52).
 
 **See**
 
-- `../research/mill-nested-keep-going.md` § 3, § 4.1, § 4.4, § 5.
-- `../research/mill-nested-module-run.md` § 2, § 3.1, § 6.
-- `../research/mill-runner-progress-without-trait.md` § 1, § 9.
-- `../research/nested-prompt-console.md` § 4.
+- `../research/js-stdout-launcher.md` § 2.3, § 3, § 5, § 7.
+- `../research/jsdom-channel.md` § 4.
+
+---
+
+## The plugin installs each launcher by replacing a task's value in its own evaluation of the module's test task: `jsEnvConfig`'s on Scala.js, `nativeLink`'s on Native.
+
+**Alternatives**
+
+- A plugin-built `TestAdapter` re-implements Mill's discovery and task loop, and puts adapter versions on the build's class path in place of the module's.
+- Overriding `jsEnvConfig` or `testTask` in the module changes the module's definition, against `../SPECIFICATION.md` R-092.
+
+**Reasoning** Both are named tasks upstream of the tasks the plugin evaluates, so the plugin can put its own value in their place while the module's definition stays unchanged (R-092). Mill's own test body then runs, producing its results and JUnit XML. Tests ran under the launcher in 112 of 112 Scala.js module runs, and on Native the exit status and JUnit XML test cases matched Mill's own task.
+
+**Costs** The swap relies on Mill's test task using each value only as `../ARCHITECTURE.md` § External systems describes, so a Mill change there breaks it at run time, not compile time. Mill's own test body also writes the module's JUnit XML report into the task folder of that evaluation, which is the module folder, so the plugin must also replace `testReportXml`'s value with `None` there (`../SPECIFICATION.md` R-047).
+
+**Settled by**
+
+- [Can the test command run a module's tests without the module mixing in a plugin trait?](https://github.com/jamesgorman2/scalatest/issues/45).
+- [Which channel carries a Scala.js run's event stream in the `JsDom` JS environment?](https://github.com/jamesgorman2/scalatest/issues/52).
+
+**See**
+
+- `../research/js-stdout-launcher.md` § 2.
+- `../research/mill-test-without-module-trait.md` § 2.3, § 3.3, § 4, § 6.
+
+---
+
+## Every Native test binary starts through a launcher compiled with the module's toolchain, which writes the binary's stdout and stderr to files of its own.
+
+**Alternatives**
+
+- Leaving the binary on the stdio it inherits from Mill passes none of its output through Mill's JVM, so the output reaches the console or the Mill daemon's files, never the plugin.
+- A script launcher fails wherever `CROSSCOMPILING_EMULATOR` names `qemu-user`, which cannot load a script.
+
+**Reasoning** With a launcher in the binary's place, on Windows and Linux, nothing the binary wrote reached the console, whether written from Scala, through C `stdio`, by a child process sharing the binary's stdio, or before `abort()`, and the plugin read that output from the files, each stream in order. Mill's exit status, test results and adapter warnings matched Mill's own Native test task. A launcher compiled with the module's `nativeClang`, which starts `<emulator words> <binary> <port>` itself, did the same under `qemu-user`. Its header gives the PID and start time of a binary that dies before any run exists in it, which no test event log carries.
+
+**Costs** The test command compiles a launcher for every Native module it runs. The compiled launcher has run only on Linux, under `--no-daemon` and for the host's architecture, never on Windows or macOS, and none has yet run with a header or with its paths compiled in.
+
+**Settled by**
+
+- [Does a wrapper executable deliver a Native run's stdout and stderr to the plugin and keep them off the console?](https://github.com/jamesgorman2/scalatest/issues/41).
+- [Can the test command run a module's tests without the module mixing in a plugin trait?](https://github.com/jamesgorman2/scalatest/issues/45).
+
+**See**
+
+- `../research/native-stdio-wrapper.md` § 2, § 3, § 4, § 5.
+- `../research/js-native-channels.md` § 5.2.
+
+---
+
+## The test manifest is compiled from Mill's test queue and claim files on the JVM, and no manifest file is written.
+
+**Alternatives**
+
+- Each run writing the classes it is given into its own test event log records nothing for a process that dies before its runner is constructed.
+- A manifest file the test command writes before any test process starts, with an entry per fork group, repeats what the queue already records and cannot say which worker of the group took a class.
+
+**Reasoning** On the JVM the test command lays out each fork group's queue before it starts any worker, and each claim a worker makes is a file in the `processFolder` the test command started it in. Those files are on disk whatever the worker then does, so a class no run reported is tied to the worker that claimed it, and a class no worker claimed is still in its queue. On Scala.js and Native, Mill's test task gives a module one run in one process, so the test classes the test command knows are that process's.
+
+**Costs** The manifest rests on Mill's `@internal` queue and claim layout; on Windows two workers' `claim.log` can record one class, so a class counts as reported if any run reported it. On Scala.js and Native the test command must learn the module's test classes itself, ahead of Mill's test task, which no prototype has tried.
+
+**Settled by** per conversation
+
+**See**
+
+- `../research/mill-test-worker-args.md` § 1.2, § 2.2, § 2.3.
+- `../research/mill-worker-channels.md` § 3.1, § 4.
+- `../research/mill-parallel-worker-capture.md` § 5, § 6.
+- `../research/emitter-plugin-spike.md` § 2.
+- `../research/node-native-file-channel.md` § 5.2.
+
+---
+
+## Inside the nested evaluation, each selected JVM test module's tests run in an anonymous task the test command builds for the module, downstream of only that module's inputs.
+
+**Alternatives** Running each module's tests in the command's body once the nested evaluation has evaluated every module's inputs holds every module's tests until the slowest module compiles, against `../SPECIFICATION.md` R-056b.
+
+**Reasoning** On Mill 1.3.1, in four cold runs, each module's anonymous task started 0.01 s to 0.18 s after the module's own compile. The anonymous task of a module that compiled 15 s after another module's compile had failed still ran. No worker's output reached the console on any worker path: queue workers forked through `fork.async`, a queue worker on the anonymous task's own thread, and batch workers.
+
+**Costs** An anonymous task has no `dest` and runs under Mill's filesystem checker, so the module run must turn the checker off to write the module folder. A module whose inputs fail never runs its anonymous task, so the test command learns of that module only from the nested evaluation's results.
+
+**Settled by** [Many modules in one test command - The fail-fast-off nested evaluation on Mill 1.3.1](https://github.com/jamesgorman2/scalatest/issues/242).
+
+**See** `../research/mill-nested-module-run.md` § 3, § 4, § 5.
 
 ---

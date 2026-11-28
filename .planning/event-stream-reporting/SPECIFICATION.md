@@ -79,10 +79,9 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 
 ## What each run reports
 
-- R-063 Neither the emitter nor the consolidation plugin change their output based on any ScalaTest reporter configuration.
-- R-011 The test event log and consolidation plugin write captured values verbatim
-- R-074a The consolidated JSON output shows each run's completion state, whether successful or not.
-- R-074b The consolidated human-readable output shows only unsuccessful completion states for each run.
+- R-063 Neither the emitter nor the Mill plugin changes its output based on any ScalaTest reporter configuration.
+- R-011 The test event log and the consolidated output carry each captured value verbatim.
+- R-074a The JSON output shows whether each run completed, stopped or aborted.
 
 ## Test structure
 
@@ -96,14 +95,12 @@ A throwable is compared on its class, its message and its chain of causes, and, 
   - scope
   - test
 - R-135 a non-forked run is reported as part of its module
-- R-130a Where the structure is knowable up front, a structure event containing all registered tests is emitted. 
-- R-130b Multiple structure events may be emitted in a single run. The registered entities is the union of these trees.
 - R-130c The node tree contains each node that was registered and/or executed.
 - R-130d The node tree is organised by the registration and execution hierarchy.
-- R-130e An declared suite, scope or test may be executed more than once. If so they will appear as many times as they were executed, in the structure of their execution.
-- R-130f Within a single event log file, where an execution hierarchy does not match the registered hierarchy:
-  - all registered tests that can be attributed to any executed tests are not considered *not run*
-  - any registered subtree where all its registered tests are not considered *not run* is also not considered *not run*
+- R-130e A suite, scope or test that is executed more than once appears once for each execution, in the structure of that execution.
+- R-130f Within one run, where the execution hierarchy does not match the registered hierarchy, these registered nodes are not *not run*:
+  - each registered test that can be attributed to an executed test;
+  - each registered suite or scope whose registered tests can all be attributed to executed tests.
 - R-104 All nodes are identified by their position in the node tree
 - R-105 The node tree is ordered by declaration order, when known, otherwise alphanumeric by label, then execution order where two siblings have identical labels
 - R-097a All output is captured and attached to a node. Output is stdio, and `info`, `alert`, `note` and `markup` messages.
@@ -112,7 +109,6 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 - R-076 Output captured from a forked execution, before any Runner is constructed, is associated with the most specific node that can be identified.
 - R-072a A runner that is not a run, such as Mill's discovery runner, creates no node.
 - R-072b An error that no run, suite, scope or test records is attached to the node of the one selected test module it can be attributed to, such as the module whose discovery runner failed. Such an error that cannot be attributed to one selected test module is attached to the root.
-- R-136 The node tree is constructed from the consolidated test command's execution, each process's assigned test classes, and the events emitted by all Runners
 
 ### Outcomes and durations
 
@@ -135,19 +131,16 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 
 - R-054 In a Mill build, only a consolidated test command produces consolidated output.
 
-### Consolidation plugin arguments
+### Consolidated test command arguments
 
-- R-055 the consolidated test command's arguments let the user, or a module that presets them, specify:
+- R-055 The consolidated test command's arguments let the user, or a module that presets them, specify:
   - one or more module selectors, each a separate argument; `+` cannot join them, because Mill consumes it before the consolidated test command runs;
   - optional class globs and framework arguments, as Mill's `testOnly` takes them, applying alike to every selected test module;
-  - whether the consolidated test command halts on the first failure (`--halt-on-failure`) or runs every selected test module;
-  - whether the consolidated test command writes progress output, human-readable output, both or neither to its stdout;
-  - one or more files, each receiving JSON, progress or human-readable output;
-  - formatting characters for the human-readable and progress output, and filtering characters for the human-readable and JSON output.
+  - whether the consolidated test command halts on the first failure (`--halt-on-failure`) or runs every selected test module.
 - R-126 A build can define a module that presets a consolidated test command's arguments, such as module selectors and tags, so that a `mill` command naming only that module runs that consolidated test command.
 - R-125a The consolidated test command accepts and passes on the following ScalaTest arguments with their values: `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` or `-W`.
 - R-125b The consolidated test command fails on any unknown arguments
-- R-056a Unless `--halt-on-failure` is given, the consolidated test command runs the tests of every selected test module, whatever happens to other modules' runs as if Mill's `--keep-going` was given.
+- R-056a Unless `--halt-on-failure` is given, the consolidated test command runs the tests of every selected test module whatever happens to other modules' runs, whether or not Mill's `--keep-going` is given.
 
 ### ScalaTest Arguments
 
@@ -167,15 +160,14 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 
 - R-046a Tests do not fail when ignored or pending
 - R-046b Scopes do not fail when pending
-- R-046c Other nodes fail when there is an error, including compilation, or when they or do not complete
-- R-137 the library and Mill return a failure if any node has failed 
+- R-046c A node other than an ignored or pending test or a pending scope fails when it has an error, a compilation error included, or when it does not complete.
+- R-137 The consolidated test command fails if any node has failed.
 
-### The consolidation plugin outputs
+### Consolidated test command outputs
 
 - R-020 Any combination of outputs may be configured. All configured outputs use the same node tree
-- R-026 Progress output is written with best effort as the consolidation plugin reads the test event logs.
-- R-027 Consolidated outputs are written after the last run has ended.
-- R-106h Consolidated console output is written through mill with mill's line prefix
+- R-027 Human-readable and JSON output are written after the last run has ended.
+- R-106h The consolidated test command writes its output on stdout through Mill, with Mill's line prefix.
 - R-047 The consolidated test command writes no JUnit XML report.
 - R-040 Nothing that a run a consolidated test command starts writes to stdout or stderr reaches the console except through the consolidated output.
 - R-129 No line that Mill's test runner writes for a test class it runs, such as `Running Test Class <name>`, is captured from the processes of a run a consolidated test command starts.
@@ -190,7 +182,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
   - `-oH` human-readable output only
   - `-oP` progress output only
   - `-o` no console output. Mill output not part of the consolidated tests will still be output
-- R-049a file output is set with the `-f[JHP] <file>` argument, at least one format must be specified as below:
+- R-049a File output is set with the `-f[JHP] <file>` argument, which takes at least one output letter, as below:
   - `-fJ` JSON output
   - `-fH` human-readable output only
   - `-fP` progress output only
@@ -198,22 +190,25 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-049b more than one `-f` argument may be provided
 - R-138 each `-o` and `-f` may be provided with filtering and formatting characters
 - R-139 filtering and formatting characters are local to the argument to which they are attached
+- R-127a For each filtering character given, human-readable and JSON output omit what that character names: `c` succeeded tests, `x` ignored tests, `e` pending tests, `o` info, `m` markup and `r` pending scopes.
+- R-127b Human-readable and JSON output omit a scope when all its children have been omitted by filtering characters. This is recursive.
 - R-077 When the consolidated test command starts, before any test starts, the consolidated test command deletes or empties each existing file that it will write consolidated output to.
+- R-145 IF a file an `-f` names cannot be deleted or emptied before any test starts, as where a folder is at its path, THEN the consolidated test command fails before any test starts, naming the path, and produces no consolidated output.
+- R-146 IF a file an `-f` names cannot be written, THEN the consolidated test command fails, naming the file, and still writes every other output.
+- R-147 The consolidated test command attempts to delete each file an `-f` names whose output it could not write whole.
 - R-087 Worker output is captured against a run, module or root.
 
 ### Human-readable output
 
 - R-106a Human-readable output prints each node's label as either the ScalaTest formatted name, or the name of the node.
-- R-106b Human-readable output prints the node tree as with each child indented from its parent
+- R-106b Human-readable output prints the node tree with each child indented from its parent.
 - R-106c Human-readable output prints every module, suite, scope and test of the node tree, except:
   - where a filtering character removes nodes
   - where a subtree contains identical aborted messages, only the root is printed
-- R-106d Human-readable output prints each nodes outcome and outcome message
+- R-106d Human-readable output prints each node's outcome and outcome message.
 - R-106e Human-readable output prints the output attached to each node, less what the filtering characters given omit
 - R-106f Human-readable output prints in colour, unless the `w` formatting character is given
 - R-106g Human-readable output prints durations only when the `d` formatting character is given
-- R-127a For each filtering character given, human-readable output omits what that character names: `c` succeeded tests, `x` ignored tests, `e` pending tests, `o` info, `m` markup and `r` pending scopes.
-- R-127b Human-readable output omits a scope when all its children have been omitted by filtering characters. This is recursive.
 - R-143 Human-readable output shows the root only where the root failed or has output attached.
 - R-144 Human-readable output shows a run only where the run has output attached, the run aborted or stopped, or the run was assigned test classes and ran none of them.
 - R-140 Human-readable output starts after the last progress output, if they are enabled together
@@ -223,12 +218,10 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 
 - R-028 JSON output encodes the node tree, per the JSON schema `../../mill-plugin/consolidated.schema.json`.
 - R-084 The JSON output records the release of this fork that wrote it.
-- R-127c For each filtering character given, JSON output omits what that character names: `c` succeeded tests, `x` ignored tests, `e` pending tests, `o` info, `m` markup and `r` pending scopes.
-- R-127d JSON output omits a scope when all its children have been omitted by filtering characters. This is recursive.
 
 ### Progress output
 
-- R-090a Progress output reports a summary of number of suites and tests expected to be run, and their current completion state. This includes success and failure
+- R-090a Progress output reports the number of suites and tests expected to run, and the number of each that has ended so far, by outcome.
 - R-090b Progress output always reports the most recent values, including the number of expected tests
 - R-090c Progress output reports as new data is available to it
 - R-090d Progress output *may* debounce output to reduce writes when numbers change rapidly
@@ -248,7 +241,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
   - it does not finish;
   - it loses one of its processes; or
   - it reports that it completed while an execution of a suite, scope or test that started in it has no event ending it.
-- R-073 The emitter writes all events to disk as soon as it is able to. On failure, what was still buffered inside the process may not be written.
+- R-073 When a run's process dies, the consolidated output holds every event and all output that the run handed to the operating system before the process died.
 
 ### The consolidated test command does not run
 
@@ -265,4 +258,4 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 
 ## An unsupported Mill release
 
-- R-093 When the running mill is not supported, the consolidated test command warns on the console and any file outputs, naming the running Mill version, before any test starts. Beyond this warning, running a non-supported Mill is undefined behaviour  
+- R-093 When the running Mill release is not a supported Mill release, the consolidated test command warns, naming the running Mill version, on the console and in each progress file before any test starts, and in each human-readable and JSON output. Beyond this warning, the consolidated test command's behaviour on that Mill release is undefined.

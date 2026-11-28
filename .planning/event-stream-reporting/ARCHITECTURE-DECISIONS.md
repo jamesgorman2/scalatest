@@ -1,6 +1,6 @@
 # Architecture decisions: event-stream test reporting for Mill
 
-Decisions behind [ARCHITECTURE.md](ARCHITECTURE.md), split by topic, each part newest first.
+Decisions behind [ARCHITECTURE.md](ARCHITECTURE.md), split by topic, each part oldest first.
 
 ## Parts
 
