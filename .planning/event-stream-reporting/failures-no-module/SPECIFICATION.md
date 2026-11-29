@@ -15,6 +15,7 @@ Today, a failure that belongs to no module, such as the exception that Mill's ev
 - [../SPECIFICATION.md](../SPECIFICATION.md) — the epic's specification. The last table of § Acceptance criteria cites its requirements.
 - [../ROADMAP.md](../ROADMAP.md) — the epic's roadmap. § Out of scope excludes the roadmap's feature 20, which covers output captured outside a run.
 - [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — the decisions behind this specification.
+- [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how this feature is built and how its acceptance criteria are tested.
 
 Terms are defined in `.docs/ubiquitous-language.md`.
 
