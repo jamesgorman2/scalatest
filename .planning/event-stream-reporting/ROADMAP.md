@@ -62,7 +62,7 @@ Risks:
 
 ## 6. Supported Mill releases
 
-Each release of the fork lists the Mill releases its integration tests passed on. On any other Mill release the test command warns, naming the running Mill version, on the console and in each progress file before any test starts, and in each human-readable and JSON output (R-093). Any JSON root records that the release is unsupported. Beyond that warning, its behaviour on such a release is undefined. Mill's test tasks and IDE launches behave as without the plugin on every Mill release it runs on. Builds on features 2 and 5. Every later feature delivers its behaviour on every supported release.
+Each release of the fork lists the Mill releases its integration tests passed on. On any other Mill release the test command warns, naming the running Mill version, on the console and in each progress file before any test starts, and in each human-readable and JSON output (R-093). Any JSON root records that the release is unsupported. Beyond that warning, the test command's behaviour on such a release is undefined. Mill's test tasks and IDE launches behave as without the plugin on every Mill release it runs on. Builds on features 2 and 5. Every later feature delivers its behaviour on every supported release.
 
 Enables:
 
@@ -106,9 +106,8 @@ When a JVM worker dies, the consolidated output still contains everything the ru
 - the output captured from the streams of a worker that dies before its first task, or before any run exists in it, attached to the most specific node that can be identified (R-076);
 - the test command compiles each module's test manifest from Mill's queue and claim files, writing no file of its own; with each run, and each process in which no run existed, it gives the library its worker's assigned test classes, tied to the worker by its `processFolder`: those the worker's `claim.log` records or, where the module sets `testBatchFrameworkTasks`, the class list the test command gave the worker;
 - each test class assigned to a run that did not finish, or to a process in which no run existed, and reported as a suite by no run, shown once by class name;
-- test classes left in a fork group's queue when its last worker ended shown as not run.
-
-Each test class a stopped run's worker claimed, and that no run reported as a suite, is also shown once by class name, as where the worker goes on claiming classes from Mill's test queue after its run was stopped.
+- test classes left in a fork group's queue when its last worker ended shown as not run;
+- each test class a stopped run's worker claimed, and that no run reported as a suite, shown once by class name, as where the worker goes on claiming classes from Mill's test queue after its run was stopped.
 
 Builds on features 2 and 3.
 
@@ -153,7 +152,7 @@ Settles:
   - text: `Suites: <completed> of <suites expected> completed, <aborted> aborted. Tests: <run> of <tests expected> run: succeeded <succeeded>, failed <failed>, canceled <canceled>, ignored <ignored>, pending <pending>`;
   - counts: each suite and test of the node tree, once per execution and once where it has none, leaving out attributed nodes. A suite not run counts only in `<suites expected>`; an ignored test only in `<ignored>`; an aborted or not-run test only in `<tests expected>`;
   - colours: each part, a word and its count, has the colour of a line of its kind whatever the count, 0 included: `<aborted> aborted` and `failed <failed>` red, `succeeded <succeeded>` green, `canceled <canceled>`, `ignored <ignored>` and `pending <pending>` yellow. Every other character is cyan.
-- How progress output counts before a run's event stream ends, where attribution and the suites its end aborts are not yet decided. One function produces the summary line's counts, text and colours by counting over the assembled tree, so it needs every run's event stream to have ended. So that its last output equals the summary line (R-141), progress output keeps the counts that arriving events give apart from the changes a run's end makes (attributed suites and tests leave the counts; a suite still open at the run's end is aborted), and shows that its counts equal that function's once every stream has ended.
+- How progress output counts before a run's event stream ends, where attribution and the suites its end aborts are not yet decided. One function produces the summary line's counts, text and colours by counting over the assembled tree, so it needs every run's event stream to have ended. So that its last output equals the summary line (R-141), progress output counts events as they arrive, and keeps those counts separate from the changes that a run's end makes. A run's end removes the run's attributed suites and tests from the counts, and aborts each of the run's suites that is still open. This feature must show that, once every stream has ended, progress output's counts equal that function's.
 - What a progress file contains, where nothing can be redrawn in place (R-089).
 
 Risks:

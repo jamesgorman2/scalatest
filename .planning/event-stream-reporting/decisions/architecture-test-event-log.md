@@ -155,11 +155,11 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 
 ## On the JVM, with the emitter on, a run's suites share one `Stopper`, so a stop one suite requests stops the run.
 
-**Alternatives** A `Stopper` per suite, as in ScalaTest 3.2.20, stops only the suite that requested the stop, and `Framework.done` then always sends `RunCompleted`, so no run under Mill could end stopped (`../SPECIFICATION.md` R-074a).
+**Alternatives** A `Stopper` per suite, as in ScalaTest 3.2.20, stops only the suite that requested the stop. `Framework.done` then always sends `RunCompleted`, so no run under Mill could end stopped (`../SPECIFICATION.md` R-074a).
 
 **Reasoning** A shared `Stopper` keeps the suites not yet started from starting, as `Runner` does, and lets `done` send `RunStopped`, which the emitter writes as a stopped run. `../SPECIFICATION.md` R-051 requires only that the build tool still receives test-interface events with the emitter on, not that they are the events it receives with the emitter off. With the emitter off each suite keeps its own `Stopper`, so `../SPECIFICATION.md` R-001 holds.
 
-**Costs** After a stop, the build tool receives no test-interface events for the suites of the run that had not started. A JVM worker whose run was stopped goes on claiming classes from Mill's test queue and runs none of them, so the library must report each such class as not run (`../ARCHITECTURE.md` § Modules § Consolidation library, Runs that do not complete).
+**Costs** After a stop, the build tool receives no test-interface events for the run's suites that had not started. A JVM worker whose run was stopped goes on claiming classes from Mill's test queue and runs none of them, so the library must report each such class as not run (`../ARCHITECTURE.md` § Modules § Consolidation library, Runs that do not complete).
 
 **Settled by** [Formatting, filtering and human-readable output to a file](https://github.com/jamesgorman2/scalatest/issues/269).
 

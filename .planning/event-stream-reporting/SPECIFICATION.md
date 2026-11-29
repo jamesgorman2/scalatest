@@ -32,7 +32,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
   - the *filtering characters*, which omit nodes and messages from human-readable and JSON output.
 - A module a build defines to preset a test command's arguments.
 
-The emitter, the consolidation library and the Mill plugin cover runs on the JVM, Scala.js and Native, in test modules on Scala 3.3 or later and, on Scala.js, on Scala.js 1.20.2 or later. The fork publishes no Scala 2 artifacts. On Scala.js, the fork meets § Constraints in every JS environment, but the emitter, the consolidated output and the test command cover only runs in the `NodeJs` and `JsDom` JS environments. The fork meets every requirement below on each runtime, and in each JS environment that the requirement covers.
+The emitter, the consolidation library and the Mill plugin cover runs on the JVM, Scala.js and Native, in test modules on Scala 3.3 or later. On Scala.js, they also cover only test modules on Scala.js 1.20.2 or later. The fork publishes no Scala 2 artifacts. On Scala.js, the fork meets § Constraints in every JS environment, but the emitter, the consolidated output and the test command cover only runs in the `NodeJs` and `JsDom` JS environments. The fork meets every requirement below on each runtime, and in each JS environment that the requirement covers.
 
 The Mill plugin runs on Mill 1.x releases no older than the one it is built against; older releases and other Mill major versions are out of scope. Every release of the Mill plugin is a release of this fork. Each release of the Mill plugin lists the Mill releases on which its integration tests passed. Each release of the Mill plugin supports exactly the Mill releases it lists, its *supported Mill releases*.
 
@@ -98,7 +98,7 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 - R-130c The node tree contains each node that was registered and/or executed.
 - R-130d The node tree is organised by the registration and execution hierarchy.
 - R-130e A suite, scope or test that is executed more than once appears once for each execution, in the structure of that execution.
-- R-130f Within one run, where the execution hierarchy does not match the registered hierarchy, these registered nodes are not *not run*:
+- R-130f Within one run, where the execution hierarchy does not match the registered hierarchy, none of these registered nodes is reported as aborted with reason *not run*:
   - each registered test that can be attributed to an executed test;
   - each registered suite or scope whose registered tests can all be attributed to executed tests.
 - R-104 All nodes are identified by their position in the node tree

@@ -56,7 +56,7 @@ Decisions behind `../ARCHITECTURE.md` on how each event's place in the test stru
 
 **Alternatives** Handing every event off at the innermost wrapper it reaches delays the event log while a sorter withholds the event, and keeps each event's origin until a wrapper hands it off.
 
-**Reasoning** The send helper that records the event's origin already has its node path and execution, so nothing the wrapper adds is needed. The `structure` that contains the event's node is written before the event, so the event can be written at once.
+**Reasoning** The send helper that records the event's origin already has its node path and execution path, so nothing the wrapper adds is needed. The `structure` that contains the event's node is written before the event, so the event can be written at once.
 
 **Costs** The event log may be ahead of the run's reporters: an event a user's reporter drops, or a sorter still withholds when the process dies, is in the event log.
 
