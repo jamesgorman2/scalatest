@@ -5,10 +5,10 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
+import java.nio.file.StandardOpenOption
 import scala.util.Try
 import scala.util.Using
 
-/** The file an `-f` names, to which the test command writes the output `letter` selects. */
 private[mill] final case class ConsolidatedOutputFile(path: Path, letter: OutputLetter) {
 
   def delete(): Either[TestCommandFailure, Unit] =
@@ -33,24 +33,19 @@ private[mill] final case class ConsolidatedOutputFile(path: Path, letter: Output
         .map(cause => OutputFileNotWritten(this, cause, deletePartlyWrittenFile()))
     } yield ()
 
+  // The file was deleted before any test started. Creating it new, rather than opening whatever is at the path now,
+  // keeps a symbolic link planted there since, as in a shared folder, from being written through.
   private def opened(): Writer = {
     Option(path.getParent).foreach(parent => Files.createDirectories(parent))
-    Files.newBufferedWriter(path, StandardCharsets.UTF_8)
+    Files.newBufferedWriter(path, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
   }
 
   private def deletePartlyWrittenFile(): Option[Throwable] =
     Try(Files.deleteIfExists(path)).failed.toOption
-
-  def description: String = s"$path, the file ${OutputArgumentKind.File.argumentWith(letter)} names"
 }
 
 private[mill] final case class OutputFileNotWritten(
     file: ConsolidatedOutputFile,
     cause: Throwable,
     partlyWrittenFileDeleteFailure: Option[Throwable]
-) {
-
-  def line: String =
-    s"The test command cannot write its ${file.letter.output} to ${file.description}: $cause" +
-      partlyWrittenFileDeleteFailure.fold("")(deleteFailure => s"; it cannot delete the partly written file either: $deleteFailure")
-}
+)

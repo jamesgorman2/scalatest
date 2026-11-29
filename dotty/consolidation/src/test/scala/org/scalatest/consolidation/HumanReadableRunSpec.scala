@@ -302,6 +302,37 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
           |    {red}*** RUN STOPPED ***{reset}""".stripExpectedMargin
     }
 
+    Scenario("A suite run by a test sends no start event, so it is not aborted in a run that stops") {
+      Given("an event log of a run that stops after a test ran a helper suite that sent no SuiteStarting")
+      When("the library consolidates it")
+      val output = colourMarkedTreeFrom(TestRunPart.Events(stoppedHelperSuiteEventLog))
+
+      Then("the helper suite shows no abort line, and the run's stop comes last under the run's line")
+      output shouldBe
+        """{cyan}[core.test]{reset}
+          |  {cyan}Run 1:{reset}
+          |    {green}OuterSuite:{reset}
+          |      {green}- uses a helper{reset}
+          |        {green}HelperSuite:{reset}
+          |          {green}- helps{reset}
+          |    {red}*** RUN STOPPED ***{reset}""".stripExpectedMargin
+    }
+
+    Scenario("A scope that ran with no ScopeOpened is not aborted in a run that stops") {
+      Given("an event log of a run that stops after a test in a scope ran, with no ScopeOpened or ScopeClosed for the scope")
+      When("the library consolidates it")
+      val output = colourMarkedTreeFrom(TestRunPart.Events(stoppedUnopenedScopeEventLog))
+
+      Then("the scope shows no abort line")
+      output shouldBe
+        """{cyan}[core.test]{reset}
+          |  {cyan}Run 1:{reset}
+          |    {green}StackSpec:{reset}
+          |      {green}A Stack{reset}
+          |        {green}- pushes{reset}
+          |    {red}*** RUN STOPPED ***{reset}""".stripExpectedMargin
+    }
+
     Scenario("A run that ends aborted without a RunAborted shows only its abort line under the run's line") {
       Given("an event log of a run that starts and ends aborted")
       When("the library consolidates it")
@@ -686,6 +717,40 @@ private object HumanReadableRunSpec {
     test "uses a helper": TestSucceeded
     suite "OuterSuite": SuiteCompleted
     run ended completed
+    """
+
+  val stoppedHelperSuiteEventLog: String =
+    """
+    run started
+    structure
+      suite "OuterSuite", class "samples.OuterSuite"
+        test "uses a helper", label "- uses a helper"
+    suite "OuterSuite": SuiteStarting
+    test "uses a helper": TestStarting
+    structure under test "uses a helper"
+      suite "HelperSuite", class "samples.HelperSuite"
+        test "helps", label "- helps"
+    test "helps": TestStarting
+    test "helps": TestSucceeded
+    test "uses a helper": TestSucceeded
+    suite "OuterSuite": SuiteCompleted
+    run: RunStopped
+    run ended stopped
+    """
+
+  val stoppedUnopenedScopeEventLog: String =
+    """
+    run started
+    structure
+      suite "StackSpec", class "samples.StackSpec"
+        scope "A Stack", label "A Stack"
+          test "pushes", label "- pushes"
+    suite "StackSpec": SuiteStarting
+    test "pushes": TestStarting
+    test "pushes": TestSucceeded
+    suite "StackSpec": SuiteCompleted
+    run: RunStopped
+    run ended stopped
     """
 
   val calculatorSuiteEventLog: String =

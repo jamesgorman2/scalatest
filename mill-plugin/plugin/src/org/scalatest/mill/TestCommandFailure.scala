@@ -8,6 +8,7 @@ import scala.util.control.NoStackTrace
 
 private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
   case OutputPathMissing(argument: String)
+  case OutputPathInvalid(argument: String, path: String, reason: String)
   case UnexpectedArgument(argument: String)
   case OutputFilesNamingOneFile(earlierArgument: String, laterArgument: String, path: Path)
   case FrameworkArgumentAmongOwnArguments(argument: String)
@@ -27,11 +28,18 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
     val stdoutFlag = OutputArgumentKind.Stdout.flag
     val fileFlag = OutputArgumentKind.File.flag
     val frameworkFlags = EnglishList.of(AllowedFlag.values.toSeq.map(_.text))
-    val formattingCharacters = EnglishList.of(FormattingCharacter.values.toSeq.map(OutputCharacters.characterOf(_).toString))
-    val filteringCharacters = EnglishList.of(FilteringCharacter.values.toSeq.map(OutputCharacters.characterOf(_).toString))
+    val formattingCharacters = EnglishList.of(FormattingCharacter.values.toSeq.map(_.character.toString))
+    val filteringCharacters = EnglishList.of(FilteringCharacter.values.toSeq.map(_.character.toString))
+    def described(file: ConsolidatedOutputFile): String = s"${file.path}, the file ${OutputArgumentKind.File.argumentWith(file.letter)} names"
+    def cannotDelete(file: ConsolidatedOutputFile, reason: String): String = s"The test command cannot delete ${described(file)}: $reason"
+    def cannotWrite(failure: OutputFileNotWritten): String =
+      s"The test command cannot write its ${failure.file.letter.outputName} to ${described(failure.file)}: ${failure.cause}" +
+        failure.partlyWrittenFileDeleteFailure.fold("")(deleteFailure => s"; it cannot delete the partly written file either: $deleteFailure")
     this match {
       case OutputPathMissing(argument) =>
         s"The test command's $argument takes a path, but none follows it: $argument"
+      case OutputPathInvalid(argument, path, reason) =>
+        s"The test command's $argument takes a path, but what follows it is not one ($reason): $path"
       case UnexpectedArgument(argument) =>
         s"The test command takes at most one $stdoutFlag and any number of $fileFlag, each $fileFlag followed by a path. " +
           s"An $stdoutFlag holds ${OutputArgumentKind.Stdout.outputLetterSetsText}. " +
@@ -55,19 +63,13 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
           else "The tests of these selected test modules cannot start:" +: failedChecks.flatMap(_.lines).map("  " + _)
         (cannotRunLines ++ failedCheckLines).mkString("\n")
       case OutputPathIsFolder(file) =>
-        TestCommandFailure.cannotDelete(file, "it is a folder")
+        cannotDelete(file, "it is a folder")
       case OutputFileNotDeleted(file, cause) =>
-        TestCommandFailure.cannotDelete(file, cause.toString)
+        cannotDelete(file, cause.toString)
       case OutputFilesNotWritten(failures) =>
-        failures.map(_.line).mkString("\n")
+        failures.map(cannotWrite).mkString("\n")
       case ModulesFailed(modules) =>
         s"The tests of ${EnglishList.of(modules.map(_.value))} failed"
     }
   }
-}
-
-private[mill] object TestCommandFailure {
-
-  private def cannotDelete(file: ConsolidatedOutputFile, reason: String): String =
-    s"The test command cannot delete ${file.description}: $reason"
 }

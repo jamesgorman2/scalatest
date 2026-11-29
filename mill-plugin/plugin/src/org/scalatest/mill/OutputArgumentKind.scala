@@ -14,7 +14,6 @@ private[mill] enum OutputArgumentKind(val flag: String, outputLetterSets: Seq[Se
       .flatMap(OutputCharacters.from)
       .filter(characters => outputLetterSets.contains(characters.outputLetters))
 
-  /** The argument of this kind that holds only `letter`, such as `-fJ`. */
   def argumentWith(letter: OutputLetter): String = flag + letter.character
 
   def outputLetterSetsText: String = EnglishList.ofAlternatives(outputLetterSets.map(OutputArgumentKind.textOf))

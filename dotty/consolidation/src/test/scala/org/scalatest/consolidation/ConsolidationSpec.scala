@@ -31,7 +31,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
         var made = Vector.empty[(ModuleName, Option[Worker])]
         val consolidation = new Consolidation(
           humanReadableSinks = Vector.empty,
-          jsonSink = None,
+          jsonSinks = Vector.empty,
           moduleSelectors = Vector.empty,
           buildTool = None,
           startedAt = None,

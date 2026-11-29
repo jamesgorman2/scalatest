@@ -3,6 +3,7 @@ package org.scalatest.mill
 import java.nio.file.Files
 import java.nio.file.Path
 import org.scalatest.consolidation.Consolidation
+import org.scalatest.consolidation.FilteringCharacter
 import org.scalatest.consolidation.FormattingCharacter
 import org.scalatest.consolidation.HumanReadableOutputSink
 import org.scalatest.consolidation.ModuleName
@@ -21,13 +22,19 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
 
   private def withFolder[A](test: Path => A): A = TemporaryFolder.within("consolidated-output-files")(test)
 
-  private def outputFile(argument: String, letters: Set[OutputLetter], path: Path, formatting: Set[FormattingCharacter] = Set.empty): OutputFile =
-    OutputFile(argument, OutputCharacters(letters, formatting), path)
+  private def outputFile(
+      argument: String,
+      letters: Set[OutputLetter],
+      path: Path,
+      formatting: Set[FormattingCharacter] = Set.empty,
+      filtering: Set[FilteringCharacter] = Set.empty
+  ): OutputFile =
+    OutputFile(argument, OutputCharacters(letters, formatting, filtering), path)
 
-  private def filesOf(outputFiles: OutputFile*): ConsolidatedOutputFiles = new ConsolidatedOutputFiles(outputFiles, lineSeparator)
+  private def filesOf(outputFiles: OutputFile*): ConsolidatedOutputFiles = new ConsolidatedOutputFiles(outputFiles, lineSeparator, write => write)
 
   private def consolidate(into: ConsolidatedOutputFiles, alsoInto: Seq[HumanReadableOutputSink] = Seq.empty): Unit = {
-    val consolidation = Consolidation.start(alsoInto.toVector ++ into.humanReadableSinks, jsonSink = into.jsonSink)
+    val consolidation = Consolidation.start(alsoInto.toVector ++ into.humanReadableSinks, jsonSinks = into.jsonSinks)
     consolidation.addModuleFailure(ModuleName("core.test"), "the module failed to compile")
     consolidation.end()
   }
@@ -116,13 +123,45 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
         }
       }
 
+      "give each -fJ sink the filtering characters of its -fJ, in the order given" in {
+        withFolder { folder =>
+          val files = filesOf(
+            outputFile("-fJ", Set(Json), folder.resolve("report.json")),
+            outputFile("-fJc", Set(Json), folder.resolve("other.json"), filtering = Set(FilteringCharacter.SucceededTests))
+          )
+
+          files.jsonSinks.map(_.filteringCharacters) shouldBe Seq(Set.empty, Set(FilteringCharacter.SucceededTests))
+        }
+      }
+
+      "write each file within its own call of the wrapper it was given" in {
+        withFolder { folder =>
+          val tests = folder.resolve("tests.txt")
+          val report = folder.resolve("report.json")
+          var existedAroundWrites = Vector.empty[(Boolean, Boolean)]
+          val files = new ConsolidatedOutputFiles(
+            Seq(outputFile("-fH", Set(HumanReadable), tests), outputFile("-fJ", Set(Json), report)),
+            lineSeparator,
+            write => {
+              val existedBefore = (Files.exists(tests), Files.exists(report))
+              write
+              existedAroundWrites = existedAroundWrites :+ existedBefore :+ ((Files.exists(tests), Files.exists(report)))
+            }
+          )
+
+          consolidate(into = files)
+
+          existedAroundWrites shouldBe Vector((false, false), (true, false), (true, false), (true, true))
+        }
+      }
+
       "write nothing to an -fP file" in {
         withFolder { folder =>
           val progress = folder.resolve("progress.txt")
           val files = filesOf(outputFile("-fP", Set(Progress), progress))
 
           files.humanReadableSinks shouldBe empty
-          files.jsonSink shouldBe None
+          files.jsonSinks shouldBe empty
           Files.exists(progress) shouldBe false
         }
       }

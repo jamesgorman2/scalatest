@@ -21,12 +21,12 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
   private val coreTest: Seq[ModuleSelectorArgument] = Seq(ModuleSelectorArgument("core.test"))
 
   private def expected(
-      stdout: OutputCharacters = TestCommandArguments.defaultStdout,
+      stdoutCharacters: OutputCharacters = TestCommandArguments.defaultStdoutCharacters,
       outputFiles: Seq[OutputFile] = Nil,
       moduleSelectors: Seq[ModuleSelectorArgument] = coreTest,
       classGlobs: Seq[ClassGlob] = Nil
   ): TestCommandArguments =
-    TestCommandArguments(moduleSelectors, stdout, outputFiles, classGlobs, frameworkArguments = Nil)
+    TestCommandArguments(moduleSelectors, stdoutCharacters, outputFiles, classGlobs, frameworkArguments = Nil)
 
   private def inWorkspace(path: String): Path = workspaceRoot.resolve(path)
 
@@ -37,7 +37,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
   private def rejection(arguments: String*): TestCommandFailure =
     TestCommandArguments.parse(arguments, workspaceRoot).left.getOrElse(fail(s"${arguments.mkString(" ")} was accepted"))
 
-  private def stdout(arguments: String*): OutputCharacters = parsed(("core.test" +: arguments)*).stdout
+  private def stdoutCharacters(arguments: String*): OutputCharacters = parsed(("core.test" +: arguments)*).stdoutCharacters
 
   private def outputFiles(arguments: String*): Seq[OutputFile] = parsed(("core.test" +: arguments)*).outputFiles
 
@@ -53,13 +53,13 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
   "The test command's arguments" when {
     "given no output argument" should {
       "read stdout as -oHP, and name no file" in {
-        parsed("core.test") shouldBe expected(stdout = OutputCharacters(Set(HumanReadable, Progress)))
+        parsed("core.test") shouldBe expected(stdoutCharacters = OutputCharacters(Set(HumanReadable, Progress)))
       }
     }
 
     "given -oH" should {
       "take stdout as writing human-readable output, wherever it is given" in {
-        val withHumanReadableOutput = expected(stdout = OutputCharacters(Set(HumanReadable)))
+        val withHumanReadableOutput = expected(stdoutCharacters = OutputCharacters(Set(HumanReadable)))
         parsed("core.test", "-oH") shouldBe withHumanReadableOutput
         parsed("-oH", "core.test") shouldBe withHumanReadableOutput
       }
@@ -67,27 +67,27 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
 
     "given an -o with no output letter" should {
       "take stdout as writing no human-readable output, whatever characters the -o holds" in {
-        stdout("-o") shouldBe noOutputLetter
-        stdout("-ow").writesHumanReadableOutput shouldBe false
-        stdout("-oc").writesHumanReadableOutput shouldBe false
+        stdoutCharacters("-o") shouldBe noOutputLetter
+        stdoutCharacters("-ow").writesHumanReadableOutput shouldBe false
+        stdoutCharacters("-oc").writesHumanReadableOutput shouldBe false
       }
     }
 
     "given an -o holding P" should {
       "accept -oP, which writes no human-readable output" in {
-        stdout("-oP") shouldBe OutputCharacters(Set(Progress))
-        stdout("-oP").writesHumanReadableOutput shouldBe false
+        stdoutCharacters("-oP") shouldBe OutputCharacters(Set(Progress))
+        stdoutCharacters("-oP").writesHumanReadableOutput shouldBe false
       }
 
       "accept -oHP, which writes human-readable output" in {
-        stdout("-oHP").writesHumanReadableOutput shouldBe true
+        stdoutCharacters("-oHP").writesHumanReadableOutput shouldBe true
       }
     }
 
     "given formatting and filtering characters on an output argument" should {
       "read w as no colour and d as durations" in {
-        stdout("-oHw").formattingCharacters shouldBe Set(FormattingCharacter.WithoutColour)
-        stdout("-oHd").formattingCharacters shouldBe Set(FormattingCharacter.Durations)
+        stdoutCharacters("-oHw").formattingCharacters shouldBe Set(FormattingCharacter.WithoutColour)
+        stdoutCharacters("-oHd").formattingCharacters shouldBe Set(FormattingCharacter.Durations)
       }
 
       "read each filtering character as the kind of node or message it names" in {
@@ -100,12 +100,12 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
           "r" -> FilteringCharacter.PendingScopes
         )
         for ((character, filtering) <- namedByCharacter) {
-          stdout(s"-oH$character").filteringCharacters shouldBe Set(filtering)
+          stdoutCharacters(s"-oH$character").filteringCharacters shouldBe Set(filtering)
         }
       }
 
       "hold them all on one argument, beside its output letters" in {
-        stdout("-oHwdcxeomr") shouldBe OutputCharacters(Set(HumanReadable), FormattingCharacter.values.toSet, FilteringCharacter.values.toSet)
+        stdoutCharacters("-oHwdcxeomr") shouldBe OutputCharacters(Set(HumanReadable), FormattingCharacter.values.toSet, FilteringCharacter.values.toSet)
       }
 
       "hold them on an -f" in {
@@ -117,7 +117,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
 
     "given output letters and characters in another order or repeated" should {
       "read them as the same set" in {
-        stdout("-oPH") shouldBe stdout("-oHP")
+        stdoutCharacters("-oPH") shouldBe stdoutCharacters("-oHP")
         for (variant <- Seq("-fHcw", "-fcwH", "-fHHwwcc")) {
           charactersOfOutputFile(variant) shouldBe charactersOfOutputFile("-fHwc")
         }
@@ -132,8 +132,8 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
       }
 
       "keep the meaning of -oH or a bare -o beside it" in {
-        parsed("-oH", "-fJ", "report.json", "core.test").stdout shouldBe OutputCharacters(Set(HumanReadable))
-        parsed("core.test", "-fJ", "report.json", "-o").stdout shouldBe noOutputLetter
+        parsed("-oH", "-fJ", "report.json", "core.test").stdoutCharacters shouldBe OutputCharacters(Set(HumanReadable))
+        parsed("core.test", "-fJ", "report.json", "-o").stdoutCharacters shouldBe noOutputLetter
       }
 
       "keep an absolute path" in {
@@ -197,6 +197,14 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
+    "given an -f followed by a path that is not a valid path" should {
+      "reject it, naming the argument and the path" in {
+        rejection("core.test", "-fH", "tests\u0000.txt") should matchPattern {
+          case TestCommandFailure.OutputPathInvalid("-fH", "tests\u0000.txt", _) =>
+        }
+      }
+    }
+
     "given an -f with a -- after it" should {
       "reject it as missing its path, not take the -- as its path" in {
         rejection("core.test", "-fJ", "--", "samples.Alpha1") shouldBe TestCommandFailure.OutputPathMissing("-fJ")
@@ -215,7 +223,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
 
     "given no module selector" should {
       "return no module selectors, leaving their check to module selection" in {
-        parsed("-oH") shouldBe expected(stdout = OutputCharacters(Set(HumanReadable)), moduleSelectors = Nil)
+        parsed("-oH") shouldBe expected(stdoutCharacters = OutputCharacters(Set(HumanReadable)), moduleSelectors = Nil)
       }
     }
 
@@ -291,7 +299,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
 
       "keep the test command's own arguments before the --" in {
         val arguments = parsed("-fJ", "report.json", "core.test", "-o", "--", "samples.Alpha1")
-        (arguments.moduleSelectors, arguments.stdout, arguments.outputFiles) shouldBe ((coreTest, noOutputLetter, Seq(jsonReport)))
+        (arguments.moduleSelectors, arguments.stdoutCharacters, arguments.outputFiles) shouldBe ((coreTest, noOutputLetter, Seq(jsonReport)))
       }
     }
 

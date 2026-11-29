@@ -2,6 +2,7 @@ package org.scalatest.mill
 
 import java.io.IOException
 import java.nio.file.AccessDeniedException
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
 import org.scalatest.matchers.should
@@ -50,7 +51,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
       }
 
       for (letter <- writtenLetters) {
-        s"fail on an empty folder at its path, and keep the folder, for its ${letter.output}" in {
+        s"fail on an empty folder at its path, and keep the folder, for its ${letter.outputName}" in {
           withFolder { folder =>
             val path = Files.createDirectory(folder.resolve("output"))
             val file = ConsolidatedOutputFile(path, letter)
@@ -78,11 +79,37 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
     }
 
     "written" should {
-      "hold the output in UTF-8, replacing what it held" in {
+      "hold the output in UTF-8" in {
         withFolder { folder =>
-          val path = Files.writeString(folder.resolve("report.json"), "left over, and longer than the output")
+          val path = folder.resolve("report.json")
           jsonFile(path).write(output => output("""{"name":"café"}""")) shouldBe Right(())
           Files.readString(path) shouldBe """{"name":"café"}"""
+        }
+      }
+
+      "fail with the cause, and keep the file, where a file was put at its path after it was deleted" in {
+        withFolder { folder =>
+          val path = Files.writeString(folder.resolve("report.json"), "put there since")
+          jsonFile(path).write(output => output("{}")) should matchPattern {
+            case Left(OutputFileNotWritten(ConsolidatedOutputFile(`path`, OutputLetter.Json), _: FileAlreadyExistsException, None)) =>
+          }
+          Files.readString(path) shouldBe "put there since"
+        }
+      }
+
+      "fail with the cause, and leave the link's target as it was, where a symbolic link was put at its path after it was deleted" in {
+        withFolder { folder =>
+          val target = Files.writeString(folder.resolve("target.txt"), "the link's target")
+          val path = folder.resolve("report.json")
+          try {
+            Files.createSymbolicLink(path, target)
+          } catch {
+            case cannotLink: IOException => cancel(s"this machine cannot create a symbolic link: $cannotLink")
+          }
+          jsonFile(path).write(output => output("{}")) should matchPattern {
+            case Left(OutputFileNotWritten(ConsolidatedOutputFile(`path`, OutputLetter.Json), _: FileAlreadyExistsException, None)) =>
+          }
+          Files.readString(target) shouldBe "the link's target"
         }
       }
 
@@ -95,7 +122,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
       }
 
       for (letter <- writtenLetters) {
-        s"fail with the cause where a parent is a regular file, for its ${letter.output}" in {
+        s"fail with the cause where a parent is a regular file, for its ${letter.outputName}" in {
           withFolder { folder =>
             val blocker = Files.writeString(folder.resolve("blocker"), "a file")
             val path = blocker.resolve("output")

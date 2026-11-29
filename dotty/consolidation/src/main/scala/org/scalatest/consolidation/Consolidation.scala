@@ -6,14 +6,13 @@ import org.scalatest.ScalaTestVersions
 import org.scalatest.events.TestClassName
 
 /**
- * Consolidates the runs of one test command into each human-readable output given and, when `jsonSink` is given, JSON
- * output.
+ * Consolidates the runs of one test command into each human-readable output and each JSON output given.
  *
  * Every method is thread-safe.
  */
 final class Consolidation private[consolidation] (
   humanReadableSinks: Seq[HumanReadableOutputSink],
-  jsonSink: Option[JsonOutput => Unit],
+  jsonSinks: Seq[JsonOutputSink],
   moduleSelectors: Seq[ModuleSelector],
   buildTool: Option[BuildTool],
   startedAt: Option[Instant],
@@ -176,8 +175,8 @@ final class Consolidation private[consolidation] (
     }
 
   /**
-   * Ends the consolidation and writes each human-readable output, in the order their sinks were given, then the JSON
-   * output if a sink was given for it. Every output is written from one consolidated tree. The last line of each
+   * Ends the consolidation and writes each human-readable output, then each JSON output, each kind in the order its
+   * sinks were given. Every output is written from one consolidated tree. The last line of each
    * human-readable output is the summary line. No output is written before this call.
    *
    * @param endedAt the time at which every run had ended, measured by the caller's clock
@@ -190,7 +189,7 @@ final class Consolidation private[consolidation] (
       requireOpen()
       val consolidated = root(endedAt, runs.toVector.map(_.assembled))
       humanReadableSinks.foreach(sink => sink.write(sink.outputOf(consolidated)))
-      jsonSink.foreach(sink => sink(new JsonOutput(consolidated)))
+      jsonSinks.foreach(sink => sink.write(new JsonOutput(consolidated)))
       currentState = currentState.withEnd
       currentState
     }
@@ -257,21 +256,22 @@ object Consolidation {
    *
    * @param humanReadableSinks the sink of each human-readable output, with that output's formatting and filtering
    *                           characters. If empty, no human-readable output is produced.
-   * @param jsonSink the sink that receives the JSON output. If `None`, no JSON output is produced.
+   * @param jsonSinks the sink of each JSON output, with that output's filtering characters. If empty, no JSON output
+   *                  is produced.
    * @param moduleSelectors the module selectors, in the order given, each with the test modules it resolved to
    * @param buildTool the build tool that started the runs
    * @param startedAt the time at which the consolidation started, measured by the caller's clock
    */
   def start(
     humanReadableSinks: Seq[HumanReadableOutputSink] = Vector.empty,
-    jsonSink: Option[JsonOutput => Unit] = None,
+    jsonSinks: Seq[JsonOutputSink] = Vector.empty,
     moduleSelectors: Seq[ModuleSelector] = Vector.empty,
     buildTool: Option[BuildTool] = None,
     startedAt: Option[Instant] = None
   ): Consolidation =
     new Consolidation(
       humanReadableSinks,
-      jsonSink,
+      jsonSinks,
       moduleSelectors,
       buildTool,
       startedAt,

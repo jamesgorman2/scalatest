@@ -1,6 +1,6 @@
 package org.scalatest.consolidation
 
-/** The human-readable output of an ended consolidation, formatted by the formatting characters of one output argument. */
+/** The human-readable output of an ended consolidation, formatted and filtered by the characters of one output argument. */
 final class HumanReadableOutput private[consolidation] (lines: Vector[OutputLine], coloured: Boolean) {
 
   /**

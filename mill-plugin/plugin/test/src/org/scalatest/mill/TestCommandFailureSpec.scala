@@ -27,6 +27,13 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
+    "an -f is followed by a path that is not a valid path" should {
+      "say the -f takes a path, naming it, why the path is not valid and the path" in {
+        TestCommandFailure.OutputPathInvalid("-fH", "tests?.txt", "Illegal char <?>").message shouldBe
+          "The test command's -fH takes a path, but what follows it is not one (Illegal char <?>): tests?.txt"
+      }
+    }
+
     "an argument is unexpected" should {
       "say which output arguments the command takes, with their output letters and characters, naming the argument" in {
         TestCommandFailure.UnexpectedArgument("-oJ").message shouldBe

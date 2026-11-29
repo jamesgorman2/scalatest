@@ -44,12 +44,12 @@ private[mill] final class TestCommand private (
     val moduleFolders =
       BuildCtx.withFilesystemCheckerDisabled(selection.modules.map(module => module -> clearedModuleFolder(module.name)).toMap)
     val output = ctx.log.streams.out
-    val stdout = commandArguments.stdout
+    val stdoutCharacters = commandArguments.stdoutCharacters
     val writeToStdout: HumanReadableOutput => Unit = humanReadableOutput => humanReadableOutput.writeTo(line => output.println(line))
-    val stdoutSink = Option.when(stdout.writesHumanReadableOutput)(stdout.humanReadableSink(writeToStdout))
+    val stdoutSink = Option.when(stdoutCharacters.writesHumanReadableOutput)(stdoutCharacters.humanReadableSink(writeToStdout))
     val consolidation = Consolidation.start(
       stdoutSink.toVector ++ outputFiles.humanReadableSinks,
-      jsonSink = outputFiles.jsonSink,
+      jsonSinks = outputFiles.jsonSinks,
       moduleSelectors = selection.moduleSelectors,
       buildTool = Some(BuildTool("Mill", BuildInfo.millVersion)),
       startedAt = Some(now())
@@ -65,8 +65,7 @@ private[mill] final class TestCommand private (
     runTasks.foreach { runTask =>
       runTask.failureIn(runResults).foreach(failure => consolidation.addModuleFailure(runTask.module.name, failure))
     }
-    // Mill's filesystem checker refuses writes outside this task's `dest`, such as to the files the -f arguments name.
-    val endedState = BuildCtx.withFilesystemCheckerDisabled(consolidation.end(Some(now())))
+    val endedState = consolidation.end(Some(now()))
     outputFiles.writeFailure.toLeft(()).flatMap { _ =>
       if (endedState.failed)
         Left(TestCommandFailure.ModulesFailed(consolidation.modulesFailingTheTestCommand))
@@ -127,7 +126,8 @@ private[mill] object TestCommand {
   ): Result[Unit] = {
     val outcome = for {
       commandArguments <- TestCommandArguments.parse(arguments, BuildCtx.workspaceRoot.toNIO)
-      outputFiles = new ConsolidatedOutputFiles(commandArguments.outputFiles, System.lineSeparator())
+      // Mill's filesystem checker refuses writes outside this task's `dest`, such as to the files the -f arguments name.
+      outputFiles = new ConsolidatedOutputFiles(commandArguments.outputFiles, System.lineSeparator(), write => BuildCtx.withFilesystemCheckerDisabled(write))
       _ <- BuildCtx.withFilesystemCheckerDisabled(outputFiles.delete())
       selection <- ModuleSelection.from(evaluator, commandArguments.moduleSelectors)
       // Fail-fast off lets every module's tests run, whatever happens to the others' tasks.

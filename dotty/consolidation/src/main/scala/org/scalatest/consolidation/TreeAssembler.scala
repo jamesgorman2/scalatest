@@ -20,7 +20,6 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
   private val structure = run.structure
   private val executions = run.executions
   private val runFinished = run.outcome.nonEmpty
-  private val runEndedAbnormally = run.outcome.exists(_.isAbnormal)
   private val childrenByParent = structure.values.toVector.groupBy(_.parentId)
   private val orderFirstHeld = structure.keysIterator.zipWithIndex.toMap
   private val keysOfTestsThatRan = executions.nodes.flatMap(TreeAssembler.attributionKeyOf).toSet
@@ -143,7 +142,7 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
       children.flatMap(assembledUnder(_, id, index, latest, abortedSuiteHere))
     val children = assembled(shownChildren.inDeclaredOrder) ++ inNameAndStartOrder(assembled(shownChildren.unplacedSuites))
     val executionStarted = execution.nonEmpty || children.exists(_.started)
-    val outcome = outcomeOf(node, execution, openScopeOrTestAborted = abortedSuiteHere.nonEmpty || runEndedAbnormally, started = executionStarted)
+    val outcome = outcomeOf(node, execution, openScopeOrTestAborted = abortedSuiteHere.nonEmpty || runFinished, started = executionStarted)
     val closing = execution.flatMap(_.closing)
     AssembledExecution(
       index,
@@ -166,17 +165,12 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
     (node, execution) match {
       case (_: StructureNode.Suite, _) =>
         if (!started) Some(NodeOutcome.NotRun)
-        else execution.fold(NodeOutcome.abortedWhere(runEndedAbnormally))(_.suiteOutcome(runFinished = runFinished, runEndedAbnormally = runEndedAbnormally))
+        else execution.flatMap(_.suiteOutcome(abortedWhereOpen = runFinished))
       case (test: StructureNode.Test, None) => Some(if (test.ignored) NodeOutcome.Ignored else NodeOutcome.NotRun)
       case (_, None) => Some(NodeOutcome.NotRun)
-      case (_: StructureNode.Scope, Some(execution)) =>
-        execution.scopeOutcome(abortedWhereOpen = openScopeOrTestAborted || startedInFinishedRun(execution, _.isInstanceOf[DecodedEvent.ScopeOpened]))
-      case (_: StructureNode.Test, Some(execution)) =>
-        execution.testOutcome(abortedWhereOpen = openScopeOrTestAborted || startedInFinishedRun(execution, _.isInstanceOf[DecodedEvent.TestStarting]))
+      case (_: StructureNode.Scope, Some(execution)) => execution.scopeOutcome(abortedWhereOpen = openScopeOrTestAborted)
+      case (_: StructureNode.Test, Some(execution)) => execution.testOutcome(abortedWhereOpen = openScopeOrTestAborted)
     }
-
-  private def startedInFinishedRun(execution: RecordedExecution, isStartEvent: DecodedEvent => Boolean): Boolean =
-    runFinished && execution.holds(isStartEvent)
 
   private def abortTime(abortedSuiteAround: Option[DecodedEvent.SuiteAborted]): Option[Instant] =
     abortedSuiteAround.map(_.timeStamp).orElse(run.abort.map(_.timeStamp)).map(Instant.ofEpochMilli)

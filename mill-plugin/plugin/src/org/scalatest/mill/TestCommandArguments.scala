@@ -1,15 +1,13 @@
 package org.scalatest.mill
 
+import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import org.scalatest.consolidation.ScalaTestArgument
 
-/**
- * @param stdout the characters of the `-o`, or, where none is given, those of `-oHP`
- * @param outputFiles each `-f`, in the order given
- */
+/** @param stdoutCharacters the characters of the `-o`, or, where none is given, those of `-oHP` */
 private[mill] final case class TestCommandArguments(
     moduleSelectors: Seq[ModuleSelectorArgument],
-    stdout: OutputCharacters,
+    stdoutCharacters: OutputCharacters,
     outputFiles: Seq[OutputFile],
     classGlobs: Seq[ClassGlob],
     frameworkArguments: Seq[ScalaTestArgument.Flagged]
@@ -19,10 +17,10 @@ private[mill] object TestCommandArguments {
 
   val separator: String = "--"
 
-  val defaultStdout: OutputCharacters = OutputCharacters(Set(OutputLetter.HumanReadable, OutputLetter.Progress))
+  val defaultStdoutCharacters: OutputCharacters = OutputCharacters(Set(OutputLetter.HumanReadable, OutputLetter.Progress))
 
   private val noArguments: TestCommandArguments =
-    TestCommandArguments(Vector.empty, defaultStdout, outputFiles = Vector.empty, classGlobs = Nil, frameworkArguments = Nil)
+    TestCommandArguments(Vector.empty, defaultStdoutCharacters, outputFiles = Vector.empty, classGlobs = Nil, frameworkArguments = Nil)
 
   def parse(arguments: Seq[String], workspaceRoot: Path): Either[TestCommandFailure, TestCommandArguments] = {
     val (ownArguments, fromFirstSeparator) = arguments.span(_ != separator)
@@ -43,7 +41,7 @@ private[mill] object TestCommandArguments {
       case Nil =>
         Right(parsed)
       case OutputArgumentKind.Stdout(characters) :: rest if !stdoutGiven =>
-        parseFrom(rest, parsed.copy(stdout = characters), stdoutGiven = true, workspaceRoot)
+        parseFrom(rest, parsed.copy(stdoutCharacters = characters), stdoutGiven = true, workspaceRoot)
       case (argument @ OutputArgumentKind.File(characters)) :: afterArgument =>
         withOutputFile(argument, characters, afterArgument, parsed, workspaceRoot).flatMap { (withFile, rest) =>
           parseFrom(rest, withFile, stdoutGiven, workspaceRoot)
@@ -69,10 +67,18 @@ private[mill] object TestCommandArguments {
       case path :: _ if AllowedFlag.isHeldBy(path) =>
         Left(TestCommandFailure.FrameworkArgumentAmongOwnArguments(path))
       case path :: rest =>
-        val outputFile = OutputFile(argument, characters, workspaceRoot.resolve(path).normalize())
-        parsed.outputFiles.find(_.path == outputFile.path) match {
-          case Some(earlier) => Left(TestCommandFailure.OutputFilesNamingOneFile(earlier.argument, argument, outputFile.path))
-          case None => Right((parsed.copy(outputFiles = parsed.outputFiles :+ outputFile), rest))
+        resolved(argument, path, workspaceRoot).flatMap { resolvedPath =>
+          parsed.outputFiles
+            .find(_.path == resolvedPath)
+            .map(earlier => TestCommandFailure.OutputFilesNamingOneFile(earlier.argument, argument, resolvedPath))
+            .toLeft((parsed.copy(outputFiles = parsed.outputFiles :+ OutputFile(argument, characters, resolvedPath)), rest))
         }
+    }
+
+  private def resolved(argument: String, path: String, workspaceRoot: Path): Either[TestCommandFailure, Path] =
+    try {
+      Right(workspaceRoot.resolve(path).normalize())
+    } catch {
+      case invalid: InvalidPathException => Left(TestCommandFailure.OutputPathInvalid(argument, path, invalid.getReason))
     }
 }

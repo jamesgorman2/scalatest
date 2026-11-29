@@ -180,7 +180,7 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
     Scenario("A read waits while another thread holds the consolidation's lock, and answers after the consolidation ends") {
       Given("a run of the module that reports a test as succeeded")
       var whileWritingJsonOutput: () => Unit = () => ()
-      val consolidation = Consolidation.start(jsonSink = Some(_ => whileWritingJsonOutput()))
+      val consolidation = Consolidation.start(jsonSinks = Vector(JsonOutputSink(_ => whileWritingJsonOutput())))
       consolidation.addRunOf(runWithSucceededTest)
       val read = Promise[Boolean]()
       val reader = new Thread(() => { read.success(consolidation.hasTestResult(module)); () })

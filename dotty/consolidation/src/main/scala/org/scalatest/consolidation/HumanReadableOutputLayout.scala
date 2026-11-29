@@ -127,10 +127,15 @@ private[consolidation] final class HumanReadableOutputLayout(showsDurations: Boo
     val childLines = if (execution.isCollapsed) Vector.empty else execution.children.map(nodeLines(_, depth + 1))
     val keepsAChild = childLines.exists(_.nonEmpty)
     val isNamed = filteringCharacters.exists(_.names(node))
+    // A named node with a kept node beneath it keeps its line, so that the kept node keeps its place in the tree, but
+    // not its messages.
     val isKeptAsHeader = isNamed && keepsAChild
+    // A scope with no children is not emptied by filtering, so it is omitted only where a character names it.
     val omitsAllChildren = childLines.nonEmpty && !keepsAChild
     val isOmitted = node.kind match {
+      // Filtering characters never omit a suite, as they never omit a module or a run.
       case NodeKind.Suite => false
+      // A scope whose children are all omitted is omitted whatever its own outcome.
       case NodeKind.Scope => (isNamed && !keepsAChild) || omitsAllChildren
       case NodeKind.Test => isNamed && !keepsAChild
     }
