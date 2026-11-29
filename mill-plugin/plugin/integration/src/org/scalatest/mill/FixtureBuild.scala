@@ -229,11 +229,14 @@ object FixtureBuild {
   private def withLineFeeds(text: String): String = text.replace(carriageReturnLineFeed, lineFeed)
 
   // Git checks a fixture file out with the platform's line endings, so on Windows its lines can end in CRLF, while
-  // the edits build their text with LF. The edit sees LF, and the file keeps the line endings it was checked out with.
+  // the edits match text written with LF.
   private def edit(file: os.Path)(change: String => String): Unit = {
     val text = os.read(file)
     val lineEnding = if (text.contains(carriageReturnLineFeed)) carriageReturnLineFeed else lineFeed
-    os.write.over(file, withLineFeeds(change(withLineFeeds(text))).replace(lineFeed, lineEnding))
+    val changed = change(withLineFeeds(text))
+    // A replacement written as a multi-line literal has the line endings its own source file was checked out with.
+    val changedWithLineFeeds = withLineFeeds(changed)
+    os.write.over(file, changedWithLineFeeds.replace(lineFeed, lineEnding))
   }
 
   private def contents(path: os.Path): Map[os.SubPath, Seq[Byte]] =
