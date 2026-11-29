@@ -22,7 +22,13 @@ Catch the `IOException` from creating the link and cancel the test, rather than 
 <learning>
 date: 2026-11-29
 ---
-Where git checks files out with native line endings (a `text` or `text=auto` attribute in `.gitattributes`, or `core.autocrlf=true`), a checked-out text file ends its lines in `\r\n` on Windows and `\n` elsewhere. This holds for a fixture or resource file a test reads or edits, and for a `.scala` file: a Scala triple-quoted string literal takes its line endings from the source file's bytes, and `stripMargin` keeps the `\r`. Text joined with `"\n"` in code ends its lines in `\n` everywhere. Comparing, searching or replacing multi-line text from one of these sources within text from another therefore fails on Windows only.
+Where git checks files out with native line endings (a `text` or `text=auto` attribute in `.gitattributes`, or `core.autocrlf=true`), a checked-out text file ends its lines in `\r\n` on Windows and `\n` elsewhere. Multi-line text in a test can come from three sources:
+
+- a fixture or resource file the test reads or edits, which ends its lines as checked out;
+- a Scala triple-quoted string literal, which takes its line endings from its `.scala` file's bytes (`stripMargin` keeps the `\r`);
+- text joined with `"\n"` in code, which ends its lines in `\n` everywhere.
+
+Comparing, searching or replacing text from one source within text from another therefore fails on Windows only.
 
 - Build multi-line text in code from lines joined with `"\n"`, never from a literal.
 - Before comparing or searching text read from a checked-out file, replace each `\r\n` in it with `\n`, or compare `linesIterator` on both sides.
