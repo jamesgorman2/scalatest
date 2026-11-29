@@ -11,22 +11,18 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
   import FilteringCharacter.*
   import HumanReadableFilteringSpec.*
 
-  private def sinkTo(output: OutputSink, filteringCharacters: FilteringCharacter*): HumanReadableOutputSink =
-    HumanReadableOutputSink(_.writeTo(output), Set(FormattingCharacter.WithoutColour), filteringCharacters.toSet)
+  private val withoutColour: Vector[FormattingCharacter] = Vector(FormattingCharacter.WithoutColour)
 
-  private def outputUnder(filteringCharacters: FilteringCharacter*)(eventLog: String): OutputSink = {
-    val output = new OutputSink
-    val consolidation = Consolidation.start(Vector(sinkTo(output, filteringCharacters*)))
-    consolidation.addRunOf(TestRunPart.Events(eventLog))
-    consolidation.end()
-    output
-  }
+  private def outputUnder(filteringCharacters: FilteringCharacter*)(eventLog: TestRunPart): OutputSink =
+    outputAfter(withoutColour, filteringCharacters = filteringCharacters)(_.addRunOf(eventLog))
 
-  private def treeUnder(filteringCharacters: FilteringCharacter*)(eventLog: String): String =
+  private def treeUnder(filteringCharacters: FilteringCharacter*)(eventLog: TestRunPart): String =
     outputUnder(filteringCharacters*)(eventLog).linesWithoutSummaryLine.mkString("\n")
 
-  private def linesUnder(filteringCharacters: FilteringCharacter*)(eventLog: String): Vector[String] =
+  private def linesUnder(filteringCharacters: FilteringCharacter*)(eventLog: TestRunPart): Vector[String] =
     outputUnder(filteringCharacters*)(eventLog).linesWithoutSummaryLine.map(_.trim)
+
+  private def theLines(lines: Seq[String]): String = lines.map(line => s"`$line`").mkString(", ")
 
   private val everyFilteringCharacter: Seq[FilteringCharacter] = FilteringCharacter.values.toSeq
 
@@ -34,24 +30,38 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val stackSpecTests = Vector("- pushes", failedPops, "- peeks !!! IGNORED !!!", "- clears (pending)", "- has size 0")
 
+  private val stackSpecNodes: String =
+    Vector(
+      "| node                  | outcome   | messages                                               |",
+      "| scope A stack         |           |                                                        |",
+      "|   test pushes         | succeeded | note pushed                                            |",
+      "|   test pops           | failed    | info checked, markup popped, note noted, alert alerted |",
+      "|   test peeks          | ignored   |                                                        |",
+      "|   test clears         | pending   |                                                        |",
+      "| scope A set           |           |                                                        |",
+      "|   scope when empty    |           | info built                                             |",
+      "|     test has size 0   | succeeded |                                                        |",
+      "| scope A queue         | pending   |                                                        |"
+    ).mkString("\n")
+
   private def andTheFailedTestPopsIsKept(lines: Vector[String]): Assertion = {
-    And("the failed test pops is kept")
+    And(s"the failed test pops is kept, as `$failedPops`")
     lines should contain(failedPops)
   }
 
-  private final case class ExampleRun(context: Vector[String], eventLog: String, line: String) {
+  private final case class ExampleRun(context: Vector[String], eventLog: TestRunPart, line: String) {
     def givenContext(): Unit = {
       Given(context.head)
       context.tail.foreach(And(_))
     }
   }
 
-  private final case class RunMessage(letter: String, character: FilteringCharacter, kind: MessageKind, text: String) {
+  private final case class RunMessage(character: FilteringCharacter, kind: MessageKind, text: String) {
     val example: ExampleRun = ExampleRun(Vector(s"a run that sent the ${kind.word} $text outside any suite"), runWithMessages, s"[${kind.word}] $text")
   }
 
   private val runMessages =
-    Vector(RunMessage("o", InfoMessages, MessageKind.Info, "discovered 1 suite"), RunMessage("m", MarkupMessages, MessageKind.Markup, "*all added*"))
+    Vector(RunMessage(InfoMessages, MessageKind.Info, "discovered 1 suite"), RunMessage(MarkupMessages, MessageKind.Markup, "*all added*"))
 
   private val suiteInfo =
     ExampleRun(Vector("a run of CalculatorSuite, which sent the info warming up outside its test"), calculatorSuiteRun(warmingUp), "[info] warming up")
@@ -105,12 +115,30 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     ShownLine("a succeeded execution of a test", retriedTest)
   )
 
+  private final case class OmittedTest(filteringCharacter: FilteringCharacter, outcome: String, test: String, line: String)
+
+  private val omittedTests = Vector(
+    OmittedTest(IgnoredTests, "ignored", "peeks", "- peeks !!! IGNORED !!!"),
+    OmittedTest(PendingTests, "pending", "clears", "- clears (pending)")
+  )
+
+  private final case class OmittedMessage(filteringCharacter: FilteringCharacter, subject: String, example: ExampleRun)
+
+  private val omittedMessages = runMessages.map(message => OmittedMessage(message.character, s"a run's own ${message.kind.word}", message.example)) ++ Vector(
+    OmittedMessage(InfoMessages, "a suite's info", suiteInfo),
+    OmittedMessage(InfoMessages, "the info of a collapsed scope", collapsedScopeInfo)
+  )
+
+  private final case class KeptMessage(kind: MessageKind, text: String) {
+    def line: String = s"[${kind.word}] $text"
+  }
+
+  private val messagesNoFilteringCharacterNames = Vector(KeptMessage(MessageKind.Note, "noted"), KeptMessage(MessageKind.Alert, "alerted"))
+
   Feature("Each filtering character omits the lines of what it names") {
 
     Scenario("Without a filtering character, every line is shown") {
-      Given("a run of StackSpec, with a succeeded, a failed, an ignored and a pending test")
-      And("it holds messages of every kind")
-      And("its pending scope A queue holds no test")
+      Given(s"a run of StackSpec, with these scopes, tests and messages:\n$stackSpecNodes")
       When("the library consolidates it into an output without filtering characters")
       val tree = treeUnder()(stackSpecRun)
 
@@ -157,28 +185,18 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       andTheFailedTestPopsIsKept(lines)
     }
 
-    Scenario("`x` omits each ignored test") {
-      val peeks = "- peeks !!! IGNORED !!!"
-      Given("a run of StackSpec, whose test peeks was ignored")
-      When("the library consolidates it into an output with `x`")
-      val lines = linesUnder(IgnoredTests)(stackSpecRun)
+    for (omitted <- omittedTests) {
+      Scenario(s"`${omitted.filteringCharacter.character}` omits each ${omitted.outcome} test") {
+        Given(s"a run of StackSpec, whose test ${omitted.test} is ${omitted.outcome}")
+        When(s"the library consolidates it into an output with `${omitted.filteringCharacter.character}`")
+        val lines = linesUnder(omitted.filteringCharacter)(stackSpecRun)
 
-      Then("the ignored test peeks is omitted")
-      lines should not contain peeks
-      And("every other test is kept")
-      lines should contain allElementsOf stackSpecTests.filterNot(_ == peeks)
-    }
-
-    Scenario("`e` omits each pending test") {
-      val clears = "- clears (pending)"
-      Given("a run of StackSpec, whose test clears is pending")
-      When("the library consolidates it into an output with `e`")
-      val lines = linesUnder(PendingTests)(stackSpecRun)
-
-      Then("the pending test clears is omitted")
-      lines should not contain clears
-      And("every other test is kept")
-      lines should contain allElementsOf stackSpecTests.filterNot(_ == clears)
+        Then(s"the ${omitted.outcome} test ${omitted.test} is omitted")
+        lines should not contain omitted.line
+        val otherTests = stackSpecTests.filterNot(_ == omitted.line)
+        And(s"every other test is kept, as the lines ${theLines(otherTests)}")
+        lines should contain allElementsOf otherTests
+      }
     }
 
     Scenario("`e` keeps a pending scope holding no test") {
@@ -196,19 +214,19 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       When("the library consolidates it into an output with `o`")
       val lines = linesUnder(InfoMessages)(stackSpecRun)
 
-      Then("neither info is shown")
+      Then("neither the info checked nor the info built is shown")
       lines should contain noneOf ("[info] checked", "[info] built")
       andTheFailedTestPopsIsKept(lines)
     }
 
-    for ((kind, text) <- Vector("note" -> "noted", "alert" -> "alerted")) {
-      Scenario(s"Under all filtering characters, a kept test's $kind is kept") {
-        Given(s"a run of StackSpec, whose failed test pops sent the $kind $text")
+    for (kept <- messagesNoFilteringCharacterNames) {
+      Scenario(s"Under all filtering characters, a kept test's ${kept.kind.word} is kept") {
+        Given(s"a run of StackSpec, whose failed test pops sent the ${kept.kind.word} ${kept.text}")
         When("the library consolidates it into an output with all filtering characters")
         val lines = linesUnder(everyFilteringCharacter*)(stackSpecRun)
 
-        Then(s"the $kind is kept")
-        lines should contain(s"[$kind] $text")
+        Then(s"the ${kept.kind.word} ${kept.text} is kept")
+        lines should contain(kept.line)
       }
     }
 
@@ -239,7 +257,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
       Then("the pending scope A queue is omitted")
       lines should not contain "A queue (pending)"
-      And("every test is kept")
+      And(s"every test is kept, as the lines ${theLines(stackSpecTests)}")
       lines should contain allElementsOf stackSpecTests
     }
 
@@ -255,33 +273,15 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       lines should not contain "- peeks !!! IGNORED !!!"
     }
 
-    for (message <- runMessages) {
-      Scenario(s"`${message.letter}` omits a run's own ${message.kind.word}") {
-        message.example.givenContext()
-        When(s"the library consolidates it into an output with `${message.letter}`")
-        val lines = linesUnder(message.character)(message.example.eventLog)
+    for (omitted <- omittedMessages) {
+      Scenario(s"`${omitted.filteringCharacter.character}` omits ${omitted.subject}") {
+        omitted.example.givenContext()
+        When(s"the library consolidates it into an output with `${omitted.filteringCharacter.character}`")
+        val lines = linesUnder(omitted.filteringCharacter)(omitted.example.eventLog)
 
-        Then(s"the run's ${message.kind.word} is omitted")
-        lines should not contain message.example.line
+        Then(s"the line `${omitted.example.line}` is omitted")
+        lines should not contain omitted.example.line
       }
-    }
-
-    Scenario("`o` omits a suite's info") {
-      suiteInfo.givenContext()
-      When("the library consolidates it into an output with `o`")
-      val lines = linesUnder(InfoMessages)(suiteInfo.eventLog)
-
-      Then("the suite's info is omitted")
-      lines should not contain suiteInfo.line
-    }
-
-    Scenario("`o` omits the info of a collapsed scope") {
-      collapsedScopeInfo.givenContext()
-      When("the library consolidates it into an output with `o`")
-      val lines = linesUnder(InfoMessages)(collapsedScopeInfo.eventLog)
-
-      Then("the info connecting is omitted")
-      lines should not contain collapsedScopeInfo.line
     }
 
     Scenario("`c` omits only the succeeded executions of a test") {
@@ -289,7 +289,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       When("the library consolidates it into an output with `c`")
       val lines = linesUnder(SucceededTests)(retriedTest.eventLog)
 
-      Then("only the failed execution is shown")
+      Then("the only line of retries is `- retries *** FAILED ***`")
       lines.filter(_.startsWith("- retries")) shouldBe Vector("- retries *** FAILED ***")
     }
   }
@@ -316,11 +316,11 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     }
 
     Scenario("Under `c`, the messages of a kept test are kept") {
-      Given("a run of StackSpec, whose failed test pops sent messages of every kind")
+      Given("a run of StackSpec, whose failed test pops sent the info checked, the markup popped, the note noted and the alert alerted")
       When("the library consolidates it into an output with `c`")
       val tree = treeUnder(SucceededTests)(stackSpecRun)
 
-      Then("the test pops keeps every message under it")
+      Then("the four messages are shown under the line of pops")
       tree should include(
         """      - pops *** FAILED ***
           |        [info] checked
@@ -440,7 +440,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
     for (line <- Vector("[core.test]", "Run 1:", "CalculatorSuite:")) {
       Scenario(s"Under `c`, the line `$line` of a node holding only a succeeded test is kept") {
-        Given("a run that stopped, whose one suite holds only a succeeded test")
+        Given("a run that stopped, whose one suite CalculatorSuite holds only the succeeded test adds")
         When("the library consolidates it into an output with `c`")
         val lines = linesUnder(SucceededTests)(stoppedRun)
 
@@ -458,7 +458,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       When("the library consolidates it into an output with all filtering characters")
       val tree = treeUnder(everyFilteringCharacter*)(partlyRunSpecRun())
 
-      Then("the count line sits under the line of the scope A repo")
+      Then("the line `(1 test not run)` sits under the line `A repo *** ABORTED ***`")
       tree should include(
         """    A repo *** ABORTED ***
           |      (1 test not run)""".stripExpectedMargin
@@ -486,10 +486,11 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       val withC = new OutputSink
       And("an output without filtering characters")
       val withoutFiltering = new OutputSink
-      val consolidation = Consolidation.start(Vector(sinkTo(withC, SucceededTests), sinkTo(withoutFiltering)))
+      val consolidation =
+        Consolidation.start(Vector(withC.withCharacters(withoutColour, Vector(SucceededTests)), withoutFiltering.withCharacters(withoutColour, Vector.empty)))
 
       When("the library consolidates a run of StackSpec into both")
-      consolidation.addRunOf(TestRunPart.Events(stackSpecRun))
+      consolidation.addRunOf(stackSpecRun)
       consolidation.end()
 
       Then("the output without filtering characters holds the lines it holds when consolidated alone")
@@ -504,21 +505,21 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       And("a JSON output")
       val json = new JsonSink
       val consolidation =
-        Consolidation.start(Vector(sinkTo(withC, SucceededTests)), jsonSinks = Vector(json), moduleSelectors = Vector(moduleSelectedAsItself))
+        Consolidation.start(Vector(withC.withCharacters(withoutColour, Vector(SucceededTests))), jsonSinks = Vector(json), moduleSelectors = Vector(moduleSelectedAsItself))
 
       When("the library consolidates a run of StackSpec into both")
-      consolidation.addRunOf(TestRunPart.Events(stackSpecRun))
+      consolidation.addRunOf(stackSpecRun)
       consolidation.end()
 
       Then("the JSON output is the one written when it is consolidated alone")
-      json.text shouldBe jsonOutputOfRun(TestRunPart.Events(stackSpecRun)).text
+      json.text shouldBe jsonOutputOfRun(stackSpecRun).text
     }
   }
 }
 
 private object HumanReadableFilteringSpec {
 
-  val stackSpecRun: String =
+  val stackSpecRun: TestRunPart = TestRunPart.Events(
     """
     run started
     structure
@@ -558,6 +559,7 @@ private object HumanReadableFilteringSpec {
     suite "StackSpec": SuiteCompleted
     run ended completed
     """
+  )
 
   val shrinksFails: String = """test "A heap shrinks": TestFailed(message: "too small")"""
 
@@ -567,61 +569,67 @@ private object HumanReadableFilteringSpec {
 
   val heaped: String = """scope "A heap": InfoProvided(message: "heaped")"""
 
-  def heapSpecRun(testEnding: String, scopeMessages: String = ""): String =
-    s"""
-    run started
-    structure
-      suite "HeapSpec", class "samples.HeapSpec"
-        scope "A heap", label "A heap"
-          test "A heap shrinks", label "- shrinks"
-    suite "HeapSpec": SuiteStarting
-    scope "A heap": ScopeOpened
-    $scopeMessages
-    test "A heap shrinks": TestStarting
-    $testEnding
-    scope "A heap": ScopePending
-    suite "HeapSpec": SuiteCompleted
-    run ended completed
-    """
+  def heapSpecRun(testEnding: String, scopeMessages: String = ""): TestRunPart =
+    TestRunPart.Events(
+      s"""
+      run started
+      structure
+        suite "HeapSpec", class "samples.HeapSpec"
+          scope "A heap", label "A heap"
+            test "A heap shrinks", label "- shrinks"
+      suite "HeapSpec": SuiteStarting
+      scope "A heap": ScopeOpened
+      $scopeMessages
+      test "A heap shrinks": TestStarting
+      $testEnding
+      scope "A heap": ScopePending
+      suite "HeapSpec": SuiteCompleted
+      run ended completed
+      """
+    )
 
   val connecting: String = """scope "A repo": InfoProvided(message: "connecting")"""
 
-  def partlyRunSpecRun(scopeMessages: String = ""): String =
-    s"""
-    run started
-    structure
-      suite "PartlyRunSpec", class "samples.PartlyRunSpec"
-        scope "A repo", label "A repo"
-          test "read", label "- should read"
-    suite "PartlyRunSpec": SuiteStarting
-    scope "A repo": ScopeOpened
-    $scopeMessages
-    suite "PartlyRunSpec": SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")
-    run ended completed
-    """
+  def partlyRunSpecRun(scopeMessages: String = ""): TestRunPart =
+    TestRunPart.Events(
+      s"""
+      run started
+      structure
+        suite "PartlyRunSpec", class "samples.PartlyRunSpec"
+          scope "A repo", label "A repo"
+            test "read", label "- should read"
+      suite "PartlyRunSpec": SuiteStarting
+      scope "A repo": ScopeOpened
+      $scopeMessages
+      suite "PartlyRunSpec": SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")
+      run ended completed
+      """
+    )
 
   val delegated: String = """test "delegates": NoteProvided(message: "delegated")"""
 
-  def outerSpecRun(testMessages: String = ""): String =
-    s"""
-    run started
-    structure
-      suite "OuterSpec", class "samples.OuterSpec"
-        test "delegates", label "- delegates"
-    suite "OuterSpec": SuiteStarting
-    test "delegates": TestStarting
-    structure under test "delegates"
-      suite "InnerSuite", class "samples.InnerSuite"
-        test "helps", label "- helps"
-    test "helps": TestStarting
-    test "helps": TestSucceeded
-    $testMessages
-    test "delegates": TestSucceeded
-    suite "OuterSpec": SuiteCompleted
-    run ended completed
-    """
+  def outerSpecRun(testMessages: String = ""): TestRunPart =
+    TestRunPart.Events(
+      s"""
+      run started
+      structure
+        suite "OuterSpec", class "samples.OuterSpec"
+          test "delegates", label "- delegates"
+      suite "OuterSpec": SuiteStarting
+      test "delegates": TestStarting
+      structure under test "delegates"
+        suite "InnerSuite", class "samples.InnerSuite"
+          test "helps", label "- helps"
+      test "helps": TestStarting
+      test "helps": TestSucceeded
+      $testMessages
+      test "delegates": TestSucceeded
+      suite "OuterSpec": SuiteCompleted
+      run ended completed
+      """
+    )
 
-  val repoSpecRun: String =
+  val repoSpecRun: TestRunPart = TestRunPart.Events(
     """
     run started
     structure
@@ -635,8 +643,9 @@ private object HumanReadableFilteringSpec {
     run: RunAborted(message: "out of memory")
     run ended aborted
     """
+  )
 
-  val retrySpecRun: String =
+  val retrySpecRun: TestRunPart = TestRunPart.Events(
     """
     run started
     structure
@@ -650,28 +659,31 @@ private object HumanReadableFilteringSpec {
     suite "RetrySpec": SuiteCompleted
     run ended completed
     """
+  )
 
   val warmingUp: String = """suite "CalculatorSuite": InfoProvided(message: "warming up")"""
 
-  def calculatorSuiteRun(suiteMessages: String = "", runEnding: String = "run ended completed"): String =
-    s"""
-    run started
-    structure
-      suite "CalculatorSuite", class "samples.CalculatorSuite"
-        test "adds", label "- adds"
-    suite "CalculatorSuite": SuiteStarting
-    $suiteMessages
-    test "adds": TestStarting
-    test "adds": TestSucceeded
-    suite "CalculatorSuite": SuiteCompleted
-    $runEnding
-    """
+  def calculatorSuiteRun(suiteMessages: String = "", runEnding: String = "run ended completed"): TestRunPart =
+    TestRunPart.Events(
+      s"""
+      run started
+      structure
+        suite "CalculatorSuite", class "samples.CalculatorSuite"
+          test "adds", label "- adds"
+      suite "CalculatorSuite": SuiteStarting
+      $suiteMessages
+      test "adds": TestStarting
+      test "adds": TestSucceeded
+      suite "CalculatorSuite": SuiteCompleted
+      $runEnding
+      """
+    )
 
-  private def calculatorSuiteRunEndingWith(endingLines: String*): String =
-    calculatorSuiteRun(runEnding = endingLines.mkString("\n    "))
+  private def calculatorSuiteRunEndingWith(endingLines: String*): TestRunPart =
+    calculatorSuiteRun(runEnding = endingLines.mkString("\n      "))
 
-  val stoppedRun: String = calculatorSuiteRunEndingWith("run: RunStopped", "run ended stopped")
+  val stoppedRun: TestRunPart = calculatorSuiteRunEndingWith("run: RunStopped", "run ended stopped")
 
-  val runWithMessages: String =
+  val runWithMessages: TestRunPart =
     calculatorSuiteRunEndingWith("""run: InfoProvided(message: "discovered 1 suite")""", """run: MarkupProvided(text: "*all added*")""", "run ended completed")
 }

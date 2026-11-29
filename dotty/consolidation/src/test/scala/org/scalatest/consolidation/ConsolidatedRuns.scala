@@ -73,8 +73,10 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
 
     def uncoloured: HumanReadableOutputSink = withFormatting(FormattingCharacter.WithoutColour)
 
-    def withFormatting(characters: FormattingCharacter*): HumanReadableOutputSink =
-      HumanReadableOutputSink(_.writeTo(this), characters.toSet)
+    def withFormatting(characters: FormattingCharacter*): HumanReadableOutputSink = withCharacters(characters, Vector.empty)
+
+    def withCharacters(formattingCharacters: Seq[FormattingCharacter], filteringCharacters: Seq[FilteringCharacter]): HumanReadableOutputSink =
+      HumanReadableOutputSink(_.writeTo(this), formattingCharacters.toSet, filteringCharacters.toSet)
   }
 
   final case class ColourMarkedOutput(lines: Vector[String]) {
@@ -137,10 +139,11 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
   def outputAfter(
     formattingCharacters: Seq[FormattingCharacter] = Vector.empty,
     startedAt: Option[Instant] = None,
-    endedAt: Option[Instant] = None
+    endedAt: Option[Instant] = None,
+    filteringCharacters: Seq[FilteringCharacter] = Vector.empty
   )(act: Consolidation => Unit): OutputSink = {
     val output = new OutputSink
-    val consolidation = Consolidation.start(Vector(output.withFormatting(formattingCharacters*)), startedAt = startedAt)
+    val consolidation = Consolidation.start(Vector(output.withCharacters(formattingCharacters, filteringCharacters)), startedAt = startedAt)
     act(consolidation)
     consolidation.end(endedAt)
     output

@@ -287,7 +287,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
     Scenario("A run that stops between two nested suites shows the second as not run, and its stop last under the run's line") {
       Given("an event log of a run that stops after the first of two nested suites")
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(stoppedRun*)
+      val output = colourMarkedTreeFrom(stoppedRun)
 
       Then("the suite that never started is not run, and the run's stop comes last under the run's line")
       output shouldBe
@@ -566,7 +566,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       Given("an event log of a run that ends stopped")
       When("the library consolidates it")
       Then("the consolidation state the library gives is ended, failed")
-      stateAfterEnd(stoppedRun*) shouldBe ConsolidationState.EndedFailed
+      stateAfterEnd(stoppedRun) shouldBe ConsolidationState.EndedFailed
     }
 
     Scenario("A run whose event stream ends without its runEnded event leaves the state ended and failed") {
@@ -880,25 +880,23 @@ private object HumanReadableRunSpec {
     )
   )
 
-  val stoppedRun: Vector[TestRunPart] = Vector(
-    TestRunPart.Events(
-      """
-      run started
-      structure
-        suite "OuterSuites", class "samples.OuterSuites"
-          suite "Inner1Suite", class "samples.Inner1Suite"
-            test "inner one", label "- inner one"
-          suite "Inner2Suite", class "samples.Inner2Suite"
-            test "inner two", label "- inner two"
-      suite "OuterSuites": SuiteStarting
-      suite "Inner1Suite": SuiteStarting
-      test "inner one": TestStarting
-      test "inner one": TestSucceeded
-      suite "Inner1Suite": SuiteCompleted
-      suite "OuterSuites": SuiteCompleted
-      run: RunStopped
-      run ended stopped
-      """
-    )
+  val stoppedRun: TestRunPart = TestRunPart.Events(
+    """
+    run started
+    structure
+      suite "OuterSuites", class "samples.OuterSuites"
+        suite "Inner1Suite", class "samples.Inner1Suite"
+          test "inner one", label "- inner one"
+        suite "Inner2Suite", class "samples.Inner2Suite"
+          test "inner two", label "- inner two"
+    suite "OuterSuites": SuiteStarting
+    suite "Inner1Suite": SuiteStarting
+    test "inner one": TestStarting
+    test "inner one": TestSucceeded
+    suite "Inner1Suite": SuiteCompleted
+    suite "OuterSuites": SuiteCompleted
+    run: RunStopped
+    run ended stopped
+    """
   )
 }
