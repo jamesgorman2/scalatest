@@ -21,6 +21,8 @@ final case class TestCommandResult(eval: IntegrationTester.EvalResult) {
 
   def humanReadableLines: Seq[String] = treeLines ++ summaryLine
 
+  def trimmedHumanReadableLines: Seq[String] = humanReadableLines.map(_.trim)
+
   def consoleLinesOutsideHumanReadableOutput: Seq[String] = {
     val start = stdoutLines.indexOfSlice(prefixedHumanReadableLines)
     val outsideOnStdout =

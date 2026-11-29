@@ -110,7 +110,7 @@ trait StackSuiteFixture extends SharedFixtureBuilds with CoreTestCommandStep wit
 
   protected def shouldHoldTheHumanReadableOutput(build: FixtureBuild, file: os.SubPath, result: TestCommandResult): Unit =
     withClue(result.debugString) {
-      val lines = build.uncolouredHumanReadableLinesIn(file).map(_.trim)
+      val lines = build.humanReadableOutputFile(file).trimmedUncolouredLines
       shouldHoldStackSuitesLines(lines)
       lines.lastOption.exists(_.startsWith("Suites: ")) shouldBe true
     }

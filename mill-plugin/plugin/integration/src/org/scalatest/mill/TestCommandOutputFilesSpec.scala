@@ -52,7 +52,7 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
         Then("the file tests.txt should hold the lines of the human-readable output on stdout, in the same order, each without Mill's prefix")
         withClue(result.debugString) {
           result.prefixedHumanReadableLines.filter(TestCommandResult.millPrefix.findPrefixOf(_).isDefined) should not be empty
-          os.read.lines(build.workspace / testsTxt) shouldBe result.humanReadableLines
+          build.humanReadableOutputFile(testsTxt).lines shouldBe result.humanReadableLines
         }
       }
     }
@@ -86,7 +86,7 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
         theFileShouldHoldTheHumanReadableOutput(Then, build, testsTxt, result)
         And("the file other.txt should hold the same human-readable output as the file tests.txt")
         withClue(result.debugString) {
-          os.read(build.workspace / "other.txt") shouldBe os.read(build.workspace / testsTxt)
+          build.humanReadableOutputFile(os.sub / "other.txt").text shouldBe build.humanReadableOutputFile(testsTxt).text
         }
       }
     }

@@ -22,11 +22,15 @@ final class FixtureBuild(tester: IntegrationTester) {
     (inWorkspace.keySet ++ inFixture.keySet).filter(file => inWorkspace.get(file) != inFixture.get(file)).toSeq.map(path / _).sortBy(_.toString)
   }
 
-  def testSources: os.Path = workspace / "core" / "test" / "src"
+  private val coreModule: String = "core"
 
-  def samples: os.Path = testSources / "samples"
+  def testSources: os.Path = testSourcesOf(coreModule)
 
-  def samplesOf(module: String): os.Path = workspace / module / "test" / "src" / "samples"
+  def samples: os.Path = samplesOf(coreModule)
+
+  def samplesOf(module: String): os.Path = testSourcesOf(module) / "samples"
+
+  private def testSourcesOf(module: String): os.Path = workspace / module / "test" / "src"
 
   def jsonOutputFile: os.Path = workspace / "report.json"
 
@@ -100,19 +104,19 @@ final class FixtureBuild(tester: IntegrationTester) {
       ).mkString("\n")
     )
 
-  def addSuites(suites: String*): Unit = addSuiteFiles(suites.map(suite => workspace / "suites" / s"$suite.scala"))
+  def addSuites(suites: String*): Unit = addSuitesTo(coreModule, suites*)
 
-  def addSuiteFiles(sources: Seq[os.Path]): Unit = sources.foreach(source => addSuiteFile(source, source.last))
+  def addSuiteFiles(sources: Seq[os.Path]): Unit = sources.foreach(addSuiteFileTo(coreModule, _))
 
-  def addSuiteFile(source: os.Path, fileName: String): Unit = os.copy(source, samples / fileName, createFolders = true)
+  def addSuiteFile(source: os.Path, fileName: String): Unit = copySuiteFile(coreModule, source, fileName)
 
   def addSuitesTo(module: String, suites: String*): Unit = suites.foreach(suite => addSuiteFileTo(module, workspace / "suites" / s"$suite.scala"))
 
-  def addSuiteFileTo(module: String, source: os.Path): Unit = os.copy(source, samplesOf(module) / source.last, createFolders = true)
+  def addSuiteFileTo(module: String, source: os.Path): Unit = copySuiteFile(module, source, source.last)
 
-  def humanReadableOutputIn(file: os.SubPath): String = os.read(workspace / file)
+  private def copySuiteFile(module: String, source: os.Path, fileName: String): Unit = os.copy(source, samplesOf(module) / fileName, createFolders = true)
 
-  def uncolouredHumanReadableLinesIn(file: os.SubPath): Seq[String] = os.read.lines(workspace / file).map(TestCommandResult.withoutEscapes)
+  def humanReadableOutputFile(file: os.SubPath): HumanReadableOutputFile = new HumanReadableOutputFile(workspace / file)
 
   def eval(arguments: Seq[String]): IntegrationTester.EvalResult = tester.eval(arguments)
 

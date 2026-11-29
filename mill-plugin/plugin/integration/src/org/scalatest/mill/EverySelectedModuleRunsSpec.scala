@@ -87,7 +87,7 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
   private def addThrowingToBetaTest(build: FixtureBuild): Unit =
     os.write(
-      build.workspace / "beta" / "test" / "src" / "samples" / "Throwing.java",
+      build.samplesOf("beta") / "Throwing.java",
       Seq(
         "package samples;",
         "",
