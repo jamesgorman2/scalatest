@@ -116,8 +116,8 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
   def calculatorSuiteRunEndedBy(closingEvent: String, ended: String): TestRunPart =
     runOfCalculatorSuiteEndingWith(Vector(closingEvent, s"run ended $ended"), addsSucceeds*)
 
-  def runOfCalculatorSuiteHolding(nodes: String, testEvents: String*): TestRunPart =
-    TestRunPart.Events(completedRunOf(eventLogOfSuite("CalculatorSuite", nodes, testEvents*)))
+  def runOfCalculatorSuiteHolding(nodes: String, events: String*): TestRunPart =
+    TestRunPart.Events(completedRunOf(eventLogOfSuite("CalculatorSuite", nodes, events*)))
 
   val runWithSucceededTest: TestRunPart = runOfCalculatorSuite(addsSucceeds*)
 
@@ -155,20 +155,25 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
     filteringCharacters: Seq[FilteringCharacter] = Vector.empty
   )(act: Consolidation => Unit): OutputSink = {
     val output = new OutputSink
-    val consolidation = Consolidation.start(Vector(output.withCharacters(formattingCharacters, filteringCharacters)), startedAt = startedAt)
-    act(consolidation)
-    consolidation.end(endedAt)
+    consolidateInto(Vector(output.withCharacters(formattingCharacters, filteringCharacters)), startedAt = startedAt, endedAt = endedAt)(act)
     output
   }
 
   def consolidateInto(
     humanReadableSinks: Seq[HumanReadableOutputSink] = Vector.empty,
-    jsonSinks: Seq[JsonOutput => Unit] = Vector.empty
+    jsonSinks: Seq[JsonOutput => Unit] = Vector.empty,
+    moduleSelectors: Seq[ModuleSelector] = Vector.empty,
+    startedAt: Option[Instant] = None,
+    endedAt: Option[Instant] = None
   )(act: Consolidation => Unit): Unit = {
-    val consolidation = Consolidation.start(humanReadableSinks, jsonSinks)
+    val consolidation = Consolidation.start(humanReadableSinks, jsonSinks, moduleSelectors, startedAt = startedAt)
     act(consolidation)
-    consolidation.end()
+    consolidation.end(endedAt)
   }
+
+  def shouldHoldALine(lines: Seq[String]): Unit =
+    // A check that a line is absent passes on an output holding no line.
+    if (lines.isEmpty) fail("expected the human-readable output to hold a line, but it holds none")
 
   def colourMarkedOutputAfter(act: Consolidation => Unit): ColourMarkedOutput = outputAfter()(act).colourMarkedOutput
 

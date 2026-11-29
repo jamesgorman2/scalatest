@@ -50,17 +50,10 @@ final class TestCommandOutputArgumentsSpec
     sharedCalculatorSuiteBuild.use(_.runTestCommandWithTickerAndColour("core.test"))
   }
 
-  private def calculatorSuiteRunWithBareO[A](outcome: (FixtureBuild, TestCommandResult) => A): A = {
+  private def calculatorSuiteRunWithBareO[A](checks: (FixtureBuild, TestCommandResult) => A): A = {
     givenCalculatorSuite()
     sharedCalculatorSuiteBuild.use { build =>
-      outcome(build, whenInvokedWith("-o")(build.runTestCommand))
-    }
-  }
-
-  private def theTestAddsTwoNumbersShouldHaveRun(keyword: String => Unit, build: FixtureBuild, result: TestCommandResult): Unit = {
-    keyword("the test adds two numbers should have run")
-    withClue(result.debugString) {
-      os.exists(build.markersFolder / addsTwoNumbersMarker) shouldBe true
+      checks(build, whenInvokedWith("-o")(build.runTestCommand))
     }
   }
 
@@ -104,8 +97,9 @@ final class TestCommandOutputArgumentsSpec
     }
 
     Scenario("With a bare -o, stdout holds no consolidated output", AreaTag.Capture) {
-      calculatorSuiteRunWithBareO { (_, result) =>
+      calculatorSuiteRunWithBareO { (build, result) =>
         stdoutShouldHoldNoConsolidatedOutput(Then, result)
+        theTestShouldHaveRun(And, "adds two numbers", addsTwoNumbersMarker, build, result)
       }
     }
 
@@ -115,7 +109,7 @@ final class TestCommandOutputArgumentsSpec
         withClue(result.debugString) {
           result.consoleLines.filter(_.contains("dividing now")) shouldBe empty
         }
-        theTestAddsTwoNumbersShouldHaveRun(And, build, result)
+        theTestShouldHaveRun(And, "adds two numbers", addsTwoNumbersMarker, build, result)
       }
     }
 
@@ -171,7 +165,7 @@ final class TestCommandOutputArgumentsSpec
           givenTheBackground()
           val result = whenInvokedWith(arguments*)(build.runTestCommand)
 
-          theTestPushesShouldHaveRun(Then, build, result)
+          theTestShouldHaveRun(Then, "pushes", StackSuiteSample.pushesMarker, build, result)
         }
       }
     }
@@ -197,7 +191,7 @@ final class TestCommandOutputArgumentsSpec
           givenTheBackground()
           val result = whenInvokedWith(s"-o$character")(build.runTestCommand)
 
-          stdoutShouldHoldNoConsolidatedOutput(Then, result)
+          stdoutShouldHoldNoConsolidatedOutputThoughPushesRan(Then, build, result)
         }
       }
     }

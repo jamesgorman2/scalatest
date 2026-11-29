@@ -26,37 +26,36 @@ final class HumanReadableOutputsSpec extends AnyFeatureSpec with GivenWhenThen w
     written
   }
 
-  private final case class OutputsWithWAndD(withW: OutputSink, withD: OutputSink)
-
-  private def failedRunConsolidatedIntoOutputsWithWAndD(): OutputsWithWAndD = {
-    Given("a run of CalculatorSuite, whose test adds failed after 12 milliseconds")
-    And("an output with `w`")
-    val withW = new OutputSink
-    And("an output with `d`")
-    val withD = new OutputSink
+  private def outputWithoutFormattingCharactersBesideOneWith(character: FormattingCharacter): OutputSink = {
+    And(s"an output with `${character.character}`")
+    val withCharacter = new OutputSink
+    And("an output without formatting characters")
+    val withoutFormatting = new OutputSink
 
     When("the library consolidates it into both outputs")
-    consolidateInto(Vector(withW.uncoloured, withD.withFormatting(FormattingCharacter.Durations)))(_.addRunOf(failedRun))
-    OutputsWithWAndD(withW, withD)
+    consolidateInto(Vector(withCharacter.withFormatting(character), withoutFormatting.coloured))(_.addRunOf(failedRun))
+    withoutFormatting
   }
 
   Feature("Several human-readable outputs") {
 
     Scenario("`d` on one output adds no duration to another output") {
-      val outputs = failedRunConsolidatedIntoOutputsWithWAndD()
+      Given("a run of CalculatorSuite, whose test adds failed after 12 milliseconds")
+      val withoutFormatting = outputWithoutFormattingCharactersBesideOneWith(FormattingCharacter.Durations)
 
-      Then("the output with `w` shows the line of adds with no duration, as `- adds *** FAILED ***`")
-      val addsLine = outputs.withW.linesWithoutSummaryLine.last
+      Then("the output without formatting characters shows the line of adds with no duration, as `- adds *** FAILED ***`")
+      val addsLine = withoutFormatting.linesWithoutSummaryLine.last
       addsLine should include("- adds *** FAILED ***")
       addsLine should not include "milliseconds"
     }
 
     Scenario("`w` on one output leaves another output in colour") {
-      val outputs = failedRunConsolidatedIntoOutputsWithWAndD()
+      Given("a run of CalculatorSuite, whose test adds failed")
+      val withoutFormatting = outputWithoutFormattingCharactersBesideOneWith(FormattingCharacter.WithoutColour)
 
-      Then("the output with `d` shows the line of adds in red")
-      val addsLine = outputs.withD.colourMarkedOutput.treeLines.last
-      addsLine should startWith("    {red}- adds *** FAILED ***")
+      Then("the output without formatting characters shows the line of adds in red")
+      val addsLine = withoutFormatting.colourMarkedOutput.treeLines.last
+      addsLine should include("{red}- adds *** FAILED ***")
       addsLine should endWith("{reset}")
     }
 
@@ -124,6 +123,8 @@ final class HumanReadableOutputsSpec extends AnyFeatureSpec with GivenWhenThen w
 
       Then("the JSON output is written once")
       json.texts should have size 1
+      // One empty text would pass the check above.
+      json.nodes(NodeKind.Test, "adds") should have size 1
     }
   }
 }

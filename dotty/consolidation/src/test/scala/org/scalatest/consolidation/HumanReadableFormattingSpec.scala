@@ -83,7 +83,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
       val output = timedOutputAfter(FormattingCharacter.WithoutColour)(_.addRunOf(stackSpecRun))
 
       Then("no line, including the summary line, carries an ANSI escape sequence")
-      output.lines should not be empty
+      shouldHoldALine(output.lines)
       all(output.lines) should not include "\u001b"
     }
   }
@@ -135,12 +135,12 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     }
 
     Scenario("Without `d`, no line carries a duration") {
-      Given("a run of StackSpec, whose test pushes succeeded after 12 milliseconds")
-      When("the library consolidates it into an output without `d`")
-      val lines = timedOutputAfter(FormattingCharacter.WithoutColour)(_.addRunOf(stackSpecRun)).linesWithoutSummaryLine
+      givenTheTimedModuleCoreTestAndAStackSpecRun()
+      When("the library consolidates them into an output without `d`")
+      val lines = timedOutputAfter(FormattingCharacter.WithoutColour)(timedModuleWithStackSpecRun).linesWithoutSummaryLine.map(_.trim)
 
       Then("the line of pushes is `- pushes`")
-      lines should contain("      - pushes")
+      lines should contain("- pushes")
       And("no line ends with a duration in parentheses")
       all(lines) should not endWith "milliseconds)"
     }
@@ -170,20 +170,22 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
       Given("a run of StackSpec, whose RunCompleted carries a duration of 1200 milliseconds")
       And("no output attached to the run")
       When("the library consolidates it into an output with `d`")
-      val tree = treeWithDurations(_.addRunOf(stackSpecRun))
+      val lines = trimmedLinesWithDurations(_.addRunOf(stackSpecRun))
 
       Then("no line starts `Run 1:`")
-      tree should not include "Run 1:"
+      shouldHoldALine(lines)
+      all(lines) should not startWith "Run 1:"
     }
 
     Scenario("With `d`, a root with nothing attached shows no line") {
       Given("a consolidation started at 1000 milliseconds after the epoch")
       And("a run of StackSpec, with no failure or output attached to the root")
       When("the consolidation ends at 4500 milliseconds after the epoch, into an output with `d`")
-      val tree = treeWithDurations(_.addRunOf(stackSpecRun))
+      val lines = trimmedLinesWithDurations(_.addRunOf(stackSpecRun))
 
       Then("no line starts `Consolidated tests:`")
-      tree should not include "Consolidated tests:"
+      shouldHoldALine(lines)
+      all(lines) should not startWith "Consolidated tests:"
     }
 
     Scenario("With `d`, the line of an ignored test carries no duration") {

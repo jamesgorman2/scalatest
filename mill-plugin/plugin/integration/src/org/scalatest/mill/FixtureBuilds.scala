@@ -76,6 +76,11 @@ trait FixtureBuilds { this: should.Matchers =>
       build.anyTestWorkerStarted shouldBe false
     }
 
+  protected def shouldHaveRun(build: FixtureBuild, result: TestCommandResult, marker: String): Unit =
+    withClue(result.debugString) {
+      build.hasMarker(marker) shouldBe true
+    }
+
   protected def shouldHoldNoConsolidatedOutput(result: TestCommandResult): Unit =
     withClue(result.debugString) {
       result.treeLines shouldBe empty
@@ -115,6 +120,11 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
   protected def andNoFileShouldExistInTheMarkers(build: FixtureBuild): Unit = {
     And("no file exists in <markers>")
     build.markers shouldBe empty
+  }
+
+  protected def theTestShouldHaveRun(keyword: String => Unit, test: String, marker: String, build: FixtureBuild, result: TestCommandResult): Unit = {
+    keyword(s"the test $test should have run")
+    shouldHaveRun(build, result, marker)
   }
 
   protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, result: TestCommandResult): Unit = {

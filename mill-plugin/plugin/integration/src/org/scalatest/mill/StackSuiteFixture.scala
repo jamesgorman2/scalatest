@@ -103,14 +103,13 @@ trait StackSuiteFixture
 
   protected def neitherTestShouldHaveRun(keyword: String => Unit, build: FixtureBuild): Unit = {
     keyword("neither pushes nor pops should have run")
-    Seq(StackSuiteSample.pushesMarker, StackSuiteSample.popsMarker).filter(marker => os.exists(build.markersFolder / marker)) shouldBe empty
+    Seq(StackSuiteSample.pushesMarker, StackSuiteSample.popsMarker).filter(build.hasMarker) shouldBe empty
   }
 
-  protected def theTestPushesShouldHaveRun(keyword: String => Unit, build: FixtureBuild, result: TestCommandResult): Unit = {
-    keyword("the test pushes should have run")
-    withClue(result.debugString) {
-      os.exists(build.markersFolder / StackSuiteSample.pushesMarker) shouldBe true
-    }
+  protected def stdoutShouldHoldNoConsolidatedOutputThoughPushesRan(keyword: String => Unit, build: FixtureBuild, result: TestCommandResult): Unit = {
+    stdoutShouldHoldNoConsolidatedOutput(keyword, result)
+    // A test command that failed before any test started would pass the check above.
+    shouldHaveRun(build, result, StackSuiteSample.pushesMarker)
   }
 
   protected def placeShouldHoldTheHumanReadableOutput(

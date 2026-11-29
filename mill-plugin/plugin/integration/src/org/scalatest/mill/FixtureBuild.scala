@@ -38,6 +38,9 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def markers: Seq[String] = os.list(markersFolder).map(_.last).sorted
 
+  // The markers folder exists only once a test has written to it.
+  def hasMarker(marker: String): Boolean = os.exists(markersFolder / marker)
+
   def modulesFolder: os.Path = workspace / "out" / "org.scalatest.mill.TestCommandModule" / "modules"
 
   def moduleFolder: os.Path = modulesFolder / "core.test"
