@@ -40,7 +40,13 @@ the repo, are not visible to the user, and accumulate as garbage.
 
 Always run in the foreground to avoid idle/timeout issues.
 
-## Testing everything
+## Testing
+
+### Running tests in a task
+
+The full integration test take a long time. Only run the tests required to prove your task is successful. 
+
+### Testing everything
 
 - Powershell - `test-all.ps1`
 - Bash - `test-all.sh`
@@ -51,6 +57,6 @@ This should be run in the foreground.
 
 For a change to one area of the Mill plugin, run the plugin's unit tests, that area's integration tests and the core set instead. A change under `dotty/` also needs the fork and the library republished first, and a change to the consolidation library also needs the library's tests. See `mill-plugin/README.md` § Running one area's integration tests.
 
-## BDD Gherkins
+### BDD Gherkins
 
 `GherkinSpec` is not currently available for this repo, so use `AnyFeatureSpec` with `GivenWhenThen` instead.
