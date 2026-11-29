@@ -27,10 +27,10 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "an -f is followed by a path that is not a valid path" should {
-      "say the -f takes a path, naming it, why the path is not valid and the path" in {
+    "an -f is followed by an invalid path" should {
+      "say the -f takes a path, naming it and the path, and why the path is not valid" in {
         TestCommandFailure.OutputPathInvalid("-fH", "tests?.txt", "Illegal char <?>").message shouldBe
-          "The test command's -fH takes a path, but what follows it is not one (Illegal char <?>): tests?.txt"
+          "The test command's -fH takes a path, but what follows it is not a valid path (Illegal char <?>): tests?.txt"
       }
     }
 

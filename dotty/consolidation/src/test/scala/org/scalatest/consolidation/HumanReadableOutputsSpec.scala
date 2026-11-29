@@ -43,7 +43,7 @@ final class HumanReadableOutputsSpec extends AnyFeatureSpec with GivenWhenThen w
       second.lines shouldBe first.lines
     }
 
-    Scenario("Each human-readable output is written once, in the order its sink was given, then each JSON output in the order its sink was given") {
+    Scenario("Each output is written once: the human-readable outputs, then the JSON outputs, each kind in the order its sinks were given") {
       Given("two human-readable outputs and two JSON outputs, each recording when it is written")
       var written = Vector.empty[String]
       val consolidation = Consolidation.start(
@@ -58,12 +58,12 @@ final class HumanReadableOutputsSpec extends AnyFeatureSpec with GivenWhenThen w
       When("the consolidation ends")
       consolidation.end()
 
-      Then("the human-readable outputs are written in the order given, then the JSON outputs in the order given")
+      Then("the human-readable outputs are written in the order given, then the JSON outputs, also in the order given")
       written shouldBe Vector("first", "second", "first json", "second json")
     }
 
-    Scenario("Every JSON output receives the same JSON output") {
-      Given("two JSON outputs")
+    Scenario("Every JSON sink receives the same JSON output") {
+      Given("two JSON sinks")
       val first = new JsonSink
       val second = new JsonSink
       val consolidation = Consolidation.start(jsonSinks = Vector(first, second))

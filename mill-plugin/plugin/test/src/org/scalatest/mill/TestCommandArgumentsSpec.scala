@@ -197,7 +197,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "given an -f followed by a path that is not a valid path" should {
+    "given an -f followed by an invalid path" should {
       "reject it, naming the argument and the path" in {
         rejection("core.test", "-fH", "tests\u0000.txt") should matchPattern {
           case TestCommandFailure.OutputPathInvalid("-fH", "tests\u0000.txt", _) =>

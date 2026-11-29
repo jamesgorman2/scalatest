@@ -39,7 +39,7 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
       case OutputPathMissing(argument) =>
         s"The test command's $argument takes a path, but none follows it: $argument"
       case OutputPathInvalid(argument, path, reason) =>
-        s"The test command's $argument takes a path, but what follows it is not one ($reason): $path"
+        s"The test command's $argument takes a path, but what follows it is not a valid path ($reason): $path"
       case UnexpectedArgument(argument) =>
         s"The test command takes at most one $stdoutFlag and any number of $fileFlag, each $fileFlag followed by a path. " +
           s"An $stdoutFlag holds ${OutputArgumentKind.Stdout.outputLetterSetsText}. " +

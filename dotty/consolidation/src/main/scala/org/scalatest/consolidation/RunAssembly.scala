@@ -92,7 +92,7 @@ private[consolidation] final case class RecordedExecution(
     else
       NodeOutcome.abortedWhere(abortedWhereOpen && holds(_.isInstanceOf[DecodedEvent.ScopeOpened]))
 
-  // A test can run without ever being opened, as one that sent only a message does.
+  // A test can run without being opened: one that sends only a message sends no `TestStarting`.
   def testOutcome(abortedWhereOpen: Boolean, abortedEvenIfNeverOpened: Boolean): Option[NodeOutcome] =
     closingEvent.collect {
       case _: DecodedEvent.TestSucceeded => NodeOutcome.Succeeded

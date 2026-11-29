@@ -33,8 +33,8 @@ private[mill] final case class ConsolidatedOutputFile(path: Path, letter: Output
         .map(cause => OutputFileNotWritten(this, cause, deletePartlyWrittenFile()))
     } yield ()
 
-  // The file was deleted before any test started. Creating it new, rather than opening whatever is at the path now,
-  // keeps a symbolic link planted there since, as in a shared folder, from being written through.
+  // The file was deleted before any test started, so it is created new rather than opened. Otherwise a symbolic link
+  // put at the path since, as can happen in a shared folder, would be written through.
   private def opened(): Writer = {
     Option(path.getParent).foreach(parent => Files.createDirectories(parent))
     Files.newBufferedWriter(path, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)
