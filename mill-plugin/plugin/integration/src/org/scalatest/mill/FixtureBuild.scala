@@ -42,9 +42,9 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def moduleFolder: os.Path = modulesFolder / "core.test"
 
-  def buildText: String = os.read(buildFile)
+  def buildText: String = FixtureBuild.textOf(buildFile)
 
-  def editBuild(edit: String => String): Unit = os.write.over(buildFile, edit(buildText))
+  def editBuild(edit: String => String): Unit = FixtureBuild.edit(buildFile)(edit)
 
   def replaceInBuild(from: String, to: String): Unit = replaceIn(buildFile, "the build file")(from, to)
 
@@ -52,13 +52,13 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def replaceInSource(source: os.Path, from: String, to: String): Unit = replaceIn(source, source.last)(from, to)
 
-  private def replaceIn(file: os.Path, description: String)(from: String, to: String): Unit = {
-    val text = os.read(file)
-    withClue(s"$description holds no $from:\n$text\n") {
-      text should include(from)
+  private def replaceIn(file: os.Path, description: String)(from: String, to: String): Unit =
+    FixtureBuild.edit(file) { text =>
+      withClue(s"$description holds no $from:\n$text\n") {
+        text should include(from)
+      }
+      text.replace(from, to)
     }
-    os.write.over(file, text.replace(from, to))
-  }
 
   def addPlugin(): Unit =
     editBuild { build =>
@@ -219,6 +219,22 @@ final class FixtureBuild(tester: IntegrationTester) {
 object FixtureBuild {
 
   def jobsArguments(jobs: Int): Seq[String] = Seq("-j", jobs.toString)
+
+  private val lineFeed: String = "\n"
+
+  private val carriageReturnLineFeed: String = "\r\n"
+
+  private def textOf(file: os.Path): String = withLineFeeds(os.read(file))
+
+  private def withLineFeeds(text: String): String = text.replace(carriageReturnLineFeed, lineFeed)
+
+  // Git checks a fixture file out with the platform's line endings, so on Windows its lines can end in CRLF, while
+  // the edits build their text with LF. The edit sees LF, and the file keeps the line endings it was checked out with.
+  private def edit(file: os.Path)(change: String => String): Unit = {
+    val text = os.read(file)
+    val lineEnding = if (text.contains(carriageReturnLineFeed)) carriageReturnLineFeed else lineFeed
+    os.write.over(file, withLineFeeds(change(withLineFeeds(text))).replace(lineFeed, lineEnding))
+  }
 
   private def contents(path: os.Path): Map[os.SubPath, Seq[Byte]] =
     if (os.isFile(path))
