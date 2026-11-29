@@ -2,6 +2,22 @@
 
 No feature is released before the epic is complete. Behaviour a feature leaves to a later one is undefined until that later feature, and a feature specifies it only where its own acceptance criteria need it.
 
+## 19. Failures that belong to no module
+
+A failure after the consolidation starts that no one selected module owns is attached to the root, and the consolidated output is still written to stdout and to each `-f` file. Today such a failure escapes the test command: the consolidation never ends, so every output of the run is lost, and Mill reports the failure on its own.
+
+No completed feature delivered this. [Consolidated human-readable output for one JVM module](https://github.com/jamesgorman2/scalatest/issues/53) built the library's `Consolidation.addRootFailure` and `addRootOutput` but attached only failures that belonged to its one module. [Many modules in one test command](https://github.com/jamesgorman2/scalatest/issues/239) moved those to their modules and left the nested evaluation of the modules' run tasks uncaught (`../../mill-plugin/plugin/src/org/scalatest/mill/TestCommand.scala`, `runTests`). `../../mill-plugin/JSON.md` § Root and `../../mill-plugin/README.md` say the test command attaches no failure to the root; both change with this feature.
+
+Epic requirements:
+
+- R-072b An error that no run, suite, scope or test records is attached to the node of the one selected test module it can be attributed to, such as the module whose discovery runner failed. Such an error that cannot be attributed to one selected test module is attached to the root.
+- R-098f The root has an outcome only when an error is attached to it.
+
+Enables:
+
+- `ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library (Attach output or a failure to the root)
+- `../../mill-plugin/consolidated.schema.json` `$defs/root` `failures`
+
 ## 18. Filtering characters on JSON output
 
 The filtering characters on a `-fJ` argument omit nodes and messages from the JSON output that argument names. Builds on features 2 and 16.
