@@ -181,7 +181,7 @@ final class TestCommandFilteringCharactersSpec
     }
 
     for (infoOutsideATest <- infosOutsideATest) {
-      Scenario(s"Without a filtering character, the info ${infoOutsideATest.info} that the scope ${infoOutsideATest.scope.name} sends outside its test is shown") {
+      Scenario(s"Without a filtering character, [info] ${infoOutsideATest.info}, sent outside a test by the scope ${infoOutsideATest.scope.name}, is shown") {
         sharedStackSpecBuild.use { build =>
           givenTheBackground()
           infoOutsideATest.addScope(build)

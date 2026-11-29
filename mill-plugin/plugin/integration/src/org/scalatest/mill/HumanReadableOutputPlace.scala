@@ -19,7 +19,7 @@ enum HumanReadableOutputPlace {
       case InFile(path) => s"in the file $path"
     }
 
-  // A file is written by the output files' code, which both the Json and the HumanReadable area cover.
+  // The code that writes output files is covered by both the Json and the HumanReadable areas.
   def areaTags: Seq[Tag] =
     this match {
       case OnStdout => Nil

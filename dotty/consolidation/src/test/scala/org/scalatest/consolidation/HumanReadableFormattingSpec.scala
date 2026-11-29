@@ -200,7 +200,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("With `d`, the line of a module whose tests did not start carries no duration") {
       Given("the module core.test, whose tests did not start")
       And("the module has no times")
-      And("the failure core.test failed to compile, attached to the module")
+      And("the failure `core.test failed to compile`, attached to the module")
       When("the library consolidates it into an output with `d`")
       val tree = treeWithDurations(_.addModuleFailure(module, "core.test failed to compile"))
 
@@ -234,7 +234,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     }
 
     for (node <- nodesNeverClosed) {
-      Scenario(s"With `d`, the line of a ${node.kind} whose closing event ScalaTest never reported carries no duration") {
+      Scenario(s"With `d`, a ${node.kind} with no reported closing event has no duration on its line") {
         Given(s"a run of CalculatorSpec, whose ${node.kind} ${node.name} opened")
         And(s"the run aborted before the ${node.kind} ${node.name} closed")
         When("the library consolidates it into an output with `d`")

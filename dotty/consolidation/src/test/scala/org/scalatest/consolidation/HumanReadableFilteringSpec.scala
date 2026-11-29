@@ -52,7 +52,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     )
 
   private def andTheFailedTestPopsIsKept(lines: Vector[String]): Assertion = {
-    And(s"the failed test pops is kept, as `$failedPops`")
+    And(s"the line of the failed test pops, `$failedPops`, is kept")
     lines should contain(failedPops)
   }
 
@@ -204,7 +204,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
         Then(s"the ${omitted.outcome} test ${omitted.test} is omitted")
         lines should not contain omitted.line
         val otherTests = stackSpecTests.filterNot(_ == omitted.line)
-        And(s"every other test is kept, as the lines ${theLines(otherTests)}")
+        And(s"the line of every other test is kept: ${theLines(otherTests)}")
         lines should contain allElementsOf otherTests
       }
     }
@@ -269,7 +269,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
       Then("the pending scope A queue is omitted")
       lines should not contain "A queue (pending)"
-      And(s"every test is kept, as the lines ${theLines(stackSpecTests)}")
+      And(s"the line of every test is kept: ${theLines(stackSpecTests)}")
       lines should contain allElementsOf stackSpecTests
     }
 
