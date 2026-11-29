@@ -216,10 +216,10 @@ The Mill plugin is the library's only caller (`decisions/event-log-contract.md` 
 - **Decode a line of a run's test event log**: given one whole line without its `\n`, and under `JsDom` without its frame, returns the event the line encodes, from core's decoder (§ Modules § ScalaTest core, Codec), which the plugin, outside core's package, cannot call. Where the line cannot be decoded, it throws an exception naming the line and why. Event log reading calls it for each line, then adds each event to the run's event stream (**Add a run**).
   - The plugin sees an event only as a handle exposing the `runStarted` event's PID and start time, which it watches the run's process by (§ APIs § The emitter and the Mill plugin, "The end of a run's event stream").
 - **Start** a consolidation, given:
-  - the sinks of the outputs on stdout and in each file (`SPECIFICATION.md` R-048, R-049a, R-049b). Each sink takes the characters of the `-o` or `-f` that names its output (R-138, R-139):
+  - the sinks of the outputs on stdout and in each file (`SPECIFICATION.md` R-048, R-049a, R-049b). Each progress and human-readable sink takes the characters of the `-o` or `-f` that names its output (R-138, R-139):
     - progress output: any number of sinks, each with its formatting characters. The library hands each sink the progress summary as events arrive (R-090a–R-090e). The caller redraws the summary on stdout in place on Mill's prompt where it can (R-089, R-091);
     - human-readable output: any number of sinks, each with its formatting and filtering characters;
-    - JSON output: any number of streaming sinks, each with its filtering characters. The JSON output gives each sink its text piece by piece, so the consolidation never holds the whole text in memory.
+    - JSON output: any number of streaming sinks. A JSON sink only receives the JSON output, so it takes no characters. The JSON output gives each sink its text piece by piece, so the consolidation never holds the whole text in memory.
 
     The Mill plugin gives these sinks:
     - for stdout, a progress sink and a human-readable sink where the test command writes that output there (R-048);

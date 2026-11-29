@@ -80,7 +80,7 @@ Risks:
 
 - `decisions/test-command.md` "`--halt-on-failure` opts into starting no further selected module's tests…" (Costs: timing decides which modules report) and "A selected test module whose tests cannot start counts as a failure…" (Costs)
 
-## 8. JVM runs that do not finish
+## 8. JVM runs that do not complete
 
 When a JVM worker dies, the consolidated output still contains everything the run handed to the operating system:
 
@@ -90,11 +90,13 @@ When a JVM worker dies, the consolidated output still contains everything the ru
 - each test class assigned to a run that did not finish, or to a process in which no run existed, and reported as a suite by no run, shown once by class name;
 - test classes left in a fork group's queue when its last worker ended shown as not run.
 
+Each test class a stopped run's worker claimed, and that no run reported as a suite, is also shown once by class name, as where the worker goes on claiming classes from Mill's test queue after its run was stopped.
+
 Builds on features 2 and 3.
 
 Enables:
 
-- `SPECIFICATION.md` R-095b, R-102, R-095a (suites, scopes and tests of a run that does not finish; test classes no run reported), R-130c and R-105 (test classes aborted with reason *not run*), R-106c (on a run that does not finish), R-073, R-076, R-144 (a run whose worker died)
+- `SPECIFICATION.md` R-095b, R-102, R-095a (suites, scopes and tests of a run that does not finish; test classes no run reported), R-130c and R-105 (test classes aborted with reason *not run*), R-101 (test classes a stopped run never ran), R-106c (on a run that does not finish), R-073, R-076, R-144 (a run whose worker died)
 - `ARCHITECTURE.md` § Modules § Consolidation library (Runs that do not complete), § Modules § Mill plugin (Test command: compiles each module's test manifest; Test manifest, on the JVM), § APIs § The emitter and the Mill plugin (a `processFolder` with no event log file is a worker in which no run existed), § APIs § The Mill plugin and the consolidation library (Add a run and Add a process that ended before any run existed in it: the test classes the process was assigned; Add a test class), § Data flow (the module's test classes, on the JVM; failure path)
 
 Settles:
