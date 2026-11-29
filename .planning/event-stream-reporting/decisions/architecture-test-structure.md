@@ -10,7 +10,7 @@ Decisions behind `../ARCHITECTURE.md` on how each event's place in the test stru
 - Inferring each node's parent from `Ordinal` prefixes, as IntelliJ's reporter does (`../ARCHITECTURE.md` § External systems), fails under the `Framework`, where every task of a run shares one linear ordinal tracker.
 - Handing only the events core sends to the emitter misses the events user code builds and sends itself, and those of an instance run where no invocation context is set.
 
-**Reasoning** An event without an origin carries only the `suiteId` and test name it names, which are ambiguous across a run, and nothing names its node once the events of different suites and tests merge. A structure wrapper on each suite, nested suite and test receives such an event before that merge and hands it to the emitter with the wrapper's own node. The event's data then names the event's node at or below the wrapper's node. This keeps the structure without changing any event, so the build tool still receives the test-interface events 3.2.20 sends (`../SPECIFICATION.md` R-051).
+**Reasoning** An event without an origin carries only the `suiteId` and test name it names, which are ambiguous across a run, and nothing names its node once the events of different suites and tests merge. A structure wrapper on each suite, nested suite and test receives such an event before that merge and hands it to the emitter with the wrapper's own node. The event's data then names the event's node at or below the wrapper's node. This keeps the structure without changing any event, so the build tool still receives ScalaTest's test-interface events for what runs (`../SPECIFICATION.md` R-051).
 
 **Costs** Every path that builds `Args` for a suite or test must install a wrapper.
 

@@ -35,7 +35,7 @@ Terms are defined in `.docs/ubiquitous-language.md`, among them **Output argumen
 - An `-fH` with no path after it fails the test command before any test starts.
 - Any number of `-f` arguments on one test command, each `-fH` and each `-fJ` writing its own file. Two `-f` arguments name one file where their paths, each resolved against the build's workspace root, are the same once their `.` and `..` segments are removed. Two `-f` arguments that name one file fail the test command before any test starts, naming the file, as an unknown argument does.
 - Deleting each file an `-fH` names before any test starts, and leaving it deleted where the test command cannot run a selected test module.
-- `mill-plugin/plugin/src/org/scalatest/mill/JsonOutputFile.scala` `JsonOutputFile` deletes and writes the file an `-fH` names as it does the file an `-fJ` names. The test command fails on the file an `-fH` names where it would fail on the file an `-fJ` names:
+- `ConsolidatedOutputFile` and `ConsolidatedOutputFiles`, in `mill-plugin/plugin/src/org/scalatest/mill/`, delete and write the file an `-fH` names as they do the file an `-fJ` names. The test command fails on the file an `-fH` names where it would fail on the file an `-fJ` names:
   - Where a folder is at the path, or the file there cannot be deleted, the test command fails before any test starts, naming the path, and writes no consolidated output.
   - Where the file cannot be written once every run has ended, the test command fails, naming the path, and still writes every other output.
 - The formatting characters on an `-oH` or `-fH`:
