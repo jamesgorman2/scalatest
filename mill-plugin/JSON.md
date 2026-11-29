@@ -107,7 +107,20 @@ A suite, scope or test: one execution of it, so a node that ran more than once i
 - `label` — string: a scope's or test's label, such as `when b` or `- should c`, without its indentation. Present on every scope and test; absent on a suite.
 - `suiteId` — string: a suite's suite ID. Present on every suite; absent on a scope or test.
 - `location` — [Location](#location) object: for a suite, its class name and the source file its own scopes and tests share; for a scope or test, the location its opening or closing event gives. Present on every suite; absent on a scope or test whose events give none.
-- `outcome` — string, in ScalaTest's spelling: `succeeded`, `failed`, `canceled`, `ignored`, `pending` or `aborted`. A test's may be any of these, a scope's `pending` or `aborted`, and a suite's `aborted`. Absent where the node has none, as on a suite that completed or, in a run that does not finish, a node that started and that the run left open, unless it is a scope or test under a suite that sent `SuiteAborted`, which is `aborted`. The schema also accepts `aborted` on such a node; this release writes no outcome on it.
+- `outcome` — string, in ScalaTest's spelling: `succeeded`, `failed`, `canceled`, `ignored`, `pending` or `aborted`. A test's may be any of these, a scope's `pending` or `aborted`, and a suite's `aborted`. Below, an open node is one that started and that no closing event of its own closed.
+  - This release writes:
+    - on a test closed by `TestSucceeded`, `TestFailed`, `TestCanceled`, `TestIgnored`, `TestPending` or `SuiteAborted`: `succeeded`, `failed`, `canceled`, `ignored`, `pending` or `aborted` respectively;
+    - on a scope closed by `ScopePending`: `pending`;
+    - on a suite that sent `SuiteAborted`: `aborted`;
+    - on a node that never started: `aborted`, with `reason`, except on a test declared ignored, which is `ignored`;
+    - on an open node in a run that aborted or stopped: `aborted`;
+    - on an open node with `startedAt` in a run that completed: `aborted`;
+    - on an open scope or test below a suite that sent `SuiteAborted`: `aborted`.
+  - It writes no outcome on:
+    - a suite that completed, or a scope closed by `ScopeClosed`;
+    - in a run whose event stream does not record how it ended, an open suite, even one below a suite that sent `SuiteAborted`, and an open scope or test not below such a suite;
+    - in a run that completed, an open suite without `startedAt`, such as a suite run by a test, and an open scope or test without `startedAt` not below a suite that sent `SuiteAborted`.
+  - The schema also accepts `aborted` on every open node, including those this release writes no outcome on.
 - `reason` — string, always `notRun`: why the node aborted, on a node that never started, where no event reports it or any node below it. Present only where `outcome` is `aborted`; absent otherwise.
 - `message` — string: the message of the `TestFailed`, `TestCanceled` or `SuiteAborted` that closed the node. Absent where no such event closed it.
 - `throwable` — [Throwable](#throwable) record: the throwable of the `TestFailed`, `TestCanceled` or `SuiteAborted` that closed the node. Absent where no such event closed it, or where that event carries none. Present only where `message` is.
