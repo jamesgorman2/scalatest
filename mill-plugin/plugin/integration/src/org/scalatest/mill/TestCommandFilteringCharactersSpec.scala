@@ -3,6 +3,8 @@ package org.scalatest.mill
 import org.scalatest.GivenWhenThen
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
+import org.scalatest.mill.HumanReadableOutputPlace.InTestsTxt
+import org.scalatest.mill.HumanReadableOutputPlace.OnStdout
 import org.scalatest.mill.tags.AreaTag
 import org.scalatest.mill.tags.HumanReadable
 
@@ -13,16 +15,15 @@ final class TestCommandFilteringCharactersSpec
     with should.Matchers
     with SharedFixtureBuilds
     with FixtureBuildSteps
-    with CoreTestCommandStep {
-
-  private val testsTxt: os.SubPath = os.sub / "tests.txt"
+    with CoreTestCommandStep
+    with HumanReadableOutputSteps {
 
   private val sharedStackSpecBuild: SharedFixtureBuild =
     sharedFixtureBuild(
       FixtureName.filtering,
       WorkspaceReset.noModuleFolders
         .and(WorkspaceReset.fixtureFiles(os.sub / "core", os.sub / "queue"))
-        .and(WorkspaceReset.nothingAt(testsTxt))
+        .and(WorkspaceReset.nothingAt(HumanReadableOutputFile.testsTxt))
     )(_ => ())
 
   private final case class DataTable(header: Seq[String], rows: Seq[Seq[String]]) {
@@ -110,64 +111,84 @@ final class TestCommandFilteringCharactersSpec
     andEachArgumentReachesMillAsWritten()
   }
 
-  private def andStackSpecAlsoHoldsThePendingScope(build: FixtureBuild, scope: PendingScopeToAdd, test: Option[TestOfAPendingScope]): Unit = {
+  private def stackSpecAlsoHoldsThePendingScope(
+      keyword: String => Unit,
+      build: FixtureBuild,
+      scope: PendingScopeToAdd,
+      test: Option[TestOfAPendingScope]
+  ): Unit = {
     val testsOfTheScope = test.map(only => s"holds only the test ${only.description}").getOrElse("holds no test")
-    And(s"StackSpec also holds the scope ${scope.name}, which is pending and $testsOfTheScope")
+    keyword(s"StackSpec also holds the scope ${scope.name}, which is pending and $testsOfTheScope")
     build.stackSpec.addPendingScope(scope, test)
   }
 
-  private def andTheScopeSendsTheInfoOutsideItsTest(build: FixtureBuild, scope: StackSpecScope, info: String): Unit = {
-    And(s"StackSpec's scope ${scope.name} sends the info $info outside its test")
+  private def theScopeSendsTheInfoOutsideItsTest(keyword: String => Unit, build: FixtureBuild, scope: StackSpecScope, info: String): Unit = {
+    keyword(s"StackSpec's scope ${scope.name} sends the info $info outside its test")
     build.stackSpec.sendInfoOutsideTheTests(scope, info)
   }
 
-  private def stdoutShouldHoldTheLine(keyword: String => Unit, result: TestCommandResult, line: String): Unit =
-    outputShouldHoldTheLine(keyword, "on stdout", result.trimmedHumanReadableLines, result, line)
-
-  private def theFileShouldHoldTheLine(keyword: String => Unit, build: FixtureBuild, file: os.SubPath, result: TestCommandResult, line: String): Unit =
-    outputShouldHoldTheLine(keyword, s"in the file $file", build.humanReadableOutputFile(file).trimmedUncolouredLines, result, line)
-
-  private def outputShouldHoldTheLine(keyword: String => Unit, place: String, trimmedLines: Seq[String], result: TestCommandResult, line: String): Unit = {
-    keyword(s"the human-readable output $place should hold the line $line")
-    withClue(result.debugString) {
-      trimmedLines should contain(line)
-    }
-  }
-
-  private def stdoutShouldHoldNoLine(keyword: String => Unit, result: TestCommandResult, line: String): Unit = {
-    keyword(s"the human-readable output on stdout should hold no line $line")
-    withClue(result.debugString) {
-      // With no human-readable output on stdout, the check below would pass trivially.
-      result.humanReadableLines should not be empty
-      result.trimmedHumanReadableLines should not contain line
-    }
-  }
-
-  private def andTheLineShouldAppearOneLevelUnder(result: TestCommandResult, line: String, headerLine: String): Unit = {
-    And(s"the line $line should appear under the line $headerLine, indented one level deeper")
+  private def theLineShouldAppearOneLevelUnder(keyword: String => Unit, result: TestCommandResult, line: String, headerLine: String): Unit = {
+    keyword(s"the line $line should appear under the line $headerLine, indented one level deeper")
     withClue(result.debugString) {
       result.subtreeOf(headerLine).drop(1) should contain(indented(1)(line))
     }
   }
 
+  private final case class OmittedLine(character: String, line: String)
+
+  private final case class InfoOutsideATest(addScope: FixtureBuild => Unit, scope: StackSpecScope, info: String)
+
+  // Without these, the scenarios that omit these infos would also pass if ScalaTest never reported an info sent outside a test.
+  private val infosOutsideATest = Seq(
+    InfoOutsideATest(_ => (), ExistingScope.WhenEmpty, "built"),
+    InfoOutsideATest(
+      build => stackSpecAlsoHoldsThePendingScope(And, build, PendingScopeToAdd.AHeap, Some(TestOfAPendingScope.Shrinks)),
+      PendingScopeToAdd.AHeap,
+      "heaped"
+    )
+  )
+
   Feature("Filtering characters") {
 
     val filteringCharactersAndTheLineEachOmits = Seq(
-      "c" -> "- pushes",
-      "x" -> "- peeks !!! IGNORED !!!",
-      "e" -> "- clears (pending)",
-      "o" -> "[info] checked",
-      "m" -> "[markup] popped"
+      OmittedLine("c", "- pushes"),
+      OmittedLine("x", "- peeks !!! IGNORED !!!"),
+      OmittedLine("e", "- clears (pending)"),
+      OmittedLine("o", "[info] checked"),
+      OmittedLine("m", "[markup] popped")
     )
 
-    for ((character, line) <- filteringCharactersAndTheLineEachOmits) {
-      Scenario(s"The filtering character $character omits $line") {
+    for (omitted <- filteringCharactersAndTheLineEachOmits) {
+      Scenario(s"The filtering character ${omitted.character} omits ${omitted.line}") {
         sharedStackSpecBuild.use { build =>
           givenTheBackground()
-          val result = whenInvokedWith(s"-oH$character")(build.runTestCommand)
+          val result = whenInvokedWith(s"-oH${omitted.character}")(build.runTestCommand)
 
-          stdoutShouldHoldNoLine(Then, result, line)
-          stdoutShouldHoldTheLine(And, result, "- pops *** FAILED ***")
+          theOutputShouldHoldNoLine(Then, OnStdout, build, result, omitted.line)
+          theOutputShouldHoldTheLine(And, OnStdout, build, result, failedPopsLine)
+        }
+      }
+    }
+
+    Scenario("The filtering character c on -fH omits - pushes from the file", AreaTag.Json) {
+      sharedStackSpecBuild.use { build =>
+        givenTheBackground()
+        val result = whenInvokedWith("-o", "-fHc", "tests.txt")(build.runTestCommand)
+
+        theOutputShouldHoldNoLine(Then, InTestsTxt, build, result, "- pushes")
+        theOutputShouldHoldTheLine(And, InTestsTxt, build, result, failedPopsLine)
+      }
+    }
+
+    for (infoOutsideATest <- infosOutsideATest) {
+      Scenario(s"Without a filtering character, the info ${infoOutsideATest.info} that the scope ${infoOutsideATest.scope.name} sends outside its test is shown") {
+        sharedStackSpecBuild.use { build =>
+          givenTheBackground()
+          infoOutsideATest.addScope(build)
+          theScopeSendsTheInfoOutsideItsTest(And, build, infoOutsideATest.scope, infoOutsideATest.info)
+          val result = whenInvokedWith("-oH")(build.runTestCommand)
+
+          theOutputShouldHoldTheLine(Then, OnStdout, build, result, s"[info] ${infoOutsideATest.info}")
         }
       }
     }
@@ -175,18 +196,18 @@ final class TestCommandFilteringCharactersSpec
     Scenario("The filtering character r omits a pending scope") {
       sharedStackSpecBuild.use { build =>
         givenTheBackground()
-        andStackSpecAlsoHoldsThePendingScope(build, PendingScopeToAdd.AQueue, None)
+        stackSpecAlsoHoldsThePendingScope(And, build, PendingScopeToAdd.AQueue, None)
         val result = whenInvokedWith("-oHr")(build.runTestCommand)
 
-        stdoutShouldHoldNoLine(Then, result, "A queue (pending)")
-        stdoutShouldHoldTheLine(And, result, "- pops *** FAILED ***")
+        theOutputShouldHoldNoLine(Then, OnStdout, build, result, "A queue (pending)")
+        theOutputShouldHoldTheLine(And, OnStdout, build, result, failedPopsLine)
       }
     }
 
     Scenario("Without a filtering character, every line is shown") {
       sharedStackSpecBuild.use { build =>
         givenTheBackground()
-        andStackSpecAlsoHoldsThePendingScope(build, PendingScopeToAdd.AQueue, None)
+        stackSpecAlsoHoldsThePendingScope(And, build, PendingScopeToAdd.AQueue, None)
         val result = whenInvokedWith("-oH")(build.runTestCommand)
 
         val everyLine = Seq("- pushes", "- peeks !!! IGNORED !!!", "- clears (pending)", "[info] checked", "[markup] popped", "A queue (pending)")
@@ -202,7 +223,7 @@ final class TestCommandFilteringCharactersSpec
         givenTheBackground()
         val result = whenInvokedWith("-oHo")(build.runTestCommand)
 
-        stdoutShouldHoldTheLine(Then, result, "[note] noted")
+        theOutputShouldHoldTheLine(Then, OnStdout, build, result, "[note] noted")
       }
     }
 
@@ -211,8 +232,8 @@ final class TestCommandFilteringCharactersSpec
         givenTheBackground()
         val result = whenInvokedWith("-oHcx")(build.runTestCommand)
 
-        stdoutShouldHoldNoLine(Then, result, "- pushes")
-        stdoutShouldHoldNoLine(And, result, "- peeks !!! IGNORED !!!")
+        theOutputShouldHoldNoLine(Then, OnStdout, build, result, "- pushes")
+        theOutputShouldHoldNoLine(And, OnStdout, build, result, "- peeks !!! IGNORED !!!")
       }
     }
 
@@ -223,8 +244,8 @@ final class TestCommandFilteringCharactersSpec
         build.addSuites("RetrySpec")
         val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
-        stdoutShouldHoldTheLine(Then, result, "- retries *** FAILED ***")
-        stdoutShouldHoldNoLine(And, result, "- retries")
+        theOutputShouldHoldTheLine(Then, OnStdout, build, result, "- retries *** FAILED ***")
+        theOutputShouldHoldNoLine(And, OnStdout, build, result, "- retries")
       }
     }
 
@@ -233,17 +254,17 @@ final class TestCommandFilteringCharactersSpec
         givenTheBackground()
         val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
-        stdoutShouldHoldNoLine(Then, result, "[note] pushed")
+        theOutputShouldHoldNoLine(Then, OnStdout, build, result, "[note] pushed")
       }
     }
 
     Scenario("Under c, the info built attached to the omitted scope when empty is omitted") {
       sharedStackSpecBuild.use { build =>
         givenTheBackground()
-        andTheScopeSendsTheInfoOutsideItsTest(build, ExistingScope.WhenEmpty, "built")
+        theScopeSendsTheInfoOutsideItsTest(And, build, ExistingScope.WhenEmpty, "built")
         val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
-        stdoutShouldHoldNoLine(Then, result, "[info] built")
+        theOutputShouldHoldNoLine(Then, OnStdout, build, result, "[info] built")
       }
     }
 
@@ -252,29 +273,29 @@ final class TestCommandFilteringCharactersSpec
         givenTheBackground()
         val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
-        stdoutShouldHoldTheLine(Then, result, "[info] checked")
+        theOutputShouldHoldTheLine(Then, OnStdout, build, result, "[info] checked")
       }
     }
 
     Scenario("Under r, the info attached to a pending scope kept as a header is omitted") {
       sharedStackSpecBuild.use { build =>
         givenTheBackground()
-        andStackSpecAlsoHoldsThePendingScope(build, PendingScopeToAdd.AHeap, Some(TestOfAPendingScope.Shrinks))
-        andTheScopeSendsTheInfoOutsideItsTest(build, PendingScopeToAdd.AHeap, "heaped")
+        stackSpecAlsoHoldsThePendingScope(And, build, PendingScopeToAdd.AHeap, Some(TestOfAPendingScope.Shrinks))
+        theScopeSendsTheInfoOutsideItsTest(And, build, PendingScopeToAdd.AHeap, "heaped")
         val result = whenInvokedWith("-oHr")(build.runTestCommand)
 
-        stdoutShouldHoldNoLine(Then, result, "[info] heaped")
+        theOutputShouldHoldNoLine(Then, OnStdout, build, result, "[info] heaped")
       }
     }
 
     Scenario("Under r, a pending scope holding a failed test keeps its line above that test") {
       sharedStackSpecBuild.use { build =>
         givenTheBackground()
-        andStackSpecAlsoHoldsThePendingScope(build, PendingScopeToAdd.AHeap, Some(TestOfAPendingScope.Shrinks))
+        stackSpecAlsoHoldsThePendingScope(And, build, PendingScopeToAdd.AHeap, Some(TestOfAPendingScope.Shrinks))
         val result = whenInvokedWith("-oHr")(build.runTestCommand)
 
-        stdoutShouldHoldTheLine(Then, result, "A heap (pending)")
-        andTheLineShouldAppearOneLevelUnder(result, "- shrinks *** FAILED ***", "A heap (pending)")
+        theOutputShouldHoldTheLine(Then, OnStdout, build, result, "A heap (pending)")
+        theLineShouldAppearOneLevelUnder(And, result, "- shrinks *** FAILED ***", "A heap (pending)")
       }
     }
 
@@ -285,18 +306,18 @@ final class TestCommandFilteringCharactersSpec
         build.addSuites("OuterSpec", "InnerSuite")
         val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
-        stdoutShouldHoldTheLine(Then, result, "- delegates")
-        andTheLineShouldAppearOneLevelUnder(result, "InnerSuite:", "- delegates")
+        theOutputShouldHoldTheLine(Then, OnStdout, build, result, "- delegates")
+        theLineShouldAppearOneLevelUnder(And, result, "InnerSuite:", "- delegates")
       }
     }
 
     Scenario("Under rx, a pending scope whose only test is ignored is omitted") {
       sharedStackSpecBuild.use { build =>
         givenTheBackground()
-        andStackSpecAlsoHoldsThePendingScope(build, PendingScopeToAdd.AHeap, Some(TestOfAPendingScope.Skips))
+        stackSpecAlsoHoldsThePendingScope(And, build, PendingScopeToAdd.AHeap, Some(TestOfAPendingScope.Skips))
         val result = whenInvokedWith("-oHrx")(build.runTestCommand)
 
-        stdoutShouldHoldNoLine(Then, result, "A heap (pending)")
+        theOutputShouldHoldNoLine(Then, OnStdout, build, result, "A heap (pending)")
       }
     }
 
@@ -305,8 +326,8 @@ final class TestCommandFilteringCharactersSpec
         givenTheBackground()
         val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
-        stdoutShouldHoldNoLine(Then, result, "A set")
-        stdoutShouldHoldNoLine(And, result, "when empty")
+        theOutputShouldHoldNoLine(Then, OnStdout, build, result, "A set")
+        theOutputShouldHoldNoLine(And, OnStdout, build, result, "when empty")
       }
     }
 
@@ -315,37 +336,37 @@ final class TestCommandFilteringCharactersSpec
         givenTheBackground()
         val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
-        stdoutShouldHoldTheLine(Then, result, "A stack")
+        theOutputShouldHoldTheLine(Then, OnStdout, build, result, "A stack")
       }
     }
 
     Scenario("Under c, a scope whose only test succeeded is omitted though it holds a message") {
       sharedStackSpecBuild.use { build =>
         givenTheBackground()
-        andTheScopeSendsTheInfoOutsideItsTest(build, ExistingScope.WhenEmpty, "built")
+        theScopeSendsTheInfoOutsideItsTest(And, build, ExistingScope.WhenEmpty, "built")
         val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
-        stdoutShouldHoldNoLine(Then, result, "when empty")
+        theOutputShouldHoldNoLine(Then, OnStdout, build, result, "when empty")
       }
     }
 
     Scenario("Under c, a pending scope whose one test succeeded is omitted") {
       sharedStackSpecBuild.use { build =>
         givenTheBackground()
-        andStackSpecAlsoHoldsThePendingScope(build, PendingScopeToAdd.AHeap, Some(TestOfAPendingScope.Grows))
+        stackSpecAlsoHoldsThePendingScope(And, build, PendingScopeToAdd.AHeap, Some(TestOfAPendingScope.Grows))
         val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
-        stdoutShouldHoldNoLine(Then, result, "A heap (pending)")
+        theOutputShouldHoldNoLine(Then, OnStdout, build, result, "A heap (pending)")
       }
     }
 
     Scenario("Under c, a scope with no children is kept") {
       sharedStackSpecBuild.use { build =>
         givenTheBackground()
-        andStackSpecAlsoHoldsThePendingScope(build, PendingScopeToAdd.AQueue, None)
+        stackSpecAlsoHoldsThePendingScope(And, build, PendingScopeToAdd.AQueue, None)
         val result = whenInvokedWith("-oHc")(build.runTestCommand)
 
-        stdoutShouldHoldTheLine(Then, result, "A queue (pending)")
+        theOutputShouldHoldTheLine(Then, OnStdout, build, result, "A queue (pending)")
       }
     }
 
@@ -362,7 +383,7 @@ final class TestCommandFilteringCharactersSpec
           addModuleWhoseTestModuleHolds(build, "queue", "QueueSpec")
           val result = whenInvokedWith("queue.test", "-oHc")(build.runTestCommand)
 
-          stdoutShouldHoldTheLine(Then, result, line)
+          theOutputShouldHoldTheLine(Then, OnStdout, build, result, line)
         }
       }
     }
@@ -382,10 +403,10 @@ final class TestCommandFilteringCharactersSpec
     Scenario("c on -oH leaves the file's succeeded tests", AreaTag.Json) {
       sharedStackSpecBuild.use { build =>
         givenTheBackground()
-        val result = whenInvokedWith("-oHc", "-fH", testsTxt.toString)(build.runTestCommand)
+        val result = whenInvokedWith("-oHc", "-fH", "tests.txt")(build.runTestCommand)
 
-        stdoutShouldHoldNoLine(Then, result, "- pushes")
-        theFileShouldHoldTheLine(And, build, testsTxt, result, "- pushes")
+        theOutputShouldHoldNoLine(Then, OnStdout, build, result, "- pushes")
+        theOutputShouldHoldTheLine(And, InTestsTxt, build, result, "- pushes")
       }
     }
   }

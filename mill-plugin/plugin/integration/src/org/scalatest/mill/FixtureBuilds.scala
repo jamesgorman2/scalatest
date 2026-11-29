@@ -117,8 +117,8 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
     build.markers shouldBe empty
   }
 
-  protected def andTheConsoleShouldShowNoConsolidatedOutput(result: TestCommandResult): Unit = {
-    And("Mill's console shows no consolidated output")
+  protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, result: TestCommandResult): Unit = {
+    keyword("stdout should hold no consolidated output")
     shouldHoldNoConsolidatedOutput(result)
   }
 
@@ -130,6 +130,6 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
       os.exists(build.jsonOutputFile) shouldBe false
     }
 
-    andTheConsoleShouldShowNoConsolidatedOutput(result)
+    stdoutShouldHoldNoConsolidatedOutput(And, result)
   }
 }

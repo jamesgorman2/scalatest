@@ -51,7 +51,7 @@ final class AnotherGoalFailsFirstSpec extends AnyFeatureSpec with GivenWhenThen 
           os.mtime(build.jsonOutputFile) shouldBe reportModifiedBefore
         }
 
-        andTheConsoleShouldShowNoConsolidatedOutput(result)
+        stdoutShouldHoldNoConsolidatedOutput(And, result)
       }
     }
 

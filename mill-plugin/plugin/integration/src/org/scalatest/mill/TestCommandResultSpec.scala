@@ -24,7 +24,7 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
 
   private lazy val sharedRunOfTwoSuitesThatEachStopTheRun: TestCommandResult =
     sharedResultBuild.use { build =>
-      build.addSuites("StopperHoldingSuite", "HaltSuite", "CeaseSuite")
+      build.addSuites("StopperHoldingSuite", "QuitSuite", "CeaseSuite")
       build.addToTestModule("def testParallelism = false")
       build.runTestCommand("core.test")
     }
@@ -41,7 +41,7 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
         Given("ConfigSpec, run through ConfigMapWrapperSuite, whose scope \"A config\" holds \"remote\" where its config map holds db, and \"local\" where it does not")
         And("the module's own ScalaTest arguments are -Ddb=on")
         build.setModuleArguments(Seq("-Ddb=on"))
-        When("the test command runs core.test")
+        When("mill scalatest/test core.test is invoked")
         build.runTestCommand("core.test")
       }
 
@@ -65,7 +65,7 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
 
     Scenario("A test calling System.exit(0) fails the test command", AreaTag.Workers) {
       Given("ExitSuite, whose test \"exits\" calls System.exit(0)")
-      When("the test command runs core.test")
+      When("mill scalatest/test core.test is invoked")
       val result = runInSharedResultBuild("ExitSuite.scala", "ExitSuite")
       Then("the test command fails")
       shouldFailTheModulesTests(result)
@@ -75,7 +75,7 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
       val result = withResultFixture("AddSuite.scala", "AddSuite") { build =>
         Given("AddSuite, and forkArgs holding -XX:+NoSuchOption")
         build.addToTestModule("""def forkArgs = Seq("-XX:+NoSuchOption")""")
-        When("the test command runs core.test")
+        When("mill scalatest/test core.test is invoked")
         build.runTestCommand("core.test")
       }
       Then("the test command fails")
@@ -86,9 +86,8 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
   Feature("A stop that a test requests stops its whole run") {
 
     Scenario("A run that a test stops is shown stopped", AreaTag.HumanReadable) {
-      Given("HaltSuite, whose one test requests that the run stop")
-      And("CeaseSuite, whose one test requests that the run stop")
-      When("the test command runs core.test")
+      Given("QuitSuite, whose one test requests that the run stop")
+      When("mill scalatest/test core.test is invoked")
       val result = sharedRunOfTwoSuitesThatEachStopTheRun
 
       Then("the human-readable output shows Run 1:, ending with the line that says the run stopped")
@@ -100,15 +99,15 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
     }
 
     Scenario("After a test stops the run, the run's later suite does not run", AreaTag.HumanReadable) {
-      Given("HaltSuite, whose one test \"halts\" requests that the run stop")
+      Given("QuitSuite, whose one test \"quits\" requests that the run stop")
       And("CeaseSuite, whose one test \"ceases\" requests that the run stop")
       And("both suites go to one run")
-      When("the test command runs core.test")
+      When("mill scalatest/test core.test is invoked")
       val result = sharedRunOfTwoSuitesThatEachStopTheRun
 
       Then("the human-readable output shows the test of only one of the two suites")
       withClue(result.debugString) {
-        result.treeLines.map(_.trim).count(Set("- halts", "- ceases")) shouldBe 1
+        result.treeLines.map(_.trim).count(Set("- quits", "- ceases")) shouldBe 1
       }
     }
   }
@@ -117,7 +116,7 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
 
     Scenario("A failed test is not named outside the human-readable output", AreaTag.HumanReadable) {
       Given("StackFlatSpec, whose test \"have size 0\" fails")
-      When("the test command runs core.test")
+      When("mill scalatest/test core.test is invoked")
       val result = runInSharedResultBuild("StackFlatSpec.scala", "StackFlatSpec")
 
       Then("the test command fails")

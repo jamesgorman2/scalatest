@@ -7,9 +7,9 @@ import org.scalatest.funsuite.AnyFunSuite
 
 final class HaltSuite extends AnyFunSuite {
 
-  private var runStopper: Option[Stopper] = None
+  @volatile private var runStopper = Option.empty[Stopper]
 
-  // A test body cannot reach the run's stopper, so the suite holds it for the test that runs.
+  // A test body cannot reach the run's stopper, so runTest keeps it for the test.
   override protected def runTest(testName: String, args: Args): Status = {
     runStopper = Some(args.stopper)
     super.runTest(testName, args)

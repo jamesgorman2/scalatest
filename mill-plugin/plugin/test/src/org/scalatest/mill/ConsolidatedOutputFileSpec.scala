@@ -5,6 +5,7 @@ import java.nio.file.AccessDeniedException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -73,6 +74,25 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
             Files.readString(path) shouldBe "left over"
           } finally {
             Files.setAttribute(path, "dos:readonly", false)
+          }
+        }
+      }
+
+      "fail on a file in a folder without write permission, and keep the file" in {
+        assume(!scala.util.Properties.isWin, "Windows does not apply POSIX permissions")
+        withFolder { folder =>
+          val parent = Files.createDirectory(folder.resolve("reports"))
+          val path = Files.writeString(parent.resolve("tests.txt"), "left over")
+          val parentPermissions = Files.getPosixFilePermissions(parent)
+          Files.setPosixFilePermissions(parent, PosixFilePermissions.fromString("r-xr-xr-x"))
+          try {
+            assume(!Files.isWritable(parent), "this user can write to a folder without write permission, as root can")
+            ConsolidatedOutputFile(path, OutputLetter.HumanReadable).delete() should matchPattern {
+              case Left(TestCommandFailure.OutputFileNotDeleted(ConsolidatedOutputFile(`path`, OutputLetter.HumanReadable), _: AccessDeniedException)) =>
+            }
+            Files.readString(path) shouldBe "left over"
+          } finally {
+            Files.setPosixFilePermissions(parent, parentPermissions)
           }
         }
       }

@@ -10,3 +10,8 @@ final class HumanReadableOutputFile(path: os.Path) {
 
   def trimmedUncolouredLines: Seq[String] = lines.map(line => TestCommandResult.withoutEscapes(line).trim)
 }
+
+object HumanReadableOutputFile {
+
+  val testsTxt: os.SubPath = os.sub / "tests.txt"
+}

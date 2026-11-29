@@ -9,7 +9,12 @@ import org.scalatest.matchers.should
 
 import scala.collection.mutable
 
-trait StackSuiteFixture extends SharedFixtureBuilds with CoreTestCommandStep with TestSuiteMixin { this: TestSuite & GivenWhenThen & should.Matchers =>
+trait StackSuiteFixture
+    extends SharedFixtureBuilds
+    with FixtureBuildSteps
+    with CoreTestCommandStep
+    with HumanReadableOutputSteps
+    with TestSuiteMixin { this: TestSuite & GivenWhenThen & should.Matchers =>
 
   protected val sharedStackSuiteBuild: SharedFixtureBuild =
     sharedFixtureBuild(
@@ -17,7 +22,7 @@ trait StackSuiteFixture extends SharedFixtureBuilds with CoreTestCommandStep wit
       WorkspaceReset.noModuleFolders
         .and(WorkspaceReset.noMarkersFolder)
         .and(
-          WorkspaceReset.nothingAt(os.sub / "tests.txt", os.sub / "other.txt", os.sub / "report.json", os.sub / "other.json", os.sub / "reports")
+          WorkspaceReset.nothingAt(HumanReadableOutputFile.testsTxt, os.sub / "other.txt", os.sub / "report.json", os.sub / "other.json", os.sub / "reports")
         )
     )(addStackSuite)
 
@@ -67,7 +72,9 @@ trait StackSuiteFixture extends SharedFixtureBuilds with CoreTestCommandStep wit
 
     def noFileExistedAt(file: os.SubPath): String = s"no file existed at $file"
 
-    private val pushesMarkerLine: String = """    Files.write(markers.resolve("StackSuite.pushes"), Array.emptyByteArray)"""
+    val pushesMarker: String = "StackSuite.pushes"
+
+    private val pushesMarkerLine: String = s"""    Files.write(markers.resolve("$pushesMarker"), Array.emptyByteArray)"""
   }
 
   extension (build: FixtureBuild) {
@@ -77,41 +84,47 @@ trait StackSuiteFixture extends SharedFixtureBuilds with CoreTestCommandStep wit
     protected def filesWithoutDeletePermission: FilesWithoutDeletePermission = new FilesWithoutDeletePermission(build.workspace)
   }
 
-  protected def givenStackSuite(): Unit = Given("core.test holds StackSuite, an AnyFunSuite whose test pushes succeeds and whose test pops fails")
+  protected def givenTheBackground(): Unit = {
+    givenABuildThatAddsTheMillPlugin()
+    And(
+      "the build's JVM test module core.test tests with com.edc::scalatest at that release and holds the suite StackSuite, " +
+        "an AnyFunSuite whose test pushes succeeds and whose test pops fails"
+    )
+    andEachArgumentReachesMillAsWritten()
+  }
 
-  protected def thenTheTestCommandShouldFail(result: TestCommandResult, messageDescription: String, messageTexts: String*): Unit = {
-    Then(s"Mill should report that the test command failed, with a message $messageDescription")
+  protected def theTestCommandShouldFail(keyword: String => Unit, result: TestCommandResult, messageDescription: String, messageTexts: String*): Unit = {
+    keyword(s"Mill should report that the test command failed, with a message $messageDescription")
     shouldFail(result)
     messageTexts.foreach(shouldWriteToTheConsole(result, _))
   }
 
-  protected def andNeitherTestShouldHaveRun(build: FixtureBuild): Unit = {
-    And("neither pushes nor pops should have run")
+  protected def neitherTestShouldHaveRun(keyword: String => Unit, build: FixtureBuild): Unit = {
+    keyword("neither pushes nor pops should have run")
     build.anyTestWorkerStarted shouldBe false
   }
 
-  protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, result: TestCommandResult): Unit = {
-    keyword("stdout should hold no consolidated output")
-    shouldHoldNoConsolidatedOutput(result)
-  }
-
-  protected def stdoutShouldHoldTheHumanReadableOutput(keyword: String => Unit, result: TestCommandResult): Unit = {
-    keyword("stdout should hold the human-readable output")
+  protected def theTestPushesShouldHaveRun(keyword: String => Unit, build: FixtureBuild, result: TestCommandResult): Unit = {
+    keyword("the test pushes should have run")
     withClue(result.debugString) {
-      shouldHoldStackSuitesLines(result.treeLines.map(_.trim))
-      result.summaryLine shouldBe defined
+      os.exists(build.markersFolder / StackSuiteSample.pushesMarker) shouldBe true
     }
   }
 
-  protected def theFileShouldHoldTheHumanReadableOutput(keyword: String => Unit, build: FixtureBuild, file: os.SubPath, result: TestCommandResult): Unit = {
-    keyword(s"the file $file should hold the human-readable output")
-    shouldHoldTheHumanReadableOutput(build, file, result)
+  protected def theOutputShouldHoldTheHumanReadableOutput(
+      keyword: String => Unit,
+      place: HumanReadableOutputPlace,
+      build: FixtureBuild,
+      result: TestCommandResult
+  ): Unit = {
+    keyword(s"${place.name} should hold the human-readable output")
+    shouldHoldTheHumanReadableOutput(place, build, result)
   }
 
-  protected def shouldHoldTheHumanReadableOutput(build: FixtureBuild, file: os.SubPath, result: TestCommandResult): Unit =
+  protected def shouldHoldTheHumanReadableOutput(place: HumanReadableOutputPlace, build: FixtureBuild, result: TestCommandResult): Unit =
     withClue(result.debugString) {
-      val lines = build.humanReadableOutputFile(file).trimmedUncolouredLines
-      shouldHoldStackSuitesLines(lines)
+      val lines = place.trimmedUncolouredLines(build, result)
+      lines should contain allOf ("StackSuite:", "- pushes", failedPopsLine)
       lines.lastOption.exists(_.startsWith("Suites: ")) shouldBe true
     }
 
@@ -136,7 +149,4 @@ trait StackSuiteFixture extends SharedFixtureBuilds with CoreTestCommandStep wit
       json.contentNames shouldBe Seq("core.test")
     }
   }
-
-  private def shouldHoldStackSuitesLines(lines: Seq[String]): Unit =
-    lines should contain allOf ("StackSuite:", "- pushes", "- pops *** FAILED ***")
 }
