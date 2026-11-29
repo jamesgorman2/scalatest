@@ -379,7 +379,7 @@
           "$ref": "#/$defs/throwable"
         },
         "startedAt": {
-          "description": "The time of the node's `SuiteStarting`, `ScopeOpened` or `TestStarting`. Absent on a node that never started.",
+          "description": "The time of the first `SuiteStarting`, `ScopeOpened` or `TestStarting` the node sent. Absent where the node sent none of these.",
           "$ref": "#/$defs/epochMillis"
         },
         "endedAt": {
