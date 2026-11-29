@@ -51,7 +51,7 @@ A build tool's unit of build, holding the runs its tests produced.
 - `startedAt` — integer, epoch milliseconds: the module's start time, which the consolidation library's caller gives. Absent where the caller gives none.
 - `endedAt` — integer, epoch milliseconds: the module's end time, which the consolidation library's caller gives. Absent where the caller gives none.
 - `duration` — integer, milliseconds: `endedAt` less `startedAt`. Present exactly when both `startedAt` and `endedAt` are.
-- `contents` — array of [Run node](#run-node) objects, one for each of the module's runs. Empty where it has none, as where its tests did not start.
+- `contents` — array of [Run node](#run-node) objects, one for each of the module's runs. Empty where it has none, as where its tests did not start. The schema also accepts [Test node](#test-node) objects here, the top-level suites of a run that has no run node; this release writes none.
 - `output` — array of one or more [Captured output](#captured-output) items: the output captured against the module rather than against any of its runs, in the order it was written. Under the test command, this is what Mill's test discovery wrote for the module. Absent where there is none.
 
 ## Run node
@@ -64,7 +64,7 @@ One run's own state, including how the run ended, and its top-level suites. Besi
 - `testCount` — integer: the expected test count of the run's `RunStarting`. Absent where that count is 0, as it is under Mill, or where the run reported no `RunStarting`.
 - `configMap` — [Config map](#config-map) object: the config map of the run's `RunStarting`. Absent where the run reported no `RunStarting`.
 - `discovery` — [Discovery](#discovery) object: the run's discovery of its suites. Absent unless the run reported both `DiscoveryStarting` and `DiscoveryCompleted`.
-- `outcome` — string, `aborted` or `stopped`: the run's outcome where it aborted or stopped. Absent where the run completed, or where its event stream does not record how it ended.
+- `outcome` — string, `aborted` or `stopped`: the run's outcome where it aborted or stopped. Absent where the run completed, or where its event stream does not record how it ended. The schema also accepts `aborted` on a run whose event stream ends before it records how the run ended, with the key `reason` set to `processFailed`; this release writes neither key on such a run.
 - `message` — string: the message of the run's `RunAborted`. Absent where the run reported no `RunAborted`.
 - `throwable` — [Throwable](#throwable) record: the throwable of the run's `RunAborted`. Absent where the run reported no `RunAborted`, or where that event carries none. Present only where `message` is.
 - `startedAt` — integer, epoch milliseconds: the time of the run's `RunStarting`.
@@ -107,7 +107,7 @@ A suite, scope or test: one execution of it, so a node that ran more than once i
 - `label` — string: a scope's or test's label, such as `when b` or `- should c`, without its indentation. Present on every scope and test; absent on a suite.
 - `suiteId` — string: a suite's suite ID. Present on every suite; absent on a scope or test.
 - `location` — [Location](#location) object: for a suite, its class name and the source file its own scopes and tests share; for a scope or test, the location its opening or closing event gives. Present on every suite; absent on a scope or test whose events give none.
-- `outcome` — string, in ScalaTest's spelling: `succeeded`, `failed`, `canceled`, `ignored`, `pending` or `aborted`. A test's may be any of these, a scope's `pending` or `aborted`, and a suite's `aborted`. Absent where the node has none, as on a suite that completed or a node its run left open.
+- `outcome` — string, in ScalaTest's spelling: `succeeded`, `failed`, `canceled`, `ignored`, `pending` or `aborted`. A test's may be any of these, a scope's `pending` or `aborted`, and a suite's `aborted`. Absent where the node has none, as on a suite that completed or a node its run left open. The schema also accepts `aborted` on a node that started and that its run left open; this release writes no outcome on it.
 - `reason` — string, always `notRun`: why the node aborted, on a node that never started, where no event reports it or any node below it. Present only where `outcome` is `aborted`; absent otherwise.
 - `message` — string: the message of the `TestFailed`, `TestCanceled` or `SuiteAborted` that closed the node. Absent where no such event closed it.
 - `throwable` — [Throwable](#throwable) record: the throwable of the `TestFailed`, `TestCanceled` or `SuiteAborted` that closed the node. Absent where no such event closed it, or where that event carries none. Present only where `message` is.
@@ -116,7 +116,7 @@ A suite, scope or test: one execution of it, so a node that ran more than once i
 - `duration` — integer, milliseconds: for a suite or test, the duration its closing event carries; for a scope, or a node with no closing event of its own, `endedAt` less `startedAt`. Absent where neither is known.
 - `threadName` — string: the thread of the event that opened the node, else of the event that closed it. Never present on a scope; absent on a suite or test with neither event.
 - `contents` — array of [Test node](#test-node) objects: the node's children, a suite's nested suites, scopes and tests, a scope's scopes and tests, or the suites a test ran. Empty where it has none.
-- `output` — array of one or more [Message](#message) objects: the node's messages, in the order they were sent. Absent where there are none.
+- `output` — array of one or more [Message](#message) objects: the node's messages, in the order they were sent. Absent where there are none. The schema also accepts [Captured output](#captured-output) items here, in one sequence with the messages; this release writes none.
 
 ## Message
 

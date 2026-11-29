@@ -98,10 +98,12 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 | | `discoveredTestClasses`, `attachingDiscoveryOutput`, `startWorker`, `eventLogFileName` | `Capture` |
 | | `reportNoTestResultForClassGlobs` | `Arguments` |
 
+For a change to an integration spec in `mill-plugin/plugin/integration/src/org/scalatest/mill/`, such as `TestCommandOutputFilesSpec`, `TestCommandFormattingCharactersSpec` or `TestCommandFilteringCharactersSpec`, run its own tags.
+
 For a change to one of these, run the tags of every suite that uses it, directly or through a helper:
 
-- an integration test helper in `mill-plugin/plugin/integration/src/org/scalatest/mill/`, such as `EveryWorkerFixture`, other than those the list below names;
-- a fixture build under `mill-plugin/plugin/integration/resources/`, such as `every-worker`, other than those the list below names, except a change to its plugin header.
+- an integration test helper in `mill-plugin/plugin/integration/src/org/scalatest/mill/`, other than those the list below names. For example, `StackSuiteFixture`, `CoreTestCommandStep` and `HumanReadableOutputFile` need `Arguments`, `Json`, `HumanReadable` and `Capture`, and `WorkspaceEntries` needs `Arguments`, `Json` and `HumanReadable`;
+- a fixture build under `mill-plugin/plugin/integration/resources/`, other than those the list below names, except a change to its plugin header. For example, `formatting-characters` and `filtering` need `HumanReadable` and `Json`.
 
 Run every test (`plugin.test.testForked + plugin.integration.testForked`) when any of these change:
 
@@ -150,7 +152,7 @@ Nothing else in the build names the plugin. Mill's own test tasks, such as `mill
 ## Running the test command
 
 ```
-mill scalatest/test <module selectors> [-o[H][P][<characters>]] [-f<letters>[<characters>] <path>]... [-- [<class globs>] [-- <framework arguments>]]
+mill scalatest/test <module selectors> [-o[HP][wdcxeomr]] [-f<letters><characters> <path>]... [-- [<class globs>] [-- <framework arguments>]]
 ```
 
 For example, `mill scalatest/test core.test util.test`.
@@ -161,14 +163,28 @@ For example, `mill scalatest/test core.test util.test`.
   - The same class globs and framework arguments apply to every selected module.
   - Every selected module's tests run, whatever happens to the other modules' tests, whether or not Mill's `--keep-going` is given.
   - A module's tests start once every selected module's dependencies have resolved and that module has compiled. They do not wait for another selected module to compile.
-- **Output arguments**: at most one `-o`, which names stdout, and any number of `-f`, each followed by the path of the file it names. Each holds output letters, and may also hold formatting and filtering characters, in any order and with repeats: `-oPH` is `-oHP`.
-  - An `-o` holds no output letter, `H`, `P`, or `H` with `P`. An `-f` holds `J`, `H`, `P`, or `H` with `P`.
+- **Output arguments**: at most one `-o`, which names stdout, and any number of `-f`, each followed by the path of the file it names. Each holds output letters, and may also hold formatting and filtering characters.
+  - The output letters are `H` for human-readable output, `J` for JSON output and `P` for progress output. An `-o` holds no output letter, `H`, `P`, or `H` with `P`. An `-f` holds `J`, `H`, `P`, or `H` with `P`. The test command accepts `P`, but writes no progress output.
   - The formatting characters are `w` and `d`, and the filtering characters `c`, `x`, `e`, `o`, `m` and `r`.
+  - The letters and characters of one argument form a set, so their order and repeats do not matter: `-oPH` is `-oHP`, and `-fcwH <path>` is `-fHwc <path>`.
+  - The characters of one argument apply only to the output it names. Under `-oHc -fH tests.txt`, stdout omits succeeded tests and `tests.txt` keeps them.
   - Two `-f` name one file where their paths, each resolved against the workspace root, are the same once their `.` and `..` segments are removed.
 - **An `-o` with `H`, such as `-oH` or `-oHP`, or no `-o`**: stdout holds the human-readable output, in colour unless the `-o` holds `w`, with durations where it holds `d`, and without the nodes and messages its filtering characters omit.
 - **An `-o` without `H`**, such as a bare `-o`, `-oP` or `-ow`: stdout holds no consolidated output. The tests still run and decide the result.
-- **`-fJ <path>`**: once every run has ended, the file at `<path>` holds the JSON output ([JSON.md](JSON.md)), whatever the tests' outcomes. Each `-fJ` file holds the same JSON output.
-- **An `-f` with `H`, such as `-fH <path>` or `-fHP <path>`**: once every run has ended, the file at `<path>` holds the human-readable output as an `-o` with the same characters writes it to stdout, without Mill's prefix, such as `1] `. Colour is written as ANSI escape codes. Each line ends with the platform's line separator.
+- **`-fJ <path>`**: once every run has ended, the file at `<path>` holds the JSON output ([JSON.md](JSON.md)), whatever the tests' outcomes. Each `-fJ` file holds the same JSON output. Formatting and filtering characters on an `-fJ`, such as `-fJwc <path>`, leave its JSON output unchanged.
+- **An `-f` with `H`, such as `-fH <path>` or `-fHP <path>`**: once every run has ended, the file at `<path>` holds the human-readable output as an `-o` with the same characters writes it to stdout, without Mill's prefix, such as `1] `. The output is in colour, written as ANSI escape codes, unless the `-f` holds `w`. Each line ends with the platform's line separator.
+- **`w`** on an `-o` or `-f` with `H`: the human-readable output has no colour.
+- **`d`** on an `-o` or `-f` with `H`: the line of each node that has a duration ends with a space and the duration in parentheses, as ScalaTest's `-oD` prints a test's duration, such as `- pushes (12 milliseconds)`. A line that is hidden without `d` stays hidden. These nodes have a duration:
+  - a module whose tests started, from when the test command starts its tests to when the last of its test workers ends;
+  - a run whose `RunCompleted`, `RunStopped` or `RunAborted` carries a duration, such as `Run 1: (850 milliseconds)`;
+  - a suite or test whose closing event carries a duration;
+  - a scope whose opening and closing ScalaTest both reported.
+- **Filtering characters** on an `-o` or `-f` with `H`: each omits one kind of node or message from the human-readable output. `c` omits succeeded tests, `x` ignored tests, `e` pending tests, `o` info messages, `m` markup messages and `r` pending scopes. Where a test was executed more than once, `c` omits each execution that succeeded.
+  - A node that a character names is kept as a header where a node beneath it is kept, such as a pending scope holding a failed test under `r`, or a succeeded test that runs a suite under `c`.
+  - A scope is omitted, at any depth and whatever its own outcome, where all its child scopes and tests are omitted. A scope with no child scope or test is kept unless a character names it.
+  - Modules, runs and suites are never omitted.
+  - The messages of an omitted node, or of a node kept as a header, are omitted. No character names a note or an alert, so these are omitted only where their node is omitted or kept as a header.
+  - The summary line still counts every suite and test.
 - **An `-fH` or `-fJ` file**: a relative path resolves against the workspace root, the folder holding `build.mill`. Missing parent folders are created. Once the arguments are accepted, any file already at `<path>` is deleted, so a file there is always the output of the latest test command that wrote one. An `-fP` file is neither deleted nor written.
 - **`--`**: the arguments after it are read as `mill <module>.testOnly` reads its arguments: class globs, then framework arguments after a second `--`. For example, `mill scalatest/test core.test -- -- -n samples.Fast`. The test command accepts a framework argument only in one of these forms:
   - `-D` with a config map entry joined to it, such as `-Dcolour=blue`;
@@ -284,3 +300,5 @@ For example, in `mill scalatest/test alpha.test beta.test -- 'samples.Alpha*'`, 
     Test selector does not match any test: samples.Alpha*
     Run discoveredTestClasses to see available tests
 ```
+
+Under the test command, a stop request that a test makes through ScalaTest's `Stopper` stops its whole run. The run's worker starts no further suite, and the run ends stopped, so its `Run <n>:` line is shown with `*** RUN STOPPED ***` and the test command fails. Other runs are not stopped. Under Mill's own test tasks, sbt and IDEs, a stop request behaves as in ScalaTest 3.2.20: it stops only the suite that made it, and the run's later suites still run.
