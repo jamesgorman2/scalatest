@@ -226,7 +226,7 @@
           "$ref": "#/$defs/epochMillis"
         },
         "endedAt": {
-          "description": "The time of the run's `RunCompleted`, `RunStopped` or `RunAborted`. Absent on a run that does not finish.",
+          "description": "The time of the run's `RunCompleted`, `RunStopped` or `RunAborted`. Absent where the run reported none of these.",
           "$ref": "#/$defs/epochMillis"
         },
         "duration": {
@@ -339,7 +339,7 @@
       "additionalProperties": false
     },
     "testNode": {
-      "description": "A suite, scope or test: one execution of it, so a node that ran more than once is one node for each time it ran. No node's outcome is rolled up from its children.",
+      "description": "A suite, scope or test: one execution of it, so a node that ran more than once is one node for each time it ran. A node's opening event is the first `SuiteStarting`, `ScopeOpened` or `TestStarting` that reports it, and its closing event is the event that reports how it ended. No node's outcome is rolled up from its children.",
       "type": "object",
       "properties": {
         "kind": {
@@ -363,11 +363,11 @@
           "$ref": "#/$defs/location"
         },
         "outcome": {
-          "description": "How the node ended, in ScalaTest's spelling: a test's may be any of these, a scope's `pending` or `aborted`, and a suite's `aborted`. A node that started and that its run left open is `aborted`. Absent where the node has none, as on a suite that completed.",
+          "description": "How the node ended, in ScalaTest's spelling: a test's may be any of these, a scope's `pending` or `aborted`, and a suite's `aborted`. A node with an opening event and no closing event is `aborted`. Absent where the node has none, as on a suite that completed.",
           "enum": ["succeeded", "failed", "canceled", "ignored", "pending", "aborted"]
         },
         "reason": {
-          "description": "Why the node aborted, `notRun`, on a node that never started: no event reports it or any node below it. Its `outcome` is `aborted`.",
+          "description": "Why the node aborted, `notRun`, on a node that never ran: no event reports it or any node below it. Its `outcome` is `aborted`.",
           "const": "notRun"
         },
         "message": {
@@ -379,11 +379,11 @@
           "$ref": "#/$defs/throwable"
         },
         "startedAt": {
-          "description": "The time of the first `SuiteStarting`, `ScopeOpened` or `TestStarting` the node sent. Absent where the node sent none of these.",
+          "description": "The time of the node's opening event. Absent where the node has none.",
           "$ref": "#/$defs/epochMillis"
         },
         "endedAt": {
-          "description": "The time of the event that closed the node or, for an aborted node with no closing event of its own, of the `SuiteAborted` or `RunAborted` that aborted it. Absent where there is none of these.",
+          "description": "The time of the node's closing event or, for an aborted node with no closing event of its own, of the `SuiteAborted` or `RunAborted` that aborted it. Absent where there is none of these.",
           "$ref": "#/$defs/epochMillis"
         },
         "duration": {
@@ -391,7 +391,7 @@
           "$ref": "#/$defs/milliseconds"
         },
         "threadName": {
-          "description": "The thread of the event that opened the node, else of the event that closed it. Absent on a scope, and on a suite or test with neither event.",
+          "description": "The thread of the node's opening event, else of its closing event. Absent on a scope, and on a suite or test with neither event.",
           "type": "string"
         },
         "contents": {

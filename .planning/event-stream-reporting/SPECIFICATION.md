@@ -112,14 +112,16 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 
 ### Outcomes and durations
 
+A suite, scope or test *ran* where an event that ScalaTest sends reports it or a node below it. A suite, scope or test is *opened* where a `SuiteStarting`, `ScopeOpened` or `TestStarting` reports it. A node's *closing event* is the event that reports how that node ended.
+
 - R-098a Every test has a recorded outcome. 
 - R-098b An execution of a scope has an outcome only when that execution is pending or aborted.
 - R-098c An execution of a suite has an outcome only when that execution is aborted. 
 - R-098d A run has an outcome only when the run is aborted or stopped. 
 - R-098e A module has an outcome only when an error is attached to it.
 - R-098f The root has an outcome only when an error is attached to it.
-- R-095a Any suite scheduled to be run, or any suite, scope or test that is recorded in a structure event, and has no subsequent test events is reported as aborted with reason *not run*.
-- R-095b Any node recorded with a start event but no end event is reported as aborted.
+- R-095a A suite that was scheduled to be run, or a suite, scope or test that a structure event records, is reported as aborted with reason *not run* where it never ran.
+- R-095b A suite, scope or test that was opened and has no closing event is reported as aborted.
 - R-103 A node's duration is measured from that node's own start and end, and a node whose start or end was not measured has no duration.
 
 ## The consolidation library
@@ -160,7 +162,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 
 - R-046a Tests do not fail when ignored or pending
 - R-046b Scopes do not fail when pending
-- R-046c A node other than an ignored or pending test or a pending scope fails when it has an error, a compilation error included, or when it does not complete.
+- R-046c A node other than an ignored or pending test or a pending scope fails when it has an error, a compilation error included, or when it is aborted or stopped.
 - R-137 The consolidated test command fails if any node has failed.
 
 ### Consolidated test command outputs
@@ -240,7 +242,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-102 A run is aborted with reason *process failed* where:
   - it does not finish;
   - it loses one of its processes; or
-  - it reports that it completed while an execution of a suite, scope or test that started in it has no event ending it.
+  - it reports that it completed while a suite, scope or test opened in it has no closing event.
 - R-073 When a run's process dies, the consolidated output holds every event and all output that the run handed to the operating system before the process died.
 
 ### The consolidated test command does not run
