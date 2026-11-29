@@ -56,7 +56,7 @@ An element in the test structure hierarchy as it is planned and/or executed. A s
 _Avoid_: Element, item, entry, test case
 
 **Node path**:
-A node's ID in its run's test event log: its parent's node path followed by the node's place under that parent. Stable for the run, so the node's `structure` and events name it alike.
+The ID of a place in a run's test structure, in the run's test event log: its parent's node path followed by the place under that parent. Every node at that place, one for each execution, shares it.
 _Avoid_: Invocation path, minted ID
 
 **Name**:
@@ -108,7 +108,7 @@ The characters `w` and `d` on an output argument, each of which changes how that
 _Avoid_: Format flags, formatting options
 
 **Filtering characters**:
-The characters `c`, `x`, `e`, `o`, `m` and `r` on an output argument, each of which omits one kind of node or message from that argument's output. They are distinct from ScalaTest's event-filter characters, which drop events from what a reporter writes.
+The characters on an output argument each of which omits one kind of node or message from that argument's output. They are distinct from ScalaTest's event-filter characters, which drop events from what a reporter writes.
 _Avoid_: Event-filter characters, filter characters, filter flags
 
 **Test output**:

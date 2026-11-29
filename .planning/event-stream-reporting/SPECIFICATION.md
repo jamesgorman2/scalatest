@@ -4,7 +4,7 @@ Scale: epic.
 
 ## Summary
 
-Testing a Mill build can start many runs: several modules, parallel runs within a module, and the same suites on several runtimes. Each run prints for itself, so the output interleaves, loses the test structure, and cannot be read as one whole by people or by tools. This epic has each run send what the consolidated output needs in one test event log, and adds a Mill plugin whose consolidated test command consolidates the event logs of every run it started into one set of output.
+Testing a Mill build can start many runs: several modules, parallel runs within a module, and the same suites on several runtimes. Each run prints for itself, so the output interleaves, loses the test structure, and cannot be read as one whole by people or by tools. This epic has each run send what the consolidated output needs in one test event log, and adds a Mill plugin whose test command consolidates the event logs of every run it started into one set of output.
 
 ## Plan
 
@@ -23,16 +23,16 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 
 - An emitter in ScalaTest that sends one run's events, test structure and the output it captures in a single test event log.
 - A consolidation library that produces the consolidated output from many runs.
-- A Mill plugin that hosts the consolidation library, reads the test event log of each run it starts, and adds the consolidated test command. The consolidated test command runs the tests of every test module its module selectors name, with the emitter on.
-- The consolidated test command's output arguments:
+- A Mill plugin that hosts the consolidation library, reads the test event log of each run it starts, and adds the test command. The test command runs the tests of every test module its module selectors name, with the emitter on.
+- The test command's output arguments:
   - progress and human-readable output on its stdout or in files;
   - JSON output in files;
   - any number of files;
   - the *formatting characters*, which change how human-readable and progress output is written;
   - the *filtering characters*, which omit nodes and messages from human-readable and JSON output.
-- A module a build defines to preset a consolidated test command's arguments.
+- A module a build defines to preset a test command's arguments.
 
-The emitter, the consolidation library and the Mill plugin cover runs on the JVM, Scala.js and Native, in test modules on Scala 3.3 or later. The fork publishes no Scala 2 artifacts. On Scala.js, the fork meets § Constraints in every JS environment, but the emitter, the consolidated output and the consolidated test command cover only runs in the `NodeJs` and `JsDom` JS environments. The fork meets every requirement below on each runtime, and in each JS environment that the requirement covers.
+The emitter, the consolidation library and the Mill plugin cover runs on the JVM, Scala.js and Native, in test modules on Scala 3.3 or later and, on Scala.js, on Scala.js 1.20.2 or later. The fork publishes no Scala 2 artifacts. On Scala.js, the fork meets § Constraints in every JS environment, but the emitter, the consolidated output and the test command cover only runs in the `NodeJs` and `JsDom` JS environments. The fork meets every requirement below on each runtime, and in each JS environment that the requirement covers.
 
 The Mill plugin runs on Mill 1.x releases no older than the one it is built against; older releases and other Mill major versions are out of scope. Every release of the Mill plugin is a release of this fork. Each release of the Mill plugin lists the Mill releases on which its integration tests passed. Each release of the Mill plugin supports exactly the Mill releases it lists, its *supported Mill releases*.
 
@@ -44,14 +44,14 @@ A test event log's format, the consolidation library's API, the switch by which 
 - A supported way to turn the emitter on outside Mill.
 - Carrying an event's payload, or any other part of an event or throwable that the consolidated output neither shows nor uses.
 - Changing any existing ScalaTest reporter.
-- New or changed ScalaTest runner arguments, beyond the switch by which the Mill plugin turns the emitter on. The consolidated test command's `-o` and `-f` arguments and their characters belong to the consolidated test command, not to ScalaTest's runner.
+- New or changed ScalaTest runner arguments, beyond the switch by which the Mill plugin turns the emitter on. The test command's `-o` and `-f` arguments and their characters belong to the test command, not to ScalaTest's runner.
 - A consolidated HTML report; a follow-up epic.
 - A consolidated CTRF (Common Test Report Format) report; a possible later feature.
 - Build tools other than Mill.
 - Consolidated output for Scala.js runs in a JS environment other than `NodeJs` and `JsDom`: `ExoegoJsDomNodeJs`, `Phantom`, and the browsers that `Selenium` and `Playwright` drive; browsers are a possible later feature.
-- A `--local` option on the consolidated test command, running each module as `testLocal` does, in Mill's JVM.
-- A `--cached` option on the consolidated test command, returning cached test results, each flagged as cached (newer than the last edit) or missing.
-- A dry-run option on the consolidated test command, listing each module selector's test structure without running tests; a possible later feature.
+- A `--local` option on the test command, running each module as `testLocal` does, in Mill's JVM.
+- A `--cached` option on the test command, returning cached test results, each flagged as cached (newer than the last edit) or missing.
+- A dry-run option on the test command, listing each module selector's test structure without running tests; a possible later feature.
 
 ## Constraints
 
@@ -88,9 +88,9 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 ### Nodes
 
 - R-096a A node is one of:
-  - root - the consolidated test command itself
+  - root - the test command itself
   - module
-  - run (JVM forked only)
+  - run
   - suite
   - scope
   - test
@@ -129,53 +129,53 @@ A suite, scope or test *ran* where an event that ScalaTest sends reports it or a
 - R-023 The consolidation library is published and depends on no Mill artefact.
 - R-113 Given the same runs and inputs, the consolidation library produces the same human-readable and JSON output when called without Mill as when the Mill plugin calls it.
 
-## The consolidated test command
+## The test command
 
-- R-054 In a Mill build, only a consolidated test command produces consolidated output.
+- R-054 In a Mill build, only a test command produces consolidated output.
 
-### Consolidated test command arguments
+### Test command arguments
 
-- R-055 The consolidated test command's arguments let the user, or a module that presets them, specify:
-  - one or more module selectors, each a separate argument; `+` cannot join them, because Mill consumes it before the consolidated test command runs;
+- R-055 The test command's arguments let the user, or a module that presets them, specify:
+  - one or more module selectors, each a separate argument; `+` cannot join them, because Mill consumes it before the test command runs;
   - optional class globs and framework arguments, as Mill's `testOnly` takes them, applying alike to every selected test module;
-  - whether the consolidated test command halts on the first failure (`--halt-on-failure`) or runs every selected test module.
-- R-126 A build can define a module that presets a consolidated test command's arguments, such as module selectors and tags, so that a `mill` command naming only that module runs that consolidated test command.
-- R-125a The consolidated test command accepts and passes on the following ScalaTest arguments with their values: `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W`.
-- R-125b The consolidated test command fails on any unknown arguments
-- R-056a Unless `--halt-on-failure` is given, the consolidated test command runs the tests of every selected test module whatever happens to other modules' runs, whether or not Mill's `--keep-going` is given.
+  - whether the test command halts on the first failure (`--halt-on-failure`) or runs every selected test module.
+- R-126 A build can define a module that presets a test command's arguments, such as module selectors and tags, so that a `mill` command naming only that module runs that test command.
+- R-125a The test command accepts and passes on the following ScalaTest arguments with their values: `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W`.
+- R-125b The test command fails on any unknown arguments
+- R-056a Unless `--halt-on-failure` is given, the test command runs the tests of every selected test module whatever happens to other modules' runs, whether or not Mill's `--keep-going` is given.
 
 ### ScalaTest Arguments
 
-- R-142 A test module's `testArgsDefault` arguments outside `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W` are suppressed and not passed to ScalaTest. An argument ScalaTest does not recognise fails the consolidated test command before any test starts, naming the argument.
+- R-142 A test module's `testArgsDefault` arguments outside `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W` are suppressed and not passed to ScalaTest. An argument ScalaTest does not recognise fails the test command before any test starts, naming the argument.
 
 ### Running the tests
 
 A task's *task folder* is the folder Mill gives that task to write its files in.
 
-- R-053a When class globs are provided, the consolidated test command runs each selected test module's tests as Mill's `testOnly` with the provided globs
-- R-053b When no class globs are provided, the consolidated test command runs each selected test module's tests as Mill's `testForked`
+- R-053a When class globs are provided, the test command runs each selected test module's tests as Mill's `testOnly` with the provided globs
+- R-053b When no class globs are provided, the test command runs each selected test module's tests as Mill's `testForked`
 - R-056b A selected test module may compile and run without waiting for any other test module whose compilation it does not depend on
-- R-110 The consolidated test command gives each selected test module a module folder. Every file Mill's `testOnly` or `testForked` would write in its task folder, other than its JUnit XML report, is written at the same relative path in the module folder instead.
-- R-092 The consolidated test command does not require any additional annotation of existing mill test modules. 
+- R-110 The test command gives each selected test module a module folder. Every file Mill's `testOnly` or `testForked` would write in its task folder, other than its JUnit XML report, is written at the same relative path in the module folder instead.
+- R-092 The test command does not require any additional annotation of existing mill test modules. 
 
 ### Failure
 
 - R-046a Tests do not fail when ignored or pending
 - R-046b Scopes do not fail when pending
-- R-046c A node fails when it has an error, a compilation error included, or when it is aborted or stopped, unless the node is an ignored test, a pending test or a pending scope.
-- R-137 The consolidated test command fails if any node has failed.
+- R-046c A node fails when it has an error, a compilation error included, or when it is canceled, aborted or stopped, unless the node is an ignored test, a pending test or a pending scope.
+- R-137 The test command fails if any node has failed.
 
-### Consolidated test command outputs
+### Test command outputs
 
 - R-020 Any combination of outputs may be configured. All configured outputs use the same node tree
 - R-027 Human-readable and JSON output are written after the last run has ended.
-- R-106h The consolidated test command writes its output on stdout through Mill, with Mill's line prefix.
-- R-047 The consolidated test command writes no JUnit XML report.
-- R-040 Nothing written to stdout or stderr by a run that a consolidated test command starts reaches the console except through the consolidated output.
-- R-129 No line that Mill's test runner writes for a test class it runs, such as `Running Test Class <name>`, is captured from the processes of a run a consolidated test command starts.
-- R-050a the consolidated test command neither captures nor changes the output of other tasks named on the same `mill` command line, or Mill's own output
-- R-050b when the consolidated test command is run with other tasks, or run multiple times within a single invocation of `mill`, it may interleave output
-- R-044 For each run a consolidated test command starts, the console does not show the following outside the consolidated output:
+- R-106h The test command writes its output on stdout through Mill, with Mill's line prefix.
+- R-047 The test command writes no JUnit XML report.
+- R-040 Nothing written to stdout or stderr by a run that a test command starts reaches the console except through the consolidated output.
+- R-129 No line that Mill's test runner writes for a test class it runs, such as `Running Test Class <name>`, is captured from the processes of a run a test command starts.
+- R-050a the test command neither captures nor changes the output of other tasks named on the same `mill` command line, or Mill's own output
+- R-050b when the test command is run with other tasks, or run multiple times within a single invocation of `mill`, it may interleave output
+- R-044 For each run a test command starts, the console does not show the following outside the consolidated output:
   - Mill's list of failed tests;
   - the progress Mill's test runner shows for the tests of the run's module, such as each worker's current test class and the count of classes completed;
   - ScalaTest's end-of-run summary for the run.
@@ -194,10 +194,10 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-139 filtering and formatting characters are local to the argument to which they are attached
 - R-127a For each filtering character given, human-readable and JSON output omit what that character names: `c` succeeded tests, `x` ignored tests, `e` pending tests, `o` info, `m` markup and `r` pending scopes.
 - R-127b Human-readable and JSON output omit a scope when all its children have been omitted by filtering characters. This is recursive.
-- R-077 When the consolidated test command starts, before any test starts, the consolidated test command deletes or empties each existing file that it will write consolidated output to.
-- R-145 IF a file an `-f` names cannot be deleted or emptied before any test starts, as where a folder is at its path, THEN the consolidated test command fails before any test starts, naming the path, and produces no consolidated output.
-- R-146 IF a file an `-f` names cannot be written, THEN the consolidated test command fails, naming the file, and still writes every other output.
-- R-147 The consolidated test command attempts to delete each file an `-f` names whose output it could not write whole.
+- R-077 When the test command starts, before any test starts, the test command deletes or empties each existing file that it will write consolidated output to.
+- R-145 IF a file an `-f` names cannot be deleted or emptied before any test starts, as where a folder is at its path, THEN the test command fails before any test starts, naming the path, and produces no consolidated output.
+- R-146 IF a file an `-f` names cannot be written, THEN the test command fails, naming the file, and still writes every other output.
+- R-147 The test command attempts to delete each file an `-f` names whose output it could not write whole.
 - R-087 Worker output is captured against a run, module or root.
 
 ### Human-readable output
@@ -235,7 +235,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 
 ### A stopped run
 
-- R-101 Where a run is stopped, only the run is stopped. Each suite that never ran in the stopped run, and that no filter excludes, is aborted with reason *not run*.
+- R-101 Where a run is stopped, only the run is stopped.
 
 ### A run whose process failed
 
@@ -245,19 +245,19 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
   - it reports that it completed while a suite, scope or test opened in it has no closing event.
 - R-073 When a run's process dies, the consolidated output holds every event and all output that the run handed to the operating system before the process died.
 
-### The consolidated test command does not run
+### The test command does not run
 
-- R-061 If a non compile task Mill must complete before starting the consolidated test command fails, then the consolidated test command does not run and produces no consolidated output.
-- R-062 If another goal on the same `mill` command line fails before the consolidated test command starts and Mill's `--keep-going` is not given, then the consolidated test command does not run and produces no consolidated output.
+- R-061 If a non compile task Mill must complete before starting the test command fails, then the test command does not run and produces no consolidated output.
+- R-062 If another goal on the same `mill` command line fails before the test command starts and Mill's `--keep-going` is not given, then the test command does not run and produces no consolidated output.
 
-### A test module the consolidated test command cannot run
+### A test module the test command cannot run
 
-- R-059 IF a module selector resolves to a test module that does not test with the release of this fork that the Mill plugin belongs to, or to a Scala.js test module whose JS environment is not `NodeJs` or `JsDom`, THEN the consolidated test command fails before any test starts, naming each such module, and produces no consolidated output. Examples of such a test module are a module that tests with MUnit, uTest, upstream ScalaTest 3.2.20 or another release of this fork. Each file the consolidated test command was to write consolidated output to is left deleted or emptied.
+- R-059 IF a module selector resolves to a test module that does not test with the release of this fork that the Mill plugin belongs to, or to a Scala.js test module whose JS environment is not `NodeJs` or `JsDom`, THEN the test command fails before any test starts, naming each such module, and produces no consolidated output. Examples of such a test module are a module that tests with MUnit, uTest, upstream ScalaTest 3.2.20 or another release of this fork. Each file the test command was to write consolidated output to is left deleted or emptied.
 
 ## An interrupted test command
 
-- R-069 The consolidated test command has no special behaviour when interrupted, as by Ctrl-C.
+- R-069 The test command has no special behaviour when interrupted, as by Ctrl-C.
 
 ## An unsupported Mill release
 
-- R-093 When the running Mill release is not a supported Mill release, the consolidated test command warns, naming the running Mill version, on the console and in each progress file before any test starts, and in each human-readable and JSON output. Beyond this warning, the consolidated test command's behaviour on that Mill release is undefined.
+- R-093 When the running Mill release is not a supported Mill release, the test command warns, naming the running Mill version, on the console and in each progress file before any test starts, and in each human-readable and JSON output. Beyond this warning, the test command's behaviour on that Mill release is undefined.

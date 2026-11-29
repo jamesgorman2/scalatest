@@ -29,9 +29,11 @@ The filtering characters on a `-fJ` argument omit nodes and messages from the JS
 Enables:
 
 - `SPECIFICATION.md` R-127a and R-127b (on JSON output), R-138 and R-139 (filtering characters on a `-fJ`), R-028 (the tree less what filtering characters omit)
+- `ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library (Start: JSON sinks)
 
 Settles:
 
+- Where a `-fJ`'s filtering characters are applied (`ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library, Start: a JSON sink takes no characters).
 - Whether the JSON output records which filtering characters were applied, or that a node's `contents` had nodes or messages omitted (`../../mill-plugin/consolidated.schema.json` `$defs/testNode` and `$defs/message` are silent).
 - Where the output captured against an omitted test or scope goes (R-127a and R-127b are silent; R-097b attaches output to the most specific identifiable node).
 - Whether a scope is omitted when its tests and scopes are all omitted but a message remains in its `contents`, or output is captured against it (R-127b speaks of its children).
@@ -112,13 +114,14 @@ Builds on features 2 and 3.
 
 Enables:
 
-- `SPECIFICATION.md` R-095b, R-102, R-095a (suites, scopes and tests of a run that does not finish; test classes no run reported), R-130c and R-105 (test classes aborted with reason *not run*), R-101 (test classes a stopped run never ran), R-106c (on a run that does not finish), R-073, R-076, R-144 (a run whose worker died)
+- `SPECIFICATION.md` R-095b, R-102, R-095a (suites, scopes and tests of a run that does not finish; test classes no run reported; test classes a stopped run never ran), R-130c and R-105 (test classes aborted with reason *not run*), R-106c (on a run that does not finish), R-073, R-076, R-144 (a run whose worker died)
 - `ARCHITECTURE.md` § Modules § Consolidation library (Runs that do not complete), § Modules § Mill plugin (Test command: compiles each module's test manifest; Test manifest, on the JVM), § APIs § The emitter and the Mill plugin (a `processFolder` with no event log file is a worker in which no run existed), § APIs § The Mill plugin and the consolidation library (Add a run and Add a process that ended before any run existed in it: the test classes the process was assigned; Add a test class), § Data flow (the module's test classes, on the JVM; failure path)
 
 Settles:
 
-- Whether a suite that has no events, and that a run was to execute, is written inside that run's node or as a child of its module (R-101).
+- Whether a suite that has no events, and that a run was to execute, is written inside that run's node or as a child of its module (R-095a).
 - Whether the `name` of a suite scheduled to run that has no events is its simple or its fully qualified class name (R-095a).
+- Whether an assigned test class that a ScalaTest argument such as `-m` or `-w` keeps from running counts as scheduled to be run, and so is shown as not run (R-095a).
 - How a module records a process that ended before any run existed in it, and the output captured from that process's stdout and stderr (R-076).
 - The reason, if any, that an unfinished run's open suites, scopes and tests carry (R-095b aborts them and states no reason; R-102 gives the run *process failed*, and R-095a gives registered suites, scopes and tests that have no events *not run*).
 

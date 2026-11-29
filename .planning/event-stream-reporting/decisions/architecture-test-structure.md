@@ -91,16 +91,16 @@ Decisions behind `../ARCHITECTURE.md` on how each event's place in the test stru
 
 ---
 
-## A node's ID is its node path, which each suite instance builds from the invocation context it runs in and its own `suiteId`.
+## The test event log identifies each place in a run's test structure by its node path, which each suite instance builds from the invocation context it runs in and its own `suiteId`.
 
 **Alternatives**
 
 - An ID the emitter mints for each suite instance needs a process-wide map of instances, which every run in the JVM pays for, and makes the emitter hold an instance's events until the emitter learns the instance's place in the test structure.
-- An ID from the `suiteId` alone merges the helper suites of two tests into one node with two parents.
+- An ID from the `suiteId` alone merges the helper suites of two tests into one place with two parents.
 
-**Reasoning** The engine sets the invocation context (the node and execution the code on a thread runs in) around each site `../ARCHITECTURE.md` § Modules § ScalaTest core, Emitter lists. An instance therefore knows its parent as it starts. Its ID then follows from the parent's node path and its own place under it, and the `structure` that contains a node is written before the node's first event.
+**Reasoning** The engine sets the invocation context (the node path and execution path the code on a thread runs in) around each site `../ARCHITECTURE.md` § Modules § ScalaTest core, Emitter lists. An instance therefore knows its parent as it starts. Its node path then follows from the parent's node path and its own place under it, and the `structure` that contains a node path is written before the first event at it.
 
-**Costs** IDs grow with nesting, and a helper suite that two tests run is two nodes.
+**Costs** Node paths grow with nesting, and a helper suite that two tests run is at two node paths.
 
 **Settled by** [How are a run's events written to the test event log apart from its test structure?](https://github.com/jamesgorman2/scalatest/issues/110).
 
