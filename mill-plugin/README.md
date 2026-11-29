@@ -67,7 +67,7 @@ The core set alone:
 ./mill --no-daemon plugin.integration.testForked -n org.scalatest.mill.tags.Core
 ```
 
-A change under `dotty/` also needs these steps, at the repository root:
+A change under `dotty/`, or under `jvm/core/`, which `dotty/` builds from, also needs these steps, at the repository root:
 
 - For a change under `dotty/consolidation/`, run the library's tests: `sbt scalatestConsolidation/test`.
 - Before any plugin test, republish the fork and the library (§ Publishing, step 1). The plugin and the fixture builds take them from `~/.ivy2/local`, so without this step they test the old versions.
@@ -112,6 +112,7 @@ Run every test (`plugin.test.testForked + plugin.integration.testForked`) when a
 - `EnglishList`, or the alias in `mill-plugin/plugin/src/scalatest/package.scala`;
 - any library file the tables do not name, such as `Consolidation` or `TreeAssembler`;
 - the event-log format: `dotty/core/src/main/scala/org/scalatest/tools/TestEventLogEmitter.scala` and `dotty/core/src/main/scala/org/scalatest/events/TestEventLog*.scala`;
+- `jvm/core/src/main/scala/org/scalatest/tools/Framework.scala`, because every test worker enters ScalaTest through it, and it holds the stop that ends the whole run while the event-log emitter is on;
 - in `mill-plugin/`: `.mill-version`, `mill`, `mill.bat`, and, in `build.mill`, the `Versions` object and the `plugin.test` and `plugin.integration` modules;
 - the shared integration test helpers: `FixtureBuilds`, `FixtureBuildSteps`, `FixtureBuild`, `FixtureName`, `SharedFixtureBuilds`, `SingleModuleFixture`, `SeveralModulesFixture`, `WorkspaceReset`, `TestCommandResult`, `JsonNode`, `JsonPattern`, `JsonOutputFixture`, `Durations`, `IntegrationEnvironment` and `MillConsole`;
 - the fixture builds that those helpers read: `arguments`, `class-globs-and-framework-arguments`, `json-output` and `several-modules`;
@@ -178,7 +179,7 @@ For example, `mill scalatest/test core.test util.test`.
   - a module whose tests started, from when the test command starts its tests to when the last of its test workers ends;
   - a run whose `RunCompleted`, `RunStopped` or `RunAborted` carries a duration, such as `Run 1: (850 milliseconds)`;
   - a suite or test whose closing event carries a duration;
-  - a scope whose opening and closing ScalaTest both reported.
+  - a scope for which ScalaTest reported both its opening and its closing.
 - **Filtering characters** on an `-o` or `-f` with `H`: each omits one kind of node or message from the human-readable output. `c` omits succeeded tests, `x` ignored tests, `e` pending tests, `o` info messages, `m` markup messages and `r` pending scopes. Where a test was executed more than once, `c` omits each execution that succeeded.
   - A node that a character names is kept as a header where a node beneath it is kept, such as a pending scope holding a failed test under `r`, or a succeeded test that runs a suite under `c`.
   - A scope is omitted, at any depth and whatever its own outcome, where all its child scopes and tests are omitted. A scope with no child scope or test is kept unless a character names it.
