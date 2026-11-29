@@ -26,6 +26,8 @@ enum HumanReadableOutputPlace {
       case InFile(_) => Seq(AreaTag.Json, AreaTag.HumanReadable)
     }
 
+  def areaTagsBeyond(suiteTag: AreaTag): Seq[Tag] = areaTags.filterNot(_ == suiteTag)
+
   def trimmedUncolouredLines(build: FixtureBuild, result: TestCommandResult): Seq[String] =
     this match {
       case OnStdout => result.trimmedHumanReadableLines

@@ -90,13 +90,7 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
     def plainSummaryLine: String = summaryLine.replaceAll("\\{(reset|red|green|yellow|cyan)\\}", "")
   }
 
-  def dataTable(header: String*)(rows: Seq[String]*): String = {
-    val headerAndRows = header +: rows
-    val columnWidths = header.indices.map(column => headerAndRows.map(_(column).length).max)
-    headerAndRows.map(_.zip(columnWidths).map((cell, width) => cell.padTo(width, ' ')).mkString("| ", " | ", " |")).mkString("\n")
-  }
-
-  val runStarts: TestRunPart =TestRunPart.Events("run started\nrun: RunStarting")
+  val runStarts: TestRunPart = TestRunPart.Events("run started\nrun: RunStarting")
 
   val runEndsCompleted: TestRunPart = TestRunPart.Events("run: RunCompleted\nrun ended completed")
 
@@ -114,10 +108,13 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
 
   val addsSucceeds: Vector[String] = Vector("""test "adds": TestStarting""", """test "adds": TestSucceeded""")
 
-  def runOfCalculatorSuite(testEvents: String*): TestRunPart = runOfCalculatorSuiteEndingWith(completedRunEnding, testEvents*)
+  def runOfCalculatorSuite(events: String*): TestRunPart = runOfCalculatorSuiteEndingWith(completedRunEnding, events*)
 
   def runOfCalculatorSuiteEndingWith(runEnding: Seq[String], events: String*): TestRunPart =
     TestRunPart.Events(runEndingWith(runEnding, eventLogOfSuite("CalculatorSuite", addsTest, events*)))
+
+  def calculatorSuiteRunEndedBy(closingEvent: String, ended: String): TestRunPart =
+    runOfCalculatorSuiteEndingWith(Vector(closingEvent, s"run ended $ended"), addsSucceeds*)
 
   def runOfCalculatorSuiteHolding(nodes: String, testEvents: String*): TestRunPart =
     TestRunPart.Events(completedRunOf(eventLogOfSuite("CalculatorSuite", nodes, testEvents*)))
@@ -162,6 +159,15 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
     act(consolidation)
     consolidation.end(endedAt)
     output
+  }
+
+  def consolidateInto(
+    humanReadableSinks: Seq[HumanReadableOutputSink] = Vector.empty,
+    jsonSinks: Seq[JsonOutput => Unit] = Vector.empty
+  )(act: Consolidation => Unit): Unit = {
+    val consolidation = Consolidation.start(humanReadableSinks, jsonSinks)
+    act(consolidation)
+    consolidation.end()
   }
 
   def colourMarkedOutputAfter(act: Consolidation => Unit): ColourMarkedOutput = outputAfter()(act).colourMarkedOutput

@@ -18,7 +18,9 @@ final class TestCommandOutputArgumentsSpec
     with StackSuiteFixture {
 
   private val sharedCalculatorSuiteBuild: SharedFixtureBuild =
-    sharedFixtureBuild(FixtureName.arguments, WorkspaceReset.noModuleFolders)(_.addSuites("CalculatorSuite"))
+    sharedFixtureBuild(FixtureName.arguments, WorkspaceReset.noModuleFolders.and(WorkspaceReset.noMarkersFolder))(_.addSuites("CalculatorSuite"))
+
+  private val addsTwoNumbersMarker: String = "CalculatorSuite.addsTwoNumbers"
 
   private val calculatorSuiteOutput: Seq[String] = Seq(
     "[core.test]",
@@ -46,6 +48,20 @@ final class TestCommandOutputArgumentsSpec
     And("Mill's ticker is on")
     When("mill scalatest/test core.test is invoked")
     sharedCalculatorSuiteBuild.use(_.runTestCommandWithTickerAndColour("core.test"))
+  }
+
+  private def calculatorSuiteRunWithBareO[A](outcome: (FixtureBuild, TestCommandResult) => A): A = {
+    givenCalculatorSuite()
+    sharedCalculatorSuiteBuild.use { build =>
+      outcome(build, whenInvokedWith("-o")(build.runTestCommand))
+    }
+  }
+
+  private def theTestAddsTwoNumbersShouldHaveRun(keyword: String => Unit, build: FixtureBuild, result: TestCommandResult): Unit = {
+    keyword("the test adds two numbers should have run")
+    withClue(result.debugString) {
+      os.exists(build.markersFolder / addsTwoNumbersMarker) shouldBe true
+    }
   }
 
   private def testCommandPrefixOf(result: TestCommandResult): String =
@@ -77,10 +93,10 @@ final class TestCommandOutputArgumentsSpec
       }
     }
 
-    Scenario("With no -o, no line on stderr but Mill's line naming the task carries the test command's prefix", AreaTag.Capture) {
+    Scenario("With no -o, no line on stderr other than Mill's line naming the task carries the test command's prefix", AreaTag.Capture) {
       val result = calculatorSuiteRunWithTickerAndColour()
 
-      Then("no line on stderr but Mill's own line naming the task should carry the test command's prefix")
+      Then("no line on stderr other than Mill's own line naming the task should carry the test command's prefix")
       withClue(result.debugString) {
         val prefix = testCommandPrefixOf(result)
         result.stderrLines.filter(_.startsWith(prefix)).filterNot(isMillsTaskNameLine(prefix, _)) shouldBe empty
@@ -88,25 +104,18 @@ final class TestCommandOutputArgumentsSpec
     }
 
     Scenario("With a bare -o, stdout holds no consolidated output", AreaTag.Capture) {
-      givenCalculatorSuite()
-      val result = sharedCalculatorSuiteBuild.use { build =>
-        whenInvokedWith("-o")(build.runTestCommand)
+      calculatorSuiteRunWithBareO { (_, result) =>
+        stdoutShouldHoldNoConsolidatedOutput(Then, result)
       }
-
-      stdoutShouldHoldNoConsolidatedOutput(Then, result)
     }
 
     Scenario("With a bare -o, the console holds none of the run's lines", AreaTag.Capture) {
-      givenCalculatorSuite()
-      val result = sharedCalculatorSuiteBuild.use { build =>
-        whenInvokedWith("-o")(build.runTestCommand)
-      }
-
-      Then("no line on the console should hold dividing now")
-      withClue(result.debugString) {
-        // A build that failed before the test ran would pass the check below trivially.
-        result.succeeded shouldBe true
-        result.consoleLines.filter(_.contains("dividing now")) shouldBe empty
+      calculatorSuiteRunWithBareO { (build, result) =>
+        Then("no line on the console should hold dividing now")
+        withClue(result.debugString) {
+          result.consoleLines.filter(_.contains("dividing now")) shouldBe empty
+        }
+        theTestAddsTwoNumbersShouldHaveRun(And, build, result)
       }
     }
 

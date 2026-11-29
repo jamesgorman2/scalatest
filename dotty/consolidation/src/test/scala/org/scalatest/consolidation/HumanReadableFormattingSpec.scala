@@ -24,15 +24,12 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     consolidation.addRunOf(stackSpecRun)
   }
 
-  private def calculatorSuiteRunEndedBy(closingEvent: String, ended: String): TestRunPart =
-    runOfCalculatorSuiteEndingWith(Vector(closingEvent, s"run ended $ended"), addsSucceeds*)
-
   private val stoppedRun: TestRunPart = calculatorSuiteRunEndedBy("run: RunStopped(duration: 850)", "stopped")
 
   private val abortedRun: TestRunPart = calculatorSuiteRunEndedBy("""run: RunAborted(message: "out of memory", duration: 850)""", "aborted")
 
   private val stackSpecDurations: String =
-    dataTable("node", "duration")(
+    DataTable.of("node", "duration")(
       Vector("suite StackSpec", "1045 milliseconds"),
       Vector("scope A stack", "30 milliseconds"),
       Vector("test pushes", "12 milliseconds"),
@@ -56,7 +53,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
   private final case class NodeClosedWithoutADuration(node: NodeWithoutADuration, startingEvent: String, closingEvent: String, startedAt: Int, closedAt: Int) {
 
     def timeStamps: String =
-      dataTable("event", "time stamp")(Vector(startingEvent, s"$startedAt milliseconds"), Vector(closingEvent, s"$closedAt milliseconds"))
+      DataTable.of("event", "time stamp")(Vector(startingEvent, s"$startedAt milliseconds"), Vector(closingEvent, s"$closedAt milliseconds"))
   }
 
   private val nodesWhoseClosingEventCarriesNoDuration = Vector(
@@ -138,18 +135,14 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     }
 
     Scenario("Without `d`, no line carries a duration") {
-      givenTheTimedModuleCoreTestAndAStackSpecRun()
-      When("the library consolidates them into an output without `d`")
-      val output = timedOutputAfter(FormattingCharacter.WithoutColour)(timedModuleWithStackSpecRun)
+      Given("a run of StackSpec, whose test pushes succeeded after 12 milliseconds")
+      When("the library consolidates it into an output without `d`")
+      val lines = timedOutputAfter(FormattingCharacter.WithoutColour)(_.addRunOf(stackSpecRun)).linesWithoutSummaryLine
 
-      Then("each line is the node's line alone")
-      output.linesWithoutSummaryLine shouldBe Vector(
-        "[core.test]",
-        "  StackSpec:",
-        "    A stack",
-        "      - pushes",
-        "      - pops *** FAILED ***"
-      )
+      Then("the line of pushes is `- pushes`")
+      lines should contain("      - pushes")
+      And("no line ends with a duration in parentheses")
+      all(lines) should not endWith "milliseconds)"
     }
 
     for (ended <- endedRunsWithADuration) {

@@ -5,6 +5,7 @@ import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.HumanReadableOutputPlace.InTestsTxt
 import org.scalatest.mill.HumanReadableOutputPlace.OnStdout
+import org.scalatest.mill.tags.AreaTag
 import org.scalatest.mill.tags.HumanReadable
 
 @HumanReadable
@@ -134,7 +135,7 @@ final class TestCommandFormattingCharactersSpec
     )
 
     for (output <- outputsWithoutW) {
-      Scenario(s"Human-readable output ${output.place.location} without w is in colour", output.place.areaTags*) {
+      Scenario(s"Human-readable output ${output.place.location} without w is in colour", output.place.areaTagsBeyond(AreaTag.HumanReadable)*) {
         sharedStackSpecBuild.use { build =>
           givenTheBackground()
           val result = whenInvokedWith(output.arguments*)(build.runTestCommand)
@@ -150,7 +151,7 @@ final class TestCommandFormattingCharactersSpec
     )
 
     for (output <- outputsWithW) {
-      Scenario(s"Human-readable output ${output.place.location} with w has no colour", output.place.areaTags*) {
+      Scenario(s"Human-readable output ${output.place.location} with w has no colour", output.place.areaTagsBeyond(AreaTag.HumanReadable)*) {
         sharedStackSpecBuild.use { build =>
           givenTheBackground()
           val result = whenInvokedWith(output.arguments*)(build.runTestCommand)
@@ -171,7 +172,7 @@ final class TestCommandFormattingCharactersSpec
       }
     }
 
-    Scenario(s"With d on -fH, the line for ${pushesWithADuration.description} in the file tests.txt ends with its duration", InTestsTxt.areaTags*) {
+    Scenario(s"With d on -fH, the line for ${pushesWithADuration.description} in the file tests.txt ends with its duration", InTestsTxt.areaTagsBeyond(AreaTag.HumanReadable)*) {
       sharedStackSpecBuild.use { build =>
         givenTheBackground()
         val result = whenInvokedWith("-o", "-fHd", "tests.txt")(build.runTestCommand)
@@ -226,7 +227,7 @@ final class TestCommandFormattingCharactersSpec
       }
     }
 
-    Scenario("w on -oH leaves the file's colour", InTestsTxt.areaTags*) {
+    Scenario("w on -oH leaves the file's colour", InTestsTxt.areaTagsBeyond(AreaTag.HumanReadable)*) {
       sharedStackSpecBuild.use { build =>
         givenTheBackground()
         val result = whenInvokedWith("-oHw", "-fH", "tests.txt")(build.runTestCommand)

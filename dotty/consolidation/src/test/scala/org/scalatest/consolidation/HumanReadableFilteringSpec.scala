@@ -13,7 +13,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val withoutColour: Vector[FormattingCharacter] = Vector(FormattingCharacter.WithoutColour)
 
-  private val stoppedRun: TestRunPart = runOfCalculatorSuiteEndingWith(Vector("run: RunStopped", "run ended stopped"), addsSucceeds*)
+  private val stoppedRun: TestRunPart = calculatorSuiteRunEndedBy("run: RunStopped", "stopped")
 
   private val runWithMessages: TestRunPart =
     runOfCalculatorSuiteEndingWith(
@@ -39,18 +39,17 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
   private val stackSpecTests = Vector("- pushes", failedPops, "- peeks !!! IGNORED !!!", "- clears (pending)", "- has size 0")
 
   private val stackSpecNodes: String =
-    Vector(
-      "| node                  | outcome   | messages                                               |",
-      "| scope A stack         |           |                                                        |",
-      "|   test pushes         | succeeded | note pushed                                            |",
-      "|   test pops           | failed    | info checked, markup popped, note noted, alert alerted |",
-      "|   test peeks          | ignored   |                                                        |",
-      "|   test clears         | pending   |                                                        |",
-      "| scope A set           |           |                                                        |",
-      "|   scope when empty    |           | info built                                             |",
-      "|     test has size 0   | succeeded |                                                        |",
-      "| scope A queue         | pending   |                                                        |"
-    ).mkString("\n")
+    DataTable.of("node", "outcome", "messages")(
+      Vector("scope A stack", "", ""),
+      Vector("  test pushes", "succeeded", "note pushed"),
+      Vector("  test pops", "failed", "info checked, markup popped, note noted, alert alerted"),
+      Vector("  test peeks", "ignored", ""),
+      Vector("  test clears", "pending", ""),
+      Vector("scope A set", "", ""),
+      Vector("  scope when empty", "", "info built"),
+      Vector("    test has size 0", "succeeded", ""),
+      Vector("scope A queue", "pending", "")
+    )
 
   private def andTheFailedTestPopsIsKept(lines: Vector[String]): Assertion = {
     And(s"the failed test pops is kept, as `$failedPops`")
@@ -142,7 +141,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
   }
 
   private val messagesOfPops: String =
-    dataTable("kind", "message")(Vector("info", "checked"), Vector("markup", "popped"), Vector("note", "noted"), Vector("alert", "alerted"))
+    DataTable.of("kind", "message")(Vector("info", "checked"), Vector("markup", "popped"), Vector("note", "noted"), Vector("alert", "alerted"))
 
   private val messagesEveryFilteringCharacterKeeps = Vector(KeptMessage(MessageKind.Note, "noted"), KeptMessage(MessageKind.Alert, "alerted"))
 
@@ -226,6 +225,8 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       val lines = linesUnder(InfoMessages)(stackSpecRun)
 
       Then("the info checked is omitted")
+      // Without this, an output holding no line would pass the checks below.
+      lines should not be empty
       lines should not contain "[info] checked"
       And("the info built is omitted")
       lines should not contain "[info] built"
