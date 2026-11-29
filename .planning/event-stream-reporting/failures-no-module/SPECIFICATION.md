@@ -14,6 +14,7 @@ Today, a failure that belongs to no module escapes the test command. Such a fail
 
 - [../SPECIFICATION.md](../SPECIFICATION.md) — the epic's specification, whose requirements the last table of § Acceptance criteria cites.
 - [../ROADMAP.md](../ROADMAP.md) — the epic's roadmap, whose feature 20 covers the output captured outside a run, which § Out of scope excludes.
+- [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — the decisions behind this specification.
 
 Terms are defined in `.docs/ubiquitous-language.md`.
 
@@ -25,11 +26,11 @@ Terms are defined in `.docs/ubiquitous-language.md`.
   - as the test command reads that evaluation's results;
   - as the test command attaches a module's failure.
 - Attaching each failure that belongs to no module to the root. The root's failure shows the thrown exception in the same form as a module's failure shows the error of a task that threw (`mill-plugin/plugin/src/org/scalatest/mill/ThrownException.scala`, `ThrownException.error`).
-- After a failure that belongs to no module, writing the consolidated output to each output that the output arguments name. The output holds:
+- After a failure that belongs to no module, waiting until the tests of each selected test module whose tests started have ended, then writing the consolidated output to each output that the output arguments name. The output holds:
   - the root with its failure;
   - each selected test module that was due to run when the test command caught the failure that belongs to no module, and whose tests never started, holding a failure saying that its tests did not run as well as each failure that the module held when the test command caught the failure that belongs to no module;
   - each selected test module that failed before its tests could be due to run, such as one whose dependencies failed to resolve, holding exactly the failures it held when the test command caught the failure that belongs to no module, and no failure saying that its tests did not run;
-  - each selected test module whose tests started, in the state it had when the test command caught the failure that belongs to no module.
+  - each selected test module whose tests started, in the state it had once its tests ended.
 - Failing the test command on a failure that belongs to no module. Where a failure is attached to the root, Mill's report that the test command failed names the root as failed.
 - The test command handles an `-f` file that cannot be written, and sets the root's end time, as it does today.
 - `mill-plugin/JSON.md` § Root and `mill-plugin/README.md` § Running the test command state that the test command attaches each failure that belongs to no module to the root. Each says today that the test command attaches no failure to the root.
@@ -42,6 +43,7 @@ The consolidation library already shows a root with a failure attached, in the h
 
 - A failure before the test command starts the selected modules' tests, such as the exception that Mill's evaluation of the selected modules' check tasks throws.
 - A failure thrown while the test command writes the consolidated output, as it ends the consolidation.
+- A failure that belongs to no module after which the test command could wait for a started module's tests to end only by non-trivial means. After such a failure, the test command writes no consolidated output, as it does today.
 - Output captured against the root or a module outside a run: [../ROADMAP.md](../ROADMAP.md) § 20. Output that belongs to no run.
 - Special handling of an interrupt, as by Ctrl-C.
 
@@ -92,12 +94,17 @@ Feature: Failures attached to the root
         | stdout               | -oH           |
         | the file `tests.txt` | -fH tests.txt |
 
-  Rule: A test that ended before a failure that belongs to no module keeps its result
+  Rule: The tests of a module whose tests started run to their end after a failure that belongs to no module
 
-    Scenario: AC-005 A test that ended before the failure keeps its result
-      Given `StackSuite` has ended before a failure that belongs to no module occurs
+    Scenario Outline: AC-005 A test of a module whose tests started keeps its result
+      Given `StackSuite` <timing> a failure that belongs to no module occurs
       When `mill scalatest/test core.test` is invoked
       Then the human-readable output on stdout should show `pushes` as succeeded
+
+      Examples: When the test runs relative to the failure
+        | timing                    |
+        | has ended before          |
+        | is still running when     |
 
   Rule: A selected test module holds a failure saying that its tests did not run only when it was due to run and its tests never started
 
