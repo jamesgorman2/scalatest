@@ -137,7 +137,7 @@ final class TestCommandFilteringCharactersSpec
   private def stdoutShouldHoldNoLine(keyword: String => Unit, result: TestCommandResult, line: String): Unit = {
     keyword(s"the human-readable output on stdout should hold no line $line")
     withClue(result.debugString) {
-      // Stdout holding no human-readable output would hold no line trivially.
+      // With no human-readable output on stdout, the check below would pass trivially.
       result.humanReadableLines should not be empty
       result.trimmedHumanReadableLines should not contain line
     }
