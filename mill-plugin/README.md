@@ -67,10 +67,17 @@ The core set alone:
 ./mill --no-daemon plugin.integration.testForked -n org.scalatest.mill.tags.Core
 ```
 
-A change to any source the fork or the library is built from also needs the steps below, at the repository root. Such sources include everything under `dotty/`, `jvm/`, `project/` and `scalatest-doc/`, and `build.sbt`: `dotty/` copies its sources from `jvm/`, `project/`'s generators write further sources for it and copy `scalatest-doc/src/main/html` into its resources, and `project/` and `build.sbt` define what sbt publishes.
+A change to any source the fork or the library is built from also needs these steps, at the repository root:
 
 - For a change under `dotty/consolidation/`, run the library's tests: `sbt scalatestConsolidation/test`.
 - Before any plugin test, republish the fork and the library (§ Publishing, step 1). The plugin and the fixture builds take them from `~/.ivy2/local`, so without this step they test the old versions.
+
+These sources are `build.sbt` and everything under:
+
+- `dotty/`;
+- `jvm/`, from which `dotty/` copies its sources;
+- `project/`, whose generators write further sources for `dotty/` and copy `scalatest-doc/src/main/html` into its resources, and which, with `build.sbt`, defines what sbt publishes;
+- `scalatest-doc/`.
 
 Run a tag when one of its files changes. Paths are from the repository root. A name without a path is in `mill-plugin/plugin/src/org/scalatest/mill/`, or, where marked "in the library", in `dotty/consolidation/src/main/scala/org/scalatest/consolidation/`.
 
@@ -98,11 +105,13 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 | | `discoveredTestClasses`, `attachingDiscoveryOutput`, `startWorker`, `eventLogFileName` | `Capture` |
 | | `reportNoTestResultForClassGlobs` | `Arguments` |
 
-For a change to an integration spec in `mill-plugin/plugin/integration/src/org/scalatest/mill/`, such as `TestCommandOutputFilesSpec`, `TestCommandFormattingCharactersSpec` or `TestCommandFilteringCharactersSpec`, run its own tags.
+For a change to an integration spec in `mill-plugin/plugin/integration/src/org/scalatest/mill/`, such as `TestCommandOutputFilesSpec`, run its own tags.
 
 For a change to one of these, run the tags of every suite that uses it, directly or through a helper:
 
-- an integration test helper in `mill-plugin/plugin/integration/src/org/scalatest/mill/`, other than those the list below names. For example, `StackSuiteFixture`, `CoreTestCommandStep` and `HumanReadableOutputFile` need `Arguments`, `Json`, `HumanReadable` and `Capture`, and `WorkspaceEntries` needs `Arguments`, `Json` and `HumanReadable`;
+- an integration test helper in `mill-plugin/plugin/integration/src/org/scalatest/mill/`, other than those the list below names. For example:
+  - `StackSuiteFixture`, `CoreTestCommandStep` and `HumanReadableOutputFile` need `Arguments`, `Json`, `HumanReadable` and `Capture`;
+  - `WorkspaceEntries` needs `Arguments`, `Json` and `HumanReadable`;
 - a fixture build under `mill-plugin/plugin/integration/resources/`, other than those the list below names, except a change to its plugin header. For example, `formatting-characters` and `filtering` need `HumanReadable` and `Json`.
 
 Run every test (`plugin.test.testForked + plugin.integration.testForked`) when any of these change:
@@ -112,7 +121,7 @@ Run every test (`plugin.test.testForked + plugin.integration.testForked`) when a
 - `EnglishList`, or the alias in `mill-plugin/plugin/src/scalatest/package.scala`;
 - any library file the tables do not name, such as `Consolidation` or `TreeAssembler`;
 - the event-log format: `dotty/core/src/main/scala/org/scalatest/tools/TestEventLogEmitter.scala` and `dotty/core/src/main/scala/org/scalatest/events/TestEventLog*.scala`;
-- `jvm/core/src/main/scala/org/scalatest/tools/Framework.scala`, because every test worker enters ScalaTest through it, and it holds the stop that ends the whole run while the event-log emitter is on;
+- `jvm/core/src/main/scala/org/scalatest/tools/Framework.scala`, because every test worker enters ScalaTest through it and, while the event-log emitter is on, it gives a run's suites one shared `Stopper`, so a stop request stops the whole run;
 - in `mill-plugin/`: `.mill-version`, `mill`, `mill.bat`, and, in `build.mill`, the `Versions` object and the `plugin.test` and `plugin.integration` modules;
 - the shared integration test helpers: `FixtureBuilds`, `FixtureBuildSteps`, `FixtureBuild`, `FixtureName`, `SharedFixtureBuilds`, `SingleModuleFixture`, `SeveralModulesFixture`, `WorkspaceReset`, `TestCommandResult`, `JsonNode`, `JsonPattern`, `JsonOutputFixture`, `Durations`, `IntegrationEnvironment` and `MillConsole`;
 - the fixture builds that those helpers read: `arguments`, `class-globs-and-framework-arguments`, `json-output` and `several-modules`;
@@ -173,14 +182,20 @@ For example, `mill scalatest/test core.test util.test`.
 - **An `-o` with `H`, such as `-oH` or `-oHP`, or no `-o`**: stdout holds the human-readable output, in colour unless the `-o` holds `w`, with durations where it holds `d`, and without the nodes and messages its filtering characters omit.
 - **An `-o` without `H`**, such as a bare `-o`, `-oP` or `-ow`: stdout holds no consolidated output. The tests still run and decide the result.
 - **`-fJ <path>`**: once every run has ended, the file at `<path>` holds the JSON output ([JSON.md](JSON.md)), whatever the tests' outcomes. Each `-fJ` file holds the same JSON output. Formatting and filtering characters on an `-fJ`, such as `-fJwc <path>`, leave its JSON output unchanged.
-- **An `-f` with `H`, such as `-fH <path>` or `-fHP <path>`**: once every run has ended, the file at `<path>` holds the human-readable output as an `-o` with the same characters writes it to stdout, without Mill's prefix, such as `1] `. The output is in colour, written as ANSI escape codes, unless the `-f` holds `w`. Each line ends with the platform's line separator.
+- **An `-f` with `H`, such as `-fH <path>` or `-fHP <path>`**: once every run has ended, the file at `<path>` holds the human-readable output as an `-o` with the same characters writes it to stdout, without Mill's prefix, such as `1] `. Colour is written as ANSI escape codes. Each line ends with the platform's line separator.
 - **`w`** on an `-o` or `-f` with `H`: the human-readable output has no colour.
-- **`d`** on an `-o` or `-f` with `H`: the line of each node that has a duration ends with a space and the duration in parentheses, as ScalaTest's `-oD` prints a test's duration, such as `- pushes (12 milliseconds)`. A line that is hidden without `d` stays hidden. These nodes have a duration:
+- **`d`** on an `-o` or `-f` with `H`: the line of each node that has a duration ends with a space and the duration in parentheses, as ScalaTest's `-oD` prints a test's duration, such as `- pushes (12 milliseconds)`. A line that is omitted without `d` is also omitted with it. These nodes have a duration:
   - a module whose tests started, from when the test command starts its tests to when the last of its test workers ends;
   - a run whose `RunCompleted`, `RunStopped` or `RunAborted` carries a duration, such as `Run 1: (850 milliseconds)`;
   - a suite or test whose closing event carries a duration;
   - a scope for which ScalaTest reported both its opening and its closing.
-- **Filtering characters** on an `-o` or `-f` with `H`: each omits one kind of node or message from the human-readable output. `c` omits succeeded tests, `x` ignored tests, `e` pending tests, `o` info messages, `m` markup messages and `r` pending scopes. Where a test was executed more than once, `c` omits each execution that succeeded.
+- **Filtering characters** on an `-o` or `-f` with `H`: each omits one kind of node or message from the human-readable output:
+  - `c` omits succeeded tests. Where a test was executed more than once, it omits each execution that succeeded.
+  - `x` omits ignored tests.
+  - `e` omits pending tests.
+  - `o` omits info messages.
+  - `m` omits markup messages.
+  - `r` omits pending scopes.
   - A node that a character names is kept as a header where a node beneath it is kept, such as a pending scope holding a failed test under `r`, or a succeeded test that runs a suite under `c`.
   - A scope is omitted, at any depth and whatever its own outcome, where all its child scopes and tests are omitted. A scope with no child scope or test is kept unless a character names it.
   - Modules, runs and suites are never omitted.
