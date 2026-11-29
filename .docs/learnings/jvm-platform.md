@@ -1,6 +1,6 @@
 ---
 kind: jvm-platform
-description: How JDK APIs and Scala source text behave differently by operating system, especially on Windows. Read before sharing a file or stream between processes, creating a symbolic link in a test, or comparing a multi-line literal with text.
+description: How JDK APIs, Scala source text and checked-out files behave differently by operating system, especially on Windows. Read before sharing a file or stream between processes, creating a symbolic link in a test, or comparing, searching or editing multi-line text.
 ---
 
 <learning>
@@ -20,9 +20,11 @@ Catch the `IOException` from creating the link and cancel the test, rather than 
 </learning>
 
 <learning>
-date: 2026-11-27
+date: 2026-11-29
 ---
-A Scala triple-quoted string literal takes its line endings from the bytes of the source file. Where git checks `.scala` files out with native line endings (a `text` attribute in `.gitattributes`, or `core.autocrlf=true`), a multi-line literal holds `\r\n` on Windows and `\n` elsewhere. `stripMargin` keeps the `\r`. A literal compared with, searched for in, or replaced within text that ends lines in `\n`, such as a generated or fixture file, then fails to match on Windows only.
+Where git checks files out with native line endings (a `text` or `text=auto` attribute in `.gitattributes`, or `core.autocrlf=true`), a checked-out text file ends its lines in `\r\n` on Windows and `\n` elsewhere. This holds for a fixture or resource file a test reads or edits, and for a `.scala` file: a Scala triple-quoted string literal takes its line endings from the source file's bytes, and `stripMargin` keeps the `\r`. Text joined with `"\n"` in code ends its lines in `\n` everywhere. Comparing, searching or replacing multi-line text from one of these sources within text from another therefore fails on Windows only.
 
-Do not rely on a literal's line endings. Build multi-line text from lines joined with `"\n"`, or normalise both sides with `linesIterator` before comparing or searching.
+- Build multi-line text in code from lines joined with `"\n"`, never from a literal.
+- Before comparing or searching text read from a checked-out file, replace each `\r\n` in it with `\n`, or compare `linesIterator` on both sides.
+- When writing an edited file back, write it with the line ending it was read with, so that a byte comparison with the checked-out original still holds.
 </learning>
