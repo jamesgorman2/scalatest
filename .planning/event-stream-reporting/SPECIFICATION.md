@@ -162,7 +162,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 
 - R-046a Tests do not fail when ignored or pending
 - R-046b Scopes do not fail when pending
-- R-046c A node other than an ignored or pending test or a pending scope fails when it has an error, a compilation error included, or when it is aborted or stopped.
+- R-046c A node fails when it has an error, a compilation error included, or when it is aborted or stopped, unless the node is an ignored test, a pending test or a pending scope.
 - R-137 The consolidated test command fails if any node has failed.
 
 ### Consolidated test command outputs
@@ -235,7 +235,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 
 ### A stopped run
 
-- R-101 Where a run is stopped, only the run is stopped. Each suite that the stopped run never started, and that no filter excludes, is aborted with reason *not run*.
+- R-101 Where a run is stopped, only the run is stopped. Each suite that never ran in the stopped run, and that no filter excludes, is aborted with reason *not run*.
 
 ### A run whose process failed
 

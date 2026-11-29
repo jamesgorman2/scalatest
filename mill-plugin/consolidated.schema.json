@@ -339,7 +339,7 @@
       "additionalProperties": false
     },
     "testNode": {
-      "description": "A suite, scope or test: one execution of it, so a node that ran more than once is one node for each time it ran. A node's opening event is the first `SuiteStarting`, `ScopeOpened` or `TestStarting` that reports it, and its closing event is the event that reports how it ended. No node's outcome is rolled up from its children.",
+      "description": "A suite, scope or test: one execution of it, so a node that ran more than once is one node for each time it ran. A node's opening event is the first `SuiteStarting`, `ScopeOpened` or `TestStarting` that reports it. Its closing event is the event that reports how the node ended. No node's outcome is rolled up from its children.",
       "type": "object",
       "properties": {
         "kind": {
