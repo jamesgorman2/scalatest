@@ -62,12 +62,12 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
       parent.get("contents").fold(Vector.empty[JsonValue])(_.items.flatMap(child => child +: allNodesUnder(child)))
   }
 
-  def startedWithoutMill(json: JsonSink): Consolidation =
-    Consolidation.start(jsonSinks = Vector(json), moduleSelectors = Vector(moduleSelectedAsItself))
+  def startedWithoutMill(json: JsonSink, humanReadableSinks: Seq[HumanReadableOutputSink] = Vector.empty): Consolidation =
+    Consolidation.start(humanReadableSinks, jsonSinks = Vector(json), moduleSelectors = Vector(moduleSelectedAsItself))
 
   def jsonOutputAfter(act: Consolidation => Unit): JsonSink = {
     val json = new JsonSink
-    consolidateInto(jsonSinks = Vector(json), moduleSelectors = Vector(moduleSelectedAsItself))(act)
+    endAfter(startedWithoutMill(json))(act)
     json
   }
 

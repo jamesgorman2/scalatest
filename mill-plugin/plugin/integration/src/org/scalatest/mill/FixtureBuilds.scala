@@ -76,7 +76,7 @@ trait FixtureBuilds { this: should.Matchers =>
       build.anyTestWorkerStarted shouldBe false
     }
 
-  protected def shouldHaveRun(build: FixtureBuild, result: TestCommandResult, marker: String): Unit =
+  protected def shouldHaveRun(build: FixtureBuild, result: TestCommandResult, marker: TestMarker): Unit =
     withClue(result.debugString) {
       build.hasMarker(marker) shouldBe true
     }
@@ -122,13 +122,27 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
     build.markers shouldBe empty
   }
 
-  protected def theTestShouldHaveRun(keyword: String => Unit, test: String, marker: String, build: FixtureBuild, result: TestCommandResult): Unit = {
-    keyword(s"the test $test should have run")
+  protected def theTestShouldHaveRun(keyword: String => Unit, marker: TestMarker, build: FixtureBuild, result: TestCommandResult): Unit = {
+    keyword(s"the test ${marker.test} should have run")
     shouldHaveRun(build, result, marker)
   }
 
+  private val stdoutShouldHoldNoConsolidatedOutputStep: String = "stdout should hold no consolidated output"
+
   protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, result: TestCommandResult): Unit = {
-    keyword("stdout should hold no consolidated output")
+    keyword(stdoutShouldHoldNoConsolidatedOutputStep)
+    shouldHoldNoConsolidatedOutput(result)
+  }
+
+  protected def stdoutShouldHoldNoConsolidatedOutputThoughTheTestRan(
+      keyword: String => Unit,
+      marker: TestMarker,
+      build: FixtureBuild,
+      result: TestCommandResult
+  ): Unit = {
+    keyword(stdoutShouldHoldNoConsolidatedOutputStep)
+    // A test command that failed before any test started would pass the check below.
+    shouldHaveRun(build, result, marker)
     shouldHoldNoConsolidatedOutput(result)
   }
 

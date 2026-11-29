@@ -1,6 +1,7 @@
 package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
@@ -26,14 +27,14 @@ final class HumanReadableOutputsSpec extends AnyFeatureSpec with GivenWhenThen w
     written
   }
 
-  private def outputWithoutFormattingCharactersBesideOneWith(character: FormattingCharacter): OutputSink = {
+  private def outputWithoutFormattingCharactersConsolidatedBesideOneWith(character: FormattingCharacter, run: TestRunPart): OutputSink = {
     And(s"an output with `${character.character}`")
     val withCharacter = new OutputSink
     And("an output without formatting characters")
     val withoutFormatting = new OutputSink
 
     When("the library consolidates it into both outputs")
-    consolidateInto(Vector(withCharacter.withFormatting(character), withoutFormatting.coloured))(_.addRunOf(failedRun))
+    consolidateInto(Vector(withCharacter.withFormatting(character), withoutFormatting.coloured))(_.addRunOf(run))
     withoutFormatting
   }
 
@@ -41,7 +42,7 @@ final class HumanReadableOutputsSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("`d` on one output adds no duration to another output") {
       Given("a run of CalculatorSuite, whose test adds failed after 12 milliseconds")
-      val withoutFormatting = outputWithoutFormattingCharactersBesideOneWith(FormattingCharacter.Durations)
+      val withoutFormatting = outputWithoutFormattingCharactersConsolidatedBesideOneWith(FormattingCharacter.Durations, failedRun)
 
       Then("the output without formatting characters shows the line of adds with no duration, as `- adds *** FAILED ***`")
       val addsLine = withoutFormatting.linesWithoutSummaryLine.last
@@ -51,7 +52,7 @@ final class HumanReadableOutputsSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("`w` on one output leaves another output in colour") {
       Given("a run of CalculatorSuite, whose test adds failed")
-      val withoutFormatting = outputWithoutFormattingCharactersBesideOneWith(FormattingCharacter.WithoutColour)
+      val withoutFormatting = outputWithoutFormattingCharactersConsolidatedBesideOneWith(FormattingCharacter.WithoutColour, failedRun)
 
       Then("the output without formatting characters shows the line of adds in red")
       val addsLine = withoutFormatting.colourMarkedOutput.treeLines.last

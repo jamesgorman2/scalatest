@@ -165,8 +165,10 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
     moduleSelectors: Seq[ModuleSelector] = Vector.empty,
     startedAt: Option[Instant] = None,
     endedAt: Option[Instant] = None
-  )(act: Consolidation => Unit): Unit = {
-    val consolidation = Consolidation.start(humanReadableSinks, jsonSinks, moduleSelectors, startedAt = startedAt)
+  )(act: Consolidation => Unit): Unit =
+    endAfter(Consolidation.start(humanReadableSinks, jsonSinks, moduleSelectors, startedAt = startedAt), endedAt)(act)
+
+  def endAfter(consolidation: Consolidation, endedAt: Option[Instant] = None)(act: Consolidation => Unit): Unit = {
     act(consolidation)
     consolidation.end(endedAt)
   }

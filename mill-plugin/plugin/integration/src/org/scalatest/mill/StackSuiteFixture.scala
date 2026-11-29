@@ -72,11 +72,11 @@ trait StackSuiteFixture
 
     def noFileExistedAt(file: os.SubPath): String = s"no file existed at $file"
 
-    val pushesMarker: String = "StackSuite.pushes"
+    val pushesMarker: TestMarker = TestMarker("pushes", "StackSuite.pushes")
 
-    val popsMarker: String = "StackSuite.pops"
+    val popsMarker: TestMarker = TestMarker("pops", "StackSuite.pops")
 
-    private val pushesMarkerLine: String = s"""    Files.write(markers.resolve("$pushesMarker"), Array.emptyByteArray)"""
+    private val pushesMarkerLine: String = s"""    Files.write(markers.resolve("${pushesMarker.fileName}"), Array.emptyByteArray)"""
   }
 
   extension (build: FixtureBuild) {
@@ -104,12 +104,6 @@ trait StackSuiteFixture
   protected def neitherTestShouldHaveRun(keyword: String => Unit, build: FixtureBuild): Unit = {
     keyword("neither pushes nor pops should have run")
     Seq(StackSuiteSample.pushesMarker, StackSuiteSample.popsMarker).filter(build.hasMarker) shouldBe empty
-  }
-
-  protected def stdoutShouldHoldNoConsolidatedOutputThoughPushesRan(keyword: String => Unit, build: FixtureBuild, result: TestCommandResult): Unit = {
-    stdoutShouldHoldNoConsolidatedOutput(keyword, result)
-    // A test command that failed before any test started would pass the check above.
-    shouldHaveRun(build, result, StackSuiteSample.pushesMarker)
   }
 
   protected def placeShouldHoldTheHumanReadableOutput(

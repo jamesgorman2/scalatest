@@ -58,8 +58,10 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
   private def moduleSelectorsOf(json: JsonNode): Seq[ModuleSelectorEntry] =
     json("moduleSelectors").arr.toSeq.map(entry => ModuleSelectorEntry(entry("selector").str, entry("modules").arr.toSeq.map(_.str)))
 
-  private def markerLines(build: FixtureBuild, marker: SampleMarker): Seq[String] =
-    if (os.exists(build.markersFolder / marker.fileName)) os.read.lines(build.markersFolder / marker.fileName) else Nil
+  private def markerLines(build: FixtureBuild, marker: SampleMarker): Seq[String] = {
+    val testMarker = marker.toTestMarker
+    if (build.hasMarker(testMarker)) os.read.lines(build.markerFile(testMarker)) else Nil
+  }
 
   private def infoMessagesOfTest(json: JsonNode, suite: String, test: String): Seq[String] =
     json.node(NodeKind.Suite, suite).node(NodeKind.Test, test).infoMessagesInSubtree
