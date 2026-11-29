@@ -92,8 +92,7 @@ private[consolidation] final case class RecordedExecution(
     else
       NodeOutcome.abortedWhere(abortedWhereOpen && holds(_.isInstanceOf[DecodedEvent.ScopeOpened]))
 
-  // A test without a closing event is aborted where `abortedWhereOpen` and it was opened, or where
-  // `abortedEvenIfNeverOpened`, which also covers a test that ran but was never opened, such as one that sent only a message.
+  // A test can run without ever being opened, as one that sent only a message does.
   def testOutcome(abortedWhereOpen: Boolean, abortedEvenIfNeverOpened: Boolean): Option[NodeOutcome] =
     closingEvent.collect {
       case _: DecodedEvent.TestSucceeded => NodeOutcome.Succeeded
