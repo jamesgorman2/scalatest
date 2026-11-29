@@ -35,7 +35,7 @@ private[consolidation] final case class OutputLine(depth: Int, segments: Vector[
   def rendered(coloured: Boolean): String = ("  " * depth) + segments.map(_.rendered(coloured)).mkString
 }
 
-private[consolidation] final class HumanReadableOutputLayout(showsDurations: Boolean, filteringCharacters: Set[FilteringCharacter]) {
+private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, showsDurations: Boolean, filteringCharacters: Set[FilteringCharacter]) {
 
   private val notRunNote = "*** NOT RUN ***"
 
@@ -47,7 +47,7 @@ private[consolidation] final class HumanReadableOutputLayout(showsDurations: Boo
 
   private val moduleAbortedLine = "*** MODULE ABORTED ***"
 
-  def lines(root: ConsolidatedRoot): Vector[OutputLine] =
+  def lines: Seq[OutputLine] =
     treeLines(root) :+ OutputLine(0, SummaryLine.of(root.runs))
 
   private def treeLines(root: ConsolidatedRoot): Vector[OutputLine] =

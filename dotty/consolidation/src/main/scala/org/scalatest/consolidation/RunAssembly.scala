@@ -225,10 +225,10 @@ private[consolidation] object RunClosing {
 private[consolidation] final case class RunDiscovery(startedAt: Instant, duration: Option[Duration]) {
 
   def toJson: JsonValue =
-    JsonOutputWriter.objectOf(
+    JsonValues.objectOf(
       Vector(
-        "startedAt" -> Some(JsonOutputWriter.epochMillis(startedAt)),
-        "duration" -> duration.map(JsonOutputWriter.millis)
+        "startedAt" -> Some(JsonValues.epochMillis(startedAt)),
+        "duration" -> duration.map(JsonValues.millis)
       )
     )
 }

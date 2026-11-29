@@ -11,8 +11,7 @@ import org.scalatest.events.TestClassName
  * Every method is thread-safe.
  */
 final class Consolidation private[consolidation] (
-  humanReadableSinks: Seq[HumanReadableOutputSink],
-  jsonSinks: Seq[JsonOutput => Unit],
+  writers: Seq[ConsolidatedWriter],
   moduleSelectors: Seq[ModuleSelector],
   buildTool: Option[BuildTool],
   startedAt: Option[Instant],
@@ -188,8 +187,7 @@ final class Consolidation private[consolidation] (
     synchronized {
       requireOpen()
       val consolidated = root(endedAt, runs.toVector.map(_.assembled))
-      humanReadableSinks.foreach(sink => sink.write(sink.outputOf(consolidated)))
-      jsonSinks.foreach(sink => sink(new JsonOutput(consolidated)))
+      writers.foreach(_(consolidated))
       currentState = currentState.withEnd
       currentState
     }
@@ -254,23 +252,19 @@ object Consolidation {
    * Every sink is called only from [[Consolidation#end]], once. Until they return, every other method except
    * [[Consolidation#state]] waits.
    *
-   * @param humanReadableSinks the sink of each human-readable output, with that output's formatting and filtering
-   *                           characters. If empty, no human-readable output is produced.
-   * @param jsonSinks the sink of each JSON output. If empty, no JSON output is produced.
+   * @param writers all consolidated writers.
    * @param moduleSelectors the module selectors, in the order given, each with the test modules it resolved to
    * @param buildTool the build tool that started the runs
    * @param startedAt the time at which the consolidation started, measured by the caller's clock
    */
   def start(
-    humanReadableSinks: Seq[HumanReadableOutputSink] = Vector.empty,
-    jsonSinks: Seq[JsonOutput => Unit] = Vector.empty,
+    writers: Seq[ConsolidatedWriter] = Vector.empty,
     moduleSelectors: Seq[ModuleSelector] = Vector.empty,
     buildTool: Option[BuildTool] = None,
     startedAt: Option[Instant] = None
   ): Consolidation =
     new Consolidation(
-      humanReadableSinks,
-      jsonSinks,
+      writers,
       moduleSelectors,
       buildTool,
       startedAt,
