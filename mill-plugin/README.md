@@ -67,7 +67,7 @@ The core set alone:
 ./mill --no-daemon plugin.integration.testForked -n org.scalatest.mill.tags.Core
 ```
 
-A change under `dotty/`, or under `jvm/core/`, which `dotty/` builds from, also needs these steps, at the repository root:
+A change under `dotty/`, or under `jvm/`, from which `dotty/` copies its sources, also needs these steps, at the repository root:
 
 - For a change under `dotty/consolidation/`, run the library's tests: `sbt scalatestConsolidation/test`.
 - Before any plugin test, republish the fork and the library (§ Publishing, step 1). The plugin and the fixture builds take them from `~/.ivy2/local`, so without this step they test the old versions.
