@@ -28,6 +28,7 @@ import sbt.testing.SubclassFingerprint
 import sbt.testing.SuiteSelector
 import sbt.testing.TaskDef
 import scala.jdk.CollectionConverters.*
+import scala.util.Try
 
 private[tools] enum Launch(val named: String) {
   case ByFramework extends Launch("a build tool")
@@ -164,12 +165,18 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
 
   protected def execute(runner: SbtRunner, suiteClassName: String, logger: Logger): Unit = execute(runner, suiteClassName, logger, Nil)
 
+  protected def frameworkRunSummary(arguments: Seq[String])(executeTasks: SbtRunner => Unit): String = {
+    val runner = frameworkRunner(arguments)
+    val executed = Try(executeTasks(runner))
+    val summary = runner.done()
+    executed.get
+    summary
+  }
+
   protected def launched(launch: Launch, suiteClassName: String, arguments: Seq[String], nestedSuiteIds: Seq[String] = Nil): Unit = {
     launch match {
       case Launch.ByFramework =>
-        val runner = frameworkRunner(arguments)
-        try execute(runner, suiteClassName, new RecordingLogger, nestedSuiteIds)
-        finally runner.done()
+        frameworkRunSummary(arguments)(execute(_, suiteClassName, new RecordingLogger, nestedSuiteIds))
       case Launch.ByRunner =>
         runnerRun(List("-R", testClassesRunpath, "-s", suiteClassName) ++ arguments)
     }

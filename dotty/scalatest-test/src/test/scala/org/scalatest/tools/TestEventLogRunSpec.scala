@@ -281,11 +281,10 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
     Scenario("A build tool's run whose first suite requests a stop gives its later suite no structure") {
       thisProcess
       Given("StopSuite, whose failing first test requests a stop through StopOnFailure")
-      And("AddSuite, which has one test")
+      And("AddSuite")
       TemporaryEventLog.in { eventLogFile =>
         When("a build tool runs them, in that order, in one run with the runner argument")
-        val runner = frameworkRunner(runnerArgument(eventLogFile))
-        try executeInOrder(runner, List("org.scalatest.samples.StopSuite", "samples.AddSuite")) finally runner.done()
+        frameworkRunSummary(runnerArgument(eventLogFile))(executeInOrder(_, List("org.scalatest.samples.StopSuite", "samples.AddSuite")))
         val events = eventLogOf(eventLogFile)
 
         Then("the event log gives StopSuite a structure")
