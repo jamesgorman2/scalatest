@@ -11,6 +11,8 @@ object FixtureName {
   val classGlobsAndFrameworkArguments: FixtureName = "class-globs-and-framework-arguments"
   val compatibilityFixture: FixtureName = "compatibility-fixture"
   val everyWorker: FixtureName = "every-worker"
+  val filtering: FixtureName = "filtering"
+  val formattingCharacters: FixtureName = "formatting-characters"
   val jsonOutput: FixtureName = "json-output"
   val libraryWithoutMill: FixtureName = "library-without-mill"
   val millOwnTasks: FixtureName = "mill-own-tasks"

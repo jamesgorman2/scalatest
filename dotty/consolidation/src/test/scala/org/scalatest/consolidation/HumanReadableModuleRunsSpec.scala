@@ -17,9 +17,9 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
   private final class LibraryCalledDirectly {
 
-    private val output = new OutputSink
+    private val output = new HumanReadableLines
 
-    val consolidation: Consolidation = Consolidation.start(output, coloured = false)
+    val consolidation: Consolidation = Consolidation.start(Vector(output.uncoloured))
 
     def addRun(forkGroup: Int, workerIndex: Int, parts: TestRunPart*): EndedRun = consolidation.addRunIn(workerAt(forkGroup, workerIndex), parts*)
 

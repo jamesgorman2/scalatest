@@ -45,6 +45,18 @@ trait FixtureBuilds { this: should.Matchers =>
       "}"
     ).mkString("\n")
 
+  protected def moduleWithEmptyTestModule(module: String): String =
+    Seq(
+      s"object $module extends SampleModule {",
+      "  object test extends SampleTests",
+      "}"
+    ).mkString("\n")
+
+  protected def addModuleWhoseTestModuleHolds(build: FixtureBuild, module: String, suites: String*): Unit = {
+    build.appendToBuild(moduleWithEmptyTestModule(module))
+    build.addSuitesTo(module, suites*)
+  }
+
   protected def indented(levels: Int)(code: String): String =
     code.linesIterator.map(line => if (line.isEmpty) line else "  " * levels + line).mkString("\n")
 
@@ -64,6 +76,17 @@ trait FixtureBuilds { this: should.Matchers =>
       build.anyTestWorkerStarted shouldBe false
     }
 
+  protected def shouldHaveRun(build: FixtureBuild, result: TestCommandResult, marker: TestMarker): Unit =
+    withClue(result.debugString) {
+      build.hasMarker(marker) shouldBe true
+    }
+
+  protected def shouldHoldNoConsolidatedOutput(result: TestCommandResult): Unit =
+    withClue(result.debugString) {
+      result.treeLines shouldBe empty
+      result.summaryLinesAnywhereOnTheConsole shouldBe empty
+    }
+
   protected def shouldWriteToTheConsole(result: TestCommandResult, text: String): Unit =
     withClue(result.debugString) {
       result.consoleText should include(text)
@@ -79,6 +102,9 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
 
   protected def givenABuildThatAddsTheMillPlugin(): Unit =
     Given("a Mill 1.3.1 build that adds the Mill plugin, at the release of this fork under test, as the entry com.edc::scalatest-mill of its build.mill header's mvnDeps")
+
+  protected def andEachArgumentReachesMillAsWritten(): Unit =
+    And("each argument of a mill command line reaches mill exactly as written, with no shell expansion")
 
   protected def andAnEarlierTestCommandWroteTheReport(): Unit =
     And("<report> is an absolute path at which a file exists that an earlier test command wrote")
@@ -96,19 +122,24 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
     build.markers shouldBe empty
   }
 
-  protected def andTheConsoleShouldShowNoConsolidatedOutput(result: TestCommandResult): Unit = {
-    And("Mill's console shows no consolidated output")
-    result.treeLines shouldBe empty
-    result.summaryLinesAnywhereOnTheConsole shouldBe empty
+  protected def theTestShouldHaveRun(keyword: String => Unit, marker: TestMarker, build: FixtureBuild, result: TestCommandResult): Unit = {
+    keyword(s"the test ${marker.test} should have run")
+    shouldHaveRun(build, result, marker)
   }
 
-  protected def shouldStartNoTestAndWriteNoConsolidatedOutput(build: FixtureBuild, result: TestCommandResult): Unit =
+  protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, result: TestCommandResult): Unit = {
+    keyword("stdout should hold no consolidated output")
+    shouldHoldNoConsolidatedOutput(result)
+  }
+
+  protected def shouldStartNoTestAndWriteNoConsolidatedOutput(build: FixtureBuild, result: TestCommandResult): Unit = {
     withClue(result.debugString) {
       andNoFileShouldExistInTheMarkers(build)
 
       And("nothing exists at <report>")
       os.exists(build.jsonOutputFile) shouldBe false
-
-      andTheConsoleShouldShowNoConsolidatedOutput(result)
     }
+
+    stdoutShouldHoldNoConsolidatedOutput(And, result)
+  }
 }

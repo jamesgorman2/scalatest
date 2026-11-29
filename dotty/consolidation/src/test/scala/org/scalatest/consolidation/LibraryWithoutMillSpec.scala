@@ -25,7 +25,7 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
 
     Scenario("A completed run whose event stream is held open") {
       Given("an event log of a completed run")
-      val output = new OutputSink
+      val output = new HumanReadableLines
       val consolidation = startedWithColour(output)
 
       When("every event has been fed and the event stream is held open")
@@ -39,7 +39,7 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
 
     Scenario("A completed run whose event stream has ended") {
       Given("an event log of a completed run, every event fed and the event stream ended")
-      val output = new OutputSink
+      val output = new HumanReadableLines
       val consolidation = startedWithColour(output)
       consolidation.addRunOf(completedRun)
       output.lines shouldBe empty

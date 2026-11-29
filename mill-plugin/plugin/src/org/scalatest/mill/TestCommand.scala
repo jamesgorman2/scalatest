@@ -17,7 +17,7 @@ import scala.concurrent.duration.DurationInt
 private[mill] final class TestCommand private (
     failFastOffEvaluator: Evaluator,
     commandArguments: TestCommandArguments,
-    jsonOutputFile: Option[JsonOutputFile],
+    outputFiles: ConsolidatedOutputFiles,
     selection: ModuleSelection,
     ctx: TaskCtx,
     now: () => Instant,
@@ -43,16 +43,10 @@ private[mill] final class TestCommand private (
     val moduleFolders =
       BuildCtx.withFilesystemCheckerDisabled(selection.modules.map(module => module -> clearedModuleFolder(module.name)).toMap)
     val output = ctx.log.streams.out
-    val humanReadableOutput: String => Unit =
-      commandArguments.stdoutContent match {
-        case StdoutContent.HumanReadableOutput => line => output.println(line)
-        case StdoutContent.NoOutput => _ => ()
-      }
-    var jsonOutputWritten: Either[TestCommandFailure, Unit] = Right(())
+    val stdoutCharacters = commandArguments.stdoutCharacters
+    val stdoutWriter = Option.when(stdoutCharacters.writesHumanReadableOutput)(stdoutCharacters.humanReadableWriter(line => output.println(line)))
     val consolidation = Consolidation.start(
-      humanReadableOutput,
-      coloured = true,
-      jsonOutput = jsonOutputFile.map(file => json => jsonOutputWritten = BuildCtx.withFilesystemCheckerDisabled(file.write(json.writeTo))),
+      stdoutWriter.toVector ++ outputFiles.writers,
       moduleSelectors = selection.moduleSelectors,
       buildTool = Some(BuildTool("Mill", BuildInfo.millVersion)),
       startedAt = Some(now())
@@ -69,7 +63,7 @@ private[mill] final class TestCommand private (
       runTask.failureIn(runResults).foreach(failure => consolidation.addModuleFailure(runTask.module.name, failure))
     }
     val endedState = consolidation.end(Some(now()))
-    jsonOutputWritten.flatMap { _ =>
+    outputFiles.writeFailure.toLeft(()).flatMap { _ =>
       if (endedState.failed)
         Left(TestCommandFailure.ModulesFailed(consolidation.modulesFailingTheTestCommand))
       else
@@ -128,12 +122,13 @@ private[mill] object TestCommand {
       systemProperty: String => Option[String]
   ): Result[Unit] = {
     val outcome = for {
-      commandArguments <- TestCommandArguments.parse(arguments)
-      jsonOutputFile = commandArguments.jsonOutputPath.map(path => new JsonOutputFile(os.Path(path, BuildCtx.workspaceRoot).toNIO))
-      _ <- jsonOutputFile.map(file => BuildCtx.withFilesystemCheckerDisabled(file.delete())).getOrElse(Right(()))
+      commandArguments <- TestCommandArguments.parse(arguments, BuildCtx.workspaceRoot.toNIO)
+      // Mill's filesystem checker refuses writes outside this task's `dest`, such as to the files the -f arguments name.
+      outputFiles = new ConsolidatedOutputFiles(commandArguments.outputFiles, System.lineSeparator(), write => BuildCtx.withFilesystemCheckerDisabled(write))
+      _ <- BuildCtx.withFilesystemCheckerDisabled(outputFiles.delete())
       selection <- ModuleSelection.from(evaluator, commandArguments.moduleSelectors)
       // Fail-fast off lets every module's tests run, whatever happens to the others' tasks.
-      testCommand = new TestCommand(FailFastOffEvaluator.from(evaluator), commandArguments, jsonOutputFile, selection, ctx, now, systemProperty)
+      testCommand = new TestCommand(FailFastOffEvaluator.from(evaluator), commandArguments, outputFiles, selection, ctx, now, systemProperty)
       _ <- testCommand.checkAndRunTests()
     } yield ()
     outcome.fold(failure => Result.Failure(failure.message), _ => Result.Success(()))

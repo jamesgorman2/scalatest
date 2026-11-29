@@ -78,12 +78,10 @@ private[consolidation] final case class RecordedExecution(
 
   def failureEnding: Option[FailureEnding] = closingEvent.collect { case failure: DecodedEvent.NodeFailure => FailureEnding.of(failure) }
 
-  def suiteOutcome(runFinished: Boolean, runEndedAbnormally: Boolean): Option[NodeOutcome] = {
-    val completed = holds(_.isInstanceOf[DecodedEvent.SuiteCompleted])
-    // A suite run by a test sends no `SuiteStarting`, so it is not marked aborted when its run ends normally.
-    val opened = holds(_.isInstanceOf[DecodedEvent.SuiteStarting])
-    if (suiteAborted.nonEmpty) Some(NodeOutcome.Aborted)
-    else NodeOutcome.abortedWhere(!completed && (runEndedAbnormally || (runFinished && opened)))
+  def suiteOutcome(abortedWhereOpen: Boolean): Option[NodeOutcome] = {
+    // A suite run by a test sends no `SuiteStarting`, so it is never left open.
+    val leftOpen = holds(_.isInstanceOf[DecodedEvent.SuiteStarting]) && !holds(_.isInstanceOf[DecodedEvent.SuiteCompleted])
+    if (suiteAborted.nonEmpty) Some(NodeOutcome.Aborted) else NodeOutcome.abortedWhere(abortedWhereOpen && leftOpen)
   }
 
   def scopeOutcome(abortedWhereOpen: Boolean): Option[NodeOutcome] =
@@ -92,9 +90,10 @@ private[consolidation] final case class RecordedExecution(
     else if (holds(_.isInstanceOf[DecodedEvent.ScopeClosed]))
       None
     else
-      NodeOutcome.abortedWhere(abortedWhereOpen)
+      NodeOutcome.abortedWhere(abortedWhereOpen && holds(_.isInstanceOf[DecodedEvent.ScopeOpened]))
 
-  def testOutcome(abortedWhereOpen: Boolean): Option[NodeOutcome] =
+  // A test can run without being opened: one that sends only a message sends no `TestStarting`.
+  def testOutcome(abortedWhereOpen: Boolean, abortedEvenIfNeverOpened: Boolean): Option[NodeOutcome] =
     closingEvent.collect {
       case _: DecodedEvent.TestSucceeded => NodeOutcome.Succeeded
       case _: DecodedEvent.TestFailed => NodeOutcome.Failed
@@ -102,7 +101,7 @@ private[consolidation] final case class RecordedExecution(
       case _: DecodedEvent.TestPending => NodeOutcome.Pending
       case _: DecodedEvent.TestCanceled => NodeOutcome.Canceled
       case _: DecodedEvent.SuiteAborted => NodeOutcome.Aborted
-    }.orElse(NodeOutcome.abortedWhere(abortedWhereOpen))
+    }.orElse(NodeOutcome.abortedWhere(abortedEvenIfNeverOpened || (abortedWhereOpen && holds(_.isInstanceOf[DecodedEvent.TestStarting]))))
 }
 
 private[consolidation] enum NodeOutcome {
@@ -178,13 +177,21 @@ private[consolidation] final case class AssembledNode(node: StructureNode, execu
   def endedAt: Option[Instant] = execution.closing.map(_.at).orElse(execution.abortedAt)
 
   def duration: Option[Duration] = {
-    val measured = for (started <- startedAt; ended <- endedAt) yield Duration.between(started, ended)
+    val measured = startedAt.flatMap(started => endedAt.map(ended => Duration.between(started, ended)))
     kind match {
       // A scope's closing event carries no duration.
       case NodeKind.Scope => measured
       case _ => execution.closing.fold(measured)(_.duration)
     }
   }
+
+  // Unlike `duration`, never measured from a start or end that ScalaTest did not report, such as the time the
+  // consolidation aborted the node.
+  def reportedDuration: Option[Duration] =
+    kind match {
+      case NodeKind.Scope => execution.opening.flatMap(opening => execution.closing.map(closing => Duration.between(opening.at, closing.at)))
+      case _ => execution.closing.flatMap(_.duration)
+    }
 
   def threadName: Option[String] =
     kind match {
@@ -218,10 +225,10 @@ private[consolidation] object RunClosing {
 private[consolidation] final case class RunDiscovery(startedAt: Instant, duration: Option[Duration]) {
 
   def toJson: JsonValue =
-    JsonOutputWriter.objectOf(
+    JsonValues.objectOf(
       Vector(
-        "startedAt" -> Some(JsonOutputWriter.epochMillis(startedAt)),
-        "duration" -> duration.map(JsonOutputWriter.millis)
+        "startedAt" -> Some(JsonValues.epochMillis(startedAt)),
+        "duration" -> duration.map(JsonValues.millis)
       )
     )
 }

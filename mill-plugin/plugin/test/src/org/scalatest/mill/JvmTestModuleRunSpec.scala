@@ -53,7 +53,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
       }
 
       "give nothing to launch" in {
-        val consolidation = Consolidation.start(_ => (), coloured = false)
+        val consolidation = Consolidation.start()
         JvmTestModuleRun.launcherOrReportFailure(consolidation, module, Left(sharing)) shouldBe None
       }
     }
@@ -89,7 +89,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
 
     "the workers are laid out" should {
       "give the launcher, attaching nothing to the module" in {
-        val consolidation = Consolidation.start(_ => (), coloured = false)
+        val consolidation = Consolidation.start()
         JvmTestModuleRun.launcherOrReportFailure(consolidation, module, Right("launcher")) shouldBe Some("launcher")
         consolidation.end()
         consolidation.state shouldBe ConsolidationState.Ended
@@ -220,7 +220,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
 
     "no class glob is given and no run of the module reported a test result" should {
       "attach nothing to the module, leaving the consolidation unfailed" in {
-        val consolidation = Consolidation.start(_ => (), coloured = false)
+        val consolidation = Consolidation.start()
         addCompletedRunWithNoSuite(consolidation)
         JvmTestModuleRun.reportNoTestResultForClassGlobs(consolidation, module, Nil, everyForkGroupLaidOut = true, Seq(EndedWithResult))
         consolidation.end()
@@ -247,7 +247,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
       }
 
       "give what discovery returns" in {
-        val consolidation = Consolidation.start(_ => (), coloured = false)
+        val consolidation = Consolidation.start()
         JvmTestModuleRun.attachingDiscoveryOutput(consolidation, module, StandardCharsets.UTF_8)((_, _) => Set("samples.Noisy")) shouldBe Set("samples.Noisy")
       }
     }
@@ -332,7 +332,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
       }
 
       "keep only the second fork group, with what laying it out returned" in {
-        val consolidation = Consolidation.start(_ => (), coloured = false)
+        val consolidation = Consolidation.start()
         JvmTestModuleRun.layOutForkGroups(consolidation, module, Seq(forkGroupAt(0), forkGroupAt(1)))(layOutAllButTheFirst) shouldBe Seq(forkGroupAt(1) -> "queue of group-1")
       }
     }

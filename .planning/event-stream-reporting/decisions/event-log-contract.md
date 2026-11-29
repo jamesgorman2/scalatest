@@ -1,31 +1,28 @@
 # Decisions: the test event log contract
 
-Decisions behind `../SPECIFICATION.md` on what a test event log carries, who may read it, which release ships the Mill plugin, and the consolidation library's API, newest first.
+Decisions behind `../SPECIFICATION.md` on what a test event log carries, who may read it, which release ships the Mill plugin, and the consolidation library's API, oldest first.
 
-## Every release of the Mill plugin is a release of the fork.
+## The test event log's format is private to this fork.
 
-**Alternatives** A separate plugin release, reading the event logs of the fork release it extends, adds a second version line and ships the reader apart from its emitter.
+**Alternatives** A documented format that third parties may read is a second documented format beside the JSON output (`../SPECIFICATION.md` R-028), and the goal names no reader for it.
 
-**Reasoning** The emitter always ships with its event logs' reader, under one version, so a test module needs only the fork release that holds the plugin (`../SPECIFICATION.md` R-059).
+**Reasoning** Agents already have a documented account of every run in the JSON output, so the event log need serve only this fork's own reader.
 
-**Costs** Supporting each new Mill release moves every test module's ScalaTest dependency to a new fork release.
+**Costs** No consumer other than this fork's own can read an event log.
 
-**Settled by** [Which Mill releases does the Mill plugin support, and what does the test command do on any other?](https://github.com/jamesgorman2/scalatest/issues/49).
+**Settled by** [What is the contract between the emitter and the consolidation library?](https://github.com/jamesgorman2/scalatest/issues/24).
 
 ---
 
-## The consolidation library's API carries no compatibility promise across releases and is not for callers outside this fork.
+## A test event log is read only by the release of this fork that wrote it.
 
-**Alternatives**
+**Alternatives** A private format versioned across releases lets one plugin read test modules on several releases of the fork, but each reader must keep decoding every older format, which the goal does not need.
 
-- A public API with a compatibility promise, checked by MiMa as `../SPECIFICATION.md` R-004 checks the fork, serves callers the goal does not name.
-- A documented API marked experimental invites outside callers but gives them no more to rely on.
+**Reasoning** The emitter and its reader ship in the same release, so the format can change in any release without any reader decoding more than one.
 
-**Reasoning** sbt and command-line front ends are out of scope and this epic gives no supported way to produce a test event log outside Mill, so the only caller is this fork's own Mill plugin, shipped in the same release. Any later front end in this fork ships likewise. The epic then adds no public programmatic API. Agents read only the JSON output, whose format is documented for them (`../../../mill-plugin/consolidated.schema.json`).
+**Costs** A test module on another release of the fork fails the test command (`../SPECIFICATION.md` R-059).
 
-**Costs** A third party that builds on the library, such as another build tool's plugin, may break on any release of the fork.
-
-**Settled by** [Is the consolidation library's event-stream input a public API, and under what compatibility promise?](https://github.com/jamesgorman2/scalatest/issues/46).
+**Settled by** [What is the contract between the emitter and the consolidation library?](https://github.com/jamesgorman2/scalatest/issues/24).
 
 ---
 
@@ -44,26 +41,29 @@ Decisions behind `../SPECIFICATION.md` on what a test event log carries, who may
 
 ---
 
-## A test event log is read only by the release of this fork that wrote it.
+## The consolidation library's API carries no compatibility promise across releases and is not for callers outside this fork.
 
-**Alternatives** A private format versioned across releases lets one plugin read test modules on several releases of the fork, but each reader must keep decoding every older format, which the goal does not need.
+**Alternatives**
 
-**Reasoning** The emitter and its reader ship in the same release, so the format can change in any release without any reader decoding more than one.
+- A public API with a compatibility promise, checked by MiMa as `../SPECIFICATION.md` R-004 checks the fork, serves callers the goal does not name.
+- A documented API marked experimental invites outside callers but gives them no more to rely on.
 
-**Costs** A test module on another release of the fork fails the test command (`../SPECIFICATION.md` R-059).
+**Reasoning** sbt and command-line front ends are out of scope and this epic gives no supported way to produce a test event log outside Mill, so the only caller is this fork's own Mill plugin, shipped in the same release. Any later front end in this fork ships likewise. The epic then adds no public programmatic API. Agents read only the JSON output, whose format is documented for them (`../../../mill-plugin/consolidated.schema.json`).
 
-**Settled by** [What is the contract between the emitter and the consolidation library?](https://github.com/jamesgorman2/scalatest/issues/24).
+**Costs** A third party that builds on the library, such as another build tool's plugin, may break on any release of the fork.
+
+**Settled by** [Is the consolidation library's event-stream input a public API, and under what compatibility promise?](https://github.com/jamesgorman2/scalatest/issues/46).
 
 ---
 
-## The test event log's format is private to this fork.
+## Every release of the Mill plugin is a release of the fork.
 
-**Alternatives** A documented format that third parties may read is a second documented format beside the JSON output (`../SPECIFICATION.md` R-028), and the goal names no reader for it.
+**Alternatives** A separate plugin release, reading the event logs of the fork release it extends, adds a second version line and ships the reader apart from its emitter.
 
-**Reasoning** Agents already have a documented account of every run in the JSON output, so the event log need serve only this fork's own reader.
+**Reasoning** The emitter always ships with its event logs' reader, under one version, so a test module needs only the fork release that holds the plugin (`../SPECIFICATION.md` R-059).
 
-**Costs** No consumer other than this fork's own can read an event log.
+**Costs** Supporting each new Mill release moves every test module's ScalaTest dependency to a new fork release.
 
-**Settled by** [What is the contract between the emitter and the consolidation library?](https://github.com/jamesgorman2/scalatest/issues/24).
+**Settled by** [Which Mill releases does the Mill plugin support, and what does the test command do on any other?](https://github.com/jamesgorman2/scalatest/issues/49).
 
 ---

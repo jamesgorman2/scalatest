@@ -287,7 +287,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
     Scenario("A run that stops between two nested suites shows the second as not run, and its stop last under the run's line") {
       Given("an event log of a run that stops after the first of two nested suites")
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(stoppedRun*)
+      val output = colourMarkedTreeFrom(stoppedRun)
 
       Then("the suite that never started is not run, and the run's stop comes last under the run's line")
       output shouldBe
@@ -300,6 +300,68 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
           |        {red}samples.Inner2Suite *** NOT RUN ***{reset}
           |        {red}(1 test not run){reset}
           |    {red}*** RUN STOPPED ***{reset}""".stripExpectedMargin
+    }
+
+    Scenario("A suite run by a test sends no start event, so it is not aborted in a run that stops") {
+      Given("an event log of a run that stops after a test ran a helper suite that sent no SuiteStarting")
+      When("the library consolidates it")
+      val output = colourMarkedTreeFrom(TestRunPart.Events(stoppedHelperSuiteEventLog))
+
+      Then("the helper suite shows no abort line, and the run's stop comes last under the run's line")
+      output shouldBe
+        """{cyan}[core.test]{reset}
+          |  {cyan}Run 1:{reset}
+          |    {green}OuterSuite:{reset}
+          |      {green}- uses a helper{reset}
+          |        {green}HelperSuite:{reset}
+          |          {green}- helps{reset}
+          |    {red}*** RUN STOPPED ***{reset}""".stripExpectedMargin
+    }
+
+    Scenario("A scope that ran with no ScopeOpened is not aborted in a run that stops") {
+      Given("an event log of a run that stops after a test in a scope ran, with no ScopeOpened or ScopeClosed for the scope")
+      When("the library consolidates it")
+      val output = colourMarkedTreeFrom(TestRunPart.Events(stoppedUnopenedScopeEventLog))
+
+      Then("the scope shows no abort line")
+      output shouldBe
+        """{cyan}[core.test]{reset}
+          |  {cyan}Run 1:{reset}
+          |    {green}StackSpec:{reset}
+          |      {green}A Stack{reset}
+          |        {green}- pushes{reset}
+          |    {red}*** RUN STOPPED ***{reset}""".stripExpectedMargin
+    }
+
+    Scenario("A test that ran with no TestStarting and no closing event is aborted in a run that stops") {
+      Given("an event log of a run that stops after a test sent a message, with no TestStarting or closing event for the test")
+      When("the library consolidates it")
+      val output = colourMarkedTreeFrom(TestRunPart.Events(stoppedUnopenedTestEventLog))
+
+      Then("the test shows as aborted, with its message")
+      output shouldBe
+        """{cyan}[core.test]{reset}
+          |  {cyan}Run 1:{reset}
+          |    {green}StackSpec:{reset}
+          |      {red}- pushes *** ABORTED ***{reset}
+          |        {green}[info] pushed{reset}
+          |    {red}*** RUN STOPPED ***{reset}""".stripExpectedMargin
+    }
+
+    Scenario("A test that ran with no TestStarting and no closing event is aborted when its suite aborts") {
+      Given("an event log of a completed run whose suite aborts after a test sent a message, with no TestStarting or closing event for the test")
+      When("the library consolidates it")
+      val output = colourMarkedTreeFrom(TestRunPart.Events(abortedSuiteUnopenedTestEventLog))
+
+      Then("the test shows as aborted, with its message, before the suite's abort line")
+      output shouldBe
+        """{cyan}[core.test]{reset}
+          |  {green}StackSpec:{reset}
+          |    {red}- pushes *** ABORTED ***{reset}
+          |      {green}[info] pushed{reset}
+          |    {red}samples.StackSpec *** ABORTED ***{reset}
+          |      {red}java.lang.RuntimeException: database unreachable{reset}
+          |        {red}...{reset}""".stripExpectedMargin
     }
 
     Scenario("A run that ends aborted without a RunAborted shows only its abort line under the run's line") {
@@ -356,7 +418,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 
   Feature("The root") {
 
-    def consolidationOfSqrtPropSpec(output: OutputSink): Consolidation = {
+    def consolidationOfSqrtPropSpec(output: HumanReadableLines): Consolidation = {
       val consolidation = startedWithColour(output)
       addSqrtPropSpecRun(consolidation)
       consolidation
@@ -365,7 +427,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
     Scenario("A line captured from a runner that is not a run sits under the root's line, after the module's lines") {
       Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`")
       And("the root's captured output is the stdout line `discovering tests`")
-      val output = new OutputSink
+      val output = new HumanReadableLines
       val consolidation = consolidationOfSqrtPropSpec(output)
       consolidation.addRootOutput(CapturedLine.Stdout("discovering tests"))
 
@@ -386,7 +448,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 
     Scenario("A failure of a runner that is not a run fails the consolidation, and sits under the root's abort line") {
       Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`")
-      val output = new OutputSink
+      val output = new HumanReadableLines
       val consolidation = consolidationOfSqrtPropSpec(output)
 
       And("a failure attached to the root whose message is `test discovery failed`")
@@ -504,7 +566,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       Given("an event log of a run that ends stopped")
       When("the library consolidates it")
       Then("the consolidation state the library gives is ended, failed")
-      stateAfterEnd(stoppedRun*) shouldBe ConsolidationState.EndedFailed
+      stateAfterEnd(stoppedRun) shouldBe ConsolidationState.EndedFailed
     }
 
     Scenario("A run whose event stream ends without its runEnded event leaves the state ended and failed") {
@@ -688,6 +750,65 @@ private object HumanReadableRunSpec {
     run ended completed
     """
 
+  val stoppedHelperSuiteEventLog: String =
+    """
+    run started
+    structure
+      suite "OuterSuite", class "samples.OuterSuite"
+        test "uses a helper", label "- uses a helper"
+    suite "OuterSuite": SuiteStarting
+    test "uses a helper": TestStarting
+    structure under test "uses a helper"
+      suite "HelperSuite", class "samples.HelperSuite"
+        test "helps", label "- helps"
+    test "helps": TestStarting
+    test "helps": TestSucceeded
+    test "uses a helper": TestSucceeded
+    suite "OuterSuite": SuiteCompleted
+    run: RunStopped
+    run ended stopped
+    """
+
+  val stoppedUnopenedScopeEventLog: String =
+    """
+    run started
+    structure
+      suite "StackSpec", class "samples.StackSpec"
+        scope "A Stack", label "A Stack"
+          test "pushes", label "- pushes"
+    suite "StackSpec": SuiteStarting
+    test "pushes": TestStarting
+    test "pushes": TestSucceeded
+    suite "StackSpec": SuiteCompleted
+    run: RunStopped
+    run ended stopped
+    """
+
+  val stoppedUnopenedTestEventLog: String =
+    """
+    run started
+    structure
+      suite "StackSpec", class "samples.StackSpec"
+        test "pushes", label "- pushes"
+    suite "StackSpec": SuiteStarting
+    test "pushes": InfoProvided(message: "pushed")
+    suite "StackSpec": SuiteCompleted
+    run: RunStopped
+    run ended stopped
+    """
+
+  val abortedSuiteUnopenedTestEventLog: String =
+    """
+    run started
+    structure
+      suite "StackSpec", class "samples.StackSpec"
+        test "pushes", label "- pushes"
+    suite "StackSpec": SuiteStarting
+    test "pushes": InfoProvided(message: "pushed")
+    suite "StackSpec": SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")
+    run ended completed
+    """
+
   val calculatorSuiteEventLog: String =
     """
     run started
@@ -759,25 +880,23 @@ private object HumanReadableRunSpec {
     )
   )
 
-  val stoppedRun: Vector[TestRunPart] = Vector(
-    TestRunPart.Events(
-      """
-      run started
-      structure
-        suite "OuterSuites", class "samples.OuterSuites"
-          suite "Inner1Suite", class "samples.Inner1Suite"
-            test "inner one", label "- inner one"
-          suite "Inner2Suite", class "samples.Inner2Suite"
-            test "inner two", label "- inner two"
-      suite "OuterSuites": SuiteStarting
-      suite "Inner1Suite": SuiteStarting
-      test "inner one": TestStarting
-      test "inner one": TestSucceeded
-      suite "Inner1Suite": SuiteCompleted
-      suite "OuterSuites": SuiteCompleted
-      run: RunStopped
-      run ended stopped
-      """
-    )
+  val stoppedRun: TestRunPart = TestRunPart.Events(
+    """
+    run started
+    structure
+      suite "OuterSuites", class "samples.OuterSuites"
+        suite "Inner1Suite", class "samples.Inner1Suite"
+          test "inner one", label "- inner one"
+        suite "Inner2Suite", class "samples.Inner2Suite"
+          test "inner two", label "- inner two"
+    suite "OuterSuites": SuiteStarting
+    suite "Inner1Suite": SuiteStarting
+    test "inner one": TestStarting
+    test "inner one": TestSucceeded
+    suite "Inner1Suite": SuiteCompleted
+    suite "OuterSuites": SuiteCompleted
+    run: RunStopped
+    run ended stopped
+    """
   )
 }

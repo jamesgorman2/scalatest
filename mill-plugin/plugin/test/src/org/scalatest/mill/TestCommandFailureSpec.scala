@@ -10,19 +10,44 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
 
-  private val path = Paths.get("out", "report.json")
+  private val jsonPath = Paths.get("out", "report.json")
+
+  private val humanReadablePath = Paths.get("out", "tests.txt")
+
+  private val jsonFile = ConsolidatedOutputFile(jsonPath, OutputLetter.Json)
+
+  private val humanReadableFile = ConsolidatedOutputFile(humanReadablePath, OutputLetter.HumanReadable)
+
+  private val noSpaceLeft = new IOException("no space left")
 
   "A test command failure's message" when {
-    "-fJ has no path after it" should {
-      "say -fJ takes a path" in {
-        TestCommandFailure.JsonOutputPathMissing.message shouldBe "The test command's -fJ takes a path, but none follows it: -fJ"
+    "an -f has no path after it" should {
+      "say the -f takes a path, naming it" in {
+        TestCommandFailure.OutputPathMissing("-fHw").message shouldBe "The test command's -fHw takes a path, but none follows it: -fHw"
+      }
+    }
+
+    "an -f is followed by an invalid path" should {
+      "say the -f takes a path, naming it and the path, and why the path is not valid" in {
+        TestCommandFailure.OutputPathInvalid("-fH", "tests?.txt", "Illegal char <?>").message shouldBe
+          "The test command's -fH takes a path, but what follows it is not a valid path (Illegal char <?>): tests?.txt"
       }
     }
 
     "an argument is unexpected" should {
-      "say which arguments the command takes, naming the argument" in {
-        TestCommandFailure.UnexpectedArgument("-oP").message shouldBe
-          "The test command takes at most one of -oH or a bare -o, and at most one -fJ followed by a path, but was given: -oP"
+      "say which output arguments the command takes, with their output letters and characters, naming the argument" in {
+        TestCommandFailure.UnexpectedArgument("-oJ").message shouldBe
+          "The test command takes at most one -o and any number of -f, each -f followed by a path. " +
+          "An -o holds no output letter, H, P, or H with P. An -f holds J, H, P, or H with P. " +
+          "Either may also hold the formatting characters w and d and the filtering characters c, x, e, o, m and r. " +
+          "It was given: -oJ"
+      }
+    }
+
+    "two -f name one file" should {
+      "name both arguments and the file" in {
+        TestCommandFailure.OutputFilesNamingOneFile("-fH", "-fJ", jsonPath).message shouldBe
+          s"The test command takes at most one -f naming each file, but its -fH and -fJ both name $jsonPath"
       }
     }
 
@@ -140,30 +165,48 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "the JSON output path is a folder" should {
-      "name the path" in {
-        TestCommandFailure.JsonOutputPathIsFolder(path).message shouldBe
-          s"The test command cannot delete $path, the file -fJ names: it is a folder"
+    "an output file's path is a folder" should {
+      "name the path and the -f that names it" in {
+        TestCommandFailure.OutputPathIsFolder(jsonFile).message shouldBe
+          s"The test command cannot delete $jsonPath, the file -fJ names: it is a folder"
+        TestCommandFailure.OutputPathIsFolder(humanReadableFile).message shouldBe
+          s"The test command cannot delete $humanReadablePath, the file -fH names: it is a folder"
       }
     }
 
-    "the JSON output file is not deleted" should {
-      "name the path and the cause" in {
-        TestCommandFailure.JsonOutputNotDeleted(path, new IOException("locked")).message shouldBe
-          s"The test command cannot delete $path, the file -fJ names: java.io.IOException: locked"
+    "an output file is not deleted" should {
+      "name the path, the -f that names it and the cause" in {
+        TestCommandFailure.OutputFileNotDeleted(jsonFile, new IOException("locked")).message shouldBe
+          s"The test command cannot delete $jsonPath, the file -fJ names: java.io.IOException: locked"
+        TestCommandFailure.OutputFileNotDeleted(humanReadableFile, new IOException("locked")).message shouldBe
+          s"The test command cannot delete $humanReadablePath, the file -fH names: java.io.IOException: locked"
       }
     }
 
-    "the JSON output is not written" should {
-      "name the path and the cause" in {
-        TestCommandFailure.JsonOutputNotWritten(path, new IOException("no space left"), None).message shouldBe
-          s"The test command cannot write its JSON output to $path, the file -fJ names: java.io.IOException: no space left"
+    "an output file is not written" should {
+      "name the output, the path, the -f that names it and the cause" in {
+        TestCommandFailure.OutputFilesNotWritten(Seq(OutputFileNotWritten(jsonFile, noSpaceLeft, None))).message shouldBe
+          s"The test command cannot write its JSON output to $jsonPath, the file -fJ names: java.io.IOException: no space left"
+        TestCommandFailure.OutputFilesNotWritten(Seq(OutputFileNotWritten(humanReadableFile, noSpaceLeft, None))).message shouldBe
+          s"The test command cannot write its human-readable output to $humanReadablePath, the file -fH names: java.io.IOException: no space left"
       }
 
       "also name the failed delete of the partly written file" in {
-        TestCommandFailure.JsonOutputNotWritten(path, new IOException("no space left"), Some(new IOException("locked"))).message shouldBe
-          s"The test command cannot write its JSON output to $path, the file -fJ names: java.io.IOException: no space left" +
+        TestCommandFailure.OutputFilesNotWritten(Seq(OutputFileNotWritten(jsonFile, noSpaceLeft, Some(new IOException("locked"))))).message shouldBe
+          s"The test command cannot write its JSON output to $jsonPath, the file -fJ names: java.io.IOException: no space left" +
             "; it cannot delete the partly written file either: java.io.IOException: locked"
+      }
+    }
+
+    "several output files are not written" should {
+      "name each, one to a line, in the order given" in {
+        val failures = Seq(
+          OutputFileNotWritten(humanReadableFile, noSpaceLeft, None),
+          OutputFileNotWritten(jsonFile, noSpaceLeft, None)
+        )
+        TestCommandFailure.OutputFilesNotWritten(failures).message shouldBe
+          s"The test command cannot write its human-readable output to $humanReadablePath, the file -fH names: java.io.IOException: no space left\n" +
+            s"The test command cannot write its JSON output to $jsonPath, the file -fJ names: java.io.IOException: no space left"
       }
     }
   }

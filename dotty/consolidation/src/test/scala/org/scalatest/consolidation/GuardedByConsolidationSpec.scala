@@ -6,7 +6,7 @@ import org.scalatest.wordspec.AnyWordSpec
 final class GuardedByConsolidationSpec extends AnyWordSpec with should.Matchers {
 
   private def guarded(): (Consolidation, GuardedByConsolidation[Int]) = {
-    val consolidation = Consolidation.start(_ => (), coloured = false)
+    val consolidation = Consolidation.start()
     (consolidation, new GuardedByConsolidation(consolidation, 1))
   }
 

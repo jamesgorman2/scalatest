@@ -13,13 +13,13 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
 
   val moduleSelectedAsItself: ModuleSelector = ModuleSelector("core.test", Vector(module))
 
-  final class JsonSink extends (JsonOutput => Unit) {
+  final class RecordingJsonWriter extends ConsolidatedWriter {
 
     private val received = mutable.ArrayBuffer.empty[String]
 
-    def apply(json: JsonOutput): Unit = {
+    def apply(consolidatedRoot: ConsolidatedRoot): Unit = {
       val text = new StringBuilder
-      json.writeTo(piece => text.append(piece))
+      JsonWriter(chunk => text.append(chunk))(consolidatedRoot)
       synchronized(received += text.toString)
     }
 
@@ -62,20 +62,21 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
       parent.get("contents").fold(Vector.empty[JsonValue])(_.items.flatMap(child => child +: allNodesUnder(child)))
   }
 
-  def startedWithoutMill(json: JsonSink): Consolidation =
-    Consolidation.start(new OutputSink, coloured = false, jsonOutput = Some(json), moduleSelectors = Vector(moduleSelectedAsItself))
+  def startedWithoutMill(writers: ConsolidatedWriter*): Consolidation =
+    Consolidation.start(writers, moduleSelectors = Vector(moduleSelectedAsItself))
 
-  def jsonOutputAfter(act: Consolidation => Unit): JsonSink = {
-    val json = new JsonSink
-    val consolidation = startedWithoutMill(json)
-    act(consolidation)
-    consolidation.end()
+  def consolidateWithoutMillInto(writers: ConsolidatedWriter*)(act: Consolidation => Unit): Unit =
+    endAfter(startedWithoutMill(writers*))(act)
+
+  def jsonOutputAfter(act: Consolidation => Unit): RecordingJsonWriter = {
+    val json = new RecordingJsonWriter
+    consolidateWithoutMillInto(json)(act)
     json
   }
 
-  def jsonOutputOfRun(parts: TestRunPart*): JsonSink = jsonOutputAfter(_.addRunOf(parts*))
+  def jsonOutputOfRun(parts: TestRunPart*): RecordingJsonWriter = jsonOutputAfter(_.addRunOf(parts*))
 
-  def jsonOutputOfRun(events: Vector[RunEvent]): JsonSink = jsonOutputAfter(_.addRunOf(events))
+  def jsonOutputOfRun(events: Vector[RunEvent]): RecordingJsonWriter = jsonOutputAfter(_.addRunOf(events))
 
   def eventsOf(eventLog: String): Vector[TestEventLogEvent] =
     TestRunBuilder.build(TestRunPart.Events(eventLog)).events.map(_.event)

@@ -6,7 +6,7 @@ import org.scalatest.events.JsonValue
 final case class ModuleSelector(text: String, modules: Vector[ModuleName]) {
 
   private[consolidation] def toJson: JsonValue =
-    JsonOutputWriter.objectOf(
+    JsonValues.objectOf(
       Vector(
         "selector" -> Some(JsonValue.Text(text)),
         "modules" -> Some(JsonValue.Array(modules.map(module => JsonValue.Text(module.value))))

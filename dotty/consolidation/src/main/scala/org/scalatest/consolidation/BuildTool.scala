@@ -6,5 +6,5 @@ import org.scalatest.events.JsonValue
 final case class BuildTool(name: String, version: String) {
 
   private[consolidation] def toJson: JsonValue =
-    JsonOutputWriter.objectOf(Vector("name" -> Some(JsonValue.Text(name)), "version" -> Some(JsonValue.Text(version))))
+    JsonValues.objectOf(Vector("name" -> Some(JsonValue.Text(name)), "version" -> Some(JsonValue.Text(version))))
 }

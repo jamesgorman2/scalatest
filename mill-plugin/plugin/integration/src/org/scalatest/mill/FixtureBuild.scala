@@ -12,6 +12,8 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def workspace: os.Path = tester.workspacePath
 
+  def workspaceEntries: WorkspaceEntries = new WorkspaceEntries(workspace)
+
   def fixtureSource: os.Path = tester.workspaceSourcePath
 
   def filesDifferingFromTheFixture(path: os.SubPath): Seq[os.SubPath] = {
@@ -20,9 +22,15 @@ final class FixtureBuild(tester: IntegrationTester) {
     (inWorkspace.keySet ++ inFixture.keySet).filter(file => inWorkspace.get(file) != inFixture.get(file)).toSeq.map(path / _).sortBy(_.toString)
   }
 
-  def testSources: os.Path = workspace / "core" / "test" / "src"
+  private val coreModule: String = "core"
 
-  def samples: os.Path = testSources / "samples"
+  def testSources: os.Path = testSourcesOf(coreModule)
+
+  def samples: os.Path = samplesOf(coreModule)
+
+  def samplesOf(module: String): os.Path = testSourcesOf(module) / "samples"
+
+  private def testSourcesOf(module: String): os.Path = workspace / module / "test" / "src"
 
   def jsonOutputFile: os.Path = workspace / "report.json"
 
@@ -30,13 +38,19 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def markers: Seq[String] = os.list(markersFolder).map(_.last).sorted
 
+  def markerFile(marker: TestMarker): os.Path = markersFolder / marker.fileName
+
+  // Unlike `markers`, this does not fail where the markers folder does not exist, e.g. where no test ran and no set-up
+  // created it.
+  def hasMarker(marker: TestMarker): Boolean = os.exists(markerFile(marker))
+
   def modulesFolder: os.Path = workspace / "out" / "org.scalatest.mill.TestCommandModule" / "modules"
 
   def moduleFolder: os.Path = modulesFolder / "core.test"
 
-  def buildText: String = os.read(buildFile)
+  def buildText: String = FixtureBuild.textOf(buildFile)
 
-  def editBuild(edit: String => String): Unit = os.write.over(buildFile, edit(buildText))
+  def editBuild(edit: String => String): Unit = FixtureBuild.edit(buildFile)(edit)
 
   def replaceInBuild(from: String, to: String): Unit = replaceIn(buildFile, "the build file")(from, to)
 
@@ -44,13 +58,13 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def replaceInSource(source: os.Path, from: String, to: String): Unit = replaceIn(source, source.last)(from, to)
 
-  private def replaceIn(file: os.Path, description: String)(from: String, to: String): Unit = {
-    val text = os.read(file)
-    withClue(s"$description holds no $from:\n$text\n") {
-      text should include(from)
+  private def replaceIn(file: os.Path, description: String)(from: String, to: String): Unit =
+    FixtureBuild.edit(file) { text =>
+      withClue(s"$description holds no $from:\n$text\n") {
+        text should include(from)
+      }
+      text.replace(from, to)
     }
-    os.write.over(file, text.replace(from, to))
-  }
 
   def addPlugin(): Unit =
     editBuild { build =>
@@ -83,11 +97,32 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def appendToBuild(definition: String): Unit = editBuild(build => s"$build\n$definition\n")
 
-  def addSuites(suites: String*): Unit = addSuiteFiles(suites.map(suite => workspace / "suites" / s"$suite.scala"))
+  def addMunitTestModule(): Unit =
+    appendToBuild(
+      Seq(
+        "object munit extends ScalaModule {",
+        "  def scalaVersion = \"3.3.8\"",
+        "",
+        "  object test extends ScalaTests, TestModule.Munit {",
+        "    def mvnDeps = Seq(mvn\"org.scalameta::munit::1.2.4\")",
+        "  }",
+        "}"
+      ).mkString("\n")
+    )
 
-  def addSuiteFiles(sources: Seq[os.Path]): Unit = sources.foreach(source => addSuiteFile(source, source.last))
+  def addSuites(suites: String*): Unit = addSuitesTo(coreModule, suites*)
 
-  def addSuiteFile(source: os.Path, fileName: String): Unit = os.copy(source, samples / fileName, createFolders = true)
+  def addSuiteFiles(sources: Seq[os.Path]): Unit = sources.foreach(addSuiteFileTo(coreModule, _))
+
+  def addSuiteFile(source: os.Path, fileName: String): Unit = copySuiteFile(coreModule, source, fileName)
+
+  def addSuitesTo(module: String, suites: String*): Unit = suites.foreach(suite => addSuiteFileTo(module, workspace / "suites" / s"$suite.scala"))
+
+  def addSuiteFileTo(module: String, source: os.Path): Unit = copySuiteFile(module, source, source.last)
+
+  private def copySuiteFile(module: String, source: os.Path, fileName: String): Unit = os.copy(source, samplesOf(module) / fileName, createFolders = true)
+
+  def humanReadableOutputFile(file: os.SubPath): HumanReadableOutputFile = new HumanReadableOutputFile(workspace / file)
 
   def eval(arguments: Seq[String]): IntegrationTester.EvalResult = tester.eval(arguments)
 
@@ -190,6 +225,25 @@ final class FixtureBuild(tester: IntegrationTester) {
 object FixtureBuild {
 
   def jobsArguments(jobs: Int): Seq[String] = Seq("-j", jobs.toString)
+
+  private val lineFeed: String = "\n"
+
+  private val carriageReturnLineFeed: String = "\r\n"
+
+  private def textOf(file: os.Path): String = withLineFeeds(os.read(file))
+
+  private def withLineFeeds(text: String): String = text.replace(carriageReturnLineFeed, lineFeed)
+
+  // Git checks a fixture file out with the platform's line endings, so on Windows its lines can end in CRLF. The
+  // edits search for text written with LF.
+  private def edit(file: os.Path)(change: String => String): Unit = {
+    val text = os.read(file)
+    val lineEnding = if (text.contains(carriageReturnLineFeed)) carriageReturnLineFeed else lineFeed
+    val changed = change(withLineFeeds(text))
+    // A replacement written as a multi-line literal has the line endings its own source file was checked out with.
+    val changedWithLineFeeds = withLineFeeds(changed)
+    os.write.over(file, changedWithLineFeeds.replace(lineFeed, lineEnding))
+  }
 
   private def contents(path: os.Path): Map[os.SubPath, Seq[Byte]] =
     if (os.isFile(path))

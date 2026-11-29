@@ -1,79 +1,62 @@
 # Decisions: JSON output layout
 
-Decisions behind the layout of the JSON output that [../../mill-plugin/consolidated.schema.json](../../mill-plugin/consolidated.schema.json) states, newest first.
+Decisions behind the layout of the JSON output that [../../mill-plugin/consolidated.schema.json](../../mill-plugin/consolidated.schema.json) states, oldest first.
 
-## The root's and a module's failures are a `failures` array of `{ "message" }` objects beside an `outcome` of `aborted`.
+## Each JSON node holds its final state, with nothing per event.
 
-**Alternatives**
+**Alternatives** Writing each node's events with every field, as ScalaTest 3.2.20's JSON lines do, repeats each event's suite name, suite ID and suite class name, and carries ordinals, formatters and rerunners, which only restate the order the tree already gives or have no meaning outside the run that wrote them.
 
-- One `message` key, as a run node has, holds one failure, but the root and a module can each be given several.
-- An array of plain strings cannot gain a key, such as a throwable, without changing each item's type.
-- Putting failures in `output` mixes a failure with what runners wrote, and a reader must search `output` to learn why the node aborted.
-- A new outcome value, such as `error`, is one more value every reader must handle, and pre-empts the outcome reason a later feature may add beside `outcome`.
-- `failures` with no `outcome`, which `SPECIFICATION.md` R-098e permits, leaves a node that holds an error without an outcome, so a reader cannot find every aborted node by its `outcome` alone.
+**Reasoning** Every reader of the JSON output is an agent that started the test command. Each such reader needs a node's state and its place, and the tree gives the place. One record per node, with one key per value, gives that state without the reader replaying events, and keeps the output small enough for an agent to read whole.
 
-**Reasoning** A failure attached to the root or to a module is why that node aborted, as a run node's `message` is why the run aborted, so it sits beside `outcome`. An object per failure keeps the order the failures were attached in and lets an item gain keys later. One shape on both nodes gives a reader one way to read failures on either node.
+**Costs** The JSON output does not hold every field of every event, and a tool that reads only the JSON cannot recover the order of events across nodes.
 
-**Costs** A reader that wants one reason for a node's abort must join the messages itself. A module's `outcome` does not say whether its tests started; a reader learns that from its `contents` and its failures' messages.
-
-**Settled by**
-
-- [Library JSON output: encoding, root, module and run node](https://github.com/jamesgorman2/scalatest/issues/142).
-- [Many modules in one test command - How a module's error is shown](https://github.com/jamesgorman2/scalatest/issues/241).
+**Settled by** [How is a run's test structure laid out as JSON?](https://github.com/jamesgorman2/scalatest/issues/19).
 
 ---
 
-## A module's runs are numbered by their fork group's position in the module's `testForkGrouping`, then by their worker's index within the fork group.
+## A node's messages and captured output are one ordered `output`, and its `contents` holds only its children.
 
 **Alternatives**
 
-- Numbering runs in the order they start or end makes a run's number depend on scheduling between workers, which differs between runs of the same build.
-- Numbering runs in the order the consolidation library's caller adds them ties the number to how the caller happens to iterate its workers.
+- Placing each message among the node's children in `contents` needs a rule for where a message falls among children that ran concurrently or later, and splits the node's output between two keys.
+- Keeping captured output as `{ "stdout", "stderr" }` loses the order between the two streams, and between captured output and messages, which `SPECIFICATION.md` R-043 keeps.
 
-**Reasoning** A fork group's position and a worker's index are fixed by the build and by Mill's scheduling rule, not by timing. A suite run in the same worker of the same build therefore sits under the same run number every time, in both outputs.
+**Reasoning** `SPECIFICATION.md` R-097a makes messages output, and R-043 keeps all output of a node in order whatever its source. One array in the order the output occurred keeps that order, and leaves `contents` as the tree alone.
 
-**Costs** A run's number says nothing of when the run ran. A worker that Mill does not start, for example where its fork group's queue is already drained, changes the number of every later run in the module.
+**Costs** A reader cannot tell from the JSON output which of a node's children had run when a message was emitted.
 
-**Settled by** [Plan: every worker of a JVM module](https://github.com/jamesgorman2/scalatest/issues/159).
+**Settled by** [Plan: consolidated JSON output](https://github.com/jamesgorman2/scalatest/issues/140).
 
 ---
 
-## A run node records its fork group as `forkGroup`, the group's 0-based position in the module's `testForkGrouping`, which the consolidation library's caller gives.
+## The root names the release, build tool and module selectors `scalaTestVersion`, `buildTool` and `moduleSelectors`; a module is named by `name`.
 
 **Alternatives**
 
-- A fork-group node between a module and its runs adds a node kind that `SPECIFICATION.md` R-096a does not list, and a level every reader walks through even for a module with one fork group.
-- Leaving the fork group out leaves a reader unable to tell runs that could have shared a fork group's classes from runs that never could.
-- Mill's folder name for a group, such as `group-0-alpha.A1`, is Mill's `@internal` layout and changes with the group's first class.
+- A flat `buildToolName` and `buildToolVersion` on the root splits one optional fact into two keys a reader must check together.
+- Making each module selector a node, with its modules beneath it, nests a module under every selector that resolved to it, so a module two selectors share would appear twice.
+- Writing modules as an object keyed by name loses the modules' order by name and differs from the `contents` array every other node uses.
 
-**Reasoning** A fork group is the set of classes Mill keeps apart from the module's other classes, so a reader grouping runs, or judging whether two suites could have run side by side, needs it on each run. A position in the build's own `testForkGrouping` stays the same between runs of the same build and needs no Mill internals. The library knows nothing of Mill, so its caller supplies the position, and a run given none has no `forkGroup`.
+**Reasoning** Each key names the one fact it holds in ScalaTest's and Mill's own words: ScalaTest's version, the build tool, the module selector as given and the Mill module path. Grouping the build tool's name and version makes it absent or present as a whole, as the caller gives it. Keeping module selectors as data on the root, with the modules they resolved to by name, leaves `contents` as the tree alone.
 
-**Costs** The position means something only against the build's `testForkGrouping`, which the JSON output does not record.
+**Costs** A reader that wants the selectors that chose a module must search `moduleSelectors` for its `name`.
 
-**Settled by** [Plan: every worker of a JVM module](https://github.com/jamesgorman2/scalatest/issues/159).
+**Settled by** [Library JSON output: encoding, root, module and run node](https://github.com/jamesgorman2/scalatest/issues/142).
 
 ---
 
-## A node's children are ordered by declared place, then by name and start order; a dropped scope or test follows the current node at its place (`SPECIFICATION.md` R-105).
+## A run node is identified by `number`, its 1-based position among its module's runs, unique only within its module.
 
-A node's children appear in this order:
+**Alternatives**
 
-- Children with a declared place come first, in declared order. A nested suite's declared place is its index in its parent's `nestedSuites`. A suite's nested suites with a declared place come before all its scopes and tests, or after them where the suite mixes in `TestsBeforeNestedSuites`.
-- A scope or test that a later structure of its suite drops keeps the place it last had, and follows the node the latest structure holds there. Several dropped at one place follow in the order a structure first held them.
-- A suite with no declared place that shares a `suiteId` with a sibling that has one sits directly after the last sibling with that `suiteId`. Several such suites follow in the order a structure first held them.
-- The remaining children are suites, in ascending order by name, compared with `String.compareTo`. Suites that share a name appear in the order they started, followed by those that never started, in the order a structure first held them.
+- A run's process ID is not known for a run whose `runStarted` event never arrived, and is not unique where the operating system reuses it.
+- An identifier unique across the whole JSON output, such as a module name joined to a number, repeats the module the tree already gives.
 
-A child that ran more than once in one execution of its parent has one node per execution, in the order its executions started. The nodes of a child with a declared place are together. The nodes of a remaining suite are ordered by name and start order, so a suite of the same name that started between them separates them.
+**Reasoning** The human-readable output shows a run as `Run <n>:` under its module. Writing that number gives a reader the same name for a run in both outputs, and the tree gives its module.
 
-A scope's or test's declared place is its registration index among its parent's scopes and tests after filtering, numbered the same way in every structure of its suite; it is not a source line.
+**Costs** A reader that collects runs across modules must pair each `number` with its module's `name`.
 
-**Alternatives** Ordering scopes and tests that share a declared place by start order puts a node a later structure dropped before the node that now holds its place whenever the dropped one ran first, and makes their order depend on timing in a concurrent run.
-
-**Reasoning** R-105 orders by declaration order where it is known. Registration order is the declaration order every structure carries, so numbering it from the same first position in every structure of a suite gives each scope and test one place across structures. Where a later structure drops a node, the latest structure states the suite's current declaration, so its node comes first and the dropped node follows. A suite that runs again beside its declared self has no declared place of its own; placing it after the last sibling with its `suiteId` keeps a suite's runs together. Suites with no declared place have only a name, so they follow the order by name and start order that modules and top-level suites take.
-
-**Costs** Where the declaration changed between structures, a dropped node sits at a place the current declaration gives another node. The executions of distinct suites that share a name and have no declared place interleave by start order.
-
-**Settled by** [Consolidated JSON output - One numbering for a suite's scopes and tests across its structures](https://github.com/jamesgorman2/scalatest/issues/151).
+**Settled by** [Library JSON output: encoding, root, module and run node](https://github.com/jamesgorman2/scalatest/issues/142).
 
 ---
 
@@ -99,60 +82,77 @@ Top-level suites that share a name follow their start order, as R-105 gives for 
 
 ---
 
-## A run node is identified by `number`, its 1-based position among its module's runs, unique only within its module.
+## A node's children are ordered by declared place, then by name and start order; a dropped scope or test follows the current node at its place (`SPECIFICATION.md` R-105).
 
-**Alternatives**
+A node's children appear in this order:
 
-- A run's process ID is not known for a run whose `runStarted` event never arrived, and is not unique where the operating system reuses it.
-- An identifier unique across the whole JSON output, such as a module name joined to a number, repeats the module the tree already gives.
+- Children with a declared place come first, in declared order. A nested suite's declared place is its index in its parent's `nestedSuites`. A suite's nested suites with a declared place come before all its scopes and tests, or after them where the suite mixes in `TestsBeforeNestedSuites`.
+- A scope or test that a later structure of its suite drops keeps the place it last had, and follows the node the latest structure holds there. Several dropped at one place follow in the order a structure first held them.
+- A suite with no declared place that shares a `suiteId` with a sibling that has one sits directly after the last sibling with that `suiteId`. Several such suites follow in the order a structure first held them.
+- The remaining children are suites, in ascending order by name, compared with `String.compareTo`. Suites that share a name appear in the order they started, followed by those that never started, in the order a structure first held them.
 
-**Reasoning** The human-readable output shows a run as `Run <n>:` under its module. Writing that number gives a reader the same name for a run in both outputs, and the tree gives its module.
+A child that ran more than once in one execution of its parent has one node per execution, in the order its executions started. The nodes of a child with a declared place are together. The nodes of a remaining suite are ordered by name and start order, so a suite of the same name that started between them separates them.
 
-**Costs** A reader that collects runs across modules must pair each `number` with its module's `name`.
+A scope's or test's declared place is its registration index among its parent's scopes and tests after filtering, numbered the same way in every structure of its suite; it is not a source line.
 
-**Settled by** [Library JSON output: encoding, root, module and run node](https://github.com/jamesgorman2/scalatest/issues/142).
+**Alternatives** Ordering scopes and tests that share a declared place by start order puts a node a later structure dropped before the node that now holds its place whenever the dropped one ran first, and makes their order depend on timing in a concurrent run.
 
----
+**Reasoning** R-105 orders by declaration order where it is known. Registration order is the declaration order every structure carries, so numbering it from the same first position in every structure of a suite gives each scope and test one place across structures. Where a later structure drops a node, the latest structure states the suite's current declaration, so its node comes first and the dropped node follows. A suite that runs again as a sibling of its declared node has no declared place of its own; placing it after the last sibling with its `suiteId` keeps a suite's runs together. Suites with no declared place have only a name, so they follow the order by name and start order that modules and top-level suites take.
 
-## The root names the release, build tool and module selectors `scalaTestVersion`, `buildTool` and `moduleSelectors`; a module is named by `name`.
+**Costs** Where the declaration changed between structures, a dropped node sits at a place the current declaration gives another node. The executions of distinct suites that share a name and have no declared place interleave by start order.
 
-**Alternatives**
-
-- A flat `buildToolName` and `buildToolVersion` on the root splits one optional fact into two keys a reader must check together.
-- Making each module selector a node, with its modules beneath it, nests a module under every selector that resolved to it, so a module two selectors share would appear twice.
-- Writing modules as an object keyed by name loses the modules' order by name and differs from the `contents` array every other node uses.
-
-**Reasoning** Each key names the one fact it holds in ScalaTest's and Mill's own words: ScalaTest's version, the build tool, the module selector as given and the Mill module path. Grouping the build tool's name and version makes it absent or present as a whole, as the caller gives it. Keeping module selectors as data on the root, with the modules they resolved to by name, leaves `contents` as the tree alone.
-
-**Costs** A reader that wants the selectors that chose a module must search `moduleSelectors` for its `name`.
-
-**Settled by** [Library JSON output: encoding, root, module and run node](https://github.com/jamesgorman2/scalatest/issues/142).
+**Settled by** [Consolidated JSON output - One numbering for a suite's scopes and tests across its structures](https://github.com/jamesgorman2/scalatest/issues/151).
 
 ---
 
-## A node's messages and captured output are one ordered `output`, and its `contents` holds only its children.
+## A run node records its fork group as `forkGroup`, the group's 0-based position in the module's `testForkGrouping`, which the consolidation library's caller gives.
 
 **Alternatives**
 
-- Placing each message among the node's children in `contents` needs a rule for where a message falls among children that ran concurrently or later, and splits the node's output between two keys.
-- Keeping captured output as `{ "stdout", "stderr" }` loses the order between the two streams, and between captured output and messages, which `SPECIFICATION.md` R-043 keeps.
+- A fork-group node between a module and its runs adds a node kind that `SPECIFICATION.md` R-096a does not list, and a level every reader walks through even for a module with one fork group.
+- Leaving the fork group out leaves a reader unable to tell runs that could have shared a fork group's classes from runs that never could.
+- Mill's folder name for a group, such as `group-0-alpha.A1`, is Mill's `@internal` layout and changes with the group's first class.
 
-**Reasoning** `SPECIFICATION.md` R-097a makes messages output, and R-043 keeps all output of a node in order whatever its source. One array in the order the output occurred keeps that order, and leaves `contents` as the tree alone.
+**Reasoning** A fork group is the set of classes Mill keeps apart from the module's other classes, so a reader grouping runs, or judging whether two suites could have run side by side, needs it on each run. A position in the build's own `testForkGrouping` stays the same between runs of the same build and needs no Mill internals. The library knows nothing of Mill, so its caller supplies the position, and a run given none has no `forkGroup`.
 
-**Costs** A reader cannot tell from the JSON output which of a node's children had run when a message was emitted.
+**Costs** The position means something only against the build's `testForkGrouping`, which the JSON output does not record.
 
-**Settled by** [Plan: consolidated JSON output](https://github.com/jamesgorman2/scalatest/issues/140).
+**Settled by** [Plan: every worker of a JVM module](https://github.com/jamesgorman2/scalatest/issues/159).
 
 ---
 
-## Each JSON node holds its final state, with nothing per event.
+## A module's runs are numbered by their fork group's position in the module's `testForkGrouping`, then by their worker's index within the fork group.
 
-**Alternatives** Writing each node's events with every field, as ScalaTest 3.2.20's JSON lines do, repeats each event's suite name, suite ID and suite class name, and carries ordinals, formatters and rerunners, which only restate the order the tree already gives or have no meaning outside the run that wrote them.
+**Alternatives**
 
-**Reasoning** Every reader of the JSON output is an agent that started the test command. Each such reader needs a node's state and its place, and the tree gives the place. One record per node, with one key per value, gives that state without the reader replaying events, and keeps the output small enough for an agent to read whole.
+- Numbering runs in the order they start or end makes a run's number depend on scheduling between workers, which differs between runs of the same build.
+- Numbering runs in the order the consolidation library's caller adds them ties the number to how the caller happens to iterate its workers.
 
-**Costs** The JSON output does not hold every field of every event, and a tool that reads only the JSON cannot recover the order of events across nodes.
+**Reasoning** A fork group's position and a worker's index are fixed by the build and by Mill's scheduling rule, not by timing. A suite run in the same worker of the same build therefore sits under the same run number every time, in both outputs.
 
-**Settled by** [How is a run's test structure laid out as JSON?](https://github.com/jamesgorman2/scalatest/issues/19).
+**Costs** A run's number says nothing of when the run ran. A worker that Mill does not start, for example where its fork group's queue is already drained, changes the number of every later run in the module.
+
+**Settled by** [Plan: every worker of a JVM module](https://github.com/jamesgorman2/scalatest/issues/159).
+
+---
+
+## The root's and a module's failures are a `failures` array of `{ "message" }` objects beside an `outcome` of `aborted`.
+
+**Alternatives**
+
+- One `message` key, as a run node has, holds one failure, but the root and a module can each be given several.
+- An array of plain strings cannot gain a key, such as a throwable, without changing each item's type.
+- Putting failures in `output` mixes a failure with what runners wrote, and a reader must search `output` to learn why the node aborted.
+- A new outcome value, such as `error`, is one more value every reader must handle, and pre-empts the outcome reason a later feature may add beside `outcome`.
+- `failures` with no `outcome`, which `SPECIFICATION.md` R-098e permits, leaves a node that holds an error without an outcome, so a reader cannot find every aborted node by its `outcome` alone.
+
+**Reasoning** A failure attached to the root or to a module is why that node aborted, as a run node's `message` is why the run aborted, so it sits beside `outcome`. An object per failure keeps the order the failures were attached in and lets an item gain keys later. One shape on both nodes gives a reader one way to read failures on either node.
+
+**Costs** A reader that wants one reason for a node's abort must join the messages itself. A module's `outcome` does not say whether its tests started; a reader learns that from its `contents` and its failures' messages.
+
+**Settled by**
+
+- [Library JSON output: encoding, root, module and run node](https://github.com/jamesgorman2/scalatest/issues/142).
+- [Many modules in one test command - How a module's error is shown](https://github.com/jamesgorman2/scalatest/issues/241).
 
 ---

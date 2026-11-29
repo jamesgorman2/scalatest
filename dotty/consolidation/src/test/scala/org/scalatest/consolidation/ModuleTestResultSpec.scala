@@ -105,7 +105,7 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
 
     Scenario("A suite that the consolidation reports as not run gives its module no test result") {
       Given("a run of the module whose structure holds the suite `CalculatorSuite` but reports no event for it")
-      val json = new JsonSink
+      val json = new RecordingJsonWriter
       val consolidation = startedWithoutMill(json)
       consolidation.addRunOf(TestRunPart.Events(completedRunOf(calculatorSuiteStructure)))
 
@@ -120,7 +120,7 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
 
     Scenario("A test that its suite's structure marks ignored, with no event reporting it as ignored, gives its module no test result") {
       Given("a run of the module whose suite `CalculatorSuite` starts and completes, and whose structure marks the test `adds` ignored")
-      val json = new JsonSink
+      val json = new RecordingJsonWriter
       val consolidation = startedWithoutMill(json)
       consolidation.addRunOf(runOfCalculatorSuiteHolding(s"$addsTest, ignored"))
 
@@ -134,7 +134,7 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
 
     Scenario("A run that aborts while a test is running gives its module no test result") {
       Given("a run of the module that aborts while the test `adds` is running")
-      val json = new JsonSink
+      val json = new RecordingJsonWriter
       val consolidation = startedWithoutMill(json)
       consolidation.addRunOf(
         runPartOf(
@@ -179,16 +179,16 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
 
     Scenario("A read waits while another thread holds the consolidation's lock, and answers after the consolidation ends") {
       Given("a run of the module that reports a test as succeeded")
-      var whileWritingJsonOutput: () => Unit = () => ()
-      val consolidation = Consolidation.start(new OutputSink, coloured = false, jsonOutput = Some(_ => whileWritingJsonOutput()))
+      var whileWriting: () => Unit = () => ()
+      val consolidation = Consolidation.start(Vector(_ => whileWriting()))
       consolidation.addRunOf(runWithSucceededTest)
       val read = Promise[Boolean]()
       val reader = new Thread(() => { read.success(consolidation.hasTestResult(module)); () })
-      whileWritingJsonOutput = { () =>
-        When("another thread reads whether the module has a test result while the consolidation writes its JSON output")
+      whileWriting = { () =>
+        When("another thread reads whether the module has a test result while the consolidation writes its output")
         reader.start()
 
-        Then("the read waits for the consolidation's lock, which the consolidation holds while it writes that output")
+        Then("the read waits for the consolidation's lock, which the consolidation holds while it writes its output")
         eventually(timeout(Span(10, Seconds))) {
           reader.getState shouldBe Thread.State.BLOCKED
         }

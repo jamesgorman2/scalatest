@@ -1,5 +1,6 @@
 package org.scalatest.consolidation
 
+import java.time.Instant
 import scala.collection.mutable
 import org.scalatest.Assertions
 import org.scalatest.events.BuiltEvent
@@ -54,7 +55,7 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
 
   private def runEventOf(built: BuiltEvent): RunEvent = RunEvent.of(built.event)
 
-  final class OutputSink extends (String => Unit) {
+  final class HumanReadableLines extends (String => Unit) {
 
     private val received = mutable.ArrayBuffer.empty[String]
 
@@ -67,6 +68,15 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
     def colourMarkedTree: String = colourMarkedOutput.tree
 
     def colourMarkedOutput: ColourMarkedOutput = ColourMarkedOutput(lines.map(ConsolidatedRuns.withColoursMarked))
+
+    def coloured: HumanReadableWriter = withFormatting()
+
+    def uncoloured: HumanReadableWriter = withFormatting(FormattingCharacter.WithoutColour)
+
+    def withFormatting(characters: FormattingCharacter*): HumanReadableWriter = withCharacters(characters, Vector.empty)
+
+    def withCharacters(formattingCharacters: Seq[FormattingCharacter], filteringCharacters: Seq[FilteringCharacter]): HumanReadableWriter =
+      HumanReadableWriter(this, formattingCharacters.toSet, filteringCharacters.toSet)
   }
 
   final case class ColourMarkedOutput(lines: Vector[String]) {
@@ -84,7 +94,11 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
 
   val runEndsCompleted: TestRunPart = TestRunPart.Events("run: RunCompleted\nrun ended completed")
 
-  def completedRunOf(events: String*): String = ("run started" +: events :+ "run ended completed").mkString("\n")
+  val completedRunEnding: Vector[String] = Vector("run ended completed")
+
+  def completedRunOf(events: String*): String = runEndingWith(completedRunEnding, events*)
+
+  def runEndingWith(runEnding: Seq[String], events: String*): String = (("run started" +: events) ++ runEnding).mkString("\n")
 
   def eventLogOfSuite(suite: String, nodes: String, events: String*): String =
     (structureOf(suite, nodes) +: s"""suite "$suite": SuiteStarting""" +: events.flatMap(ConsolidatedRuns.eventLinesOf) :+ s"""suite "$suite": SuiteCompleted""")
@@ -92,12 +106,20 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
 
   val addsTest: String = """test "adds", label "- adds""""
 
-  def runOfCalculatorSuite(testEvents: String*): TestRunPart = runOfCalculatorSuiteHolding(addsTest, testEvents*)
+  val addsSucceeds: Vector[String] = Vector("""test "adds": TestStarting""", """test "adds": TestSucceeded""")
 
-  def runOfCalculatorSuiteHolding(nodes: String, testEvents: String*): TestRunPart =
-    TestRunPart.Events(completedRunOf(eventLogOfSuite("CalculatorSuite", nodes, testEvents*)))
+  def runOfCalculatorSuite(events: String*): TestRunPart = runOfCalculatorSuiteEndingWith(completedRunEnding, events*)
 
-  val runWithSucceededTest: TestRunPart = runOfCalculatorSuite("""test "adds": TestStarting""", """test "adds": TestSucceeded""")
+  def runOfCalculatorSuiteEndingWith(runEnding: Seq[String], events: String*): TestRunPart =
+    TestRunPart.Events(runEndingWith(runEnding, eventLogOfSuite("CalculatorSuite", addsTest, events*)))
+
+  def calculatorSuiteRunEndedBy(closingEvent: String, ended: String): TestRunPart =
+    runOfCalculatorSuiteEndingWith(Vector(closingEvent, s"run ended $ended"), addsSucceeds*)
+
+  def runOfCalculatorSuiteHolding(nodes: String, events: String*): TestRunPart =
+    TestRunPart.Events(completedRunOf(eventLogOfSuite("CalculatorSuite", nodes, events*)))
+
+  val runWithSucceededTest: TestRunPart = runOfCalculatorSuite(addsSucceeds*)
 
   def startedWithOtherModuleCompleted(): Consolidation = {
     val consolidation = startedWithColour()
@@ -124,15 +146,37 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
   def workerAt(forkGroup: Int, workerIndex: Int): Worker =
     Worker(ForkGroup.at(forkGroup), WorkerIndex(workerIndex))
 
-  def startedWithColour(output: OutputSink = new OutputSink): Consolidation = Consolidation.start(output, coloured = true)
+  def startedWithColour(output: HumanReadableLines = new HumanReadableLines): Consolidation = Consolidation.start(Vector(output.coloured))
 
-  def colourMarkedOutputAfter(act: Consolidation => Unit): ColourMarkedOutput = {
-    val output = new OutputSink
-    val consolidation = startedWithColour(output)
-    act(consolidation)
-    consolidation.end()
-    output.colourMarkedOutput
+  def outputAfter(
+    formattingCharacters: Seq[FormattingCharacter] = Vector.empty,
+    startedAt: Option[Instant] = None,
+    endedAt: Option[Instant] = None,
+    filteringCharacters: Seq[FilteringCharacter] = Vector.empty
+  )(act: Consolidation => Unit): HumanReadableLines = {
+    val output = new HumanReadableLines
+    consolidateInto(Vector(output.withCharacters(formattingCharacters, filteringCharacters)), startedAt = startedAt, endedAt = endedAt)(act)
+    output
   }
+
+  def consolidateInto(
+    writers: Seq[ConsolidatedWriter] = Vector.empty,
+    moduleSelectors: Seq[ModuleSelector] = Vector.empty,
+    startedAt: Option[Instant] = None,
+    endedAt: Option[Instant] = None
+  )(act: Consolidation => Unit): Unit =
+    endAfter(Consolidation.start(writers, moduleSelectors, startedAt = startedAt), endedAt)(act)
+
+  def endAfter(consolidation: Consolidation, endedAt: Option[Instant] = None)(act: Consolidation => Unit): Unit = {
+    act(consolidation)
+    consolidation.end(endedAt)
+  }
+
+  def shouldHoldALine(lines: Seq[String]): Unit =
+    // A check that a line is absent passes on an output holding no line.
+    if (lines.isEmpty) fail("expected the human-readable output to hold a line, but it holds none")
+
+  def colourMarkedOutputAfter(act: Consolidation => Unit): ColourMarkedOutput = outputAfter()(act).colourMarkedOutput
 
   def colourMarkedTreeFrom(eventLog: String): String = colourMarkedTreeFrom(TestRunPart.Events(eventLog))
 

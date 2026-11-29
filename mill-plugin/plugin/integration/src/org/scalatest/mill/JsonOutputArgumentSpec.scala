@@ -3,7 +3,6 @@ package org.scalatest.mill
 import org.scalatest.GivenWhenThen
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
-import org.scalatest.mill.tags.AreaTag
 import org.scalatest.mill.tags.Json
 
 @Json
@@ -14,10 +13,8 @@ final class JsonOutputArgumentSpec extends AnyFeatureSpec with GivenWhenThen wit
   private val sharedCalculatorSuiteBuild: SharedFixtureBuild =
     sharedFixtureBuild(
       FixtureName.jsonOutput,
-      WorkspaceReset.nothingAt(os.sub / "report.json", os.sub / "other.json", os.sub / "blocker").and(WorkspaceReset.noModuleFolders)
+      WorkspaceReset.nothingAt(os.sub / "report.json", os.sub / "blocker").and(WorkspaceReset.noModuleFolders)
     )(_.addSuites("CalculatorSuite"))
-
-  private def other(build: FixtureBuild): os.Path = build.workspace / "other.json"
 
   private def shouldHoldTheHumanReadableOutput(result: TestCommandResult): Unit =
     withClue(result.debugString) {
@@ -67,29 +64,6 @@ final class JsonOutputArgumentSpec extends AnyFeatureSpec with GivenWhenThen wit
         withClue(result.debugString) {
           build.jsonOutput.testOutcome("finds no report") shouldBe Some("succeeded")
         }
-      }
-    }
-  }
-
-  Feature("Output arguments the test command rejects") {
-
-    Scenario("core.test -fJ <report> -fJ <other> fails the test command, naming -fJ, and leaves every file untouched", AreaTag.Arguments) {
-      sharedCalculatorSuiteBuild.use { build =>
-        Given("CalculatorSuite, and the file at <report> holding the text left over")
-        os.write(build.jsonOutputFile, leftOver)
-        When("the test command is invoked as mill scalatest/test core.test -fJ <report> -fJ <other>")
-        val result = build.runTestCommand("core.test", "-fJ", build.jsonOutputFile.toString, "-fJ", other(build).toString)
-
-        Then("the test command fails before any test starts, and its failure names -fJ")
-        shouldFailBeforeAnyTestStarts(build, result)
-        shouldWriteToTheConsole(result, ": -fJ")
-
-        And("the console holds no line of human-readable output")
-        shouldHoldNoHumanReadableOutput(result)
-
-        And("the file at <report> holds the text left over, and nothing exists at <other>")
-        os.read(build.jsonOutputFile) shouldBe leftOver
-        os.exists(other(build)) shouldBe false
       }
     }
   }

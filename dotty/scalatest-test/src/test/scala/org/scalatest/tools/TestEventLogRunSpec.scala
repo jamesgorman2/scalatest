@@ -33,6 +33,12 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
       "a suite mixing in StopOnFailure whose first test fails",
       Launch.ByRunner,
       "stopped"
+    ),
+    EndedRun(
+      "org.scalatest.samples.StopSuite",
+      "a suite mixing in StopOnFailure whose first test fails",
+      Launch.ByFramework,
+      "stopped"
     )
   )
 
@@ -266,6 +272,39 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
         } finally {
           endThreadsLeftByDoneThrowing(runner, subProcessServer)
         }
+      }
+    }
+  }
+
+  Feature("A build tool's run that a test stops") {
+
+    Scenario("A build tool's run whose first suite requests a stop gives its later suite no structure") {
+      thisProcess
+      Given("StopSuite, whose failing first test requests a stop through StopOnFailure")
+      And("AddSuite")
+      TemporaryEventLog.in { eventLogFile =>
+        When("a build tool runs them, in that order, in one run with the runner argument")
+        frameworkRunSummary(runnerArgument(eventLogFile))(executeInOrder(_, List("org.scalatest.samples.StopSuite", "samples.AddSuite")))
+        val events = eventLogOf(eventLogFile)
+
+        Then("the event log gives StopSuite a structure")
+        classNamesGivenTo("StopSuite", events) shouldBe Vector("org.scalatest.samples.StopSuite")
+
+        And("the event log gives AddSuite no structure")
+        classNamesGivenTo("AddSuite", events) shouldBe empty
+      }
+    }
+
+    Scenario("A build tool's run whose suite requests a stop ends the events assigned to the run with RunStopped") {
+      thisProcess
+      Given("StopSuite, whose failing first test requests a stop through StopOnFailure")
+      TemporaryEventLog.in { eventLogFile =>
+        When("a build tool runs it with the runner argument")
+        launched(Launch.ByFramework, "org.scalatest.samples.StopSuite", runnerArgument(eventLogFile))
+
+        Then("the last event the event log assigns to the run is RunStopped")
+        val runEvents = eventLogOf(eventLogFile).collect { case runEvent @ TestEventLogEvent.ScalaTestEvent(None, _) => runEvent }
+        EventLogComparison.mismatchWhenIs(runEvents.takeRight(1), built("run: RunStopped")) shouldBe None
       }
     }
   }

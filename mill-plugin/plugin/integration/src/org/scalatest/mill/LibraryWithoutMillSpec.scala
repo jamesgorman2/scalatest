@@ -8,6 +8,8 @@ import org.scalatest.consolidation.BuildTool
 import org.scalatest.consolidation.CapturedLine
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ForkGroup
+import org.scalatest.consolidation.HumanReadableWriter
+import org.scalatest.consolidation.JsonWriter
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.ModuleSelector
 import org.scalatest.consolidation.RunEvent
@@ -70,7 +72,7 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
 
   private def humanReadableOutputOf(run: RunOutsideMill): Seq[String] = {
     val output = mutable.ArrayBuffer.empty[String]
-    val consolidation = Consolidation.start(line => output += line, coloured = true)
+    val consolidation = Consolidation.start(Vector(HumanReadableWriter(line => output += line)))
     consolidation.addRun(module) { feed =>
       addEventLog(feed, run.eventLogLines)
       run.stdoutLines.foreach(line => feed.add(CapturedLine.Stdout(line)))
@@ -95,11 +97,9 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
     var written = Option.empty[String]
     val buildTool = json("buildTool")
     val consolidation = Consolidation.start(
-      _ => (),
-      coloured = false,
-      jsonOutput = Some { output =>
+      Vector { root =>
         val text = new StringBuilder
-        output.writeTo(piece => text.append(piece))
+        JsonWriter(piece => text.append(piece))(root)
         written = Some(text.toString)
       },
       moduleSelectors = Vector(ModuleSelector("core.test", Vector(module))),

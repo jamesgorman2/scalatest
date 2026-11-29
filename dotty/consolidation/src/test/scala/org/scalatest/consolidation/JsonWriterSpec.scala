@@ -7,6 +7,7 @@ import org.scalatest.events.DecodedEvent
 import org.scalatest.events.DecodedStackDepth
 import org.scalatest.events.DecodedStackFrame
 import org.scalatest.events.DecodedThrowable
+import org.scalatest.events.JsonReader
 import org.scalatest.events.JsonValue
 import org.scalatest.events.LineInFile
 import org.scalatest.events.SeeStackDepthException
@@ -15,7 +16,7 @@ import org.scalatest.events.TestRunPart
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
-final class JsonOutputWriterSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns with JsonOutputs {
+final class JsonWriterSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns with JsonOutputs {
 
   private val completedRun = TestRunPart.Events(
     """
@@ -41,21 +42,29 @@ final class JsonOutputWriterSpec extends AnyWordSpec with should.Matchers with C
     consolidation.end()
   }
 
+  private def chunksWrittenForRootFailure(message: String): Vector[String] = {
+    var chunks = Vector.empty[String]
+    val consolidation = Consolidation.start(Vector(JsonWriter(chunk => chunks :+= chunk)))
+    consolidation.addRootFailure(message)
+    consolidation.end()
+    chunks
+  }
+
   "A consolidation" when {
 
-    "started with no JSON sink" should {
-      "write the same human-readable output as one started with a JSON sink" in {
-        val withoutJson = new OutputSink
+    "started with no JSON writer" should {
+      "write the same human-readable output as one started with a JSON writer" in {
+        val withoutJson = new HumanReadableLines
         endedWithOneRun(startedWithColour(withoutJson))
-        val withJson = new OutputSink
-        endedWithOneRun(Consolidation.start(withJson, coloured = true, jsonOutput = Some(new JsonSink)))
+        val withJson = new HumanReadableLines
+        endedWithOneRun(Consolidation.start(Vector(withJson.coloured, new RecordingJsonWriter)))
         withoutJson.lines shouldBe withJson.lines
       }
     }
 
-    "started with a JSON sink" should {
+    "started with a JSON writer" should {
       "write nothing to it before it ends" in {
-        val json = new JsonSink
+        val json = new RecordingJsonWriter
         val consolidation = startedWithoutMill(json)
         consolidation.addRunOf(completedRun)
         json.texts shouldBe empty
@@ -64,12 +73,17 @@ final class JsonOutputWriterSpec extends AnyWordSpec with should.Matchers with C
       "write the JSON output to it once when it ends" in {
         jsonOutputAfter(_.addRunOf(completedRun)).texts should have size 1
       }
+    }
+  }
 
-      "give it the JSON output after writing the whole human-readable output" in {
-        val humanReadable = new OutputSink
-        var humanReadableLinesBeforeJson = Option.empty[Vector[String]]
-        endedWithOneRun(Consolidation.start(humanReadable, coloured = false, jsonOutput = Some(_ => humanReadableLinesBeforeJson = Some(humanReadable.lines))))
-        humanReadableLinesBeforeJson shouldBe Some(humanReadable.lines)
+  "The JSON writer" when {
+
+    "the JSON text is longer than one chunk" should {
+      "write it in chunks that join to the whole text" in {
+        val message = "😀" * 10000
+        val chunks = chunksWrittenForRootFailure(message)
+        chunks.size should be > 1
+        JsonReader.read(chunks.mkString)("failures").only("message") shouldBe text(message)
       }
     }
   }
@@ -78,11 +92,9 @@ final class JsonOutputWriterSpec extends AnyWordSpec with should.Matchers with C
 
     "given a build tool, module selectors, both of its times, a failure and output" should {
       "hold them, with its outcome and duration, in a fixed order" in {
-        val json = new JsonSink
+        val json = new RecordingJsonWriter
         val consolidation = Consolidation.start(
-          new OutputSink,
-          coloured = false,
-          jsonOutput = Some(json),
+          Vector(json),
           moduleSelectors = Vector(ModuleSelector("__.test", Vector(ModuleName("app.test"), module)), moduleSelectedAsItself),
           buildTool = Some(BuildTool("Mill", "1.3.1")),
           startedAt = Some(Instant.ofEpochMilli(1000L))
@@ -111,8 +123,8 @@ final class JsonOutputWriterSpec extends AnyWordSpec with should.Matchers with C
 
     "given only its start time" should {
       "have no duration" in {
-        val json = new JsonSink
-        Consolidation.start(new OutputSink, coloured = false, jsonOutput = Some(json), startedAt = Some(Instant.ofEpochMilli(1000L))).end()
+        val json = new RecordingJsonWriter
+        Consolidation.start(Vector(json), startedAt = Some(Instant.ofEpochMilli(1000L))).end()
         json.root.keys should contain("startedAt")
         json.root.keys should contain noneOf ("endedAt", "duration")
       }
@@ -120,8 +132,8 @@ final class JsonOutputWriterSpec extends AnyWordSpec with should.Matchers with C
 
     "given no module selector" should {
       "hold an empty list of them" in {
-        val json = new JsonSink
-        Consolidation.start(new OutputSink, coloured = false, jsonOutput = Some(json)).end()
+        val json = new RecordingJsonWriter
+        Consolidation.start(Vector(json)).end()
         json.root("moduleSelectors") shouldBe arrayOf()
       }
     }
@@ -393,7 +405,7 @@ final class JsonOutputWriterSpec extends AnyWordSpec with should.Matchers with C
     }
   }
 
-  private def jsonOutputOfRowSuite(nodes: Seq[String], events: String*): JsonSink =
+  private def jsonOutputOfRowSuite(nodes: Seq[String], events: String*): RecordingJsonWriter =
     jsonOutputOfRun(TestRunPart.Events(completedRunOf(("run: RunStarting" +: structureOf("RowSuite", nodes.mkString("\n")) +: events :+ "run: RunCompleted")*)))
 
   private val addsTestOnly = Seq(addsTest)

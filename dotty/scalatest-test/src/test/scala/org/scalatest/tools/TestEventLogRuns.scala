@@ -28,6 +28,7 @@ import sbt.testing.SubclassFingerprint
 import sbt.testing.SuiteSelector
 import sbt.testing.TaskDef
 import scala.jdk.CollectionConverters.*
+import scala.util.Try
 
 private[tools] enum Launch(val named: String) {
   case ByFramework extends Launch("a build tool")
@@ -57,13 +58,15 @@ object RunRecordingReporter {
 
   private val current = new AtomicReference(new ConcurrentLinkedQueue[Event])
 
-  def eventsReportedIn(launch: => Unit): Vector[Event] = synchronized {
+  def eventsReportedIn(launch: => Unit): Vector[Event] = eventsReportedAlongside(launch)._1
+
+  def eventsReportedAlongside[A](launch: => A): (Vector[Event], A) = synchronized {
     // Specs run in parallel, so every run given a RunRecordingReporter must be launched here: one launched elsewhere
     // records into whichever caller's recording is current.
     val recording = new ConcurrentLinkedQueue[Event]
     current.set(recording)
-    launch
-    recording.asScala.toVector
+    val launched = launch
+    (recording.asScala.toVector, launched)
   }
 }
 
@@ -139,14 +142,22 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
   protected def frameworkRunner(arguments: Seq[String], remoteArguments: Seq[String] = Nil): SbtRunner =
     new Framework().runner(arguments.toArray, remoteArguments.toArray, getClass.getClassLoader)
 
+  private val subclassFingerprint: SubclassFingerprint =
+    new Framework().fingerprints.collectFirst { case subclass: SubclassFingerprint => subclass }.get
+
   protected def execute(runner: SbtRunner, suiteClassName: String, eventHandler: EventHandler, logger: Logger, nestedSuiteIds: Seq[String]): Unit = {
-    val fingerprint = new Framework().fingerprints.collectFirst { case subclass: SubclassFingerprint => subclass }.get
     // Framework, given a suite by name, runs none of the tests of the suites it nests unless the task also selects their suite IDs.
     val selectors = Array[Selector](new SuiteSelector) ++ nestedSuiteIds.map(suiteId => new NestedSuiteSelector(suiteId))
-    var tasks = runner.tasks(Array(new TaskDef(suiteClassName, fingerprint, true, selectors))).toList
+    var tasks = runner.tasks(Array(new TaskDef(suiteClassName, subclassFingerprint, true, selectors))).toList
     while (tasks.nonEmpty) {
       tasks = tasks.head.execute(eventHandler, Array(logger)).toList ::: tasks.tail
     }
+  }
+
+  protected def executeInOrder(runner: SbtRunner, suiteClassNames: Seq[String]): Unit = {
+    // All of the run's tasks are created before any executes, as sbt creates them.
+    val tasks = runner.tasks(suiteClassNames.map(suiteClassName => new TaskDef(suiteClassName, subclassFingerprint, true, Array[Selector](new SuiteSelector))).toArray)
+    tasks.foreach(_.execute(_ => (), Array(new RecordingLogger)))
   }
 
   protected def execute(runner: SbtRunner, suiteClassName: String, logger: Logger, nestedSuiteIds: Seq[String]): Unit =
@@ -154,12 +165,18 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
 
   protected def execute(runner: SbtRunner, suiteClassName: String, logger: Logger): Unit = execute(runner, suiteClassName, logger, Nil)
 
+  protected def frameworkRunSummary(arguments: Seq[String])(executeTasks: SbtRunner => Unit): String = {
+    val runner = frameworkRunner(arguments)
+    val executed = Try(executeTasks(runner))
+    val summary = runner.done()
+    executed.get
+    summary
+  }
+
   protected def launched(launch: Launch, suiteClassName: String, arguments: Seq[String], nestedSuiteIds: Seq[String] = Nil): Unit = {
     launch match {
       case Launch.ByFramework =>
-        val runner = frameworkRunner(arguments)
-        try execute(runner, suiteClassName, new RecordingLogger, nestedSuiteIds)
-        finally runner.done()
+        frameworkRunSummary(arguments)(execute(_, suiteClassName, new RecordingLogger, nestedSuiteIds))
       case Launch.ByRunner =>
         runnerRun(List("-R", testClassesRunpath, "-s", suiteClassName) ++ arguments)
     }
