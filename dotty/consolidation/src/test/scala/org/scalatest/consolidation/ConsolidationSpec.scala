@@ -30,8 +30,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
       "make the run with the factory it was given, passing the run's module and worker" in {
         var made = Vector.empty[(ModuleName, Option[Worker])]
         val consolidation = new Consolidation(
-          humanReadableSinks = Vector.empty,
-          jsonSinks = Vector.empty,
+          writers = Vector.empty,
           moduleSelectors = Vector.empty,
           buildTool = None,
           startedAt = None,
@@ -187,7 +186,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
 
     "ended while a run's event stream is being fed" should {
       "be refused, writing nothing" in {
-        val output = new OutputSink
+        val output = new HumanReadableLines
         val consolidation = startedWithColour(output)
         consolidation.addRun(module) { feed =>
           feed.addAll(runOfCalculatorSuite())
@@ -253,7 +252,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
 
     "given a captured line after the run's event stream has ended" should {
       "show the line under the run" in {
-        val output = new OutputSink
+        val output = new HumanReadableLines
         val consolidation = Consolidation.start(Vector(output.uncoloured))
         val feeds = mutable.ArrayBuffer.empty[RunFeed]
         consolidation.addRun(module)(feed => feeds += feed)
@@ -265,7 +264,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
 
     "ended with colour off" should {
       "write the same text as with colour on, without ANSI escape sequences" in {
-        def outputWith(formattingCharacters: FormattingCharacter*): OutputSink =
+        def outputWith(formattingCharacters: FormattingCharacter*): HumanReadableLines =
           outputAfter(formattingCharacters)(_.addRunOf(runOfCalculatorSuite("""test "adds": TestStarting""", """test "adds": TestFailed""")))
 
         val uncoloured = outputWith(FormattingCharacter.WithoutColour)

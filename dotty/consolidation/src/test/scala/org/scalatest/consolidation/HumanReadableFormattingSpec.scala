@@ -10,7 +10,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
 
   import HumanReadableFormattingSpec.*
 
-  private def timedOutputAfter(formattingCharacters: FormattingCharacter*)(act: Consolidation => Unit): OutputSink =
+  private def timedOutputAfter(formattingCharacters: FormattingCharacter*)(act: Consolidation => Unit): HumanReadableLines =
     outputAfter(formattingCharacters, Some(Instant.ofEpochMilli(1000L)), Some(Instant.ofEpochMilli(4500L)))(act)
 
   private def treeWithDurations(act: Consolidation => Unit): String =

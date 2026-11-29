@@ -21,7 +21,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       addsSucceeds*
     )
 
-  private def outputUnder(filteringCharacters: FilteringCharacter*)(eventLog: TestRunPart): OutputSink =
+  private def outputUnder(filteringCharacters: FilteringCharacter*)(eventLog: TestRunPart): HumanReadableLines =
     outputAfter(withoutColour, filteringCharacters = filteringCharacters)(_.addRunOf(eventLog))
 
   private def treeUnder(filteringCharacters: FilteringCharacter*)(eventLog: TestRunPart): String =
@@ -506,9 +506,9 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
     Scenario("`c` on one of two human-readable outputs applies to that output alone") {
       Given("an output with `c`")
-      val withC = new OutputSink
+      val withC = new HumanReadableLines
       And("an output without filtering characters")
-      val withoutFiltering = new OutputSink
+      val withoutFiltering = new HumanReadableLines
 
       When("the library consolidates a run of StackSpec into both")
       consolidateInto(Vector(withC.withCharacters(withoutColour, Vector(SucceededTests)), withoutFiltering.withCharacters(withoutColour, Vector.empty)))(
@@ -523,12 +523,12 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
     Scenario("`c` on a human-readable output leaves the JSON output unchanged") {
       Given("an output with `c`")
-      val withC = new OutputSink
+      val withC = new HumanReadableLines
       And("a JSON output")
-      val json = new JsonSink
+      val json = new RecordingJsonWriter
 
       When("the library consolidates a run of StackSpec into both")
-      consolidateWithoutMillInto(json, humanReadableSinks = Vector(withC.withCharacters(withoutColour, Vector(SucceededTests))))(_.addRunOf(stackSpecRun))
+      consolidateWithoutMillInto(withC.withCharacters(withoutColour, Vector(SucceededTests)), json)(_.addRunOf(stackSpecRun))
 
       Then("the JSON output is the one written when it is consolidated alone")
       json.text shouldBe jsonOutputOfRun(stackSpecRun).text

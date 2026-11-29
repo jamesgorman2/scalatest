@@ -2,9 +2,10 @@ package org.scalatest.mill
 
 import java.nio.file.Files
 import java.nio.file.Path
+import org.scalatest.consolidation.ConsolidatedWriter
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.FormattingCharacter
-import org.scalatest.consolidation.HumanReadableOutputSink
+import org.scalatest.consolidation.HumanReadableWriter
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.matchers.should
 import org.scalatest.mill.OutputLetter.HumanReadable
@@ -26,15 +27,15 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
 
   private def filesOf(outputFiles: OutputFile*): ConsolidatedOutputFiles = new ConsolidatedOutputFiles(outputFiles, lineSeparator, write => write)
 
-  private def consolidate(into: ConsolidatedOutputFiles, alsoInto: Seq[HumanReadableOutputSink] = Seq.empty): Unit = {
-    val consolidation = Consolidation.start(alsoInto.toVector ++ into.humanReadableSinks, jsonSinks = into.jsonSinks)
+  private def consolidate(into: ConsolidatedOutputFiles, alsoInto: Seq[ConsolidatedWriter] = Seq.empty): Unit = {
+    val consolidation = Consolidation.start(alsoInto ++ into.writers)
     consolidation.addModuleFailure(ModuleName("core.test"), "the module failed to compile")
     consolidation.end()
   }
 
-  private def humanReadableLines(formatting: Set[FormattingCharacter]): (HumanReadableOutputSink, mutable.Buffer[String]) = {
+  private def humanReadableLines(formatting: Set[FormattingCharacter]): (HumanReadableWriter, mutable.Buffer[String]) = {
     val lines = mutable.Buffer.empty[String]
-    (HumanReadableOutputSink(_.writeTo(line => lines += line), formatting), lines)
+    (HumanReadableWriter(line => lines += line, formatting), lines)
   }
 
   "The consolidated output files" when {
@@ -81,11 +82,11 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
         withFolder { folder =>
           val coloured = folder.resolve("coloured.txt")
           val uncoloured = folder.resolve("uncoloured.txt")
-          val (colouredSink, colouredLines) = humanReadableLines(Set.empty)
-          val (uncolouredSink, uncolouredLines) = humanReadableLines(withoutColour)
+          val (colouredWriter, colouredLines) = humanReadableLines(Set.empty)
+          val (uncolouredWriter, uncolouredLines) = humanReadableLines(withoutColour)
           val files = filesOf(outputFile("-fH", Set(HumanReadable), coloured), outputFile("-fHw", Set(HumanReadable), uncoloured, withoutColour))
 
-          consolidate(into = files, alsoInto = Seq(colouredSink, uncolouredSink))
+          consolidate(into = files, alsoInto = Seq(colouredWriter, uncolouredWriter))
 
           Files.readString(coloured) shouldBe colouredLines.map(_ + lineSeparator).mkString
           Files.readString(uncoloured) shouldBe uncolouredLines.map(_ + lineSeparator).mkString
@@ -96,9 +97,9 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
       "write the human-readable output to an -fHP file" in {
         withFolder { folder =>
           val both = folder.resolve("both.txt")
-          val (sink, lines) = humanReadableLines(Set.empty)
+          val (writer, lines) = humanReadableLines(Set.empty)
 
-          consolidate(into = filesOf(outputFile("-fHP", Set(HumanReadable, Progress), both)), alsoInto = Seq(sink))
+          consolidate(into = filesOf(outputFile("-fHP", Set(HumanReadable, Progress), both)), alsoInto = Seq(writer))
 
           Files.readString(both) shouldBe lines.map(_ + lineSeparator).mkString
         }
@@ -142,8 +143,7 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
           val progress = folder.resolve("progress.txt")
           val files = filesOf(outputFile("-fP", Set(Progress), progress))
 
-          files.humanReadableSinks shouldBe empty
-          files.jsonSinks shouldBe empty
+          files.writers shouldBe empty
           Files.exists(progress) shouldBe false
         }
       }

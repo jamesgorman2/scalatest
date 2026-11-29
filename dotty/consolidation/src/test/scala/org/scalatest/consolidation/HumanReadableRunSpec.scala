@@ -418,7 +418,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 
   Feature("The root") {
 
-    def consolidationOfSqrtPropSpec(output: OutputSink): Consolidation = {
+    def consolidationOfSqrtPropSpec(output: HumanReadableLines): Consolidation = {
       val consolidation = startedWithColour(output)
       addSqrtPropSpecRun(consolidation)
       consolidation
@@ -427,7 +427,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
     Scenario("A line captured from a runner that is not a run sits under the root's line, after the module's lines") {
       Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`")
       And("the root's captured output is the stdout line `discovering tests`")
-      val output = new OutputSink
+      val output = new HumanReadableLines
       val consolidation = consolidationOfSqrtPropSpec(output)
       consolidation.addRootOutput(CapturedLine.Stdout("discovering tests"))
 
@@ -448,7 +448,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 
     Scenario("A failure of a runner that is not a run fails the consolidation, and sits under the root's abort line") {
       Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`")
-      val output = new OutputSink
+      val output = new HumanReadableLines
       val consolidation = consolidationOfSqrtPropSpec(output)
 
       And("a failure attached to the root whose message is `test discovery failed`")

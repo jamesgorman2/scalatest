@@ -3,7 +3,7 @@ package org.scalatest.consolidation
 import org.scalatest.consolidation.JsonOutput.toJsonValue
 import org.scalatest.events.JsonWriter as JsonAppender
 
-class JsonWriter (
+final class JsonWriter(
   write: String => Unit
 ) extends ConsolidatedWriter {
 

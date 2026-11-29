@@ -1,8 +1,7 @@
 package org.scalatest.mill
 
-import org.scalatest.consolidation.HumanReadableOutput
-import org.scalatest.consolidation.HumanReadableOutputSink
-import org.scalatest.consolidation.JsonOutput
+import org.scalatest.consolidation.ConsolidatedWriter
+import org.scalatest.consolidation.JsonWriter
 import scala.collection.mutable
 
 /**
@@ -13,23 +12,21 @@ private[mill] final class ConsolidatedOutputFiles(outputFiles: Seq[OutputFile], 
 
   private val files: Seq[ConsolidatedOutputFiles.FileAndCharacters] = outputFiles.flatMap(ConsolidatedOutputFiles.FileAndCharacters.from)
 
-  // Needs no lock of its own: the consolidation calls every sink within one call to its `end`, which holds the
+  // Needs no lock of its own: the consolidation calls every writer within one call to its `end`, which holds the
   // consolidation's lock.
   private val writeFailures: mutable.Map[ConsolidatedOutputFile, OutputFileNotWritten] = mutable.Map.empty
 
   def delete(): Either[TestCommandFailure, Unit] =
     files.iterator.map(_.file.delete()).collectFirst { case Left(failure) => failure }.toLeft(())
 
-  def humanReadableSinks: Seq[HumanReadableOutputSink] =
-    filesOf(OutputLetter.HumanReadable).map { humanReadable =>
-      humanReadable.characters.humanReadableSink(output => writeRecordingFailure(humanReadable.file, linesEndedBySeparator(output)))
-    }
+  def writers: Seq[ConsolidatedWriter] =
+    filesOf(OutputLetter.HumanReadable).map(humanReadableWriter) ++ filesOf(OutputLetter.Json).map(jsonWriter)
 
-  private def linesEndedBySeparator(output: HumanReadableOutput): (String => Unit) => Unit =
-    writeText => output.writeTo(line => writeText(line + lineSeparator))
+  private def humanReadableWriter(humanReadable: ConsolidatedOutputFiles.FileAndCharacters): ConsolidatedWriter =
+    root => writeRecordingFailure(humanReadable.file, writeText => humanReadable.characters.humanReadableWriter(line => writeText(line + lineSeparator))(root))
 
-  def jsonSinks: Seq[JsonOutput => Unit] =
-    filesOf(OutputLetter.Json).map(json => output => writeRecordingFailure(json.file, output.writeTo))
+  private def jsonWriter(json: ConsolidatedOutputFiles.FileAndCharacters): ConsolidatedWriter =
+    root => writeRecordingFailure(json.file, writeText => JsonWriter(writeText)(root))
 
   private def filesOf(letter: OutputLetter): Seq[ConsolidatedOutputFiles.FileAndCharacters] = files.filter(_.file.letter == letter)
 

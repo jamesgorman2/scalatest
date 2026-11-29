@@ -55,7 +55,7 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
 
   private def runEventOf(built: BuiltEvent): RunEvent = RunEvent.of(built.event)
 
-  final class OutputSink extends (String => Unit) {
+  final class HumanReadableLines extends (String => Unit) {
 
     private val received = mutable.ArrayBuffer.empty[String]
 
@@ -69,14 +69,14 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
 
     def colourMarkedOutput: ColourMarkedOutput = ColourMarkedOutput(lines.map(ConsolidatedRuns.withColoursMarked))
 
-    def coloured: HumanReadableOutputSink = withFormatting()
+    def coloured: HumanReadableWriter = withFormatting()
 
-    def uncoloured: HumanReadableOutputSink = withFormatting(FormattingCharacter.WithoutColour)
+    def uncoloured: HumanReadableWriter = withFormatting(FormattingCharacter.WithoutColour)
 
-    def withFormatting(characters: FormattingCharacter*): HumanReadableOutputSink = withCharacters(characters, Vector.empty)
+    def withFormatting(characters: FormattingCharacter*): HumanReadableWriter = withCharacters(characters, Vector.empty)
 
-    def withCharacters(formattingCharacters: Seq[FormattingCharacter], filteringCharacters: Seq[FilteringCharacter]): HumanReadableOutputSink =
-      HumanReadableOutputSink(_.writeTo(this), formattingCharacters.toSet, filteringCharacters.toSet)
+    def withCharacters(formattingCharacters: Seq[FormattingCharacter], filteringCharacters: Seq[FilteringCharacter]): HumanReadableWriter =
+      HumanReadableWriter(this, formattingCharacters.toSet, filteringCharacters.toSet)
   }
 
   final case class ColourMarkedOutput(lines: Vector[String]) {
@@ -146,27 +146,26 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
   def workerAt(forkGroup: Int, workerIndex: Int): Worker =
     Worker(ForkGroup.at(forkGroup), WorkerIndex(workerIndex))
 
-  def startedWithColour(output: OutputSink = new OutputSink): Consolidation = Consolidation.start(Vector(output.coloured))
+  def startedWithColour(output: HumanReadableLines = new HumanReadableLines): Consolidation = Consolidation.start(Vector(output.coloured))
 
   def outputAfter(
     formattingCharacters: Seq[FormattingCharacter] = Vector.empty,
     startedAt: Option[Instant] = None,
     endedAt: Option[Instant] = None,
     filteringCharacters: Seq[FilteringCharacter] = Vector.empty
-  )(act: Consolidation => Unit): OutputSink = {
-    val output = new OutputSink
+  )(act: Consolidation => Unit): HumanReadableLines = {
+    val output = new HumanReadableLines
     consolidateInto(Vector(output.withCharacters(formattingCharacters, filteringCharacters)), startedAt = startedAt, endedAt = endedAt)(act)
     output
   }
 
   def consolidateInto(
-    humanReadableSinks: Seq[HumanReadableOutputSink] = Vector.empty,
-    jsonSinks: Seq[JsonOutput => Unit] = Vector.empty,
+    writers: Seq[ConsolidatedWriter] = Vector.empty,
     moduleSelectors: Seq[ModuleSelector] = Vector.empty,
     startedAt: Option[Instant] = None,
     endedAt: Option[Instant] = None
   )(act: Consolidation => Unit): Unit =
-    endAfter(Consolidation.start(humanReadableSinks, jsonSinks, moduleSelectors, startedAt = startedAt), endedAt)(act)
+    endAfter(Consolidation.start(writers, moduleSelectors, startedAt = startedAt), endedAt)(act)
 
   def endAfter(consolidation: Consolidation, endedAt: Option[Instant] = None)(act: Consolidation => Unit): Unit = {
     act(consolidation)

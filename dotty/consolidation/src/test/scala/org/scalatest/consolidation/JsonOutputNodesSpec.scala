@@ -9,7 +9,7 @@ import org.scalatest.matchers.should
 
 final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with JsonOutputs {
 
-  private def jsonOutputOf(eventLog: String): JsonSink = jsonOutputOfRun(TestRunPart.Events(eventLog))
+  private def jsonOutputOf(eventLog: String): RecordingJsonWriter = jsonOutputOfRun(TestRunPart.Events(eventLog))
 
   private def rowSuiteRunning(eventLinesBetweenSuiteStartAndCompletion: String*): String =
     rowSuiteOf("adds", eventLinesBetweenSuiteStartAndCompletion)

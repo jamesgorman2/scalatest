@@ -1,6 +1,6 @@
 package org.scalatest.consolidation
 
-private[consolidation] class HumanReadableWriter (
+final class HumanReadableWriter(
   write: String => Unit,
   formattingCharacters: Set[FormattingCharacter] = Set.empty,
   filteringCharacters: Set[FilteringCharacter] = Set.empty

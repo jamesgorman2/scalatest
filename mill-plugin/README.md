@@ -87,9 +87,9 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 | `Modules` | `ModuleSelection`, `SelectedTestModule`, `ModuleCheck`, `ModuleCheckTask`, `CannotRunReason`, `ResolvedDependency`, `Organization`, `ArtifactName`, `LibraryVersion`, `FailFastOffEvaluator`, `EvaluatedTasks`, `FailedTask`, `FailedModuleCheck`, `ModuleSelectorFailure`, `ThrownException`, `TaskName` |
 | `Workers` | `JvmTestModuleInputs`, `WorkerLayout`, `ForkGroupLabel`, `PaddedIndex`, `PathUnderModule`, `WorkerRun`, `WorkerProcess`, `ProcessExit`, `DelegatingTaskCtx`, `ModuleFolder`, `ModuleFolderTaskCtx` |
 | `Capture` | `OutputCapture`, `LineSplitter`, `StreamLines`, `EventLogReader`, `EventLogFile`, `EventLogLines`, `WorkerTaskCtx` |
-| `HumanReadable` | `HumanReadableOutput`, `HumanReadableOutputLayout`, `HumanReadableOutputSink`, `FormattingCharacter`, `FilteringCharacter` and `ConsolidationState` in the library |
-| `Json` | `JsonOutput` and `JsonOutputWriter` in the library; `mill-plugin/consolidated.schema.json` |
-| `Json`, `HumanReadable` | `ConsolidatedOutputFile`, `ConsolidatedOutputFiles` |
+| `HumanReadable` | `HumanReadableOutput`, `HumanReadableWriter`, `FormattingCharacter`, `FilteringCharacter` and `ConsolidationState` in the library |
+| `Json` | `JsonOutput`, `JsonWriter`, `JsonValues` and `AppendableChunkedWriter` in the library; `mill-plugin/consolidated.schema.json` |
+| `Json`, `HumanReadable` | `ConsolidatedOutputFile`, `ConsolidatedOutputFiles`; `ConsolidatedWriter` in the library |
 | `MillCoexistence` | `TestCommandModule`, other than the `test` command's name and parameters; the `plugin` module's dependencies and publishing settings in `mill-plugin/build.mill`; the plugin header of each fixture build |
 | `Arguments`, `Modules`, `Json` | `TestCommandFailure` |
 
