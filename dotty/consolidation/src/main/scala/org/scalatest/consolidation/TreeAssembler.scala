@@ -171,7 +171,7 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
       case (_, None) => Some(NodeOutcome.NotRun)
       case (_: StructureNode.Scope, Some(execution)) => execution.scopeOutcome(abortedWhereOpen = underAbortedSuite || runFinished)
       case (_: StructureNode.Test, Some(execution)) =>
-        execution.testOutcome(abortedWhereOpen = underAbortedSuite || runFinished, abortedWhereUnclosed = underAbortedSuite || runEndedAbnormally)
+        execution.testOutcome(abortedWhereOpen = runFinished, abortedEvenIfNeverOpened = underAbortedSuite || runEndedAbnormally)
     }
 
   private def abortTime(abortedSuiteAround: Option[DecodedEvent.SuiteAborted]): Option[Instant] =

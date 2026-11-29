@@ -348,6 +348,22 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
           |    {red}*** RUN STOPPED ***{reset}""".stripExpectedMargin
     }
 
+    Scenario("A test that ran with no TestStarting and no closing event is aborted when its suite aborts") {
+      Given("an event log of a completed run whose suite aborts after a test sent a message, with no TestStarting or closing event for the test")
+      When("the library consolidates it")
+      val output = colourMarkedTreeFrom(TestRunPart.Events(abortedSuiteUnopenedTestEventLog))
+
+      Then("the test shows as aborted, with its message, before the suite's abort line")
+      output shouldBe
+        """{cyan}[core.test]{reset}
+          |  {green}StackSpec:{reset}
+          |    {red}- pushes *** ABORTED ***{reset}
+          |      {green}[info] pushed{reset}
+          |    {red}samples.StackSpec *** ABORTED ***{reset}
+          |      {red}java.lang.RuntimeException: database unreachable{reset}
+          |        {red}...{reset}""".stripExpectedMargin
+    }
+
     Scenario("A run that ends aborted without a RunAborted shows only its abort line under the run's line") {
       Given("an event log of a run that starts and ends aborted")
       When("the library consolidates it")
@@ -779,6 +795,18 @@ private object HumanReadableRunSpec {
     suite "StackSpec": SuiteCompleted
     run: RunStopped
     run ended stopped
+    """
+
+  val abortedSuiteUnopenedTestEventLog: String =
+    """
+    run started
+    structure
+      suite "StackSpec", class "samples.StackSpec"
+        test "pushes", label "- pushes"
+    suite "StackSpec": SuiteStarting
+    test "pushes": InfoProvided(message: "pushed")
+    suite "StackSpec": SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")
+    run ended completed
     """
 
   val calculatorSuiteEventLog: String =

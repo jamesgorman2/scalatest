@@ -92,9 +92,9 @@ private[consolidation] final case class RecordedExecution(
     else
       NodeOutcome.abortedWhere(abortedWhereOpen && holds(_.isInstanceOf[DecodedEvent.ScopeOpened]))
 
-  // A test that ran but was never opened, as one that sent only a message, is still aborted where its run ended
-  // abnormally or its suite aborted.
-  def testOutcome(abortedWhereOpen: Boolean, abortedWhereUnclosed: Boolean): Option[NodeOutcome] =
+  // A test without a closing event is aborted where `abortedWhereOpen` and it was opened, or where
+  // `abortedEvenIfNeverOpened`, which also covers a test that ran but was never opened, such as one that sent only a message.
+  def testOutcome(abortedWhereOpen: Boolean, abortedEvenIfNeverOpened: Boolean): Option[NodeOutcome] =
     closingEvent.collect {
       case _: DecodedEvent.TestSucceeded => NodeOutcome.Succeeded
       case _: DecodedEvent.TestFailed => NodeOutcome.Failed
@@ -102,7 +102,7 @@ private[consolidation] final case class RecordedExecution(
       case _: DecodedEvent.TestPending => NodeOutcome.Pending
       case _: DecodedEvent.TestCanceled => NodeOutcome.Canceled
       case _: DecodedEvent.SuiteAborted => NodeOutcome.Aborted
-    }.orElse(NodeOutcome.abortedWhere(abortedWhereUnclosed || (abortedWhereOpen && holds(_.isInstanceOf[DecodedEvent.TestStarting]))))
+    }.orElse(NodeOutcome.abortedWhere(abortedEvenIfNeverOpened || (abortedWhereOpen && holds(_.isInstanceOf[DecodedEvent.TestStarting]))))
 }
 
 private[consolidation] enum NodeOutcome {
