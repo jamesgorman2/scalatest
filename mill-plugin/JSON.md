@@ -107,7 +107,7 @@ A suite, scope or test: one execution of it, so a node that ran more than once i
 - `label` — string: a scope's or test's label, such as `when b` or `- should c`, without its indentation. Present on every scope and test; absent on a suite.
 - `suiteId` — string: a suite's suite ID. Present on every suite; absent on a scope or test.
 - `location` — [Location](#location) object: for a suite, its class name and the source file its own scopes and tests share; for a scope or test, the location its opening or closing event gives. Present on every suite; absent on a scope or test whose events give none.
-- `outcome` — string, in ScalaTest's spelling: `succeeded`, `failed`, `canceled`, `ignored`, `pending` or `aborted`. A test's may be any of these, a scope's `pending` or `aborted`, and a suite's `aborted`. Below, an open node is one that started and that no closing event of its own closed.
+- `outcome` — string, in ScalaTest's spelling: `succeeded`, `failed`, `canceled`, `ignored`, `pending` or `aborted`. A test's may be any of these, a scope's `pending` or `aborted`, and a suite's `aborted`. In the lists that follow, a node started where an event reports it or a node below it, and an open node is one that started and that no closing event of its own closed.
   - This release writes:
     - on a test closed by `TestSucceeded`, `TestFailed`, `TestCanceled`, `TestIgnored`, `TestPending` or `SuiteAborted`: `succeeded`, `failed`, `canceled`, `ignored`, `pending` or `aborted` respectively;
     - on a scope closed by `ScopePending`: `pending`;
@@ -118,13 +118,17 @@ A suite, scope or test: one execution of it, so a node that ran more than once i
     - on an open scope or test below a suite that sent `SuiteAborted`: `aborted`.
   - It writes no outcome on:
     - a suite that completed, or a scope closed by `ScopeClosed`;
-    - in a run whose event stream does not record how it ended, an open suite, even one below a suite that sent `SuiteAborted`, and an open scope or test not below such a suite;
-    - in a run that completed, an open suite without `startedAt`, such as a suite run by a test, and an open scope or test without `startedAt` not below a suite that sent `SuiteAborted`.
+    - in a run whose event stream does not record how it ended:
+      - an open suite, including one below a suite that sent `SuiteAborted`;
+      - an open scope or test not below a suite that sent `SuiteAborted`;
+    - in a run that completed:
+      - an open suite without `startedAt`, such as a suite run by a test;
+      - an open scope or test without `startedAt` and not below a suite that sent `SuiteAborted`.
   - The schema also accepts `aborted` on every open node, including those this release writes no outcome on.
 - `reason` — string, always `notRun`: why the node aborted, on a node that never started, where no event reports it or any node below it. Present only where `outcome` is `aborted`; absent otherwise.
 - `message` — string: the message of the `TestFailed`, `TestCanceled` or `SuiteAborted` that closed the node. Absent where no such event closed it.
 - `throwable` — [Throwable](#throwable) record: the throwable of the `TestFailed`, `TestCanceled` or `SuiteAborted` that closed the node. Absent where no such event closed it, or where that event carries none. Present only where `message` is.
-- `startedAt` — integer, epoch milliseconds: the time of the node's `SuiteStarting`, `ScopeOpened` or `TestStarting`. Absent on a node that never started.
+- `startedAt` — integer, epoch milliseconds: the time of the first `SuiteStarting`, `ScopeOpened` or `TestStarting` the node sent. Absent where the node sent none of these.
 - `endedAt` — integer, epoch milliseconds: the time of the event that closed the node or, for an aborted node with no closing event of its own, of the `SuiteAborted` or `RunAborted` that aborted it. Absent where there is none of these.
 - `duration` — integer, milliseconds: for a suite or test, the duration its closing event carries; for a scope, or a node with no closing event of its own, `endedAt` less `startedAt`. Absent where neither is known.
 - `threadName` — string: the thread of the event that opened the node, else of the event that closed it. Never present on a scope; absent on a suite or test with neither event.
