@@ -6,5 +6,7 @@ final class HumanReadableOutputFile(path: os.Path) {
 
   def lines: Seq[String] = os.read.lines(path)
 
+  def colourMarkedLines: Seq[String] = lines.map(TestCommandResult.colourMarked)
+
   def trimmedUncolouredLines: Seq[String] = lines.map(line => TestCommandResult.withoutEscapes(line).trim)
 }

@@ -27,13 +27,15 @@ final class TestCommandFilteringCharactersSpec
 
   private final case class DataTable(header: Seq[String], rows: Seq[Seq[String]]) {
 
-    def text: String = (header +: rows).map(row).mkString("\n")
+    private val headerAndRows: Seq[Seq[String]] = header +: rows
+
+    private val columnWidths: Seq[Int] = header.indices.map(column => headerAndRows.map(_(column).length).max)
+
+    def text: String = headerAndRows.map(row).mkString("\n")
 
     private def row(cells: Seq[String]): String = cells.zip(columnWidths).map(padded).mkString("    | ", " | ", " |")
 
     private def padded(cell: String, width: Int): String = cell.padTo(width, ' ')
-
-    private def columnWidths: Seq[Int] = header.indices.map(column => (header +: rows).map(_(column).length).max)
   }
 
   private val stackSpecsScopesAndTests: DataTable =
@@ -48,7 +50,7 @@ final class TestCommandFilteringCharactersSpec
       )
     )
 
-  private trait StackSpecScope {
+  private sealed trait StackSpecScope {
 
     def name: String
 
@@ -66,7 +68,6 @@ final class TestCommandFilteringCharactersSpec
     case WhenEmpty extends ExistingScope("when empty", 2)
   }
 
-  // Each is added at the top level of StackSpec, before the scope A set.
   private enum PendingScopeToAdd(val name: String) extends StackSpecScope {
     case AQueue extends PendingScopeToAdd("A queue")
     case AHeap extends PendingScopeToAdd("A heap")
@@ -85,9 +86,10 @@ final class TestCommandFilteringCharactersSpec
     private val fileName: String = "StackSpec.scala"
 
     def addPendingScope(scope: PendingScopeToAdd, test: Option[TestOfAPendingScope]): Unit = {
-      val scopeLines = scope.line +: test.map(added => scope.indentedInside(added.source)).toSeq :+ scope.indentedInside("pending") :+ scope.closingLine
+      val testLines = test.toSeq.map(added => scope.indentedInside(added.source))
+      val scopeLines = Seq(scope.line) ++ testLines ++ Seq(scope.indentedInside("pending"), scope.closingLine)
       val aSetLine = ExistingScope.ASet.line
-      build.replaceInSample(fileName, aSetLine, (scopeLines :+ "" :+ aSetLine).mkString("\n"))
+      build.replaceInSample(fileName, aSetLine, (scopeLines ++ Seq("", aSetLine)).mkString("\n"))
     }
 
     def sendInfoOutsideTheTests(scope: StackSpecScope, info: String): Unit =
@@ -109,7 +111,11 @@ final class TestCommandFilteringCharactersSpec
   }
 
   private def andStackSpecAlsoHoldsThePendingScope(build: FixtureBuild, scope: PendingScopeToAdd, test: Option[TestOfAPendingScope]): Unit = {
-    val testsOfTheScope = test.fold("holds no test")(only => s"holds only the test ${only.description}")
+    val testsOfTheScope =
+      test match {
+        case Some(only) => s"holds only the test ${only.description}"
+        case None       => "holds no test"
+      }
     And(s"StackSpec also holds the scope ${scope.name}, which is pending and $testsOfTheScope")
     build.stackSpec.addPendingScope(scope, test)
   }

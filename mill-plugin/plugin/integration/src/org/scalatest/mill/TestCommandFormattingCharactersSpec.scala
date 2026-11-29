@@ -46,7 +46,7 @@ final class TestCommandFormattingCharactersSpec extends AnyFeatureSpec with Give
     def colourMarkedLines(build: FixtureBuild, result: TestCommandResult): Seq[String] =
       this match {
         case OnStdout   => result.colourMarkedHumanReadableLines
-        case InTestsTxt => os.read.lines(build.workspace / testsTxt).map(TestCommandResult.colourMarked)
+        case InTestsTxt => build.humanReadableOutputFile(testsTxt).colourMarkedLines
       }
   }
 

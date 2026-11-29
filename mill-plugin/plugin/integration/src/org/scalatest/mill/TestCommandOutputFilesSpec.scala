@@ -84,10 +84,7 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
         val result = whenInvokedWith("-fH", "tests.txt", "-fH", "other.txt")(build.runTestCommand)
 
         theFileShouldHoldTheHumanReadableOutput(Then, build, testsTxt, result)
-        And("the file other.txt should hold the same human-readable output as the file tests.txt")
-        withClue(result.debugString) {
-          build.humanReadableOutputFile(os.sub / "other.txt").text shouldBe build.humanReadableOutputFile(testsTxt).text
-        }
+        theFileShouldHoldTheSameHumanReadableOutputAs(And, build, os.sub / "other.txt", testsTxt, result)
       }
     }
 

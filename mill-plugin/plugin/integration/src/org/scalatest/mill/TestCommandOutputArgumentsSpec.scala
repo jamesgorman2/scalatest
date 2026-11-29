@@ -159,10 +159,7 @@ final class TestCommandOutputArgumentsSpec
           givenStackSuite()
           val result = whenInvokedWith("-fHwc", "tests.txt", variant, "other.txt")(build.runTestCommand)
 
-          Then("the file other.txt should hold the same human-readable output as the file tests.txt")
-          withClue(result.debugString) {
-            build.humanReadableOutputFile(os.sub / "other.txt").text shouldBe build.humanReadableOutputFile(os.sub / "tests.txt").text
-          }
+          theFileShouldHoldTheSameHumanReadableOutputAs(Then, build, os.sub / "other.txt", os.sub / "tests.txt", result)
         }
       }
     }

@@ -115,6 +115,19 @@ trait StackSuiteFixture extends SharedFixtureBuilds with CoreTestCommandStep wit
       lines.lastOption.exists(_.startsWith("Suites: ")) shouldBe true
     }
 
+  protected def theFileShouldHoldTheSameHumanReadableOutputAs(
+      keyword: String => Unit,
+      build: FixtureBuild,
+      file: os.SubPath,
+      otherFile: os.SubPath,
+      result: TestCommandResult
+  ): Unit = {
+    keyword(s"the file $file should hold the same human-readable output as the file $otherFile")
+    withClue(result.debugString) {
+      build.humanReadableOutputFile(file).text shouldBe build.humanReadableOutputFile(otherFile).text
+    }
+  }
+
   protected def theFileShouldHoldJsonOutputHoldingCoreTest(keyword: String => Unit, build: FixtureBuild, file: os.SubPath, result: TestCommandResult): Unit = {
     keyword(s"the file $file should hold JSON output whose root holds the module node core.test")
     withClue(result.debugString) {
