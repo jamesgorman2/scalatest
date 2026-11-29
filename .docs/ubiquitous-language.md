@@ -135,6 +135,15 @@ _Avoid_: Aggregation, merging, report generation
 Whether a consolidation has ended and whether anything has failed its test command: *open* or *open, failed* until the consolidation ends, then *ended* or *ended, failed*. Once failed, it stays failed.
 _Avoid_: Result, status, running, complete
 
+**Root**:
+The top node of a consolidated output, which stands for the consolidation as a whole and holds its modules. Under the test command, it stands for the test command.
+_Avoid_: Top node, report node, summary node
+_Context_: Consolidated output; unrelated to the run at the root of a test structure
+
+**Failure that belongs to no module**:
+A non-fatal exception thrown from when a test command starts the selected modules' tests until it writes its consolidated output, such as the exception that Mill's evaluation of the selected modules' tests throws. An exception that a task of a single selected test module throws is not one.
+_Avoid_: Root failure, global failure, unowned failure
+
 **Event stream**:
 One run's events, test structure and the output it captures, in the order the run produced them, independent of how they are carried.
 _Avoid_: Event log, event feed

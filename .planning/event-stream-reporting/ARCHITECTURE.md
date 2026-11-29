@@ -262,7 +262,7 @@ The Mill plugin is the library's only caller (`decisions/event-log-contract.md` 
     - the caller adds a process that ended before any run existed in it, or adds a module whose tests did not start;
     - the caller attaches a failure to a module or to the root.
   - The test command reads the state after **End**. The test command fails where the state is *ended, failed* (`SPECIFICATION.md` R-137), or where its sinks recorded a file they could not write (R-146).
-    - The test command's failure names every file its sinks recorded or, where they recorded none, the modules that **Read the modules that failed the test command** returns.
+    - The test command's failure names every file its sinks recorded or, where they recorded none, the root where the test command attached a failure to it, and the modules that **Read the modules that failed the test command** returns.
     - The result of Mill's test-runner subprocess call plays no part in whether the test command fails.
 - **Read whether a module has a test result**: given a module, returns, at any time from **Start** and under the consolidation's lock, whether an event reporting a test as succeeded, failed, ignored, pending or canceled, or a suite as aborted, has been added to the event stream of any of the module's runs. The library's own aborting of a suite, such as with reason *not run* (`SPECIFICATION.md` R-095a), does not count. The test command reads it once every test process of the module has ended and before **End** (§ Modules § Mill plugin, Test command).
 - **Read whether a module has ended abnormally**: given a module, returns, at any time from **Start** and under the consolidation's lock, whether:
