@@ -111,11 +111,7 @@ final class TestCommandFilteringCharactersSpec
   }
 
   private def andStackSpecAlsoHoldsThePendingScope(build: FixtureBuild, scope: PendingScopeToAdd, test: Option[TestOfAPendingScope]): Unit = {
-    val testsOfTheScope =
-      test match {
-        case Some(only) => s"holds only the test ${only.description}"
-        case None       => "holds no test"
-      }
+    val testsOfTheScope = test.map(only => s"holds only the test ${only.description}").getOrElse("holds no test")
     And(s"StackSpec also holds the scope ${scope.name}, which is pending and $testsOfTheScope")
     build.stackSpec.addPendingScope(scope, test)
   }
