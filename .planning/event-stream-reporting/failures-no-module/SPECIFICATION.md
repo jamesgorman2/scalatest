@@ -12,8 +12,8 @@ Today, a failure that belongs to no module, such as the exception that Mill's ev
 
 ## Spec documents
 
-- [../SPECIFICATION.md](../SPECIFICATION.md) — the epic's specification, whose requirements the last table of § Acceptance criteria cites.
-- [../ROADMAP.md](../ROADMAP.md) — the epic's roadmap, whose feature 20 covers the output captured outside a run, which § Out of scope excludes.
+- [../SPECIFICATION.md](../SPECIFICATION.md) — the epic's specification. The last table of § Acceptance criteria cites its requirements.
+- [../ROADMAP.md](../ROADMAP.md) — the epic's roadmap. § Out of scope excludes the roadmap's feature 20, which covers output captured outside a run.
 - [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — the decisions behind this specification.
 
 Terms are defined in `.docs/ubiquitous-language.md`.
@@ -25,18 +25,18 @@ Terms are defined in `.docs/ubiquitous-language.md`.
   - as the test command reads that evaluation's results;
   - as the test command attaches a module's failure.
 - Attaching each failure that belongs to no module to the root. The root's failure shows the thrown exception in the same form as a module's failure shows the error of a task that threw (`mill-plugin/plugin/src/org/scalatest/mill/ThrownException.scala`, `ThrownException.error`).
-- Starting no selected test module's tests once a failure that belongs to no module occurs.
-- After a failure that belongs to no module, waiting until the tests of each selected test module whose tests started have ended, then writing the consolidated output to each output that the output arguments name. The output holds:
+- Not starting any selected test module's tests once a failure that belongs to no module occurs.
+- After a failure that belongs to no module, waiting until the tests of each selected test module whose tests started have ended, then writing the consolidated output to each output that the output arguments name. The consolidated output holds:
   - the root with its failure;
   - each selected test module whose dependencies resolved and whose tests had not started when the failure that belongs to no module occurred, holding a failure saying that its tests did not run;
   - each selected test module whose dependencies failed to resolve, holding the failure of resolving its dependencies and no failure saying that its tests did not run;
   - each selected test module whose tests started, holding the result of each of its tests and each failure attached to it, as when no failure that belongs to no module occurs. These failures include the error of the task that runs the module's tests, where that task throws after the failure that belongs to no module occurs.
 - After a failure that belongs to no module, the root's end time is when the tests of every selected test module whose tests started have ended.
-- After a failure that belongs to no module, the test command handles an `-fH` or `-fJ` file that cannot be written as `mill-plugin/README.md` § Running the test command states.
+- After a failure that belongs to no module, the test command handles an `-fH` or `-fJ` file that cannot be written in the way that `mill-plugin/README.md` § Running the test command states.
 - Failing the test command on a failure that belongs to no module. Unless an `-fH` or `-fJ` file cannot be written, Mill's report that the test command failed names the root as failed where a failure is attached to the root.
-- `mill-plugin/JSON.md` § Root and `mill-plugin/README.md` § Running the test command state that the test command attaches each failure that belongs to no module to the root. Each says today that the test command attaches no failure to the root.
-- `mill-plugin/README.md` § Running the test command adds the failure saying that a module's tests did not run to its list of failures attached to a module. `mill-plugin/JSON.md` § Module cites that list.
-- `mill-plugin/README.md` § Running the test command states that Mill's report of a failing test command names the root where a failure is attached to the root. It says today that this report names only the selected modules that failed.
+- `mill-plugin/JSON.md` § Root and `mill-plugin/README.md` § Running the test command state that the test command attaches each failure that belongs to no module to the root. Each of these sections says today that the test command attaches no failure to the root.
+- `mill-plugin/README.md` § Running the test command adds the failure saying that a module's tests did not run to the section's list of failures attached to a module. `mill-plugin/JSON.md` § Module cites that list.
+- `mill-plugin/README.md` § Running the test command states that Mill's report of a failing test command names the root where a failure is attached to the root. That section says today that this report names only the selected modules that failed.
 
 The consolidation library already shows a root with a failure attached, in the human-readable output (`dotty/consolidation/src/main/scala/org/scalatest/consolidation/HumanReadableOutput.scala`, `HumanReadableOutput`) and in the JSON output (`mill-plugin/consolidated.schema.json` `$defs/root`).
 
@@ -44,20 +44,22 @@ The consolidation library already shows a root with a failure attached, in the h
 
 - A failure before the test command starts the selected modules' tests, such as the exception that Mill's evaluation of the selected modules' check tasks throws.
 - A failure thrown while the test command writes the consolidated output, such as the exception `Consolidation.end` throws.
-- A failure that belongs to no module after which a selected test module whose tests started ends its tests without returning control to the test command, such as where Mill stops those tests as its evaluation throws. After such a failure, the test command writes no consolidated output, as it does today.
+- A failure that belongs to no module after which a selected test module whose tests started ends its tests without returning control to the test command. One example is Mill stopping those tests as Mill's evaluation throws. After such a failure, the test command writes no consolidated output, as it does today.
 - Output captured against the root or a module outside a run: [../ROADMAP.md](../ROADMAP.md) § 20. Output that belongs to no run.
-- Special handling of an interrupt, as by Ctrl-C.
+- Special handling of an interrupt, such as one from Ctrl-C.
 
 ## Constraints
 
-- R-001 Mill 1.3.1 returns the results it recorded for an evaluation's tasks only as the value of `mill.api.Evaluator.execute` (`com.lihaoyi::mill-core-api:1.3.1`, `mill/api/Evaluator.scala`), so an evaluation that throws returns none of them. When Mill's evaluation of the selected modules' tests throws, the test command attaches to no selected test module the failure of a task that the module's tests depend on, such as its compile.
+- R-001 Mill 1.3.1 returns the results it recorded for an evaluation's tasks only as the value of `mill.api.Evaluator.execute` (`com.lihaoyi::mill-core-api:1.3.1`, `mill/api/Evaluator.scala`), so an evaluation that throws returns none of them. When Mill's evaluation of the selected modules' tests throws, the test command does not attach to a selected test module the failure of any task that the module's tests depend on, such as the module's compile.
 
 ## Acceptance criteria
 
 ```gherkin
 Feature: Failures attached to the root
   The root is the node of the consolidated output that stands for the test command as a whole and holds its modules.
-  A failure that belongs to no module is an exception thrown from when the test command starts the selected modules' tests until it writes the consolidated output, such as the exception that Mill's evaluation of the selected modules' tests throws, but not one that a task of a single selected test module throws.
+  A failure that belongs to no module is an exception thrown from when the test command starts the selected modules' tests until the test command writes the consolidated output.
+  One example is the exception that Mill's evaluation of the selected modules' tests throws.
+  An exception that a task of a single selected test module throws is not a failure that belongs to no module.
   Every failure that belongs to no module in these scenarios lets the tests of each module whose tests started run to their end.
 
   Background:
