@@ -162,7 +162,7 @@ Nothing else in the build names the plugin. Mill's own test tasks, such as `mill
 ## Running the test command
 
 ```
-mill scalatest/test <module selectors> [-o[HP][wdcxeomr]] [-f<letters><characters> <path>]... [-- [<class globs>] [-- <framework arguments>]]
+mill scalatest/test <module selectors> [-o<letters><characters>] [-f<letters><characters> <path>]... [-- [<class globs>] [-- <framework arguments>]]
 ```
 
 For example, `mill scalatest/test core.test util.test`.
@@ -183,12 +183,13 @@ For example, `mill scalatest/test core.test util.test`.
 - **An `-o` without `H`**, such as a bare `-o`, `-oP` or `-ow`: stdout holds no consolidated output. The tests still run and decide the result.
 - **`-fJ <path>`**: once every run has ended, the file at `<path>` holds the JSON output ([JSON.md](JSON.md)), whatever the tests' outcomes. Each `-fJ` file holds the same JSON output. Formatting and filtering characters on an `-fJ`, such as `-fJwc <path>`, leave its JSON output unchanged.
 - **An `-f` with `H`, such as `-fH <path>` or `-fHP <path>`**: once every run has ended, the file at `<path>` holds the human-readable output as an `-o` with the same characters writes it to stdout, without Mill's prefix, such as `1] `. Colour is written as ANSI escape codes. Each line ends with the platform's line separator.
-- **`w`** on an `-o` or `-f` with `H`: the human-readable output has no colour.
+- **`w`** on an `-o` or `-f` with `H`: the human-readable output has no colour of its own. Escape codes that the tests write, such as in a test's stdout or in a message, are still written as they are.
 - **`d`** on an `-o` or `-f` with `H`: the line of each node that has a duration ends with a space and the duration in parentheses, as ScalaTest's `-oD` prints a test's duration, such as `- pushes (12 milliseconds)`. A line that is omitted without `d` is also omitted with it. These nodes have a duration:
+  - the root, from when the test command starts the selected modules' tests to when every run has ended. Its line, `Consolidated tests:`, is shown only where a failure or output is attached to the root, and the test command attaches neither ([JSON.md](JSON.md) § Root);
   - a module whose tests started, from when the test command starts its tests to when the last of its test workers ends;
   - a run whose `RunCompleted`, `RunStopped` or `RunAborted` carries a duration, such as `Run 1: (850 milliseconds)`;
   - a suite or test whose closing event carries a duration;
-  - a scope for which ScalaTest reported both its opening and its closing.
+  - a scope that has both an opening event and a closing event ([JSON.md](JSON.md) § Test node).
 - **Filtering characters** on an `-o` or `-f` with `H`: each omits one kind of node or message from the human-readable output:
   - `c` omits succeeded tests. Where a test was executed more than once, it omits each execution that succeeded.
   - `x` omits ignored tests.
@@ -201,7 +202,7 @@ For example, `mill scalatest/test core.test util.test`.
   - Modules, runs and suites are never omitted.
   - The messages of an omitted node, or of a node kept as a header, are omitted. No character names a note or an alert, so these are omitted only where their node is omitted or kept as a header.
   - The summary line still counts every suite and test.
-- **An `-fH` or `-fJ` file**: a relative path resolves against the workspace root, the folder holding `build.mill`. Missing parent folders are created. Once the arguments are accepted, any file already at `<path>` is deleted, so a file there is always the output of the latest test command that wrote one. An `-fP` file is neither deleted nor written.
+- **An `-fH` or `-fJ` file**: a relative path resolves against the workspace root, the folder holding `build.mill`. Missing parent folders are created. Once the arguments are accepted, any file already at `<path>` is deleted. An `-fP` file is neither deleted nor written.
 - **`--`**: the arguments after it are read as `mill <module>.testOnly` reads its arguments: class globs, then framework arguments after a second `--`. For example, `mill scalatest/test core.test -- -- -n samples.Fast`. The test command accepts a framework argument only in one of these forms:
   - `-D` with a config map entry joined to it, such as `-Dcolour=blue`;
   - `-P` with a thread count of 1 or more joined to it, such as `-P4`;
@@ -231,6 +232,7 @@ The test command fails before any test starts, and writes no consolidated output
 
 - it is given an output argument it does not take, such as `-oJ`, `-oD`, `-fJH <path>`, `-fw <path>` or a second `-o`;
 - it is given an `-f` with no path, such as an `-fH` as its last argument;
+- it is given an `-f` whose path is not a valid path, such as one holding a character the platform does not allow in a path. The failure names the argument, the path and the reason;
 - it is given two `-f` that name one file, which the failure names;
 - a framework argument has none of the forms the test command accepts, such as `-oD`, `-s`, `foo`, a third `--`, `-n` with no value after it, `-W` followed by anything but two integers, `-D` with no config map entry, or a bare `-P`;
 - it is given one of `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` or `-W`, alone or with its value joined to it, before the first `--`, or anywhere if no `--` is given.
@@ -253,7 +255,7 @@ The test command also fails when:
 
 - a test fails or is cancelled, a suite aborts, or a run aborts or is stopped;
 - a test worker dies;
-- an `-fH` or `-fJ` file cannot be written. Every other output, on stdout and in the other files, is still written. A partly written file is deleted. The failure names each file that cannot be written, one to a line, in the order of the arguments.
+- an `-fH` or `-fJ` file cannot be written. Every other output, on stdout and in the other files, is still written. A partly written file is deleted. The failure names each file that cannot be written, one to a line, in the order of the arguments. A file or symbolic link put at the path after the test command deleted the file there, such as one a test writes, also fails the write, and is left as it was.
 
 It also fails when one of the cases below happens to a selected module. The consolidated output is still written, and the module's node is aborted with a failure ([JSON.md](JSON.md) § Module). The other modules' tests still run.
 
@@ -262,7 +264,7 @@ It also fails when one of the cases below happens to a selected module. The cons
 - class globs are given and none of them matches a test class of the module. No test of the module runs. The failure is the one Mill's `testOnly` gives: `Test selector does not match any test: <class globs>`, then `Run discoveredTestClasses to see available tests` on the next line;
 - class globs are given, and once every test worker of the module has ended, no run of the module has reported a test as succeeded, failed, ignored, pending or cancelled, or a suite as aborted. This happens, for example, where `-- samples.Alpha1 -- -z nothing-matches` leaves no test of `samples.Alpha1` to run. The module's node holds its runs and the same failure. The failure is left out where laying out a fork group's files, or starting or running a test worker of the module, failed. It is also left out where a test worker's JVM ended without writing its result and one of these holds: the module already holds a failure, a run of the module did not complete, or a test worker of the module ended before any run started in it. The following do not count as such a report:
   - a test shown as ignored only because its suite's structure marks it ignored;
-  - a suite or test shown as aborted only because it has no end event, such as one with reason *not run*;
+  - a suite or test shown as aborted only because it has no closing event, such as one with reason *not run*;
 - laying out a fork group's files fails, or starting or running a test worker fails;
 - the test command fails to capture a test worker's output, which goes to Mill's console instead;
 - a test worker's test event log cannot be read, or holds a line that cannot be decoded;
