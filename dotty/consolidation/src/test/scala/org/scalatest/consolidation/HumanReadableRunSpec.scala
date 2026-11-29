@@ -333,6 +333,21 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
           |    {red}*** RUN STOPPED ***{reset}""".stripExpectedMargin
     }
 
+    Scenario("A test that ran with no TestStarting and no closing event is aborted in a run that stops") {
+      Given("an event log of a run that stops after a test sent a message, with no TestStarting or closing event for the test")
+      When("the library consolidates it")
+      val output = colourMarkedTreeFrom(TestRunPart.Events(stoppedUnopenedTestEventLog))
+
+      Then("the test shows as aborted, with its message")
+      output shouldBe
+        """{cyan}[core.test]{reset}
+          |  {cyan}Run 1:{reset}
+          |    {green}StackSpec:{reset}
+          |      {red}- pushes *** ABORTED ***{reset}
+          |        {green}[info] pushed{reset}
+          |    {red}*** RUN STOPPED ***{reset}""".stripExpectedMargin
+    }
+
     Scenario("A run that ends aborted without a RunAborted shows only its abort line under the run's line") {
       Given("an event log of a run that starts and ends aborted")
       When("the library consolidates it")
@@ -748,6 +763,19 @@ private object HumanReadableRunSpec {
     suite "StackSpec": SuiteStarting
     test "pushes": TestStarting
     test "pushes": TestSucceeded
+    suite "StackSpec": SuiteCompleted
+    run: RunStopped
+    run ended stopped
+    """
+
+  val stoppedUnopenedTestEventLog: String =
+    """
+    run started
+    structure
+      suite "StackSpec", class "samples.StackSpec"
+        test "pushes", label "- pushes"
+    suite "StackSpec": SuiteStarting
+    test "pushes": InfoProvided(message: "pushed")
     suite "StackSpec": SuiteCompleted
     run: RunStopped
     run ended stopped

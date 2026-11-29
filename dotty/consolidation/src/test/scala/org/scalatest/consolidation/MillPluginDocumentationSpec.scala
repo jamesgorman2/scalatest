@@ -35,7 +35,7 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
   private def jsonOutputWithEveryKey: JsonValue = {
     val json = new JsonSink
     val consolidation = Consolidation.start(
-      jsonSinks = Vector(JsonOutputSink(json)),
+      jsonSinks = Vector(json),
       moduleSelectors = Vector(moduleSelectedAsItself),
       buildTool = Some(BuildTool("Mill", "1.3.1")),
       startedAt = Some(Instant.ofEpochMilli(1000L))

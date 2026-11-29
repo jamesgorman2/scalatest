@@ -12,7 +12,7 @@ import org.scalatest.events.TestClassName
  */
 final class Consolidation private[consolidation] (
   humanReadableSinks: Seq[HumanReadableOutputSink],
-  jsonSinks: Seq[JsonOutputSink],
+  jsonSinks: Seq[JsonOutput => Unit],
   moduleSelectors: Seq[ModuleSelector],
   buildTool: Option[BuildTool],
   startedAt: Option[Instant],
@@ -189,7 +189,7 @@ final class Consolidation private[consolidation] (
       requireOpen()
       val consolidated = root(endedAt, runs.toVector.map(_.assembled))
       humanReadableSinks.foreach(sink => sink.write(sink.outputOf(consolidated)))
-      jsonSinks.foreach(sink => sink.write(new JsonOutput(consolidated)))
+      jsonSinks.foreach(sink => sink(new JsonOutput(consolidated)))
       currentState = currentState.withEnd
       currentState
     }
@@ -256,15 +256,14 @@ object Consolidation {
    *
    * @param humanReadableSinks the sink of each human-readable output, with that output's formatting and filtering
    *                           characters. If empty, no human-readable output is produced.
-   * @param jsonSinks the sink of each JSON output, with that output's filtering characters. If empty, no JSON output
-   *                  is produced.
+   * @param jsonSinks the sink of each JSON output. If empty, no JSON output is produced.
    * @param moduleSelectors the module selectors, in the order given, each with the test modules it resolved to
    * @param buildTool the build tool that started the runs
    * @param startedAt the time at which the consolidation started, measured by the caller's clock
    */
   def start(
     humanReadableSinks: Seq[HumanReadableOutputSink] = Vector.empty,
-    jsonSinks: Seq[JsonOutputSink] = Vector.empty,
+    jsonSinks: Seq[JsonOutput => Unit] = Vector.empty,
     moduleSelectors: Seq[ModuleSelector] = Vector.empty,
     buildTool: Option[BuildTool] = None,
     startedAt: Option[Instant] = None

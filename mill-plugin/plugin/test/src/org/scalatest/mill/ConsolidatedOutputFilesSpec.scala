@@ -3,7 +3,6 @@ package org.scalatest.mill
 import java.nio.file.Files
 import java.nio.file.Path
 import org.scalatest.consolidation.Consolidation
-import org.scalatest.consolidation.FilteringCharacter
 import org.scalatest.consolidation.FormattingCharacter
 import org.scalatest.consolidation.HumanReadableOutputSink
 import org.scalatest.consolidation.ModuleName
@@ -22,14 +21,8 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
 
   private def withFolder[A](test: Path => A): A = TemporaryFolder.within("consolidated-output-files")(test)
 
-  private def outputFile(
-      argument: String,
-      letters: Set[OutputLetter],
-      path: Path,
-      formatting: Set[FormattingCharacter] = Set.empty,
-      filtering: Set[FilteringCharacter] = Set.empty
-  ): OutputFile =
-    OutputFile(argument, OutputCharacters(letters, formatting, filtering), path)
+  private def outputFile(argument: String, letters: Set[OutputLetter], path: Path, formatting: Set[FormattingCharacter] = Set.empty): OutputFile =
+    OutputFile(argument, OutputCharacters(letters, formatting), path)
 
   private def filesOf(outputFiles: OutputFile*): ConsolidatedOutputFiles = new ConsolidatedOutputFiles(outputFiles, lineSeparator, write => write)
 
@@ -120,17 +113,6 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
 
           Files.readString(report) should startWith("{")
           Files.readString(other) shouldBe Files.readString(report)
-        }
-      }
-
-      "give each -fJ sink the filtering characters of its -fJ, in the order given" in {
-        withFolder { folder =>
-          val files = filesOf(
-            outputFile("-fJ", Set(Json), folder.resolve("report.json")),
-            outputFile("-fJc", Set(Json), folder.resolve("other.json"), filtering = Set(FilteringCharacter.SucceededTests))
-          )
-
-          files.jsonSinks.map(_.filteringCharacters) shouldBe Seq(Set.empty, Set(FilteringCharacter.SucceededTests))
         }
       }
 

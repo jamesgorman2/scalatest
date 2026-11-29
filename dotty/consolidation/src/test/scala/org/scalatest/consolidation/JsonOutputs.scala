@@ -63,7 +63,7 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
   }
 
   def startedWithoutMill(json: JsonSink): Consolidation =
-    Consolidation.start(jsonSinks = Vector(JsonOutputSink(json)), moduleSelectors = Vector(moduleSelectedAsItself))
+    Consolidation.start(jsonSinks = Vector(json), moduleSelectors = Vector(moduleSelectedAsItself))
 
   def jsonOutputAfter(act: Consolidation => Unit): JsonSink = {
     val json = new JsonSink

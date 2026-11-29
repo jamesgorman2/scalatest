@@ -133,9 +133,7 @@ private[consolidation] final class HumanReadableOutputLayout(showsDurations: Boo
     // A scope with no children is not emptied by filtering, so it is omitted only where a character names it.
     val omitsAllChildren = childLines.nonEmpty && !keepsAChild
     val isOmitted = node.kind match {
-      // Filtering characters never omit a suite, as they never omit a module or a run.
       case NodeKind.Suite => false
-      // A scope whose children are all omitted is omitted whatever its own outcome.
       case NodeKind.Scope => (isNamed && !keepsAChild) || omitsAllChildren
       case NodeKind.Test => isNamed && !keepsAChild
     }

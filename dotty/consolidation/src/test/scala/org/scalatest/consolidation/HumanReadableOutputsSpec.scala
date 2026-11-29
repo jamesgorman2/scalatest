@@ -43,7 +43,7 @@ final class HumanReadableOutputsSpec extends AnyFeatureSpec with GivenWhenThen w
       second.lines shouldBe first.lines
     }
 
-    Scenario("Each output is written once, in the order its sink was given, then each JSON output in the order its sink was given") {
+    Scenario("Each human-readable output is written once, in the order its sink was given, then each JSON output in the order its sink was given") {
       Given("two human-readable outputs and two JSON outputs, each recording when it is written")
       var written = Vector.empty[String]
       val consolidation = Consolidation.start(
@@ -51,7 +51,7 @@ final class HumanReadableOutputsSpec extends AnyFeatureSpec with GivenWhenThen w
           HumanReadableOutputSink(_ => written :+= "first"),
           HumanReadableOutputSink(_ => written :+= "second")
         ),
-        jsonSinks = Vector(JsonOutputSink(_ => written :+= "first json"), JsonOutputSink(_ => written :+= "second json"))
+        jsonSinks = Vector(_ => written :+= "first json", _ => written :+= "second json")
       )
       consolidation.addRunOf(failedRun)
 
@@ -62,26 +62,25 @@ final class HumanReadableOutputsSpec extends AnyFeatureSpec with GivenWhenThen w
       written shouldBe Vector("first", "second", "first json", "second json")
     }
 
-    Scenario("Each JSON output, whatever its filtering characters, receives the same JSON output") {
-      Given("a JSON output with no filtering character and a JSON output with `c`")
-      val unfiltered = new JsonSink
-      val withC = new JsonSink
-      val consolidation =
-        Consolidation.start(jsonSinks = Vector(JsonOutputSink(unfiltered), JsonOutputSink(withC, Set(FilteringCharacter.SucceededTests))))
+    Scenario("Every JSON output receives the same JSON output") {
+      Given("two JSON outputs")
+      val first = new JsonSink
+      val second = new JsonSink
+      val consolidation = Consolidation.start(jsonSinks = Vector(first, second))
 
       When("the library consolidates a run into both")
       consolidation.addRunOf(failedRun)
       consolidation.end()
 
       Then("both receive the same JSON output, once each")
-      unfiltered.texts should have size 1
-      withC.texts shouldBe unfiltered.texts
+      first.texts should have size 1
+      second.texts shouldBe first.texts
     }
 
     Scenario("A consolidation started with no human-readable output still writes its JSON output") {
       Given("a consolidation started with a JSON sink and no human-readable output")
       val json = new JsonSink
-      val consolidation = Consolidation.start(jsonSinks = Vector(JsonOutputSink(json)))
+      val consolidation = Consolidation.start(jsonSinks = Vector(json))
 
       When("the library consolidates a run")
       consolidation.addRunOf(failedRun)

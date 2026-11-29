@@ -4,8 +4,6 @@ import org.scalatest.consolidation.FilteringCharacter
 import org.scalatest.consolidation.FormattingCharacter
 import org.scalatest.consolidation.HumanReadableOutput
 import org.scalatest.consolidation.HumanReadableOutputSink
-import org.scalatest.consolidation.JsonOutput
-import org.scalatest.consolidation.JsonOutputSink
 
 private[mill] final case class OutputCharacters(
     outputLetters: Set[OutputLetter],
@@ -19,8 +17,6 @@ private[mill] final case class OutputCharacters(
 
   def humanReadableSink(write: HumanReadableOutput => Unit): HumanReadableOutputSink =
     HumanReadableOutputSink(write, formattingCharacters, filteringCharacters)
-
-  def jsonSink(write: JsonOutput => Unit): JsonOutputSink = JsonOutputSink(write, filteringCharacters)
 }
 
 private[mill] object OutputCharacters {

@@ -2,7 +2,7 @@ package org.scalatest.mill
 
 import org.scalatest.consolidation.HumanReadableOutput
 import org.scalatest.consolidation.HumanReadableOutputSink
-import org.scalatest.consolidation.JsonOutputSink
+import org.scalatest.consolidation.JsonOutput
 import scala.collection.mutable
 
 /**
@@ -25,11 +25,11 @@ private[mill] final class ConsolidatedOutputFiles(outputFiles: Seq[OutputFile], 
       humanReadable.characters.humanReadableSink(output => writeRecordingFailure(humanReadable.file, linesEndedBySeparator(output)))
     }
 
-  private def linesEndedBySeparator(output: HumanReadableOutput)(writeText: String => Unit): Unit =
-    output.writeTo(line => writeText(line + lineSeparator))
+  private def linesEndedBySeparator(output: HumanReadableOutput): (String => Unit) => Unit =
+    writeText => output.writeTo(line => writeText(line + lineSeparator))
 
-  def jsonSinks: Seq[JsonOutputSink] =
-    filesOf(OutputLetter.Json).map(json => json.characters.jsonSink(output => writeRecordingFailure(json.file, output.writeTo)))
+  def jsonSinks: Seq[JsonOutput => Unit] =
+    filesOf(OutputLetter.Json).map(json => output => writeRecordingFailure(json.file, output.writeTo))
 
   private def filesOf(letter: OutputLetter): Seq[ConsolidatedOutputFiles.FileAndCharacters] = files.filter(_.file.letter == letter)
 
