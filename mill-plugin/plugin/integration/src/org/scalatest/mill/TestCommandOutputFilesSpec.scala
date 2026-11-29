@@ -15,6 +15,8 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val reports: os.SubPath = os.sub / "reports"
 
+  private val inReportsTestsTxt: HumanReadableOutputPlace = InFile(reports / "tests.txt")
+
   private final case class EntryToCreate(description: String, whyItCannotExistHere: Option[String], create: (FixtureBuild, os.SubPath) => Unit)
 
   private def fileHolding(text: String, description: String): EntryToCreate =
@@ -46,7 +48,7 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
 
   Feature("Output files") {
 
-    Scenario("The file holds the lines that stdout shows, without Mill's prefix", AreaTag.Json, AreaTag.HumanReadable) {
+    Scenario("The file holds the lines that stdout shows, without Mill's prefix", InTestsTxt.areaTags*) {
       sharedStackSuiteBuild.use { build =>
         givenTheBackground()
         val result = whenInvokedWith("-oHw", "-fHw", "tests.txt")(build.runTestCommandWithTicker)
@@ -59,43 +61,43 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
       }
     }
 
-    Scenario("A relative path whose folder does not exist is written below the build's workspace root", AreaTag.Json, AreaTag.HumanReadable) {
+    Scenario("A relative path whose folder does not exist is written below the build's workspace root", inReportsTestsTxt.areaTags*) {
       sharedStackSuiteBuild.use { build =>
         givenTheBackground()
         theWorkspaceHoldsNoFolderReports(And, build)
         val result = whenInvokedWith("-fH", "reports/tests.txt")(build.runTestCommand)
 
         Then("the file reports/tests.txt below the build's workspace root should hold the human-readable output")
-        shouldHoldTheHumanReadableOutput(InFile(reports / "tests.txt"), build, result)
+        shouldHoldTheHumanReadableOutput(inReportsTestsTxt, build, result)
       }
     }
 
-    Scenario("Under a bare -o, only the file holds the human-readable output", AreaTag.Json, AreaTag.HumanReadable) {
+    Scenario("Under a bare -o, only the file holds the human-readable output", InTestsTxt.areaTags*) {
       sharedStackSuiteBuild.use { build =>
         givenTheBackground()
         val result = whenInvokedWith("-o", "-fH", "tests.txt")(build.runTestCommand)
 
         stdoutShouldHoldNoConsolidatedOutput(Then, result)
-        theOutputShouldHoldTheHumanReadableOutput(And, InTestsTxt, build, result)
+        placeShouldHoldTheHumanReadableOutput(And, InTestsTxt, build, result)
       }
     }
 
-    Scenario("Each of two -fH files receives the human-readable output", AreaTag.Json, AreaTag.HumanReadable) {
+    Scenario("Each of two -fH files receives the human-readable output", InTestsTxt.areaTags*) {
       sharedStackSuiteBuild.use { build =>
         givenTheBackground()
         val result = whenInvokedWith("-fH", "tests.txt", "-fH", "other.txt")(build.runTestCommand)
 
-        theOutputShouldHoldTheHumanReadableOutput(Then, InTestsTxt, build, result)
+        placeShouldHoldTheHumanReadableOutput(Then, InTestsTxt, build, result)
         theFileShouldHoldTheSameHumanReadableOutputAs(And, build, os.sub / "other.txt", testsTxt, result)
       }
     }
 
-    Scenario("An -fH file receives the human-readable output beside an -fJ file's JSON output", AreaTag.Json, AreaTag.HumanReadable) {
+    Scenario("An -fH file receives the human-readable output beside an -fJ file's JSON output", InTestsTxt.areaTags*) {
       sharedStackSuiteBuild.use { build =>
         givenTheBackground()
         val result = whenInvokedWith("-fH", "tests.txt", "-fJ", "report.json")(build.runTestCommand)
 
-        theOutputShouldHoldTheHumanReadableOutput(Then, InTestsTxt, build, result)
+        placeShouldHoldTheHumanReadableOutput(Then, InTestsTxt, build, result)
         theFileShouldHoldJsonOutputHoldingCoreTest(And, build, os.sub / "report.json", result)
       }
     }
@@ -181,7 +183,7 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
 
         theTestCommandShouldFail(Then, result, "naming reports/tests.txt", (build.workspace / reports / "tests.txt").toString)
         theFileShouldHoldJsonOutputHoldingCoreTest(And, build, os.sub / "report.json", result)
-        theOutputShouldHoldTheHumanReadableOutput(And, OnStdout, build, result)
+        placeShouldHoldTheHumanReadableOutput(And, OnStdout, build, result)
       }
     }
 

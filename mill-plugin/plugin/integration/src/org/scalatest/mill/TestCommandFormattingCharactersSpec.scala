@@ -1,13 +1,10 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
-import org.scalatest.Tag
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
-import org.scalatest.mill.HumanReadableOutputPlace.InFile
 import org.scalatest.mill.HumanReadableOutputPlace.InTestsTxt
 import org.scalatest.mill.HumanReadableOutputPlace.OnStdout
-import org.scalatest.mill.tags.AreaTag
 import org.scalatest.mill.tags.HumanReadable
 
 @HumanReadable
@@ -33,12 +30,6 @@ final class TestCommandFormattingCharactersSpec
 
   private def addStackSpec(build: FixtureBuild): Unit = build.addSuites("StackSpec")
 
-  private def areaTagsOf(place: HumanReadableOutputPlace): Seq[Tag] =
-    place match {
-      case OnStdout => Nil
-      case InFile(_) => Seq(AreaTag.Json)
-    }
-
   private def givenTheBackground(): Unit = {
     givenABuildThatAddsTheMillPlugin()
     And(
@@ -54,33 +45,19 @@ final class TestCommandFormattingCharactersSpec
   private def linesFor(line: String, trimmedLines: Seq[String]): Seq[String] =
     trimmedLines.filter(printed => printed == line || printed.startsWith(s"$line "))
 
-  private def runLines(result: TestCommandResult): Seq[String] =
-    trimmedLinesStartingWith("Run ", result.treeLines)
-
   private def theLineShouldEndWithItsDuration(
       keyword: String => Unit,
       place: HumanReadableOutputPlace,
-      node: NodeWithADuration,
+      lineWithADuration: LineWithADuration,
       build: FixtureBuild,
       result: TestCommandResult
   ): Unit = {
-    keyword(
-      s"in the human-readable output ${place.location}, the line for ${node.description} should be ${node.line} followed by a space and the duration of ${node.description} in parentheses, such as ${node.line} (12 milliseconds)"
-    )
-    linesShouldBeOneEndingWithADuration(linesFor(node.line, place.trimmedUncolouredLines(build, result)), node.line, result)
-  }
-
-  private def theStoppedRunsLineShouldEndWithItsDuration(keyword: String => Unit, result: TestCommandResult): Unit = {
-    keyword(
-      "in the human-readable output on stdout, the line for the stopped run should be the run's line followed by a space and the run's duration in parentheses, such as Run 1: (850 milliseconds)"
-    )
-    linesShouldBeOneEndingWithADuration(runLines(result), "Run 1:", result)
-  }
-
-  private def linesShouldBeOneEndingWithADuration(lines: Seq[String], line: String, result: TestCommandResult): Unit =
+    keyword(s"in the human-readable output ${place.location}, ${lineWithADuration.expectation}")
     withClue(result.debugString) {
-      lines.map(Durations.replaced) shouldBe Seq(s"$line (<duration>)")
+      lineWithADuration.linesShowingIt(place.trimmedUncolouredLines(build, result)).map(Durations.replaced) shouldBe
+        Seq(s"${lineWithADuration.line} (<duration>)")
     }
+  }
 
   private def theLineShouldBe(keyword: String => Unit, description: String, line: String, result: TestCommandResult): Unit = {
     keyword(s"in the human-readable output on stdout, the line for $description should be $line")
@@ -101,7 +78,25 @@ final class TestCommandFormattingCharactersSpec
 
   private final case class HumanReadableOutputArguments(arguments: Seq[String], place: HumanReadableOutputPlace)
 
-  private final case class NodeWithADuration(description: String, line: String)
+  private final case class LineWithADuration(line: String, expectation: String, linesShowingIt: Seq[String] => Seq[String])
+
+  private final case class NodeWithADuration(description: String, line: String) {
+
+    def lineWithItsDuration: LineWithADuration =
+      LineWithADuration(
+        line,
+        s"the line for $description should be $line followed by a space and the duration of $description in parentheses, such as $line (12 milliseconds)",
+        linesFor(line, _)
+      )
+  }
+
+  private val stoppedRunsLine: LineWithADuration =
+    LineWithADuration(
+      "Run 1:",
+      "the line for the stopped run should be the run's line followed by a space and the run's duration in parentheses, such as Run 1: (850 milliseconds)",
+      // Every run's line counts, so a second run's line fails the check.
+      trimmedLinesStartingWith("Run ", _)
+    )
 
   private val pushesWithADuration: NodeWithADuration = NodeWithADuration("the test pushes", "- pushes")
 
@@ -139,7 +134,7 @@ final class TestCommandFormattingCharactersSpec
     )
 
     for (output <- outputsWithoutW) {
-      Scenario(s"Human-readable output ${output.place.location} without w is in colour", areaTagsOf(output.place)*) {
+      Scenario(s"Human-readable output ${output.place.location} without w is in colour", output.place.areaTags*) {
         sharedStackSpecBuild.use { build =>
           givenTheBackground()
           val result = whenInvokedWith(output.arguments*)(build.runTestCommand)
@@ -155,7 +150,7 @@ final class TestCommandFormattingCharactersSpec
     )
 
     for (output <- outputsWithW) {
-      Scenario(s"Human-readable output ${output.place.location} with w has no colour", areaTagsOf(output.place)*) {
+      Scenario(s"Human-readable output ${output.place.location} with w has no colour", output.place.areaTags*) {
         sharedStackSpecBuild.use { build =>
           givenTheBackground()
           val result = whenInvokedWith(output.arguments*)(build.runTestCommand)
@@ -171,17 +166,17 @@ final class TestCommandFormattingCharactersSpec
           givenTheBackground()
           val result = whenInvokedWith("-oHd")(build.runTestCommand)
 
-          theLineShouldEndWithItsDuration(Then, OnStdout, withADuration, build, result)
+          theLineShouldEndWithItsDuration(Then, OnStdout, withADuration.lineWithItsDuration, build, result)
         }
       }
     }
 
-    Scenario(s"With d on -fH, the line for ${pushesWithADuration.description} in the file tests.txt ends with its duration", AreaTag.Json) {
+    Scenario(s"With d on -fH, the line for ${pushesWithADuration.description} in the file tests.txt ends with its duration", InTestsTxt.areaTags*) {
       sharedStackSpecBuild.use { build =>
         givenTheBackground()
         val result = whenInvokedWith("-o", "-fHd", "tests.txt")(build.runTestCommand)
 
-        theLineShouldEndWithItsDuration(Then, InTestsTxt, pushesWithADuration, build, result)
+        theLineShouldEndWithItsDuration(Then, InTestsTxt, pushesWithADuration.lineWithItsDuration, build, result)
       }
     }
 
@@ -203,7 +198,7 @@ final class TestCommandFormattingCharactersSpec
         build.addSuites("HaltSuite")
         val result = whenInvokedWith("-oHd")(build.runTestCommand)
 
-        theStoppedRunsLineShouldEndWithItsDuration(Then, result)
+        theLineShouldEndWithItsDuration(Then, OnStdout, stoppedRunsLine, build, result)
       }
     }
 
@@ -231,7 +226,7 @@ final class TestCommandFormattingCharactersSpec
       }
     }
 
-    Scenario("w on -oH leaves the file's colour", AreaTag.Json) {
+    Scenario("w on -oH leaves the file's colour", InTestsTxt.areaTags*) {
       sharedStackSpecBuild.use { build =>
         givenTheBackground()
         val result = whenInvokedWith("-oHw", "-fH", "tests.txt")(build.runTestCommand)

@@ -1,5 +1,8 @@
 package org.scalatest.mill
 
+import org.scalatest.Tag
+import org.scalatest.mill.tags.AreaTag
+
 enum HumanReadableOutputPlace {
   case OnStdout
   case InFile(path: os.SubPath)
@@ -14,6 +17,13 @@ enum HumanReadableOutputPlace {
     this match {
       case OnStdout => "on stdout"
       case InFile(path) => s"in the file $path"
+    }
+
+  // A file is written by the output files' code, which both the Json and the HumanReadable area cover.
+  def areaTags: Seq[Tag] =
+    this match {
+      case OnStdout => Nil
+      case InFile(_) => Seq(AreaTag.Json, AreaTag.HumanReadable)
     }
 
   def trimmedUncolouredLines(build: FixtureBuild, result: TestCommandResult): Seq[String] =

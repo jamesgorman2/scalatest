@@ -5,7 +5,6 @@ import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.HumanReadableOutputPlace.InTestsTxt
 import org.scalatest.mill.HumanReadableOutputPlace.OnStdout
-import org.scalatest.mill.tags.AreaTag
 import org.scalatest.mill.tags.HumanReadable
 
 @HumanReadable
@@ -170,7 +169,7 @@ final class TestCommandFilteringCharactersSpec
       }
     }
 
-    Scenario("The filtering character c on -fH omits - pushes from the file", AreaTag.Json) {
+    Scenario("The filtering character c on -fH omits - pushes from the file", InTestsTxt.areaTags*) {
       sharedStackSpecBuild.use { build =>
         givenTheBackground()
         val result = whenInvokedWith("-o", "-fHc", "tests.txt")(build.runTestCommand)
@@ -400,7 +399,7 @@ final class TestCommandFilteringCharactersSpec
       }
     }
 
-    Scenario("c on -oH leaves the file's succeeded tests", AreaTag.Json) {
+    Scenario("c on -oH leaves the file's succeeded tests", InTestsTxt.areaTags*) {
       sharedStackSpecBuild.use { build =>
         givenTheBackground()
         val result = whenInvokedWith("-oHc", "-fH", "tests.txt")(build.runTestCommand)

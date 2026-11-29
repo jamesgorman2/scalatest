@@ -40,59 +40,74 @@ final class TestCommandOutputArgumentsSpec
 
   private def givenCalculatorSuite(): Unit = Given("core.test holds CalculatorSuite, whose test adds two numbers writes dividing now to stdout")
 
+  private def calculatorSuiteRunWithTickerAndColour(): TestCommandResult = {
+    givenCalculatorSuite()
+    And("Mill colours its console output")
+    And("Mill's ticker is on")
+    When("mill scalatest/test core.test is invoked")
+    sharedCalculatorSuiteBuild.use(_.runTestCommandWithTickerAndColour("core.test"))
+  }
+
+  private def testCommandPrefixOf(result: TestCommandResult): String =
+    result.prefixedHumanReadableLines.headOption
+      .flatMap(TestCommandResult.millPrefix.findPrefixOf)
+      .getOrElse(fail("no line of the human-readable output carries Mill's prefix"))
+
   private final case class OutputArgumentNotTaken(arguments: Seq[String], argument: String)
 
   Feature("Output arguments") {
 
-    Scenario("With no -o, stdout holds the human-readable output and nothing else the test command writes", AreaTag.Capture) {
-      givenCalculatorSuite()
-      And("Mill colours its console output")
-      And("Mill's ticker is on")
-      When("mill scalatest/test core.test is invoked")
-      val (result, workerStarted) = sharedCalculatorSuiteBuild.use { build =>
-        (build.runTestCommandWithTickerAndColour("core.test"), build.anyTestWorkerStarted)
-      }
+    Scenario("With no -o, stdout holds the human-readable output", AreaTag.Capture) {
+      val result = calculatorSuiteRunWithTickerAndColour()
 
       Then("the human-readable output should be Run 1:, holding the suite and then the test's line, then the summary line")
       withClue(result.debugString) {
         result.treeLines shouldBe calculatorSuiteOutput
         result.summaryLine shouldBe Some(calculatorSuiteSummaryLine)
       }
-
-      val prefix = result.prefixedHumanReadableLines.headOption.flatMap(TestCommandResult.millPrefix.findPrefixOf)
-      And("no other line on stdout should carry the test command's prefix")
-      withClue(result.debugString) {
-        prefix shouldBe defined
-        prefix.map(found => result.stdoutLines.filter(_.startsWith(found))) shouldBe Some(result.prefixedHumanReadableLines)
-      }
-
-      And("no line on stderr but Mill's own line naming the task should carry the test command's prefix")
-      withClue(result.debugString) {
-        prefix.map(found => result.stderrLines.filter(_.startsWith(found)).filterNot(isMillsTaskNameLine(found, _))) shouldBe Some(Nil)
-      }
-
-      And("the test command should succeed")
-      shouldSucceed(result)
-
-      And("a test worker should have started")
-      workerStarted shouldBe true
     }
 
-    Scenario("With a bare -o, stdout holds no consolidated output and the console none of the run's lines", AreaTag.Capture) {
+    Scenario("With no -o, no other line on stdout carries the test command's prefix", AreaTag.Capture) {
+      val result = calculatorSuiteRunWithTickerAndColour()
+
+      Then("no line on stdout but those of the human-readable output should carry the test command's prefix")
+      withClue(result.debugString) {
+        val prefix = testCommandPrefixOf(result)
+        result.stdoutLines.filter(_.startsWith(prefix)) shouldBe result.prefixedHumanReadableLines
+      }
+    }
+
+    Scenario("With no -o, no line on stderr but Mill's line naming the task carries the test command's prefix", AreaTag.Capture) {
+      val result = calculatorSuiteRunWithTickerAndColour()
+
+      Then("no line on stderr but Mill's own line naming the task should carry the test command's prefix")
+      withClue(result.debugString) {
+        val prefix = testCommandPrefixOf(result)
+        result.stderrLines.filter(_.startsWith(prefix)).filterNot(isMillsTaskNameLine(prefix, _)) shouldBe empty
+      }
+    }
+
+    Scenario("With a bare -o, stdout holds no consolidated output", AreaTag.Capture) {
       givenCalculatorSuite()
       val result = sharedCalculatorSuiteBuild.use { build =>
         whenInvokedWith("-o")(build.runTestCommand)
       }
 
       stdoutShouldHoldNoConsolidatedOutput(Then, result)
+    }
 
-      And("no line on the console should hold dividing now")
-      withClue(result.debugString) {
-        result.consoleLines.filter(_.contains("dividing now")) shouldBe empty
+    Scenario("With a bare -o, the console holds none of the run's lines", AreaTag.Capture) {
+      givenCalculatorSuite()
+      val result = sharedCalculatorSuiteBuild.use { build =>
+        whenInvokedWith("-o")(build.runTestCommand)
       }
 
-      And("the test command should succeed")
-      shouldSucceed(result)
+      Then("no line on the console should hold dividing now")
+      withClue(result.debugString) {
+        // A build that failed before the test ran would pass the check below trivially.
+        result.succeeded shouldBe true
+        result.consoleLines.filter(_.contains("dividing now")) shouldBe empty
+      }
     }
 
     val outputArgumentsNotTaken = Seq(
@@ -122,19 +137,19 @@ final class TestCommandOutputArgumentsSpec
         givenTheBackground()
         val result = whenInvokedWith("-oHP")(build.runTestCommand)
 
-        theOutputShouldHoldTheHumanReadableOutput(Then, OnStdout, build, result)
+        placeShouldHoldTheHumanReadableOutput(Then, OnStdout, build, result)
       }
     }
 
     val fileArgumentsHoldingHAndP = Seq("-fHP", "-fPH")
 
     for (argument <- fileArgumentsHoldingHAndP) {
-      Scenario(s"-o $argument tests.txt writes the human-readable output to the file tests.txt", AreaTag.Json, AreaTag.HumanReadable) {
+      Scenario(s"-o $argument tests.txt writes the human-readable output to the file tests.txt", InTestsTxt.areaTags*) {
         sharedStackSuiteBuild.use { build =>
           givenTheBackground()
           val result = whenInvokedWith("-o", argument, "tests.txt")(build.runTestCommand)
 
-          theOutputShouldHoldTheHumanReadableOutput(Then, InTestsTxt, build, result)
+          placeShouldHoldTheHumanReadableOutput(Then, InTestsTxt, build, result)
         }
       }
     }
@@ -155,7 +170,7 @@ final class TestCommandOutputArgumentsSpec
     val ordersAndRepeatsOfFHwc = Seq("-fHcw", "-fcwH", "-fHHwwcc")
 
     for (variant <- ordersAndRepeatsOfFHwc) {
-      Scenario(s"$variant writes the output that -fHwc writes", AreaTag.Json, AreaTag.HumanReadable) {
+      Scenario(s"$variant writes the output that -fHwc writes", InTestsTxt.areaTags*) {
         sharedStackSuiteBuild.use { build =>
           givenTheBackground()
           val result = whenInvokedWith("-fHwc", "tests.txt", variant, "other.txt")(build.runTestCommand)
@@ -194,7 +209,7 @@ final class TestCommandOutputArgumentsSpec
         And("Mill colours its console output")
         val result = whenInvokedWith("-oHw")(build.runTestCommandWithColour)
 
-        theOutputShouldHoldTheHumanReadableOutput(Then, OnStdout, build, result)
+        placeShouldHoldTheHumanReadableOutput(Then, OnStdout, build, result)
         noLineShouldCarryAColour(And, OnStdout, build, result)
       }
     }

@@ -22,10 +22,10 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
       build.runTestCommand("core.test")
     }
 
-  private lazy val sharedRunOfTwoSuitesThatEachStopTheRun: TestCommandResult =
+  private def runInSharedResultBuildWithStopperHoldingSuite(setUp: FixtureBuild => Unit): TestCommandResult =
     sharedResultBuild.use { build =>
-      build.addSuites("StopperHoldingSuite", "QuitSuite", "CeaseSuite")
-      build.addToTestModule("def testParallelism = false")
+      build.addSuites("StopperHoldingSuite")
+      setUp(build)
       build.runTestCommand("core.test")
     }
 
@@ -88,7 +88,7 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
     Scenario("A run that a test stops is shown stopped", AreaTag.HumanReadable) {
       Given("QuitSuite, whose one test requests that the run stop")
       When("mill scalatest/test core.test is invoked")
-      val result = sharedRunOfTwoSuitesThatEachStopTheRun
+      val result = runInSharedResultBuildWithStopperHoldingSuite(_.addSuites("QuitSuite"))
 
       Then("the human-readable output shows Run 1:, ending with the line that says the run stopped")
       withClue(result.debugString) {
@@ -103,7 +103,10 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
       And("CeaseSuite, whose one test \"ceases\" requests that the run stop")
       And("both suites go to one run")
       When("mill scalatest/test core.test is invoked")
-      val result = sharedRunOfTwoSuitesThatEachStopTheRun
+      val result = runInSharedResultBuildWithStopperHoldingSuite { build =>
+        build.addSuites("QuitSuite", "CeaseSuite")
+        build.addToTestModule("def testParallelism = false")
+      }
 
       Then("the human-readable output shows the test of only one of the two suites")
       withClue(result.debugString) {

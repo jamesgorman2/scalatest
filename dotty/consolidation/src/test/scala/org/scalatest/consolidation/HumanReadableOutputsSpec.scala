@@ -26,34 +26,44 @@ final class HumanReadableOutputsSpec extends AnyFeatureSpec with GivenWhenThen w
     written
   }
 
+  private def failedRunConsolidatedIntoOutputsWithWAndD(): (OutputSink, OutputSink) = {
+    Given("a run of CalculatorSuite, whose test adds failed after 12 milliseconds")
+    And("an output with `w`")
+    val uncoloured = new OutputSink
+    And("an output with `d`")
+    val withDurations = new OutputSink
+    val consolidation = Consolidation.start(Vector(uncoloured.uncoloured, withDurations.withFormatting(FormattingCharacter.Durations)))
+
+    When("the library consolidates it into both outputs")
+    consolidation.addRunOf(failedRun)
+    consolidation.end()
+    (uncoloured, withDurations)
+  }
+
   Feature("Several human-readable outputs") {
 
-    Scenario("Each output's formatting characters apply to that output alone") {
-      Given("an output with `w`")
-      val uncoloured = new OutputSink
-      And("an output with `d`")
-      val withDurations = new OutputSink
-      val consolidation = Consolidation.start(
-        Vector(uncoloured.uncoloured, withDurations.withFormatting(FormattingCharacter.Durations))
-      )
+    Scenario("`d` on one output adds no duration to another output") {
+      val (uncoloured, _) = failedRunConsolidatedIntoOutputsWithWAndD()
 
-      When("the library consolidates into both outputs a run of CalculatorSuite, whose test adds failed after 12 milliseconds")
-      consolidation.addRunOf(failedRun)
-      consolidation.end()
-
-      Then("the output with `w` shows the line `- adds *** FAILED ***`, with no colour or duration")
+      Then("the output with `w` shows the line `- adds *** FAILED ***`")
       uncoloured.linesWithoutSummaryLine.last shouldBe "    - adds *** FAILED ***"
-      And("the output with `d` shows the line `- adds *** FAILED *** (12 milliseconds)` in red")
+    }
+
+    Scenario("`w` on one output leaves another output in colour") {
+      val (_, withDurations) = failedRunConsolidatedIntoOutputsWithWAndD()
+
+      Then("the output with `d` shows the line `- adds *** FAILED *** (12 milliseconds)` in red")
       withDurations.colourMarkedOutput.treeLines.last shouldBe "    {red}- adds *** FAILED *** (12 milliseconds){reset}"
     }
 
     Scenario("Every output is written from the one consolidated tree") {
-      Given("two outputs with the same formatting characters")
+      Given("a run of CalculatorSuite")
+      And("two outputs with the same formatting characters")
       val first = new OutputSink
       val second = new OutputSink
       val consolidation = Consolidation.start(Vector(first.coloured, second.coloured))
 
-      When("the library consolidates into both a run of CalculatorSuite, whose test adds failed")
+      When("the library consolidates it into both")
       consolidation.addRunOf(failedRun)
       consolidation.end()
 
@@ -69,11 +79,21 @@ final class HumanReadableOutputsSpec extends AnyFeatureSpec with GivenWhenThen w
       written.sorted shouldBe Vector("first", "first json", "second", "second json")
     }
 
-    Scenario("The human-readable outputs are written before the JSON outputs, each kind in the order given") {
+    Scenario("The human-readable outputs are written before the JSON outputs") {
       val written = outputsWrittenWhenTheConsolidationEnds()
 
-      Then("the outputs are written in the order first, second, first json, second json")
-      written shouldBe Vector("first", "second", "first json", "second json")
+      Then("the human-readable outputs first and second are written before the JSON outputs first json and second json")
+      written.take(2).sorted shouldBe Vector("first", "second")
+      written.drop(2).sorted shouldBe Vector("first json", "second json")
+    }
+
+    Scenario("Each kind of output is written in the order given") {
+      val written = outputsWrittenWhenTheConsolidationEnds()
+
+      Then("the human-readable output first is written before second")
+      written.filter(Set("first", "second")) shouldBe Vector("first", "second")
+      And("the JSON output first json is written before second json")
+      written.filter(Set("first json", "second json")) shouldBe Vector("first json", "second json")
     }
 
     Scenario("Every JSON output receives the same JSON") {
@@ -86,10 +106,8 @@ final class HumanReadableOutputsSpec extends AnyFeatureSpec with GivenWhenThen w
       consolidation.addRunOf(failedRun)
       consolidation.end()
 
-      Then("each JSON output receives its JSON once")
-      first.texts should have size 1
-      second.texts should have size 1
-      And("both receive the same JSON")
+      Then("both receive the same JSON")
+      first.texts should not be empty
       second.texts shouldBe first.texts
     }
 

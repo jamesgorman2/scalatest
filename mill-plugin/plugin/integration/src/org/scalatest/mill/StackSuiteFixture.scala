@@ -74,6 +74,8 @@ trait StackSuiteFixture
 
     val pushesMarker: String = "StackSuite.pushes"
 
+    val popsMarker: String = "StackSuite.pops"
+
     private val pushesMarkerLine: String = s"""    Files.write(markers.resolve("$pushesMarker"), Array.emptyByteArray)"""
   }
 
@@ -101,7 +103,7 @@ trait StackSuiteFixture
 
   protected def neitherTestShouldHaveRun(keyword: String => Unit, build: FixtureBuild): Unit = {
     keyword("neither pushes nor pops should have run")
-    build.anyTestWorkerStarted shouldBe false
+    Seq(StackSuiteSample.pushesMarker, StackSuiteSample.popsMarker).filter(marker => os.exists(build.markersFolder / marker)) shouldBe empty
   }
 
   protected def theTestPushesShouldHaveRun(keyword: String => Unit, build: FixtureBuild, result: TestCommandResult): Unit = {
@@ -111,7 +113,7 @@ trait StackSuiteFixture
     }
   }
 
-  protected def theOutputShouldHoldTheHumanReadableOutput(
+  protected def placeShouldHoldTheHumanReadableOutput(
       keyword: String => Unit,
       place: HumanReadableOutputPlace,
       build: FixtureBuild,

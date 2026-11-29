@@ -90,11 +90,21 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
     def plainSummaryLine: String = summaryLine.replaceAll("\\{(reset|red|green|yellow|cyan)\\}", "")
   }
 
-  val runStarts: TestRunPart = TestRunPart.Events("run started\nrun: RunStarting")
+  def dataTable(header: String*)(rows: Seq[String]*): String = {
+    val headerAndRows = header +: rows
+    val columnWidths = header.indices.map(column => headerAndRows.map(_(column).length).max)
+    headerAndRows.map(_.zip(columnWidths).map((cell, width) => cell.padTo(width, ' ')).mkString("| ", " | ", " |")).mkString("\n")
+  }
+
+  val runStarts: TestRunPart =TestRunPart.Events("run started\nrun: RunStarting")
 
   val runEndsCompleted: TestRunPart = TestRunPart.Events("run: RunCompleted\nrun ended completed")
 
-  def completedRunOf(events: String*): String = ("run started" +: events :+ "run ended completed").mkString("\n")
+  val completedRunEnding: Vector[String] = Vector("run ended completed")
+
+  def completedRunOf(events: String*): String = runEndingWith(completedRunEnding, events*)
+
+  def runEndingWith(runEnding: Seq[String], events: String*): String = (("run started" +: events) ++ runEnding).mkString("\n")
 
   def eventLogOfSuite(suite: String, nodes: String, events: String*): String =
     (structureOf(suite, nodes) +: s"""suite "$suite": SuiteStarting""" +: events.flatMap(ConsolidatedRuns.eventLinesOf) :+ s"""suite "$suite": SuiteCompleted""")
@@ -102,12 +112,17 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
 
   val addsTest: String = """test "adds", label "- adds""""
 
-  def runOfCalculatorSuite(testEvents: String*): TestRunPart = runOfCalculatorSuiteHolding(addsTest, testEvents*)
+  val addsSucceeds: Vector[String] = Vector("""test "adds": TestStarting""", """test "adds": TestSucceeded""")
+
+  def runOfCalculatorSuite(testEvents: String*): TestRunPart = runOfCalculatorSuiteEndingWith(completedRunEnding, testEvents*)
+
+  def runOfCalculatorSuiteEndingWith(runEnding: Seq[String], events: String*): TestRunPart =
+    TestRunPart.Events(runEndingWith(runEnding, eventLogOfSuite("CalculatorSuite", addsTest, events*)))
 
   def runOfCalculatorSuiteHolding(nodes: String, testEvents: String*): TestRunPart =
     TestRunPart.Events(completedRunOf(eventLogOfSuite("CalculatorSuite", nodes, testEvents*)))
 
-  val runWithSucceededTest: TestRunPart = runOfCalculatorSuite("""test "adds": TestStarting""", """test "adds": TestSucceeded""")
+  val runWithSucceededTest: TestRunPart = runOfCalculatorSuite(addsSucceeds*)
 
   def startedWithOtherModuleCompleted(): Consolidation = {
     val consolidation = startedWithColour()
