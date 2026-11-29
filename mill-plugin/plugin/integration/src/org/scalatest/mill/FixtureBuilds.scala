@@ -127,22 +127,8 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
     shouldHaveRun(build, result, marker)
   }
 
-  private val stdoutShouldHoldNoConsolidatedOutputStep: String = "stdout should hold no consolidated output"
-
   protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, result: TestCommandResult): Unit = {
-    keyword(stdoutShouldHoldNoConsolidatedOutputStep)
-    shouldHoldNoConsolidatedOutput(result)
-  }
-
-  protected def stdoutShouldHoldNoConsolidatedOutputThoughTheTestRan(
-      keyword: String => Unit,
-      marker: TestMarker,
-      build: FixtureBuild,
-      result: TestCommandResult
-  ): Unit = {
-    keyword(stdoutShouldHoldNoConsolidatedOutputStep)
-    // A test command that failed before any test started would pass the check below.
-    shouldHaveRun(build, result, marker)
+    keyword("stdout should hold no consolidated output")
     shouldHoldNoConsolidatedOutput(result)
   }
 

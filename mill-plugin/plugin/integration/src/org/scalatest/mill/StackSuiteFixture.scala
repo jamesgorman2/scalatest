@@ -72,9 +72,9 @@ trait StackSuiteFixture
 
     def noFileExistedAt(file: os.SubPath): String = s"no file existed at $file"
 
-    val pushesMarker: TestMarker = TestMarker("pushes", "StackSuite.pushes")
+    val pushesMarker: TestMarker = TestMarker("StackSuite", "pushes")
 
-    val popsMarker: TestMarker = TestMarker("pops", "StackSuite.pops")
+    val popsMarker: TestMarker = TestMarker("StackSuite", "pops")
 
     private val pushesMarkerLine: String = s"""    Files.write(markers.resolve("${pushesMarker.fileName}"), Array.emptyByteArray)"""
   }

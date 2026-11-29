@@ -41,12 +41,18 @@ object SampleTest {
   val bodySendingWorkingDirectory: String = """info(System.getProperty("user.dir"))"""
 }
 
-final case class TestMarker(test: String, fileName: String)
+final case class TestMarker(suite: String, test: String, fileStem: String) {
+  def fileName: String = s"$suite.$fileStem"
+}
+
+object TestMarker {
+  def apply(suite: String, test: String): TestMarker = TestMarker(suite, test, test)
+}
 
 final case class SampleMarker(suite: SampleSuite, test: SampleTest) {
-  def fileName: String = s"$suite.${test.name}"
+  def toTestMarker: TestMarker = TestMarker(suite.toString, test.name)
 
-  def toTestMarker: TestMarker = TestMarker(test.name, fileName)
+  def fileName: String = toTestMarker.fileName
 }
 
 object SampleMarker {

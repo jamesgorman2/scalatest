@@ -20,7 +20,7 @@ final class TestCommandOutputArgumentsSpec
   private val sharedCalculatorSuiteBuild: SharedFixtureBuild =
     sharedFixtureBuild(FixtureName.arguments, WorkspaceReset.noModuleFolders.and(WorkspaceReset.noMarkersFolder))(_.addSuites("CalculatorSuite"))
 
-  private val addsTwoNumbersMarker: TestMarker = TestMarker("adds two numbers", "CalculatorSuite.addsTwoNumbers")
+  private val addsTwoNumbersMarker: TestMarker = TestMarker("CalculatorSuite", "adds two numbers", "addsTwoNumbers")
 
   private val calculatorSuiteOutput: Seq[String] = Seq(
     "[core.test]",
@@ -98,14 +98,15 @@ final class TestCommandOutputArgumentsSpec
 
     Scenario("With a bare -o, stdout holds no consolidated output", AreaTag.Capture) {
       calculatorSuiteRunWithBareO { (build, result) =>
-        stdoutShouldHoldNoConsolidatedOutputThoughTheTestRan(Then, addsTwoNumbersMarker, build, result)
+        stdoutShouldHoldNoConsolidatedOutput(Then, result)
+        // In this spec, a test command that failed before any test started would pass each check that output is absent.
+        shouldHaveRun(build, result, addsTwoNumbersMarker)
       }
     }
 
     Scenario("With a bare -o, the console holds none of the run's lines", AreaTag.Capture) {
       calculatorSuiteRunWithBareO { (build, result) =>
         Then("no line on the console should hold dividing now")
-        // A test command that failed before any test started would pass the check below.
         shouldHaveRun(build, result, addsTwoNumbersMarker)
         withClue(result.debugString) {
           result.consoleLines.filter(_.contains("dividing now")) shouldBe empty
@@ -191,7 +192,8 @@ final class TestCommandOutputArgumentsSpec
           givenTheBackground()
           val result = whenInvokedWith(s"-o$character")(build.runTestCommand)
 
-          stdoutShouldHoldNoConsolidatedOutputThoughTheTestRan(Then, StackSuiteSample.pushesMarker, build, result)
+          stdoutShouldHoldNoConsolidatedOutput(Then, result)
+          shouldHaveRun(build, result, StackSuiteSample.pushesMarker)
         }
       }
     }
