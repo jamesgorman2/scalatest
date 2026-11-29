@@ -185,7 +185,7 @@ For example, `mill scalatest/test core.test util.test`.
 - **An `-f` with `H`, such as `-fH <path>` or `-fHP <path>`**: once every run has ended, the file at `<path>` holds the human-readable output as an `-o` with the same characters writes it to stdout, without Mill's prefix, such as `1] `. Colour is written as ANSI escape codes. Each line ends with the platform's line separator.
 - **`w`** on an `-o` or `-f` with `H`: the human-readable output has no colour of its own. Escape codes that the tests write, such as in a test's stdout or in a message, are still written as they are.
 - **`d`** on an `-o` or `-f` with `H`: the line of each node that has a duration ends with a space and the duration in parentheses, as ScalaTest's `-oD` prints a test's duration, such as `- pushes (12 milliseconds)`. A line that is omitted without `d` is also omitted with it. These nodes have a duration:
-  - the root, from when the test command starts the selected modules' tests to when every run has ended. Its line, `Consolidated tests:`, is shown only where a failure or output is attached to the root, and the test command attaches neither ([JSON.md](JSON.md) § Root);
+  - the root, from when the test command starts the selected modules' tests to when every run has ended. The test command attaches no failure or output to the root, so its line, `Consolidated tests:`, is not shown ([JSON.md](JSON.md) § Root);
   - a module whose tests started, from when the test command starts its tests to when the last of its test workers ends;
   - a run whose `RunCompleted`, `RunStopped` or `RunAborted` carries a duration, such as `Run 1: (850 milliseconds)`;
   - a suite or test whose closing event carries a duration;
@@ -232,7 +232,7 @@ The test command fails before any test starts, and writes no consolidated output
 
 - it is given an output argument it does not take, such as `-oJ`, `-oD`, `-fJH <path>`, `-fw <path>` or a second `-o`;
 - it is given an `-f` with no path, such as an `-fH` as its last argument;
-- it is given an `-f` whose path is not a valid path, such as one holding a character the platform does not allow in a path. The failure names the argument, the path and the reason;
+- it is given an `-f` whose path is not valid, such as one holding a character the platform does not allow. The failure names the argument, the path and the reason;
 - it is given two `-f` that name one file, which the failure names;
 - a framework argument has none of the forms the test command accepts, such as `-oD`, `-s`, `foo`, a third `--`, `-n` with no value after it, `-W` followed by anything but two integers, `-D` with no config map entry, or a bare `-P`;
 - it is given one of `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` or `-W`, alone or with its value joined to it, before the first `--`, or anywhere if no `--` is given.
@@ -255,7 +255,7 @@ The test command also fails when:
 
 - a test fails or is cancelled, a suite aborts, or a run aborts or is stopped;
 - a test worker dies;
-- an `-fH` or `-fJ` file cannot be written. Every other output, on stdout and in the other files, is still written. A partly written file is deleted. The failure names each file that cannot be written, one to a line, in the order of the arguments. A file or symbolic link put at the path after the arguments are accepted, such as one a test writes, also fails the write, and is left as it was.
+- an `-fH` or `-fJ` file cannot be written. Every other output, on stdout and in the other files, is still written. A partly written file is deleted. The failure names each file that cannot be written, one to a line, in the order of the arguments. Where a file or symbolic link is put at the path after the arguments are accepted, such as by a test, the write also fails and that file or link is left as it was.
 
 It also fails when one of the cases below happens to a selected module. The consolidated output is still written, and the module's node is aborted with a failure ([JSON.md](JSON.md) § Module). The other modules' tests still run.
 
