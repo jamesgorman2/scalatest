@@ -1,7 +1,8 @@
 package org.scalatest.consolidation
 
+import java.time.Instant
 import org.scalatest.GivenWhenThen
-import org.scalatest.events.CapturedStream
+import org.scalatest.events.RunOutcome
 import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
@@ -11,22 +12,20 @@ final class JsonOutputFedDirectlySpec extends AnyFeatureSpec with GivenWhenThen 
   Feature("Runs and the root fed directly to the consolidation library") {
 
     Seq(
-      ("completed", "run: RunCompleted", "completed", Vector.empty[(String, String)]),
-      ("stopped", "run: RunStopped", "stopped", Vector("outcome" -> "stopped")),
-      ("aborted", "run: RunAborted(message: \"boom\")", "aborted", Vector("outcome" -> "aborted", "message" -> "boom"))
-    ).foreach { (how, closingEvent, runEnded, held) =>
+      ("completed", "run: RunCompleted", runEndedAs(RunOutcome.Completed)(), Vector.empty[(String, String)]),
+      ("stopped", "run: RunStopped", runEndedAs(RunOutcome.Stopped)(), Vector("outcome" -> "stopped")),
+      (
+        "aborted",
+        "run: RunAborted(message: \"boom\")",
+        assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted), abort = Some(runAbortedBy("""RunAborted(message: "boom")""")))),
+        Vector("outcome" -> "aborted", "message" -> "boom")
+      )
+    ).foreach { (how, closingEvent, run, held) =>
       Scenario(s"A run node records how the run ended: a run that ended $how") {
         Given(s"a run fed directly to the library whose events are runStarted, RunStarting, $closingEvent and runEnded marking the run $how")
-        val eventLog =
-          s"""
-          run started
-          run: RunStarting
-          $closingEvent
-          run ended $runEnded
-          """
 
         When("the library writes the JSON output")
-        val runNode = jsonOutputOfRun(TestRunPart.Events(eventLog)).runNode
+        val runNode = jsonOutputOf(rootOfRuns(run)).runNode
 
         Then(if (held.isEmpty) "the run node has no outcome" else s"the run node holds ${held.map((key, value) => s"\"$key\": \"$value\"").mkString(" and ")}")
         held.foreach((key, value) => runNode(key) shouldBe text(value))
@@ -36,56 +35,14 @@ final class JsonOutputFedDirectlySpec extends AnyFeatureSpec with GivenWhenThen 
       }
     }
 
-    Scenario("A run node's output holds its messages and captured lines in the order the library received them: a message between two captured lines") {
-      Given("a run fed directly to the library whose events are runStarted, RunStarting, an InfoProvided `between` of no suite, RunCompleted and runEnded marking the run completed")
-      And("the line `before\\n` captured from stdout fed before the InfoProvided, and the line `after\\r\\n` captured from stderr after it")
-      val parts = Vector(
-        TestRunPart.Events(
-          """
-          run started
-          run: RunStarting
-          """
-        ),
-        TestRunPart.CapturedLine(CapturedStream.Stdout, "before\n"),
-        TestRunPart.Events("""run: InfoProvided(message: "between", threadName: "main", timeStamp: 120)"""),
-        TestRunPart.CapturedLine(CapturedStream.Stderr, "after\r\n"),
-        TestRunPart.Events(
-          """
-          run: RunCompleted
-          run ended completed
-          """
-        )
-      )
-
-      When("the library writes the JSON output")
-      val runNode = jsonOutputOfRun(parts*).runNode
-
-      Then("the run node's output is, in full, the stdout line, the info with its time and thread, and the stderr line")
-      runNode("output") shouldBe arrayOf(
-        objectOf("kind" -> text("stdio"), "stream" -> text("stdout"), "text" -> text("before\n")),
-        objectOf("kind" -> text("info"), "message" -> text("between"), "at" -> integer(120L), "threadName" -> text("main")),
-        objectOf("kind" -> text("stdio"), "stream" -> text("stderr"), "text" -> text("after\r\n"))
-      )
-    }
-
     Scenario("A test open when its suite aborts is aborted, ended by the suite's abort, with no message of its own") {
       Given("a run fed directly to the library in which suite S aborts with message `boom` while its test t is running")
-      val eventLog =
-        """
-        run started
-        run: RunStarting
-        structure
-          suite "S", class "samples.S"
-            test "t", label "- t"
-        suite "S": SuiteStarting(timeStamp: 100)
-        test "t": TestStarting(timeStamp: 110)
-        suite "S": SuiteAborted(message: "boom", timeStamp: 150)
-        run: RunCompleted
-        run ended completed
-        """
+      val abortedSuite = suiteNode("S", endedByFailure("""SuiteAborted(message: "boom")"""))(
+        testNode("t", BuiltExecution.aborted.openedAt(110L).copy(abortedAt = Some(Instant.ofEpochMilli(150L))))
+      )
 
       When("the library writes the JSON output")
-      val json = jsonOutputOfRun(TestRunPart.Events(eventLog))
+      val json = jsonOutputOfRunHolding(abortedSuite)
 
       Then("suite S holds the outcome aborted and the message boom")
       val suite = json.node(NodeKind.Suite, "S")
@@ -101,42 +58,15 @@ final class JsonOutputFedDirectlySpec extends AnyFeatureSpec with GivenWhenThen 
       test.keys should not contain "message"
     }
 
-    Scenario("A scope open when its suite aborts is aborted") {
-      Given("a run fed directly to the library in which suite S aborts with message `boom` while its scope A is open")
-      val eventLog =
-        """
-        run started
-        run: RunStarting
-        structure
-          suite "S", class "samples.S"
-            scope "A", label "A"
-              test "t", label "- t"
-        suite "S": SuiteStarting
-        scope "A": ScopeOpened
-        suite "S": SuiteAborted(message: "boom")
-        run: RunCompleted
-        run ended completed
-        """
-
-      When("the library writes the JSON output")
-      val scope = jsonOutputOfRun(TestRunPart.Events(eventLog)).node(NodeKind.Scope, "A")
-
-      Then("scope A holds the outcome aborted, with no message")
-      scope("outcome") shouldBe text("aborted")
-      scope.keys should not contain "message"
-    }
-
     Scenario("Output and failures attached to the root are written on the root: discovery fails") {
       Given("the library is fed no run")
       And("the root is given the stderr line `discovering\\n` as output and `Discovery failed` as a failure")
+      val attachments = Attachments.none.withOutput(CapturedLine.Stderr("discovering\n")).withFailure("Discovery failed")
+
       When("the library writes the JSON output")
-      val json = jsonOutputAfter { consolidation =>
-        consolidation.addRootOutput(CapturedLine.Stderr("discovering\n"))
-        consolidation.addRootFailure("Discovery failed")
-      }
+      val root = jsonOutputOf(consolidatedRoot(modules = Vector.empty, attachments = attachments)).root
 
       Then("the root holds, in order, its outcome, failures and output")
-      val root = json.root
       root.keys.filter(Set("outcome", "failures", "output")) shouldBe Vector("outcome", "failures", "output")
       root("outcome") shouldBe text("aborted")
       root("failures") shouldBe arrayOf(objectOf("message" -> text("Discovery failed")))

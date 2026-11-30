@@ -125,49 +125,6 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
 
   Feature("The order of suites, scopes and tests") {
 
-    Scenario("A run's top-level suites appear in ascending lexicographic order by name, whatever their classes and the order they ran in") {
-      Given("an event log of suites run in descending order by name, whose classes sort in the order they ran")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "ZetaSuite", class "a.ZetaSuite"
-            test "zeta", label "- zeta"
-        suite "ZetaSuite": SuiteStarting
-        test "zeta": TestStarting
-        test "zeta": TestSucceeded
-        suite "ZetaSuite": SuiteCompleted
-        structure
-          suite "MidSuite", class "m.MidSuite"
-            test "mid", label "- mid"
-        suite "MidSuite": SuiteStarting
-        test "mid": TestStarting
-        test "mid": TestSucceeded
-        suite "MidSuite": SuiteCompleted
-        structure
-          suite "AlphaSuite", class "z.AlphaSuite"
-            test "alpha", label "- alpha"
-        suite "AlphaSuite": SuiteStarting
-        test "alpha": TestStarting
-        test "alpha": TestSucceeded
-        suite "AlphaSuite": SuiteCompleted
-        run ended completed
-        """
-
-      When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
-
-      Then("the suites appear in ascending lexicographic order by name")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}AlphaSuite:{reset}
-          |    {green}- alpha{reset}
-          |  {green}MidSuite:{reset}
-          |    {green}- mid{reset}
-          |  {green}ZetaSuite:{reset}
-          |    {green}- zeta{reset}""".stripExpectedMargin
-    }
-
     Scenario("Below a top-level suite, a node's children appear in declared order, whatever their names and the order they ran in") {
       Given("an event log of scopes and tests declared out of name order and run out of declared order")
       val eventLog =

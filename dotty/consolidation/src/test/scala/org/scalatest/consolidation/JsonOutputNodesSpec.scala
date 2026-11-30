@@ -3,26 +3,18 @@ package org.scalatest.consolidation
 import org.scalatest.GivenWhenThen
 import org.scalatest.events.DecodedThrowable
 import org.scalatest.events.JsonValue
-import org.scalatest.events.TestRunPart
+import org.scalatest.events.LineInFile
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
 final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with JsonOutputs {
 
-  private def jsonOutputOf(eventLog: String): RecordingJsonWriter = jsonOutputOfRun(TestRunPart.Events(eventLog))
-
   private def rowSuiteRunning(eventLinesBetweenSuiteStartAndCompletion: String*): String =
-    rowSuiteOf("adds", eventLinesBetweenSuiteStartAndCompletion)
+    completedRunOf("run: RunStarting", eventLogOfSuite("RowSuite", addsTest, eventLinesBetweenSuiteStartAndCompletion*), "run: RunCompleted")
 
-  private def rowSuiteWithTest(testName: String, eventLinesOfTest: String*): String =
-    rowSuiteOf(testName, ("TestStarting" +: eventLinesOfTest).map(line => s"""test "$testName": $line"""))
+  private def rowSuiteHolding(children: BuiltNode*): BuiltNode.Suite = suiteNode("RowSuite")(children*)
 
-  private def rowSuiteOf(testName: String, eventLinesBetweenSuiteStartAndCompletion: Seq[String]): String =
-    completedRunOf(
-      "run: RunStarting",
-      eventLogOfSuite("RowSuite", s"""test "$testName", label "- $testName"""", eventLinesBetweenSuiteStartAndCompletion*),
-      "run: RunCompleted"
-    )
+  private def jsonOutputOfRowSuiteHolding(children: BuiltNode*): JsonOutputRoot = jsonOutputOfRunHolding(rowSuiteHolding(children*))
 
   private def namesOf(nodes: JsonValue): Vector[JsonValue] = nodes.items.map(_("name"))
 
@@ -41,13 +33,15 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     Scenario("A failed test holds its outcome, its closing event's message, and its TestFailedException with the failed code's location") {
       Given("a run of suite RowSuite whose test adds fails at line 7 with a TestFailedException `2 did not equal 3`")
-      val eventLog = rowSuiteRunning(
-        """test "adds": TestStarting""",
-        """test "adds": TestFailed(message: "2 did not equal 3", throwable: org.scalatest.exceptions.TestFailedException "2 did not equal 3" at /build/samples/RowSuite.scala:7)"""
+      val failedAdds = testNode(
+        "adds",
+        endedByFailure(
+          """TestFailed(message: "2 did not equal 3", throwable: org.scalatest.exceptions.TestFailedException "2 did not equal 3" at /build/samples/RowSuite.scala:7)"""
+        )
       )
 
       When("the library writes the JSON output")
-      val adds = jsonOutputOf(eventLog).node(NodeKind.Test, "adds")
+      val adds = jsonOutputOfRowSuiteHolding(failedAdds).node(NodeKind.Test, "adds")
 
       Then("test adds holds the outcome failed and the message")
       adds("outcome") shouldBe text("failed")
@@ -70,7 +64,7 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
       )
 
       When("the library writes the JSON output")
-      val adds = jsonOutputOf(eventLog).node(NodeKind.Test, "adds")
+      val adds = jsonOutputAssembledFrom(eventLog).node(NodeKind.Test, "adds")
 
       Then("test adds holds the outcome canceled, the message, and a TestCanceledException")
       adds("outcome") shouldBe text("canceled")
@@ -80,22 +74,10 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     Scenario("An ignored test has the end time and thread of its TestIgnored, and no start time or duration") {
       Given("a run of suite RowSuite whose test adds is registered with ignore")
-      val eventLog =
-        """
-        run started
-        run: RunStarting
-        structure
-          suite "RowSuite", class "samples.RowSuite"
-            test "adds", label "- adds", ignored
-        suite "RowSuite": SuiteStarting
-        test "adds": TestIgnored(threadName: "pool-1", timeStamp: 140)
-        suite "RowSuite": SuiteCompleted
-        run: RunCompleted
-        run ended completed
-        """
+      val ignoredAdds = testNode("adds", BuiltExecution.endedAs(NodeOutcome.Ignored).closedWithoutDurationAt(140L, threadName = "pool-1"))
 
       When("the library writes the JSON output")
-      val adds = jsonOutputOf(eventLog).node(NodeKind.Test, "adds")
+      val adds = jsonOutputOfRowSuiteHolding(ignoredAdds).node(NodeKind.Test, "adds")
 
       Then("test adds holds the outcome ignored, an endedAt and a threadName, with no startedAt and no duration")
       adds("outcome") shouldBe text("ignored")
@@ -112,7 +94,7 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
       )
 
       When("the library writes the JSON output")
-      val adds = jsonOutputOf(eventLog).node(NodeKind.Test, "adds")
+      val adds = jsonOutputAssembledFrom(eventLog).node(NodeKind.Test, "adds")
 
       Then("test adds holds the outcome pending")
       adds("outcome") shouldBe text("pending")
@@ -120,26 +102,13 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     Scenario("A scope that closed holds its name, label, location and times, with no outcome or thread, and its test") {
       Given("a run of an AnyFunSpec holding `describe(\"A Stack\") { it(\"pops\") { } }`, the describe at line 6")
-      val eventLog =
-        """
-        run started
-        run: RunStarting
-        structure
-          suite "RowSuite", class "samples.RowSuite"
-            scope "A Stack", label "A Stack"
-              test "pops", label "- pops"
-        suite "RowSuite": SuiteStarting
-        scope "A Stack": ScopeOpened(location: LineInFile(6, "RowSuite.scala", Some("/build/samples/RowSuite.scala")), timeStamp: 100)
-        test "pops": TestStarting
-        test "pops": TestSucceeded
-        scope "A Stack": ScopeClosed(timeStamp: 130)
-        suite "RowSuite": SuiteCompleted
-        run: RunCompleted
-        run ended completed
-        """
+      val describedAtLine6 = LineInFile(6, "RowSuite.scala", Some("/build/samples/RowSuite.scala"))
+      val aStack = scopeNode("A Stack", BuiltExecution().openedAt(100L, Some(describedAtLine6)).closedWithoutDurationAt(130L))(
+        testNode("pops", BuiltExecution.succeeded)
+      )
 
       When("the library writes the JSON output")
-      val rowSuite = jsonOutputOf(eventLog).node(NodeKind.Suite, "RowSuite")
+      val rowSuite = jsonOutputOfRowSuiteHolding(aStack).node(NodeKind.Suite, "RowSuite")
 
       Then("suite RowSuite's contents is scope A Stack, with its label, location and times, a duration of endedAt less startedAt, and no outcome or thread")
       val scope = rowSuite("contents").only
@@ -176,7 +145,7 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
         """
 
       When("the library writes the JSON output")
-      val scope = jsonOutputOf(eventLog).node(NodeKind.Scope, "A Queue")
+      val scope = jsonOutputAssembledFrom(eventLog).node(NodeKind.Scope, "A Queue")
 
       Then("scope A Queue holds the outcome pending")
       scope("outcome") shouldBe text("pending")
@@ -184,21 +153,15 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     Scenario("A suite that aborts before its tests run is aborted, and its test is aborted with reason notRun") {
       Given("a run of suite RowSuite, whose beforeAll throws `no fixture` before its one test adds starts")
-      val eventLog =
-        """
-        run started
-        run: RunStarting
-        structure
-          suite "RowSuite", class "samples.RowSuite"
-            test "adds", label "- adds"
-        suite "RowSuite": SuiteStarting
-        suite "RowSuite": SuiteAborted(message: "no fixture", throwable: java.lang.IllegalStateException "no fixture" frames ["samples.RowSuite.beforeAll(RowSuite.scala:5)"])
-        run: RunCompleted
-        run ended completed
-        """
+      val abortedRowSuite = suiteNode(
+        "RowSuite",
+        endedByFailure(
+          """SuiteAborted(message: "no fixture", throwable: java.lang.IllegalStateException "no fixture" frames ["samples.RowSuite.beforeAll(RowSuite.scala:5)"])"""
+        )
+      )(testNode("adds", BuiltExecution.notRun))
 
       When("the library writes the JSON output")
-      val json = jsonOutputOf(eventLog)
+      val json = jsonOutputOfRunHolding(abortedRowSuite)
 
       Then("suite RowSuite holds the outcome aborted, and the IllegalStateException with its message and stack trace")
       val rowSuite = json.node(NodeKind.Suite, "RowSuite")
@@ -216,17 +179,20 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     Scenario("A test's info, note, alert and markup are its output, in the order sent, each without the thread it shares with the test") {
       Given("a run of suite RowSuite whose test talks calls info(\"one\"), note(\"two\"), alert(\"three\") and markup(\"four\"), in that order")
-      val eventLog = rowSuiteWithTest(
+      val talksOnMain = testNode(
         "talks",
-        """InfoProvided(message: "one", timeStamp: 101)""",
-        """NoteProvided(message: "two", timeStamp: 102)""",
-        """AlertProvided(message: "three", timeStamp: 103)""",
-        """MarkupProvided(text: "four", timeStamp: 104)""",
-        "TestSucceeded"
+        BuiltExecution.succeeded
+          .openedAt(100L)
+          .withMessages(
+            providedMessage("""InfoProvided(message: "one", timeStamp: 101)"""),
+            providedMessage("""NoteProvided(message: "two", timeStamp: 102)"""),
+            providedMessage("""AlertProvided(message: "three", timeStamp: 103)"""),
+            providedMessage("""MarkupProvided(text: "four", timeStamp: 104)""")
+          )
       )
 
       When("the library writes the JSON output")
-      val output = jsonOutputOf(eventLog).node(NodeKind.Test, "talks")("output").items
+      val output = jsonOutputOfRowSuiteHolding(talksOnMain).node(NodeKind.Test, "talks")("output").items
 
       Then("test talks's output is the four messages in order, each with its kind, message and time, and none with a threadName")
       output shouldBe Vector(
@@ -239,10 +205,11 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     Scenario("A message sent from another thread than its test's holds that thread's name") {
       Given("a run of suite RowSuite whose test talks, on thread main, runs info(\"away\") on thread pool-2")
-      val eventLog = rowSuiteWithTest("talks", """InfoProvided(message: "away", threadName: "pool-2")""", "TestSucceeded")
+      val talksOnMain =
+        testNode("talks", BuiltExecution.succeeded.openedAt(100L).withMessages(providedMessage("""InfoProvided(message: "away", threadName: "pool-2")""")))
 
       When("the library writes the JSON output")
-      val talks = jsonOutputOf(eventLog).node(NodeKind.Test, "talks")
+      val talks = jsonOutputOfRowSuiteHolding(talksOnMain).node(NodeKind.Test, "talks")
 
       Then("test talks's output is one info holding the message and thread pool-2, which is not the test's thread")
       val info = talks("output").only
@@ -254,13 +221,15 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     Scenario("A throwable holds its cause and its suppressed throwables, numbered depth-first") {
       Given("a run of suite RowSuite whose test `throws` throws a RuntimeException `outer`, caused by an IOException `inner`, suppressing an IllegalStateException `closing`")
-      val eventLog = rowSuiteWithTest(
+      val failedThrows = testNode(
         "throws",
-        """TestFailed(throwable: java.lang.RuntimeException "outer" frames ["samples.RowSuite.throws(RowSuite.scala:9)"] suppressing [java.lang.IllegalStateException "closing" frames ["samples.RowSuite.close(RowSuite.scala:12)"]] caused by java.io.IOException "inner" frames ["samples.RowSuite.read(RowSuite.scala:15)"])"""
+        endedByFailure(
+          """TestFailed(throwable: java.lang.RuntimeException "outer" frames ["samples.RowSuite.throws(RowSuite.scala:9)"] suppressing [java.lang.IllegalStateException "closing" frames ["samples.RowSuite.close(RowSuite.scala:12)"]] caused by java.io.IOException "inner" frames ["samples.RowSuite.read(RowSuite.scala:15)"])"""
+        )
       )
 
       When("the library writes the JSON output")
-      val throws = jsonOutputOf(eventLog).node(NodeKind.Test, "throws")
+      val throws = jsonOutputOfRowSuiteHolding(failedThrows).node(NodeKind.Test, "throws")
 
       Then("test throws holds the outcome failed and, in full, the throwable with its cause numbered 2 and its suppressed throwable numbered 3")
       throws("outcome") shouldBe text("failed")
@@ -278,20 +247,19 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     Scenario("A throwable whose cause chain loops back to it ends the loop with a ref") {
       Given("a run of suite RowSuite whose test `loops` throws RuntimeException `b`, caused by RuntimeException `a`, whose cause is `b`")
-      val built = eventsOf(
-        rowSuiteWithTest(
-          "loops",
+      val failedLoops = testNode(
+        "loops",
+        endedByFailure(
           """TestFailed(throwable: java.lang.RuntimeException "b" frames ["samples.RowSuite.loops(RowSuite.scala:9)"] caused by java.lang.RuntimeException "a" frames ["samples.RowSuite.loops(RowSuite.scala:8)"])"""
-        )
+        ).withFailureRelinked { b =>
+          lazy val loopedB: DecodedThrowable = LinkedThrowables.relinked(b, Some(loopedA))
+          lazy val loopedA: DecodedThrowable = LinkedThrowables.relinked(b.cause.get, Some(loopedB))
+          loopedB
+        }
       )
-      val events = LinkedThrowables.withFailuresRelinked(built) { b =>
-        lazy val loopedB: DecodedThrowable = LinkedThrowables.relinked(b, Some(loopedA))
-        lazy val loopedA: DecodedThrowable = LinkedThrowables.relinked(b.cause.get, Some(loopedB))
-        loopedB
-      }
 
       When("the library writes the JSON output")
-      val loops = jsonOutputOfRun(events.map(RunEvent.of)).node(NodeKind.Test, "loops")
+      val loops = jsonOutputOfRowSuiteHolding(failedLoops).node(NodeKind.Test, "loops")
 
       Then("test loops holds, in full, b, then a as its cause, then a ref to b as a's cause")
       withoutStackTraces(loops("throwable")) shouldBe objectOf(
@@ -311,13 +279,15 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     Scenario("A throwable with no message has no message key, and a frame that is not native has no isNative key") {
       Given("a run of suite RowSuite whose test `throws` throws `new RuntimeException()`")
-      val eventLog = rowSuiteWithTest(
+      val failedThrows = testNode(
         "throws",
-        """TestFailed(message: "java.lang.RuntimeException was thrown.", throwable: java.lang.RuntimeException null frames ["samples.RowSuite.throws(RowSuite.scala:9)", "org.scalatest.Transformer.apply(Transformer.scala:22)"])"""
+        endedByFailure(
+          """TestFailed(message: "java.lang.RuntimeException was thrown.", throwable: java.lang.RuntimeException null frames ["samples.RowSuite.throws(RowSuite.scala:9)", "org.scalatest.Transformer.apply(Transformer.scala:22)"])"""
+        )
       )
 
       When("the library writes the JSON output")
-      val throwable = jsonOutputOf(eventLog).node(NodeKind.Test, "throws")("throwable")
+      val throwable = jsonOutputOfRowSuiteHolding(failedThrows).node(NodeKind.Test, "throws")("throwable")
 
       Then("the throwable has no message key")
       throwable.keys should not contain "message"
@@ -331,49 +301,29 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     Scenario("A suite nested by another sits in that suite's contents, with its test in its own") {
       Given("a run of `class RowSuite extends Suites(new InnerSuite)`, whose InnerSuite's one test adds succeeds")
-      val eventLog =
-        """
-        run started
-        run: RunStarting
-        structure
-          suite "RowSuite", class "samples.RowSuite"
-            suite "InnerSuite", class "samples.InnerSuite"
-              test "adds", label "- adds"
-        suite "RowSuite": SuiteStarting
-        suite "InnerSuite": SuiteStarting
-        test "adds": TestStarting
-        test "adds": TestSucceeded
-        suite "InnerSuite": SuiteCompleted
-        suite "RowSuite": SuiteCompleted
-        run: RunCompleted
-        run ended completed
-        """
+      val innerSuite = suiteNode("InnerSuite")(testNode("adds", BuiltExecution.succeeded))
 
       When("the library writes the JSON output")
-      val runNode = jsonOutputOf(eventLog).runNode
+      val runNode = jsonOutputOfRowSuiteHolding(innerSuite).runNode
 
       Then("the run node's contents is suite RowSuite, whose contents is suite InnerSuite, whose contents is test adds")
       val rowSuite = runNode("contents").only
       rowSuite("name") shouldBe text("RowSuite")
-      val innerSuite = rowSuite("contents").only
-      innerSuite("kind") shouldBe text("suite")
-      innerSuite("name") shouldBe text("InnerSuite")
-      val adds = innerSuite("contents").only
+      val inner = rowSuite("contents").only
+      inner("kind") shouldBe text("suite")
+      inner("name") shouldBe text("InnerSuite")
+      val adds = inner("contents").only
       adds("kind") shouldBe text("test")
       adds("name") shouldBe text("adds")
     }
 
     Scenario("A test executed twice is two nodes, in the order they started") {
       Given("a run of suite RowSuite whose runTest override runs its one test adds twice")
-      val eventLog = rowSuiteRunning(
-        """test "adds": TestStarting(timeStamp: 100)""",
-        """test "adds": TestSucceeded(timeStamp: 110)""",
-        """test "adds" execution 2: TestStarting(timeStamp: 120)""",
-        """test "adds" execution 2: TestSucceeded(timeStamp: 130)"""
-      )
+      val firstExecution = testNode("adds", BuiltExecution.succeeded.openedAt(100L))
+      val secondExecution = testNode("adds", BuiltExecution.succeededOnSecondExecution.openedAt(120L))
 
       When("the library writes the JSON output")
-      val tests = jsonOutputOf(eventLog).node(NodeKind.Suite, "RowSuite")("contents").items
+      val tests = jsonOutputOfRowSuiteHolding(firstExecution, secondExecution).node(NodeKind.Suite, "RowSuite")("contents").items
 
       Then("suite RowSuite's contents is two succeeded tests named adds, the first started no later than the second")
       tests.map(_("name")) shouldBe Vector(text("adds"), text("adds"))
@@ -406,7 +356,7 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
         """
 
       When("the library writes the JSON output")
-      val runNode = jsonOutputOf(eventLog).runNode
+      val runNode = jsonOutputAssembledFrom(eventLog).runNode
 
       Then("the run node's contents is suite ZebraSuite then suite alphaSuite, unlike their start order, their classes' order and their names' order ignoring case")
       namesOf(runNode("contents")) shouldBe Vector(text("ZebraSuite"), text("alphaSuite"))
@@ -414,26 +364,11 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     Scenario("A suite's tests are in declared order, not the order they ran") {
       Given("a run of suite RowSuite whose tests subtracts and adds are registered in that order, and adds runs first")
-      val eventLog =
-        """
-        run started
-        run: RunStarting
-        structure
-          suite "RowSuite", class "samples.RowSuite"
-            test "subtracts", label "- subtracts"
-            test "adds", label "- adds"
-        suite "RowSuite": SuiteStarting
-        test "adds": TestStarting
-        test "adds": TestSucceeded
-        test "subtracts": TestStarting
-        test "subtracts": TestSucceeded
-        suite "RowSuite": SuiteCompleted
-        run: RunCompleted
-        run ended completed
-        """
+      val subtracts = testNode("subtracts", BuiltExecution.succeeded)
+      val adds = testNode("adds", BuiltExecution.succeeded)
 
       When("the library writes the JSON output")
-      val rowSuite = jsonOutputOf(eventLog).node(NodeKind.Suite, "RowSuite")
+      val rowSuite = jsonOutputOfRowSuiteHolding(subtracts, adds).node(NodeKind.Suite, "RowSuite")
 
       Then("suite RowSuite's contents is test subtracts then test adds")
       namesOf(rowSuite("contents")) shouldBe Vector(text("subtracts"), text("adds"))
@@ -441,26 +376,10 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     Scenario("Each node is identified by its place in the tree, with no node ID written") {
       Given("a run of suite RowSuite, holding scope A Stack, holding test pops, which succeeds")
-      val eventLog =
-        """
-        run started
-        run: RunStarting
-        structure
-          suite "RowSuite", class "samples.RowSuite"
-            scope "A Stack", label "A Stack"
-              test "pops", label "- pops"
-        suite "RowSuite": SuiteStarting
-        scope "A Stack": ScopeOpened
-        test "pops": TestStarting
-        test "pops": TestSucceeded
-        scope "A Stack": ScopeClosed
-        suite "RowSuite": SuiteCompleted
-        run: RunCompleted
-        run ended completed
-        """
+      val aStack = scopeNode("A Stack")(testNode("pops", BuiltExecution.succeeded))
 
       When("the library writes the JSON output")
-      val json = jsonOutputOf(eventLog)
+      val json = jsonOutputOfRowSuiteHolding(aStack)
 
       Then("each node holds only keys of the layout, none of which identifies it")
       val layoutKeys = Set("kind", "name", "label", "suiteId", "location", "outcome", "reason", "message", "throwable", "startedAt", "endedAt", "duration", "threadName", "contents", "output")
@@ -489,7 +408,7 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
         """
 
       When("the library writes the JSON output")
-      val runNode = jsonOutputOf(eventLog).runNode
+      val runNode = jsonOutputAssembledFrom(eventLog).runNode
 
       Then("the run node's contents is suite RowSuite alone")
       namesOf(runNode("contents")) shouldBe Vector(text("RowSuite"))
@@ -497,12 +416,13 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     Scenario("A test aborted by its DistributedTestRunnerSuite before it started holds that SuiteAborted's message and end time") {
       Given("a run of suite RowSuite whose test adds holds only a SuiteAborted, as when a ParallelTestExecution suite's beforeEach throws")
-      val eventLog = rowSuiteRunning(
-        """test "adds": SuiteAborted(message: "Exception encountered when invoking run on a nested suite - no fixture", timeStamp: 140)"""
+      val abortedAdds = testNode(
+        "adds",
+        endedByFailure("""SuiteAborted(message: "Exception encountered when invoking run on a nested suite - no fixture")""").closedWithoutDurationAt(140L)
       )
 
       When("the library writes the JSON output")
-      val adds = jsonOutputOf(eventLog).node(NodeKind.Test, "adds")
+      val adds = jsonOutputOfRowSuiteHolding(abortedAdds).node(NodeKind.Test, "adds")
 
       Then("test adds holds the outcome aborted, the SuiteAborted's message and its time as endedAt, with no reason")
       adds("outcome") shouldBe text("aborted")
@@ -513,13 +433,10 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     Scenario("A test aborted by its DistributedTestRunnerSuite after it started holds that SuiteAborted's message and both times") {
       Given("a run of suite RowSuite whose test adds starts, then holds a SuiteAborted")
-      val eventLog = rowSuiteRunning(
-        """test "adds": TestStarting(timeStamp: 100)""",
-        """test "adds": SuiteAborted(message: "no fixture", timeStamp: 140)"""
-      )
+      val abortedAdds = testNode("adds", endedByFailure("""SuiteAborted(message: "no fixture")""").openedAt(100L).closedWithoutDurationAt(140L))
 
       When("the library writes the JSON output")
-      val adds = jsonOutputOf(eventLog).node(NodeKind.Test, "adds")
+      val adds = jsonOutputOfRowSuiteHolding(abortedAdds).node(NodeKind.Test, "adds")
 
       Then("test adds holds the outcome aborted, the SuiteAborted's message, and both times")
       adds("outcome") shouldBe text("aborted")
@@ -537,7 +454,7 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
       )
 
       When("the library writes the JSON output")
-      val adds = jsonOutputOf(eventLog).node(NodeKind.Test, "adds")
+      val adds = jsonOutputAssembledFrom(eventLog).node(NodeKind.Test, "adds")
 
       Then("test adds holds the outcome aborted, and the SuiteAborted's message, end time and duration")
       adds("outcome") shouldBe text("aborted")
@@ -555,7 +472,7 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
       )
 
       When("the library writes the JSON output")
-      val adds = jsonOutputOf(eventLog).node(NodeKind.Test, "adds")
+      val adds = jsonOutputAssembledFrom(eventLog).node(NodeKind.Test, "adds")
 
       Then("test adds holds the outcome aborted, and the SuiteAborted's message, end time and duration")
       adds("outcome") shouldBe text("aborted")

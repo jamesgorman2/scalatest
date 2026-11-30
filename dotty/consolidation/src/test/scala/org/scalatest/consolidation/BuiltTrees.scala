@@ -3,6 +3,8 @@ package org.scalatest.consolidation
 import java.time.Duration
 import java.time.Instant
 import org.scalatest.events.DecodedEvent
+import org.scalatest.events.DecodedThrowable
+import org.scalatest.events.Location
 import org.scalatest.events.NodeId
 import org.scalatest.events.RunOutcome
 import org.scalatest.events.StructureNode
@@ -29,11 +31,21 @@ private[consolidation] final case class BuiltExecution(
 
   def withMessages(provided: ProvidedMessage*): BuiltExecution = copy(messages = provided.toVector.map(PlacedMessage(_, childrenBefore = 0)))
 
-  def openedAt(millis: Long): BuiltExecution = copy(opening = Some(BuiltExecution.nodeEventAt(millis, duration = None)))
+  def openedAt(millis: Long, location: Option[Location] = None): BuiltExecution =
+    copy(opening = Some(BuiltExecution.nodeEventAt(millis, duration = None).copy(location = location)))
 
-  def closedWithoutDurationAt(millis: Long): BuiltExecution = copy(closing = Some(BuiltExecution.nodeEventAt(millis, duration = None)))
+  def closedWithoutDurationAt(millis: Long, threadName: String = TestRunBuilder.defaultThreadName): BuiltExecution =
+    copy(closing = Some(BuiltExecution.nodeEventAt(millis, duration = None).copy(threadName = threadName)))
 
-  def closedAfter(durationMillis: Long): BuiltExecution = copy(closing = Some(BuiltExecution.nodeEventAt(0L, Some(Duration.ofMillis(durationMillis)))))
+  def closedAfter(durationMillis: Long, atMillis: Long = 0L): BuiltExecution =
+    copy(closing = Some(BuiltExecution.nodeEventAt(atMillis, Some(Duration.ofMillis(durationMillis)))))
+
+  /** This execution with the throwable of its `TestFailed` ending replaced by `relink` of that throwable. */
+  def withFailureRelinked(relink: DecodedThrowable => DecodedThrowable): BuiltExecution =
+    copy(ending = ending.map {
+      case failed: FailureEnding.TestFailed => failed.copy(throwable = failed.throwable.map(relink))
+      case other => other
+    })
 }
 
 private[consolidation] object BuiltExecution {

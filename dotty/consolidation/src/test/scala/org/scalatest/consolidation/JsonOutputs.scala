@@ -43,10 +43,24 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
       root
     }
 
-    def module: JsonValue = root("contents").only
-
     def schemaValidModule(name: ModuleName): JsonValue =
       schemaValidRoot("contents").items.find(_("name") == JsonValue.Text(name.value)).getOrElse(fail(s"expected the module ${name.value}"))
+
+    def module: JsonValue = written.module
+
+    def runNode: JsonValue = written.runNode
+
+    def node(kind: NodeKind, name: String): JsonValue = written.node(kind, name)
+
+    def nodes(kind: NodeKind, name: String): Vector[JsonValue] = written.nodes(kind, name)
+
+    private def written: JsonOutputRoot = JsonOutputRoot(root)
+  }
+
+  /** The root node of a JSON output, read by where its modules, runs and nodes sit. */
+  final case class JsonOutputRoot(root: JsonValue) {
+
+    def module: JsonValue = root("contents").only
 
     def runNode: JsonValue = module("contents").only
 
@@ -62,6 +76,12 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
     private def allNodesUnder(parent: JsonValue): Vector[JsonValue] =
       parent.get("contents").fold(Vector.empty[JsonValue])(_.items.flatMap(child => child +: allNodesUnder(child)))
   }
+
+  def jsonOutputOf(root: ConsolidatedRoot): JsonOutputRoot = JsonOutputRoot(JsonOutput.rootNode(root))
+
+  def jsonOutputOfRunHolding(topLevelSuites: BuiltNode.Suite*): JsonOutputRoot = jsonOutputOf(rootOfRuns(runHolding(topLevelSuites*)))
+
+  def jsonOutputAssembledFrom(eventLog: String): JsonOutputRoot = jsonOutputOf(rootAssembledFrom(TestRunPart.Events(eventLog)))
 
   def startedWithModuleSelected(clock: () => Instant = clockAt(0L)): Consolidation = started(clock, Vector(moduleSelectedAsItself))
 

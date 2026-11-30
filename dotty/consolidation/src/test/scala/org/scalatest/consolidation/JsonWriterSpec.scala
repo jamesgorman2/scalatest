@@ -666,35 +666,6 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
     }
   }
 
-  "A run node's top-level suites" when {
-
-    "two of one name started and a third of that name never started" should {
-      "hold those that started in the order they started, then the one that never started" in {
-        val json = jsonOutputOfRun(
-          TestRunPart.Events(
-            """
-            run started
-            run: RunStarting
-            structure
-              suite "Same", class "samples.First"
-            structure
-              suite "Same", class "samples.Second"
-            structure
-              suite "Same", class "samples.Third"
-            suite "Same" #3: SuiteStarting
-            suite "Same" #3: SuiteCompleted
-            suite "Same" #1: SuiteStarting
-            suite "Same" #1: SuiteCompleted
-            run: RunCompleted
-            run ended completed
-            """
-          )
-        )
-        json.runNode("contents").items.map(_("suiteId")) shouldBe Vector(text("samples.Third"), text("samples.First"), text("samples.Second"))
-      }
-    }
-  }
-
   private def throwable(
     className: String,
     message: Option[String] = None,

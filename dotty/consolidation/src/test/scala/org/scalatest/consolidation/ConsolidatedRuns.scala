@@ -84,7 +84,9 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   def outputAssembledFrom(eventLog: String): ColourMarkedOutput = outputAssembledFrom(TestRunPart.Events(eventLog))
 
-  def outputAssembledFrom(parts: TestRunPart*): ColourMarkedOutput = outputOfRuns(runAssembledFrom(RunAssembly(module, None), parts*))
+  def outputAssembledFrom(parts: TestRunPart*): ColourMarkedOutput = humanReadableOutputOf(rootAssembledFrom(parts*))
+
+  def rootAssembledFrom(parts: TestRunPart*): ConsolidatedRoot = rootOfRuns(runAssembledFrom(RunAssembly(module, None), parts*))
 
   def humanReadableOutputOf(
     root: ConsolidatedRoot,
@@ -294,8 +296,6 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     consolidateInto(Vector(output.coloured))(act)
     output.colourMarkedOutput
   }
-
-  def colourMarkedTreeFrom(eventLog: String): String = colourMarkedTreeFrom(TestRunPart.Events(eventLog))
 
   def colourMarkedTreeFrom(parts: TestRunPart*): String = colourMarkedOutputFrom(parts*).tree
 
