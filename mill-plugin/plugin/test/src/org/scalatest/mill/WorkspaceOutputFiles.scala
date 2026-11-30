@@ -8,8 +8,7 @@ private[mill] final class WorkspaceOutputFiles {
 
   private val filesWithoutDeletePermission = mutable.Set.empty[Path]
 
-  // Built when the test command first reaches a file, after the scenario's Given steps have placed the files.
-  private lazy val targets = new RecordingOutputTargets(withoutDeletePermission = filesWithoutDeletePermission.toSet)
+  private val targets = new RecordingOutputTargets(withoutDeletePermission = filesWithoutDeletePermission.contains)
 
   def pathOf(file: String): Path = TestCommandUnderTest.workspaceRoot.resolve(file)
 

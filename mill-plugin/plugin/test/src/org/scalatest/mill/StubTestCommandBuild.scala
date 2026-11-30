@@ -38,9 +38,10 @@ private[mill] final class TestCommandSteps {
 }
 
 /**
- * A build that selects the modules it is given, resolving each module selector to the module it names, and checks each
- * module as runnable unless told otherwise. It runs a module that holds sample suites by adding their run to the
- * consolidation, and any other module by writing one line of its stdout to the consolidation.
+ * A build that selects the modules its selection picks from the modules it is given, every one unless told otherwise,
+ * resolving each module selector to the module it names, and checks each module as runnable unless told otherwise. It
+ * runs a module that holds sample suites by adding their run to the consolidation, and any other module by writing one
+ * line of its stdout to the consolidation.
  */
 private[mill] final class StubTestCommandBuild(
     modules: Seq[SelectedModule[Unit]],
@@ -48,7 +49,8 @@ private[mill] final class StubTestCommandBuild(
     checkFailures: Map[ModuleName, String] = Map.empty,
     checks: Map[ModuleName, ModuleCheck] = Map.empty,
     runFailures: Map[ModuleName, String] = Map.empty,
-    steps: TestCommandSteps = new TestCommandSteps
+    steps: TestCommandSteps = new TestCommandSteps,
+    selection: StubTestCommandBuild.Selection = StubTestCommandBuild.everyModule
 ) extends TestCommandBuild[Unit] {
 
   private val ranModules = mutable.Buffer.empty[RunnableModule[Unit]]
@@ -64,7 +66,12 @@ private[mill] final class StubTestCommandBuild(
 
   def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[Unit]] = {
     steps.take("select the modules")
-    Right(SelectedModules(modules, moduleSelectors.map(selector => selector.resolvedTo(modules.map(_.name).filter(_.value == selector.text).toVector))))
+    Right(
+      SelectedModules(
+        selection(modules, moduleSelectors),
+        moduleSelectors.map(selector => selector.resolvedTo(modules.filter(StubTestCommandBuild.isNamedBy(selector)).map(_.name).toVector))
+      )
+    )
   }
 
   def check(modules: Seq[SelectedModule[Unit]]): SelectedModule[Unit] => Either[String, ModuleCheck] = {
@@ -89,6 +96,14 @@ private[mill] final class StubTestCommandBuild(
 }
 
 private[mill] object StubTestCommandBuild {
+
+  type Selection = (Seq[SelectedModule[Unit]], Seq[ModuleSelectorArgument]) => Seq[SelectedModule[Unit]]
+
+  val everyModule: Selection = (modules, _) => modules
+
+  val modulesTheSelectorsName: Selection = (modules, selectors) => modules.filter(module => selectors.exists(selector => isNamedBy(selector)(module)))
+
+  private def isNamedBy(selector: ModuleSelectorArgument)(module: SelectedModule[Unit]): Boolean = module.name.value == selector.text
 
   val runnableCheck: ModuleCheck = ModuleCheck(Nil, Set(ResolvedDependency.forkCoreOfThisRelease))
 

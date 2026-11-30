@@ -5,12 +5,12 @@ import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.SampleSuite.withFastAndSlowSucceeding
 
-final class ModuleSelectorArgumentsSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers {
+final class ModuleSelectorArgumentsSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with BuildSteps {
 
   private val report: String = "report.json"
 
-  private def givenTheBackground(): TestCommandWorld = {
-    Given("a Mill 1.3.1 build that adds the Mill plugin, at the release of this fork under test, as the entry com.edc::scalatest-mill of its build.mill header's mvnDeps")
+  private def givenTheSeveralModuleSelectorsBackground(): TestCommandWorld = {
+    givenABuildThatAddsThePlugin()
     And("the build's JVM test modules alpha.test and beta.test each test with com.edc::scalatest at that release, and their definitions name nothing of the plugin")
     And("each of those modules has testParallelism off and testSandboxWorkingDir on, and leaves testForkGrouping, testBatchFrameworkTasks, testArgsDefault and testReportXml unset")
     And("alpha.test holds the suites Alpha1 and Alpha2, whose classes are samples.Alpha1 and samples.Alpha2, and beta.test holds the suite Beta1, whose class is samples.Beta1")
@@ -21,7 +21,7 @@ final class ModuleSelectorArgumentsSpec extends AnyFeatureSpec with GivenWhenThe
     )
     And("<markers> is an absolute path at which an empty folder exists, and each test, when it runs, appends one line to the file <suite>.<test> in <markers>")
     And("the test command is invoked as mill -j 2 scalatest/test <selectors> -fJ <report> unless the scenario states its own mill command line")
-    And("each argument of a mill command line reaches mill exactly as written, with no shell expansion")
+    andEachArgumentReachesMillAsWritten()
     And("<report> is an absolute path at which nothing exists")
     And("the JSON output is the JSON value parsed from the file at <report> once the test command has ended")
     world
@@ -30,7 +30,7 @@ final class ModuleSelectorArgumentsSpec extends AnyFeatureSpec with GivenWhenThe
   Feature("Several module selectors") {
 
     Scenario("Module selectors on either side of an output argument") {
-      val world = givenTheBackground()
+      val world = givenTheSeveralModuleSelectorsBackground()
       When("mill -j 2 scalatest/test alpha.test -fJ <report> beta.test is invoked")
       val result = world.testCommand.execute("alpha.test", "-fJ", world.outputFiles.pathOf(report).toString, "beta.test")
 

@@ -16,7 +16,8 @@ private[mill] object TestCommandWorld {
     new TestCommandWorld(
       new StubTestCommandBuild(
         modules.map((module, _) => jvmModule(module)),
-        suites = modules.map((module, suites) => ModuleName(module) -> suites).toMap
+        suites = modules.map((module, suites) => ModuleName(module) -> suites).toMap,
+        selection = StubTestCommandBuild.modulesTheSelectorsName
       )
     )
 }

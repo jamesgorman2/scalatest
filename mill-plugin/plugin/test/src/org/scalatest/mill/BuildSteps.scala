@@ -6,15 +6,21 @@ import org.scalatest.matchers.should
 private[mill] trait BuildSteps { this: GivenWhenThen & should.Matchers =>
 
   protected def givenTheBackground(): TestCommandWorld = {
-    Given("a Mill 1.3.1 build that adds the Mill plugin, at the release of this fork under test, as the entry com.edc::scalatest-mill of its build.mill header's mvnDeps")
+    givenABuildThatAddsThePlugin()
     And(
       "the build's JVM test module core.test tests with com.edc::scalatest at that release and holds the suite StackSuite, " +
         "an AnyFunSuite whose test pushes succeeds and whose test pops fails"
     )
     val world = TestCommandWorld.withSuites("core.test" -> Seq(SampleSuite.stackSuite))
-    And("each argument of a mill command line reaches mill exactly as written, with no shell expansion")
+    andEachArgumentReachesMillAsWritten()
     world
   }
+
+  protected def givenABuildThatAddsThePlugin(): Unit =
+    Given("a Mill 1.3.1 build that adds the Mill plugin, at the release of this fork under test, as the entry com.edc::scalatest-mill of its build.mill header's mvnDeps")
+
+  protected def andEachArgumentReachesMillAsWritten(): Unit =
+    And("each argument of a mill command line reaches mill exactly as written, with no shell expansion")
 
   protected def givenCoreTestHoldsCalculatorSuite(): TestCommandWorld = {
     Given("core.test holds CalculatorSuite, whose test adds two numbers writes dividing now to stdout")

@@ -9,12 +9,12 @@ import scala.collection.mutable
  * Builds in-memory consolidated output targets, and records each delete and each output written through them.
  *
  * @param undeletable the paths whose target fails to delete, as a folder at the path does
- * @param withoutDeletePermission the paths whose target fails to delete, as a file the test command has no permission
- *   to delete does
+ * @param withoutDeletePermission whether a path's target fails to delete, as a file the test command has no permission
+ *   to delete does, checked at each delete
  */
 private[mill] final class RecordingOutputTargets(
     undeletable: Set[Path] = Set.empty,
-    withoutDeletePermission: Set[Path] = Set.empty,
+    withoutDeletePermission: Path => Boolean = _ => false,
     unwritable: Set[Path] = Set.empty
 ) {
 
@@ -33,7 +33,7 @@ private[mill] final class RecordingOutputTargets(
     def delete(): Either[TestCommandFailure, Unit] =
       if (undeletable.contains(path))
         Left(TestCommandFailure.OutputPathIsFolder(ConsolidatedOutputFile(path, letter)))
-      else if (withoutDeletePermission.contains(path))
+      else if (withoutDeletePermission(path))
         Left(TestCommandFailure.OutputFileNotDeleted(ConsolidatedOutputFile(path, letter), new AccessDeniedException(path.toString)))
       else {
         deletedPaths += path
