@@ -27,7 +27,7 @@ final class EvaluatedTasksSpec extends AnyWordSpec with should.Matchers {
       "name the upstream task with its failure" in {
         val tasks = evaluated(
           Map("core.compile" -> TaskOutcome.Failed("Compilation failed")),
-          inputs = new RecordingInputs(Map("core.test.compile" -> Seq("core.compile")))
+          inputs = lookup(Map("core.test.compile" -> Seq("core.compile")))
         )
         tasks.valueOrFailure("core.test.compile") shouldBe Left("core.compile Compilation failed")
       }
@@ -41,13 +41,13 @@ final class EvaluatedTasksSpec extends AnyWordSpec with should.Matchers {
       )
 
       "name the upstream task once" in {
-        val tasks = evaluated(Map("core.sources" -> TaskOutcome.Failed("sources fails")), inputs = new RecordingInputs(twoPaths))
+        val tasks = evaluated(Map("core.sources" -> TaskOutcome.Failed("sources fails")), inputs = lookup(twoPaths))
         tasks.valueOrFailure("core.test.compile") shouldBe Left("core.sources sources fails")
       }
 
       "visit the upstream task once" in {
         val inputs = new RecordingInputs(twoPaths)
-        evaluated(Map("core.sources" -> TaskOutcome.Failed("sources fails")), inputs).valueOrFailure("core.test.compile")
+        evaluated(Map("core.sources" -> TaskOutcome.Failed("sources fails")), inputs.of).valueOrFailure("core.test.compile")
         inputs.callsFor("core.sources") shouldBe 1
       }
     }
@@ -56,7 +56,7 @@ final class EvaluatedTasksSpec extends AnyWordSpec with should.Matchers {
       "give its failure without a name" in {
         val tasks = evaluated(
           Map("resolution" -> TaskOutcome.Failed("Resolution failed")),
-          inputs = new RecordingInputs(Map("core.test.compile" -> Seq("resolution"))),
+          inputs = lookup(Map("core.test.compile" -> Seq("resolution"))),
           unnamed = Set("resolution")
         )
         tasks.valueOrFailure("core.test.compile") shouldBe Left("Resolution failed")
@@ -70,10 +70,13 @@ private object EvaluatedTasksSpec {
   /** Tasks keyed by their names, except those in `unnamed`, which have none. */
   def evaluated(
       outcomes: Map[String, TaskOutcome],
-      inputs: RecordingInputs = new RecordingInputs(Map.empty),
+      inputs: String => Seq[String] = lookup(Map.empty),
       unnamed: Set[String] = Set.empty
   ): EvaluatedTasks[String] =
-    new EvaluatedTasks(outcomes, inputs.of, task => Option.when(!unnamed.contains(task))(TaskName(task)))
+    new EvaluatedTasks(outcomes, inputs, task => Option.when(!unnamed.contains(task))(TaskName(task)))
+
+  /** Each task's inputs, looked up in `inputs`; a task not in it has none. */
+  def lookup(inputs: Map[String, Seq[String]]): String => Seq[String] = inputs.getOrElse(_, Nil)
 
   /** Each task's inputs, recording every task they are asked for. */
   final class RecordingInputs(inputs: Map[String, Seq[String]]) {

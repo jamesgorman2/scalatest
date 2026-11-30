@@ -10,7 +10,7 @@ import mill.scalajslib.ScalaJSModule
 import mill.scalanativelib.ScalaNativeModule
 import org.scalatest.consolidation.ModuleName
 
-/** A Mill module whose tests the test command can run. */
+/** A Mill test module that the test command can select. */
 private[mill] type MillTestModule = TestModule & JavaModule
 
 private[mill] object MillModuleSelection {
