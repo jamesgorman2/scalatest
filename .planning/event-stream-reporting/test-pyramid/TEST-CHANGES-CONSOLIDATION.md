@@ -41,11 +41,16 @@ Where an entry keeps a consolidation scenario that a Mill integration scenario r
 
 ### CO-003 Test `RecordedRun`'s recording rules alone
 
-- **Subject** `CM/RecordedRun.scala`, `RecordedRun.added`; `CM/RunAssembly.scala`, `ReceivedMessage.placedAmong` and `RunClosing.of`.
-- **Problem** Missing. Only tests through `Consolidation` reach these rules. Once CO-016 and CO-017 build their runs, no test reaches `RunClosing.of`'s summary of a `RunCompleted` or a `RunStopped`.
+- **Subject** `CM/RecordedRun.scala`, `RecordedRun.added` and `RecordedRun.discovery`; `CM/RunAssembly.scala`, `ReceivedMessage.placedAmong`, `RunClosing.of` and `RecordedExecution.closing`.
+- **Problem** Missing. Only tests through `Consolidation` reach these rules. Once CO-016 and CO-017 build their runs, no test reaches these rules:
+  - `RunClosing.of`'s summary of a `RunCompleted` or a `RunStopped`;
+  - `RecordedRun.discovery`'s rule that a run with no `DiscoveryCompleted` has no discovery;
+  - `RecordedExecution.closing`'s rule that a `ScopePending`, one of core's `NodeClosing` events, closes its scope at the `ScopePending`'s time.
 - **End state** Add a sociable unit test that folds events from `TestRunBuilder` into `RecordedRun.empty.added`. It covers each rule of the levels analysis § 2.3 (`RecordedRun` and `RecordedExecution`) for these methods that no scenario of CO-006 or CO-016 states, and at least:
   - the first `RunStarting`, `DiscoveryStarting` and `DiscoveryCompleted` each win over a later one;
-  - the run's closing takes its time, duration and summary from the first `RunCompleted`, `RunStopped` or `RunAborted`.
+  - the run's closing takes its time, duration and summary from the first `RunCompleted`, `RunStopped` or `RunAborted`;
+  - a run fed a `DiscoveryStarting` but no `DiscoveryCompleted` has no discovery;
+  - a scope's execution fed a `ScopeOpened` at time 100, then a `ScopePending` at time 104, closes at 104.
 
   Where it needs `placedAmong`, it calls it over an `AssembledNode` list from CO-001.
 - **Depends on** CO-001.
@@ -220,25 +225,57 @@ Where an entry keeps a consolidation scenario that a Mill integration scenario r
 
 - **Subject** `C/JsonWriterSpec.scala`, every test under "The JSON output's root", "A module of the JSON output", "The ScalaTest version the library gives", "A run node of the JSON output", "A test node in the JSON output", "A scope node in the JSON output", "A suite node in the JSON output", "A message in the JSON output", "A test node with messages or a throwable in the JSON output", "A run node of a run aborted with a throwable" and "A throwable record in the JSON output", except the tests that CO-005, CO-018, CO-021, CO-025 and CO-027 delete.
 - **Problem** Out of place. 62 of the spec's tests reach `JsonOutput` through `Consolidation`, including `recordOf`, which reads a throwable record from a fed run node.
-- **End state** Move to `JsonOutput.rootNode` over a CO-001 root, and a throwable record over a built `DecodedThrowable`. Test names are unchanged. The tests that read `schemaValidRoot` keep that read. "given a failure but no run", which the first analysis § 1.2 names as the twin of a Mill scenario, stays.
+- **End state** Move to `JsonOutput.rootNode` over a CO-001 root, and a throwable record over a built `DecodedThrowable`. The tests that read `schemaValidRoot` keep that read. "given a failure but no run", which the first analysis § 1.2 names as the twin of a Mill scenario, stays.
+
+  A test's name stays unchanged unless the name states an event feed, a clock or an order of adding that a built root does not have. Rule 5 of [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules keeps the wording of BDD scenarios only. The tests that CO-017 moves are `AnyWordSpec` tests. CO-017 renames four tests, each to state what it checks:
+  - "given a build tool, module selectors, a failure and output, and started and ended by its clock" "hold them, with its outcome, times and duration, in a fixed order" becomes "given a build tool, module selectors, a failure, output and times" "hold its module selectors, and its keys in a fixed order", which states the checks that CO-018 leaves it.
+  - "given a failure but no run" "be written with no run node, among the modules in ascending order by name, though it was given its failure last" becomes "given a failure but no run" "be written with no run node, aborted with that failure", which states the checks that CO-018 leaves it. The renamed test builds only the module given the failure.
+  - "its run reported a RunCompleted and then a RunAborted" "take its end time from the first" becomes "its closing and its RunAborted give different times" "take its end time and duration from its closing".
+  - "given lines captured from its processes" "hold them in the order they were fed, each with its terminator" becomes "given lines captured from its processes" "hold them in the order the run holds them, each with its terminator".
 - **Depends on** CO-001.
 - **Source** Levels analysis, Short answer finding 1, and § 2.3 (`JsonOutput`; `AssembledNode.duration`, `threadName` and `eventLocation`).
 
-### CO-018 Delete the JSON tests that a scenario repeats
+### CO-018 Delete the JSON tests that a scenario or another JSON test repeats
 
 - **Subject**
   - `C/JsonOutputEncodingSpec.scala`, "Text is written verbatim, with a lone surrogate escaped: a message holding characters JSON must escape".
   - `C/JsonWriterSpec.scala`, "it is canceled" "hold the outcome canceled and its TestCanceled's message".
-  - `C/JsonWriterSpec.scala`, "given a build tool, module selectors, a failure and output, and started and ended by its clock": its checks of the root's outcome, failures and output.
-  - In `C/JsonWriterSpec.scala`, the one value check that each S scenario of `C/JsonOutputNodesSpec.scala` repeats: "A failed test holds its outcome…", "A pending scope holds the outcome pending" and "A message sent from another thread than its test's holds that thread's name".
+  - `C/JsonWriterSpec.scala`, "given a build tool, module selectors, a failure, output and times", as CO-017 names it: its checks of the root's outcome, failures, output, `kind`, `scalaTestVersion`, `buildTool`, `startedAt`, `endedAt`, `duration` and `contents`.
+  - `C/JsonWriterSpec.scala`, "given two runs with no worker" "hold their run nodes numbered from 1 in the order they were added".
+  - `C/JsonWriterSpec.scala`, "given a failure but no run": its check of the order of the root's modules.
+  - `C/JsonWriterSpec.scala`, "it is a StackDepth exception whose failed code's path is known" "give the path and line number as its location, with no stack trace".
+  - `C/JsonWriterSpec.scala`, "it is sent in a scope" "hold its thread's name, since a scope has none".
   - `C/JsonWriterSpec.scala`, "it never started" "be aborted with reason notRun, with no times or thread".
-- **Problem** Duplicate. The encoding scenario is also a programmer test as BDD: it asserts an edge case of core's JSON encoder. CO-017 moves the other `JsonWriterSpec` tests onto a built root. On that root, each check of `JsonWriterSpec` "it never started" repeats a check of a `JsonOutputNodesSpec` scenario. The first analysis § 2.2 also calls three throwable scenarios duplicates. On the code they are not: `JsonWriterSpec` "its cause has a cause, and it has two suppressed throwables" also asserts a cause's cause numbered before the suppressed throwables; "A throwable whose cause chain loops back to it ends the loop with a ref" is a loop of two, which no unit test has; and "A throwable with no message has no message key…" is the only test of a throwable with no message. Those stay.
-- **End state** Delete. The encoding rule's remaining tests are `C/JsonEncodingSpec.scala` "write a lone surrogate as a \\u escape" and "write text that decodes to the string it was given". The canceled rule's is `JsonOutputNodesSpec` "A canceled test holds its outcome, its closing event's message and its TestCanceledException", which is now the twin of the Mill scenario that the first analysis § 1.2 pairs with the deleted `JsonWriterSpec` test. The root attachments' is `C/JsonOutputRunAndRootSpec.scala` "Output and failures attached to the root are written on the root". Each value check's is its S scenario. `JsonWriterSpec` "it never started" checks three rules. Each keeps one `JsonOutputNodesSpec` scenario:
+  - `C/JsonWriterSpec.scala`, "it is pending" "take its end time from its ScopePending and its duration from its times".
+  - `C/JsonWriterSpec.scala`, "its run reported discovery starting but not completing" "have no discovery".
+- **Problem** Duplicate. The encoding scenario is also a programmer test as BDD: it asserts an edge case of core's JSON encoder. CO-017 moves the other `JsonWriterSpec` tests onto a built root, and on that root each of the following repeats another test:
+  - The root test's `buildTool`, `startedAt`, `endedAt` and `duration` repeat `C/JsonOutputRunAndRootSpec.scala` "The root always has the caller's build tool and times from the caller's clock, …". Its `scalaTestVersion` repeats `JsonWriterSpec` "The ScalaTest version the library gives". Its outcome, failures and output repeat `JsonOutputRunAndRootSpec` "Output and failures attached to the root are written on the root". Its `kind` repeats every test that reads `schemaValidRoot`, because `consolidated.schema.json` fixes the root's `kind` as `root`. Its empty `contents` holds no module and checks no rule. No other test checks the order of all the root's keys, or a value of `moduleSelectors` that holds a selector, so those checks stay.
+  - `JsonWriterSpec` "given two runs with no worker" checks run numbers that `ConsolidatedModule.of` gives the built module. `C/JsonOutputRunsSpec.scala` "A run given no fork group has no forkGroup, and a module's runs given none are numbered in the order they are given…" makes the same call and checks the same numbers.
+  - `JsonWriterSpec` "given a failure but no run" builds its modules already in order by name, so its order check reads back the builder's input. Sorting the modules is `Consolidation.root`'s rule, which the two scenarios that CO-027 names assert.
+  - `JsonWriterSpec` "it is a StackDepth exception whose failed code's path is known" checks the whole throwable record of a `StackDepth` throwable whose path is known, as the And step of `C/JsonOutputNodesSpec.scala` "A failed test holds its outcome…" does.
+  - `JsonWriterSpec` "it is sent in a scope" checks that a message in a node with no thread holds its thread's name. `JsonWriterSpec` "it carries a location and a throwable" "hold its values in a fixed order" checks the same rule for a message of a run node, which also has no thread.
+  - Each check of `JsonWriterSpec` "it never started" repeats a check of a `JsonOutputNodesSpec` scenario.
+  - `JsonWriterSpec` "it is pending" "take its end time from its ScopePending and its duration from its times" checks a built scope's end time and duration. A built node's end time and duration do not depend on its outcome, so the test checks what `JsonOutputNodesSpec` "A scope that closed holds its name, label, location and times, with no outcome or thread, and its test" checks. Before CO-017, the test was also the only test of the rule that a `ScopePending` closes its scope at its own time, which CO-003's test now asserts.
+  - `JsonWriterSpec` "its run reported discovery starting but not completing" builds the same run as "its run reported no run-level event", whose check of the whole run node shows that the run node has no discovery. Before CO-017, the discovery test also asserted the rule of `RecordedRun.discovery`, which CO-003's test now asserts.
+
+  The first analysis § 2.3, S rows, says `JsonOutputNodesSpec` "A pending scope holds the outcome pending" repeats a `JsonWriterSpec` value check. On the code it does not: no `JsonWriterSpec` test checks a scope's outcome value, and "it is pending" "hold its values in a fixed order" checks only the order of the scope's keys. The first analysis § 2.2 also calls three throwable scenarios duplicates. On the code they are not: `JsonWriterSpec` "its cause has a cause, and it has two suppressed throwables" also asserts a cause's cause numbered before the suppressed throwables; "A throwable whose cause chain loops back to it ends the loop with a ref" is a loop of two, which no unit test has; and "A throwable with no message has no message key…" is the only test of a throwable with no message. Those stay.
+- **End state** Delete. The encoding rule's remaining tests are `C/JsonEncodingSpec.scala` "write a lone surrogate as a \\u escape" and "write text that decodes to the string it was given". The canceled rule's is `JsonOutputNodesSpec` "A canceled test holds its outcome, its closing event's message and its TestCanceledException", which is now the twin of the Mill scenario that the first analysis § 1.2 pairs with the deleted `JsonWriterSpec` test. The root attachments' is `C/JsonOutputRunAndRootSpec.scala` "Output and failures attached to the root are written on the root". The throwable record's is `JsonOutputNodesSpec` "A failed test holds its outcome…". The message thread's is `JsonWriterSpec` "it carries a location and a throwable" "hold its values in a fixed order". `JsonWriterSpec` "it never started" checks three rules. Each keeps one `JsonOutputNodesSpec` scenario:
   - A node that never ran is aborted with reason notRun: "A suite that aborts before its tests run is aborted, and its test is aborted with reason notRun".
   - A node has no key for a time or duration it lacks: "An ignored test has the end time and thread of its TestIgnored, and no start time or duration".
   - A node with no thread has no `threadName` key: "A scope that closed holds its name, label, location and times, with no outcome or thread, and its test".
-- **Depends on** CO-016, CO-017.
-- **Source** First analysis § 2.2 and § 2.3, S rows (JSON nodes).
+
+  The rules of the other deleted tests and checks keep these tests:
+  - The root's build tool and times: `JsonOutputRunAndRootSpec` "The root always has the caller's build tool and times from the caller's clock, …".
+  - The root's ScalaTest version: `JsonWriterSpec` "The ScalaTest version the library gives" "be the one the JSON output's root writes as its scalaTestVersion".
+  - The root's `kind`: the tests that read `schemaValidRoot`.
+  - A module's run numbers: `JsonOutputRunsSpec` "A run given no fork group has no forkGroup, and a module's runs given none are numbered in the order they are given…".
+  - The modules' order by name: the two scenarios that CO-027 names. `JsonWriterSpec` "given a failure but no run" keeps its checks of the module's run nodes, outcome and failures.
+  - A scope's end time and duration: `JsonOutputNodesSpec` "A scope that closed holds its name, label, location and times, with no outcome or thread, and its test".
+  - A `ScopePending` closing its scope: CO-003's test.
+  - A run node with no discovery: `JsonWriterSpec` "its run reported no run-level event" "hold only its kind, number and contents".
+  - A run with no `DiscoveryCompleted`: CO-003's test.
+- **Depends on** CO-003, CO-016, CO-017.
+- **Source** First analysis § 2.2 and § 2.3, S rows (JSON nodes). The code, for the root test, the run numbers, the modules' order, the pending scope's end time and the discovery test.
 
 ### CO-019 Delete the JSON scenario of a run's output order
 
