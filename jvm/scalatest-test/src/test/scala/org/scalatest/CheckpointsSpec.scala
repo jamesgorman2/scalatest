@@ -29,7 +29,9 @@ import org.scalatest.exceptions.TestRegistrationClosedException
 import org.scalatest.exceptions.NotAllowedException
 import org.scalatest.exceptions.DuplicateTestNameException
 
+import org.scalactic.Prettifier
 import org.scalactic.source
+import java.util.regex.Pattern
 import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should.Matchers._
 
@@ -90,6 +92,18 @@ class CheckpointsSpec extends AnyFunSpec with AssertionsForJUnit {
         caught.getMessage should include (Resources.atCheckpointAt +
                                           " CheckpointsSpec.scala:" +
                                           failCondition2LineNumber)
+      }
+
+      it("should separate the failure messages with the platform line separator") {
+        val cp = new Checkpoint
+        cp { 1 should equal (2) }
+        cp { 3 should equal (2) }
+        val caught =
+          the [TestFailedException] thrownBy {
+            cp.reportAll()
+          }
+
+        caught.getMessage.split(Pattern.quote(Prettifier.lineSeparator)) should have length 2
       }
     }
 
