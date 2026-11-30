@@ -1,0 +1,74 @@
+# Fix the inverted test pyramid
+
+Scale: feature.
+
+## Summary
+
+The behaviour that `main...HEAD` adds is proved mostly by tests that start Mill, fork JVMs, or launch `Runner` or `Framework` against real files. The Mill plugin's out-of-process tests record about 21,100 s, and its unit test module about 9 s. One rule is often asserted by several tests, so one defect fails many. Much of the plugin's and the launchers' logic has no seam that an in-process test can call.
+
+## Plan
+
+[Plan: fix the inverted test pyramid](https://github.com/jamesgorman2/scalatest/issues/299)
+
+## Spec documents
+
+- [../research/integration-test-redundancy.md](../research/integration-test-redundancy.md) - the first analysis: each out-of-process test and BDD scenario on the branch, classified by whether another test repeats it or an in-process test could replace it. It gives the contract seams (§ 5), the refactors R1-R10 (§ 6), the tests that stay out of process (§ 7), the repeated setup (§ 8) and the gaps (§ 10).
+- [research/mill-plugin-test-levels.md](research/mill-plugin-test-levels.md) - the Mill plugin's tests by level, and the plugin units that no in-process test reaches.
+- [research/consolidation-test-levels.md](research/consolidation-test-levels.md) - the consolidation library's tests by level, and the library units with no unit test of their own.
+- [research/emitter-test-levels.md](research/emitter-test-levels.md) - the emitter's and the launchers' tests by level, and the units that only launches of `Runner` or `Framework` reach.
+- [TEST-CHANGES.md](TEST-CHANGES.md) - the work list: each test or production unit to change, what is wrong with it, and its end state, in one part per area.
+- [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) - the decisions behind the test-placement rules.
+- [../SPECIFICATION.md](../SPECIFICATION.md) - the epic's specification. Its R-060 names the Mill test tasks that each keep one out-of-process check.
+
+## Scope
+
+This feature changes where and how the behaviour of `main...HEAD` is tested in three areas:
+
+- the Mill plugin: `mill-plugin/plugin/`, with its unit test module `test/` and its integration test module `integration/`;
+- the consolidation library: `dotty/consolidation/`;
+- the emitter and the launchers `Runner` and `Framework`: `jvm/core`, `dotty/core`, `dotty/scalatest-test`, and the other projects that [research/emitter-test-levels.md](research/emitter-test-levels.md) § Sources and path prefixes names, except `dotty/compatibility-test`.
+
+Production code changes only to give an in-process test a seam. The fork, the consolidation library and the Mill plugin behave the same at every outside surface after this feature as before it.
+
+### Out of scope
+
+- `dotty/compatibility-test`: its tests, the refactor R9, and the seams K:recorded-3.2.20-outcomes and K:runner-exit ([../research/integration-test-redundancy.md](../research/integration-test-redundancy.md) § 5.2, § 6).
+- The epic's specification. Its R-060 is unchanged, so dropping the rows of [../research/integration-test-redundancy.md](../research/integration-test-redundancy.md) § 1.6 that check a task R-060 names is out of scope.
+
+## Test placement rules
+
+Terms:
+
+- An **in-process test** runs in the test JVM, in memory. It may read a read-only checked-in resource, such as `consolidated.schema.json`. It never writes or reads any other file, starts a process, forks a JVM or opens a socket.
+- An **out-of-process test** is any test that is not an in-process test. A test that writes to the file system is an out-of-process test.
+- A **solitary unit test** replaces the unit's collaborators with test doubles. A **sociable unit test** runs the unit with its real collaborators. Both terms are from Fowler, [On the Diverse And Fantastical Shapes of Testing](https://martinfowler.com/articles/2021-test-shapes.html), which divides unit tests into these two kinds.
+- A **BDD scenario** is a scenario of an `AnyFeatureSpec` with `GivenWhenThen`. Each existing BDD scenario is an acceptance criterion of an earlier feature.
+- A **contract test** is an out-of-process test that shows that one seam behaves as the in-process tests assume.
+- The **target set** is the out-of-process tests that may remain:
+  - the kept test of each seam in [../research/integration-test-redundancy.md](../research/integration-test-redundancy.md) § 5.1, with the extension that § 5.1 gives it;
+  - the kept tests of § 5.2 of that document, with their extensions, except K:recorded-3.2.20-outcomes and K:runner-exit;
+  - the rows of § 7 of that document, except the rows in `dotty/compatibility-test`;
+  - one check through Mill of each Mill test task that [../SPECIFICATION.md](../SPECIFICATION.md) R-060 names: `testForked`, `testOnly`, `testCached`, `testLocal` and `__.test`;
+  - each out-of-process test that an entry of [TEST-CHANGES.md](TEST-CHANGES.md) adds, where the entry names the external surface that the test needs and shows that no test double can stand in for that surface.
+
+Rules:
+
+1. A test is placed by whether it runs in process or out of process, and by what it makes clear. Whether it is a unit, module or integration test does not decide its place.
+2. A test is in process unless it is a member of the target set.
+3. An in-process test reaches production code that writes or reads a file through a test double.
+4. A BDD scenario is automated at the narrowest in-memory location that reaches its rule: the class or seam that its automation drives.
+5. An existing BDD scenario keeps its wording when its automation moves.
+6. Where two BDD scenarios state the same rule, the scenario at the narrowest location stays and the other is deleted.
+7. Where a BDD scenario and a non-BDD test assert the same rule, the BDD scenario stays and the non-BDD test is deleted.
+8. A BDD scenario that asserts internals no reader of its feature cares about becomes a non-BDD unit test.
+9. Non-BDD unit tests, solitary or sociable, cover gaps in the specifications, edge cases and complex logic.
+10. A contract test runs only against the real implementation: real Mill, a real JVM, the real file system. It does not also run against the in-process test doubles.
+11. Out-of-process tests that run Mill share a fixture build where they can. A scenario that changes a shared build restores it with `WorkspaceReset` (`mill-plugin/plugin/integration/src/org/scalatest/mill/WorkspaceReset.scala`). A command whose result several assertions read runs once, as a lazily shared result.
+12. The feature has no numeric run-time target.
+
+## Success metrics
+
+- R-001 Across the Mill plugin, the consolidation library, and the emitter and launchers, no rule is asserted by more than one test.
+- R-002 Every member of the target set exists, with the extension that [../research/integration-test-redundancy.md](../research/integration-test-redundancy.md) § 5 gives it. The target set is defined in § Test placement rules.
+- R-003 In the Mill plugin, the consolidation library, and the emitter and launchers, every test that is not a member of the target set runs in memory in the test JVM. It writes no file, reads no file other than a read-only checked-in resource, starts no process, forks no JVM and opens no socket.
+- R-004 The full `test-all` run (`test-all.sh` or `test-all.ps1`, without `--compat`) is timed before the feature's first change and after its last change, on the same machine. Both times are reported on [the feature issue](https://github.com/jamesgorman2/scalatest/issues/298), with the commit each was measured at. The time after is lower than the time before.

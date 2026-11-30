@@ -1,0 +1,158 @@
+# Mill plugin: integration tests that stay
+
+Entries MP-027 to MP-043 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUGIN.md), whose § Conventions defines the path prefixes, the seam names and the two analyses cited here. These are the plugin's integration tests in the target set: one contract test per Mill seam, with the extension the first analysis § 5.1 gives it, and the tests of Mill behaviour in the first analysis § 7. The last group shares the setup of the tests that stay.
+
+## Worker launch
+
+### MP-027 Rebuild the worker-launch contract test
+
+- **Subject** `IT/EveryWorkerSpec.scala`, "Under test parallelism, each fork group runs its suites in one or two workers of its own". It covers K:worker-launch: `S/JvmTestModuleRun.scala` (the queue and batch launchers), `S/WorkerTaskCtx.scala`, `S/ModuleFolderTaskCtx.scala`, `S/WorkerLayout.scala` and the log-level clamp's Mill half.
+- **Problem** Out of place in part: it checks one module shape, so 24 scenarios check the others (MP-060).
+- **End state** Keep out-of-process, rebuilt as one lazily shared `-j 4` run over five test modules, with the assertions the first analysis § 5.1 gives for K:worker-launch. Every module has `testLogLevel` Debug, so the run also shows that no `Running Test Class` line reaches the console.
+- **Source** First analysis § 5.1 (K:worker-launch).
+
+### MP-028 Keep the worker-launch test under Mill's daemon
+
+- **Subject** `IT/CapturedOutputSpec.scala`, "A test's stdout line is shown under Run 1:, with Mill's daemon".
+- **Problem** None. A run without the daemon cannot show the capture bound under Mill's daemon, and this is the run that exercises `OutputCapture`'s pump path that MP-053 assumes.
+- **End state** Keep out-of-process.
+- **Source** First analysis § 5.1 (K:worker-launch), and "How this was checked", qualification 3.
+
+## Discovery
+
+### MP-029 Extend the discovery contract test
+
+- **Subject** `IT/EverySelectedModuleRunsSpec.scala`, "A static initializer of a beta.test class throws during discovery". It covers K:discovery: `ZincOp.GetTestTasks` in `S/JvmTestModuleRun.scala`, and `S/ModuleFolderTaskCtx.scala`.
+- **Problem** Out of place in part: four scenarios check discovery's other inputs (MP-061).
+- **End state** Keep out-of-process, with the extension the first analysis § 5.1 gives for K:discovery. Also give one module class globs that match only a `Tag` object, which `IT/ClassGlobsSpec.scala` "The class glob samples.Fast, which matches no test class, fails the test command" needs before MP-061 deletes it.
+- **Source** First analysis § 5.1 (K:discovery).
+
+## Module inputs
+
+### MP-030 Extend the module-inputs contract test
+
+- **Subject** `IT/EnvironmentOfEachWorkerSpec.scala`, "With propagateEnv true, a worker receives FIXTURE_OUTER from the environment in which mill started, under a Mill daemon started in another environment". It covers K:module-inputs: `JvmTestModuleInputs.task` and `testModuleUtil` in `S/JvmTestModuleInputs.scala`.
+- **Problem** Out of place in part: five scenarios check other module settings (MP-062).
+- **End state** Keep out-of-process, with the extension the first analysis § 5.1 gives for K:module-inputs. Among "each module's variables", assert a `forkEnv` variable: it replaces `IT/CapturedOutputSpec.scala` "With test sandboxing off, a test sees the module's forkEnv variable …", and `SPECIFICATION.md` AC-002 needs a contract test that fails when `forkEnv` stops reaching the workers.
+- **Source** First analysis § 5.1 (K:module-inputs); `SPECIFICATION.md` § Acceptance criteria, AC-002.
+
+## Module check
+
+### MP-031 Extend the module-check contract test
+
+- **Subject** `IT/ModulesTheTestCommandCannotRunSpec.scala`, "A module selector that resolves to every test module". It covers K:module-check (`S/ModuleCheckTask.scala`) and the `Exception` branch of K:evaluated-task-results.
+- **Problem** Out of place in part: three scenarios check other module checks (MP-063).
+- **End state** Keep out-of-process, with the extension the first analysis § 5.1 gives for K:module-check.
+- **Source** First analysis § 5.1 (K:module-check, K:evaluated-task-results).
+
+## Module resolution
+
+### MP-032 Extend the module-resolution contract test
+
+- **Subject** `IT/SeveralModuleSelectorsSpec.scala`, "A module selector that resolves to test modules and other modules". It covers K:module-resolve: `ResolvedModuleSelector.from` and `SelectedTestModule`.
+- **Problem** Out of place in part: the cross-module folder name and Mill's unresolved-selector error are checked by other scenarios (MP-064, MP-056).
+- **End state** Keep out-of-process, with the extension the first analysis § 5.1 gives for K:module-resolve.
+- **Source** First analysis § 5.1 (K:module-resolve).
+
+## Evaluator and the command's result
+
+### MP-033 Extend the evaluator contract test
+
+- **Subject** `IT/EverySelectedModuleRunsSpec.scala`, "A test of alpha.test fails and broken.test does not compile". It covers K:evaluator-execute (`FailFastOffEvaluator.from` and the two `execute` calls in `S/TestCommand.scala`), the `Failure` branch of K:evaluated-task-results, and K:command-result.
+- **Problem** Out of place in part: today it asserts only the console message, so it does not show that the other modules kept going (first analysis "How this was checked", qualification 2).
+- **End state** Keep out-of-process, with the extension the first analysis § 5.1 gives for K:evaluator-execute. Tag it Core in place of "A test of alpha.test fails, flags none".
+- **Source** First analysis § 5.1 (K:evaluator-execute, K:evaluated-task-results, K:command-result).
+
+## Worker process result
+
+### MP-034 Keep the worker-process-result contract test
+
+- **Subject** `IT/TestCommandResultSpec.scala`, "A test calling System.exit(0) fails the test command". It covers K:worker-process-result: `processEndedWith` in `S/JvmTestModuleRun.scala` and the production lookup of `S/ProcessExit.scala`.
+- **Problem** None.
+- **End state** Keep out-of-process.
+- **Source** First analysis § 5.1 (K:worker-process-result).
+
+## Stdout writer
+
+### MP-035 Keep the stdout-writer contract test
+
+- **Subject** `IT/CapturedOutputSpec.scala`, "The human-readable output is the same, colours included, with Mill's colour on and off". It covers K:stdout-writer: the lines `S/TestCommand.scala` writes to `ctx.log.streams.out`.
+- **Problem** None.
+- **End state** Keep out-of-process.
+- **Source** First analysis § 5.1 (K:stdout-writer).
+
+## Build context and the module run task
+
+### MP-036 Keep the build-context contract test
+
+- **Subject** `IT/TestCommandOutputFilesSpec.scala`, "A relative path whose folder does not exist is written below the build's workspace root". It covers K:build-ctx: `BuildCtx.workspaceRoot` and `BuildCtx.withFilesystemCheckerDisabled` in `S/TestCommand.scala`.
+- **Problem** None.
+- **End state** Keep out-of-process.
+- **Source** First analysis § 5.1 (K:build-ctx).
+
+### MP-037 Keep the module-run-task contract test
+
+- **Subject** `IT/JsonOutputRootSpec.scala`, "One run of one suite is written as the root, module, run, suite and test, each with its times". It covers K:module-run-task: `moduleRunTask` in `S/TestCommand.scala` and `S/TestCommandModule.scala`.
+- **Problem** None.
+- **End state** Keep out-of-process.
+- **Source** First analysis § 5.1 (K:module-run-task).
+
+## Plugin header
+
+### MP-038 Keep the plugin-header contract test
+
+- **Subject** `IT/HeaderPluginSpec.scala`, "A build whose header adds the plugin by one line with a test module on Scala 3.3 loads with the plugin, scalatest-core and the consolidation library on its meta-build's classpath". It covers K:plugin-header: the published plugin, its libraries and `mill-plugin/plugin/src/scalatest/package.scala`.
+- **Problem** None.
+- **End state** Keep out-of-process.
+- **Source** First analysis § 5.1 (K:plugin-header).
+
+## Mill behaviour
+
+### MP-039 Keep the end-to-end checks of R-050a, R-056a and R-062
+
+- **Subject**
+  - `IT/CapturedOutputSpec.scala`, "A task named before the test command keeps its output on the console, outside the human-readable output" (R-050a).
+  - `IT/AnotherGoalFailsFirstSpec.scala`, "broken.compile before the test command" (R-062).
+  - `IT/AnotherGoalFailsFirstSpec.scala`, "broken.compile before the test command, with --keep-going" (R-056a).
+- **Problem** None. Each tests Mill, and exists because a requirement of `../SPECIFICATION.md` names a Mill feature.
+- **End state** Keep out-of-process.
+- **Source** First analysis § 7, Mill plugin.
+
+### MP-040 Keep one R-060 check per named Mill task
+
+- **Subject** `IT/MillOwnTestTasksSpec.scala`, "`mill <command>` gives the same result and console output with the plugin as without it", for `core.test.testForked`, `core.test.testOnly samples.CalculatorSuite`, `core.test.testCached`, `core.test.testLocal` and `__.test`.
+- **Problem** The first analysis § 1.6 calls the `testForked`, `testOnly` and `testCached` rows repeats of `__.test`. R-060 names each task, so one check per task stays.
+- **End state** Keep out-of-process. `removeModuleOutput` before each run stays: it is deliberate, so that every task starts from the same state.
+- **Source** First analysis § 1.6, § 7 (R-060 row), § 8 item 4.
+
+### MP-041 Keep the other tests of Mill, JVM and Coursier behaviour
+
+- **Subject**
+  - `IT/TestCommandResultSpec.scala`, "After a test stops the run, the run's later suite does not run".
+  - `IT/HeaderPluginSpec.scala`, "… with a test module on Scala 3.3 resolves core.test's scalatest and scalactic from the fork".
+  - `IT/AddingThePluginSpec.scala`, "Adding the plugin's header line alone lets the test command run a module built with Scala 3.9".
+  - `IT/LibraryWithoutMillSpec.scala`, "Outside Mill, the library writes the same human-readable output as the test command for the same run".
+  - `IT/MillBspServerSpec.scala`, all 5 scenarios.
+- **Problem** None. Each needs a fact that no stub reproduces and that the plugin does not decide.
+- **End state** Keep out-of-process.
+- **Source** First analysis § 7, Mill plugin, "The others".
+
+## Shared setup
+
+Of the first analysis § 8 items 1 to 4, only the two below leave a test out of process once the entries of [TEST-CHANGES-MILL-PLUGIN-SCENARIOS.md](TEST-CHANGES-MILL-PLUGIN-SCENARIOS.md) are done. MP-027 removes the duplicate build of item 4's first bullet, and MP-040 keeps its last bullet.
+
+### MP-042 Share one build between the two kept `EverySelectedModuleRunsSpec` scenarios
+
+- **Subject** `IT/EverySelectedModuleRunsSpec.scala`, "A test of alpha.test fails and broken.test does not compile" and "A static initializer of a beta.test class throws during discovery", each through `withSeveralModules`.
+- **Problem** Repeated setup. Each copies and compiles a fresh `SeveralModulesFixture` build.
+- **End state** Share setup: one shared build, with each scenario's build changes undone by `WorkspaceReset`.
+- **Depends on** MP-029, MP-033.
+- **Source** First analysis § 8, item 1.
+
+### MP-043 Leave the earlier report by writing a file
+
+- **Subject** `IT/ModulesTheTestCommandCannotRunSpec.scala`, `sharedModulesTheTestCommandCannotRun`, through `sharedFixtureBuildWithEarlierReport` and `runTestCommandOnAlpha`.
+- **Problem** Repeated setup. The shared build runs a whole earlier test command only to leave a file, and "A module selector that resolves to every test module" fails before any test starts, so the file's deletion is the plugin's own step.
+- **End state** Share setup: write the earlier report with a plain file write. The modules that MP-031 adds go into this shared build's setup.
+- **Depends on** MP-031.
+- **Source** First analysis § 8, item 3.
