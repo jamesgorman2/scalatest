@@ -13,7 +13,7 @@ import org.scalatest.consolidation.Consolidation
 import scala.concurrent.duration.DurationInt
 
 /** The Mill build that the test command runs in. */
-private[mill] final class TestCommand private (evaluator: Evaluator, ctx: TaskCtx, systemProperty: String => Option[String])
+private[mill] final class MillTestCommandBuild(evaluator: Evaluator, ctx: TaskCtx, systemProperty: String => Option[String])
     extends TestCommandBuild[SelectedTestModule] {
 
   // Fail-fast off lets every module's tests run, whatever happens to the others' tasks.
@@ -24,11 +24,8 @@ private[mill] final class TestCommand private (evaluator: Evaluator, ctx: TaskCt
       .from(evaluator, moduleSelectors)
       .map(selection => SelectedModules(selection.modules.map(module => SelectedModule(module, module.name, module.isJvm)), selection.moduleSelectors))
 
-  def check(modules: Seq[SelectedModule[SelectedTestModule]]): SelectedModule[SelectedTestModule] => Either[String, ModuleCheck] = {
-    val checkTasks = modules.map(module => module -> ModuleCheckTask.of(module.handle)).toMap
-    val checkResults = EvaluatedTasks.of(failFastOffEvaluator.execute(modules.map(checkTasks), logger = ctx.log))
-    module => checkResults.valueOrFailure(checkTasks(module))
-  }
+  def check(modules: Seq[SelectedModule[SelectedTestModule]]): SelectedModule[SelectedTestModule] => Either[String, ModuleCheck] =
+    resultsOf(modules)(module => ModuleCheckTask.of(module.handle))
 
   def run(
       modules: Seq[RunnableModule[SelectedTestModule]],
@@ -36,13 +33,18 @@ private[mill] final class TestCommand private (evaluator: Evaluator, ctx: TaskCt
       consolidation: Consolidation
   ): RunnableModule[SelectedTestModule] => Option[String] = {
     val workerCharset = OutputCapture.workerCharset(systemProperty)
-    val runTasks = modules.map(module => module -> moduleRunTask(module, classGlobs, consolidation, workerCharset)).toMap
-    val runResults = EvaluatedTasks.of(failFastOffEvaluator.execute(modules.map(runTasks), logger = ctx.log))
-    module => runResults.valueOrFailure(runTasks(module)).left.toOption
+    val runResults = resultsOf(modules)(module => moduleRunTask(module, classGlobs, consolidation, workerCharset))
+    module => runResults(module).left.toOption
   }
 
   // Mill's filesystem checker refuses writes outside this task's `dest`, such as to the files the -f arguments name.
   def allowingWritesAnywhere[A](write: => A): A = BuildCtx.withFilesystemCheckerDisabled(write)
+
+  private def resultsOf[M, V](modules: Seq[M])(taskOf: M => Task[V]): M => Either[String, V] = {
+    val tasks = modules.map(module => module -> taskOf(module)).toMap
+    val results = EvaluatedTasks.of(failFastOffEvaluator.execute(modules.map(tasks), logger = ctx.log))
+    module => results.valueOrFailure(tasks(module))
+  }
 
   // Each module's tests run in this task's body, downstream of only that module's inputs, so they start once that
   // module's inputs are evaluated.
@@ -52,7 +54,7 @@ private[mill] final class TestCommand private (evaluator: Evaluator, ctx: TaskCt
       consolidation: Consolidation,
       workerCharset: Charset
   ): Task[Unit] = {
-    val inputsTask = JvmTestModuleInputs.task(runnable.module.handle.testModule)
+    val inputsTask = JvmTestModuleInputs.task(runnable.handle.testModule)
     val moduleFolder = os.Path(runnable.folder)
     Task.Anon {
       val inputs = inputsTask()
@@ -90,7 +92,7 @@ private[mill] object TestCommand {
   ): Result[Unit] = {
     val output = ctx.log.streams.out
     val testCommandRun = new TestCommandRun(
-      new TestCommand(evaluator, ctx, systemProperty),
+      new MillTestCommandBuild(evaluator, ctx, systemProperty),
       BuildCtx.workspaceRoot.toNIO,
       ConsolidatedOutputFile(_, _),
       module => ModuleFolder.cleared((ctx.dest / os.up / "modules").toNIO, module),

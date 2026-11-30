@@ -23,5 +23,14 @@ final class ModuleFolderClearingSpec extends AnyFreeSpec with should.Matchers {
         entriesOf(moduleFolder) shouldBe empty
       }
     }
+
+    "creates the folder, empty, where no earlier run left one" in {
+      TemporaryFolder.within("module-folder-clearing") { modulesFolder =>
+        val moduleFolder = modulesFolder.resolve("core.test")
+        ModuleFolder.cleared(modulesFolder, ModuleName("core.test"))
+        Files.isDirectory(moduleFolder) shouldBe true
+        entriesOf(moduleFolder) shouldBe empty
+      }
+    }
   }
 }

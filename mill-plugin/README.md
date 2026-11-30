@@ -85,7 +85,7 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 |---|---|
 | `Arguments` | `TestCommandArguments`, `OutputArgumentKind`, `OutputCharacters`, `OutputLetter`, `OutputFile`, `AllowedFlag`, `FrameworkArguments`, `ClassGlob`, `RunArguments`, `ModuleScalaTestArguments`, `ModuleSelectorArgument`; `ScalaTestArgument` in the library |
 | `Modules` | `ModuleSelection`, `SelectedTestModule`, `ModuleCheck`, `ModuleCheckTask`, `CannotRunReason`, `ResolvedDependency`, `Organization`, `ArtifactName`, `LibraryVersion`, `FailFastOffEvaluator`, `MillExecution`, `EvaluatedTasks`, `FailedTask`, `FailedModuleCheck`, `ModuleSelectorFailure`, `ThrownException`, `TaskName` |
-| `Workers` | `WorkerLauncher`, `WorkerLayout`, `ForkGroupLabel`, `PaddedIndex`, `PathUnderModule`, `WorkerRun`, `WorkerProcess`, `ProcessExit`, `DelegatingTaskCtx`, `ModuleFolder`, `ModuleFolderTaskCtx` |
+| `Workers` | `WorkerLauncher`, `WorkerLayout`, `ForkGroupLabel`, `PaddedIndex`, `PathUnderModule`, `WorkerRun`, `WorkerProcess`, `ProcessExit`, `DelegatingTaskCtx`, `ModuleFolder`, `Folder`, `ModuleFolderTaskCtx` |
 | `Capture` | `OutputCapture`, `LineSplitter`, `StreamLines`, `EventLogReader`, `EventLogFile`, `EventLogLines`, `WorkerTaskCtx`, `WorkerLogLevel` |
 | `Workers`, `Capture` | `JvmTestModuleInputs`, `MillWorkerLauncher` |
 | `HumanReadable` | `HumanReadableOutput`, `HumanReadableWriter`, `FormattingCharacter`, `FilteringCharacter` and `ConsolidationState` in the library |
@@ -98,13 +98,14 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 
 | File | Member | Tags |
 |---|---|---|
-| `TestCommand.scala` | the object's `run` | `Arguments`, `Modules`, `Json`, `HumanReadable`, `Workers` |
-| | `select`, `check` | `Modules` |
-| | the class's `run` | `Modules`, `Capture` |
-| | `moduleRunTask` | `Workers` |
-| | `allowingWritesAnywhere` | `Json`, `HumanReadable`, `Workers` |
+| `TestCommand.scala` | `TestCommand.run` | `Arguments`, `Modules`, `Json`, `HumanReadable`, `Workers` |
+| | `MillTestCommandBuild`'s `select`, `check` | `Modules` |
+| | `MillTestCommandBuild`'s `run` | `Modules`, `Capture` |
+| | `MillTestCommandBuild`'s `resultsOf` | `Modules`, `Capture` |
+| | `MillTestCommandBuild`'s `moduleRunTask` | `Workers` |
+| | `MillTestCommandBuild`'s `allowingWritesAnywhere` | `Json`, `HumanReadable`, `Workers` |
 | `TestCommandRun.scala` | `execute` | `Arguments`, `Modules`, `Json` |
-| | `checkAndRunTests` | `Modules` |
+| | `checkAndRunTests`, `CheckedModule`, `ModuleWithRunArguments` | `Modules` |
 | | `runTests` | `Modules`, `Json`, `HumanReadable`, `Workers` |
 | `JvmTestModuleRun.scala` | `execute`, `layOutWorkers`, `runWorkers`, `WorkerSettings`, `filesystemIgnoresCase`, `forkGroupLauncherOrReportFailure`, `layOutForkGroups` | `Workers` |
 | | `discoveredTestClasses`, `attachingDiscoveryOutput`, `startWorker`, `eventLogFileName` | `Capture` |
@@ -122,7 +123,7 @@ For a change to one of these, run the tags of every suite that uses it, directly
 Run every test (`plugin.test.testForked + plugin.integration.testForked`) when any of these change:
 
 - in `TestCommand.scala` or `TestCommandRun.scala`, anything that cuts across members, such as a class's constructor parameters or a member's signature that other members or `TestCommandModule` call;
-- `TestCommandBuild`, which `TestCommand` implements and `TestCommandRun` calls;
+- `TestCommandBuild.scala`: the trait `TestCommandBuild`, which `MillTestCommandBuild` implements and `TestCommandRun` calls, and the `SelectedModules`, `SelectedModule` and `RunnableModule` that pass between them;
 - the name or parameters of the `test` command in `TestCommandModule`, because every scenario runs it;
 - `EnglishList`, or the alias in `mill-plugin/plugin/src/scalatest/package.scala`;
 - any library file the tables do not name, such as `Consolidation` or `TreeAssembler`;

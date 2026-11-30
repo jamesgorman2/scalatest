@@ -25,12 +25,9 @@ private[mill] trait TestCommandBuild[M] {
 }
 
 /** @param moduleSelectors the module selectors, in the order given, each with the test modules it resolved to */
-private[mill] final case class SelectedModules[M](modules: Seq[SelectedModule[M]], moduleSelectors: Seq[ModuleSelector])
+private[mill] final case class SelectedModules[M](all: Seq[SelectedModule[M]], moduleSelectors: Seq[ModuleSelector])
 
 private[mill] final case class SelectedModule[M](handle: M, name: ModuleName, isJvm: Boolean)
 
 /** @param folder the module's folder, cleared for this run */
-private[mill] final case class RunnableModule[M](module: SelectedModule[M], runArguments: RunArguments, folder: Path) {
-
-  def name: ModuleName = module.name
-}
+private[mill] final case class RunnableModule[M](handle: M, name: ModuleName, runArguments: RunArguments, folder: Path)

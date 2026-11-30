@@ -3,9 +3,7 @@ package org.scalatest.mill
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
-import java.util.Comparator
 import org.scalatest.consolidation.ModuleName
-import scala.util.Using
 
 private[mill] object ModuleFolder {
 
@@ -23,8 +21,7 @@ private[mill] object ModuleFolder {
   def cleared(modulesFolder: Path, module: ModuleName): Path = {
     val moduleFolder = inside(modulesFolder, module)
     if (Files.exists(moduleFolder, LinkOption.NOFOLLOW_LINKS)) {
-      // A walk that follows no link deletes a link, not what it points to.
-      Using.resource(Files.walk(moduleFolder))(paths => paths.sorted(Comparator.reverseOrder()).forEach(path => Files.delete(path)))
+      Folder.delete(moduleFolder)
     }
     Files.createDirectories(moduleFolder)
   }
