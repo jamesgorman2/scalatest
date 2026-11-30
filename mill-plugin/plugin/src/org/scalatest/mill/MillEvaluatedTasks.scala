@@ -5,13 +5,21 @@ import mill.api.ExecResult
 import mill.api.Task
 import mill.api.Val
 
+private[mill] final class MillEvaluatedTasks private (tasks: EvaluatedTasks[Task[?]]) {
+
+  // Mill keeps every task's value as `Any`; the task's own type says what that value is.
+  def valueOrFailure[V](task: Task[V]): Either[String, V] = tasks.valueOrFailure(task).map(_.asInstanceOf[V])
+}
+
 private[mill] object MillEvaluatedTasks {
 
-  def of(evaluation: Evaluator.Result[?]): EvaluatedTasks[Task[?]] =
-    new EvaluatedTasks(
-      evaluation.executionResults.transitiveResults.flatMap((task, result) => outcomeOf(result).map(task -> _)),
-      _.inputs,
-      nameOf
+  def of(evaluation: Evaluator.Result[?]): MillEvaluatedTasks =
+    new MillEvaluatedTasks(
+      new EvaluatedTasks(
+        evaluation.executionResults.transitiveResults.flatMap((task, result) => outcomeOf(result).map(task -> _)),
+        _.inputs,
+        nameOf
+      )
     )
 
   private def outcomeOf(result: ExecResult[Val]): Option[TaskOutcome] =

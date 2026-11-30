@@ -15,23 +15,16 @@ private[mill] type MillTestModule = TestModule & JavaModule
 
 private[mill] object MillModuleSelection {
 
-  def from(evaluator: Evaluator, moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[MillTestModule]] = {
-    val modulesBySelector = moduleSelectors.map(selector => selector.text -> modulesResolvedBy(evaluator, selector.text)).toMap
-    val testModulesByName = modulesBySelector.values.flatMap(_.getOrElse(Nil)).flatMap(testModuleOf).map(testModule => nameOf(testModule) -> testModule).toMap
-    ModuleSelection
-      .from(moduleSelectors, text => modulesBySelector(text).map(_.map(resolvedModule)))
-      .map(selection =>
-        SelectedModules(selection.modules.map(module => SelectedModule(testModulesByName(module.name), module.name, module.isJvm)), selection.moduleSelectors)
-      )
-  }
+  def select(evaluator: Evaluator, moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[MillTestModule]] =
+    ModuleSelection.from(moduleSelectors, modulesResolvedBy(evaluator)).map(_.selectedModules)
 
-  private def modulesResolvedBy(evaluator: Evaluator, selectorText: String): Either[String, Seq[Module]] =
-    evaluator.resolveModulesOrTasks(Seq(selectorText), SelectMode.Multi) match {
-      case Result.Success(resolved) => Right(resolved.collect { case Left(module) => module })
+  private def modulesResolvedBy(evaluator: Evaluator)(selector: ModuleSelectorArgument): Either[String, Seq[ResolvedModule[MillTestModule]]] =
+    evaluator.resolveModulesOrTasks(Seq(selector.text), SelectMode.Multi) match {
+      case Result.Success(resolved) => Right(resolved.collect { case Left(module) => resolvedModuleOf(module) })
       case failure: Result.Failure => Left(failure.error)
     }
 
-  private def resolvedModule(module: Module): ResolvedModule = ResolvedModule(nameOf(module), testModuleOf(module).isDefined, isJvm(module))
+  private def resolvedModuleOf(module: Module): ResolvedModule[MillTestModule] = ResolvedModule(nameOf(module), testModuleOf(module), isJvm(module))
 
   private def testModuleOf(module: Module): Option[MillTestModule] =
     module match {

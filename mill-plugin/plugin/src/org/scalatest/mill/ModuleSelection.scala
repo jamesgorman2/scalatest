@@ -3,18 +3,23 @@ package org.scalatest.mill
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.ModuleSelector
 
-private[mill] final case class ModuleSelection(resolvedSelectors: Seq[ResolvedModuleSelector]) {
+private[mill] final case class ModuleSelection[M](resolvedSelectors: Seq[ResolvedModuleSelector[M]]) {
 
-  val modules: Seq[ResolvedModule] = ModuleSelection.distinctSortedByName(resolvedSelectors.flatMap(_.modules))
+  val modules: Seq[SelectedModule[M]] = ModuleSelection.distinctSortedByName(resolvedSelectors.flatMap(_.testModules))
 
   def moduleSelectors: Seq[ModuleSelector] =
-    resolvedSelectors.map(resolved => resolved.selector.resolvedTo(ModuleSelection.distinctSortedByName(resolved.modules).map(_.name).toVector))
+    resolvedSelectors.map(resolved => resolved.selector.resolvedTo(ModuleSelection.distinctSortedByName(resolved.testModules).map(_.name).toVector))
+
+  def selectedModules: SelectedModules[M] = SelectedModules(modules, moduleSelectors)
 }
 
 private[mill] object ModuleSelection {
 
-  /** @param resolve the modules a selector's text resolves to, or the build's error where it resolves to none */
-  def from(moduleSelectors: Seq[ModuleSelectorArgument], resolve: String => Either[String, Seq[ResolvedModule]]): Either[TestCommandFailure, ModuleSelection] =
+  /** @param resolve the modules a selector resolves to, or the build's error where it resolves to none */
+  def from[M](
+      moduleSelectors: Seq[ModuleSelectorArgument],
+      resolve: ModuleSelectorArgument => Either[String, Seq[ResolvedModule[M]]]
+  ): Either[TestCommandFailure, ModuleSelection[M]] =
     if (moduleSelectors.isEmpty) {
       Left(TestCommandFailure.NoModuleSelector)
     } else {
@@ -25,18 +30,20 @@ private[mill] object ModuleSelection {
         Right(ModuleSelection(resolvedSelectors))
     }
 
-  private def distinctSortedByName(modules: Seq[ResolvedModule]): Seq[ResolvedModule] = modules.distinctBy(_.name).sortBy(_.name.value)
+  private def distinctSortedByName[M](modules: Seq[SelectedModule[M]]): Seq[SelectedModule[M]] = modules.distinctBy(_.name).sortBy(_.name.value)
 }
 
-/** @param modules the test modules the selector resolves to */
-private[mill] final case class ResolvedModuleSelector(selector: ModuleSelectorArgument, modules: Seq[ResolvedModule])
+private[mill] final case class ResolvedModuleSelector[M](selector: ModuleSelectorArgument, testModules: Seq[SelectedModule[M]])
 
 private[mill] object ResolvedModuleSelector {
 
-  def from(selector: ModuleSelectorArgument, resolve: String => Either[String, Seq[ResolvedModule]]): Either[ModuleSelectorFailure, ResolvedModuleSelector] =
-    resolve(selector.text) match {
+  def from[M](
+      selector: ModuleSelectorArgument,
+      resolve: ModuleSelectorArgument => Either[String, Seq[ResolvedModule[M]]]
+  ): Either[ModuleSelectorFailure, ResolvedModuleSelector[M]] =
+    resolve(selector) match {
       case Right(resolved) =>
-        val testModules = resolved.filter(_.isTestModule)
+        val testModules = resolved.flatMap(_.asSelected)
         if (testModules.isEmpty)
           Left(ModuleSelectorFailure.NoTestModule(selector))
         else
@@ -46,5 +53,8 @@ private[mill] object ResolvedModuleSelector {
     }
 }
 
-/** A module that a module selector resolves to. */
-private[mill] final case class ResolvedModule(name: ModuleName, isTestModule: Boolean, isJvm: Boolean)
+/** @param testModule the build's handle on the module, where it is a test module */
+private[mill] final case class ResolvedModule[M](name: ModuleName, testModule: Option[M], isJvm: Boolean) {
+
+  def asSelected: Option[SelectedModule[M]] = testModule.map(handle => SelectedModule(handle, name, isJvm))
+}

@@ -20,7 +20,7 @@ private[mill] final class MillTestCommandBuild(evaluator: Evaluator, ctx: TaskCt
   private lazy val failFastOffEvaluator: Evaluator = FailFastOffEvaluator.from(evaluator)
 
   def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[MillTestModule]] =
-    MillModuleSelection.from(evaluator, moduleSelectors)
+    MillModuleSelection.select(evaluator, moduleSelectors)
 
   def check(modules: Seq[SelectedModule[MillTestModule]]): SelectedModule[MillTestModule] => Either[String, ModuleCheck] =
     resultsOf(modules)(module => ModuleCheckTask.of(module.handle))
@@ -41,7 +41,7 @@ private[mill] final class MillTestCommandBuild(evaluator: Evaluator, ctx: TaskCt
   private def resultsOf[M, V](modules: Seq[M])(taskOf: M => Task[V]): M => Either[String, V] = {
     val tasks = modules.map(module => module -> taskOf(module)).toMap
     val results = MillEvaluatedTasks.of(failFastOffEvaluator.execute(modules.map(tasks), logger = ctx.log))
-    module => results.valueOrFailure(tasks(module)).map(_.asInstanceOf[V])
+    module => results.valueOrFailure(tasks(module))
   }
 
   // Each module's tests run in this task's body, downstream of only that module's inputs, so they start once that

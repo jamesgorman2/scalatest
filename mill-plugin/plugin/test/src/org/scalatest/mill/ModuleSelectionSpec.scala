@@ -52,7 +52,7 @@ final class ModuleSelectionSpec extends AnyWordSpec with should.Matchers {
     "a selector resolves to test modules and other modules" should {
       "select only the test modules" in {
         val selection = ModuleSelection.from(selectors("__"), resolving(Map("__" -> Right(Seq(module("core"), testModule("core.test"))))))
-        selection.map(_.modules) shouldBe Right(Seq(testModule("core.test")))
+        selection.map(_.modules) shouldBe Right(Seq(SelectedModule("core.test", ModuleName("core.test"), isJvm = true)))
       }
     }
 
@@ -86,9 +86,11 @@ private object ModuleSelectionSpec {
 
   def selectors(texts: String*): Seq[ModuleSelectorArgument] = texts.map(ModuleSelectorArgument(_))
 
-  def resolving(modulesBySelector: Map[String, Either[String, Seq[ResolvedModule]]]): String => Either[String, Seq[ResolvedModule]] = modulesBySelector
+  def resolving(modulesBySelector: Map[String, Either[String, Seq[ResolvedModule[String]]]]): ModuleSelectorArgument => Either[String, Seq[ResolvedModule[String]]] =
+    selector => modulesBySelector(selector.text)
 
-  def module(name: String): ResolvedModule = ResolvedModule(ModuleName(name), isTestModule = false, isJvm = true)
+  def module(name: String): ResolvedModule[String] = ResolvedModule(ModuleName(name), testModule = None, isJvm = true)
 
-  def testModule(name: String): ResolvedModule = ResolvedModule(ModuleName(name), isTestModule = true, isJvm = true)
+  /** A test module whose handle is its name. */
+  def testModule(name: String): ResolvedModule[String] = ResolvedModule(ModuleName(name), testModule = Some(name), isJvm = true)
 }
