@@ -20,9 +20,8 @@ private[mill] object FailFastOffEvaluator {
     val executionCopy = MillExecution.copyWithFailFastOff(executionField.get(impl).asInstanceOf[Product])
     // `EvaluatorImpl`'s constructor is chosen by its parameter count, because some of its parameter types are in
     // packages this code cannot name. Its narrowest constructor takes `allowPositionalCommandArgs`,
-    // `selectiveExecution` and `execution`, and builds its own `scriptModuleInit`. Its primary one also takes
-    // `scriptModuleInit`. A Mill release breaks this if that constructor no longer takes exactly those three values, in
-    // that order.
+    // `selectiveExecution` and `execution`, and builds its own `scriptModuleInit`. A Mill release breaks this if that
+    // constructor no longer takes exactly those three values, in that order.
     impl.getClass.getConstructors
       .minBy(_.getParameterCount)
       .newInstance(millPrivateValue(impl, "allowPositionalCommandArgs"), millPrivateValue(impl, "selectiveExecution"), executionCopy)
