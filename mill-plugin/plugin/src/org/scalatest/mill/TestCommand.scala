@@ -10,86 +10,60 @@ import mill.api.Task
 import mill.api.TaskCtx
 import org.scalatest.consolidation.BuildTool
 import org.scalatest.consolidation.Consolidation
-import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.ScalaTestArgument
 import scala.concurrent.duration.DurationInt
 
-private[mill] final class TestCommand private (
-    failFastOffEvaluator: Evaluator,
-    commandArguments: TestCommandArguments,
-    outputFiles: ConsolidatedOutputFiles,
-    selection: ModuleSelection,
-    ctx: TaskCtx,
-    now: () => Instant,
-    systemProperty: String => Option[String]
-) {
+/** The Mill build that the test command runs in. */
+private[mill] final class TestCommand private (evaluator: Evaluator, ctx: TaskCtx, systemProperty: String => Option[String])
+    extends TestCommandBuild[SelectedTestModule] {
 
-  def checkAndRunTests(): Either[TestCommandFailure, Unit] = {
-    val (jvmModules, otherModules) = selection.modules.partition(_.isJvm)
-    val checkTasks = jvmModules.map(module => TestCommand.ModuleTask(module, ModuleCheckTask.of(module)))
-    val checkResults = EvaluatedTasks.of(failFastOffEvaluator.execute(checkTasks.map(_.task), logger = ctx.log))
-    // A module whose check task failed is not a module the test command cannot run: its failure alone does not stop
-    // the other modules' tests.
-    val (failedChecks, checkedModules) = checkTasks.partitionMap(checkTask => TestCommand.CheckedModule.from(checkTask, checkResults))
-    val (jvmModuleReasons, runnableModules) = checkedModules.partitionMap(_.toRunnable(commandArguments.frameworkArguments))
-    val cannotRunReasons = otherModules.map(module => CannotRunReason.NotJvm(module.name)) ++ jvmModuleReasons.flatten
-    if (cannotRunReasons.nonEmpty)
-      Left(TestCommandFailure.CannotRunModules(cannotRunReasons.sortBy(_.module.value), failedChecks.sortBy(_.module.value)))
-    else
-      runTests(runnableModules, failedChecks)
+  // Fail-fast off lets every module's tests run, whatever happens to the others' tasks.
+  private lazy val failFastOffEvaluator: Evaluator = FailFastOffEvaluator.from(evaluator)
+
+  def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[SelectedTestModule]] =
+    ModuleSelection
+      .from(evaluator, moduleSelectors)
+      .map(selection => SelectedModules(selection.modules.map(module => SelectedModule(module, module.name, module.isJvm)), selection.moduleSelectors))
+
+  def check(modules: Seq[SelectedModule[SelectedTestModule]]): SelectedModule[SelectedTestModule] => Either[String, ModuleCheck] = {
+    val checkTasks = modules.map(module => module -> ModuleCheckTask.of(module.handle)).toMap
+    val checkResults = EvaluatedTasks.of(failFastOffEvaluator.execute(modules.map(checkTasks), logger = ctx.log))
+    module => checkResults.valueOrFailure(checkTasks(module))
   }
 
-  private def runTests(runnableModules: Seq[TestCommand.RunnableModule], failedChecks: Seq[FailedModuleCheck]): Either[TestCommandFailure, Unit] = {
-    val moduleFolders =
-      BuildCtx.withFilesystemCheckerDisabled(selection.modules.map(module => module -> clearedModuleFolder(module.name)).toMap)
-    val output = ctx.log.streams.out
-    val stdoutCharacters = commandArguments.stdoutCharacters
-    val stdoutWriter = Option.when(stdoutCharacters.writesHumanReadableOutput)(stdoutCharacters.humanReadableWriter(line => output.println(line)))
-    val consolidation = Consolidation.start(
-      moduleSelectors = selection.moduleSelectors,
-      buildTool = BuildTool("Mill", BuildInfo.millVersion),
-      now = now
-    )
-    failedChecks.foreach(failedCheck => consolidation.addModuleFailure(failedCheck.module, failedCheck.message))
+  def run(
+      modules: Seq[RunnableModule[SelectedTestModule]],
+      classGlobs: Seq[ClassGlob],
+      consolidation: Consolidation
+  ): RunnableModule[SelectedTestModule] => Option[String] = {
     val workerCharset = OutputCapture.workerCharset(systemProperty)
-    val runTasks = runnableModules.map { runnable =>
-      TestCommand.ModuleTask(runnable.module, moduleRunTask(runnable, moduleFolders(runnable.module), consolidation, workerCharset))
-    }
-    val runResults = EvaluatedTasks.of(failFastOffEvaluator.execute(runTasks.map(_.task), logger = ctx.log))
-    // Where a module run task fails, or Mill skips it because a task upstream of it failed, the task attaches no
-    // failure to its module, so the test command attaches it here.
-    runTasks.foreach { runTask =>
-      runTask.failureIn(runResults).foreach(failure => consolidation.addModuleFailure(runTask.module.name, failure))
-    }
-    val endedState = consolidation.end()
-    consolidation.write(stdoutWriter.toVector ++ outputFiles.writers)
-    outputFiles.writeFailure.toLeft(()).flatMap { _ =>
-      if (endedState.failed)
-        Left(TestCommandFailure.ModulesFailed(consolidation.modulesFailingTheTestCommand))
-      else
-        Right(())
-    }
+    val runTasks = modules.map(module => module -> moduleRunTask(module, classGlobs, consolidation, workerCharset)).toMap
+    val runResults = EvaluatedTasks.of(failFastOffEvaluator.execute(modules.map(runTasks), logger = ctx.log))
+    module => runResults.valueOrFailure(runTasks(module)).left.toOption
   }
+
+  // Mill's filesystem checker refuses writes outside this task's `dest`, such as to the files the -f arguments name.
+  def allowingWritesAnywhere[A](write: => A): A = BuildCtx.withFilesystemCheckerDisabled(write)
 
   // Each module's tests run in this task's body, downstream of only that module's inputs, so they start once that
   // module's inputs are evaluated.
   private def moduleRunTask(
-      runnable: TestCommand.RunnableModule,
-      moduleFolder: os.Path,
+      runnable: RunnableModule[SelectedTestModule],
+      classGlobs: Seq[ClassGlob],
       consolidation: Consolidation,
       workerCharset: Charset
   ): Task[Unit] = {
-    val inputsTask = JvmTestModuleInputs.task(runnable.module.testModule)
+    val inputsTask = JvmTestModuleInputs.task(runnable.module.handle.testModule)
+    val moduleFolder = os.Path(runnable.folder)
     Task.Anon {
       val inputs = inputsTask()
       val taskCtx = Task.ctx()
       val moduleRun = new JvmTestModuleRun(
-        runnable.module.name,
+        runnable.name,
         inputs.workerSettings(taskCtx.jobs),
         runnable.runArguments,
-        commandArguments.classGlobs,
-        moduleFolder.toNIO,
-        new MillWorkerLauncher(inputs, runnable.runArguments, commandArguments.classGlobs, moduleFolder, taskCtx, ctx.log),
+        classGlobs,
+        runnable.folder,
+        new MillWorkerLauncher(inputs, runnable.runArguments, classGlobs, moduleFolder, taskCtx, ctx.log),
         workerCharset,
         EventLogFile.at,
         ProcessExit.hasExited(ProcessExit.processHandleLookup),
@@ -103,13 +77,6 @@ private[mill] final class TestCommand private (
       }
     }
   }
-
-  private def clearedModuleFolder(module: ModuleName): os.Path = {
-    val moduleFolder = os.Path(ModuleFolder.inside((ctx.dest / os.up / "modules").toNIO, module))
-    os.remove.all(moduleFolder)
-    os.makeDir.all(moduleFolder)
-    moduleFolder
-  }
 }
 
 private[mill] object TestCommand {
@@ -121,45 +88,17 @@ private[mill] object TestCommand {
       now: () => Instant,
       systemProperty: String => Option[String]
   ): Result[Unit] = {
-    val outcome = for {
-      commandArguments <- TestCommandArguments.parse(arguments, BuildCtx.workspaceRoot.toNIO)
-      // Mill's filesystem checker refuses writes outside this task's `dest`, such as to the files the -f arguments name.
-      outputFiles = new ConsolidatedOutputFiles(
-        commandArguments.outputFiles,
-        ConsolidatedOutputFile(_, _),
-        System.lineSeparator(),
-        write => BuildCtx.withFilesystemCheckerDisabled(write)
-      )
-      _ <- BuildCtx.withFilesystemCheckerDisabled(outputFiles.delete())
-      selection <- ModuleSelection.from(evaluator, commandArguments.moduleSelectors)
-      // Fail-fast off lets every module's tests run, whatever happens to the others' tasks.
-      testCommand = new TestCommand(FailFastOffEvaluator.from(evaluator), commandArguments, outputFiles, selection, ctx, now, systemProperty)
-      _ <- testCommand.checkAndRunTests()
-    } yield ()
-    outcome.fold(failure => Result.Failure(failure.message), _ => Result.Success(()))
+    val output = ctx.log.streams.out
+    val testCommandRun = new TestCommandRun(
+      new TestCommand(evaluator, ctx, systemProperty),
+      BuildCtx.workspaceRoot.toNIO,
+      ConsolidatedOutputFile(_, _),
+      module => ModuleFolder.cleared((ctx.dest / os.up / "modules").toNIO, module),
+      line => output.println(line),
+      BuildTool("Mill", BuildInfo.millVersion),
+      System.lineSeparator(),
+      now
+    )
+    testCommandRun.execute(arguments).fold(failure => Result.Failure(failure.message), _ => Result.Success(()))
   }
-
-  private final case class ModuleTask[V](module: SelectedTestModule, task: Task[V]) {
-
-    def resultIn(results: EvaluatedTasks): Either[String, V] = results.valueOrFailure(task)
-
-    def failureIn(results: EvaluatedTasks): Option[String] = resultIn(results).left.toOption
-  }
-
-  private final case class CheckedModule(module: SelectedTestModule, check: ModuleCheck) {
-
-    def toRunnable(frameworkArguments: Seq[ScalaTestArgument.Flagged]): Either[Seq[CannotRunReason], RunnableModule] =
-      check.runArguments(module.name, frameworkArguments).map(RunnableModule(module, _))
-  }
-
-  private object CheckedModule {
-
-    def from(checkTask: ModuleTask[ModuleCheck], results: EvaluatedTasks): Either[FailedModuleCheck, CheckedModule] =
-      checkTask
-        .resultIn(results)
-        .left.map(message => FailedModuleCheck(checkTask.module.name, message))
-        .map(check => CheckedModule(checkTask.module, check))
-  }
-
-  private final case class RunnableModule(module: SelectedTestModule, runArguments: RunArguments)
 }

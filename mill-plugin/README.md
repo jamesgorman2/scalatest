@@ -94,14 +94,18 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 | `MillCoexistence` | `TestCommandModule`, other than the `test` command's name and parameters; the `plugin` module's dependencies and publishing settings in `mill-plugin/build.mill`; the plugin header of each fixture build |
 | `Arguments`, `Modules`, `Json` | `TestCommandFailure` |
 
-`TestCommand.scala` and `JvmTestModuleRun.scala` change in most tasks, so they are mapped by member:
+`TestCommand.scala`, `TestCommandRun.scala` and `JvmTestModuleRun.scala` change in most tasks, so they are mapped by member:
 
 | File | Member | Tags |
 |---|---|---|
-| `TestCommand.scala` | `run` | `Arguments`, `Modules`, `Json` |
-| | `checkAndRunTests`, `ModuleTask`, `CheckedModule`, `RunnableModule` | `Modules` |
-| | `runTests` | `Modules`, `Json`, `HumanReadable`, `Capture` |
-| | `moduleRunTask`, `clearedModuleFolder` | `Workers` |
+| `TestCommand.scala` | the object's `run` | `Arguments`, `Modules`, `Json`, `HumanReadable`, `Workers` |
+| | `select`, `check` | `Modules` |
+| | the class's `run` | `Modules`, `Capture` |
+| | `moduleRunTask` | `Workers` |
+| | `allowingWritesAnywhere` | `Json`, `HumanReadable`, `Workers` |
+| `TestCommandRun.scala` | `execute` | `Arguments`, `Modules`, `Json` |
+| | `checkAndRunTests` | `Modules` |
+| | `runTests` | `Modules`, `Json`, `HumanReadable`, `Workers` |
 | `JvmTestModuleRun.scala` | `execute`, `layOutWorkers`, `runWorkers`, `WorkerSettings`, `filesystemIgnoresCase`, `forkGroupLauncherOrReportFailure`, `layOutForkGroups` | `Workers` |
 | | `discoveredTestClasses`, `attachingDiscoveryOutput`, `startWorker`, `eventLogFileName` | `Capture` |
 | | `reportNoTestResultForClassGlobs` | `Arguments` |
@@ -117,7 +121,8 @@ For a change to one of these, run the tags of every suite that uses it, directly
 
 Run every test (`plugin.test.testForked + plugin.integration.testForked`) when any of these change:
 
-- in `TestCommand.scala`, anything that cuts across members, such as the class's constructor parameters or a member's signature that other members or `TestCommandModule` call;
+- in `TestCommand.scala` or `TestCommandRun.scala`, anything that cuts across members, such as a class's constructor parameters or a member's signature that other members or `TestCommandModule` call;
+- `TestCommandBuild`, which `TestCommand` implements and `TestCommandRun` calls;
 - the name or parameters of the `test` command in `TestCommandModule`, because every scenario runs it;
 - `EnglishList`, or the alias in `mill-plugin/plugin/src/scalatest/package.scala`;
 - any library file the tables do not name, such as `Consolidation` or `TreeAssembler`;
