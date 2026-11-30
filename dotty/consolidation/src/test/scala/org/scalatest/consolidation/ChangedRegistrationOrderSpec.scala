@@ -16,10 +16,10 @@ final class ChangedRegistrationOrderSpec extends AnyFeatureSpec with GivenWhenTh
   private lazy val eventLogOfRunWithADroppedTest: Vector[RunEvent] =
     eventLogOfFrameworkRun(classOf[samples.RunsADroppedTestNestingSuitesSuite].getName, Seq("-l", "samples.Dropped"))
 
-  Feature("A suite's scopes and tests keep the same order whether or not it has nested suites") {
+  Feature("A suite's nested suites do not change the order of its tests") {
 
     Scenario("A test that later instances no longer register comes after the test that replaces it, in a suite with two nested suites") {
-      Given("the same suite, with nested suites FirstNestedSuite and SecondNestedSuite")
+      Given("a suite mixing in OneInstancePerTest that registers tests a and b, and whose instances built after a has run register c in place of a, with nested suites FirstNestedSuite and SecondNestedSuite")
       And("the suite runs through `Framework`, writing the run's test event log")
       val eventLog = eventLogOfFrameworkRun(classOf[samples.ReplacesARanTestNestingSuitesSuite].getName)
 
