@@ -841,7 +841,7 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with GivenWhenTh
       When("a build tool runs it without the runner argument")
       val reportedWithoutTheArgument = ReportedEvents.of(eventsReportedWhenLaunched(Launch.ByFramework, suiteClassName, Nil, nestedSuiteIds))
 
-      Then("the run's reporters are told what ScalaTest 3.2.20 tells them")
+      Then("the run's reporters are told the events the stated run lists")
       reportedWithoutTheArgument shouldBe stated.reported
 
       TemporaryEventLog.in { eventLogFile =>

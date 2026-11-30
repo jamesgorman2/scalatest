@@ -45,7 +45,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       When(s"${launch.named} runs it without the runner argument")
       val reportedWithoutTheArgument = ReportedEvents.of(eventsReportedWhenLaunched(launch, suiteClassName, arguments, nestedSuiteIds))
 
-      Then("the run's reporters are told what ScalaTest 3.2.20 tells them")
+      Then("the run's reporters are told the events the stated run lists")
       reportedWithoutTheArgument shouldBe stated.reported
 
       TemporaryEventLog.in { eventLogFile =>
@@ -111,7 +111,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       When(s"${launch.named} runs it without the runner argument")
       val reportedWithoutTheArgument = ReportedEvents.of(eventsReportedWhenLaunched(launch, suiteClassName, arguments))
 
-      Then("the run's reporters are told what ScalaTest 3.2.20 tells them")
+      Then("the run's reporters are told the events the stated run lists")
       reportedWithoutTheArgument shouldBe reportedInEveryOrder.head
 
       TemporaryEventLog.in { eventLogFile =>
@@ -151,7 +151,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
           val reportedWithTheArgument = ReportedEvents.of(toldWithTheArgument)
           val lines = TemporaryEventLog.lines(eventLogFile)
 
-          Then("the run's reporters are told what ScalaTest 3.2.20 tells them, without the argument")
+          Then("the run's reporters are told the events one of the stated runs lists, without the argument")
           runsOfDiscoveredSuites.map(_.reported) should contain(reportedWithoutTheArgument)
 
           And("each suite has its own structure, whose root is that suite, before its events, which are assigned to it and its test")
@@ -338,7 +338,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
           RunRecordingReporter.eventsReportedIn(runnerRun(arguments ++ runnerArgument(eventLogFile), whereTheConstructorThrows))
           val lines = TemporaryEventLog.lines(eventLogFile)
 
-          Then("the run's reporters are told what ScalaTest 3.2.20 tells them, without the argument")
+          Then("the run's reporters are told the events the stated run lists, without the argument")
           reportedWithoutTheArgument shouldBe throwingConstructorSpecDiscovered.reported
 
           And("the event log holds a structure holding the suite, every structure holding it giving it the class that failed to construct, and in this order after it the suite's SuiteAborted")
