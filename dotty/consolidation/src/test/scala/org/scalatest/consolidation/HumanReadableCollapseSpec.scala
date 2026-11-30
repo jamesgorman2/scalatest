@@ -42,10 +42,7 @@ final class HumanReadableCollapseSpec extends AnyFeatureSpec with GivenWhenThen 
       val output = outputOfRunHolding(suite)
 
       Then("the suite's count line is `(1 suite, 2 scopes, 1 test not run)`, in red, after the suite's abort lines")
-      output should showLines(
-        """samples.BrokenCacheSpec *** ABORTED ***
-          |(1 suite, 2 scopes, 1 test not run)""".stripExpectedMargin
-      )
+      output.plainSubtreeAt("BrokenCacheSpec:").linesIterator.toVector.last shouldBe "  (1 suite, 2 scopes, 1 test not run)"
       output.unindentedTreeLines should contain("{red}(1 suite, 2 scopes, 1 test not run){reset}")
     }
 

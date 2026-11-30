@@ -173,10 +173,9 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("A run that reported a nested suite of an assigned test class ran that class") {
       Given("a run whose suite Outer holds the nested suite samples.Inner, assigned samples.Inner")
       val assignedInner = RunAssembly(module, worker = None).withAssigned(classes("samples.Inner"))
-      val run = runAssembledFrom(assignedInner, runStarts, outerHoldingInner, runEndsCompleted)
 
       When("the library consolidates it")
-      val lines = outputOfRuns(run).plainTreeLines
+      val lines = outputOfRuns(runAssembledFrom(assignedInner, runStarts, outerHoldingInner, runEndsCompleted)).plainTreeLines
 
       Then("the run does not show its line")
       lines.map(_.trim) should not contain "Run 1:"
