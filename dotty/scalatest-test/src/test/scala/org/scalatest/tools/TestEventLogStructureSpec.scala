@@ -508,7 +508,7 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
         When(s"${registration.launch.named} runs it without the runner argument")
         val reportedWithoutTheArgument = reported(eventsReportedWhenLaunched(registration.launch, registration.suiteClassName, Nil))
 
-        Then("the run's reporters are told the events the stated run lists")
+        Then(ReportersAreTold.inOrderAmongOthers(registration.reports))
         reportedWithoutTheArgument shouldBe registration.reports
 
         TemporaryEventLog.in { eventLogFile =>

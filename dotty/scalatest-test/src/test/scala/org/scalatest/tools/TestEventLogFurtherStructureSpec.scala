@@ -45,7 +45,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       When(s"${launch.named} runs it without the runner argument")
       val reportedWithoutTheArgument = ReportedEvents.of(eventsReportedWhenLaunched(launch, suiteClassName, arguments))
 
-      Then("the run's reporters are told the events the stated run lists")
+      Then(ReportersAreTold.inOrder(stated.reported))
       reportedWithoutTheArgument shouldBe stated.reported
 
       TemporaryEventLog.in { eventLogFile =>
@@ -123,7 +123,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
           RunRecordingReporter.eventsReportedIn(runnerRun(arguments ++ runnerArgument(eventLogFile)))
           val lines = TemporaryEventLog.lines(eventLogFile)
 
-          Then("the run's reporters are told the events the stated run lists, without the argument")
+          Then(ReportersAreTold.inOrderWithoutTheArgument(configSpecDiscovered.reported))
           reportedWithoutTheArgument shouldBe configSpecDiscovered.reported
 
           And("the event log holds, in order, the structure of the wrapped class, then the suite's events, and no other structure")
@@ -210,7 +210,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       When("the command-line runner runs it without the runner argument")
       val reportedWithoutTheArgument = ReportedEvents.of(eventsReportedWhenLaunched(Launch.ByRunner, "samples.ConfigWithoutDbFailsSpec", Nil))
 
-      Then("the run's reporters are told the events the stated run lists")
+      Then(ReportersAreTold.inOrder(configWithoutDbFailsBySuite.reported))
       reportedWithoutTheArgument shouldBe configWithoutDbFailsBySuite.reported
 
       TemporaryEventLog.in { eventLogFile =>
@@ -240,7 +240,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
           RunRecordingReporter.eventsReportedIn(runnerRun(arguments ++ runnerArgument(eventLogFile), whereTheConstructorThrows))
           val lines = TemporaryEventLog.lines(eventLogFile)
 
-          Then("the run's reporters are told the events the stated run lists, without the argument")
+          Then(ReportersAreTold.inOrderWithoutTheArgument(configWithoutDbFailsDiscovered.reported))
           reportedWithoutTheArgument shouldBe configWithoutDbFailsDiscovered.reported
 
           And("the event log holds, in order, the run's RunAborted and its end, and no structure or SuiteAborted")
