@@ -24,6 +24,11 @@ private[consolidation] final case class BuiltExecution(
     AssembledExecution(index, outcome, ending, opening, closing, abortedAt, messages, children)
 }
 
+private[consolidation] object BuiltExecution {
+
+  def endedAs(outcome: NodeOutcome): BuiltExecution = BuiltExecution(outcome = Some(outcome))
+}
+
 /** A node of a built tree before it is placed: placing it gives it, and each node below it, a `NodeId` and a position. */
 private[consolidation] enum BuiltNode {
   case Suite(name: String, className: TestClassName, execution: BuiltExecution, children: Vector[BuiltNode])
