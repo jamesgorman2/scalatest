@@ -232,7 +232,7 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
     }
 
     "ended after a body" should {
-      "close the event log once a body that returns has returned, and return its result" in {
+      "close the event log after the body returns, and return its result" in {
         val eventLog = new RecordingEventLog
         var closedDuringBody = true
         val result = TestEventLogEmitter.endedAfter(emitterAppendingTo(eventLog)) {
@@ -242,7 +242,7 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
         (closedDuringBody, result, eventLog.isClosed) shouldBe ((false, "the body's result", true))
       }
 
-      "close the event log once a body that throws has thrown, and rethrow what it threw" in {
+      "close the event log after the body throws, and rethrow what it threw" in {
         val eventLog = new RecordingEventLog
         val bodyFailure = new IllegalStateException("the body failed")
         var closedDuringBody = true
