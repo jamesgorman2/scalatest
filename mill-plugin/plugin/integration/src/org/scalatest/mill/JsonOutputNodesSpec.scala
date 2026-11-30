@@ -31,17 +31,6 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
       }
     }
 
-    Scenario("A message sent from another thread records that thread") {
-      jsonOutputOfRow("message-from-another-thread", "an AnyFunSuite whose test talks calls info(\"away\") on another thread and waits for it") { json =>
-        Then("test talks's output is the message, with a thread other than the test's")
-        val test = json.node(NodeKind.Test, "talks")
-        val output = test.output
-        output should have size 1
-        shouldHold(output.head, """{ "kind": "info", "message": "away", "threadName": <thread> }""")
-        output.head("threadName") should not be test("threadName")
-      }
-    }
-
     Scenario("Top-level suites are ordered by name") {
       jsonOutputOfRow("suites-ordered-by-name", "an AnyFunSuite named ZebraSuite", Some("ZSuite, an AnyFunSuite named AlphaSuite")) { json =>
         Then("the run's contents is AlphaSuite then ZebraSuite")

@@ -1,17 +1,57 @@
-package org.scalatest.mill
+package org.scalatest.consolidation
 
+import compatibility.fixture.*
+import java.io.OutputStream
+import java.io.PrintStream
 import org.scalatest.GivenWhenThen
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
-import org.scalatest.mill.tags.HumanReadable
 
-@HumanReadable
-final class CompatibilityFixtureSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with FixtureBuilds {
+final class CompatibilityFixtureSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with JsonOutputs with EmittedRuns {
 
-  private val fixtureSuiteFolders: Seq[os.Path] =
-    sys.env("COMPATIBILITY_FIXTURE_SUITES").split(java.io.File.pathSeparatorChar).toSeq.map(os.Path(_))
+  private val fixtureSuites: Seq[Class[?]] = Seq(
+    classOf[AnyFeatureSpecSpec],
+    classOf[AnyFlatSpecSpec],
+    classOf[AnyFreeSpecSpec],
+    classOf[AnyFunSpecSpec],
+    classOf[AnyFunSuiteSpec],
+    classOf[AnyPropSpecSpec],
+    classOf[AnyWordSpecSpec],
+    classOf[AsyncFeatureSpecSpec],
+    classOf[AsyncFlatSpecSpec],
+    classOf[AsyncFreeSpecSpec],
+    classOf[AsyncFunSpecSpec],
+    classOf[AsyncFunSuiteSpec],
+    classOf[AsyncWordSpecSpec],
+    classOf[BeforeAllThrowsSpec],
+    classOf[ConfigMapWrappedSpec],
+    classOf[FixtureAnyFeatureSpecSpec],
+    classOf[FixtureAnyFlatSpecSpec],
+    classOf[FixtureAnyFreeSpecSpec],
+    classOf[FixtureAnyFunSpecSpec],
+    classOf[FixtureAnyFunSuiteSpec],
+    classOf[FixtureAnyPropSpecSpec],
+    classOf[FixtureAnyWordSpecSpec],
+    classOf[FixtureAsyncFeatureSpecSpec],
+    classOf[FixtureAsyncFlatSpecSpec],
+    classOf[FixtureAsyncFreeSpecSpec],
+    classOf[FixtureAsyncFunSpecSpec],
+    classOf[FixtureAsyncFunSuiteSpec],
+    classOf[FixtureAsyncWordSpecSpec],
+    classOf[NestingSpec],
+    classOf[PathAnyFreeSpecSpec],
+    classOf[PathAnyFunSpecSpec],
+    classOf[RefSpecSpec]
+  )
 
-  private def fixtureSuites: Seq[os.Path] = fixtureSuiteFolders.flatMap(os.list(_))
+  // The fixture's AnyFunSuiteSpec writes these lines, which a build tool captures from the test process's streams. The run
+  // here discards what the fixture writes, and the lines are fed by hand.
+  private val capturedLines: Seq[CapturedLine] = Seq(CapturedLine.Stdout("a line on stdout"), CapturedLine.Stderr("a line on stderr"))
+
+  private def eventLogOfFixtureRun(): Vector[RunEvent] = {
+    val discarded = new PrintStream(OutputStream.nullOutputStream())
+    Console.withOut(discarded)(Console.withErr(discarded)(eventLogOfFrameworkRun(fixtureSuites)))
+  }
 
   private val expectedOutput: String =
     """[core.test]
@@ -254,28 +294,30 @@ final class CompatibilityFixtureSpec extends AnyFeatureSpec with GivenWhenThen w
       |        - is pending in it (pending)
       |        - succeeds in it
       |    [stdout] a line on stdout
-      |    [stderr] a line on stderr""".stripMargin
+      |    [stderr] a line on stderr""".stripExpectedMargin
 
   Feature("Every suite, scope, test, failure and line of captured output a run holds is shown, apart from every node below the root of a collapsed subtree, a subtree whose root is aborted and in which no other node has an execution") {
 
     Scenario("The compatibility fixture is shown in full, apart from the nodes below each collapsed subtree's root") {
-      withFixtureBuild(FixtureName.compatibilityFixture) { build =>
-        Given("core.test's suites are the compatibility fixture")
-        fixtureSuites.foreach(source => os.copy(source, build.testSources / "compatibility" / "fixture" / source.last, createFolders = true))
+      Given("core.test's suites are the compatibility fixture")
+      val eventLog = eventLogOfFixtureRun()
 
-        When("the test command runs core.test")
-        val result = build.runTestCommand("core.test")
-
-        Then("the human-readable output shows every suite, scope and test, apart from every node below the root of a collapsed subtree, a subtree whose root is aborted and in which no other node has an execution, every failure with its message, and every line the fixture wrote to stdout or stderr")
-        withClue(result.debugString) {
-          CapturedLines.byStream(StackFrames.collapsed(result.treeLines)).mkString("\n") shouldBe expectedOutput.replace("\r\n", "\n")
+      When("the test command runs core.test")
+      val output = new HumanReadableLines
+      consolidateInto(Vector(output.uncoloured)) { consolidation =>
+        consolidation.addRun(module) { feed =>
+          eventLog.foreach(event => feed.add(event))
+          capturedLines.foreach(line => feed.add(line))
         }
       }
+
+      Then("the human-readable output shows every suite, scope and test, apart from every node below the root of a collapsed subtree, a subtree whose root is aborted and in which no other node has an execution, every failure with its message, and every line the fixture wrote to stdout or stderr")
+      StackFrames.collapsed(output.linesWithoutSummaryLine).mkString("\n") shouldBe expectedOutput
     }
   }
 }
 
-object StackFrames {
+private object StackFrames {
 
   private val frame = """\s*at \S.*""".r
 
@@ -290,21 +332,4 @@ object StackFrames {
         if (following.headOption.contains(placeholder)) following else placeholder :: following
       }
     }
-}
-
-object CapturedLines {
-
-  private def stream(line: String): Option[String] = Seq("[stdout] ", "[stderr] ").find(line.trim.startsWith)
-
-  def byStream(lines: Seq[String]): Seq[String] =
-    lines
-      .foldRight(List.empty[List[String]]) { (line, groups) =>
-        groups match {
-          case group :: rest if stream(line).isDefined && stream(group.head).isDefined => (line :: group) :: rest
-          case _ => List(line) :: groups
-        }
-      }
-      // The worker's stdout and stderr are read on separate threads, so the order between the two streams varies from run
-      // to run.
-      .flatMap(group => if (stream(group.head).isDefined) group.sortBy(line => stream(line).contains("[stderr] ")) else group)
 }

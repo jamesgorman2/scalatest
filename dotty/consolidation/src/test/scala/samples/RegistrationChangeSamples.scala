@@ -13,7 +13,6 @@ object ReplacesARanTestNestingSuitesSuite {
   val ranA: AtomicBoolean = new AtomicBoolean
 }
 
-@DoNotDiscover
 class ReplacesARanTestNestingSuitesSuite extends AnyFunSuite with OneInstancePerTest {
   import ReplacesARanTestNestingSuitesSuite.ranA
 
@@ -42,7 +41,6 @@ class ReplacesARanTestNestingSuitesSuite extends AnyFunSuite with OneInstancePer
   }
 }
 
-@DoNotDiscover
 class KeepsItsTestsNestingSuitesSuite extends AnyFunSuite with OneInstancePerTest {
 
   test("a") {
@@ -58,7 +56,6 @@ class KeepsItsTestsNestingSuitesSuite extends AnyFunSuite with OneInstancePerTes
 
 object Dropped extends Tag("samples.Dropped")
 
-@DoNotDiscover
 class RunsADroppedTestNestingSuitesSuite extends AnyFunSuite {
 
   test("a", Dropped) {

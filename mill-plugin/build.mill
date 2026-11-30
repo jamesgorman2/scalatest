@@ -72,16 +72,11 @@ object plugin extends PluginScalaModule, PublishModule {
       mvn"ch.epfl.scala:bsp4j:${Versions.bsp4j}"
     )
 
-    // The fork's sbt test project for the comparison with ScalaTest 3.2.20 holds the compatibility fixture and its
-    // recorders. These tests compile the recorders, and copy the fixture's suites into the builds they test.
+    // The fork's sbt test project for the comparison with ScalaTest 3.2.20 holds the compatibility fixture's recorders,
+    // which these tests compile.
     private def compatibilityTest: os.Path = BuildCtx.workspaceRoot / os.up / "dotty" / "compatibility-test" / "src"
 
     private def commonTest: os.Path = BuildCtx.workspaceRoot / os.up / "dotty" / "common-test" / "src"
-
-    def compatibilityFixtureSuites: T[Seq[PathRef]] = Task.Sources(
-      compatibilityTest / "fixture" / "scala" / "compatibility" / "fixture",
-      compatibilityTest / "fixture" / "scala-jvm" / "compatibility" / "fixture"
-    )
 
     // NotationText lives in the fork's sbt common-test project, which this module cannot depend on, so the recorders
     // take it as a source file, as the sbt fixture does.
@@ -104,8 +99,7 @@ object plugin extends PluginScalaModule, PublishModule {
         "MILL_EXECUTABLE_PATH" -> millExecutable.program().path.toString,
         "MILL_BOOTSTRAP_SCRIPT_PATH" -> millBootstrapScript().path.toString,
         "COURSIER_REPOSITORIES" -> repositories.mkString("|"),
-        "SCALATEST_MILL_VERSION" -> publishVersion(),
-        "COMPATIBILITY_FIXTURE_SUITES" -> compatibilityFixtureSuites().map(_.path.toString).mkString(java.io.File.pathSeparator)
+        "SCALATEST_MILL_VERSION" -> publishVersion()
       )
     }
 

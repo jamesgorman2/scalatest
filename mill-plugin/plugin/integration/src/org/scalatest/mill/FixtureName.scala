@@ -9,7 +9,6 @@ object FixtureName {
   val capturedOutput: FixtureName = "captured-output"
   val classGlobsAcrossModules: FixtureName = "class-globs-across-modules"
   val classGlobsAndFrameworkArguments: FixtureName = "class-globs-and-framework-arguments"
-  val compatibilityFixture: FixtureName = "compatibility-fixture"
   val everyWorker: FixtureName = "every-worker"
   val filtering: FixtureName = "filtering"
   val formattingCharacters: FixtureName = "formatting-characters"

@@ -24,17 +24,19 @@ private[consolidation] trait EmittedRuns { this: Assertions & ConsolidatedRuns &
   // as it does for a run that writes a test event log.
   private val eventLogArgument: List[String] = TestEventLogArgument.forFile("events.log")
 
-  def eventLogOfFrameworkRun(suiteClassName: String, runnerArguments: Seq[String] = Nil): Vector[RunEvent] = {
+  /** Runs the suite classes as a build tool runs the classes it discovers, in one run of one `Framework` runner. */
+  def eventLogOfFrameworkRun(suiteClasses: Seq[Class[?]], runnerArguments: Seq[String] = Nil): Vector[RunEvent] = {
     val eventLog = new ByteArrayOutputStream
     eventLog.write(TestEventLogEncoder.runStarted(1L, "2026-01-02T03:04:05.678Z").getBytes(StandardCharsets.UTF_8))
     val framework = new Framework
     val runner =
       framework.runner((eventLogArgument ++ runnerArguments).toArray, Array.empty, getClass.getClassLoader, _ => Some(TestEventLogEmitter.appendingTo(eventLog)))
     try {
-      val taskDef = framework.fingerprints
-        .collectFirst { case subclass: SubclassFingerprint => new TaskDef(suiteClassName, subclass, true, Array[Selector](new SuiteSelector)) }
+      val fingerprint = framework.fingerprints
+        .collectFirst { case subclass: SubclassFingerprint => subclass }
         .getOrElse(fail("the framework has no subclass fingerprint"))
-      executeAll(runner.tasks(Array(taskDef)).toList)
+      val taskDefs = suiteClasses.map(suiteClass => new TaskDef(suiteClass.getName, fingerprint, false, Array[Selector](new SuiteSelector)))
+      executeAll(runner.tasks(taskDefs.toArray).toList)
     } finally runner.done()
     new String(eventLog.toByteArray, StandardCharsets.UTF_8).split('\n').toVector.map(RunEvent.decode)
   }

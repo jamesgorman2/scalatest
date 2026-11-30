@@ -10,9 +10,6 @@ trait JsonOutputFixture extends FixtureBuilds { this: should.Matchers =>
   protected def withJsonOutputRow[A](row: String)(test: FixtureBuild => A): A =
     withSuiteFiles(build => build.addSuiteFiles(os.list(build.workspace / "rows" / row)))(test)
 
-  protected def withJsonOutputTree[A](test: FixtureBuild => A): A =
-    withSuiteFiles(build => build.addSuiteFiles(os.list(build.workspace / "tree")))(test)
-
   private def withSuiteFiles[A](addSuites: FixtureBuild => Unit)(test: FixtureBuild => A): A =
     withFixtureBuild(FixtureName.jsonOutput) { build =>
       addSuites(build)

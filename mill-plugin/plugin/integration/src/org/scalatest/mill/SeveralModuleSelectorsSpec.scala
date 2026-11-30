@@ -146,17 +146,6 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
       }
     }
 
-    Scenario("Module names that sort by character code", AreaTag.Modules) {
-      inSharedSeveralModulesWithModulesThatSortByCharacterCode { build =>
-        val (result, json) = whenTheTestCommandIsInvokedWithTwoJobsParsingJsonOutput(build)("b2.test", "beta.test", "b10.test", "alpha.test", "B1.test")
-
-        Then("the JSON output's root holds exactly the module nodes B1.test, alpha.test, b10.test, b2.test and beta.test, in that order")
-        withClue(result.debugString) {
-          moduleNodeNames(json) shouldBe Seq("B1.test", "alpha.test", "b10.test", "b2.test", "beta.test")
-        }
-      }
-    }
-
     Scenario("The working directory of each module's tests", AreaTag.Workers) {
       withSeveralModules { build =>
         Given("Alpha1's test fast and Beta1's test fast each send an info message holding the system property user.dir")

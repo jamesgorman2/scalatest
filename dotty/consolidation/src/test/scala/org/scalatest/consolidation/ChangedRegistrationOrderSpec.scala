@@ -14,14 +14,14 @@ final class ChangedRegistrationOrderSpec extends AnyFeatureSpec with GivenWhenTh
   private def testNamed(name: String): (JsonValue, JsonValue) = (text("test"), text(name))
 
   private lazy val eventLogOfRunWithADroppedTest: Vector[RunEvent] =
-    eventLogOfFrameworkRun(classOf[samples.RunsADroppedTestNestingSuitesSuite].getName, Seq("-l", "samples.Dropped"))
+    eventLogOfFrameworkRun(Seq(classOf[samples.RunsADroppedTestNestingSuitesSuite]), Seq("-l", "samples.Dropped"))
 
   Feature("A suite's nested suites do not change the order of its tests") {
 
     Scenario("A test that later instances no longer register comes after the test that replaces it, in a suite with two nested suites") {
       Given("a suite mixing in OneInstancePerTest that registers tests a and b, and whose instances built after a has run register c in place of a, with nested suites FirstNestedSuite and SecondNestedSuite")
       And("the suite runs through `Framework`, writing the run's test event log")
-      val eventLog = eventLogOfFrameworkRun(classOf[samples.ReplacesARanTestNestingSuitesSuite].getName)
+      val eventLog = eventLogOfFrameworkRun(Seq(classOf[samples.ReplacesARanTestNestingSuitesSuite]))
 
       When("the library consolidates that test event log")
       val humanReadable = colourMarkedTreeLinesFrom(eventLog)
@@ -45,7 +45,7 @@ final class ChangedRegistrationOrderSpec extends AnyFeatureSpec with GivenWhenTh
     Scenario("A suite that registers the same tests in every instance keeps their declared order") {
       Given("a suite mixing in OneInstancePerTest that registers tests a and b in every instance, with nested suites FirstNestedSuite and SecondNestedSuite")
       And("the suite runs through `Framework`, writing the run's test event log")
-      val eventLog = eventLogOfFrameworkRun(classOf[samples.KeepsItsTestsNestingSuitesSuite].getName)
+      val eventLog = eventLogOfFrameworkRun(Seq(classOf[samples.KeepsItsTestsNestingSuitesSuite]))
 
       When("the library consolidates that test event log")
       val humanReadable = colourMarkedTreeLinesFrom(eventLog)

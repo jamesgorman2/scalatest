@@ -49,8 +49,6 @@ final class OutputItem(val raw: ujson.Value) extends JsonWrapper {
 
   def message: String = raw("message").str
 
-  def apply(key: String): ujson.Value = raw(key)
-
   def capturedLine: CapturedLine =
     raw("stream").str match {
       case "stdout" => CapturedLine.Stdout(raw("text").str)
@@ -66,8 +64,6 @@ final class JsonNode(val raw: ujson.Value) extends JsonWrapper {
   def kind: NodeKind = NodeKind.fromJson(raw("kind").str)
 
   def name: String = raw("name").str
-
-  def label: String = raw("label").str
 
   def outcome: Option[String] = field("outcome").map(_.str)
 

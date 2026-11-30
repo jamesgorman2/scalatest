@@ -69,8 +69,11 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
         case other => fail(s"expected one ${kind.word} named $name, but found ${other.size}")
       }
 
+    /** Every node below the root, in the order of a depth-first walk. */
+    def allNodes: Vector[JsonValue] = allNodesUnder(root)
+
     def nodes(kind: NodeKind, name: String): Vector[JsonValue] =
-      allNodesUnder(root).filter(found => found.get("kind").contains(JsonValue.Text(kind.word)) && found.get("name").contains(JsonValue.Text(name)))
+      allNodes.filter(found => found.get("kind").contains(JsonValue.Text(kind.word)) && found.get("name").contains(JsonValue.Text(name)))
 
     private def allNodesUnder(parent: JsonValue): Vector[JsonValue] =
       parent.get("contents").fold(Vector.empty[JsonValue])(_.items.flatMap(child => child +: allNodesUnder(child)))

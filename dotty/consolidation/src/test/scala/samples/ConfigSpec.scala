@@ -6,6 +6,7 @@ import org.scalatest.funspec.AnyFunSpec
 
 @WrapWith(classOf[ConfigMapWrapperSuite])
 final class ConfigSpec(configMap: Map[String, Any]) extends AnyFunSpec {
+
   describe("A config") {
     if (configMap.contains("db")) {
       it("remote") {
