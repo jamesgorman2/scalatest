@@ -85,8 +85,9 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 |---|---|
 | `Arguments` | `TestCommandArguments`, `OutputArgumentKind`, `OutputCharacters`, `OutputLetter`, `OutputFile`, `AllowedFlag`, `FrameworkArguments`, `ClassGlob`, `RunArguments`, `ModuleScalaTestArguments`, `ModuleSelectorArgument`; `ScalaTestArgument` in the library |
 | `Modules` | `ModuleSelection`, `SelectedTestModule`, `ModuleCheck`, `ModuleCheckTask`, `CannotRunReason`, `ResolvedDependency`, `Organization`, `ArtifactName`, `LibraryVersion`, `FailFastOffEvaluator`, `MillExecution`, `EvaluatedTasks`, `FailedTask`, `FailedModuleCheck`, `ModuleSelectorFailure`, `ThrownException`, `TaskName` |
-| `Workers` | `JvmTestModuleInputs`, `WorkerLayout`, `ForkGroupLabel`, `PaddedIndex`, `PathUnderModule`, `WorkerRun`, `WorkerProcess`, `ProcessExit`, `DelegatingTaskCtx`, `ModuleFolder`, `ModuleFolderTaskCtx` |
-| `Capture` | `OutputCapture`, `LineSplitter`, `StreamLines`, `EventLogReader`, `EventLogFile`, `EventLogLines`, `WorkerTaskCtx` |
+| `Workers` | `WorkerLauncher`, `WorkerLayout`, `ForkGroupLabel`, `PaddedIndex`, `PathUnderModule`, `WorkerRun`, `WorkerProcess`, `ProcessExit`, `DelegatingTaskCtx`, `ModuleFolder`, `ModuleFolderTaskCtx` |
+| `Capture` | `OutputCapture`, `LineSplitter`, `StreamLines`, `EventLogReader`, `EventLogFile`, `EventLogLines`, `WorkerTaskCtx`, `WorkerLogLevel` |
+| `Workers`, `Capture` | `JvmTestModuleInputs`, `MillWorkerLauncher` |
 | `HumanReadable` | `HumanReadableOutput`, `HumanReadableWriter`, `FormattingCharacter`, `FilteringCharacter` and `ConsolidationState` in the library |
 | `Json` | `JsonOutput`, `JsonWriter`, `JsonValues` and `AppendableChunkedWriter` in the library; `mill-plugin/consolidated.schema.json` |
 | `Json`, `HumanReadable` | `ConsolidatedOutputFile`, `ConsolidatedOutputFiles`, `ConsolidatedOutputTarget`; `ConsolidatedWriter` in the library |
@@ -101,7 +102,7 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 | | `checkAndRunTests`, `ModuleTask`, `CheckedModule`, `RunnableModule` | `Modules` |
 | | `runTests` | `Modules`, `Json`, `HumanReadable`, `Capture` |
 | | `moduleRunTask`, `clearedModuleFolder` | `Workers` |
-| `JvmTestModuleRun.scala` | `execute`, `layOutWorkers`, `runWorkers`, `processEndedWith`, `resultLog`, `inModuleFolder`, `WorkerLauncher`, `QueueLauncher`, `BatchLauncher`, `BatchSelector`, `filesystemIgnoresCase`, `launcherOrReportFailure`, `layOutForkGroups` | `Workers` |
+| `JvmTestModuleRun.scala` | `execute`, `layOutWorkers`, `runWorkers`, `WorkerSettings`, `filesystemIgnoresCase`, `launcherOrReportFailure`, `layOutForkGroups` | `Workers` |
 | | `discoveredTestClasses`, `attachingDiscoveryOutput`, `startWorker`, `eventLogFileName` | `Capture` |
 | | `reportNoTestResultForClassGlobs` | `Arguments` |
 

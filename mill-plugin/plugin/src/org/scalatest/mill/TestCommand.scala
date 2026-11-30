@@ -81,14 +81,15 @@ private[mill] final class TestCommand private (
   ): Task[Unit] = {
     val inputsTask = JvmTestModuleInputs.task(runnable.module.testModule)
     Task.Anon {
+      val inputs = inputsTask()
+      val taskCtx = Task.ctx()
       val moduleRun = new JvmTestModuleRun(
         runnable.module.name,
-        inputsTask(),
+        inputs.workerSettings(taskCtx.jobs),
         runnable.runArguments,
         commandArguments.classGlobs,
-        moduleFolder,
-        Task.ctx(),
-        ctx.log,
+        moduleFolder.toNIO,
+        new MillWorkerLauncher(inputs, runnable.runArguments, commandArguments.classGlobs, moduleFolder, taskCtx, ctx.log),
         workerCharset,
         EventLogFile.at,
         ProcessExit.hasExited(ProcessExit.processHandleLookup),

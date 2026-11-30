@@ -1,13 +1,18 @@
 package org.scalatest.mill
 
 import java.io.IOException
+import java.io.PrintStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
+import java.nio.file.Path
+import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ConsolidationState
 import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.RunnerArgument
+import org.scalatest.events.TestClassName
 import org.scalatest.matchers.should
 import org.scalatest.mill.WorkerLayoutFailure.ClassGlobsKeepNoTestClass
 import org.scalatest.mill.WorkerLayoutFailure.FilesystemCaseNotChecked
@@ -17,6 +22,9 @@ import org.scalatest.mill.WorkerRun.Ending.EndedWithoutResult
 import org.scalatest.mill.WorkerRun.Ending.Failed
 import org.scalatest.mill.WorkerRun.Ending.StartedNoProcess
 import org.scalatest.wordspec.AnyWordSpec
+import scala.collection.mutable
+import scala.concurrent.Future
+import scala.concurrent.duration.DurationInt
 import scala.util.Using
 
 final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
@@ -37,6 +45,131 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
     consolidate(consolidationUnderTest.consolidation)
     consolidationUnderTest.consolidation.end()
     consolidationUnderTest
+  }
+
+  private final case class Launch(launcher: String, worker: String, runnerArguments: Seq[String])
+
+  private final class RecordingLauncher(onLaunch: () => Unit = () => (), onAwaitEnd: () => Unit = () => ()) extends WorkerLauncher {
+
+    private val recorded = mutable.ArrayBuffer.empty[Launch]
+
+    def launches: Seq[Launch] = recorded.toSeq
+
+    def discover(stdout: PrintStream, stderr: PrintStream): Set[TestClassName] = Set(TestClassName("samples.A1"), TestClassName("samples.B1"))
+
+    def queue(layout: WorkerLayout): ForkGroupLauncher = new RecordingForkGroupLauncher("queue", layout)
+
+    def batches(layout: WorkerLayout): ForkGroupLauncher = new RecordingForkGroupLauncher("batch", layout)
+
+    def awaitEnd(workerEnd: Future[WorkerProcess]): Unit = onAwaitEnd()
+
+    private final class RecordingForkGroupLauncher(name: String, val layout: WorkerLayout) extends ForkGroupLauncher {
+
+      type LaidOut = Unit
+
+      def layOut(forkGroup: PlannedForkGroup): Unit = ()
+
+      def launch(
+          forkGroup: PlannedForkGroup,
+          laidOut: Unit,
+          worker: PlannedWorker,
+          runnerArguments: Seq[String],
+          capture: OutputCapture,
+          workerStarting: () => Unit
+      ): Future[WorkerProcess] = {
+        recorded += Launch(name, worker.description, runnerArguments)
+        onLaunch()
+        Future.successful(WorkerProcess.NotStarted)
+      }
+    }
+  }
+
+  private final class SteppingClock {
+
+    private var millis = 0L
+
+    def now(): Instant = Instant.ofEpochMilli(millis)
+
+    def advance(byMillis: Long): Unit = millis += byMillis
+  }
+
+  private val moduleFolder: Path = Path.of("out", "modules", "core.test").toAbsolutePath
+
+  private val forkGroupPerClass: Seq[Seq[TestClassName]] = Seq(Seq(TestClassName("samples.A1")), Seq(TestClassName("samples.B1")))
+
+  private def moduleRun(
+      settings: JvmTestModuleRun.WorkerSettings,
+      launcher: WorkerLauncher,
+      eventLogFileAt: Path => EventLogFile = _ => InMemoryEventLogFile()
+  ): JvmTestModuleRun =
+    new JvmTestModuleRun(
+      module,
+      settings,
+      RunArguments.from(Nil, Nil),
+      Nil,
+      moduleFolder,
+      launcher,
+      StandardCharsets.UTF_8,
+      eventLogFileAt,
+      _ => true,
+      1.millis,
+      _ => Right(false)
+    )
+
+  "Running a module's workers" when {
+    "the module sets testBatchFrameworkTasks" should {
+      "launch every worker as a batch" in {
+        val launcher = new RecordingLauncher
+        moduleRun(JvmTestModuleRun.WorkerSettings(forkGroupPerClass, testBatchFrameworkTasks = true, testParallelism = false, jobs = 1), launcher)
+          .execute(new ConsolidationUnderTest().consolidation)
+        launcher.launches.map(launch => (launch.launcher, launch.worker)) shouldBe Seq("batch" -> "worker 0 of fork group 0", "batch" -> "worker 0 of fork group 1")
+      }
+    }
+
+    "the module does not set testBatchFrameworkTasks" should {
+      "launch every worker from Mill's test queue" in {
+        val launcher = new RecordingLauncher
+        moduleRun(JvmTestModuleRun.WorkerSettings(forkGroupPerClass, testBatchFrameworkTasks = false, testParallelism = false, jobs = 1), launcher)
+          .execute(new ConsolidationUnderTest().consolidation)
+        launcher.launches.map(launch => (launch.launcher, launch.worker)) shouldBe Seq("queue" -> "worker 0 of fork group 0", "queue" -> "worker 0 of fork group 1")
+      }
+    }
+
+    "each worker takes 10 milliseconds to launch and 100 milliseconds to end" should {
+      "time the module from before its first worker launches until after its last worker ends" in {
+        val clock = new SteppingClock
+        val launcher = new RecordingLauncher(onLaunch = () => clock.advance(10), onAwaitEnd = () => clock.advance(100))
+        val consolidationUnderTest = new ConsolidationUnderTest(() => clock.now())
+        moduleRun(JvmTestModuleRun.WorkerSettings(forkGroupPerClass, testBatchFrameworkTasks = false, testParallelism = false, jobs = 1), launcher)
+          .execute(consolidationUnderTest.consolidation)
+        consolidationUnderTest.consolidation.end()
+        consolidationUnderTest.outputWithDurations.headOption shouldBe Some("[core.test] (220 milliseconds)")
+      }
+    }
+
+    "two workers share a fork group under test parallelism" should {
+      val settings = JvmTestModuleRun.WorkerSettings(Seq(Seq(TestClassName("samples.A1"), TestClassName("samples.B1"))), testBatchFrameworkTasks = false, testParallelism = true, jobs = 2)
+      val firstWorkersEventLog = moduleFolder.resolve("worker-0").resolve(JvmTestModuleRun.eventLogFileName)
+      val secondWorkersEventLog = moduleFolder.resolve("worker-1").resolve(JvmTestModuleRun.eventLogFileName)
+
+      "read each worker's event log from the worker's processFolder" in {
+        val eventLogsRead = mutable.ArrayBuffer.empty[Path]
+        moduleRun(settings, new RecordingLauncher, eventLogFileAt = path => {
+          eventLogsRead += path
+          InMemoryEventLogFile()
+        }).execute(new ConsolidationUnderTest().consolidation)
+        eventLogsRead shouldBe Seq(firstWorkersEventLog, secondWorkersEventLog)
+      }
+
+      "give each worker the runner argument that names its event log" in {
+        val launcher = new RecordingLauncher
+        moduleRun(settings, launcher).execute(new ConsolidationUnderTest().consolidation)
+        launcher.launches.map(launch => (launch.worker, launch.runnerArguments)) shouldBe Seq(
+          "worker 0 of fork group 0" -> RunnerArgument.forEventLogFile(firstWorkersEventLog),
+          "worker 1 of fork group 0" -> RunnerArgument.forEventLogFile(secondWorkersEventLog)
+        )
+      }
+    }
   }
 
   "Handling the outcome of laying out a module's workers" when {

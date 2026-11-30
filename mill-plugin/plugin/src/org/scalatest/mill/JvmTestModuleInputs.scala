@@ -7,6 +7,7 @@ import mill.api.daemon.internal.TestReporter
 import mill.javalib.TestModule
 import mill.javalib.TestModuleUtil
 import mill.javalib.api.internal.InternalJvmWorkerApi
+import org.scalatest.events.TestClassName
 
 private[mill] final case class JvmTestModuleInputs(
     useArgsFile: Boolean,
@@ -30,6 +31,9 @@ private[mill] final case class JvmTestModuleInputs(
     testBatchFrameworkTasks: Boolean
 ) {
 
+  def workerSettings(jobs: Int): JvmTestModuleRun.WorkerSettings =
+    JvmTestModuleRun.WorkerSettings(forkGroups.map(_.map(TestClassName(_))), testBatchFrameworkTasks, testParallelism, jobs)
+
   def testModuleUtil(arguments: Seq[String], ctx: TaskCtx): TestModuleUtil =
     new TestModuleUtil(
       useArgsFile,
@@ -50,8 +54,7 @@ private[mill] final case class JvmTestModuleInputs(
       None,
       javaHome,
       testParallelism,
-      // At `Info` or above, Mill writes no `Running Test Class` line to the workers' stderr.
-      if (testLogLevel.level < TestReporter.LogLevel.Info.level) TestReporter.LogLevel.Info else testLogLevel,
+      WorkerLogLevel.clamped(testLogLevel, TestReporter.LogLevel.Info),
       propagateEnv,
       jvmWorker,
       discoveredClasses,
