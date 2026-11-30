@@ -60,7 +60,7 @@ Rules:
 5. An existing BDD scenario keeps its wording, whether or not its automation moves. Its wording changes only to correct an essential error, such as a step that claims a check the step does not make (`edc-bestpractice/bdd/bdd.md` § Agreed Wording Stays Unchanged).
 6. Where two BDD scenarios state the same rule, the scenario at the narrowest location stays and the other is deleted.
 7. Where a BDD scenario and a non-BDD test assert the same rule, the BDD scenario stays and the non-BDD test is deleted.
-8. A BDD scenario that asserts internals no reader of its feature cares about becomes a non-BDD unit test.
+8. A BDD scenario that asserts internals no reader of its feature cares about becomes a non-BDD unit test. This rule applies before rules 6 and 7, which then treat the converted test as a non-BDD test. Where another non-BDD test asserts the converted test's rule, the converted test is deleted.
 9. Non-BDD unit tests, solitary or sociable, cover gaps in the specifications, edge cases and complex logic.
 10. A contract test runs only against the real implementation: real Mill, a real JVM, the real file system. It does not also run against the in-process test doubles.
 11. Out-of-process tests that run Mill share a fixture build where they can. A scenario that changes a shared build restores it with `WorkspaceReset` (`mill-plugin/plugin/integration/src/org/scalatest/mill/WorkspaceReset.scala`). A command whose result several assertions read runs once, as a lazily shared result.

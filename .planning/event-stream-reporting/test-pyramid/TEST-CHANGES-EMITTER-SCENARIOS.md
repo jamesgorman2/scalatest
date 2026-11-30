@@ -6,22 +6,24 @@ The six BDD specs are `E/TestEventLog{Events,FurtherStructure,NodeEvents,Run,Str
 
 ## Decoder scenarios and decoder specs
 
-### EM-015 Delete the decoder scenarios that repeat their run scenario
+### EM-015 Delete the decoder scenarios whose run scenario decodes the same lines
 
-- **Subject:** Every scenario titled "The decoder reads the event log of: …" or "The decoder reads the structure of: …" in `E/TestEventLogNodeEventsSpec.scala` (26), `E/TestEventLogStructureSpec.scala` (60), `E/TestEventLogFurtherStructureSpec.scala` (14) and `E/TestEventLogUserCodeRunsSpec.scala` (20). Also these 13 scenarios of `E/TestEventLogEventsSpec.scala`: "The decoder reads the event log of: MessagesSpec, …" (×7), "… Text: …" (×5) and "… A cause chain with a suppressed throwable".
-- **Problem:** Duplicate. Each scenario decodes the lines that its paired run scenario states. The run scenario matches the written lines to those stated lines, then decodes the written lines and compares them with the same notation.
-- **End state:** Delete. The paired run scenario has the same title without the "The decoder reads … of: " prefix, and it asserts the rule. `EV/TestEventLogDecoderSpec.scala` asserts the decoding of each field.
+- **Subject:** Every scenario titled "The decoder reads the event log of: …" or "The decoder reads the structure of: …" in `E/TestEventLogNodeEventsSpec.scala` (26), `E/TestEventLogStructureSpec.scala` (60), `E/TestEventLogFurtherStructureSpec.scala` (14) and `E/TestEventLogUserCodeRunsSpec.scala` (20).
+- **Problem:** Programmer test as BDD. Each scenario is paired with the run scenario that has the same title without the "The decoder reads … of: " prefix. Each scenario hands the decoder the lines that its paired run scenario states, and compares what the decoder yields with the stated notation. So it asserts only how the decoder reads each field.
+- **End state:** Delete. Rule 8 of [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules converts each scenario to a non-BDD unit test. The paired run scenario compares the written lines with the stated lines on each stated field. It then decodes the written lines and compares them with the stated notation. So rule 7 deletes the converted test. Rule 8 also deletes it, because `EV/TestEventLogDecoderSpec.scala` asserts the decoding of each field.
 - **Depends on:** none
 - **Source:** first analysis § 4.1, D row.
 
-### EM-016 Delete the decoder scenarios that decode stated lines
+### EM-016 Delete the decoder scenarios of TestEventLogEventsSpec
 
-- **Subject:** `E/TestEventLogEventsSpec.scala`: "The decoder reads the event log of: A StackDepth exception"; "… A property check failure"; "… A throwable whose message is null"; "… An assertion with analysis".
-- **Problem:** Programmer test as BDD. Each scenario hands the decoder lines that the test states, which also hold a message and a file pathname (`StatedRun.linesTheDecoderReads`), not the lines that its run scenario writes. So it asserts only how the decoder reads a field, which no reader of the event log's feature acts on. What the event log holds is stated by the run scenario, which EM-018 or EM-019 moves. The first analysis § 4.1 calls these scenarios duplicates of their run scenarios; on the code, they decode other lines.
-- **End state:** Delete. Rule 8 of [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules would convert each to a non-BDD unit test, but each rule already has one:
-  - a StackDepth exception's file and line, a property check, and a throwable with no message: the "reading a throwable" tests of `EV/TestEventLogDecoderSpec.scala`;
+- **Subject:** Every scenario of `E/TestEventLogEventsSpec.scala` titled "The decoder reads the event log of: …" (17): "… MessagesSpec, …" (×7); "… Text: …" (×5); "… A cause chain with a suppressed throwable"; "… A StackDepth exception"; "… A property check failure"; "… A throwable whose message is null"; "… An assertion with analysis".
+- **Problem:** Programmer test as BDD. Each scenario hands the decoder lines that the scenario states, and compares what the decoder yields with the stated notation. So it asserts only how the decoder reads each field. The first analysis § 4.1 calls these scenarios duplicates of their run scenarios. In the code, no run scenario of `E/TestEventLogEventsSpec.scala` compares decoded events with a stated notation.
+- **End state:** Delete. Rule 8 of [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules converts each scenario to a non-BDD unit test, then deletes it, because these non-BDD tests, which stay, assert its rule:
+  - a test's start, its messages, its close and a failure's analysis: the `EV/TestEventLogDecoderSpec.scala` "reading a ScalaTest event" tests of every field of a `TestStarting`, `InfoProvided`, `NoteProvided`, `AlertProvided`, `MarkupProvided`, `TestSucceeded` and `TestFailed`;
+  - a text's escaped characters, its lone surrogates and an empty text: the "reading a string" tests of `EV/TestEventLogDecoderSpec.scala`. These tests also assert the empty text's rule, because the decoder reads an empty text by the same path as any other text. So no test is added;
+  - a cause, a suppressed throwable, a StackDepth exception's file and line, a property check, and a throwable with no message: the "reading a throwable" tests of `EV/TestEventLogDecoderSpec.scala`;
   - the failed code's pathname: `TestEventLogEventsDecoderSpec` (in `E/TestEventLogEventsSpec.scala`) "yield the throwable with that pathname in the file name's place";
-  - an analysis: the `EV/TestEventLogDecoderSpec.scala` "reading a ScalaTest event" test of every field of a `TestFailed`.
+  - the run's start and end, its structure, and the run and suite events around the test's events: the "reading the runStarted event", "reading a structure event", "reading a ScalaTest event" and "reading the runEnded event" tests of `EV/TestEventLogDecoderSpec.scala`.
 - **Depends on:** none
 - **Source:** first analysis § 4.1, D row.
 
@@ -39,7 +41,7 @@ The six BDD specs are `E/TestEventLog{Events,FurtherStructure,NodeEvents,Run,Str
 
 - **Subject:** `E/TestEventLogEventsSpec.scala`: "Text: a text of two lines"; "Text: a text beyond ASCII"; "Text: a text holding a lone surrogate"; "Text: a text holding a tab and a carriage return"; "Text: an empty text"; "A cause chain with a suppressed throwable"; "A property check failure"; "An assertion with analysis".
 - **Problem:** Out of place. Each scenario launches `Framework` with a temporary file, but its rule is what the event log keeps of one value of an event, which the emitter writes. The first analysis § 4.1 calls these scenarios duplicates of `EV/TestEventLogEncoderSpec.scala`. On the code, the encoder spec repeats only part of them: no encoder test writes an empty text, or the frames of a cause and of a suppressed throwable.
-- **End state:** Move to the emitter seam (EM-003). Scenario wording is unchanged. The encoder tests that repeat a scenario's rule are deleted or reduced:
+- **End state:** Move to the emitter seam (EM-003). Scenario wording is unchanged. Each moved scenario compares the written lines with the stated lines only on the test events that its Then step names. The comparison leaves out each event's `item` and `executions`. So a defect in a run or suite event, or in an event's `item` or `executions`, fails none of these scenarios ([SPECIFICATION.md](SPECIFICATION.md) § Success metrics R-001). The encoder tests that repeat a scenario's rule are deleted or reduced:
   - delete "escape a high surrogate that ends the string", whose rule "Text: a text holding a lone surrogate" states;
   - delete "mark a PropertyCheckFailedException as a property check", whose rule "A property check failure" states;
   - reduce "escape a quotation mark, a backslash and every control character, so that the event stays on one line" by the line feed, carriage return and tab, which "Text: a text of two lines" and "Text: a text holding a tab and a carriage return" state;
@@ -53,7 +55,7 @@ The six BDD specs are `E/TestEventLog{Events,FurtherStructure,NodeEvents,Run,Str
 
 - **Subject:** `E/TestEventLogEventsSpec.scala`: "MessagesSpec, …: a test that …" (×7); "A StackDepth exception"; "A throwable whose message is null".
 - **Problem:** Out of place. Each scenario launches `Framework` with a temporary file, but its rule is how the emitter writes a test's messages or failure.
-- **End state:** Move to the emitter seam (EM-003). The message call times are recorded around the run in memory, as they are around the launch today.
+- **End state:** Move to the emitter seam (EM-003). Each message or failure scenario compares the written lines with the stated lines only on the test events that its Then step names. The comparison leaves out each event's `item` and `executions`. So a defect in a run or suite event, or in an event's `item` or `executions`, fails none of these scenarios ([SPECIFICATION.md](SPECIFICATION.md) § Success metrics R-001). The message call times are recorded around the run in memory, as they are around the launch today.
 - **Depends on:** EM-003
 - **Source:** first analysis § 4.1, S row.
 
