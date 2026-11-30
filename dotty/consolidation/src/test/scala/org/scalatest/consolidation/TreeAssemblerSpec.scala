@@ -19,7 +19,7 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
 
   "The tree assembler" when {
 
-    "a test is open when its suite aborts, and the run aborts later" should {
+    "a test is open as its suite aborts, and the run aborts later" should {
       "end the test at the SuiteAborted's time" in {
         val adds = nodeOfRowSuiteRunNamed(
           "adds",
@@ -43,7 +43,7 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
     }
 
     "a suite started and its run completed with neither its SuiteCompleted nor a RunAborted" should {
-      "give the suite no time it was aborted at" in {
+      "give the suite no abort time" in {
         val suite = nodeOfRowSuiteRunNamed("RowSuite", completedRunEnding)
         suite.execution.abortedAt shouldBe None
       }
@@ -66,7 +66,7 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
-    "a suite, scope and test are still open when the run's event stream ends without the run's outcome" should {
+    "a suite, scope and test are open as the event stream ends with no run outcome" should {
       "abort none of them" in {
         val suites = topLevelSuitesFrom(
           """

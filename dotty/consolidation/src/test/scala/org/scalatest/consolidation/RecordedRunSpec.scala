@@ -120,8 +120,8 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
       }
     }
 
-    "fed a structure of a suite holding only a nested suite, then a structure holding the suite's test" should {
-      "take the position of the suite's first scope or test from the later structure" in {
+    "fed two structures of a suite, the first holding only a nested suite" should {
+      "take the position of the suite's first scope or test from the second" in {
         val recorded = recordedRunOf(
           """
           structure
@@ -139,7 +139,7 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
 
   "A message to a scope's second execution" when {
 
-    "reported before its test ran again, though the test ran in the scope's first execution" should {
+    "reported before its test ran again" should {
       "count no execution of the test as started before it" in {
         val messages = messagesToTheStackScopesSecondExecutionAfter("""scope "A stack" execution 2: InfoProvided(message: "before pops")""")
         messages.map(_.childrenStarted) shouldBe Vector(Set.empty)

@@ -66,8 +66,8 @@ private[consolidation] object BuiltNode {
   def placedAtTopLevel(suites: Vector[Suite]): Vector[AssembledNode] =
     placedInOrder(suites)((suite, placement) => suite.placedAs(NodeId.topLevelSuite(suite.suiteId, placement.index), parent = None, position = None))
 
-  // Numbered as the emitter numbers them: a position counts every earlier sibling, and a NodeId's index counts the
-  // earlier siblings that share its suite ID or scope name.
+  // A sibling's position and NodeId index, as the emitter numbers them: the position counts every earlier sibling, and
+  // the index counts the earlier siblings that share its suite ID or scope name.
   private final case class Placement(position: Int, index: Int)
 
   private def placedInOrder[N <: BuiltNode](siblings: Vector[N])(place: (N, Placement) => AssembledNode): Vector[AssembledNode] =
@@ -91,8 +91,14 @@ private[consolidation] object BuiltNode {
 
 /**
  * Builds `AssembledNode` trees, `AssembledRun`s and `ConsolidatedRoot`s in code, with no event fed. Every value has a
- * default, so a test states only what it asserts on. A suite's class is `samples.<name>`, and its suite ID is its class;
- * a scope's label is its name, and a test's is `- <name>`. Change any other field of a `BuiltNode` with `copy`.
+ * default, so a test states only what it asserts on:
+ *
+ *  - A suite's class is `samples.<name>`.
+ *  - A suite's suite ID is its class.
+ *  - A scope's label is its name.
+ *  - A test's label is `- <name>`.
+ *
+ * Change any other field of a `BuiltNode` with `copy`.
  */
 private[consolidation] trait BuiltTrees {
 
