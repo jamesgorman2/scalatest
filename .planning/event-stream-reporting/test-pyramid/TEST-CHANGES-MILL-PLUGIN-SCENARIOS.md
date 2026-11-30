@@ -156,7 +156,7 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
 
 - **Subject** `IT/SeveralModuleSelectorsSpec.scala`, "Module names that sort by character code".
 - **Problem** Out of place, and missing below integration: `C/JsonWriterSpec.scala` "given runs of two modules" holds two names, not names that sort differently by character code.
-- **End state** Move to `dotty/consolidation`'s tests, driving `Consolidation` and `JsonWriter` with modules `B1`, `alpha`, `b10` and `b2`.
+- **End state** Move to `dotty/consolidation`'s tests, driving `Consolidation` and `JsonWriter` with modules `B1`, `alpha`, `b10`, `b2` and `beta`, the modules that the scenario's Then names.
 - **Source** First analysis § 1.3, § 10 ("Unit cases missing").
 
 ### MP-059 Move the compatibility-fixture scenario to the consolidation library
@@ -167,6 +167,7 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
   - Build change: `scalatestConsolidation`'s `Test / unmanagedSourceDirectories` in `project/DottyBuild.scala` gains the fixture's suite folders, `dotty/compatibility-test/src/fixture/scala/compatibility/fixture` and `dotty/compatibility-test/src/fixture/scala-jvm/compatibility/fixture`. These are the folders that `mill-plugin/build.mill` `compatibilityFixtureSuites` copies today. The scenario's expected output holds suites of both folders.
   - The fixture's suites compile against the fork, which the project's test classpath already holds through `commonTestDotty`. The fixture's other sources, `compatibility/recorders` and `scala-jvm/compatibility/timing`, are left out, because the scenario runs none of them.
   - Under the project's `-Werror -Wunused:all`, two fixture tests fail to compile on an unused `fixture` parameter: `FixtureAnyFunSpecSpec` "is pending" (`FunSpecSpecs.scala`) and `FixtureAsyncWordSpecSpec` "be pending" (`WordSpecSpecs.scala`). The build silences warnings in the fixture's sources, for example with `-Wconf:src=.*compatibility-test.src.fixture.*:s`, and the fixture's sources stay unchanged, because their line numbers are in the expected output.
+  - The fixture's suites hold failing and aborting tests, and the library's own sample suites lose `@DoNotDiscover` so that they run as a build tool runs the classes it discovers. `scalatestConsolidation`'s `Test / testOptions` gains a `Tests.Filter` that keeps the packages `samples` and `compatibility.fixture` out of test discovery.
   - The test runs the fixture's suite classes, named in the test, through one `Framework` runner over CO-029's in-memory emitter. CO-029's helper then takes several suite classes, as MP-050's constructor scenario also needs. The test feeds the event log to `Consolidation` as one run of `core.test`, feeds the fixture's two captured lines by hand, and writes the output with `HumanReadableWriter`. `StackFrames` moves with the scenario.
 - **Depends on** CO-029 of [TEST-CHANGES-CONSOLIDATION.md](TEST-CHANGES-CONSOLIDATION.md), and so EM-001 of [TEST-CHANGES-EMITTER.md](TEST-CHANGES-EMITTER.md).
 - **Source** First analysis § 1.4, § 6 (R10).
