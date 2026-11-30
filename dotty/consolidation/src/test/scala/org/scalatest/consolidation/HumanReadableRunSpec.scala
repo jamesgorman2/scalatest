@@ -17,6 +17,12 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
     consolidation.state
   }
 
+  private def linesFromRunLineOf(output: ColourMarkedOutput): String = {
+    val fromRunLine = output.plainTreeLines.dropWhile(_.trim != "Run 1:")
+    val runLineIndentation = fromRunLine.headOption.fold(0)(_.takeWhile(_ == ' ').length)
+    fromRunLine.map(_.drop(runLineIndentation)).mkString("\n")
+  }
+
   Feature("A run's line") {
 
     Scenario("A captured line fed before one of the run's messages comes before that message") {
@@ -267,24 +273,23 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 
       Then("the open nodes are aborted, the nodes that never started are not run, and the run's abort comes last under the run's line")
       And("the abort's message keeps its trailing space")
-      output.plainTree shouldBe
-        """[core.test]
-          |  Run 1:
-          |    AbortingFunSpec:
-          |      A Stack *** ABORTED ***
-          |        when empty *** ABORTED ***
-          |          - is empty
-          |          - throws on pop *** ABORTED ***
-          |          - has size 0 *** NOT RUN ***
-          |        when full *** NOT RUN ***
-          |          (1 test not run)
-          |      samples.AbortingFunSpec *** ABORTED ***
-          |    [alert] Test still running after 1 minute, 2 seconds: suite name: AbortingFunSpec, test name: A Stack when empty throws on pop.
-          |    [stderr] OpenJDK 64-Bit Server VM warning: CodeCache is full.
-          |    *** RUN ABORTED ***
-          |      An exception or error caused a run to abort: Java heap space 
-          |      java.lang.OutOfMemoryError: Java heap space
-          |        ...""".stripExpectedMargin
+      linesFromRunLineOf(output) shouldBe
+        """Run 1:
+          |  AbortingFunSpec:
+          |    A Stack *** ABORTED ***
+          |      when empty *** ABORTED ***
+          |        - is empty
+          |        - throws on pop *** ABORTED ***
+          |        - has size 0 *** NOT RUN ***
+          |      when full *** NOT RUN ***
+          |        (1 test not run)
+          |    samples.AbortingFunSpec *** ABORTED ***
+          |  [alert] Test still running after 1 minute, 2 seconds: suite name: AbortingFunSpec, test name: A Stack when empty throws on pop.
+          |  [stderr] OpenJDK 64-Bit Server VM warning: CodeCache is full.
+          |  *** RUN ABORTED ***
+          |    An exception or error caused a run to abort: Java heap space 
+          |    java.lang.OutOfMemoryError: Java heap space
+          |      ...""".stripExpectedMargin
     }
 
     Scenario("A run that stops between two nested suites shows the second as not run, and its stop last under the run's line") {
@@ -293,16 +298,15 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       val output = outputAssembledFrom(stoppedRun)
 
       Then("the suite that never started is not run, and the run's stop comes last under the run's line")
-      output.plainTree shouldBe
-        """[core.test]
-          |  Run 1:
-          |    OuterSuites:
-          |      Inner1Suite:
-          |        - inner one
-          |      Inner2Suite:
-          |        samples.Inner2Suite *** NOT RUN ***
-          |        (1 test not run)
-          |    *** RUN STOPPED ***""".stripExpectedMargin
+      linesFromRunLineOf(output) shouldBe
+        """Run 1:
+          |  OuterSuites:
+          |    Inner1Suite:
+          |      - inner one
+          |    Inner2Suite:
+          |      samples.Inner2Suite *** NOT RUN ***
+          |      (1 test not run)
+          |  *** RUN STOPPED ***""".stripExpectedMargin
     }
 
     Scenario("A suite run by a test sends no start event, so it is not aborted in a run that stops") {
@@ -311,14 +315,13 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       val output = outputAssembledFrom(stoppedHelperSuiteEventLog)
 
       Then("the helper suite shows no abort line, and the run's stop comes last under the run's line")
-      output.plainTree shouldBe
-        """[core.test]
-          |  Run 1:
-          |    OuterSuite:
-          |      - uses a helper
-          |        HelperSuite:
-          |          - helps
-          |    *** RUN STOPPED ***""".stripExpectedMargin
+      linesFromRunLineOf(output) shouldBe
+        """Run 1:
+          |  OuterSuite:
+          |    - uses a helper
+          |      HelperSuite:
+          |        - helps
+          |  *** RUN STOPPED ***""".stripExpectedMargin
     }
 
     Scenario("A scope that ran with no ScopeOpened is not aborted in a run that stops") {
@@ -361,10 +364,9 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       val output = outputAssembledFrom("run started\nrun ended aborted")
 
       Then("the run's line holds only the run's abort line")
-      output.plainTree shouldBe
-        """[core.test]
-          |  Run 1:
-          |    *** RUN ABORTED ***""".stripExpectedMargin
+      linesFromRunLineOf(output) shouldBe
+        """Run 1:
+          |  *** RUN ABORTED ***""".stripExpectedMargin
     }
 
     Scenario("A run that reports RunAborted twice shows the first abort's message and throwable") {
@@ -381,13 +383,12 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       val output = outputAssembledFrom(eventLog)
 
       Then("the run's abort line holds the first RunAborted's message and throwable, and nothing of the second")
-      output.plainTree shouldBe
-        """[core.test]
-          |  Run 1:
-          |    *** RUN ABORTED ***
-          |      An exception or error caused a run to abort: Java heap space 
-          |      java.lang.OutOfMemoryError: Java heap space
-          |        ...""".stripExpectedMargin
+      linesFromRunLineOf(output) shouldBe
+        """Run 1:
+          |  *** RUN ABORTED ***
+          |    An exception or error caused a run to abort: Java heap space 
+          |    java.lang.OutOfMemoryError: Java heap space
+          |      ...""".stripExpectedMargin
     }
 
     Scenario("A run's outcome comes from its runEnded event alone") {

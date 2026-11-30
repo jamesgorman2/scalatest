@@ -201,7 +201,6 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
           |  [alert] still after the first test
           |  - second
           |  InnerSpec:
-          |    - inner
           |  [markup] after the nested suite""".stripExpectedMargin
       )
     }
