@@ -5,8 +5,8 @@ private[tools] final case class StatedRun(
   eventLogInNotation: String,
   eventLogInFormat: List[String],
   eventNamesOfEachNode: Map[NodePath, Vector[String]] = Map.empty,
-  eventLogTheDecoderReads: Option[List[String]] = None
+  decoderLinesOverride: Option[List[String]] = None
 ) {
 
-  def linesTheDecoderReads: List[String] = eventLogTheDecoderReads.getOrElse(eventLogInFormat)
+  def linesTheDecoderReads: List[String] = decoderLinesOverride.getOrElse(eventLogInFormat)
 }
