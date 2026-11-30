@@ -62,9 +62,27 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     def addAll(parts: TestRunPart*): Unit =
       TestRunBuilder.build(parts*).items.foreach {
         case BuiltRunItem.Event(built) => feed.add(runEventOf(built))
-        case BuiltRunItem.CapturedLine(CapturedStream.Stdout, line) => feed.add(CapturedLine.Stdout(line))
-        case BuiltRunItem.CapturedLine(CapturedStream.Stderr, line) => feed.add(CapturedLine.Stderr(line))
+        case BuiltRunItem.CapturedLine(stream, line) => feed.add(capturedLineOf(stream, line))
       }
+  }
+
+  def rootAssembledFrom(eventLog: String): ConsolidatedRoot = rootAssembledFrom(TestRunPart.Events(eventLog))
+
+  def rootAssembledFrom(parts: TestRunPart*): ConsolidatedRoot = {
+    val assembly = TestRunBuilder.build(parts*).items.foldLeft(RunAssembly(module, None)) {
+      case (assembly, BuiltRunItem.Event(built)) => assembly.added(built.event)
+      case (assembly, BuiltRunItem.CapturedLine(stream, line)) => assembly.added(capturedLineOf(stream, line))
+    }
+    consolidatedRoot(Vector(consolidatedModule(Vector(assembly.assembled(assembly.assembledWholeEventStream)))))
+  }
+
+  extension (root: ConsolidatedRoot) {
+
+    def colourMarkedOutput: ColourMarkedOutput =
+      ColourMarkedOutput(
+        new HumanReadableOutput(root, showsDurations = false, filteringCharacters = Set.empty).lines.toVector
+          .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(coloured = true)))
+      )
   }
 
   def runEventsOf(parts: TestRunPart*): Vector[RunEvent] = TestRunBuilder.build(parts*).events.map(runEventOf)
@@ -74,6 +92,12 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   def recordedRunOf(events: Seq[TestEventLogEvent]): RecordedRun = events.foldLeft(RecordedRun.empty)(_.added(_))
 
   private def runEventOf(built: BuiltEvent): RunEvent = RunEvent.of(built.event)
+
+  private def capturedLineOf(stream: CapturedStream, line: String): CapturedLine =
+    stream match {
+      case CapturedStream.Stdout => CapturedLine.Stdout(line)
+      case CapturedStream.Stderr => CapturedLine.Stderr(line)
+    }
 
   final class HumanReadableLines extends (String => Unit) {
 

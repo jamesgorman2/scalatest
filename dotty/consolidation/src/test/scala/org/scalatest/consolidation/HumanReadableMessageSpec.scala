@@ -150,7 +150,7 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
 
       Then("the info sits under the scope's line, between its test and its nested scope")
       output shouldBe
@@ -192,7 +192,7 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
 
       Then("each message sits under the suite's name line, placed by the children that had started, in the order the run reported them")
       output shouldBe
@@ -231,7 +231,7 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
 
       Then("the info sits after the second test and before the third")
       output shouldBe
@@ -269,7 +269,7 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
 
       Then("the failure's lines come first, then the info sent before the helper suite, the suite, and the info sent after it")
       output shouldBe

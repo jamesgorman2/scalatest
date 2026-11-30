@@ -218,7 +218,7 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
       )
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
 
       Then("the test's abort line, with the throwable's lines under it, replaces its success line")
       output shouldBe
@@ -237,7 +237,7 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
       )
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
 
       Then("the test's abort line, with the throwable's lines under it, replaces its failure lines")
       output shouldBe

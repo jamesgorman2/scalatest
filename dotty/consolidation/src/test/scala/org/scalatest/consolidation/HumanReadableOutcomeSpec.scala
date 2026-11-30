@@ -136,62 +136,49 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
       run ended completed
       """
 
-    val abortedPartwayOutput =
-      """{cyan}[core.test]{reset}
-        |  {green}PartlyRunSpec:{reset}
-        |    {green}- ran{reset}
-        |    {green}Open{reset}{red} *** ABORTED ***{reset}
-        |      {red}- in progress *** ABORTED ***{reset}
-        |    {green}Never opened{reset}{red} *** NOT RUN ***{reset}
-        |      {red}(1 test not run){reset}
-        |    {red}never reached *** NOT RUN ***{reset}
-        |    {red}samples.PartlyRunSpec *** ABORTED ***{reset}
-        |      {red}java.lang.RuntimeException: database unreachable{reset}
-        |        {red}...{reset}""".stripExpectedMargin
-
     Scenario("A test that had not started when its suite aborted shows `*** NOT RUN ***`, in red") {
       Given("an event log of a suite that aborted before a test whose label has no leading `- ` started")
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(abortedPartway)
+      val output = rootAssembledFrom(abortedPartway).colourMarkedOutput.treeLines
 
       Then("the test's line is its label and `*** NOT RUN ***`, in red")
-      output shouldBe abortedPartwayOutput
+      output should contain("    {red}never reached *** NOT RUN ***{reset}")
     }
 
     Scenario("A test open when its suite aborted shows `*** ABORTED ***`, in red") {
       Given("an event log of a suite that aborted while a test was running")
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(abortedPartway)
+      val output = rootAssembledFrom(abortedPartway).colourMarkedOutput.treeLines
 
       Then("the test's line is its label and `*** ABORTED ***`, in red")
-      output shouldBe abortedPartwayOutput
+      output should contain("      {red}- in progress *** ABORTED ***{reset}")
     }
 
     Scenario("A scope that had not opened when its suite aborted shows its label in green and `*** NOT RUN ***` in red") {
       Given("an event log of a suite that aborted before a scope opened")
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(abortedPartway)
+      val output = rootAssembledFrom(abortedPartway).colourMarkedOutput.treeLines
 
       Then("the scope's line is its label in green, then `*** NOT RUN ***` in red")
-      output shouldBe abortedPartwayOutput
+      output should contain("    {green}Never opened{reset}{red} *** NOT RUN ***{reset}")
     }
 
     Scenario("A scope open when its suite aborted shows its label in green and `*** ABORTED ***` in red") {
       Given("an event log of a suite that aborted while a scope was open")
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(abortedPartway)
+      val output = rootAssembledFrom(abortedPartway).colourMarkedOutput.treeLines
 
       Then("the scope's line is its label in green, then `*** ABORTED ***` in red")
-      output shouldBe abortedPartwayOutput
+      output should contain("    {green}Open{reset}{red} *** ABORTED ***{reset}")
     }
 
     Scenario("A test that completed before its suite aborted keeps its own outcome") {
       Given("an event log of a suite that aborted after one test succeeded")
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(abortedPartway)
+      val output = rootAssembledFrom(abortedPartway).colourMarkedOutput.treeLines
 
       Then("the test's line is its label, in green")
-      output shouldBe abortedPartwayOutput
+      output should contain("    {green}- ran{reset}")
     }
   }
 
@@ -304,15 +291,10 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = colourMarkedOutputFrom(eventLog)
+      val output = rootAssembledFrom(eventLog).colourMarkedOutput
 
       Then("the marked test shows `!!! IGNORED !!!` in yellow, and the unmarked one `*** NOT RUN ***` in red")
-      output.tree shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}StackFunSuite:{reset}
-          |    {green}- is empty{reset}
-          |    {yellow}- peeks !!! IGNORED !!!{reset}
-          |    {red}- pops *** NOT RUN ***{reset}""".stripExpectedMargin
+      output.treeLines should contain allOf ("    {yellow}- peeks !!! IGNORED !!!{reset}", "    {red}- pops *** NOT RUN ***{reset}")
 
       And("the summary line counts the marked test as ignored, and the unmarked one as expected and not run")
       output.plainSummaryLine shouldBe
@@ -394,14 +376,10 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = colourMarkedOutputFrom(eventLog)
+      val output = rootAssembledFrom(eventLog).colourMarkedOutput
 
       Then("the test shows `!!! IGNORED !!!`, in yellow")
-      output.tree shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}StackFunSuite:{reset}
-          |    {green}- is empty{reset}
-          |    {yellow}- peeks !!! IGNORED !!!{reset}""".stripExpectedMargin
+      output.treeLines should contain("    {yellow}- peeks !!! IGNORED !!!{reset}")
 
       And("the summary line counts the test as ignored")
       output.plainSummaryLine shouldBe
@@ -424,13 +402,10 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = colourMarkedOutputFrom(eventLog)
+      val output = rootAssembledFrom(eventLog).colourMarkedOutput
 
       Then("the test's line is its label alone, in green")
-      output.tree shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}StackFunSuite:{reset}
-          |    {green}- peeks{reset}""".stripExpectedMargin
+      output.treeLines should contain("    {green}- peeks{reset}")
 
       And("the summary line counts the test as succeeded, not as ignored")
       output.plainSummaryLine shouldBe

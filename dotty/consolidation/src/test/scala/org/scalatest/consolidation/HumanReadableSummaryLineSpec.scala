@@ -141,7 +141,7 @@ final class HumanReadableSummaryLineSpec extends AnyFeatureSpec with GivenWhenTh
 
       When("the library consolidates it")
       Then("the summary line counts the two tests that ran, and neither attributed test")
-      colourMarkedOutputFrom(eventLog).summaryLine shouldBe
+      rootAssembledFrom(eventLog).colourMarkedOutput.summaryLine shouldBe
         "{cyan}Suites: 3 of 3 completed, {reset}{red}0 aborted{reset}" +
           "{cyan}. Tests: 2 of 2 run: {reset}{green}succeeded 2{reset}{cyan}, {reset}{red}failed 0{reset}" +
           "{cyan}, {reset}{yellow}canceled 0{reset}{cyan}, {reset}{yellow}ignored 0{reset}{cyan}, {reset}{yellow}pending 0{reset}"
@@ -173,7 +173,7 @@ final class HumanReadableSummaryLineSpec extends AnyFeatureSpec with GivenWhenTh
 
       When("the library consolidates it")
       Then("the summary line counts the suites and the test that ran, and neither the attributed suite nor its test")
-      colourMarkedOutputFrom(eventLog).summaryLine shouldBe
+      rootAssembledFrom(eventLog).colourMarkedOutput.summaryLine shouldBe
         "{cyan}Suites: 2 of 2 completed, {reset}{red}0 aborted{reset}" +
           "{cyan}. Tests: 1 of 1 run: {reset}{green}succeeded 1{reset}{cyan}, {reset}{red}failed 0{reset}" +
           "{cyan}, {reset}{yellow}canceled 0{reset}{cyan}, {reset}{yellow}ignored 0{reset}{cyan}, {reset}{yellow}pending 0{reset}"
