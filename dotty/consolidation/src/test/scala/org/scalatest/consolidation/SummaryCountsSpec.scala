@@ -5,8 +5,6 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class SummaryCountsSpec extends AnyWordSpec with should.Matchers with BuiltTrees {
 
-  private def runHolding(topLevelSuites: BuiltNode.Suite*): AssembledRun = assembledRun(assembledEventStream(topLevelSuites))
-
   private def countsOf(runs: AssembledRun*): SummaryCounts = SummaryCounts.of(runs)
 
   private val oneCompletedSuite: SummaryCounts = SummaryCounts.none.copy(suitesExpected = 1, completed = 1)

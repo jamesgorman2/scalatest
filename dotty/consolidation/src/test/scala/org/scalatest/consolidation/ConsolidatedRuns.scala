@@ -81,9 +81,13 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   def outputAssembledFrom(parts: TestRunPart*): ColourMarkedOutput = outputOfRuns(runAssembledFrom(RunAssembly(module, None), parts*))
 
-  def humanReadableOutputOf(root: ConsolidatedRoot, showsDurations: Boolean = false): ColourMarkedOutput =
+  def humanReadableOutputOf(
+    root: ConsolidatedRoot,
+    showsDurations: Boolean = false,
+    filteringCharacters: Set[FilteringCharacter] = Set.empty
+  ): ColourMarkedOutput =
     ColourMarkedOutput(
-      new HumanReadableOutput(root, showsDurations, filteringCharacters = Set.empty).lines.toVector
+      new HumanReadableOutput(root, showsDurations, filteringCharacters).lines.toVector
         .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(true)))
     )
 
@@ -91,13 +95,14 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     module: ConsolidatedModule,
     rootAttachments: Attachments = Attachments.none,
     rootTimes: TimeRange = TimeRange.unmeasured,
-    showsDurations: Boolean = false
+    showsDurations: Boolean = false,
+    filteringCharacters: Set[FilteringCharacter] = Set.empty
   ): ColourMarkedOutput =
-    humanReadableOutputOf(consolidatedRoot(Vector(module), rootTimes, rootAttachments), showsDurations)
+    humanReadableOutputOf(consolidatedRoot(Vector(module), rootTimes, rootAttachments), showsDurations, filteringCharacters)
 
   def outputOfRuns(runs: AssembledRun*): ColourMarkedOutput = outputOfModule(consolidatedModule(runs))
 
-  def outputOfRunHolding(topLevelSuites: BuiltNode.Suite*): ColourMarkedOutput = outputOfRuns(assembledRun(assembledEventStream(topLevelSuites)))
+  def outputOfRunHolding(topLevelSuites: BuiltNode.Suite*): ColourMarkedOutput = outputOfRuns(runHolding(topLevelSuites*))
 
   /** Matches an output whose tree lines, with colour markers removed, show the lines `outline` names:
     *
@@ -230,9 +235,6 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   def runOfCalculatorSuiteEndingWith(runEnding: Seq[String], events: String*): TestRunPart =
     TestRunPart.Events(runEndingWith(runEnding, eventLogOfSuite("CalculatorSuite", addsTest, events*)))
 
-  def calculatorSuiteRunEndedBy(closingEvent: String, ended: String): TestRunPart =
-    runOfCalculatorSuiteEndingWith(Vector(closingEvent, s"run ended $ended"), addsSucceeds*)
-
   def runOfCalculatorSuiteHolding(nodes: String, events: String*): TestRunPart =
     TestRunPart.Events(completedRunOf(eventLogOfSuite("CalculatorSuite", nodes, events*)))
 
@@ -291,8 +293,6 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   def colourMarkedTreeFrom(eventLog: String): String = colourMarkedTreeFrom(TestRunPart.Events(eventLog))
 
   def colourMarkedTreeFrom(parts: TestRunPart*): String = colourMarkedOutputFrom(parts*).tree
-
-  def colourMarkedOutputFrom(eventLog: String): ColourMarkedOutput = colourMarkedOutputFrom(TestRunPart.Events(eventLog))
 
   def colourMarkedOutputFrom(parts: TestRunPart*): ColourMarkedOutput = colourMarkedOutputAfter(_.addRunOf(parts*))
 

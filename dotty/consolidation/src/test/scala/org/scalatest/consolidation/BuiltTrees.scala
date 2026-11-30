@@ -46,6 +46,14 @@ private[consolidation] object BuiltExecution {
 
   val succeeded: BuiltExecution = endedAs(NodeOutcome.Succeeded)
 
+  val succeededOnSecondExecution: BuiltExecution = succeeded.copy(index = Some(ExecutionIndex(2)))
+
+  val ignored: BuiltExecution = neverStartedAs(NodeOutcome.Ignored)
+
+  val pending: BuiltExecution = endedAs(NodeOutcome.Pending)
+
+  val aborted: BuiltExecution = endedAs(NodeOutcome.Aborted)
+
   private def nodeEventAt(millis: Long, duration: Option[Duration]): NodeEvent =
     NodeEvent(Instant.ofEpochMilli(millis), duration, location = None, threadName = TestRunBuilder.defaultThreadName)
 }
@@ -183,6 +191,14 @@ private[consolidation] trait BuiltTrees {
       case _ => throw new IllegalArgumentException(s"$event is not a RunAborted")
     }
 
+  def providedInfo(text: String): ProvidedMessage = providedMessage(s"""InfoProvided(message: "$text")""")
+
+  def providedMarkup(text: String): ProvidedMessage = providedMessage(s"""MarkupProvided(text: "$text")""")
+
+  def providedNote(text: String): ProvidedMessage = providedMessage(s"""NoteProvided(message: "$text")""")
+
+  def providedAlert(text: String): ProvidedMessage = providedMessage(s"""AlertProvided(message: "$text")""")
+
   def runClosingAfter(durationMillis: Long): RunClosing = RunClosing(Instant.EPOCH, Some(Duration.ofMillis(durationMillis)), summary = None)
 
   def stdout(line: String): RunOutput = RunOutput.Captured(CapturedLine.Stdout(line))
@@ -220,6 +236,11 @@ private[consolidation] trait BuiltTrees {
     module: ModuleName = this.module
   ): AssembledRun =
     AssembledRun(module, worker, eventStream, output, assignedTestClasses)
+
+  def runHolding(topLevelSuites: BuiltNode.Suite*): AssembledRun = runEndedAs(RunOutcome.Completed)(topLevelSuites*)
+
+  def runEndedAs(outcome: RunOutcome)(topLevelSuites: BuiltNode.Suite*): AssembledRun =
+    assembledRun(assembledEventStream(topLevelSuites, outcome = Some(outcome)))
 
   def consolidatedModule(
     runs: Seq[AssembledRun] = Vector(assembledRun()),
