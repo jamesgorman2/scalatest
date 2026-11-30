@@ -227,7 +227,7 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
       val eventLog = new InMemoryEventLog
       eventsReportedByScalaTestRunnerAlongside(Some(eventLog.emitter)) { runner =>
         Given("a build tool's runner constructed with the runner argument, waiting for the events of a sub-process")
-        // done() waits for the thread that relays a sub-process's events, so a thread that waits for nothing else stands in for it.
+        // done() waits for the thread that relays a sub-process's events, so a thread blocked on a latch stands in for it.
         val subProcessEventsEnd = new CountDownLatch(1)
         val serverThread = new Thread(
           () => {
