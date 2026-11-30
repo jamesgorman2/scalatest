@@ -37,40 +37,46 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       }
     }.runNode
 
-  private def endedWithOneRun(consolidation: Consolidation): Unit = {
-    consolidation.addRunOf(completedRun)
-    consolidation.end()
-  }
+  private def endedWithOneRunInto(writers: ConsolidatedWriter*): Unit = consolidateInto(writers)(_.addRunOf(completedRun))
 
   private def chunksWrittenForRootFailure(message: String): Vector[String] = {
     var chunks = Vector.empty[String]
-    val consolidation = Consolidation.start(Vector(JsonWriter(chunk => chunks :+= chunk)))
-    consolidation.addRootFailure(message)
-    consolidation.end()
+    consolidateInto(Vector(JsonWriter(chunk => chunks :+= chunk)))(_.addRootFailure(message))
     chunks
+  }
+
+  private def clockedJsonOutputAfter(act: (Consolidation, SettableClock) => Unit): RecordingJsonWriter = {
+    val clock = clockAt(0L)
+    jsonOutputAfter(clock)(consolidation => act(consolidation, clock))
+  }
+
+  private def startAndEndModule(consolidation: Consolidation, clock: SettableClock, startedAt: Long, endedAt: Long): Unit = {
+    clock.setTo(startedAt)
+    consolidation.startModule(module)
+    clock.setTo(endedAt)
+    consolidation.endModule(module)
+  }
+
+  private def jsonOutputOfRoot(times: TimeRange): JsonValue = {
+    val json = new RecordingJsonWriter
+    json(ConsolidatedRoot(buildTool, Vector.empty, times, Vector.empty, Attachments.none))
+    json.root
   }
 
   "A consolidation" when {
 
-    "started with no JSON writer" should {
-      "write the same human-readable output as one started with a JSON writer" in {
+    "written with no JSON writer" should {
+      "write the same human-readable output as one written with a JSON writer" in {
         val withoutJson = new HumanReadableLines
-        endedWithOneRun(startedWithColour(withoutJson))
+        endedWithOneRunInto(withoutJson.coloured)
         val withJson = new HumanReadableLines
-        endedWithOneRun(Consolidation.start(Vector(withJson.coloured, new RecordingJsonWriter)))
+        endedWithOneRunInto(withJson.coloured, new RecordingJsonWriter)
         withoutJson.lines shouldBe withJson.lines
       }
     }
 
-    "started with a JSON writer" should {
-      "write nothing to it before it ends" in {
-        val json = new RecordingJsonWriter
-        val consolidation = startedWithoutMill(json)
-        consolidation.addRunOf(completedRun)
-        json.texts shouldBe empty
-      }
-
-      "write the JSON output to it once when it ends" in {
+    "written with a JSON writer" should {
+      "write the JSON output to it once" in {
         jsonOutputAfter(_.addRunOf(completedRun)).texts should have size 1
       }
     }
@@ -90,18 +96,19 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
   "The JSON output's root" when {
 
-    "given a build tool, module selectors, both of its times, a failure and output" should {
-      "hold them, with its outcome and duration, in a fixed order" in {
+    "given a build tool, module selectors, a failure and output, and started and ended by its clock" should {
+      "hold them, with its outcome, times and duration, in a fixed order" in {
         val json = new RecordingJsonWriter
-        val consolidation = Consolidation.start(
+        val clock = clockAt(1000L)
+        consolidateInto(
           Vector(json),
           moduleSelectors = Vector(ModuleSelector("__.test", Vector(ModuleName("app.test"), module)), moduleSelectedAsItself),
-          buildTool = Some(BuildTool("Mill", "1.3.1")),
-          startedAt = Some(Instant.ofEpochMilli(1000L))
-        )
-        consolidation.addRootOutput(CapturedLine.Stderr("discovering\n"))
-        consolidation.addRootFailure("discovery failed")
-        consolidation.end(Some(Instant.ofEpochMilli(1600L)))
+          clock = clock
+        ) { consolidation =>
+          consolidation.addRootOutput(CapturedLine.Stderr("discovering\n"))
+          consolidation.addRootFailure("discovery failed")
+          clock.setTo(1600L)
+        }
         json.root shouldBe objectOf(
           "kind" -> text("root"),
           "scalaTestVersion" -> text(Consolidation.scalaTestVersion),
@@ -121,19 +128,24 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       }
     }
 
-    "given only its start time" should {
-      "have no duration" in {
-        val json = new RecordingJsonWriter
-        Consolidation.start(Vector(json), startedAt = Some(Instant.ofEpochMilli(1000L))).end()
-        json.root.keys should contain("startedAt")
-        json.root.keys should contain noneOf ("endedAt", "duration")
+    "written from a root with only its start time" should {
+      "have no end time or duration" in {
+        val root = jsonOutputOfRoot(TimeRange.startingAt(Instant.ofEpochMilli(1000L)))
+        root("startedAt") shouldBe integer(1000L)
+        root.keys should contain noneOf ("endedAt", "duration")
+      }
+    }
+
+    "written from a root with no times" should {
+      "have no start time, end time or duration" in {
+        jsonOutputOfRoot(TimeRange.unmeasured).keys should contain noneOf ("startedAt", "endedAt", "duration")
       }
     }
 
     "given no module selector" should {
       "hold an empty list of them" in {
         val json = new RecordingJsonWriter
-        Consolidation.start(Vector(json)).end()
+        consolidateInto(Vector(json))(_ => ())
         json.root("moduleSelectors") shouldBe arrayOf()
       }
     }
@@ -180,10 +192,10 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
   "A module of the JSON output" when {
 
-    "timed with both of its times" should {
-      "hold them and its duration, then its run nodes" in {
-        val json = jsonOutputAfter { consolidation =>
-          consolidation.timeModule(module, Some(Instant.ofEpochMilli(2000L)), Some(Instant.ofEpochMilli(2750L)))
+    "started and ended" should {
+      "hold its times and its duration, then its run nodes" in {
+        val json = clockedJsonOutputAfter { (consolidation, clock) =>
+          startAndEndModule(consolidation, clock, startedAt = 2000L, endedAt = 2750L)
           consolidation.addRunOf(completedRun)
         }
         json.module.keys shouldBe Vector("kind", "name", "startedAt", "endedAt", "duration", "contents")
@@ -195,20 +207,27 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       }
     }
 
-    "timed with only its end time" should {
-      "have no duration" in {
-        val json = jsonOutputAfter { consolidation =>
-          consolidation.timeModule(module, None, Some(Instant.ofEpochMilli(2750L)))
+    "ended without being started" should {
+      "hold only its end time, with no duration" in {
+        val json = clockedJsonOutputAfter { (consolidation, clock) =>
+          clock.setTo(2750L)
+          consolidation.endModule(module)
           consolidation.addRunOf(completedRun)
         }
         json.module.keys shouldBe Vector("kind", "name", "endedAt", "contents")
       }
     }
 
-    "timed with no run" should {
+    "started and ended with no run" should {
       "be written with no run node" in {
-        val json = jsonOutputAfter(_.timeModule(module, Some(Instant.ofEpochMilli(2000L)), Some(Instant.ofEpochMilli(2750L))))
+        val json = clockedJsonOutputAfter((consolidation, clock) => startAndEndModule(consolidation, clock, startedAt = 2000L, endedAt = 2750L))
         json.module("contents") shouldBe arrayOf()
+      }
+    }
+
+    "given a run but neither started nor ended" should {
+      "have no start time, end time or duration" in {
+        jsonOutputOfRun(completedRun).module.keys should contain noneOf ("startedAt", "endedAt", "duration")
       }
     }
 
@@ -224,8 +243,8 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
     "given failures and output, interleaved, with its times and a run" should {
       "hold its outcome, failures, times, run node and output in that order, with failures and lines in the order attached" in {
-        val json = jsonOutputAfter { consolidation =>
-          consolidation.timeModule(module, Some(Instant.ofEpochMilli(2000L)), Some(Instant.ofEpochMilli(2750L)))
+        val json = clockedJsonOutputAfter { (consolidation, clock) =>
+          startAndEndModule(consolidation, clock, startedAt = 2000L, endedAt = 2750L)
           consolidation.addModuleFailure(module, "first failure")
           consolidation.addModuleOutput(module, CapturedLine.Stdout("loading samples.Noisy\n"))
           consolidation.addModuleOutput(module, CapturedLine.Stderr("warn: slow discovery\r\n"))

@@ -13,7 +13,7 @@ private[consolidation] final case class TimeRange(startedAt: Option[Instant], en
 }
 
 private[consolidation] object TimeRange {
-  
+
   def startingAt(startedAt: Instant): TimeRange = TimeRange(Some(startedAt), None)
   
   def of(startedAt: Instant, endedAt: Instant): TimeRange = TimeRange(Some(startedAt), Some(endedAt))

@@ -62,10 +62,7 @@ private[mill] final class TestCommand private (
       runTask.failureIn(runResults).foreach(failure => consolidation.addModuleFailure(runTask.module.name, failure))
     }
     val endedState = consolidation.end()
-    consolidation.write(
-      stdoutWriter.toVector ++ outputFiles.writers
-    ) 
-    
+    consolidation.write(stdoutWriter.toVector ++ outputFiles.writers)
     outputFiles.writeFailure.toLeft(()).flatMap { _ =>
       if (endedState.failed)
         Left(TestCommandFailure.ModulesFailed(consolidation.modulesFailingTheTestCommand))

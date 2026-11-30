@@ -17,7 +17,7 @@
           "type": "string"
         },
         "buildTool": {
-          "description": "The build tool that started the runs and its running version. Absent where the consolidation library's caller gives no build tool.",
+          "description": "The build tool that started the runs and its running version, which the consolidation library's caller gives.",
           "$ref": "#/$defs/buildTool"
         },
         "moduleSelectors": {
@@ -36,15 +36,15 @@
           "items": { "$ref": "#/$defs/failure" }
         },
         "startedAt": {
-          "description": "The root's start time, which the consolidation library's caller gives. Absent where the caller gives none.",
+          "description": "The time at which the consolidation started, by the clock that the consolidation library's caller gives.",
           "$ref": "#/$defs/epochMillis"
         },
         "endedAt": {
-          "description": "The root's end time, which the consolidation library's caller gives. Absent where the caller gives none.",
+          "description": "The time at which the consolidation ended, by the same clock.",
           "$ref": "#/$defs/epochMillis"
         },
         "duration": {
-          "description": "`endedAt` less `startedAt`. Absent unless both are present.",
+          "description": "`endedAt` less `startedAt`.",
           "$ref": "#/$defs/milliseconds"
         },
         "contents": {
@@ -59,15 +59,12 @@
           "items": { "$ref": "#/$defs/capturedOutput" }
         }
       },
-      "required": ["kind", "scalaTestVersion", "moduleSelectors", "contents"],
+      "required": ["kind", "scalaTestVersion", "buildTool", "moduleSelectors", "startedAt", "endedAt", "duration", "contents"],
       "additionalProperties": false,
       "dependentRequired": {
         "outcome": ["failures"],
-        "failures": ["outcome"],
-        "duration": ["startedAt", "endedAt"]
-      },
-      "if": { "required": ["startedAt", "endedAt"] },
-      "then": { "required": ["duration"] }
+        "failures": ["outcome"]
+      }
     },
     "buildTool": {
       "description": "The build tool that started the runs, and its running version.",
@@ -137,11 +134,11 @@
           "items": { "$ref": "#/$defs/failure" }
         },
         "startedAt": {
-          "description": "The module's start time, which the consolidation library's caller gives. Absent where the caller gives none.",
+          "description": "The time at which the consolidation library's caller last started the module, by the clock the caller gives. Absent where the caller did not start it.",
           "$ref": "#/$defs/epochMillis"
         },
         "endedAt": {
-          "description": "The module's end time, which the consolidation library's caller gives. Absent where the caller gives none.",
+          "description": "The time at which the caller last ended the module, by the same clock. Absent where the caller did not end it after last starting it.",
           "$ref": "#/$defs/epochMillis"
         },
         "duration": {

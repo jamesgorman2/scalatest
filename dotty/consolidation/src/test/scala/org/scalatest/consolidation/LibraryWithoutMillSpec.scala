@@ -21,18 +21,22 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
     """
   )
 
-  Feature("The library writes human-readable output only once every run's event stream has ended") {
+  Feature("The library writes human-readable output only once every run's event stream and the consolidation have ended") {
 
     Scenario("A completed run whose event stream is held open") {
       Given("an event log of a completed run")
       val output = new HumanReadableLines
-      val consolidation = startedWithColour(output)
+      val consolidation = started()
 
       When("every event has been fed and the event stream is held open")
       consolidation.addRun(module) { feed =>
         feed.addAll(completedRun)
 
-        Then("the library has written no human-readable output")
+        Then("the library refuses to end the consolidation")
+        an[IllegalStateException] should be thrownBy consolidation.end()
+
+        And("refuses to write the human-readable output")
+        an[IllegalStateException] should be thrownBy consolidation.write(Vector(output.coloured))
         output.lines shouldBe empty
       }
     }
@@ -40,12 +44,11 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
     Scenario("A completed run whose event stream has ended") {
       Given("an event log of a completed run, every event fed and the event stream ended")
       val output = new HumanReadableLines
-      val consolidation = startedWithColour(output)
+      val consolidation = started()
       consolidation.addRunOf(completedRun)
-      output.lines shouldBe empty
 
-      When("the caller ends the consolidation")
-      consolidation.end()
+      When("the caller ends the consolidation and writes it")
+      consolidation.endInto(output.coloured)
 
       Then("the library writes the human-readable output")
       output.colourMarkedTree shouldBe

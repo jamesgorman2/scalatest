@@ -19,12 +19,12 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
     private val output = new HumanReadableLines
 
-    val consolidation: Consolidation = Consolidation.start(Vector(output.uncoloured))
+    val consolidation: Consolidation = started()
 
     def addRun(forkGroup: Int, workerIndex: Int, parts: TestRunPart*): EndedRun = consolidation.addRunIn(workerAt(forkGroup, workerIndex), parts*)
 
     def consolidated(): Vector[String] = {
-      consolidation.end()
+      consolidation.endInto(output.uncoloured)
       output.linesWithoutSummaryLine
     }
   }

@@ -42,7 +42,7 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
     ) {
       Scenario(s"A run that reports a test as $outcome gives its module a test result") {
         Given(s"a run of the module whose event stream reports the test `adds` as $outcome")
-        val consolidation = startedWithColour()
+        val consolidation = started()
 
         When("the run is added")
         consolidation.addRunOf(runOfCalculatorSuite(testEvents.map(event => s"""test "adds": $event""")*))
@@ -54,7 +54,7 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
 
     Scenario("A run that reports a suite as aborted gives its module a test result") {
       Given("a run of the module whose event stream reports the suite `CalculatorSuite` as aborted before its tests run")
-      val consolidation = startedWithColour()
+      val consolidation = started()
 
       When("the run is added")
       consolidation.addRunOf(
@@ -69,7 +69,7 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
 
     Scenario("Runs whose event streams report no test's outcome and no suite as aborted give their module no test result") {
       Given("a consolidation")
-      val consolidation = startedWithColour()
+      val consolidation = started()
 
       When("the module is given a run that reports no suite, and a run whose suite completes with only a scope in it")
       consolidation.addRunOf(runWithNoSuite)
@@ -93,7 +93,7 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
     ) {
       Scenario(s"A module has a test result when a run that reports no suite is added $order a run that reports a test as succeeded") {
         Given("a consolidation")
-        val consolidation = startedWithColour()
+        val consolidation = started()
 
         When(s"the module is given a run that reports no suite $order a run that reports the test `adds` as succeeded")
         runs.foreach(run => consolidation.addRunOf(run))
@@ -106,14 +106,14 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
     Scenario("A suite that the consolidation reports as not run gives its module no test result") {
       Given("a run of the module whose structure holds the suite `CalculatorSuite` but reports no event for it")
       val json = new RecordingJsonWriter
-      val consolidation = startedWithoutMill(json)
+      val consolidation = startedWithModuleSelected()
       consolidation.addRunOf(TestRunPart.Events(completedRunOf(calculatorSuiteStructure)))
 
       Then("the module has no test result")
       consolidation.hasTestResult(module) shouldBe false
 
-      And("once the consolidation ends, the JSON output shows the suite as aborted with reason not run")
-      consolidation.end()
+      And("once the consolidation ends and is written, the JSON output shows the suite as aborted with reason not run")
+      consolidation.endInto(json)
       val suite = json.node(NodeKind.Suite, "CalculatorSuite")
       (suite("outcome"), suite("reason")) shouldBe ((text("aborted"), text("notRun")))
     }
@@ -121,21 +121,21 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
     Scenario("A test that its suite's structure marks ignored, with no event reporting it as ignored, gives its module no test result") {
       Given("a run of the module whose suite `CalculatorSuite` starts and completes, and whose structure marks the test `adds` ignored")
       val json = new RecordingJsonWriter
-      val consolidation = startedWithoutMill(json)
+      val consolidation = startedWithModuleSelected()
       consolidation.addRunOf(runOfCalculatorSuiteHolding(s"$addsTest, ignored"))
 
       Then("the module has no test result")
       consolidation.hasTestResult(module) shouldBe false
 
-      And("once the consolidation ends, the JSON output shows the test as ignored")
-      consolidation.end()
+      And("once the consolidation ends and is written, the JSON output shows the test as ignored")
+      consolidation.endInto(json)
       json.node(NodeKind.Test, "adds")("outcome") shouldBe text("ignored")
     }
 
     Scenario("A run that aborts while a test is running gives its module no test result") {
       Given("a run of the module that aborts while the test `adds` is running")
       val json = new RecordingJsonWriter
-      val consolidation = startedWithoutMill(json)
+      val consolidation = startedWithModuleSelected()
       consolidation.addRunOf(
         runPartOf(
           "run started",
@@ -150,8 +150,8 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
       Then("the module has no test result")
       consolidation.hasTestResult(module) shouldBe false
 
-      And("once the consolidation ends, the JSON output shows the suite and the test as aborted")
-      consolidation.end()
+      And("once the consolidation ends and is written, the JSON output shows the suite and the test as aborted")
+      consolidation.endInto(json)
       Vector(json.node(NodeKind.Suite, "CalculatorSuite"), json.node(NodeKind.Test, "adds")).map(_("outcome")) shouldBe Vector(text("aborted"), text("aborted"))
     }
 
@@ -161,7 +161,7 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
       val fromTestOutcome = runPartOf("""test "adds": TestSucceeded""", """suite "CalculatorSuite": SuiteCompleted""", "run ended completed")
       val events = runEventsOf(untilTestStarts, fromTestOutcome)
       val testOutcomeIndex = runEventsOf(untilTestStarts).size
-      val consolidation = startedWithColour()
+      val consolidation = started()
       consolidation.addRun(module) { feed =>
         events.take(testOutcomeIndex).foreach(event => feed.add(event))
 
@@ -177,10 +177,10 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
       }
     }
 
-    Scenario("A read waits while another thread holds the consolidation's lock, and answers after the consolidation ends") {
+    Scenario("A read waits while another thread holds the consolidation's lock, and answers after the consolidation is written") {
       Given("a run of the module that reports a test as succeeded")
       var whileWriting: () => Unit = () => ()
-      val consolidation = Consolidation.start(Vector(_ => whileWriting()))
+      val consolidation = started()
       consolidation.addRunOf(runWithSucceededTest)
       val read = Promise[Boolean]()
       val reader = new Thread(() => { read.success(consolidation.hasTestResult(module)); () })
@@ -195,10 +195,10 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
         read.isCompleted shouldBe false
       }
 
-      consolidation.end()
+      consolidation.endInto(_ => whileWriting())
       reader.join()
 
-      Then("once the consolidation has ended, the read answers that the module has a test result")
+      Then("once the consolidation has been written, the read answers that the module has a test result")
       read.future.value shouldBe Some(Success(true))
       consolidation.hasTestResult(module) shouldBe true
     }

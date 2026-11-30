@@ -1,6 +1,5 @@
 package org.scalatest.consolidation
 
-import java.time.Instant
 import org.scalatest.GivenWhenThen
 import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
@@ -11,16 +10,29 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
   import HumanReadableFormattingSpec.*
 
   private def timedOutputAfter(formattingCharacters: FormattingCharacter*)(act: Consolidation => Unit): HumanReadableLines =
-    outputAfter(formattingCharacters, Some(Instant.ofEpochMilli(1000L)), Some(Instant.ofEpochMilli(4500L)))(act)
+    clockedOutputAfter(formattingCharacters*)((consolidation, _) => act(consolidation))
 
-  private def treeWithDurations(act: Consolidation => Unit): String =
-    timedOutputAfter(FormattingCharacter.WithoutColour, FormattingCharacter.Durations)(act).linesWithoutSummaryLine.mkString("\n")
+  private def clockedOutputAfter(formattingCharacters: FormattingCharacter*)(act: (Consolidation, SettableClock) => Unit): HumanReadableLines = {
+    val clock = clockAt(1000L)
+    outputAfter(formattingCharacters, clock) { consolidation =>
+      act(consolidation, clock)
+      clock.setTo(4500L)
+    }
+  }
+
+  private def treeWithDurations(act: Consolidation => Unit): String = clockedTreeWithDurations((consolidation, _) => act(consolidation))
+
+  private def clockedTreeWithDurations(act: (Consolidation, SettableClock) => Unit): String =
+    clockedOutputAfter(FormattingCharacter.WithoutColour, FormattingCharacter.Durations)(act).linesWithoutSummaryLine.mkString("\n")
 
   private def trimmedLinesWithDurations(act: Consolidation => Unit): Vector[String] =
     treeWithDurations(act).linesIterator.map(_.trim).toVector
 
-  private def timedModuleWithStackSpecRun(consolidation: Consolidation): Unit = {
-    consolidation.timeModule(module, Some(Instant.ofEpochMilli(2000L)), Some(Instant.ofEpochMilli(2750L)))
+  private def timedModuleWithStackSpecRun(consolidation: Consolidation, clock: SettableClock): Unit = {
+    clock.setTo(2000L)
+    consolidation.startModule(module)
+    clock.setTo(2750L)
+    consolidation.endModule(module)
     consolidation.addRunOf(stackSpecRun)
   }
 
@@ -37,7 +49,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     )
 
   private def givenTheTimedModuleCoreTestAndAStackSpecRun(): Unit = {
-    Given("the module core.test, timed for 750 milliseconds")
+    Given("the module core.test, started at 2000 and ended at 2750 milliseconds after the epoch")
     And(s"a run of StackSpec, whose nodes took these durations:\n$stackSpecDurations")
   }
 
@@ -93,7 +105,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("With `d`, the line of each test, scope, suite and module with a duration ends with that duration") {
       givenTheTimedModuleCoreTestAndAStackSpecRun()
       When("the library consolidates them into an output with `d`")
-      val tree = treeWithDurations(timedModuleWithStackSpecRun)
+      val tree = clockedTreeWithDurations(timedModuleWithStackSpecRun)
 
       Then("each line ends with a space and its node's duration in parentheses, as ScalaTest's `-oD` prints it")
       tree shouldBe
@@ -137,7 +149,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("Without `d`, no line carries a duration") {
       givenTheTimedModuleCoreTestAndAStackSpecRun()
       When("the library consolidates them into an output without `d`")
-      val lines = timedOutputAfter(FormattingCharacter.WithoutColour)(timedModuleWithStackSpecRun).linesWithoutSummaryLine.map(_.trim)
+      val lines = clockedOutputAfter(FormattingCharacter.WithoutColour)(timedModuleWithStackSpecRun).linesWithoutSummaryLine.map(_.trim)
 
       Then("the line of pushes is `- pushes`")
       lines should contain("- pushes")
@@ -199,7 +211,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
 
     Scenario("With `d`, the line of a module whose tests did not start carries no duration") {
       Given("the module core.test, whose tests did not start")
-      And("the module has no times")
+      And("the module was neither started nor ended")
       And("the failure `core.test failed to compile`, attached to the module")
       When("the library consolidates it into an output with `d`")
       val tree = treeWithDurations(_.addModuleFailure(module, "core.test failed to compile"))
@@ -208,12 +220,13 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
       tree should startWith("[core.test]\n")
     }
 
-    Scenario("With `d`, the line of a module timed only from its start is unchanged") {
-      Given("the module core.test, whose tests started at 2000 milliseconds after the epoch")
-      And("the module has no end time")
+    Scenario("With `d`, the line of a module started but not ended is unchanged") {
+      Given("the module core.test, started at 2000 milliseconds after the epoch")
+      And("the module was not ended")
       When("the library consolidates it into an output with `d`")
-      val tree = treeWithDurations { consolidation =>
-        consolidation.timeModule(module, Some(Instant.ofEpochMilli(2000L)), None)
+      val tree = clockedTreeWithDurations { (consolidation, clock) =>
+        clock.setTo(2000L)
+        consolidation.startModule(module)
         consolidation.addRunOf(stackSpecRun)
       }
 

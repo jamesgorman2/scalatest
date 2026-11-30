@@ -111,7 +111,7 @@ final class ModulesFailingTheTestCommandSpec extends AnyFeatureSpec with GivenWh
 
     Scenario("Output attached to a module does not fail the test command") {
       Given("a consolidation")
-      val consolidation = startedWithColour()
+      val consolidation = started()
 
       When("a stdout line is attached to the module")
       consolidation.addModuleOutput(module, CapturedLine.Stdout("loading samples.Noisy\n"))
@@ -133,7 +133,7 @@ final class ModulesFailingTheTestCommandSpec extends AnyFeatureSpec with GivenWh
 
     Scenario("The modules are ordered by name, by character code, and are still returned after the consolidation ends") {
       Given("a consolidation")
-      val consolidation = startedWithColour()
+      val consolidation = started()
 
       When("failures are attached to b.test, B.test and a.test, in that order, and the consolidation ends")
       Vector("b.test", "B.test", "a.test").foreach(name => consolidation.addModuleFailure(ModuleName(name), "the module's tests did not start"))

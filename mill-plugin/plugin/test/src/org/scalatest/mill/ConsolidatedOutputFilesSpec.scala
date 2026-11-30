@@ -3,7 +3,6 @@ package org.scalatest.mill
 import java.nio.file.Files
 import java.nio.file.Path
 import org.scalatest.consolidation.ConsolidatedWriter
-import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.FormattingCharacter
 import org.scalatest.consolidation.HumanReadableWriter
 import org.scalatest.consolidation.ModuleName
@@ -28,9 +27,10 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
   private def filesOf(outputFiles: OutputFile*): ConsolidatedOutputFiles = new ConsolidatedOutputFiles(outputFiles, lineSeparator, write => write)
 
   private def consolidate(into: ConsolidatedOutputFiles, alsoInto: Seq[ConsolidatedWriter] = Seq.empty): Unit = {
-    val consolidation = Consolidation.start(alsoInto ++ into.writers)
+    val consolidation = new ConsolidationUnderTest().consolidation
     consolidation.addModuleFailure(ModuleName("core.test"), "the module failed to compile")
     consolidation.end()
+    consolidation.write(alsoInto ++ into.writers)
   }
 
   private def humanReadableLines(formatting: Set[FormattingCharacter]): (HumanReadableWriter, mutable.Buffer[String]) = {

@@ -11,7 +11,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
   import HumanReadableRunSpec.*
 
   private def stateAfterEnd(parts: TestRunPart*): ConsolidationState = {
-    val consolidation = startedWithColour()
+    val consolidation = started()
     consolidation.addRunOf(parts*)
     consolidation.end()
     consolidation.state
@@ -418,8 +418,8 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 
   Feature("The root") {
 
-    def consolidationOfSqrtPropSpec(output: HumanReadableLines): Consolidation = {
-      val consolidation = startedWithColour(output)
+    def consolidationOfSqrtPropSpec(): Consolidation = {
+      val consolidation = started()
       addSqrtPropSpecRun(consolidation)
       consolidation
     }
@@ -428,11 +428,11 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`")
       And("the root's captured output is the stdout line `discovering tests`")
       val output = new HumanReadableLines
-      val consolidation = consolidationOfSqrtPropSpec(output)
+      val consolidation = consolidationOfSqrtPropSpec()
       consolidation.addRootOutput(CapturedLine.Stdout("discovering tests"))
 
       When("the library consolidates it")
-      consolidation.end()
+      consolidation.endInto(output.coloured)
 
       Then("the root's line heads the module's lines, then the root's captured line")
       output.colourMarkedTree shouldBe
@@ -449,7 +449,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
     Scenario("A failure of a runner that is not a run fails the consolidation, and sits under the root's abort line") {
       Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`")
       val output = new HumanReadableLines
-      val consolidation = consolidationOfSqrtPropSpec(output)
+      val consolidation = consolidationOfSqrtPropSpec()
 
       And("a failure attached to the root whose message is `test discovery failed`")
       consolidation.addRootFailure("test discovery failed")
@@ -458,7 +458,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       consolidation.state shouldBe ConsolidationState.OpenFailed
 
       When("the library consolidates it")
-      consolidation.end()
+      consolidation.endInto(output.coloured)
 
       Then("the root's line heads the module's lines, then the root's abort with the failure's message under it")
       output.colourMarkedTree shouldBe
@@ -528,13 +528,13 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
           |    {green}- sqrt of a square is the root{reset}""".stripExpectedMargin
     }
 
-    Scenario("A module timed but given no run shows its line alone, among the other modules in order by name") {
+    Scenario("A module started but given no run shows its line alone, among the other modules in order by name") {
       Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`")
-      And("the module `app.test` timed but given no run")
+      And("the module `app.test` started but given no run")
       When("the library consolidates it")
       val output = colourMarkedOutputAfter { consolidation =>
         addSqrtPropSpecRun(consolidation)
-        consolidation.timeModule(ModuleName("app.test"), None, None)
+        consolidation.startModule(ModuleName("app.test"))
       }
 
       Then("the line of `app.test` comes first, with nothing under it")
@@ -571,7 +571,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 
     Scenario("A run whose event stream ends without its runEnded event leaves the state ended and failed") {
       Given("an event log of a run that starts and never ends")
-      val consolidation = startedWithColour()
+      val consolidation = started()
 
       When("the caller feeds it and so ends the run's event stream")
       consolidation.addRunOf(TestRunPart.Events("run started"))
@@ -584,7 +584,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 
     Scenario("The runEnded event fails the state, not RunAborted or RunStopped") {
       Given("a run fed RunAborted and RunStopped events")
-      val consolidation = startedWithColour()
+      val consolidation = started()
       consolidation.addRun(module) { feed =>
         feed.addAll(TestRunPart.Events("run started\nrun: RunAborted\nrun: RunStopped"))
         consolidation.state shouldBe ConsolidationState.Open

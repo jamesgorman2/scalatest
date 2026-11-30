@@ -72,13 +72,14 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
 
   private def humanReadableOutputOf(run: RunOutsideMill): Seq[String] = {
     val output = mutable.ArrayBuffer.empty[String]
-    val consolidation = Consolidation.start(Vector(HumanReadableWriter(line => output += line)))
+    val consolidation = Consolidation.start(Vector.empty, BuildTool("Mill", mill.api.BuildInfo.millVersion), () => Instant.now())
     consolidation.addRun(module) { feed =>
       addEventLog(feed, run.eventLogLines)
       run.stdoutLines.foreach(line => feed.add(CapturedLine.Stdout(line)))
       run.stderrLines.foreach(line => feed.add(CapturedLine.Stderr(line)))
     }
     consolidation.end()
+    consolidation.write(Vector(HumanReadableWriter(line => output += line)))
     output.toVector
   }
 
@@ -91,28 +92,33 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
     os.read.lines(eventLogs.head)
   }
 
-  private def time(node: JsonNode, key: String): Option[Instant] = node.field(key).map(value => Instant.ofEpochMilli(value.num.toLong))
+  private def time(node: JsonNode, key: String): Instant =
+    node.field(key).map(value => Instant.ofEpochMilli(value.num.toLong)).getOrElse(fail(s"expected the key $key"))
 
   private def jsonOutputReplaying(eventLogLines: Seq[String], json: JsonNode): String = {
     var written = Option.empty[String]
     val buildTool = json("buildTool")
+    val moduleNode = json.node(NodeKind.Module)
+    // In the order the test command reads its clock: as the consolidation starts, as the module starts and ends, and
+    // as the consolidation ends.
+    val times = Iterator(time(json, "startedAt"), time(moduleNode, "startedAt"), time(moduleNode, "endedAt"), time(json, "endedAt"))
     val consolidation = Consolidation.start(
-      Vector { root =>
-        val text = new StringBuilder
-        JsonWriter(piece => text.append(piece))(root)
-        written = Some(text.toString)
-      },
       moduleSelectors = Vector(ModuleSelector("core.test", Vector(module))),
-      buildTool = Some(BuildTool(buildTool("name").str, buildTool("version").str)),
-      startedAt = time(json, "startedAt")
+      buildTool = BuildTool(buildTool("name").str, buildTool("version").str),
+      now = () => times.next()
     )
+    consolidation.startModule(module)
     consolidation.addRun(module, Some(firstWorkerOfFirstForkGroup)) { feed =>
       addEventLog(feed, eventLogLines)
       json.node(NodeKind.Run).capturedLines.foreach(line => feed.add(line))
     }
-    val moduleNode = json.node(NodeKind.Module)
-    consolidation.timeModule(module, time(moduleNode, "startedAt"), time(moduleNode, "endedAt"))
-    consolidation.end(time(json, "endedAt"))
+    consolidation.endModule(module)
+    consolidation.end()
+    consolidation.write(Vector { root =>
+      val text = new StringBuilder
+      JsonWriter(piece => text.append(piece))(root)
+      written = Some(text.toString)
+    })
     written.getOrElse(fail("the library wrote no JSON output"))
   }
 
@@ -151,7 +157,7 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
 
         When("the run's test event log is fed directly to the library as the run of worker 0 of fork group 0, under module core.test, with module selector core.test resolving to core.test and build tool Mill at the JSON output's version")
         And("the text of each stdio item of the run node's output is fed as a line captured from that item's stream")
-        And("the library is given the root's and the module's start and end times as the JSON output gives them")
+        And("the library's clock gives the root's and the module's start and end times as the JSON output gives them")
         val replayed = jsonOutputReplaying(eventLogOfTestCommand(build), json)
 
         Then("the JSON value the library writes is the JSON output, written as the same text")

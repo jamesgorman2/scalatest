@@ -1,6 +1,5 @@
 package org.scalatest.consolidation
 
-import java.time.Instant
 import org.scalatest.GivenWhenThen
 import org.scalatest.events.DecodedEvent
 import org.scalatest.events.DecodedStackFrame
@@ -34,20 +33,20 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
 
   private def jsonOutputWithEveryKey: JsonValue = {
     val json = new RecordingJsonWriter
-    val consolidation = Consolidation.start(
-      Vector(json),
-      moduleSelectors = Vector(moduleSelectedAsItself),
-      buildTool = Some(BuildTool("Mill", "1.3.1")),
-      startedAt = Some(Instant.ofEpochMilli(1000L))
-    )
-    consolidation.timeModule(module, Some(Instant.ofEpochMilli(1100L)), Some(Instant.ofEpochMilli(1900L)))
+    val clock = clockAt(1000L)
+    val consolidation = startedWithModuleSelected(clock)
+    clock.setTo(1100L)
+    consolidation.startModule(module)
+    clock.setTo(1900L)
+    consolidation.endModule(module)
     consolidation.addRootOutput(CapturedLine.Stderr("discovering\n"))
     consolidation.addRootFailure("discovery failed")
     consolidation.addRun(module) { feed =>
       runEventsWithEveryKey.foreach(event => feed.add(event))
       feed.add(CapturedLine.Stdout("dividing\n"))
     }
-    consolidation.end(Some(Instant.ofEpochMilli(2000L)))
+    clock.setTo(2000L)
+    consolidation.endInto(json)
     json.root
   }
 

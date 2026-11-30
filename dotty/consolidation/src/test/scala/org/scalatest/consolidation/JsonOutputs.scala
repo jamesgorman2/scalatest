@@ -1,5 +1,6 @@
 package org.scalatest.consolidation
 
+import java.time.Instant
 import scala.collection.mutable
 import org.scalatest.Assertions
 import org.scalatest.events.DecodedEvent
@@ -62,15 +63,16 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
       parent.get("contents").fold(Vector.empty[JsonValue])(_.items.flatMap(child => child +: allNodesUnder(child)))
   }
 
-  def startedWithoutMill(writers: ConsolidatedWriter*): Consolidation =
-    Consolidation.start(writers, moduleSelectors = Vector(moduleSelectedAsItself))
+  def startedWithModuleSelected(clock: () => Instant = clockAt(0L)): Consolidation = started(clock, Vector(moduleSelectedAsItself))
 
-  def consolidateWithoutMillInto(writers: ConsolidatedWriter*)(act: Consolidation => Unit): Unit =
-    endAfter(startedWithoutMill(writers*))(act)
+  def consolidateWithModuleSelectedInto(writers: ConsolidatedWriter*)(act: Consolidation => Unit): Unit =
+    endAfter(startedWithModuleSelected(), writers)(act)
 
-  def jsonOutputAfter(act: Consolidation => Unit): RecordingJsonWriter = {
+  def jsonOutputAfter(act: Consolidation => Unit): RecordingJsonWriter = jsonOutputAfter(clockAt(0L))(act)
+
+  def jsonOutputAfter(clock: () => Instant)(act: Consolidation => Unit): RecordingJsonWriter = {
     val json = new RecordingJsonWriter
-    consolidateWithoutMillInto(json)(act)
+    endAfter(startedWithModuleSelected(clock), Vector(json))(act)
     json
   }
 

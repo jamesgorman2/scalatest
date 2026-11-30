@@ -143,8 +143,10 @@ final class JsonOutputFedDirectlySpec extends AnyFeatureSpec with GivenWhenThen 
       root("output") shouldBe arrayOf(objectOf("kind" -> text("stdio"), "stream" -> text("stderr"), "text" -> text("discovering\n")))
     }
 
-    Scenario("The root has a build tool and times only where the library's caller gives them") {
-      Given("a run fed directly to the library whose events are runStarted, RunStarting, RunCompleted and runEnded marking the run completed")
+    Scenario("The root always has the caller's build tool and times from the caller's clock, and a module has times only where the caller starts or ends it") {
+      Given("a consolidation started with the build tool Mill 1.3.1, when the caller's clock reads 1000 milliseconds after the epoch")
+      val clock = clockAt(1000L)
+      And("a run fed directly to the library whose events are runStarted, RunStarting, RunCompleted and runEnded marking the run completed")
       val eventLog =
         """
         run started
@@ -153,13 +155,18 @@ final class JsonOutputFedDirectlySpec extends AnyFeatureSpec with GivenWhenThen 
         run ended completed
         """
 
-      When("the library writes the JSON output")
-      val json = jsonOutputOfRun(TestRunPart.Events(eventLog))
+      When("the consolidation ends when the clock reads 1600 milliseconds after the epoch, and the library writes the JSON output")
+      val json = jsonOutputAfter(clock) { consolidation =>
+        consolidation.addRunOf(TestRunPart.Events(eventLog))
+        clock.setTo(1600L)
+      }
 
-      Then("the root has no buildTool, startedAt, endedAt or duration key")
-      json.root.keys should contain noneOf ("buildTool", "startedAt", "endedAt", "duration")
+      Then("the root holds the build tool, startedAt 1000, endedAt 1600 and duration 600")
+      val root = json.schemaValidRoot
+      (root("buildTool"), root("startedAt"), root("endedAt"), root("duration")) shouldBe
+        ((objectOf("name" -> text("Mill"), "version" -> text("1.3.1")), integer(1000L), integer(1600L), integer(600L)))
 
-      And("the module has no startedAt, endedAt or duration key")
+      And("the module, which the caller neither started nor ended, has no startedAt, endedAt or duration key")
       json.module.keys should contain noneOf ("startedAt", "endedAt", "duration")
     }
   }

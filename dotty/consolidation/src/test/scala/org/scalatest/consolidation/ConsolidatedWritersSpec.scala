@@ -63,11 +63,12 @@ final class ConsolidatedWritersSpec extends AnyFeatureSpec with GivenWhenThen wi
     Scenario("Each writer is called once, in the order given") {
       Given("the writers first, second and third, given in that order")
       var written = Vector.empty[String]
-      val consolidation = Consolidation.start(Vector(_ => written :+= "first", _ => written :+= "second", _ => written :+= "third"))
+      val consolidation = started()
       consolidation.addRunOf(failedRun)
-
-      When("the consolidation ends")
       consolidation.end()
+
+      When("the ended consolidation is written to them")
+      consolidation.write(Vector(_ => written :+= "first", _ => written :+= "second", _ => written :+= "third"))
 
       Then("each writer is called once: first, then second, then third")
       written shouldBe Vector("first", "second", "third")
@@ -76,11 +77,12 @@ final class ConsolidatedWritersSpec extends AnyFeatureSpec with GivenWhenThen wi
     Scenario("A JSON writer given before a human-readable writer is written first") {
       Given("a JSON writer, then a human-readable writer, given in that order")
       var written = Vector.empty[String]
-      val consolidation = Consolidation.start(Vector(JsonWriter(_ => written :+= "json"), HumanReadableWriter(_ => written :+= "human-readable")))
+      val consolidation = started()
       consolidation.addRunOf(failedRun)
-
-      When("the consolidation ends")
       consolidation.end()
+
+      When("the ended consolidation is written to them")
+      consolidation.write(Vector(JsonWriter(_ => written :+= "json"), HumanReadableWriter(_ => written :+= "human-readable")))
 
       Then("the whole JSON output is written before the first human-readable line")
       written.distinct shouldBe Vector("json", "human-readable")
@@ -102,8 +104,8 @@ final class ConsolidatedWritersSpec extends AnyFeatureSpec with GivenWhenThen wi
       second.texts shouldBe first.texts
     }
 
-    Scenario("A consolidation started with no human-readable writer still writes its JSON output") {
-      Given("a consolidation started with a JSON writer")
+    Scenario("A consolidation written with no human-readable writer still writes its JSON output") {
+      Given("a consolidation written with a JSON writer")
       And("no human-readable writer")
       val json = new RecordingJsonWriter
 

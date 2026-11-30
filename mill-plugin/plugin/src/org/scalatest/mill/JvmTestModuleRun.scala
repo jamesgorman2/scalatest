@@ -5,7 +5,6 @@ import java.io.PrintStream
 import java.nio.charset.Charset
 import java.nio.file.Files
 import java.nio.file.Path
-import java.time.Instant
 import mill.api.Logger
 import mill.api.Result
 import mill.api.SystemStreams
@@ -287,7 +286,6 @@ private[mill] object JvmTestModuleRun {
     outcomeOfLayingOut.fold(
       failure => {
         consolidation.addModuleFailure(module, failure.moduleMessage)
-        consolidation.timeModule(module, None, None)
         None
       },
       launcher => Some(launcher)

@@ -528,7 +528,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       val json = new RecordingJsonWriter
 
       When("the library consolidates a run of StackSpec into both")
-      consolidateWithoutMillInto(withC.withCharacters(withoutColour, Vector(SucceededTests)), json)(_.addRunOf(stackSpecRun))
+      consolidateWithModuleSelectedInto(withC.withCharacters(withoutColour, Vector(SucceededTests)), json)(_.addRunOf(stackSpecRun))
 
       Then("the JSON output is the one written when it is consolidated alone")
       json.text shouldBe jsonOutputOfRun(stackSpecRun).text

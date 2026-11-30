@@ -6,7 +6,7 @@ import org.scalatest.ScalaTestVersions
 import org.scalatest.events.TestClassName
 
 /**
- * Consolidates the runs of one test command into each human-readable output and each JSON output given.
+ * Records the runs of one test command into one consolidated tree.
  *
  * Every method is thread-safe.
  */
@@ -14,12 +14,11 @@ final class Consolidation private[consolidation](
   moduleSelectors: Seq[ModuleSelector],
   buildTool:       BuildTool,
   now:             () => Instant,
-  startedAt:       Instant,
   newRun:          (ModuleName, Option[Worker]) => RunAssembly
 ) {
 
   @volatile private var currentState: ConsolidationState = ConsolidationState.Open
-  private var duration: TimeRange = TimeRange.startingAt(startedAt)
+  private var rootDuration: TimeRange = TimeRange.startingAt(now())
   private val runs = mutable.ArrayBuffer.empty[RunFeed]
   private val moduleDurations = mutable.Map.empty[ModuleName, TimeRange]
   private var rootAttachments = Attachments.none
@@ -160,22 +159,21 @@ final class Consolidation private[consolidation](
       fail()
     }
 
-  def startModule(module: ModuleName, startedAt: Instant): Unit =
+  def startModule(module: ModuleName): Unit =
     synchronized {
       requireOpen()
-      moduleDurations(module) = TimeRange.startingAt(startedAt)
+      moduleDurations(module) = TimeRange.startingAt(now())
     }
 
-  def endModule(module: ModuleName, endedAt: Instant): Unit =
+  def endModule(module: ModuleName): Unit =
     synchronized {
       requireOpen()
-      moduleDurations.updateWith(module)(_.orElse(Some(TimeRange.unmeasured)).map(_.end(endedAt)))
+      moduleDurations(module) = moduleDurations.getOrElse(module, TimeRange.unmeasured).end(now())
     }
-  
+
   /**
-   * Ends the consolidation and writes each human-readable output, then each JSON output, each kind in the order its
-   * sinks were given. Every output is written from one consolidated tree. The last line of each
-   * human-readable output is the summary line. No output is written before this call.
+   * Ends the consolidation. Once it has ended, nothing more can be added to it, and
+   * [[write]] can write it.
    *
    * @return the consolidation's final state
    * @throws java.lang.IllegalStateException if the consolidation has ended, or if a run's event stream has not ended, as
@@ -184,31 +182,41 @@ final class Consolidation private[consolidation](
   def end(): ConsolidationState =
     synchronized {
       requireOpen()
-      duration = duration.end(now())
+      runs.foreach(_.requireEventStreamEnded())
+      rootDuration = rootDuration.end(now())
       currentState = currentState.withEnd
       currentState
     }
 
+  /**
+   * Writes the ended consolidation to each writer. Blocks all methods except [[state]].
+   *
+   * @throws java.lang.IllegalStateException if the consolidation has not ended
+   */
   def write(writers: Seq[ConsolidatedWriter]): Unit =
     synchronized {
+      if (!currentState.ended) {
+        throw new IllegalStateException("the consolidation has not ended")
+      }
       val consolidated = root
       writers.foreach(_(consolidated))
     }
 
-  def root: ConsolidatedRoot = {
-    val runsByModule = runs.toVector.map(_.assembled).groupBy(_.module)
-    val modules = (runsByModule.keySet ++ moduleDurations.keySet ++ moduleAttachments.keySet).toVector
-      .sortBy(_.value)
-      .map { module =>
-        ConsolidatedModule.of(
-          module,
-          moduleDurations.getOrElse(module, TimeRange.unmeasured),
-          runsByModule.getOrElse(module, Vector.empty),
-          moduleAttachments.getOrElse(module, Attachments.none)
-        )
-      }
-    ConsolidatedRoot(buildTool, moduleSelectors, duration, modules, rootAttachments)
-  }
+  private[consolidation] def root: ConsolidatedRoot =
+    synchronized {
+      val runsByModule = runs.toVector.map(_.assembled).groupBy(_.module)
+      val modules = (runsByModule.keySet ++ moduleDurations.keySet ++ moduleAttachments.keySet).toVector
+        .sortBy(_.value)
+        .map { module =>
+          ConsolidatedModule.of(
+            module,
+            moduleDurations.getOrElse(module, TimeRange.unmeasured),
+            runsByModule.getOrElse(module, Vector.empty),
+            moduleAttachments.getOrElse(module, Attachments.none)
+          )
+        }
+      ConsolidatedRoot(buildTool, moduleSelectors, rootDuration, modules, rootAttachments)
+    }
 
   private def attachToModule(module: ModuleName, attach: Attachments => Attachments): Unit =
     moduleAttachments(module) = attach(moduleAttachments.getOrElse(module, Attachments.none))
@@ -252,10 +260,7 @@ object Consolidation {
   val scalaTestVersion: String = ScalaTestVersions.ScalaTestVersion
 
   /**
-   * Starts a consolidation.
-   *
-   * Every sink is called only from [[Consolidation#end]], once. Until they return, every other method except
-   * [[Consolidation#state]] waits.
+   * Starts a consolidation, whose start time is `now`.
    *
    * @param moduleSelectors the module selectors, in the order given, each with the test modules it resolved to
    * @param buildTool       the build tool that started the runs
@@ -270,7 +275,6 @@ object Consolidation {
       moduleSelectors,
       buildTool,
       now,
-      startedAt = now(),
       RunAssembly.apply
     )
 }
@@ -336,10 +340,15 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
       run.set(run.get.withAssigned(classes))
     }
 
-  private[consolidation] def assembled: AssembledRun =
-    run.get.assembled(
-      endedEventStream.get.getOrElse(throw new IllegalStateException(s"the event stream of a run under ${ run.get.module.value } has not ended"))
-    )
+  private[consolidation] def requireEventStreamEnded(): Unit =
+    if (endedEventStream.get.isEmpty) {
+      throw eventStreamNotEnded
+    }
+
+  private[consolidation] def assembled: AssembledRun = run.get.assembled(endedEventStream.get.getOrElse(throw eventStreamNotEnded))
+
+  private def eventStreamNotEnded: IllegalStateException =
+    new IllegalStateException(s"the event stream of a run under ${ run.get.module.value } has not ended")
 }
 
 /** A run whose event stream has ended. */

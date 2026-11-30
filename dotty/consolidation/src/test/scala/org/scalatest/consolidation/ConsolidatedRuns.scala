@@ -15,6 +15,19 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
 
   val otherModule: ModuleName = ModuleName("api.test")
 
+  val buildTool: BuildTool = BuildTool("Mill", "1.3.1")
+
+  final class SettableClock(startingAt: Instant) extends (() => Instant) {
+
+    @volatile private var current = startingAt
+
+    def apply(): Instant = current
+
+    def setTo(millis: Long): Unit = current = Instant.ofEpochMilli(millis)
+  }
+
+  def clockAt(millis: Long): SettableClock = new SettableClock(Instant.ofEpochMilli(millis))
+
   extension (literal: String) {
 
     def stripExpectedMargin: String =
@@ -39,6 +52,12 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
     def addRunOf(events: Vector[RunEvent]): EndedRun = consolidation.addRun(module)(feed => events.foreach(event => feed.add(event)))
 
     def addRunIn(worker: Worker, parts: TestRunPart*): EndedRun = consolidation.addRun(module, Some(worker))(feed => feed.addAll(parts*))
+
+    def endInto(writers: ConsolidatedWriter*): ConsolidationState = {
+      val ended = consolidation.end()
+      consolidation.write(writers)
+      ended
+    }
   }
 
   extension (feed: RunFeed) {
@@ -122,7 +141,7 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
   val runWithSucceededTest: TestRunPart = runOfCalculatorSuite(addsSucceeds*)
 
   def startedWithOtherModuleCompleted(): Consolidation = {
-    val consolidation = startedWithColour()
+    val consolidation = started()
     consolidation.addRun(otherModule)(_.addAll(runWithSucceededTest))
     consolidation
   }
@@ -146,30 +165,29 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
   def workerAt(forkGroup: Int, workerIndex: Int): Worker =
     Worker(ForkGroup.at(forkGroup), WorkerIndex(workerIndex))
 
-  def startedWithColour(output: HumanReadableLines = new HumanReadableLines): Consolidation = Consolidation.start(Vector(output.coloured))
+  def started(clock: () => Instant = clockAt(0L), moduleSelectors: Seq[ModuleSelector] = Vector.empty): Consolidation =
+    Consolidation.start(moduleSelectors, buildTool, clock)
 
   def outputAfter(
     formattingCharacters: Seq[FormattingCharacter] = Vector.empty,
-    startedAt: Option[Instant] = None,
-    endedAt: Option[Instant] = None,
+    clock: () => Instant = clockAt(0L),
     filteringCharacters: Seq[FilteringCharacter] = Vector.empty
   )(act: Consolidation => Unit): HumanReadableLines = {
     val output = new HumanReadableLines
-    consolidateInto(Vector(output.withCharacters(formattingCharacters, filteringCharacters)), startedAt = startedAt, endedAt = endedAt)(act)
+    consolidateInto(Vector(output.withCharacters(formattingCharacters, filteringCharacters)), clock = clock)(act)
     output
   }
 
   def consolidateInto(
-    writers: Seq[ConsolidatedWriter] = Vector.empty,
+    writers: Seq[ConsolidatedWriter],
     moduleSelectors: Seq[ModuleSelector] = Vector.empty,
-    startedAt: Option[Instant] = None,
-    endedAt: Option[Instant] = None
+    clock: () => Instant = clockAt(0L)
   )(act: Consolidation => Unit): Unit =
-    endAfter(Consolidation.start(writers, moduleSelectors, startedAt = startedAt), endedAt)(act)
+    endAfter(started(clock, moduleSelectors), writers)(act)
 
-  def endAfter(consolidation: Consolidation, endedAt: Option[Instant] = None)(act: Consolidation => Unit): Unit = {
+  def endAfter(consolidation: Consolidation, writers: Seq[ConsolidatedWriter])(act: Consolidation => Unit): Unit = {
     act(consolidation)
-    consolidation.end(endedAt)
+    consolidation.endInto(writers*)
   }
 
   def shouldHoldALine(lines: Seq[String]): Unit =
