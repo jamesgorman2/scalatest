@@ -118,16 +118,15 @@ Part of [TEST-CHANGES-EMITTER.md](TEST-CHANGES-EMITTER.md). Sources and path pre
 
 ## Line-separator edits
 
-### EM-012 Assert the line-separator edits on the JVM
+### EM-012 Assert the line-separator edits in Checkpoints and ReporterFactory
 
 - **Subject:** `J/Checkpoints.scala` `Checkpoints.Checkpoint.reportAll`; `J/tools/ReporterFactory.scala` `ReporterFactory.getCustomReporter`; `dotty/scalactic/src/main/scala/org/scalactic/anyvals/RegexStringMacro.scala`, and its Scala 2 twin in `jvm/scalactic-macro`.
-- **Problem:** Missing. Each unit now joins its message with `Prettifier.lineSeparator`, and no test asserts the joined text. `JT/CheckpointsSpec.scala` checks each line with `include`.
+- **Problem:** Missing. Each unit now joins its message with `Prettifier.lineSeparator`, and no test asserts the joined text. `JT/CheckpointsSpec.scala` checks each line with `include`. The emitter analysis § 3, the line-separator row, says that a test can assert each edit's text. The compile error that `RegexString` gives for an invalid regex never holds the text that the Scala 3 `RegexStringMacro` joins. `RegexStringMacro.apply` adds the regex's error message to its compile error only where `value.asTerm` matches `Literal`. `value.asTerm` never matches `Literal`, because `RegexString.apply` passes `value` as an `inline` parameter.
 - **End state:** Add solitary unit tests that assert each message against `Prettifier.lineSeparator`:
   - `reportAll`'s message for two failed checkpoints, in `JT/CheckpointsSpec.scala`;
-  - `getCustomReporter`'s message for a reporter class that does not exist, in a new spec in `JT/tools/`;
-  - the compile error that `RegexString` gives for an invalid regex, read through `scala.compiletime.testing.typeCheckErrors`, in a new spec in `dotty/scalatest-test`'s own sources. `jvm/scalactic-test` is also compiled by Scala 2, which has no `typeCheckErrors`.
+  - `getCustomReporter`'s message for a reporter class that does not exist, in a new spec in `JT/tools/`.
 
-  The Scala 2 macro is compiled only by the Scala 2 build, which `test-all.sh` does not run, so it gets no test. Each test tells the new text from the old only on Windows.
+  Neither the Scala 3 nor the Scala 2 `RegexStringMacro` gets a test. Matching the Scala 3 macro on `value.asTerm.underlyingArgument`, as `CompileTimeAssertions.ensureValidStringLiteral` does, would make the joined text reachable. That match would also change the compile error that users see, which [SPECIFICATION.md](SPECIFICATION.md) § Scope rules out. The Scala 2 macro is compiled only by the Scala 2 build, which `test-all.sh` does not run. Each test that this entry adds tells the new text from the old only on Windows.
 - **Depends on:** none
 - **Source:** emitter analysis § 2.4; § 3, the line-separator row.
 
