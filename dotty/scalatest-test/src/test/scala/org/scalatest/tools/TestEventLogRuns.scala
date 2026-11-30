@@ -212,9 +212,9 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
   protected def execute(runner: SbtRunner, suiteClassName: String, logger: Logger): Unit = execute(runner, suiteClassName, logger, Nil)
 
   protected def frameworkRunSummary(arguments: Seq[String])(executeTasks: SbtRunner => Unit): String =
-    summaryOfDone(frameworkRunner(arguments))(executeTasks)
+    summaryAfterExecuting(frameworkRunner(arguments))(executeTasks)
 
-  private def summaryOfDone(runner: SbtRunner)(executeTasks: SbtRunner => Unit): String = {
+  private def summaryAfterExecuting(runner: SbtRunner)(executeTasks: SbtRunner => Unit): String = {
     val executed = Try(executeTasks(runner))
     val summary = runner.done()
     executed.get
@@ -253,7 +253,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     configMap: ConfigMap = ConfigMap.empty
   ): InMemoryRun = {
     inMemoryRunThroughDispatchReporter(withEventLog) { (dispatch, handOffToTestEventLog, emitter) =>
-      // The run events that Framework#ScalaTestRunner sends, sent as it sends them. Framework counts the run's summary
+      // Sends a run event as Framework#ScalaTestRunner does. Framework counts the run's summary
       // itself; here the DispatchReporter adds it to the run's last event before handing that event to the event log.
       def sendRunEvent(event: Event): Unit = {
         if (TestEventLogHandOff.isHandedOffByDispatchReporter(event)) {
@@ -323,7 +323,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
         testSortingReporterTimeout = testSortingReporterTimeout,
         testEventLogEmitter = emitter
       )
-      summaryOfDone(runner)(executeTasks)
+      summaryAfterExecuting(runner)(executeTasks)
     }
   }
 
@@ -380,7 +380,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     }
   }
 
-  // A structure is written before any run event, so the log holds the run's start and the structure alone.
+  // Writes only the suite's structure, so the log holds the run's start and that structure alone.
   protected def structureLogOf(suite: Suite, filter: Filter = Filter.default): Vector[String] = {
     val eventLog = new InMemoryEventLog
     eventLog.emitter.addTopLevelSuite(SuiteStructure.read(suite, filter))
