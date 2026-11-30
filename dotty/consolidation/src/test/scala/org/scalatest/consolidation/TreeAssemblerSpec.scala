@@ -10,26 +10,21 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
 
   private def topLevelSuitesFrom(eventLog: String): Vector[AssembledNode] = TreeAssembler.topLevelSuitesOf(recordedRunOf(eventLog))
 
-  private def nodeNamed(name: String, eventLog: String): AssembledNode =
+  private def nodeOfRowSuiteRunNamed(name: String, afterRowSuiteStarted: String*): AssembledNode = {
+    val eventLog = ("run started" +: structureOf("RowSuite", addsTest) +: """suite "RowSuite": SuiteStarting""" +: afterRowSuiteStarted).mkString("\n")
     topLevelSuitesFrom(eventLog).flatMap(_.withDescendants).find(_.name == name).getOrElse(fail(s"the assembled tree holds no node named $name"))
+  }
 
   "The tree assembler" when {
 
     "a test is open when its suite aborts, and the run aborts later" should {
       "end the test at the SuiteAborted's time" in {
-        val adds = nodeNamed(
+        val adds = nodeOfRowSuiteRunNamed(
           "adds",
-          """
-          run started
-          structure
-            suite "RowSuite", class "samples.RowSuite"
-              test "adds", label "- adds"
-          suite "RowSuite": SuiteStarting(timeStamp: 90)
-          test "adds": TestStarting(timeStamp: 100)
-          suite "RowSuite": SuiteAborted(message: "boom", timeStamp: 150)
-          run: RunAborted(message: "out of memory", timeStamp: 175)
-          run ended aborted
-          """
+          """test "adds": TestStarting(timeStamp: 100)""",
+          """suite "RowSuite": SuiteAborted(message: "boom", timeStamp: 150)""",
+          """run: RunAborted(message: "out of memory", timeStamp: 175)""",
+          "run ended aborted"
         )
         adds.execution.abortedAt shouldBe Some(Instant.ofEpochMilli(150L))
       }
@@ -37,18 +32,11 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
 
     "a test and its suite are open when the run aborts" should {
       "end the test at the RunAborted's time" in {
-        val adds = nodeNamed(
+        val adds = nodeOfRowSuiteRunNamed(
           "adds",
-          """
-          run started
-          structure
-            suite "RowSuite", class "samples.RowSuite"
-              test "adds", label "- adds"
-          suite "RowSuite": SuiteStarting(timeStamp: 90)
-          test "adds": TestStarting(timeStamp: 100)
-          run: RunAborted(message: "out of memory", timeStamp: 175)
-          run ended aborted
-          """
+          """test "adds": TestStarting(timeStamp: 100)""",
+          """run: RunAborted(message: "out of memory", timeStamp: 175)""",
+          "run ended aborted"
         )
         adds.execution.abortedAt shouldBe Some(Instant.ofEpochMilli(175L))
       }
@@ -56,17 +44,7 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
 
     "a suite started and its run completed with neither its SuiteCompleted nor a RunAborted" should {
       "give the suite no time it was aborted at" in {
-        val suite = nodeNamed(
-          "RowSuite",
-          """
-          run started
-          structure
-            suite "RowSuite", class "samples.RowSuite"
-              test "adds", label "- adds"
-          suite "RowSuite": SuiteStarting(timeStamp: 100)
-          run ended completed
-          """
-        )
+        val suite = nodeOfRowSuiteRunNamed("RowSuite", "run ended completed")
         suite.execution.abortedAt shouldBe None
       }
     }
@@ -109,19 +87,7 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
 
     "a test sent only a message, in a completed run whose suite completed" should {
       "not abort the test" in {
-        val adds = nodeNamed(
-          "adds",
-          """
-          run started
-          structure
-            suite "RowSuite", class "samples.RowSuite"
-              test "adds", label "- adds"
-          suite "RowSuite": SuiteStarting
-          test "adds": InfoProvided(message: "adding")
-          suite "RowSuite": SuiteCompleted
-          run ended completed
-          """
-        )
+        val adds = nodeOfRowSuiteRunNamed("adds", """test "adds": InfoProvided(message: "adding")""", """suite "RowSuite": SuiteCompleted""", "run ended completed")
         adds.execution.outcome shouldBe None
       }
     }

@@ -6,6 +6,7 @@ import org.scalatest.Assertions
 import org.scalatest.events.BuiltEvent
 import org.scalatest.events.BuiltRunItem
 import org.scalatest.events.CapturedStream
+import org.scalatest.events.TestEventLogEvent
 import org.scalatest.events.TestRunBuilder
 import org.scalatest.events.TestRunPart
 
@@ -68,8 +69,9 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   def runEventsOf(parts: TestRunPart*): Vector[RunEvent] = TestRunBuilder.build(parts*).events.map(runEventOf)
 
-  def recordedRunOf(eventLog: String): RecordedRun =
-    TestRunBuilder.build(TestRunPart.Events(eventLog)).events.map(_.event).foldLeft(RecordedRun.empty)(_.added(_))
+  def recordedRunOf(eventLog: String): RecordedRun = recordedRunOf(TestRunBuilder.build(TestRunPart.Events(eventLog)).events.map(_.event))
+
+  def recordedRunOf(events: Seq[TestEventLogEvent]): RecordedRun = events.foldLeft(RecordedRun.empty)(_.added(_))
 
   private def runEventOf(built: BuiltEvent): RunEvent = RunEvent.of(built.event)
 

@@ -16,15 +16,30 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
 
   private val closingOfTheFirstEvent = RunClosing(Instant.ofEpochMilli(500L), Some(Duration.ofMillis(400L)), Some(summary))
 
-  private def recordedRunFedRunEvents(events: DecodedEvent*): RecordedRun =
-    events.foldLeft(RecordedRun.empty)((recorded, event) => recorded.added(TestEventLogEvent.ScalaTestEvent(None, event)))
+  private def recordedRunFedWith(events: DecodedEvent*): RecordedRun = recordedRunOf(events.map(TestEventLogEvent.ScalaTestEvent(None, _)))
 
   private val stackSuite = assembledTopLevelSuites(suiteNode("StackSuite")(scopeNode("A stack")(testNode("pops")))).head
 
   private val stackScope = stackSuite.descendants.head
 
-  private def messagesOfTheSecondStackScopeExecutionIn(eventLog: String): Vector[ReceivedMessage] =
-    recordedRunOf(eventLog).executions(ExecutionOfNode(stackScope.node.id, ExecutionIndex(2))).messages
+  private val stackScopeOpenedAgain: Vector[String] = Vector(
+    structureOf(
+      "StackSuite",
+      """
+      scope "A stack", label "A stack"
+        test "pops", label "- pops"
+      """
+    ),
+    """suite "StackSuite": SuiteStarting""",
+    """scope "A stack": ScopeOpened""",
+    """test "pops": TestStarting""",
+    """test "pops": TestSucceeded""",
+    """scope "A stack": ScopeClosed""",
+    """scope "A stack" execution 2: ScopeOpened"""
+  )
+
+  private def messagesToTheStackScopesSecondExecutionAfter(eventsInIt: String*): Vector[ReceivedMessage] =
+    recordedRunOf((stackScopeOpenedAgain ++ eventsInIt).mkString("\n")).executions(ExecutionOfNode(stackScope.node.id, ExecutionIndex(2))).messages
 
   "A recorded run" when {
 
@@ -68,27 +83,27 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
 
     "closed by a RunCompleted" should {
       "take its closing's time, duration and summary from it" in {
-        recordedRunFedRunEvents(DecodedEvent.RunCompleted(Some(400L), Some(summary), None, "main", 500L)).closing shouldBe
+        recordedRunFedWith(DecodedEvent.RunCompleted(Some(400L), Some(summary), None, "main", 500L)).closing shouldBe
           Some(closingOfTheFirstEvent)
       }
     }
 
     "closed by a RunStopped" should {
       "take its closing's time, duration and summary from it" in {
-        recordedRunFedRunEvents(DecodedEvent.RunStopped(Some(400L), Some(summary), None, "main", 500L)).closing shouldBe
+        recordedRunFedWith(DecodedEvent.RunStopped(Some(400L), Some(summary), None, "main", 500L)).closing shouldBe
           Some(closingOfTheFirstEvent)
       }
     }
 
     "closed by a RunAborted" should {
       "take its closing's time, duration and summary from it" in {
-        recordedRunFedRunEvents(DecodedEvent.RunAborted("boom", None, Some(400L), Some(summary), None, "main", 500L)).closing shouldBe
+        recordedRunFedWith(DecodedEvent.RunAborted("boom", None, Some(400L), Some(summary), None, "main", 500L)).closing shouldBe
           Some(closingOfTheFirstEvent)
       }
     }
 
     "closed by a RunCompleted, then fed a RunStopped and a RunAborted" should {
-      val recorded = recordedRunFedRunEvents(
+      val recorded = recordedRunFedWith(
         DecodedEvent.RunCompleted(Some(400L), Some(summary), None, "main", 500L),
         DecodedEvent.RunStopped(Some(600L), None, None, "main", 700L),
         DecodedEvent.RunAborted("boom", None, Some(800L), None, None, "main", 900L)
@@ -121,45 +136,19 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
   "A message to a scope's second execution" when {
 
     "reported before its test ran again, though the test ran in the scope's first execution" should {
-      "be placed before the test's first execution" in {
-        val messages = messagesOfTheSecondStackScopeExecutionIn(
-          """
-          structure
-            suite "StackSuite", class "samples.StackSuite"
-              scope "A stack", label "A stack"
-                test "pops", label "- pops"
-          suite "StackSuite": SuiteStarting
-          scope "A stack": ScopeOpened
-          test "pops": TestStarting
-          test "pops": TestSucceeded
-          scope "A stack": ScopeClosed
-          scope "A stack" execution 2: ScopeOpened
-          scope "A stack" execution 2: InfoProvided(message: "before pops")
-          """
-        )
-        messages.map(_.placedAmong(stackScope.execution.children).childrenBefore) shouldBe Vector(0)
+      "count no execution of the test as started before it" in {
+        val messages = messagesToTheStackScopesSecondExecutionAfter("""scope "A stack" execution 2: InfoProvided(message: "before pops")""")
+        messages.map(_.childrenStarted) shouldBe Vector(Set.empty)
       }
     }
 
     "reported after its test started in that execution" should {
       "be placed after the test's second execution" in {
-        val messages = messagesOfTheSecondStackScopeExecutionIn(
-          """
-          structure
-            suite "StackSuite", class "samples.StackSuite"
-              scope "A stack", label "A stack"
-                test "pops", label "- pops"
-          suite "StackSuite": SuiteStarting
-          scope "A stack": ScopeOpened
-          test "pops": TestStarting
-          test "pops": TestSucceeded
-          scope "A stack": ScopeClosed
-          scope "A stack" execution 2: ScopeOpened
-          test "pops" execution 2: TestStarting
-          scope "A stack" execution 2: InfoProvided(message: "after pops")
-          """
+        val messages = messagesToTheStackScopesSecondExecutionAfter(
+          """test "pops" execution 2: TestStarting""",
+          """scope "A stack" execution 2: InfoProvided(message: "after pops")"""
         )
-        val popsAgain = suiteNode("StackSuite")(scopeNode("A stack")(testNode("pops", assembledExecution(index = Some(ExecutionIndex(2))))))
+        val popsAgain = suiteNode("StackSuite")(scopeNode("A stack")(testNode("pops", BuiltExecution(index = Some(ExecutionIndex(2))))))
         val children = assembledTopLevelSuites(popsAgain).head.descendants.head.execution.children
         messages.map(_.placedAmong(children).childrenBefore) shouldBe Vector(1)
       }
