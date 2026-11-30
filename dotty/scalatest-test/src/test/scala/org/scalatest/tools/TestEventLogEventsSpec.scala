@@ -1,6 +1,7 @@
 package org.scalatest.tools
 
 import java.nio.file.Paths
+import scala.util.Try
 import org.scalatest.GivenWhenThen
 import org.scalatest.Suite
 import org.scalatest.events.AlertProvided
@@ -11,12 +12,14 @@ import org.scalatest.events.EventLogComparison
 import org.scalatest.events.InfoProvided
 import org.scalatest.events.JsonReader
 import org.scalatest.events.JsonValue
+import org.scalatest.events.JsonWriter
 import org.scalatest.events.MarkupProvided
 import org.scalatest.events.NoteProvided
 import org.scalatest.events.RunCompleted
 import org.scalatest.events.RunStarting
 import org.scalatest.events.SuiteCompleted
 import org.scalatest.events.SuiteStarting
+import org.scalatest.events.TestEventLogDecoder
 import org.scalatest.events.TestEventLogEvent
 import org.scalatest.events.TestFailed
 import org.scalatest.events.TestStarting
@@ -48,7 +51,13 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
   private def newInstanceOf(suiteClassName: String): Suite =
     Class.forName(suiteClassName).getDeclaredConstructor().newInstance().asInstanceOf[Suite]
 
-  private final case class RunWithEventLog(reported: Vector[Event], eventLog: Vector[TestEventLogEvent], messageCallTimes: Vector[(Long, Long)])
+  private final case class RunWithEventLog(reported: Vector[Event], linesOfTestEvents: Vector[String], messageCallTimes: Vector[(Long, Long)]) {
+
+    def decodedTestEvents: Vector[DecodedEvent] =
+      linesOfTestEvents.map(TestEventLogDecoder.decode).collect { case TestEventLogEvent.ScalaTestEvent(_, event) => event }
+  }
+
+  private val keysTheStepsDoNotName = Set("item", "executions")
 
   private def isTestPlace(place: JsonValue): Boolean = {
     place match {
@@ -57,37 +66,44 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
     }
   }
 
-  private def nameOfTestEvent(line: String): Option[String] = {
-    JsonReader.read(line) match {
-      case JsonValue.Object(fields) => {
-        val field = fields.toMap
-        (field.get("node"), field.get("event")) match {
-          case (Some(JsonValue.Array(places)), Some(JsonValue.Text(eventName))) if places.lastOption.exists(isTestPlace) => Some(eventName)
-          case _ => None
-        }
-      }
-      case _ => None
+  private def isTestNode(node: JsonValue): Boolean = {
+    node match {
+      case JsonValue.Array(places) => places.lastOption.exists(isTestPlace)
+      case _ => false
     }
   }
 
-  private def linesOfTestEventsNamed(eventNames: Set[String], lines: Seq[String]): Vector[String] =
-    lines.toVector.filter(line => nameOfTestEvent(line).exists(eventNames.contains))
+  private def fieldsOfTestEvent(line: String): Option[Vector[(String, JsonValue)]] =
+    Try(JsonReader.read(line)).toOption
+      .collect { case JsonValue.Object(fields) => fields }
+      .filter(fields => fields.exists((key, value) => key == "node" && isTestNode(value)))
+
+  private def eventNameIn(fields: Vector[(String, JsonValue)]): Option[String] =
+    fields.collectFirst { case ("event", JsonValue.Text(eventName)) => eventName }
+
+  private def linesOfTestEvents(lines: Seq[String]): Vector[String] =
+    lines.toVector.filter(line => fieldsOfTestEvent(line).nonEmpty)
+
+  private def namedFieldsOfTestEvents(events: Set[Class[? <: Event]], lines: Seq[String]): Vector[String] = {
+    val eventNames = events.map(_.getSimpleName)
+    lines.toVector
+      .flatMap(fieldsOfTestEvent)
+      .filter(fields => eventNameIn(fields).exists(eventNames.contains))
+      .map(fields => JsonWriter.write(JsonValue.Object(fields.filterNot((key, _) => keysTheStepsDoNotName.contains(key)))))
+  }
 
   private def testFailedOf(reported: Vector[Event]): TestFailed =
     reported.collectFirst { case failed: TestFailed => failed }.getOrElse(fail("the reporters were told of no TestFailed"))
 
-  private def decodedEventsIn(log: Vector[TestEventLogEvent]): Vector[DecodedEvent] =
-    log.collect { case TestEventLogEvent.ScalaTestEvent(_, event) => event }
-
-  private def throwableOfTestFailed(log: Vector[TestEventLogEvent]): DecodedThrowable =
-    decodedEventsIn(log).collectFirst { case failed: DecodedEvent.TestFailed => failed.throwable }.flatten.getOrElse(fail("no TestFailed holds a throwable"))
+  private def throwableOfTestFailed(run: RunWithEventLog): DecodedThrowable =
+    run.decodedTestEvents.collectFirst { case failed: DecodedEvent.TestFailed => failed.throwable }.flatten.getOrElse(fail("no TestFailed holds a throwable"))
 
   private def eventScenarios(
     scenario: String,
     suite: String,
     suiteClassName: String,
     eventLogHolds: String,
-    eventsTheStepNames: Set[String],
+    eventsTheStepNames: Set[Class[? <: Event]],
     stated: StatedRun,
     furtherChecksOfRun: RunWithEventLog => Unit = _ => ()
   ): Unit = {
@@ -105,11 +121,10 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       val lines = runWithEventLog.eventLogLines.getOrElse(fail("the run kept no event log"))
 
       Then(s"the event log is $eventLogHolds")
-      StatedLines.mismatchWhenIs(
-        linesOfTestEventsNamed(eventsTheStepNames, lines),
-        linesOfTestEventsNamed(eventsTheStepNames, stated.eventLogInFormat)
-      ) shouldBe None
-      furtherChecksOfRun(RunWithEventLog(runWithEventLog.reported, decoded(lines), messageCallTimes))
+      val statedFields = namedFieldsOfTestEvents(eventsTheStepNames, stated.eventLogInFormat)
+      statedFields should not be empty
+      StatedLines.mismatchWhenIs(namedFieldsOfTestEvents(eventsTheStepNames, lines), statedFields) shouldBe None
+      furtherChecksOfRun(RunWithEventLog(runWithEventLog.reported, linesOfTestEvents(lines), messageCallTimes))
     }
 
     Scenario(s"The decoder reads the event log of: $scenario") {
@@ -162,7 +177,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
 
   private def messageTimeStampsArePlacedInTheirCalls(run: RunWithEventLog): Unit = {
     And("each message's timestamp is the time the test called it")
-    val timeStamps = decodedEventsIn(run.eventLog).collect {
+    val timeStamps = run.decodedTestEvents.collect {
       case info: DecodedEvent.InfoProvided => info.timeStamp
       case note: DecodedEvent.NoteProvided => note.timeStamp
       case alert: DecodedEvent.AlertProvided => alert.timeStamp
@@ -197,7 +212,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
         s"$style whose test is empty calls info, note, alert and markup in that order, then $outcome",
         suiteClassName,
         "the test's start, its four messages in the order the test called them and its close, and no other message assigned to the test",
-        Set("TestStarting", "InfoProvided", "NoteProvided", "AlertProvided", "MarkupProvided", "TestSucceeded", "TestFailed"),
+        Set(classOf[TestStarting], classOf[InfoProvided], classOf[NoteProvided], classOf[AlertProvided], classOf[MarkupProvided], classOf[TestSucceeded], classOf[TestFailed]),
         messagesSpec(suiteClassName, reportedMessagesAndClose, fails),
         messageTimeStampsArePlacedInTheirCalls
       )
@@ -222,7 +237,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
         s"an AnyFunSuite whose test reports calls info with $description, then fails with it",
         suiteClassName,
         "the test's info and its failure, each with the text exactly as the test passed it",
-        Set("InfoProvided", "TestFailed"),
+        Set(classOf[InfoProvided], classOf[TestFailed]),
         StatedRun(
           Vector(
             "RunStarting",
@@ -253,7 +268,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       "an AnyFunSuite whose test throws an IllegalStateException whose cause is an IOException and which suppresses a RuntimeException",
       "samples.ThrowSuite",
       "the test's failure, holding the thrown throwable, its suppressed throwable and its cause",
-      Set("TestFailed"),
+      Set(classOf[TestFailed]),
       throwSuite(
         throwSuiteThrown,
         """{"id":1,"className":"java.lang.IllegalStateException","message":"outer","""
@@ -263,7 +278,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       { run =>
         And("each of the three throwables holds every frame of the corresponding thrown object, each frame with the text StackTraceElement.toString gives it")
         val thrown = testFailedOf(run.reported).throwable.getOrElse(fail("the TestFailed holds no throwable"))
-        val decoded = throwableOfTestFailed(run.eventLog)
+        val decoded = throwableOfTestFailed(run)
         def framesOf(throwable: Throwable): Vector[String] = throwable.getStackTrace.toVector.map(_.toString)
         decoded.frames shouldBe framesOf(thrown)
         decoded.suppressed.map(_.frames) shouldBe Vector(framesOf(thrown.getSuppressed.head))
@@ -295,7 +310,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       "an AnyFunSuite in file FailSuite.scala whose test t calls fail(\"boom\") at line 7",
       "samples.FailSuite",
       "the test's failure, holding a TestFailedException that gives the failed code's file, pathname and line",
-      Set("TestFailed"),
+      Set(classOf[TestFailed]),
       failSuite(
         "samples.FailSuite",
         """throwable: org.scalatest.exceptions.TestFailedException "boom" at FailSuite.scala:7""",
@@ -307,7 +322,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
         And("the throwable's file pathname is the pathname of samples/FailSuite.scala that the run's reporters are told")
         val toldPathname = testFailedOf(run.reported).throwable.collect { case failed: StackDepth => failed.failedCodeFilePathname }.flatten
         toldPathname should not be empty
-        throwableOfTestFailed(run.eventLog).stackDepth.flatMap(_.filePathname) shouldBe toldPathname
+        throwableOfTestFailed(run).stackDepth.flatMap(_.filePathname) shouldBe toldPathname
         toldPathname.foreach { pathname =>
           if (pathname == pathnameUnfilled) {
             info("FailSuite.scala was compiled without SCALACTIC_FILL_FILE_PATHNAMES=yes, so the path's file name cannot be checked")
@@ -323,7 +338,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       "an AnyFunSuite whose test t runs a forAll from TableDrivenPropertyChecks whose property fails",
       "samples.PropertyCheckFailSuite",
       "the test's failure, holding a throwable marked a property check failure",
-      Set("TestFailed"),
+      Set(classOf[TestFailed]),
       failSuite(
         "samples.PropertyCheckFailSuite",
         "throwable: org.scalatest.exceptions.TableDrivenPropertyCheckFailedException property check",
@@ -338,7 +353,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       "an AnyFunSuite whose test t throws new RuntimeException()",
       "samples.NullMessageFailSuite",
       "the test's failure, holding a RuntimeException with no message",
-      Set("TestFailed"),
+      Set(classOf[TestFailed]),
       failSuite(
         "samples.NullMessageFailSuite",
         "throwable: java.lang.RuntimeException null",
@@ -348,7 +363,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       ),
       { run =>
         And("the throwable has no message")
-        throwableOfTestFailed(run.eventLog).message shouldBe None
+        throwableOfTestFailed(run).message shouldBe None
       }
     )
 
@@ -357,7 +372,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       "an AnyFunSuite whose test t asserts that two instances of a case class differing in one field are equal",
       "samples.AnalysisFailSuite",
       "the test's failure, holding its analysis",
-      Set("TestFailed"),
+      Set(classOf[TestFailed]),
       failSuite(
         "samples.AnalysisFailSuite",
         s"analysis: [\"${AnalysisFailure.analysis}\"]",
@@ -367,7 +382,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       ),
       { run =>
         And("the analysis is the analysis that the TestFailed the emitter receives for the test carries, which the recording reporter receives too")
-        val logged = decodedEventsIn(run.eventLog).collectFirst { case failed: DecodedEvent.TestFailed => failed.analysis }
+        val logged = run.decodedTestEvents.collectFirst { case failed: DecodedEvent.TestFailed => failed.analysis }
         logged shouldBe Some(testFailedOf(run.reported).analysis)
       }
     )
@@ -431,16 +446,13 @@ private[tools] object TestEventLogEventsSpec {
   }
 
   def throwSuite(throwableInNotation: String, throwableInFormat: String): StatedRun = {
+    def run(testFailed: String): List[String] =
+      frameworkRunOfOneTest("ThrowSuite", "samples.ThrowSuite", "throws", ofTest("TestStarting"), ofTest("TestFailed", testFailed))
     StatedRun(
       Vector("RunStarting", "SuiteStarting ThrowSuite", "TestStarting throws", "TestFailed throws: outer", "SuiteCompleted ThrowSuite", "RunCompleted"),
       notationOfOneTest("ThrowSuite", "samples.ThrowSuite", "throws", "TestStarting", s"TestFailed(message: \"outer\", throwable: $throwableInNotation)"),
-      frameworkRunOfOneTest(
-        "ThrowSuite",
-        "samples.ThrowSuite",
-        "throws",
-        ofTest("TestStarting"),
-        ofTest("TestFailed", s""""message":"outer","throwable":$throwableInFormat,""")
-      )
+      run(s""""throwable":$throwableInFormat,"""),
+      linesTheDecoderReads = Some(run(s""""message":"outer","throwable":$throwableInFormat,"""))
     )
   }
 }
@@ -460,7 +472,7 @@ final class TestEventLogEventsDecoderSpec extends AnyWordSpec with Matchers with
           + s""""cause":{"id":2,"className":"java.io.IOException","message":"inner","stackTrace":[$frame]},"""
           + s""""suppressed":[{"id":3,"className":"java.lang.RuntimeException","message":"closing","stackTrace":[$frame]}]}"""
       )
-      EventLogComparison.mismatchWhenIs(decoded(stated.eventLogInFormat), built(stated.eventLogInNotation)) shouldBe None
+      EventLogComparison.mismatchWhenIs(decoded(stated.linesTheDecoderReads.getOrElse(stated.eventLogInFormat)), built(stated.eventLogInNotation)) shouldBe None
     }
   }
 
