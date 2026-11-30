@@ -32,7 +32,7 @@ This part covers the tests whose rule `Framework`, `Runner` or discovery decides
   The sub-process socket is incidental in two of these scenarios:
   - For the interrupted `done()`, a plain thread blocked on a latch, set in the public `serverThread`, makes `done` wait.
   - For the relayed `RunStopped`, the test calls `dispatchReporter(RunStopped(…))` itself, as the server thread does.
-- **End state:** Move to `ScalaTestRunner` (EM-003). The step "the event log file is not held open, so it can be moved" asserts that the `RecordingEventLog` is closed. EM-006 tests moving a real file.
+- **End state:** Move to `ScalaTestRunner` (EM-003). The step "the event log file is not held open, so it can be moved" asserts that the in-memory event log of EM-003's helper is closed. EM-006 tests moving a real file.
 - **Depends on:** EM-003, EM-006
 - **Source:** first analysis § 4.1, S\* row, and "The socket is incidental"; § 5.2, K:event-log-file; emitter analysis § 2.1, the `ScalaTestRunner` row.
 
