@@ -45,13 +45,13 @@ The consolidation library already shows a root with a failure attached, in the h
 
 - A failure before the test command starts the selected modules' tests, such as the exception that Mill's evaluation of the selected modules' check tasks throws.
 - A failure thrown while the test command writes the consolidated output, such as the exception `Consolidation.end` throws.
-- A failure that belongs to no module after which a selected test module whose tests started ends its tests without returning control to the test command. One example is Mill stopping those tests as Mill's evaluation throws. After such a failure, the test command writes no consolidated output, as it does today.
+- A failure that belongs to no module after which a selected test module whose tests started ends its tests without returning control to the test command. One example is Mill stopping those tests as Mill's evaluation throws.
 - Output captured against the root or a module outside a run: [../ROADMAP.md](../ROADMAP.md) § 20. Output that belongs to no run.
 - Special handling of an interrupt, such as one from Ctrl-C.
 
 ## Constraints
 
-- R-001 Mill 1.3.1 returns the results it recorded for an evaluation's tasks only as the value of `mill.api.Evaluator.execute` (`com.lihaoyi::mill-core-api:1.3.1`, `mill/api/Evaluator.scala`), so an evaluation that throws returns none of them. When Mill's evaluation of the selected modules' tests throws, the test command does not attach to a selected test module the failure of any task that the module's tests depend on, such as the module's compile.
+- R-001 Mill 1.3.1 returns the results it recorded for an evaluation's tasks only as the value of `mill.api.Evaluator.execute` (`com.lihaoyi::mill-core-api:1.3.1`, `mill/api/Evaluator.scala`), so an evaluation that throws returns none of them. When Mill's evaluation of the selected modules' tests throws, the test command does not attach to a selected test module the failure of any task that this evaluation ran, such as the module's compile.
 
 ## Acceptance criteria
 
@@ -142,7 +142,7 @@ Feature: Failures attached to the root
       When `mill scalatest/test core.test api.test -fJ report.json` is invoked
       Then the module `api.test` of the JSON output in the file `report.json` should hold no run
 
-  Rule: A selected test module holds a failure saying that its tests did not run only when its dependencies resolved and its tests never started
+  Rule: A selected test module holds a failure saying that its tests did not run only after a failure that belongs to no module, when its dependencies resolved and its tests never started
 
     Scenario: AC-007 A module whose tests never started holds a failure saying its tests did not run
       Given the build's JVM test module `api.test` tests with `com.edc::scalatest` at that release
@@ -162,6 +162,11 @@ Feature: Failures attached to the root
       Then the module `api.test` of the JSON output in the file `report.json` should hold a failure that shows the error of resolving its dependencies
       But the module `api.test` of the JSON output in the file `report.json` should not hold a failure saying that its tests did not run
 
+    Scenario: AC-019 A module whose compile failed without a failure that belongs to no module holds no failure saying its tests did not run
+      Given `core.test` fails to compile
+      When `mill scalatest/test core.test -fJ report.json` is invoked
+      Then the module `core.test` of the JSON output in the file `report.json` should hold no failure saying that its tests did not run
+
   Rule: A module whose tests did not run after a failure that belongs to no module is aborted
 
     Scenario: AC-015 A module whose tests never started has the outcome aborted
@@ -170,7 +175,7 @@ Feature: Failures attached to the root
       When `mill scalatest/test core.test api.test -fJ report.json` is invoked
       Then the module `api.test` of the JSON output in the file `report.json` should have the outcome aborted
 
-  Rule: When Mill's evaluation of the selected modules' tests throws, no module holds the failure of a task that its tests depend on
+  Rule: When Mill's evaluation of the selected modules' tests throws, no module holds the failure of a task that the evaluation ran
 
     Scenario: AC-013 A module whose compile failed before Mill's evaluation threw holds no failure of its compile
       Given the build's JVM test module `api.test` tests with `com.edc::scalatest` at that release
@@ -194,7 +199,7 @@ Feature: Failures attached to the root
 
   Rule: After a failure that belongs to no module, Mill's report names each output file that cannot be written
 
-    Scenario: AC-018 Mill's report names a file that a test replaced after a failure that belongs to no module
+    Scenario: AC-018 After a failure that belongs to no module, Mill's report names an output file that a test put in place
       Given `pushes` puts a file at the path `tests.txt`
       And Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
       When `mill scalatest/test core.test -fH tests.txt -fJ report.json` is invoked
