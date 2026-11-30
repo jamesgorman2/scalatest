@@ -19,6 +19,7 @@ object FixtureName {
   val modulesTheTestCommandCannotRun: FixtureName = "modules-the-test-command-cannot-run"
   val result: FixtureName = "result"
   val severalModules: FixtureName = "several-modules"
+  val workerLaunch: FixtureName = "worker-launch"
 
   def onScala(scalaVersion: String): FixtureName = s"scala-$scalaVersion"
 

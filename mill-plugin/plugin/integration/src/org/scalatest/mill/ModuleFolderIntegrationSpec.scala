@@ -4,10 +4,6 @@ import org.scalatest.GivenWhenThen
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.tags.Workers
-import org.xml.sax.SAXException
-import org.xml.sax.helpers.DefaultHandler
-
-import javax.xml.parsers.DocumentBuilderFactory
 
 @Workers
 final class ModuleFolderIntegrationSpec
@@ -36,19 +32,6 @@ final class ModuleFolderIntegrationSpec
         filesIn(build.moduleFolder).map(_.last) should contain(leftover)
       }
       os.remove(build.jsonOutputFile)
-    }
-
-    def isJUnitXmlReport(file: os.Path): Boolean = {
-      val builder = DocumentBuilderFactory.newInstance().newDocumentBuilder()
-      // The default error handler writes each parse error to stderr.
-      builder.setErrorHandler(new DefaultHandler)
-      // A file that cannot be read fails the scenario; only one that is not XML is not a report.
-      try {
-        val root = builder.parse(file.toIO).getDocumentElement.getTagName
-        root == "testsuites" || root == "testsuite"
-      } catch {
-        case _: SAXException => false
-      }
     }
 
     def describe(arguments: Seq[String]): String = if (arguments.isEmpty) "no arguments" else arguments.mkString(" ")
@@ -81,7 +64,7 @@ final class ModuleFolderIntegrationSpec
           Then("no file in the module folder or in any folder inside it is an XML document whose root element is testsuites or testsuite")
           withClue(result.debugString) {
             os.isDir(build.moduleFolder) shouldBe true
-            filesIn(build.moduleFolder).filter(isJUnitXmlReport) shouldBe empty
+            JUnitXmlReports.in(build.moduleFolder) shouldBe empty
           }
         }
       }

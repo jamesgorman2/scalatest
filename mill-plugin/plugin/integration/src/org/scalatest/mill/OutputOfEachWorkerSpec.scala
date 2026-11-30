@@ -53,7 +53,7 @@ final class OutputOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThen wit
         val workerFoldersByGroupFolder = build.eventLogFolders.groupMap(folder => (folder / os.up).last)(_.last)
 
         withClue(result.debugString) {
-          shouldRunEachForkGroupInItsOwnWorkers(json)
+          shouldRunEachForkGroupInItsOwnWorkers(runs(json))
         }
 
         And("every event log is in a worker-<i> processFolder of one of the two fork groups' folders")

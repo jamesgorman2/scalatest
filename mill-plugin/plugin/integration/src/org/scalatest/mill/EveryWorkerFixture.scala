@@ -25,8 +25,9 @@ trait EveryWorkerFixture extends JsonOutputFixture with SharedFixtureBuilds { th
 
   protected def runs(json: JsonNode): Seq[JsonNode] = json.node(NodeKind.Module, "core.test").contents
 
-  protected def runsOfForkGroup(json: JsonNode, forkGroup: Int): Seq[JsonNode] =
-    runs(json).filter(_.forkGroup.contains(forkGroup))
+  protected def runsOfForkGroup(json: JsonNode, forkGroup: Int): Seq[JsonNode] = ofForkGroup(runs(json), forkGroup)
+
+  protected def ofForkGroup(moduleRuns: Seq[JsonNode], forkGroup: Int): Seq[JsonNode] = moduleRuns.filter(_.forkGroup.contains(forkGroup))
 
   protected def givenTheModuleHoldsTwoForkGroups(): Unit =
     Given("a module whose first fork group holds suites B1 and B2, and whose second holds A1 and A2")
@@ -40,14 +41,14 @@ trait EveryWorkerFixture extends JsonOutputFixture with SharedFixtureBuilds { th
     runs(json).map(_.forkGroup) shouldBe Seq(Some(0), Some(1))
   }
 
-  protected def shouldRunEachForkGroupInItsOwnWorkers(json: JsonNode): Unit = {
+  protected def shouldRunEachForkGroupInItsOwnWorkers(moduleRuns: Seq[JsonNode]): Unit = {
     Then("B1 and B2 ran only in the first fork group's runs, and A1 and A2 only in the second's")
-    runsOfForkGroup(json, 0).flatMap(_.contentNames).distinct should contain theSameElementsAs Seq("B1", "B2")
-    runsOfForkGroup(json, 1).flatMap(_.contentNames).distinct should contain theSameElementsAs Seq("A1", "A2")
+    ofForkGroup(moduleRuns, 0).flatMap(_.contentNames).distinct should contain theSameElementsAs Seq("B1", "B2")
+    ofForkGroup(moduleRuns, 1).flatMap(_.contentNames).distinct should contain theSameElementsAs Seq("A1", "A2")
 
     And("each fork group has one or two runs")
-    runs(json).map(_.forkGroup).toSet shouldBe Set(Some(0), Some(1))
-    Seq(0, 1).foreach(forkGroup => runsOfForkGroup(json, forkGroup).size should (be >= 1 and be <= 2))
+    moduleRuns.map(_.forkGroup).toSet shouldBe Set(Some(0), Some(1))
+    Seq(0, 1).foreach(forkGroup => ofForkGroup(moduleRuns, forkGroup).size should (be >= 1 and be <= 2))
   }
 }
 

@@ -9,6 +9,15 @@ import org.scalatest.mill.tags.Workers
 @Workers
 final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with EveryWorkerFixture {
 
+  import WorkerLaunchRun.{batchModule, noClassesModule, noGroupsModule, parallelModule, serialModule}
+
+  private val modulesWhoseTestsRun: Seq[String] = Seq(serialModule, parallelModule, batchModule)
+
+  private val modulesUnderTestParallelism: Set[String] = Set(parallelModule, noClassesModule)
+
+  private lazy val workerLaunch: WorkerLaunchRun =
+    sharedFixtureBuild(FixtureName.workerLaunch, WorkspaceReset.onlyTheBuildFile)(_ => ()).use(WorkerLaunchRun.of)
+
   Feature("Every worker of a JVM module") {
 
     Scenario("Without test parallelism, each fork group runs its suites in one worker of its own") {
@@ -28,19 +37,76 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
     }
 
     Scenario("Under test parallelism, each fork group runs its suites in one or two workers of its own", CoreTag) {
-      inSharedEveryWorkerBuild(sharedEveryWorkerBuildWithTestParallelism) { build =>
-        givenTheModuleHoldsTwoForkGroups()
-        And("test parallelism is on, and test sandboxing is on by default")
-        When("the test command runs the module with two jobs")
-        val (result, json) = build.resultAndJsonOutputOfTestCommand(jobs = 2)
+      givenTheModuleHoldsTwoForkGroups()
+      And("test parallelism is on, and test sandboxing is on by default")
+      And("A1's and A2's tests each wait up to 30 seconds for the other to start")
+      And("four other modules: one like it with test parallelism off, one like it under testBatchFrameworkTasks, one with test parallelism on and no test class, and one under testBatchFrameworkTasks with no fork group")
+      And("every module's testLogLevel is Debug, and each test writes a line to stdout and one to stderr, and sends its working directory and the config map's value for launched as info messages")
+      When("the test command runs the five modules with four jobs, Mill's ticker on and the framework argument -Dlaunched=yes")
+      val launch = workerLaunch
+      val result = launch.result
 
-        withClue(result.debugString) {
-          shouldRunEachForkGroupInItsOwnWorkers(json)
-        }
-
-        And("the test command succeeds")
-        shouldSucceed(result)
+      withClue(result.debugString) {
+        shouldRunEachForkGroupInItsOwnWorkers(launch.runs(parallelModule))
       }
+
+      And("A1 and A2 each ran in a run of its own")
+      ofForkGroup(launch.runs(parallelModule), 1).map(_.contentNames) should contain theSameElementsAs Seq(Seq("A1"), Seq("A2"))
+
+      And("the other two modules with two fork groups each have one run per fork group, holding B1 and B2, then A1 and A2")
+      withClue(result.debugString) {
+        Seq(serialModule, batchModule).foreach { module =>
+          launch.runs(module).map(run => (run.forkGroup, run.contentNames.sorted)) should contain theSameElementsAs
+            Seq((Some(0), Seq("B1", "B2")), (Some(1), Seq("A1", "A2")))
+        }
+      }
+
+      And("the modules with no test class or no fork group each have one run, of the first fork group, which ran nothing")
+      withClue(result.debugString) {
+        Seq(noClassesModule, noGroupsModule).foreach { module =>
+          launch.runs(module).map(run => (run.forkGroup, run.contents)) shouldBe Seq((Some(0), Nil))
+        }
+      }
+
+      And("each event log is in the processFolder whose sandbox is its worker's working directory, a worker-<i> folder only under test parallelism")
+      withClue(result.debugString) {
+        modulesWhoseTestsRun.foreach { module =>
+          launch.eventLogFolders(module).map(_ / "sandbox") should contain theSameElementsAs launch.workingDirectories(module).distinct
+        }
+        Seq(noClassesModule, noGroupsModule).foreach(module => all(launch.eventLogFolders(module).map(folder => os.isDir(folder / "sandbox"))) shouldBe true)
+        WorkerLaunchRun.modules.foreach { module =>
+          val workerFolderNames = launch.eventLogFoldersUnderTheModuleFolder(module).flatMap(_.segments).filter(_.matches("worker-[0-9]+"))
+          if (modulesUnderTestParallelism.contains(module))
+            workerFolderNames should have size launch.eventLogFolders(module).size
+          else
+            workerFolderNames shouldBe empty
+        }
+      }
+
+      And("every test received yes as the config map's value for launched")
+      modulesWhoseTestsRun.foreach(module => launch.launchedValues(module).distinct shouldBe Seq("yes"))
+
+      And("each run's stdout and stderr hold the lines of the suites it ran, and no others")
+      for {
+        module <- WorkerLaunchRun.modules
+        run <- launch.runs(module)
+      } {
+        run.stdoutLines.filter(_.startsWith("stdout of ")) should contain theSameElementsAs run.contentNames.map(suite => s"stdout of $module $suite")
+        run.stderrLines.filter(_.startsWith("stderr of ")) should contain theSameElementsAs run.contentNames.map(suite => s"stderr of $module $suite")
+      }
+
+      And("no console line outside the human-readable output holds a test's line or a test class name, and no console line holds Running Test Class")
+      result.consoleLinesOutsideHumanReadableOutput.filter(line => Seq("stdout of ", "stderr of ", "samples.").exists(line.contains)) shouldBe empty
+      result.consoleLines.filter(_.contains("Running Test Class")) shouldBe empty
+
+      And("no module holds a failure")
+      WorkerLaunchRun.modules.flatMap(launch.failureMessages) shouldBe empty
+
+      And("Mill's testForked and testOnly task folders do not exist")
+      launch.millTestTaskFolders shouldBe empty
+
+      And("the test command succeeds")
+      shouldSucceed(result)
     }
 
     Scenario("A test failing in the second fork group fails the test command, and every other suite still runs") {
