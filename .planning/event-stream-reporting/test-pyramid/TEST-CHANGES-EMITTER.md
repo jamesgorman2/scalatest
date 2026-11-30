@@ -6,14 +6,14 @@ Part of [TEST-CHANGES.md](TEST-CHANGES.md).
 
 These entries cover the test event log emitter, `Framework`, `Runner` and the sbt projects that test them. The production code is under `jvm/core`, `dotty/core`, `dotty/scalactic`, `dotty/matchers-core`, the `jvm/*spec` style traits, `jvm/scalactic*`, `js/`, `native/` and `dotty/common-test`. The tests are in `jvm/scalatest-test`, `jvm/scalactic-test` and `dotty/scalatest-test`.
 
-Nearly every out-of-process test here runs `Runner` or `Framework` inside the sbt test JVM. The test is out of process only because the launcher writes a temporary event-log file, and sometimes because `Runner` reads a runpath. The entries move these tests to in-memory locations. Some locations exist today: an emitter writing to memory, `Framework#ScalaTestRunner`'s emitter parameter, and `Runner.doRunRunRunDaDoRunRun`'s hand-off and start parameters. R7 and R8 add the rest (EM-001, EM-002). About 150 decoder scenarios and duplicate tests are deleted. 13 out-of-process tests stay in the target set, and EM-006 adds one more.
+Nearly every out-of-process test here runs `Runner` or `Framework` inside the sbt test JVM. The test is out of process only because the launcher writes a temporary event-log file, and sometimes because `Runner` reads a runpath. The entries move these tests to in-memory locations. Some locations exist today: an emitter writing to memory, `Framework#ScalaTestRunner`'s emitter parameter, and `Runner.doRunRunRunDaDoRunRun`'s hand-off and start parameters. R7 and R8 add the rest (EM-001, EM-002). About 140 decoder scenarios and duplicate tests are deleted. 13 out-of-process tests stay in the target set, and EM-006 adds one more.
 
 ## Parts
 
 Entry ids increase in dependency order across the parts. Every entry depends only on entries with lower ids.
 
 - [TEST-CHANGES-EMITTER-SEAMS.md](TEST-CHANGES-EMITTER-SEAMS.md): EM-001 to EM-013. The R7 and R8 refactors, the in-memory run helpers, the emitter's own tests, and the line-separator edits.
-- [TEST-CHANGES-EMITTER-SCENARIOS.md](TEST-CHANGES-EMITTER-SCENARIOS.md): EM-014 to EM-026. The decoder scenarios, the duplicates, and the BDD run scenarios whose rule belongs to the emitter or to the structure it writes.
+- [TEST-CHANGES-EMITTER-SCENARIOS.md](TEST-CHANGES-EMITTER-SCENARIOS.md): EM-015 to EM-026. The decoder scenarios, the duplicates, and the BDD run scenarios whose rule belongs to the emitter or to the structure it writes.
 - [TEST-CHANGES-EMITTER-LAUNCHES.md](TEST-CHANGES-EMITTER-LAUNCHES.md): EM-027 to EM-038. The tests whose rule belongs to `Framework`, to `Runner` or to discovery, and the out-of-process tests of the target set that the launches keep.
 
 ## Sources and paths

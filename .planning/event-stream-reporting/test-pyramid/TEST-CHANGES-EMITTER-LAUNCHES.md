@@ -115,7 +115,7 @@ This part covers the tests whose rule `Framework`, `Runner` or discovery decides
   - The ProcessHandle scenarios pass `TestEventLogEmitter.startedIfGiven(_, throw …)` with a path in a folder that does not exist, as EM-004 does. They then run on every JDK.
   - A "writes no event log" step asserts that the start function was not called.
   - The "can be moved" step asserts that the log is closed. EM-006 tests moving a real file.
-  - The "file of suites to run again" example names a file in a folder that does not exist. `Runner` still asks the file system for that file, and reads none.
+  - The "file of suites to run again" example passes EM-001's run-again reader a function that throws `FileNotFoundException` for the file's name, as `Memento.readFromFile` does for a missing file. No file is read.
 - **Depends on:** EM-001, EM-003, EM-004, EM-006
 - **Source:** first analysis § 4.1, S\* row, "launcher decisions" and the cancelled rows; emitter analysis § 2.1, the `Framework.runner` and `Runner.run` rows; § 3.
 

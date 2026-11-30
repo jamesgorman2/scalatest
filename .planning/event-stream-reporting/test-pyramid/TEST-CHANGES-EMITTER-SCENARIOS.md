@@ -4,42 +4,25 @@ Part of [TEST-CHANGES-EMITTER.md](TEST-CHANGES-EMITTER.md). Sources and path pre
 
 The six BDD specs are `E/TestEventLog{Events,FurtherStructure,NodeEvents,Run,Structure,UserCodeRuns}Spec.scala`. This part covers the scenarios whose rule belongs to the emitter or to the structure it writes. [TEST-CHANGES-EMITTER-LAUNCHES.md](TEST-CHANGES-EMITTER-LAUNCHES.md) covers the scenarios whose rule belongs to a launcher.
 
-## Encoder and decoder cases
-
-### EM-014 Add the encoder and decoder cases that only BDD scenarios hold
-
-- **Subject:** `EV/TestEventLogEncoderSpec.scala` and `EV/TestEventLogDecoderSpec.scala`.
-- **Problem:** Missing. The first analysis's D verdict does not hold for two scenarios in `E/TestEventLogEventsSpec.scala`:
-  - "Text: an empty text" is the only test that an empty message is written as `"message":""`, not left out as an absent value is.
-  - "A cause chain with a suppressed throwable" is the only test that the frames of a cause and of a suppressed throwable are written. The encoder test of causes builds both without a stack trace.
-- **End state:** Add solitary unit tests:
-  - the encoder writes an empty message as an empty string, and the decoder yields it as an empty message, not an absent one;
-  - in the encoder's "write its class name, message, frames, cause and suppressed throwables in order" test, the cause and a suppressed throwable each carry a frame, and the written text holds those frames.
-- **Depends on:** none
-- **Source:** first analysis § 4.1, D row.
-
 ## Decoder scenarios and decoder specs
 
 ### EM-015 Delete the decoder scenarios that repeat their run scenario
 
-- **Subject:** Every scenario titled "The decoder reads the event log of: …" or "The decoder reads the structure of: …" in `E/TestEventLogNodeEventsSpec.scala` (26), `E/TestEventLogStructureSpec.scala` (60), `E/TestEventLogFurtherStructureSpec.scala` (14) and `E/TestEventLogUserCodeRunsSpec.scala` (20). Also the 7 scenarios "The decoder reads the event log of: MessagesSpec, …" in `E/TestEventLogEventsSpec.scala`.
+- **Subject:** Every scenario titled "The decoder reads the event log of: …" or "The decoder reads the structure of: …" in `E/TestEventLogNodeEventsSpec.scala` (26), `E/TestEventLogStructureSpec.scala` (60), `E/TestEventLogFurtherStructureSpec.scala` (14) and `E/TestEventLogUserCodeRunsSpec.scala` (20). Also these 13 scenarios of `E/TestEventLogEventsSpec.scala`: "The decoder reads the event log of: MessagesSpec, …" (×7), "… Text: …" (×5) and "… A cause chain with a suppressed throwable".
 - **Problem:** Duplicate. Each scenario decodes the lines that its paired run scenario states. The run scenario matches the written lines to those stated lines, then decodes the written lines and compares them with the same notation.
 - **End state:** Delete. The paired run scenario has the same title without the "The decoder reads … of: " prefix, and it asserts the rule. `EV/TestEventLogDecoderSpec.scala` asserts the decoding of each field.
 - **Depends on:** none
 - **Source:** first analysis § 4.1, D row.
 
-### EM-016 Delete the event decoder scenarios that the decoder spec repeats
+### EM-016 Delete the decoder scenarios that decode stated lines
 
-- **Subject:** `E/TestEventLogEventsSpec.scala`: "The decoder reads the event log of: Text: …" (×5); "… A cause chain with a suppressed throwable"; "… A StackDepth exception"; "… A property check failure"; "… A throwable whose message is null"; "… An assertion with analysis".
-- **Problem:** Duplicate. The first analysis gives the wrong reason for the last four scenarios. They do not decode the lines that their run scenario writes. They decode lines that also hold a message and a file pathname (`StatedRun.linesTheDecoderReads`). EM-018 deletes the run scenarios paired with the first six and with the property check and analysis scenarios.
-- **End state:** Delete. The remaining tests are in `EV/TestEventLogDecoderSpec.scala` and in `TestEventLogEventsDecoderSpec` (in `E/TestEventLogEventsSpec.scala`):
-  - escaped text: the "reading a string" tests;
-  - causes, suppressed throwables, a StackDepth exception's file and line, a property check, and a throwable with no message: the "reading a throwable" tests;
-  - an analysis: the "reading a ScalaTest event" test of every field of a `TestFailed`;
-  - frames on a cause and a suppressed throwable, and the failed code's pathname: the two `TestEventLogEventsDecoderSpec` tests.
-
-  The empty text has no decoder test. EM-014 adds one.
-- **Depends on:** EM-014
+- **Subject:** `E/TestEventLogEventsSpec.scala`: "The decoder reads the event log of: A StackDepth exception"; "… A property check failure"; "… A throwable whose message is null"; "… An assertion with analysis".
+- **Problem:** Programmer test as BDD. Each scenario hands the decoder lines that the test states, which also hold a message and a file pathname (`StatedRun.linesTheDecoderReads`), not the lines that its run scenario writes. So it asserts only how the decoder reads a field, which no reader of the event log's feature acts on. What the event log holds is stated by the run scenario, which EM-018 or EM-019 moves. The first analysis § 4.1 calls these scenarios duplicates of their run scenarios; on the code, they decode other lines.
+- **End state:** Delete. Rule 8 of [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules would convert each to a non-BDD unit test, but each rule already has one:
+  - a StackDepth exception's file and line, a property check, and a throwable with no message: the "reading a throwable" tests of `EV/TestEventLogDecoderSpec.scala`;
+  - the failed code's pathname: `TestEventLogEventsDecoderSpec` (in `E/TestEventLogEventsSpec.scala`) "yield the throwable with that pathname in the file name's place";
+  - an analysis: the `EV/TestEventLogDecoderSpec.scala` "reading a ScalaTest event" test of every field of a `TestFailed`.
+- **Depends on:** none
 - **Source:** first analysis § 4.1, D row.
 
 ### EM-017 Delete TestEventLogRunDecoderSpec
@@ -52,12 +35,18 @@ The six BDD specs are `E/TestEventLog{Events,FurtherStructure,NodeEvents,Run,Str
 
 ## What the event log keeps of each event
 
-### EM-018 Delete the event scenarios that the encoder spec repeats
+### EM-018 Move the event scenarios that the encoder spec partly repeats to the emitter seam
 
 - **Subject:** `E/TestEventLogEventsSpec.scala`: "Text: a text of two lines"; "Text: a text beyond ASCII"; "Text: a text holding a lone surrogate"; "Text: a text holding a tab and a carriage return"; "Text: an empty text"; "A cause chain with a suppressed throwable"; "A property check failure"; "An assertion with analysis".
-- **Problem:** Duplicate. Each scenario launches `Framework` with a temporary file to show how the encoder writes one value.
-- **End state:** Delete. `EV/TestEventLogEncoderSpec.scala` asserts each rule: the "writing a string" tests; "write its class name, message, frames, cause and suppressed throwables in order"; "mark a PropertyCheckFailedException as a property check"; the test that writes every field the format keeps of a `TestFailed`; and the cases that EM-014 adds.
-- **Depends on:** EM-014
+- **Problem:** Out of place. Each scenario launches `Framework` with a temporary file, but its rule is what the event log keeps of one value of an event, which the emitter writes. The first analysis § 4.1 calls these scenarios duplicates of `EV/TestEventLogEncoderSpec.scala`. On the code, the encoder spec repeats only part of them: no encoder test writes an empty text, or the frames of a cause and of a suppressed throwable.
+- **End state:** Move to the emitter seam (EM-003). Scenario wording is unchanged. The encoder tests that repeat a scenario's rule are deleted or reduced:
+  - delete "escape a high surrogate that ends the string", whose rule "Text: a text holding a lone surrogate" states;
+  - delete "mark a PropertyCheckFailedException as a property check", whose rule "A property check failure" states;
+  - reduce "escape a quotation mark, a backslash and every control character, so that the event stays on one line" by the line feed, carriage return and tab, which "Text: a text of two lines" and "Text: a text holding a tab and a carriage return" state;
+  - reduce "escape a lone surrogate and write a surrogate pair and other non-ASCII characters as they are" to its lone surrogates and its surrogate pair, because "Text: a text beyond ASCII" states the other non-ASCII characters.
+
+  "write its class name, message, frames, cause and suppressed throwables in order, numbering each in the order written" and "write every field the format keeps of a TestFailed, in its class's order" stay. Their rules are the order and numbering of what is written, which no scenario states.
+- **Depends on:** EM-003
 - **Source:** first analysis § 4.1, D row.
 
 ### EM-019 Move the other event scenarios to the emitter seam
@@ -70,11 +59,20 @@ The six BDD specs are `E/TestEventLog{Events,FurtherStructure,NodeEvents,Run,Str
 
 ## The step every run scenario shares
 
-### EM-020 Run the "without the runner argument" step in memory
+### EM-020 Run the "without the runner argument" step in memory, and say what it checks
 
-- **Subject:** In every run scenario of the six BDD specs that has it: the run "without the runner argument", and the step "the run's reporters are told what ScalaTest 3.2.20 tells them".
-- **Problem:** Repeated setup. Each such scenario launches twice: once without the runner argument, then once with it. The step also compares the run with a hand-written list (`E/StatedRun.scala`), never with 3.2.20.
-- **End state:** Move. The run without the runner argument goes, with no emitter, to the same in-memory location as its scenario's run with the argument, in the entry that moves that scenario. The step's wording stays, as every existing scenario's wording does. Its claim therefore stays unchecked in the default run. `dotty/compatibility-test/src/test/scala/org/scalatest/compatibility/UpstreamCompatibilitySpec.scala` makes the real comparison with 3.2.20 under `--compat`, and recording 3.2.20's side (K:recorded-3.2.20-outcomes) is out of scope.
+- **Subject:** In every scenario of the six BDD specs that has it: the run "without the runner argument", and the step after it that claims a comparison with ScalaTest 3.2.20:
+  - "the run's reporters are told what ScalaTest 3.2.20 tells them";
+  - "the run's reporters are told what ScalaTest 3.2.20 tells them, without the argument", in the scenarios where the command-line runner discovers a runpath's suites, in `E/TestEventLogNodeEventsSpec.scala` and `E/TestEventLogFurtherStructureSpec.scala`;
+  - "the suite's task throws what the registration threw, as in ScalaTest 3.2.20", in `E/TestEventLogStructureSpec.scala` "A build tool runs …" (×3).
+- **Problem:** Repeated setup, and wrong wording. Each such scenario launches twice: once without the runner argument, then once with it. Each step compares the run with a list or a message that the spec states by hand, never with 3.2.20: a `StatedRun`'s `reported` (`E/StatedRun.scala`), a `RegistrationThatThrows`'s `reports`, or the message a registration throws (`E/TestEventLogStructureSpec.scala`).
+- **End state:** Move, and reword.
+  - The run without the runner argument goes, with no emitter, to the same location as its scenario's run with the argument, in the entry that moves or keeps that scenario.
+  - Each step is reworded to what it checks, as the correction of an essential error ([SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5):
+    - "the run's reporters are told what ScalaTest 3.2.20 tells them" becomes "the run's reporters are told the events the stated run lists";
+    - in "Suites the command-line runner discovers are top-level", which accepts either of two stated runs, the step becomes "the run's reporters are told the events one of the stated runs lists, without the argument"; in the other scenarios, the form ending ", without the argument" becomes "the run's reporters are told the events the stated run lists, without the argument";
+    - "the suite's task throws what the registration threw, as in ScalaTest 3.2.20" becomes "the suite's task throws what the registration threw".
+  - The comparison with 3.2.20 is `dotty/compatibility-test/src/test/scala/org/scalatest/compatibility/UpstreamCompatibilitySpec.scala`'s, under `--compat`.
 - **Depends on:** EM-003
 - **Source:** first analysis § 4.1, "A step in every run scenario claims more than it checks"; § 8 item 5; § 10.
 

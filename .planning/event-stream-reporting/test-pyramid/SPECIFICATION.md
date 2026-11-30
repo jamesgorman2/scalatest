@@ -49,7 +49,7 @@ Terms:
   - the kept tests of § 5.2 of that document, with their extensions, except K:recorded-3.2.20-outcomes and K:runner-exit;
   - the rows of § 7 of that document, except the rows in `dotty/compatibility-test`;
   - one check through Mill of each Mill test task that [../SPECIFICATION.md](../SPECIFICATION.md) R-060 names: `testForked`, `testOnly`, `testCached`, `testLocal` and `__.test`;
-  - each out-of-process test that an entry of [TEST-CHANGES.md](TEST-CHANGES.md) adds, where the entry names the external surface that the test needs and shows that no test double can stand in for that surface.
+  - each out-of-process test that an entry of [TEST-CHANGES.md](TEST-CHANGES.md), or a task that builds an entry, adds or keeps, where the entry or task names the external surface that the test needs and shows that no test double can stand in for that surface.
 
 Rules:
 
@@ -57,7 +57,7 @@ Rules:
 2. A test is in process unless it is a member of the target set.
 3. An in-process test reaches production code that writes or reads a file through a test double.
 4. A BDD scenario is automated at the narrowest in-memory location that reaches its rule: the class or seam that its automation drives.
-5. An existing BDD scenario keeps its wording when its automation moves.
+5. An existing BDD scenario keeps its wording, whether or not its automation moves. Its wording changes only to correct an essential error, such as a step that claims a check the step does not make (`edc-bestpractice/bdd/bdd.md` § Agreed Wording Stays Unchanged).
 6. Where two BDD scenarios state the same rule, the scenario at the narrowest location stays and the other is deleted.
 7. Where a BDD scenario and a non-BDD test assert the same rule, the BDD scenario stays and the non-BDD test is deleted.
 8. A BDD scenario that asserts internals no reader of its feature cares about becomes a non-BDD unit test.
@@ -68,7 +68,7 @@ Rules:
 
 ## Success metrics
 
-- R-001 Across the Mill plugin, the consolidation library, and the emitter and launchers, no rule is asserted by more than one test.
+- R-001 Across the Mill plugin, the consolidation library, and the emitter and launchers, no rule is asserted by more than one of the tests that `main...HEAD` adds or changes.
 - R-002 Every member of the target set exists, with the extension that [../research/integration-test-redundancy.md](../research/integration-test-redundancy.md) § 5 gives it. The target set is defined in § Test placement rules.
-- R-003 In the Mill plugin, the consolidation library, and the emitter and launchers, every test that is not a member of the target set runs in memory in the test JVM. It writes no file, reads no file other than a read-only checked-in resource, starts no process, forks no JVM and opens no socket.
+- R-003 In the Mill plugin, the consolidation library, and the emitter and launchers, every test that `main...HEAD` or this feature adds or changes, and that is not a member of the target set, runs in memory in the test JVM. It writes no file, reads no file other than a read-only checked-in resource, starts no process, forks no JVM and opens no socket.
 - R-004 The full `test-all` run (`test-all.sh` or `test-all.ps1`, without `--compat`) is timed before the feature's first change and after its last change, on the same machine. Both times are reported on [the feature issue](https://github.com/jamesgorman2/scalatest/issues/298), with the commit each was measured at. The time after is lower than the time before.

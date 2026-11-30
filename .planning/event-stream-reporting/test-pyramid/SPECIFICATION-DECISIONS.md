@@ -11,7 +11,7 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
 
 **Costs** The analyses' level counts do not map onto the new axis, so each analysis row is reclassified in its work-list entry. A test's place no longer says how many units it covers.
 
-**Settled by** per conversation
+**Settled by** [Fix the inverted test pyramid](https://github.com/jamesgorman2/scalatest/issues/298).
 
 **See** `research/consolidation-test-levels.md` § Short answer, finding 1.
 
@@ -28,7 +28,7 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
 
 **Costs** Production code that builds its own files needs a new seam before an in-process test can reach it, such as `ConsolidatedOutputFiles` and the launchers' event-log start (R7). Every in-process test of file-writing code trusts its test double, which only the contract tests check.
 
-**Settled by** per conversation
+**Settled by** [Fix the inverted test pyramid](https://github.com/jamesgorman2/scalatest/issues/298).
 
 **See** `../research/integration-test-redundancy.md` § 5.2, § 7.
 
@@ -44,13 +44,13 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
 
 **Costs** Nothing checks a test double against the real implementation directly. A double whose behaviour drifts from Mill's or the JVM's keeps its in-process tests passing until a contract test covers the difference.
 
-**Settled by** per conversation
+**Settled by** [Fix the inverted test pyramid](https://github.com/jamesgorman2/scalatest/issues/298).
 
 **See** `../research/integration-test-redundancy.md` § 5.
 
 ---
 
-## An existing BDD scenario keeps its wording, and only its automation moves to the narrowest in-memory location.
+## An existing BDD scenario keeps its wording unless the wording holds an essential error, and only its automation moves to the narrowest in-memory location.
 
 **Alternatives**
 
@@ -58,11 +58,11 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
 - Rewording each scenario to fit its new location would change acceptance criteria that earlier features' specifications state, without a change to those features.
 - Deleting a BDD scenario that a non-BDD test duplicates would leave that rule with no check in its feature's own words.
 
-**Reasoning** Each existing BDD scenario is an acceptance criterion of an earlier feature, and a scenario's wording is the same at every level, with only its automation differing (`edc-bestpractice/bdd/automation.md` § Lowest Possible Level). Only a duplicate of another scenario, or a scenario that asserts internals, leaves the BDD set.
+**Reasoning** Each existing BDD scenario is an acceptance criterion of an earlier feature, and a scenario's wording is the same at every level, with only its automation differing (`edc-bestpractice/bdd/automation.md` § Lowest Possible Level). Only a duplicate of another scenario, or a scenario that asserts internals, leaves the BDD set. Agreed wording changes only for a changed requirement or an essential error (`edc-bestpractice/bdd/bdd.md` § Agreed Wording Stays Unchanged), and a step that claims a check it does not make, such as a comparison with ScalaTest 3.2.20 against a hand-written list, is such an error.
 
 **Costs** Where a BDD scenario and a non-BDD test assert the same rule, the non-BDD test is the one deleted. A scenario whose automation moves in memory must build its `Given` state in code, which needs test-data builders that some areas lack, such as an `AssembledNode` tree builder in the consolidation library.
 
-**Settled by** per conversation
+**Settled by** [Fix the inverted test pyramid](https://github.com/jamesgorman2/scalatest/issues/298).
 
 **See** `research/consolidation-test-levels.md` § 3.
 
@@ -79,6 +79,6 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
 
 **Costs** A feature that leaves `test-all` only slightly faster still meets its metrics. No task can fail for being too slow.
 
-**Settled by** per conversation
+**Settled by** [Fix the inverted test pyramid](https://github.com/jamesgorman2/scalatest/issues/298).
 
 ---

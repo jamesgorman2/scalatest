@@ -7,8 +7,8 @@ Part of [TEST-CHANGES-EMITTER.md](TEST-CHANGES-EMITTER.md). Sources and path pre
 ### EM-001 Inject the start of the event log into the launchers (R7)
 
 - **Subject:** `J/tools/Framework.scala` `Framework.runner`; `J/tools/Runner.scala` `Runner.runOptionallyWithPassFailReporter`, the method that `Runner.run` calls.
-- **Problem:** No seam. Both methods call the static `TestEventLogEmitter.startedIfGiven(Option[String])`, which reads `ProcessHandle` and writes a file. Each launcher decides its default reporter, rejects `-g`, and ends the log when it fails part-way, before or around that call. A test reaches those decisions only through a temporary file.
-- **End state:** Refactor (R7). Each method gains a `private[scalatest]` overload that takes `Option[String] => Option[TestEventLogEmitter]` in place of `startedIfGiven`. The public entry points pass `TestEventLogEmitter.startedIfGiven`. The consolidation library's in-process `Framework` runs use the same overload.
+- **Problem:** No seam. Both methods call the static `TestEventLogEmitter.startedIfGiven(Option[String])`, which reads `ProcessHandle` and writes a file. Each launcher decides its default reporter, rejects `-g`, and ends the log when it fails part-way, before or around that call. A test reaches those decisions only through a temporary file. `Runner` also reads each file of suites to run again through the static `Memento.readFromFile`, so a test of a missing file asks the file system for it.
+- **End state:** Refactor (R7). Each method gains a `private[scalatest]` overload that takes `Option[String] => Option[TestEventLogEmitter]` in place of `startedIfGiven`. The public entry points pass `TestEventLogEmitter.startedIfGiven`. The consolidation library's in-process `Framework` runs use the same overload. `Runner`'s overload also takes the reader of a file of suites to run again (`-A`), `String => List[Memento]`, in place of `Memento.readFromFile`, and passes it through `Runner.doRunRunRunDaDoRunRun` to `Runner.readMemoryFiles`. The public entry point passes `Memento.readFromFile`.
 - **Depends on:** none
 - **Source:** first analysis § 6, R7; emitter analysis § 3, the `Framework.runner` and `Runner.run` rows.
 
@@ -73,14 +73,6 @@ Part of [TEST-CHANGES-EMITTER.md](TEST-CHANGES-EMITTER.md). Sources and path pre
 - **End state:** Keep out-of-process.
 - **Depends on:** none
 - **Source:** first analysis § 7, sbt projects; § 4.1, I row.
-
-### EM-008 Test the thread name of a message sent from another thread
-
-- **Subject:** `E/TestMessageHandOffSpec.scala`, a new test.
-- **Problem:** Missing. No emitter test checks the thread name of a message that a test sends from a thread of its own, and `E/StatedLines.scala` drops `threadName` from every run scenario's comparison.
-- **End state:** Add a sociable unit test at the emitter seam. A test calls `info` from a thread it starts, and the message's line holds that thread's name.
-- **Depends on:** none
-- **Source:** first analysis § 10, "Unit cases missing"; § 1.3, the row for `JsonOutputNodesSpec.scala:34`.
 
 ## RegisteredSuite and SuiteNodeTable
 

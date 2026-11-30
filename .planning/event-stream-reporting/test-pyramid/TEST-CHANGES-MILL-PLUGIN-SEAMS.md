@@ -15,23 +15,23 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 - **Subject** `U/ConsolidatedOutputFilesSpec.scala`, all 11 testcases.
 - **Problem** Out of place. Every testcase writes in a temp folder through `withFolder`, though the file IO is `ConsolidatedOutputFile`'s concern.
-- **End state** Move. Each testcase drives `ConsolidatedOutputFiles` over a recording test double of the MP-001 target, with its name unchanged. The spec no longer uses `withFolder` or `TemporaryFolder`.
+- **End state** Move. Each testcase drives `ConsolidatedOutputFiles` over a recording test double of the MP-001 target, with its name unchanged. The spec no longer uses `withFolder` or `TemporaryFolder`. MP-047 and MP-048 then delete or reduce the testcases that their moved scenarios repeat.
 - **Depends on** MP-001.
 - **Source** Levels analysis § 1.2, § 2.2.
 
 ### MP-003 Show that a filtering character on `-fJ` leaves the JSON output whole
 
-- **Subject** `U/ConsolidatedOutputFilesSpec.scala`, "write the same JSON output to each -fJ file".
-- **Problem** Missing. The test's second file is an `-fJwd` with formatting characters only, and its consolidation holds no succeeded test, so no in-process test shows that `-fJc` writes every node. The first analysis § 1.2 calls `IT/TestCommandOutputFilesSpec.scala` "An -fJ with the character c writes the JSON output" a duplicate of this test; on the code, it is not.
-- **End state** Add (solitary), in this test: give the second file the filtering character `c`, and give the consolidation a succeeded test, so that the two files match only if `c` omits nothing from the JSON output.
+- **Subject** `U/ConsolidatedOutputFilesSpec.scala`, a new testcase.
+- **Problem** Missing. No test shows that `-fJc` writes every node. "write the same JSON output to each -fJ file" gives its second file only formatting characters, and its consolidation holds no succeeded test. `IT/TestCommandOutputFilesSpec.scala` "An -fJ with the character c writes the JSON output" checks only that the root holds the module `core.test`. The first analysis § 1.2 calls that scenario a duplicate of the unit test; on the code, it is not, and neither test asserts this rule.
+- **End state** Add (solitary): over a consolidation holding a succeeded test, an `-fJc` file and an `-fJ` file hold the same JSON output. It is a testcase of its own, because MP-048 deletes "write the same JSON output to each -fJ file".
 - **Depends on** MP-002.
 - **Source** First analysis § 1.2, Other specs, row `…OutputFilesSpec.scala:193 (×3), :203`.
 
 ### MP-004 Keep `ConsolidatedOutputFileSpec` as the file adapter's contract test
 
 - **Subject** `U/ConsolidatedOutputFileSpec.scala`, all 15 testcases.
-- **Problem** Out of place by the vocabulary, because it writes real files, and the first analysis's target set does not list it. Its subject is the file system's behaviour under `ConsolidatedOutputFile`: a folder or file at the path, a parent that is a regular file, permissions, `CREATE_NEW` against a planted link, and UTF-8. No test double can stand in for that behaviour.
-- **End state** Keep out-of-process, as the contract test of `ConsolidatedOutputFile`. The external surface is the file system through `java.nio.file.Files`.
+- **Problem** None. The spec writes real files, so it is out of process, and the first analysis's kept set does not list it. Its subject is the file system's behaviour under `ConsolidatedOutputFile`: a folder or file at the path, a parent that is a regular file, permissions, `CREATE_NEW` against a planted link, and UTF-8. No test double can stand in for that behaviour, so this entry keeps the spec in the target set under the rule for an out-of-process test that an entry keeps ([SPECIFICATION.md](SPECIFICATION.md) § Test placement rules).
+- **End state** Keep out-of-process, as the contract test of `ConsolidatedOutputFile`. The external surface is the file system through `java.nio.file.Files`. All 15 testcases stay. "fail on a file it has no permission to delete, and keep the file" is the file-system half of the Windows scenario that MP-048 moves: once moved, that scenario's target is a stub whose delete fails, so the scenario asserts only the test command's handling of the failure.
 - **Source** Levels analysis § 1.2, § 2.2 (`ConsolidatedOutputFile` row).
 
 ### MP-005 Test a failed delete of a partly written output file
@@ -72,7 +72,7 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 ### MP-009 Keep the filesystem case check's contract tests
 
 - **Subject** `U/JvmTestModuleRunSpec.scala`, "Checking whether the filesystem ignores case when the folder exists should give whether a file is found under its name in upper case, and leave the folder empty" and "… when the folder is missing should give the failure, naming the IOException that caused it".
-- **Problem** Out of place by the vocabulary, because both write in a temp folder, and the first analysis's target set does not list them. Their subject, `JvmTestModuleRun.filesystemIgnoresCase`, is the file system's case sensitivity, which no test double can stand in for. Every other caller already takes the check as a parameter.
+- **Problem** None. Both tests write in a temp folder, so they are out of process, and the first analysis's kept set does not list them. Their subject, `JvmTestModuleRun.filesystemIgnoresCase`, is the file system's case sensitivity, which no test double can stand in for, so this entry keeps them in the target set under the rule for an out-of-process test that an entry keeps ([SPECIFICATION.md](SPECIFICATION.md) § Test placement rules). Every other caller already takes the check as a parameter.
 - **End state** Keep out-of-process, as the contract test of `filesystemIgnoresCase`. The external surface is the file system under the module folder.
 - **Source** Levels analysis § 1.1, § 1.2 (`JvmTestModuleRunSpec` contract row).
 
@@ -151,7 +151,7 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
   - a failed run task attaches its failure to its own module only;
   - a write failure wins over failing modules, and no failure gives success.
 - **Depends on** MP-014, MP-015.
-- **Source** First analysis § 10; levels analysis § 2.1 (`TestCommand` row); `SPECIFICATION.md` § Acceptance criteria, AC-001.
+- **Source** First analysis § 10; levels analysis § 2.1 (`TestCommand` row).
 
 ## Evaluated tasks
 
@@ -185,7 +185,7 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 - **Problem** Missing. Only integration reaches selection.
 - **End state** Add (solitary, over a stub `resolve`): no selector gives `NoModuleSelector`; any failing selector fails the whole selection and every failing selector is named; a selector resolving to no test module gives `NoTestModule`; an unresolved selector carries Mill's error; modules are de-duplicated and sorted by name, overall and per selector.
 - **Depends on** MP-020.
-- **Source** Levels analysis § 2.1 (`ModuleSelection` and `ResolvedModuleSelector` rows); `SPECIFICATION.md` § Acceptance criteria, AC-001.
+- **Source** Levels analysis § 2.1 (`ModuleSelection` and `ResolvedModuleSelector` rows).
 
 ## Module run
 
@@ -227,4 +227,4 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 - **Problem** Missing. Only `IT/CapturedOutputSpec.scala` "At testLogLevel Debug, …" reaches the clamp.
 - **End state** Add (solitary): a level below `Info` gives `Info`; `Info` and every level above it are unchanged.
 - **Depends on** MP-025.
-- **Source** First analysis § 1.4, `CapturedOutputSpec.scala:111` row; `SPECIFICATION.md` § Acceptance criteria, AC-001.
+- **Source** First analysis § 1.4, `CapturedOutputSpec.scala:111` row.

@@ -33,8 +33,8 @@ Entries MP-027 to MP-043 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 - **Subject** `IT/EnvironmentOfEachWorkerSpec.scala`, "With propagateEnv true, a worker receives FIXTURE_OUTER from the environment in which mill started, under a Mill daemon started in another environment". It covers K:module-inputs: `JvmTestModuleInputs.task` and `testModuleUtil` in `S/JvmTestModuleInputs.scala`.
 - **Problem** Out of place in part: five scenarios check other module settings (MP-062).
-- **End state** Keep out-of-process, with the extension the first analysis § 5.1 gives for K:module-inputs. Among "each module's variables", assert a `forkEnv` variable: it replaces `IT/CapturedOutputSpec.scala` "With test sandboxing off, a test sees the module's forkEnv variable …", and `SPECIFICATION.md` AC-002 needs a contract test that fails when `forkEnv` stops reaching the workers.
-- **Source** First analysis § 5.1 (K:module-inputs); `SPECIFICATION.md` § Acceptance criteria, AC-002.
+- **End state** Keep out-of-process, with the extension the first analysis § 5.1 gives for K:module-inputs. The test already asserts that `FIXTURE_FORK`, which the module's `forkEnv` sets, reaches the worker, through `JvmTestModuleInputs.task`'s read of `allForkEnv`. So the `forkEnv` half of `IT/CapturedOutputSpec.scala` "With test sandboxing off, a test sees the module's forkEnv variable …", which MP-062 deletes, needs no new assertion, and the extension's working-directory assertion covers its other half.
+- **Source** First analysis § 5.1 (K:module-inputs).
 
 ## Module check
 
