@@ -121,8 +121,10 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   def runEndingWith(runEnding: Seq[String], events: String*): String = (("run started" +: events) ++ runEnding).mkString("\n")
 
   def eventLogOfSuite(suite: String, nodes: String, events: String*): String =
-    (structureOf(suite, nodes) +: s"""suite "$suite": SuiteStarting""" +: events.flatMap(ConsolidatedRuns.eventLinesOf) :+ s"""suite "$suite": SuiteCompleted""")
-      .mkString("\n")
+    eventLogOfStartedSuite(suite, nodes, (events :+ s"""suite "$suite": SuiteCompleted""")*)
+
+  def eventLogOfStartedSuite(suite: String, nodes: String, events: String*): String =
+    (structureOf(suite, nodes) +: s"""suite "$suite": SuiteStarting""" +: events.flatMap(ConsolidatedRuns.eventLinesOf)).mkString("\n")
 
   val addsTest: String = """test "adds", label "- adds""""
 

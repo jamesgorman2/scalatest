@@ -11,7 +11,7 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
   private def topLevelSuitesFrom(eventLog: String): Vector[AssembledNode] = TreeAssembler.topLevelSuitesOf(recordedRunOf(eventLog))
 
   private def nodeOfRowSuiteRunNamed(name: String, afterRowSuiteStarted: String*): AssembledNode = {
-    val eventLog = ("run started" +: structureOf("RowSuite", addsTest) +: """suite "RowSuite": SuiteStarting""" +: afterRowSuiteStarted).mkString("\n")
+    val eventLog = runEndingWith(Vector.empty, eventLogOfStartedSuite("RowSuite", addsTest, afterRowSuiteStarted*))
     topLevelSuitesFrom(eventLog).flatMap(_.withDescendants).find(_.name == name).getOrElse(fail(s"the assembled tree holds no node named $name"))
   }
 

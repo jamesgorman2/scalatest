@@ -18,19 +18,14 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
 
   private def recordedRunFedWith(events: DecodedEvent*): RecordedRun = recordedRunOf(events.map(TestEventLogEvent.ScalaTestEvent(None, _)))
 
-  private val stackSuite = assembledTopLevelSuites(suiteNode("StackSuite")(scopeNode("A stack")(testNode("pops")))).head
+  private def stackScopeWithPops(popsExecution: BuiltExecution = BuiltExecution()): AssembledNode =
+    assembledTopLevelSuites(suiteNode("StackSuite")(scopeNode("A stack")(testNode("pops", popsExecution)))).head.descendants.head
 
-  private val stackScope = stackSuite.descendants.head
+  private val stackScope = stackScopeWithPops()
+
+  private val popsTest = stackScope.execution.children.head.node.id
 
   private val stackScopeOpenedAgain: Vector[String] = Vector(
-    structureOf(
-      "StackSuite",
-      """
-      scope "A stack", label "A stack"
-        test "pops", label "- pops"
-      """
-    ),
-    """suite "StackSuite": SuiteStarting""",
     """scope "A stack": ScopeOpened""",
     """test "pops": TestStarting""",
     """test "pops": TestSucceeded""",
@@ -38,8 +33,17 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
     """scope "A stack" execution 2: ScopeOpened"""
   )
 
-  private def messagesToTheStackScopesSecondExecutionAfter(eventsInIt: String*): Vector[ReceivedMessage] =
-    recordedRunOf((stackScopeOpenedAgain ++ eventsInIt).mkString("\n")).executions(ExecutionOfNode(stackScope.node.id, ExecutionIndex(2))).messages
+  private def messagesToTheStackScopesSecondExecutionAfter(eventsInIt: String*): Vector[ReceivedMessage] = {
+    val eventLog = eventLogOfStartedSuite(
+      "StackSuite",
+      """
+      scope "A stack", label "A stack"
+        test "pops", label "- pops"
+      """,
+      (stackScopeOpenedAgain ++ eventsInIt)*
+    )
+    recordedRunOf(eventLog).executions(ExecutionOfNode(stackScope.node.id, ExecutionIndex(2))).messages
+  }
 
   "A recorded run" when {
 
@@ -143,14 +147,23 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
     }
 
     "reported after its test started in that execution" should {
-      "be placed after the test's second execution" in {
+      "count the test's second execution as started before it" in {
         val messages = messagesToTheStackScopesSecondExecutionAfter(
           """test "pops" execution 2: TestStarting""",
           """scope "A stack" execution 2: InfoProvided(message: "after pops")"""
         )
-        val popsAgain = suiteNode("StackSuite")(scopeNode("A stack")(testNode("pops", BuiltExecution(index = Some(ExecutionIndex(2))))))
-        val children = assembledTopLevelSuites(popsAgain).head.descendants.head.execution.children
-        messages.map(_.placedAmong(children).childrenBefore) shouldBe Vector(1)
+        messages.map(_.childrenStarted) shouldBe Vector(Set(ExecutionOfNode(popsTest, ExecutionIndex(2))))
+      }
+    }
+  }
+
+  "A received message" when {
+
+    "the second execution of a scope's test started before it" should {
+      "be placed after the test" in {
+        val children = stackScopeWithPops(BuiltExecution(index = Some(ExecutionIndex(2)))).execution.children
+        val provided = ProvidedMessage(MessageKind.Info, "after pops", Instant.EPOCH, None, None, "main")
+        ReceivedMessage(provided, Set(ExecutionOfNode(popsTest, ExecutionIndex(2)))).placedAmong(children).childrenBefore shouldBe 1
       }
     }
   }
