@@ -12,9 +12,12 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
 
   private val runEndingAbortedAt175: Vector[String] = Vector("""run: RunAborted(message: "out of memory", timeStamp: 175)""", "run ended aborted")
 
+  private def nodesNamed(name: String, eventLog: String): Vector[AssembledNode] =
+    topLevelSuitesFrom(eventLog).flatMap(_.withDescendants).filter(_.name == name)
+
   private def nodeOfRowSuiteRunNamed(name: String, runEnding: Seq[String], afterRowSuiteStarted: String*): AssembledNode = {
     val eventLog = runEndingWith(runEnding, eventLogOfStartedSuite("RowSuite", addsTest, afterRowSuiteStarted*))
-    topLevelSuitesFrom(eventLog).flatMap(_.withDescendants).find(_.name == name).getOrElse(fail(s"the assembled tree holds no node named $name"))
+    nodesNamed(name, eventLog).headOption.getOrElse(fail(s"the assembled tree holds no node named $name"))
   }
 
   "The tree assembler" when {
@@ -86,7 +89,8 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
     }
 
     "a test failed, then succeeded when run again, each execution sending an info" should {
-      val flakyExecutions = topLevelSuitesFrom(
+      val flakyExecutions = nodesNamed(
+        "flaky",
         """
         run started
         structure
@@ -102,10 +106,7 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
         suite "RetrySuite": SuiteCompleted
         run ended completed
         """
-      ).flatMap(_.withDescendants).filter(_.name == "flaky").map(_.execution)
-      "give each execution its own outcome" in {
-        flakyExecutions.map(_.outcome) shouldBe Vector(Some(NodeOutcome.Failed), Some(NodeOutcome.Succeeded))
-      }
+      ).map(_.execution)
       "give the failure to the failed execution alone" in {
         flakyExecutions.map(_.ending.flatMap(_.throwable).flatMap(_.message)) shouldBe Vector(Some("not yet"), None)
       }

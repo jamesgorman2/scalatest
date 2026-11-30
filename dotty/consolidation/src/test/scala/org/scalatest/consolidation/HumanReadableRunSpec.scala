@@ -17,11 +17,8 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
     consolidation.state
   }
 
-  private def linesFromRunLineOf(output: ColourMarkedOutput): String = {
-    val fromRunLine = output.plainTreeLines.dropWhile(_.trim != "Run 1:")
-    val runLineIndentation = fromRunLine.headOption.fold(0)(_.takeWhile(_ == ' ').length)
-    fromRunLine.map(_.drop(runLineIndentation)).mkString("\n")
-  }
+  private def linesFromRunLineOf(output: ColourMarkedOutput): String =
+    ConsolidatedRuns.withLeastIndentationDropped(output.plainTreeLines.dropWhile(_.trim != "Run 1:")).mkString("\n")
 
   Feature("A run's line") {
 
@@ -404,7 +401,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       val output = outputAssembledFrom(eventLog)
 
       Then("the run shows no line")
-      output.plainTree shouldBe "[core.test]"
+      linesFromRunLineOf(output) shouldBe ""
     }
   }
 

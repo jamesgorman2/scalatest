@@ -313,7 +313,7 @@ private[consolidation] object ConsolidatedRuns {
 
   private def eventLinesOf(notation: String): Vector[String] = nonBlankLinesOf(notation).map(_.trim)
 
-  private def withLeastIndentationDropped(lines: Vector[String]): Vector[String] = {
+  def withLeastIndentationDropped(lines: Vector[String]): Vector[String] = {
     val leastIndentation = lines.map(indentationOf).minOption.getOrElse(0)
     lines.map(_.drop(leastIndentation))
   }
