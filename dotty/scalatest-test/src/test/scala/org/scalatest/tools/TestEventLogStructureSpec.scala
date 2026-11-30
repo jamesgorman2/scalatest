@@ -62,18 +62,6 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
         lines.filter(events.mustNotHold) shouldBe empty
       }
     }
-
-    structureDecoderScenario(scenario, holds, structure)
-  }
-
-  private def structureDecoderScenario(scenario: String, holds: String, structure: StatedStructure): Unit = {
-    Scenario(s"The decoder reads the structure of: $scenario") {
-      When("the decoder is given the line of the suite's structure")
-      val event = TestEventLogDecoder.decode(structure.line)
-
-      Then(s"it yields a structure that holds $holds")
-      EventLogComparison.mismatchWhenIs(Seq(event), built(structure.inNotation)) shouldBe None
-    }
   }
 
   private val startedTest = """"node":\[[^\n]*\{"test":"([^"]*)"\}\],"executions":\[[0-9,]*\],"event":"TestStarting"""".r

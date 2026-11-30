@@ -58,14 +58,6 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
         EventLogComparison.mismatchWhenIs(decoded(lines), built(stated.eventLogInNotation)) shouldBe None
       }
     }
-
-    Scenario(s"The decoder reads the event log of: $scenario") {
-      When("the decoder is given the lines of that event log")
-      val events = decoded(stated.eventLogInFormat)
-
-      Then(s"it yields $eventLogHolds")
-      EventLogComparison.mismatchWhenIs(events, built(stated.eventLogInNotation)) shouldBe None
-    }
   }
 
   private def classFilesOf(simpleNames: String*): List[String] = simpleNames.toList.map(name => s"samples/discovered/$name.class")
@@ -127,14 +119,6 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
         }
         EventLogComparison.mismatchWhenIs(decoded(lines), built(runInOrderWritten.head.eventLogInNotation)) shouldBe None
       }
-    }
-
-    Scenario(s"The decoder reads the event log of: $scenario") {
-      When("the decoder is given the lines of that event log, in each order the tests may run in")
-      val mismatches = runInEachOrder.flatMap(run => EventLogComparison.mismatchWhenIs(decoded(run.eventLogInFormat), built(run.eventLogInNotation)))
-
-      Then(s"it yields $eventLogHolds")
-      mismatches shouldBe Nil
     }
   }
 

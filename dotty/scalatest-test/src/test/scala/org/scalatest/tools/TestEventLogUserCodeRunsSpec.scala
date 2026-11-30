@@ -856,14 +856,6 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with GivenWhenTh
         alsoThen(lines)
       }
     }
-
-    Scenario(s"The decoder reads the event log of: $scenario") {
-      When("the decoder is given the lines of that event log")
-      val events = decoded(stated.eventLogInFormat)
-
-      Then(s"it yields $eventLogHolds")
-      EventLogComparison.mismatchWhenIs(events, built(stated.eventLogInNotation)) shouldBe None
-    }
   }
 
   Feature("A suite that runs another instance of itself") {

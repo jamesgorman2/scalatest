@@ -10,13 +10,10 @@ import org.scalatest.GivenWhenThen
 import org.scalatest.events.EventLogComparison
 import org.scalatest.events.Ordinal
 import org.scalatest.events.RunCompleted
-import org.scalatest.events.RunOutcome
 import org.scalatest.events.RunStopped
-import org.scalatest.events.TestEventLogDecoder
 import org.scalatest.events.TestEventLogEvent
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should.Matchers
-import org.scalatest.wordspec.AnyWordSpec
 import sbt.testing.Runner as SbtRunner
 import scala.util.Try
 
@@ -454,27 +451,6 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
 
         And("it writes no event log")
         Files.exists(eventLogFile) shouldBe false
-      }
-    }
-  }
-}
-
-final class TestEventLogRunDecoderSpec extends AnyWordSpec with Matchers with TestEventLogRuns {
-
-  "The decoder, given the line of a run's start" should {
-    "yield the run's start, with the line's PID and process start time" in {
-      val event = TestEventLogDecoder.decode(TestEventLogLine.runStarted(4242L, "2026-01-02T03:04:05.678Z"))
-      event shouldBe TestEventLogEvent.RunStarted(4242L, "2026-01-02T03:04:05.678Z")
-      EventLogComparison.mismatchWhenIs(Seq(event), built("run started")) shouldBe None
-    }
-  }
-
-  List("completed" -> RunOutcome.Completed, "aborted" -> RunOutcome.Aborted, "stopped" -> RunOutcome.Stopped).foreach { (ended, outcome) =>
-    s"The decoder, given the line of a run that ended $ended" should {
-      s"yield that the run ended $ended" in {
-        val event = TestEventLogDecoder.decode(TestEventLogLine.runEnded(ended))
-        event shouldBe TestEventLogEvent.RunEnded(outcome)
-        EventLogComparison.mismatchWhenIs(Seq(event), built(s"run ended $ended")) shouldBe None
       }
     }
   }

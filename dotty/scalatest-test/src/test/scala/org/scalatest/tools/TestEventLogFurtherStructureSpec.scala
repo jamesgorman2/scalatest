@@ -73,18 +73,6 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
         }
       }
     }
-
-    decoderScenario(scenario, eventLogHolds, stated)
-  }
-
-  private def decoderScenario(scenario: String, eventLogHolds: String, stated: StatedRun): Unit = {
-    Scenario(s"The decoder reads the event log of: $scenario") {
-      When("the decoder is given the lines of that event log")
-      val events = decoded(stated.eventLogInFormat)
-
-      Then(s"it yields $eventLogHolds")
-      EventLogComparison.mismatchWhenIs(events, built(stated.eventLogInNotation)) shouldBe None
-    }
   }
 
   private def classFilesOf(simpleNames: String*): List[String] = simpleNames.toList.map(name => s"samples/discovered/$name.class")

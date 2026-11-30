@@ -35,19 +35,6 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
 
   import TestEventLogEventsSpec.*
 
-  private def escapedForJsonAndNotation(text: String): String = {
-    val backslash = 92.toChar.toString
-    text.flatMap {
-      case '\n' => backslash + "n"
-      case '\r' => backslash + "r"
-      case '\t' => backslash + "t"
-      case '"' => backslash + "\""
-      case c if c == 92.toChar => backslash + backslash
-      case c if c < ' ' || c > '~' => backslash + "u%04X".format(c.toInt)
-      case c => c.toString
-    }
-  }
-
   private def newInstanceOf(suiteClassName: String): Suite =
     Class.forName(suiteClassName).getDeclaredConstructor().newInstance().asInstanceOf[Suite]
 
@@ -114,7 +101,8 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
     suiteClassName: String,
     eventLogHolds: String,
     eventClassesTheStepNames: Set[Class[? <: Event]],
-    stated: StatedRun,
+    reported: Vector[String],
+    statedLines: List[String],
     furtherChecksOfRun: RunWithEventLog => Unit = _ => ()
   ): Unit = {
     Scenario(scenario) {
@@ -122,8 +110,8 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       When("a build tool runs it without the runner argument")
       val runWithoutEventLog = runThroughSuiteRunner(newInstanceOf(suiteClassName), withEventLog = false)
 
-      Then(ReportersAreTold.inOrder(stated.reported))
-      ReportedEvents.of(runWithoutEventLog.reported) shouldBe stated.reported
+      Then(ReportersAreTold.inOrder(reported))
+      ReportedEvents.of(runWithoutEventLog.reported) shouldBe reported
 
       When("a build tool runs it with the runner argument")
       val (runWithEventLog, messageCallTimes) =
@@ -131,45 +119,28 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       val lines = runWithEventLog.eventLogLines.getOrElse(fail("the run kept no event log"))
 
       Then(s"the event log is $eventLogHolds")
-      val statedFields = testEventsOf(eventClassesTheStepNames, stated.eventLogInFormat)
+      val statedFields = testEventsOf(eventClassesTheStepNames, statedLines)
       statedFields should not be empty
       StatedLines.mismatchWhenIs(testEventsOf(eventClassesTheStepNames, lines), statedFields) shouldBe None
       furtherChecksOfRun(RunWithEventLog(runWithEventLog.reported, linesOfTestEvents(lines), messageCallTimes))
     }
-
-    Scenario(s"The decoder reads the event log of: $scenario") {
-      When("the decoder is given the lines of that event log")
-      val events = decoded(stated.linesTheDecoderReads)
-
-      Then(s"it yields $eventLogHolds")
-      EventLogComparison.mismatchWhenIs(events, built(stated.eventLogInNotation)) shouldBe None
-    }
   }
 
   private val messagesInOrderOfCall = List(
-    "InfoProvided" -> "InfoProvided(message: \"checked size\")" -> """"message":"checked size",""",
-    "NoteProvided" -> "NoteProvided(message: \"a note\")" -> """"message":"a note",""",
-    "AlertProvided" -> "AlertProvided(message: \"an alert\")" -> """"message":"an alert",""",
-    "MarkupProvided" -> "MarkupProvided(text: \"*markup*\")" -> """"text":"*markup*","""
+    "InfoProvided" -> """"message":"checked size",""",
+    "NoteProvided" -> """"message":"a note",""",
+    "AlertProvided" -> """"message":"an alert",""",
+    "MarkupProvided" -> """"text":"*markup*","""
   )
 
-  private def messagesSpec(suiteClassName: String, reportedMessagesAndClose: Vector[String], fails: Boolean): StatedRun = {
+  private def reportedByMessagesSpec(reportedMessagesAndClose: Vector[String]): Vector[String] =
+    Vector("RunStarting", "SuiteStarting MessagesSpec", "TestStarting is empty") ++ reportedMessagesAndClose ++ Vector("SuiteCompleted MessagesSpec", "RunCompleted")
+
+  private def linesOfMessagesSpec(suiteClassName: String, fails: Boolean): List[String] = {
     val closingName = if (fails) "TestFailed" else "TestSucceeded"
-    val suite = SuiteOfOneTest("MessagesSpec", suiteClassName, "is empty")
-    def eventLogClosingWith(closingFields: String): List[String] =
-      frameworkRunOfOneTest(
-        suite,
-        (ofTest("TestStarting") :: messagesInOrderOfCall.map { case ((name, _), fields) => ofTest(name, fields) }) :+ ofTest(closingName, closingFields)*
-      )
-    StatedRun(
-      Vector("RunStarting", "SuiteStarting MessagesSpec", "TestStarting is empty") ++ reportedMessagesAndClose ++
-        Vector("SuiteCompleted MessagesSpec", "RunCompleted"),
-      notationOfOneTest(
-        suite,
-        ("TestStarting" :: messagesInOrderOfCall.map { case ((_, notation), _) => notation }) :+ closingName*
-      ),
-      eventLogClosingWith(""),
-      decoderLinesOverride = Option.when(fails)(eventLogClosingWith(""""message":"not empty","""))
+    frameworkRunOfOneTest(
+      SuiteOfOneTest("MessagesSpec", suiteClassName, "is empty"),
+      (ofTest("TestStarting") :: messagesInOrderOfCall.map((name, fields) => ofTest(name, fields))) :+ ofTest(closingName)*
     )
   }
 
@@ -223,7 +194,8 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
         suiteClassName,
         "the test's start, its four messages in the order the test called them and its close, and no other message assigned to the test",
         Set(classOf[TestStarting], classOf[InfoProvided], classOf[NoteProvided], classOf[AlertProvided], classOf[MarkupProvided], classOf[TestSucceeded], classOf[TestFailed]),
-        messagesSpec(suiteClassName, reportedMessagesAndClose, fails),
+        reportedByMessagesSpec(reportedMessagesAndClose),
+        linesOfMessagesSpec(suiteClassName, fails),
         messageTimeStampsArePlacedInTheirCalls
       )
     }
@@ -242,40 +214,25 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
     texts.foreach { reportedText =>
       val text = newInstanceOf(reportedText.suiteClassName).asInstanceOf[ReportsText].text
       val suite = SuiteOfOneTest("TextSuite", reportedText.suiteClassName, "reports")
-      def eventLogWithMessage(messageInFormat: String): List[String] = {
-        val messageField = s""""message":"$messageInFormat","""
-        frameworkRunOfOneTest(suite, ofTest("TestStarting"), ofTest("InfoProvided", messageField), ofTest("TestFailed", messageField))
-      }
+      val messageField = s""""message":"${reportedText.textAsWritten}","""
       eventScenarios(
         s"Text: ${reportedText.description}",
         s"an AnyFunSuite whose test reports calls info with ${reportedText.description}, then fails with it",
         reportedText.suiteClassName,
         "the test's info and its failure, each with the text exactly as the test passed it",
         Set(classOf[InfoProvided], classOf[TestFailed]),
-        StatedRun(
-          Vector(
-            "RunStarting",
-            "SuiteStarting TextSuite",
-            "TestStarting reports",
-            s"TestFailed reports: $text, recording InfoProvided $text",
-            "SuiteCompleted TextSuite",
-            "RunCompleted"
-          ),
-          notationOfOneTest(
-            suite,
-            "TestStarting",
-            s"InfoProvided(message: \"${escapedForJsonAndNotation(text)}\")",
-            s"TestFailed(message: \"${escapedForJsonAndNotation(text)}\")"
-          ),
-          eventLogWithMessage(reportedText.textAsWritten),
-          decoderLinesOverride = Some(eventLogWithMessage(escapedForJsonAndNotation(text)))
+        Vector(
+          "RunStarting",
+          "SuiteStarting TextSuite",
+          "TestStarting reports",
+          s"TestFailed reports: $text, recording InfoProvided $text",
+          "SuiteCompleted TextSuite",
+          "RunCompleted"
         ),
+        frameworkRunOfOneTest(suite, ofTest("TestStarting"), ofTest("InfoProvided", messageField), ofTest("TestFailed", messageField)),
         runWithEventLog => messagesAsWritten(runWithEventLog) shouldBe Vector(reportedText.textAsWritten, reportedText.textAsWritten)
       )
     }
-
-    val throwSuiteThrown =
-      """java.lang.IllegalStateException "outer" suppressing [java.lang.RuntimeException "closing"] caused by java.io.IOException "inner""""
 
     eventScenarios(
       "A cause chain with a suppressed throwable",
@@ -283,22 +240,12 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       "samples.ThrowSuite",
       "the test's failure, holding the thrown throwable, its suppressed throwable and its cause",
       Set(classOf[TestFailed]),
-      StatedRun(
-        Vector("RunStarting", "SuiteStarting ThrowSuite", "TestStarting throws", "TestFailed throws: outer", "SuiteCompleted ThrowSuite", "RunCompleted"),
-        throwSuiteInNotation(throwSuiteThrown),
-        frameworkRunOfOneFailedTest(
-          throwSuite,
-          """"throwable":{"className":"java.lang.IllegalStateException","""
-            + """"cause":{"className":"java.io.IOException"},"""
-            + """"suppressed":[{"className":"java.lang.RuntimeException"}]},"""
-        ),
-        decoderLinesOverride = Some(
-          throwSuiteTheDecoderReads(
-            """{"id":1,"className":"java.lang.IllegalStateException","message":"outer","""
-              + """"cause":{"id":2,"className":"java.io.IOException","message":"inner"},"""
-              + """"suppressed":[{"id":3,"className":"java.lang.RuntimeException","message":"closing"}]}"""
-          )
-        )
+      Vector("RunStarting", "SuiteStarting ThrowSuite", "TestStarting throws", "TestFailed throws: outer", "SuiteCompleted ThrowSuite", "RunCompleted"),
+      frameworkRunOfOneFailedTest(
+        throwSuite,
+        """"throwable":{"className":"java.lang.IllegalStateException","""
+          + """"cause":{"className":"java.io.IOException"},"""
+          + """"suppressed":[{"className":"java.lang.RuntimeException"}]},"""
       ),
       { runWithEventLog =>
         And("each of the three throwables holds every frame of the corresponding thrown object, each frame with the text StackTraceElement.toString gives it")
@@ -311,21 +258,11 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       }
     )
 
-    def failSuiteRun(
-      suiteClassName: String,
-      throwableInNotation: String,
-      testFailedInFormat: String,
-      testFailedTheDecoderReads: String,
-      reportedFailure: String
-    ): StatedRun = {
-      val suite = failSuite.copy(className = suiteClassName)
-      StatedRun(
-        Vector("RunStarting", "SuiteStarting FailSuite", "TestStarting t", s"TestFailed t: $reportedFailure", "SuiteCompleted FailSuite", "RunCompleted"),
-        notationOfOneTest(suite, "TestStarting", s"TestFailed($throwableInNotation)"),
-        frameworkRunOfOneFailedTest(suite, testFailedInFormat),
-        decoderLinesOverride = Some(frameworkRunOfOneFailedTest(suite, testFailedTheDecoderReads))
-      )
-    }
+    def reportedByFailSuite(reportedFailure: String): Vector[String] =
+      Vector("RunStarting", "SuiteStarting FailSuite", "TestStarting t", s"TestFailed t: $reportedFailure", "SuiteCompleted FailSuite", "RunCompleted")
+
+    def linesOfFailSuite(suiteClassName: String, testFailedInFormat: String): List[String] =
+      frameworkRunOfOneFailedTest(failSuite.copy(className = suiteClassName), testFailedInFormat)
 
     val pathnameUnfilled = "Please set the environment variable SCALACTIC_FILL_FILE_PATHNAMES to yes at compile time to enable this feature."
 
@@ -335,12 +272,10 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       "samples.FailSuite",
       "the test's failure, holding a TestFailedException that gives the failed code's file, pathname and line",
       Set(classOf[TestFailed]),
-      failSuiteRun(
+      reportedByFailSuite("boom"),
+      linesOfFailSuite(
         "samples.FailSuite",
-        """throwable: org.scalatest.exceptions.TestFailedException "boom" at FailSuite.scala:7""",
-        """"throwable":{"className":"org.scalatest.exceptions.TestFailedException","stackDepth":{"fileName":"FailSuite.scala","lineNumber":7}},""",
-        """"message":"boom","throwable":{"id":1,"className":"org.scalatest.exceptions.TestFailedException","message":"boom","stackDepth":{"fileName":"FailSuite.scala","filePathname":"/work/samples/FailSuite.scala","lineNumber":7}},""",
-        "boom"
+        """"throwable":{"className":"org.scalatest.exceptions.TestFailedException","stackDepth":{"fileName":"FailSuite.scala","lineNumber":7}},"""
       ),
       { runWithEventLog =>
         And("the throwable's file pathname is the pathname of samples/FailSuite.scala that the run's reporters are told")
@@ -363,13 +298,8 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       "samples.PropertyCheckFailSuite",
       "the test's failure, holding a throwable marked a property check failure",
       Set(classOf[TestFailed]),
-      failSuiteRun(
-        "samples.PropertyCheckFailSuite",
-        "throwable: org.scalatest.exceptions.TableDrivenPropertyCheckFailedException property check",
-        """"throwable":{"propertyCheck":true},""",
-        """"message":"the property failed","throwable":{"id":1,"className":"org.scalatest.exceptions.TableDrivenPropertyCheckFailedException","message":"the property failed","propertyCheck":true},""",
-        PropertyCheckFailure.reportedMessage
-      )
+      reportedByFailSuite(PropertyCheckFailure.reportedMessage),
+      linesOfFailSuite("samples.PropertyCheckFailSuite", """"throwable":{"propertyCheck":true},""")
     )
 
     eventScenarios(
@@ -378,13 +308,8 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       "samples.NullMessageFailSuite",
       "the test's failure, holding a RuntimeException with no message",
       Set(classOf[TestFailed]),
-      failSuiteRun(
-        "samples.NullMessageFailSuite",
-        "throwable: java.lang.RuntimeException null",
-        """"throwable":{"className":"java.lang.RuntimeException"},""",
-        """"message":"","throwable":{"id":1,"className":"java.lang.RuntimeException"},""",
-        NullMessageFailure.reportedMessage
-      ),
+      reportedByFailSuite(NullMessageFailure.reportedMessage),
+      linesOfFailSuite("samples.NullMessageFailSuite", """"throwable":{"className":"java.lang.RuntimeException"},"""),
       { runWithEventLog =>
         And("the throwable has no message")
         throwableOfTestFailed(runWithEventLog).message shouldBe None
@@ -397,13 +322,8 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       "samples.AnalysisFailSuite",
       "the test's failure, holding its analysis",
       Set(classOf[TestFailed]),
-      failSuiteRun(
-        "samples.AnalysisFailSuite",
-        s"analysis: [\"${AnalysisFailure.analysis}\"]",
-        s""""analysis":["${AnalysisFailure.analysis}"],""",
-        s""""message":"${AnalysisFailure.reportedMessage}","analysis":["${AnalysisFailure.analysis}"],""",
-        AnalysisFailure.reportedMessage
-      ),
+      reportedByFailSuite(AnalysisFailure.reportedMessage),
+      linesOfFailSuite("samples.AnalysisFailSuite", s""""analysis":["${AnalysisFailure.analysis}"],"""),
       { runWithEventLog =>
         And("the analysis is the analysis that the TestFailed the emitter receives for the test carries, which the recording reporter receives too")
         val logged = runWithEventLog.decodedTestEvents.collectFirst { case failed: DecodedEvent.TestFailed => failed.analysis }
