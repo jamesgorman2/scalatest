@@ -38,10 +38,10 @@ private[mill] final class TestCommandSteps {
 }
 
 /**
- * A build that selects the modules its selection picks from the modules it is given, every one unless told otherwise,
- * resolving each module selector to the module it names, and checks each module as runnable unless told otherwise. It
- * runs a module that holds sample suites by adding their run to the consolidation, and any other module by writing one
- * line of its stdout to the consolidation.
+ * A build that selects, from the modules it is given, those its selection picks (every one by default), and resolves
+ * each module selector to the module it names. It checks each module as runnable unless told otherwise. It runs a
+ * module that holds sample suites by adding their run to the consolidation, and any other module by writing one line of
+ * its stdout to the consolidation.
  */
 private[mill] final class StubTestCommandBuild(
     modules: Seq[SelectedModule[Unit]],
