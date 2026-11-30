@@ -27,7 +27,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
 
   private final case class SuiteNameAndClassName(suiteName: String, className: String)
 
-  private def runScenario(
+  private def scenarioOfARun(
     scenario: String,
     suite: String,
     suiteClassName: String,
@@ -79,7 +79,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
 
   Feature("A suite run through ConfigMapWrapperSuite") {
 
-    runScenario(
+    scenarioOfARun(
       "A suite run through ConfigMapWrapperSuite, by a build tool",
       "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), declaring scope 'A config' holding test 'reads'",
       "samples.ConfigSpec",
@@ -89,7 +89,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       structures = Some(1)
     )
 
-    runScenario(
+    scenarioOfARun(
       "A suite run through ConfigMapWrapperSuite, by the command-line runner with -s",
       "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), declaring scope 'A config' holding test 'reads'",
       "samples.ConfigSpec",
@@ -122,7 +122,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       }
     }
 
-    runScenario(
+    scenarioOfARun(
       "What a suite run through ConfigMapWrapperSuite registers depends on its config map",
       "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), declaring scope 'A config' holding test 'remote' " +
         "where its config map holds db, and test 'local' where it does not",
@@ -133,7 +133,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       arguments = List("-Ddb=on")
     )
 
-    runScenario(
+    scenarioOfARun(
       "A further structure marks an ignored test that only the suite instance that runs registers",
       "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), declaring scope 'A config' holding test 'remote', " +
         "declared with ignore, where its config map holds db, and test 'local' where it does not",
@@ -144,7 +144,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       arguments = List("-Ddb=on")
     )
 
-    runScenario(
+    scenarioOfARun(
       "A scope and a test that both structures of a suite run through ConfigMapWrapperSuite contain",
       "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), declaring scope 'A config' holding test 'reads', " +
         "then test 'remote' where its config map holds db, and test 'local' where it does not",
@@ -244,7 +244,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
 
   Feature("A suite's class name, for a suite run through ConfigMapWrapperSuite") {
 
-    runScenario(
+    scenarioOfARun(
       "A wrapped suite's beforeAll throws",
       "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), mixing in BeforeAndAfterAll, whose beforeAll throws",
       "samples.ConfigSetupFailsSpec",
@@ -254,7 +254,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       classNameOfEveryStructure = Some(SuiteNameAndClassName("ConfigSetupFailsSpec", "samples.ConfigSetupFailsSpec"))
     )
 
-    runScenario(
+    scenarioOfARun(
       "A wrapped suite's constructor throws given the run's config map",
       "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), whose constructor throws where its config map holds db",
       "samples.ConfigWithDbFailsSpec",
@@ -268,7 +268,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
 
   Feature("Further structures") {
 
-    runScenario(
+    scenarioOfARun(
       "A suite with no registration tree runs other tests than its first structure contains",
       "a Suite run through ConfigMapWrapperSuite whose one test is 'remote' where its config map holds db, and 'local' where it does not",
       "samples.ConfigNamedTestSuite",
@@ -277,7 +277,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       arguments = List("-Ddb=on")
     )
 
-    runScenario(
+    scenarioOfARun(
       "A suite that runs its tests itself runs a test the filter drops",
       "an AnyFunSuite declaring tests a and b, b tagged samples.Slow, that also runs b when it runs its tests",
       "samples.RunsADroppedTestSuite",
@@ -286,7 +286,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       arguments = List("-l", "samples.Slow")
     )
 
-    runScenario(
+    scenarioOfARun(
       "A nested suite's instance that runs registers a different tree from its first structure",
       "a Suites nesting a ConfigMapWrapperSuite of a suite declaring scope 'A config' holding test 'remote' where its " +
         "config map holds db, and test 'local' where it does not",
@@ -301,7 +301,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       structures = Some(2)
     )
 
-    runScenario(
+    scenarioOfARun(
       "An async suite's instance that runs registers a different tree from its first structure",
       "an AsyncFunSpec run through ConfigMapWrapperSuite, declaring scope 'A config' holding test 'remote' where its " +
         "config map holds db, and test 'local' where it does not",
@@ -312,7 +312,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       arguments = List("-Ddb=on")
     )
 
-    runScenario(
+    scenarioOfARun(
       "Each test runs in an instance of its own, each registering the same tree",
       "an AnyFunSuite mixing in OneInstancePerTest, declaring tests a and b",
       "samples.OneInstancePerTestSuite",
@@ -322,7 +322,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       structures = Some(1)
     )
 
-    runScenario(
+    scenarioOfARun(
       "A later instance of a suite nesting suites registers a different tree from its first structure",
       "an AnyFunSuite mixing in OneInstancePerTest, nesting two suites, declaring tests a and b, and tests c and b in " +
         "each instance built after a has run",
@@ -334,7 +334,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       structures = Some(2)
     )
 
-    runScenario(
+    scenarioOfARun(
       "A tags override drops a test its registered tags keep",
       "an AnyFunSuite declaring tests a and b, whose tags override tags b with samples.Slow",
       "samples.TagsOverrideSuite",
