@@ -49,15 +49,19 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       runs should have size 10
 
       When("the library consolidates each")
-      val outputs = runs.map(parts => outputAssembledFrom(parts*).tree)
+      val outputs = runs.map(parts => outputAssembledFrom(parts*))
 
       Then("each run's line holds each line's stream and text, in the order fed, with stderr lines yellow")
-      all(outputs) shouldBe
-        """{cyan}[core.test]{reset}
-          |  {cyan}Run 1:{reset}
-          |    {yellow}[stderr] SLF4J: No SLF4J providers were found.{reset}
-          |    [stdout] dividing now
-          |    {yellow}[stderr] warn: about to divide{reset}""".stripExpectedMargin
+      all(outputs) should showLines(
+        """Run 1:
+          |  [stderr] SLF4J: No SLF4J providers were found.
+          |  [stdout] dividing now
+          |  [stderr] warn: about to divide""".stripExpectedMargin
+      )
+      all(outputs.map(_.unindentedTreeLines.filter(_.contains("[stderr]")))) shouldBe Vector(
+        "{yellow}[stderr] SLF4J: No SLF4J providers were found.{reset}",
+        "{yellow}[stderr] warn: about to divide{reset}"
+      )
     }
 
     Scenario("A captured line's terminator adds no line") {

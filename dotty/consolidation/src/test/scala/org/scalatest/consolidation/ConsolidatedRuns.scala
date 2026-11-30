@@ -68,8 +68,6 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
       }
   }
 
-  def rootAssembledFrom(eventLog: String): ConsolidatedRoot = rootAssembledFrom(TestRunPart.Events(eventLog))
-
   def rootAssembledFrom(parts: TestRunPart*): ConsolidatedRoot = {
     val assembly = TestRunBuilder.build(parts*).items.foldLeft(RunAssembly(module, None)) {
       case (assembly, BuiltRunItem.Event(built)) => assembly.added(built.event)
@@ -86,14 +84,17 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
         .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(coloured = true)))
     )
 
-  /** Matches an output whose uncoloured tree lines named in `outline` show in the order and relative indentation that `outline`
-    * gives them. Lines that `outline` does not name are ignored.
+  /** Matches an output whose plain tree lines named in `outline` show in the order and relative indentation that `outline`
+    * gives them, with no line that `outline` leaves out putting one of them under another parent. `outline` must name a line.
     */
-  def showLines(outline: String): Matcher[ColourMarkedOutput] =
+  def showLines(outline: String): Matcher[ColourMarkedOutput] = {
+    val outlined = ConsolidatedRuns.withLeastIndentationDropped(ConsolidatedRuns.nonBlankLinesOf(outline))
+    if (outlined.isEmpty) fail("the outline names no line")
     Matcher { output =>
-      val shown = output.plainLinesNamedIn(outline)
-      MatchResult(shown == outline, s"the lines named showed as\n$shown\nnot as\n$outline", s"the lines named showed as\n$outline")
+      val mismatch = ConsolidatedRuns.outlineMismatch(output.plainTreeLines, outlined)
+      MatchResult(mismatch.isEmpty, mismatch.getOrElse(""), s"the lines named showed as\n${outlined.mkString("\n")}")
     }
+  }
 
   def runEventsOf(parts: TestRunPart*): Vector[RunEvent] = TestRunBuilder.build(parts*).events.map(runEventOf)
 
@@ -141,20 +142,13 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
     def unindentedTreeLines: Vector[String] = treeLines.map(ConsolidatedRuns.unindented)
 
-    def plainTreeLines: Vector[String] = treeLines.map(ConsolidatedRuns.withoutColourMarkers)
+    def plainTreeLines: Vector[String] = treeLines.map(ConsolidatedRuns.plain)
 
     def plainTree: String = plainTreeLines.mkString("\n")
 
-    def plainLinesNamedIn(outline: String): String = {
-      val named = outline.linesIterator.map(ConsolidatedRuns.unindented).toSet
-      val shown = plainTreeLines.filter(line => named.contains(ConsolidatedRuns.unindented(line)))
-      val leastIndentation = shown.map(ConsolidatedRuns.indentationOf).minOption.getOrElse(0)
-      shown.map(_.drop(leastIndentation)).mkString("\n")
-    }
-
     def summaryLine: String = lines.lastOption.getOrElse(fail("the human-readable output has no line"))
 
-    def plainSummaryLine: String = ConsolidatedRuns.withoutColourMarkers(summaryLine)
+    def plainSummaryLine: String = ConsolidatedRuns.plain(summaryLine)
   }
 
   val runStarts: TestRunPart = TestRunPart.Events("run started\nrun: RunStarting")
@@ -284,7 +278,7 @@ private[consolidation] object ConsolidatedRuns {
   def withColoursMarked(line: String): String =
     markers.foldLeft(line) { case (marked, (sequence, marker)) => marked.replace(sequence, marker) }
 
-  private def withoutColourMarkers(line: String): String = markers.foldLeft(line) { case (plain, (_, marker)) => plain.replace(marker, "") }
+  private def plain(line: String): String = markers.foldLeft(line) { case (stripped, (_, marker)) => stripped.replace(marker, "") }
 
   private def unindented(line: String): String = line.dropWhile(_ == ' ')
 
@@ -294,10 +288,34 @@ private[consolidation] object ConsolidatedRuns {
 
   private def eventLinesOf(notation: String): Vector[String] = nonBlankLinesOf(notation).map(_.trim)
 
-  private def nested(notation: String, depth: Int): Vector[String] = {
-    val lines = nonBlankLinesOf(notation)
+  private def withLeastIndentationDropped(lines: Vector[String]): Vector[String] = {
     val leastIndentation = lines.map(indentationOf).minOption.getOrElse(0)
-    lines.map(line => "  " * depth + line.drop(leastIndentation))
+    lines.map(_.drop(leastIndentation))
+  }
+
+  private def nested(notation: String, depth: Int): Vector[String] = withLeastIndentationDropped(nonBlankLinesOf(notation)).map("  " * depth + _)
+
+  private def outlineMismatch(treeLines: Vector[String], outline: Vector[String]): Option[String] = {
+    val named = outline.map(unindented).toSet
+    val namedAt = treeLines.indices.filter(index => named.contains(unindented(treeLines(index)))).toVector
+    val shown = withLeastIndentationDropped(namedAt.map(treeLines))
+    if (shown != outline) {
+      Some(s"the lines named showed as\n${shown.mkString("\n")}\nnot as\n${outline.mkString("\n")}")
+    } else {
+      namedAt.zip(namedAt.drop(1)).view.flatMap((previousAt, nextAt) => lineUnderAnotherParent(treeLines, previousAt, nextAt)).headOption
+    }
+  }
+
+  // Where the second named line is the deeper, no line between them may sit as shallow as the first; otherwise none may
+  // sit shallower than the second.
+  private def lineUnderAnotherParent(treeLines: Vector[String], previousAt: Int, nextAt: Int): Option[String] = {
+    val (previous, next) = (treeLines(previousAt), treeLines(nextAt))
+    val putsNextUnderAnotherParent: Int => Boolean =
+      if (indentationOf(next) > indentationOf(previous)) _ <= indentationOf(previous) else _ < indentationOf(next)
+    treeLines
+      .slice(previousAt + 1, nextAt)
+      .find(line => putsNextUnderAnotherParent(indentationOf(line)))
+      .map(line => s"`${line.trim}` sits between `${previous.trim}` and `${next.trim}`, putting `${next.trim}` under another parent")
   }
 
   private def eventNotationsOf(eventLog: String): Vector[String] = {

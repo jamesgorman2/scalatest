@@ -85,6 +85,35 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
+    "a test failed, then succeeded when run again, each execution sending an info" should {
+      val flakyExecutions = topLevelSuitesFrom(
+        """
+        run started
+        structure
+          suite "RetrySuite", class "samples.RetrySuite"
+            test "flaky", label "- flaky"
+        suite "RetrySuite": SuiteStarting
+        test "flaky": TestStarting
+        test "flaky": InfoProvided(message: "first try")
+        test "flaky": TestFailed(throwable: java.lang.IllegalStateException "not yet")
+        test "flaky" execution 2: TestStarting
+        test "flaky" execution 2: InfoProvided(message: "second try")
+        test "flaky" execution 2: TestSucceeded
+        suite "RetrySuite": SuiteCompleted
+        run ended completed
+        """
+      ).flatMap(_.withDescendants).filter(_.name == "flaky").map(_.execution)
+      "give each execution its own outcome" in {
+        flakyExecutions.map(_.outcome) shouldBe Vector(Some(NodeOutcome.Failed), Some(NodeOutcome.Succeeded))
+      }
+      "give the failure to the failed execution alone" in {
+        flakyExecutions.map(_.ending.flatMap(_.throwable).flatMap(_.message)) shouldBe Vector(Some("not yet"), None)
+      }
+      "give each execution its own messages" in {
+        flakyExecutions.map(_.messages.map(_.message.text)) shouldBe Vector(Vector("first try"), Vector("second try"))
+      }
+    }
+
     "a test sent only a message, in a completed run whose suite completed" should {
       "not abort the test" in {
         val adds = nodeOfRowSuiteRunNamed(

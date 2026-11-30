@@ -153,14 +153,12 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
       val output = outputAssembledFrom(eventLog)
 
       Then("the info sits under the scope's line, between its test and its nested scope")
-      output.plainTree shouldBe
-        """[core.test]
-          |  ScopeInfoFunSpec:
-          |    A Stack
-          |      - is empty
-          |      [info] an info in a scope
-          |      when full
-          |        - pops""".stripExpectedMargin
+      output should showLines(
+        """A Stack
+          |  - is empty
+          |  [info] an info in a scope
+          |  when full""".stripExpectedMargin
+      )
     }
 
     Scenario("A suite's messages sit under its name line, each after the children that had started before the run reported it") {

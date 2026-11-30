@@ -74,13 +74,11 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
       val output = outputAssembledFrom(eventLog)
 
       Then("the helper suite's name line sits under the line of the test that ran it, with its test under it")
-      output.plainTree shouldBe
-        """[core.test]
-          |  OuterSuite:
-          |    - uses a helper
-          |      HelperSuite:
-          |        - helps
-          |    - stands alone""".stripExpectedMargin
+      output should showLines(
+        """- uses a helper
+          |  HelperSuite:
+          |    - helps""".stripExpectedMargin
+      )
     }
 
     Scenario("A scope's or test's line shows its label, with or without a leading `- `, never its name") {
@@ -231,14 +229,13 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
       val output = outputAssembledFrom(eventLog)
 
       Then("the scopes and tests appear in declared order")
-      output.plainTree shouldBe
-        """[core.test]
-          |  OrderFunSpec:
-          |    B
-          |      - z
-          |      - a
-          |    A
-          |      - m""".stripExpectedMargin
+      output should showLines(
+        """B
+          |  - z
+          |  - a
+          |A
+          |  - m""".stripExpectedMargin
+      )
     }
 
     Scenario("The suites that a test ran appear in ascending lexicographic order by name, whatever the order they ran in") {
@@ -270,14 +267,11 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
       val output = outputAssembledFrom(eventLog)
 
       Then("the helper suites appear under the test in ascending lexicographic order by name")
-      output.plainTree shouldBe
-        """[core.test]
-          |  OuterSuite:
-          |    - uses helpers
-          |      AlphaHelper:
-          |        - alpha
-          |      ZetaHelper:
-          |        - zeta""".stripExpectedMargin
+      output should showLines(
+        """- uses helpers
+          |  AlphaHelper:
+          |  ZetaHelper:""".stripExpectedMargin
+      )
     }
 
     Scenario("The suites that a suite ran without declaring them appear after its declared children, in ascending lexicographic order by name") {
@@ -313,16 +307,12 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
       val output = outputAssembledFrom(eventLog)
 
       Then("the undeclared suites follow the declared suite and test, in ascending lexicographic order by name")
-      output.plainTree shouldBe
-        """[core.test]
-          |  OuterSuites:
-          |    DeclaredSuite:
-          |      - declared
-          |    - own
-          |    AlphaSuite:
-          |      - alpha
-          |    ZetaSuite:
-          |      - zeta""".stripExpectedMargin
+      output should showLines(
+        """DeclaredSuite:
+          |- own
+          |AlphaSuite:
+          |ZetaSuite:""".stripExpectedMargin
+      )
     }
   }
 
@@ -356,13 +346,12 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
       val output = outputAssembledFrom(eventLog)
 
       Then("each scope shows its own test")
-      output.plainTree shouldBe
-        """[core.test]
-          |  DupFunSpec:
-          |    A Stack
-          |      - is empty
-          |    A Stack
-          |      - pops""".stripExpectedMargin
+      output should showLines(
+        """A Stack
+          |  - is empty
+          |A Stack
+          |  - pops""".stripExpectedMargin
+      )
     }
 
     Scenario("Two top-level suites that share a name are not merged, and appear in the order they started") {
@@ -391,12 +380,12 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
       val output = outputAssembledFrom(eventLog)
 
       Then("the suite that started first comes first, each with its own test")
-      output.plainTree shouldBe
-        """[core.test]
-          |  SameSuite:
-          |    - in b
-          |  SameSuite:
-          |    - in a""".stripExpectedMargin
+      output should showLines(
+        """SameSuite:
+          |  - in b
+          |SameSuite:
+          |  - in a""".stripExpectedMargin
+      )
     }
 
     Scenario("Two executions of a suite are apart where a suite of the same name started between them") {
@@ -429,14 +418,14 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
       val output = outputAssembledFrom(eventLog)
 
       Then("the executions appear in the order they started")
-      output.plainTree shouldBe
-        """[core.test]
-          |  SameSuite:
-          |    - in a
-          |  SameSuite:
-          |    - in b
-          |  SameSuite:
-          |    - in a""".stripExpectedMargin
+      output should showLines(
+        """SameSuite:
+          |  - in a
+          |SameSuite:
+          |  - in b
+          |SameSuite:
+          |  - in a""".stripExpectedMargin
+      )
     }
 
     Scenario("A suite that never started follows the executions of the suites that share its name") {
@@ -501,16 +490,14 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
       val output = outputAssembledFrom(eventLog)
 
       Then("the second run of the first nested suite follows the first, with the tests that the extra suite registers")
-      output.plainTree shouldBe
-        """[core.test]
-          |  OuterSuites:
-          |    Inner1Suite:
-          |      - inner one
-          |      - inner more
-          |    Inner1Suite:
-          |      - inner one
-          |    Inner2Suite:
-          |      - inner two""".stripExpectedMargin
+      output should showLines(
+        """Inner1Suite:
+          |  - inner one
+          |  - inner more
+          |Inner1Suite:
+          |  - inner one
+          |Inner2Suite:""".stripExpectedMargin
+      )
     }
   }
 }

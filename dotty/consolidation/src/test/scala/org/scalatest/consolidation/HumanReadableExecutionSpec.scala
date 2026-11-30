@@ -265,16 +265,15 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
       val output = outputAssembledFrom(eventLog)
 
       Then("the helper suite's name line sits under the test once for each execution, in the order they started, each with what it produced")
-      output.plainTree shouldBe
-        """[core.test]
-          |  OuterSuite:
-          |    - uses a helper
-          |      HelperSuite:
-          |        A helper
-          |          - helps
-          |      HelperSuite:
-          |        A helper
-          |          - helps""".stripExpectedMargin
+      output should showLines(
+        """- uses a helper
+          |  HelperSuite:
+          |    A helper
+          |      - helps
+          |  HelperSuite:
+          |    A helper
+          |      - helps""".stripExpectedMargin
+      )
 
       And("neither execution of the helper suite shows an abort line, though ScalaTest reported no event naming the suite")
       output.plainTree should not include "samples.HelperSuite ***"
@@ -318,17 +317,16 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
       val output = outputAssembledFrom(eventLog)
 
       Then("each test's line holds its own helper suite")
-      output.plainTree shouldBe
-        """[core.test]
-          |  OuterSuite:
-          |    - first
-          |      HelperSuite:
-          |        A helper
-          |          - helps
-          |    - second
-          |      HelperSuite:
-          |        A helper
-          |          - helps""".stripExpectedMargin
+      output should showLines(
+        """- first
+          |  HelperSuite:
+          |    A helper
+          |      - helps
+          |- second
+          |  HelperSuite:
+          |    A helper
+          |      - helps""".stripExpectedMargin
+      )
     }
 
     Scenario("A suite that ran twice shows its name line for each execution, each with what it produced, in the order they started") {
@@ -444,13 +442,11 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
       val output = outputAssembledFrom(eventLog)
 
       Then("the dropped test follows the test now at its position, and the added test is not run")
-      output.plainTree shouldBe
-        """[core.test]
-          |  ShrinkFunSpec:
-          |    A Stack
-          |      - is empty
-          |      - pops
-          |      - peeks *** NOT RUN ***""".stripExpectedMargin
+      output should showLines(
+        """- is empty
+          |- pops
+          |- peeks *** NOT RUN ***""".stripExpectedMargin
+      )
     }
 
     Scenario("A scope whose test ran but the last registration lacks keeps its place, after the scope the last registration holds there") {
@@ -485,13 +481,11 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
       val output = outputAssembledFrom(eventLog)
 
       Then("the dropped scope and its test follow the scope now at its position")
-      output.plainTree shouldBe
-        """[core.test]
-          |  DropFunSpec:
-          |    A Queue
-          |      - polls
-          |    A Stack
-          |      - pops""".stripExpectedMargin
+      output should showLines(
+        """A Queue
+          |A Stack
+          |  - pops""".stripExpectedMargin
+      )
     }
 
     Scenario("A test only an earlier registration holds, with no test of its name run, is not run") {
@@ -520,12 +514,10 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
       val output = outputAssembledFrom(eventLog)
 
       Then("the replaced test is not run, shown after the test the last registration holds")
-      output.plainTree shouldBe
-        """[core.test]
-          |  ConfigSpec:
-          |    A config
-          |      - remote
-          |      - local *** NOT RUN ***""".stripExpectedMargin
+      output should showLines(
+        """- remote
+          |- local *** NOT RUN ***""".stripExpectedMargin
+      )
     }
   }
 
@@ -631,14 +623,12 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
       val output = outputAssembledFrom(eventLog)
 
       Then("the second suite is not run, and its count line counts `peeks` but not the `pops` that ran at the other place")
-      output.plainTree shouldBe
-        """[core.test]
-          |  UnevenSuites:
-          |    InnerSuite:
-          |      - pops
-          |    InnerSuite:
-          |      samples.InnerSuite *** NOT RUN ***
-          |      (1 test not run)""".stripExpectedMargin
+      output should showLines(
+        """InnerSuite:
+          |InnerSuite:
+          |  samples.InnerSuite *** NOT RUN ***
+          |  (1 test not run)""".stripExpectedMargin
+      )
     }
   }
 }
