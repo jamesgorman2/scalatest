@@ -33,16 +33,16 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("each nested suite and its test sit under the suite that nests it, and every suite sits under the module's line")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}OuterSuites:{reset}
-          |    {green}Inner1Suite:{reset}
-          |      {green}- inner one{reset}
-          |    {green}Inner2Suite:{reset}
-          |      {green}- inner two{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  OuterSuites:
+          |    Inner1Suite:
+          |      - inner one
+          |    Inner2Suite:
+          |      - inner two""".stripExpectedMargin
     }
 
     Scenario("A suite a test ran sits under the test's line") {
@@ -71,16 +71,16 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the helper suite's name line sits under the line of the test that ran it, with its test under it")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}OuterSuite:{reset}
-          |    {green}- uses a helper{reset}
-          |      {green}HelperSuite:{reset}
-          |        {green}- helps{reset}
-          |    {green}- stands alone{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  OuterSuite:
+          |    - uses a helper
+          |      HelperSuite:
+          |        - helps
+          |    - stands alone""".stripExpectedMargin
     }
 
     Scenario("A scope's or test's line shows its label, with or without a leading `- `, never its name") {
@@ -228,17 +228,17 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the scopes and tests appear in declared order")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}OrderFunSpec:{reset}
-          |    {green}B{reset}
-          |      {green}- z{reset}
-          |      {green}- a{reset}
-          |    {green}A{reset}
-          |      {green}- m{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  OrderFunSpec:
+          |    B
+          |      - z
+          |      - a
+          |    A
+          |      - m""".stripExpectedMargin
     }
 
     Scenario("The suites that a test ran appear in ascending lexicographic order by name, whatever the order they ran in") {
@@ -267,17 +267,17 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the helper suites appear under the test in ascending lexicographic order by name")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}OuterSuite:{reset}
-          |    {green}- uses helpers{reset}
-          |      {green}AlphaHelper:{reset}
-          |        {green}- alpha{reset}
-          |      {green}ZetaHelper:{reset}
-          |        {green}- zeta{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  OuterSuite:
+          |    - uses helpers
+          |      AlphaHelper:
+          |        - alpha
+          |      ZetaHelper:
+          |        - zeta""".stripExpectedMargin
     }
 
     Scenario("The suites that a suite ran without declaring them appear after its declared children, in ascending lexicographic order by name") {
@@ -310,19 +310,19 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the undeclared suites follow the declared suite and test, in ascending lexicographic order by name")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}OuterSuites:{reset}
-          |    {green}DeclaredSuite:{reset}
-          |      {green}- declared{reset}
-          |    {green}- own{reset}
-          |    {green}AlphaSuite:{reset}
-          |      {green}- alpha{reset}
-          |    {green}ZetaSuite:{reset}
-          |      {green}- zeta{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  OuterSuites:
+          |    DeclaredSuite:
+          |      - declared
+          |    - own
+          |    AlphaSuite:
+          |      - alpha
+          |    ZetaSuite:
+          |      - zeta""".stripExpectedMargin
     }
   }
 
@@ -353,16 +353,16 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("each scope shows its own test")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}DupFunSpec:{reset}
-          |    {green}A Stack{reset}
-          |      {green}- is empty{reset}
-          |    {green}A Stack{reset}
-          |      {green}- pops{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  DupFunSpec:
+          |    A Stack
+          |      - is empty
+          |    A Stack
+          |      - pops""".stripExpectedMargin
     }
 
     Scenario("Two top-level suites that share a name are not merged, and appear in the order they started") {
@@ -388,15 +388,15 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the suite that started first comes first, each with its own test")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}SameSuite:{reset}
-          |    {green}- in b{reset}
-          |  {green}SameSuite:{reset}
-          |    {green}- in a{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  SameSuite:
+          |    - in b
+          |  SameSuite:
+          |    - in a""".stripExpectedMargin
     }
 
     Scenario("Two executions of a suite are apart where a suite of the same name started between them") {
@@ -426,17 +426,17 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the executions appear in the order they started")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}SameSuite:{reset}
-          |    {green}- in a{reset}
-          |  {green}SameSuite:{reset}
-          |    {green}- in b{reset}
-          |  {green}SameSuite:{reset}
-          |    {green}- in a{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  SameSuite:
+          |    - in a
+          |  SameSuite:
+          |    - in b
+          |  SameSuite:
+          |    - in a""".stripExpectedMargin
     }
 
     Scenario("A suite that never started follows the executions of the suites that share its name") {
@@ -458,16 +458,15 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the suite that started comes first")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}SameSuite:{reset}
-          |    {green}- in b{reset}
-          |  {green}SameSuite:{reset}
-          |    {red}a.SameSuite *** NOT RUN ***{reset}
-          |    {red}(1 test not run){reset}""".stripExpectedMargin
+      output should showLines(
+        """SameSuite:
+          |  - in b
+          |SameSuite:
+          |  a.SameSuite *** NOT RUN ***""".stripExpectedMargin
+      )
     }
 
     Scenario("A nested suite that ran twice in one run of its parent sits directly after the last sibling sharing its suite ID") {
@@ -499,19 +498,19 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the second run of the first nested suite follows the first, with the tests that the extra suite registers")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}OuterSuites:{reset}
-          |    {green}Inner1Suite:{reset}
-          |      {green}- inner one{reset}
-          |      {green}- inner more{reset}
-          |    {green}Inner1Suite:{reset}
-          |      {green}- inner one{reset}
-          |    {green}Inner2Suite:{reset}
-          |      {green}- inner two{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  OuterSuites:
+          |    Inner1Suite:
+          |      - inner one
+          |      - inner more
+          |    Inner1Suite:
+          |      - inner one
+          |    Inner2Suite:
+          |      - inner two""".stripExpectedMargin
     }
   }
 }

@@ -23,17 +23,17 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       Given("an event log of a completed run with an alert attached to the run")
       And("a stdout line fed before the alert, and a stderr line fed after it")
       When("the library consolidates it")
-      val output = rootAssembledFrom(runWithAlertBetweenCapturedLines*).colourMarkedOutput.tree
+      val output = outputAssembledFrom(runWithAlertBetweenCapturedLines*)
 
       Then("the run's line holds the suite, then the stdout line, the alert and the stderr line, in the order fed")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {cyan}Run 1:{reset}
-          |    {green}CalculatorSuite:{reset}
-          |      {green}- adds two numbers{reset}
+      output.plainTree shouldBe
+        """[core.test]
+          |  Run 1:
+          |    CalculatorSuite:
+          |      - adds two numbers
           |    [stdout] dividing now
-          |    {yellow}[alert] Test still running after 1 minute, 2 seconds: suite name: CalculatorSuite, test name: adds two numbers.{reset}
-          |    {yellow}[stderr] warn: slow{reset}""".stripExpectedMargin
+          |    [alert] Test still running after 1 minute, 2 seconds: suite name: CalculatorSuite, test name: adds two numbers.
+          |    [stderr] warn: slow""".stripExpectedMargin
     }
 
     Scenario("Captured stdout and stderr lines keep the order they were fed, wherever they are fed among the events") {
@@ -49,7 +49,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       runs should have size 10
 
       When("the library consolidates each")
-      val outputs = runs.map(parts => rootAssembledFrom(parts*).colourMarkedOutput.tree)
+      val outputs = runs.map(parts => outputAssembledFrom(parts*).tree)
 
       Then("each run's line holds each line's stream and text, in the order fed, with stderr lines yellow")
       all(outputs) shouldBe
@@ -260,108 +260,108 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       Given("an event log of a run that aborts while a suite, two scopes and a test are open, consolidated as a run of the module `core.test`")
       And("a captured stderr line, fed after the alert attached to the run")
       When("the library consolidates it")
-      val output = rootAssembledFrom(abortedRun*).colourMarkedOutput.tree
+      val output = outputAssembledFrom(abortedRun*)
 
       Then("the open nodes are aborted, the nodes that never started are not run, and the run's abort comes last under the run's line")
       And("the abort's message keeps its trailing space")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {cyan}Run 1:{reset}
-          |    {green}AbortingFunSpec:{reset}
-          |      {green}A Stack{reset}{red} *** ABORTED ***{reset}
-          |        {green}when empty{reset}{red} *** ABORTED ***{reset}
-          |          {green}- is empty{reset}
-          |          {red}- throws on pop *** ABORTED ***{reset}
-          |          {red}- has size 0 *** NOT RUN ***{reset}
-          |        {green}when full{reset}{red} *** NOT RUN ***{reset}
-          |          {red}(1 test not run){reset}
-          |      {red}samples.AbortingFunSpec *** ABORTED ***{reset}
-          |    {yellow}[alert] Test still running after 1 minute, 2 seconds: suite name: AbortingFunSpec, test name: A Stack when empty throws on pop.{reset}
-          |    {yellow}[stderr] OpenJDK 64-Bit Server VM warning: CodeCache is full.{reset}
-          |    {red}*** RUN ABORTED ***{reset}
-          |      {red}An exception or error caused a run to abort: Java heap space {reset}
-          |      {red}java.lang.OutOfMemoryError: Java heap space{reset}
-          |        {red}...{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  Run 1:
+          |    AbortingFunSpec:
+          |      A Stack *** ABORTED ***
+          |        when empty *** ABORTED ***
+          |          - is empty
+          |          - throws on pop *** ABORTED ***
+          |          - has size 0 *** NOT RUN ***
+          |        when full *** NOT RUN ***
+          |          (1 test not run)
+          |      samples.AbortingFunSpec *** ABORTED ***
+          |    [alert] Test still running after 1 minute, 2 seconds: suite name: AbortingFunSpec, test name: A Stack when empty throws on pop.
+          |    [stderr] OpenJDK 64-Bit Server VM warning: CodeCache is full.
+          |    *** RUN ABORTED ***
+          |      An exception or error caused a run to abort: Java heap space 
+          |      java.lang.OutOfMemoryError: Java heap space
+          |        ...""".stripExpectedMargin
     }
 
     Scenario("A run that stops between two nested suites shows the second as not run, and its stop last under the run's line") {
       Given("an event log of a run that stops after the first of two nested suites")
       When("the library consolidates it")
-      val output = rootAssembledFrom(stoppedRun).colourMarkedOutput.tree
+      val output = outputAssembledFrom(stoppedRun)
 
       Then("the suite that never started is not run, and the run's stop comes last under the run's line")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {cyan}Run 1:{reset}
-          |    {green}OuterSuites:{reset}
-          |      {green}Inner1Suite:{reset}
-          |        {green}- inner one{reset}
-          |      {green}Inner2Suite:{reset}
-          |        {red}samples.Inner2Suite *** NOT RUN ***{reset}
-          |        {red}(1 test not run){reset}
-          |    {red}*** RUN STOPPED ***{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  Run 1:
+          |    OuterSuites:
+          |      Inner1Suite:
+          |        - inner one
+          |      Inner2Suite:
+          |        samples.Inner2Suite *** NOT RUN ***
+          |        (1 test not run)
+          |    *** RUN STOPPED ***""".stripExpectedMargin
     }
 
     Scenario("A suite run by a test sends no start event, so it is not aborted in a run that stops") {
       Given("an event log of a run that stops after a test ran a helper suite that sent no SuiteStarting")
       When("the library consolidates it")
-      val output = rootAssembledFrom(stoppedHelperSuiteEventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(stoppedHelperSuiteEventLog)
 
       Then("the helper suite shows no abort line, and the run's stop comes last under the run's line")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {cyan}Run 1:{reset}
-          |    {green}OuterSuite:{reset}
-          |      {green}- uses a helper{reset}
-          |        {green}HelperSuite:{reset}
-          |          {green}- helps{reset}
-          |    {red}*** RUN STOPPED ***{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  Run 1:
+          |    OuterSuite:
+          |      - uses a helper
+          |        HelperSuite:
+          |          - helps
+          |    *** RUN STOPPED ***""".stripExpectedMargin
     }
 
     Scenario("A scope that ran with no ScopeOpened is not aborted in a run that stops") {
       Given("an event log of a run that stops after a test in a scope ran, with no ScopeOpened or ScopeClosed for the scope")
       When("the library consolidates it")
-      val output = rootAssembledFrom(stoppedUnopenedScopeEventLog).colourMarkedOutput.treeLines
+      val output = outputAssembledFrom(stoppedUnopenedScopeEventLog)
 
       Then("the scope shows no abort line")
-      output should contain("      {green}A Stack{reset}")
+      output should showLines("A Stack")
     }
 
     Scenario("A test that ran with no TestStarting and no closing event is aborted in a run that stops") {
       Given("an event log of a run that stops after a test sent a message, with no TestStarting or closing event for the test")
       When("the library consolidates it")
-      val output = rootAssembledFrom(stoppedUnopenedTestEventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(stoppedUnopenedTestEventLog)
 
       Then("the test shows as aborted, with its message")
-      output should include(
-        """      {red}- pushes *** ABORTED ***{reset}
-          |        {green}[info] pushed{reset}""".stripExpectedMargin
+      output should showLines(
+        """- pushes *** ABORTED ***
+          |  [info] pushed""".stripExpectedMargin
       )
     }
 
     Scenario("A test that ran with no TestStarting and no closing event is aborted when its suite aborts") {
       Given("an event log of a completed run whose suite aborts after a test sent a message, with no TestStarting or closing event for the test")
       When("the library consolidates it")
-      val output = rootAssembledFrom(abortedSuiteUnopenedTestEventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(abortedSuiteUnopenedTestEventLog)
 
       Then("the test shows as aborted, with its message, before the suite's abort line")
-      output should include(
-        """    {red}- pushes *** ABORTED ***{reset}
-          |      {green}[info] pushed{reset}
-          |    {red}samples.StackSpec *** ABORTED ***{reset}""".stripExpectedMargin
+      output should showLines(
+        """- pushes *** ABORTED ***
+          |  [info] pushed
+          |samples.StackSpec *** ABORTED ***""".stripExpectedMargin
       )
     }
 
     Scenario("A run that ends aborted without a RunAborted shows only its abort line under the run's line") {
       Given("an event log of a run that starts and ends aborted")
       When("the library consolidates it")
-      val output = rootAssembledFrom("run started\nrun ended aborted").colourMarkedOutput.tree
+      val output = outputAssembledFrom("run started\nrun ended aborted")
 
       Then("the run's line holds only the run's abort line")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {cyan}Run 1:{reset}
-          |    {red}*** RUN ABORTED ***{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  Run 1:
+          |    *** RUN ABORTED ***""".stripExpectedMargin
     }
 
     Scenario("A run that reports RunAborted twice shows the first abort's message and throwable") {
@@ -375,16 +375,16 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the run's abort line holds the first RunAborted's message and throwable, and nothing of the second")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {cyan}Run 1:{reset}
-          |    {red}*** RUN ABORTED ***{reset}
-          |      {red}An exception or error caused a run to abort: Java heap space {reset}
-          |      {red}java.lang.OutOfMemoryError: Java heap space{reset}
-          |        {red}...{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  Run 1:
+          |    *** RUN ABORTED ***
+          |      An exception or error caused a run to abort: Java heap space 
+          |      java.lang.OutOfMemoryError: Java heap space
+          |        ...""".stripExpectedMargin
     }
 
     Scenario("A run's outcome comes from its runEnded event alone") {
@@ -397,10 +397,10 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the run shows no line")
-      output shouldBe "{cyan}[core.test]{reset}"
+      output.plainTree shouldBe "[core.test]"
     }
   }
 

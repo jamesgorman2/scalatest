@@ -9,6 +9,8 @@ import org.scalatest.events.CapturedStream
 import org.scalatest.events.TestEventLogEvent
 import org.scalatest.events.TestRunBuilder
 import org.scalatest.events.TestRunPart
+import org.scalatest.matchers.MatchResult
+import org.scalatest.matchers.Matcher
 
 private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Assertions =>
 
@@ -76,14 +78,22 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     consolidatedRoot(Vector(consolidatedModule(Vector(assembly.assembled(assembly.assembledWholeEventStream)))))
   }
 
-  extension (root: ConsolidatedRoot) {
+  def outputAssembledFrom(eventLog: String): ColourMarkedOutput = outputAssembledFrom(TestRunPart.Events(eventLog))
 
-    def colourMarkedOutput: ColourMarkedOutput =
-      ColourMarkedOutput(
-        new HumanReadableOutput(root, showsDurations = false, filteringCharacters = Set.empty).lines.toVector
-          .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(coloured = true)))
-      )
-  }
+  def outputAssembledFrom(parts: TestRunPart*): ColourMarkedOutput =
+    ColourMarkedOutput(
+      new HumanReadableOutput(rootAssembledFrom(parts*), showsDurations = false, filteringCharacters = Set.empty).lines.toVector
+        .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(coloured = true)))
+    )
+
+  /** Matches an output whose uncoloured tree lines named in `outline` show in the order and relative indentation that `outline`
+    * gives them. Lines that `outline` does not name are ignored.
+    */
+  def showLines(outline: String): Matcher[ColourMarkedOutput] =
+    Matcher { output =>
+      val shown = output.plainLinesNamedIn(outline)
+      MatchResult(shown == outline, s"the lines named showed as\n$shown\nnot as\n$outline", s"the lines named showed as\n$outline")
+    }
 
   def runEventsOf(parts: TestRunPart*): Vector[RunEvent] = TestRunBuilder.build(parts*).events.map(runEventOf)
 
@@ -129,9 +139,22 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
     def tree: String = treeLines.mkString("\n")
 
+    def unindentedTreeLines: Vector[String] = treeLines.map(ConsolidatedRuns.unindented)
+
+    def plainTreeLines: Vector[String] = treeLines.map(ConsolidatedRuns.withoutColourMarkers)
+
+    def plainTree: String = plainTreeLines.mkString("\n")
+
+    def plainLinesNamedIn(outline: String): String = {
+      val named = outline.linesIterator.map(ConsolidatedRuns.unindented).toSet
+      val shown = plainTreeLines.filter(line => named.contains(ConsolidatedRuns.unindented(line)))
+      val leastIndentation = shown.map(ConsolidatedRuns.indentationOf).minOption.getOrElse(0)
+      shown.map(_.drop(leastIndentation)).mkString("\n")
+    }
+
     def summaryLine: String = lines.lastOption.getOrElse(fail("the human-readable output has no line"))
 
-    def plainSummaryLine: String = summaryLine.replaceAll("\\{(reset|red|green|yellow|cyan)\\}", "")
+    def plainSummaryLine: String = ConsolidatedRuns.withoutColourMarkers(summaryLine)
   }
 
   val runStarts: TestRunPart = TestRunPart.Events("run started\nrun: RunStarting")
@@ -260,6 +283,10 @@ private[consolidation] object ConsolidatedRuns {
 
   def withColoursMarked(line: String): String =
     markers.foldLeft(line) { case (marked, (sequence, marker)) => marked.replace(sequence, marker) }
+
+  private def withoutColourMarkers(line: String): String = markers.foldLeft(line) { case (plain, (_, marker)) => plain.replace(marker, "") }
+
+  private def unindented(line: String): String = line.dropWhile(_ == ' ')
 
   private def indentationOf(line: String): Int = line.takeWhile(_ == ' ').length
 

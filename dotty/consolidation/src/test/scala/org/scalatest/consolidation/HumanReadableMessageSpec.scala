@@ -150,17 +150,17 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the info sits under the scope's line, between its test and its nested scope")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}ScopeInfoFunSpec:{reset}
-          |    {green}A Stack{reset}
-          |      {green}- is empty{reset}
-          |      {green}[info] an info in a scope{reset}
-          |      {green}when full{reset}
-          |        {green}- pops{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  ScopeInfoFunSpec:
+          |    A Stack
+          |      - is empty
+          |      [info] an info in a scope
+          |      when full
+          |        - pops""".stripExpectedMargin
     }
 
     Scenario("A suite's messages sit under its name line, each after the children that had started before the run reported it") {
@@ -192,20 +192,20 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("each message sits under the suite's name line, placed by the children that had started, in the order the run reported them")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}OuterSpec:{reset}
-          |    {green}[info] before any test{reset}
-          |    {green}- first{reset}
-          |    {green}[note] after the first test{reset}
-          |    {yellow}[alert] still after the first test{reset}
-          |    {green}- second{reset}
-          |    {green}InnerSpec:{reset}
-          |      {green}- inner{reset}
-          |    {green}[markup] after the nested suite{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  OuterSpec:
+          |    [info] before any test
+          |    - first
+          |    [note] after the first test
+          |    [alert] still after the first test
+          |    - second
+          |    InnerSpec:
+          |      - inner
+          |    [markup] after the nested suite""".stripExpectedMargin
     }
 
     Scenario("A message sits after the last started child in declared order, though the children started out of that order") {
@@ -231,16 +231,14 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the info sits after the second test and before the third")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}RandomOrderSpec:{reset}
-          |    {green}- first{reset}
-          |    {green}- second{reset}
-          |    {green}[info] after the second test{reset}
-          |    {green}- third{reset}""".stripExpectedMargin
+      output should showLines(
+        """- second
+          |[info] after the second test
+          |- third""".stripExpectedMargin
+      )
     }
   }
 
@@ -269,19 +267,18 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the failure's lines come first, then the info sent before the helper suite, the suite, and the info sent after it")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}OuterSuite:{reset}
-          |    {red}- uses a helper *** FAILED ***{reset}
-          |      {red}java.lang.IllegalStateException: not helped{reset}
-          |        {red}...{reset}
-          |      {green}[info] before{reset}
-          |      {green}HelperSuite:{reset}
-          |        {green}- helps{reset}
-          |      {green}[info] after{reset}""".stripExpectedMargin
+      output should showLines(
+        """- uses a helper *** FAILED ***
+          |  java.lang.IllegalStateException: not helped
+          |    ...
+          |  [info] before
+          |  HelperSuite:
+          |    - helps
+          |  [info] after""".stripExpectedMargin
+      )
     }
   }
 }

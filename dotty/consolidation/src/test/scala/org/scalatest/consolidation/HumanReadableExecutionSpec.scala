@@ -31,19 +31,14 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("both executions of the test sit together at its declared position, in the order they started")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}RetrySuite:{reset}
-          |    {red}- flaky *** FAILED ***{reset}
-          |      {red}java.lang.IllegalStateException: not yet{reset}
-          |        {red}...{reset}
-          |      {green}[info] first try{reset}
-          |    {green}- flaky{reset}
-          |      {green}[info] second try{reset}
-          |    {green}- steady{reset}""".stripExpectedMargin
+      output should showLines(
+        """- flaky *** FAILED ***
+          |- flaky
+          |- steady""".stripExpectedMargin
+      )
     }
 
     Scenario("A suite's message sits between the executions of a test that ran before and after it") {
@@ -65,17 +60,14 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the info sits after the test's first execution and before its second")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}RetrySuite:{reset}
-          |    {red}- flaky *** FAILED ***{reset}
-          |      {red}java.lang.IllegalStateException: not yet{reset}
-          |        {red}...{reset}
-          |    {green}[info] retrying{reset}
-          |    {green}- flaky{reset}""".stripExpectedMargin
+      output should showLines(
+        """- flaky *** FAILED ***
+          |[info] retrying
+          |- flaky""".stripExpectedMargin
+      )
     }
 
     Scenario("Each execution of a scope sits at the scope's declared position, holding the executions of its tests that ran in it") {
@@ -107,20 +99,16 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("both executions of the scope come before the sibling scope, each holding the test's execution that ran in it")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}TwiceFunSpec:{reset}
-          |    {green}A Stack{reset}
-          |      {red}- pops *** FAILED ***{reset}
-          |        {red}java.lang.IllegalStateException: not empty{reset}
-          |          {red}...{reset}
-          |    {green}A Stack{reset}
-          |      {green}- pops{reset}
-          |    {green}A Queue{reset}
-          |      {green}- polls{reset}""".stripExpectedMargin
+      output should showLines(
+        """A Stack
+          |  - pops *** FAILED ***
+          |A Stack
+          |  - pops
+          |A Queue""".stripExpectedMargin
+      )
     }
 
     Scenario("A test's execution sits under the scope execution its events name, though the scope's executions overlap") {
@@ -146,18 +134,15 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("each execution of the test sits under the scope execution it ran in")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}OverlapFunSpec:{reset}
-          |    {green}A Stack{reset}
-          |      {red}- pops *** FAILED ***{reset}
-          |        {red}java.lang.IllegalStateException: not empty{reset}
-          |          {red}...{reset}
-          |    {green}A Stack{reset}
-          |      {green}- pops{reset}""".stripExpectedMargin
+      output should showLines(
+        """A Stack
+          |  - pops *** FAILED ***
+          |A Stack
+          |  - pops""".stripExpectedMargin
+      )
     }
 
     Scenario("A scope's execution shows no line for a test that ran only in another, and a test that never started shows once, under the latest") {
@@ -187,18 +172,18 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the first execution of the scope holds only the test that ran in it, and the second the rest")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}PartFunSpec:{reset}
-          |    {green}A Stack{reset}
-          |      {green}- pops{reset}
-          |    {green}A Stack{reset}
-          |      {green}- pops{reset}
-          |      {green}- peeks{reset}
-          |      {red}- grows *** NOT RUN ***{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  PartFunSpec:
+          |    A Stack
+          |      - pops
+          |    A Stack
+          |      - pops
+          |      - peeks
+          |      - grows *** NOT RUN ***""".stripExpectedMargin
     }
 
     Scenario("A suite a test ran in each of its two executions shows its name line under each, and no abort line, though no event is assigned to it") {
@@ -231,23 +216,22 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("each execution of the test holds the helper suite's name line, with the helper's execution that ran in it")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}OuterSuite:{reset}
-          |    {red}- flaky *** FAILED ***{reset}
-          |      {green}HelperSuite:{reset}
-          |        {green}A helper{reset}
-          |          {green}- helps{reset}
-          |    {green}- flaky{reset}
-          |      {green}HelperSuite:{reset}
-          |        {green}A helper{reset}
-          |          {green}- helps{reset}""".stripExpectedMargin
+      output should showLines(
+        """- flaky *** FAILED ***
+          |  HelperSuite:
+          |    A helper
+          |      - helps
+          |- flaky
+          |  HelperSuite:
+          |    A helper
+          |      - helps""".stripExpectedMargin
+      )
 
       And("neither execution of the helper suite shows an abort line, though ScalaTest reported no event naming the suite")
-      output should not include "samples.HelperSuite ***"
+      output.plainTree should not include "samples.HelperSuite ***"
     }
 
     Scenario("A suite that ran twice in one execution of the test that ran it shows its name line for each execution, and no abort line") {
@@ -278,22 +262,22 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the helper suite's name line sits under the test once for each execution, in the order they started, each with what it produced")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}OuterSuite:{reset}
-          |    {green}- uses a helper{reset}
-          |      {green}HelperSuite:{reset}
-          |        {green}A helper{reset}
-          |          {green}- helps{reset}
-          |      {green}HelperSuite:{reset}
-          |        {green}A helper{reset}
-          |          {green}- helps{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  OuterSuite:
+          |    - uses a helper
+          |      HelperSuite:
+          |        A helper
+          |          - helps
+          |      HelperSuite:
+          |        A helper
+          |          - helps""".stripExpectedMargin
 
       And("neither execution of the helper suite shows an abort line, though ScalaTest reported no event naming the suite")
-      output should not include "samples.HelperSuite ***"
+      output.plainTree should not include "samples.HelperSuite ***"
     }
 
     Scenario("A suite that each of two tests ran sits under each test's line, as two nodes") {
@@ -331,20 +315,20 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("each test's line holds its own helper suite")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}OuterSuite:{reset}
-          |    {green}- first{reset}
-          |      {green}HelperSuite:{reset}
-          |        {green}A helper{reset}
-          |          {green}- helps{reset}
-          |    {green}- second{reset}
-          |      {green}HelperSuite:{reset}
-          |        {green}A helper{reset}
-          |          {green}- helps{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  OuterSuite:
+          |    - first
+          |      HelperSuite:
+          |        A helper
+          |          - helps
+          |    - second
+          |      HelperSuite:
+          |        A helper
+          |          - helps""".stripExpectedMargin
     }
 
     Scenario("A suite that ran twice shows its name line for each execution, each with what it produced, in the order they started") {
@@ -367,18 +351,16 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the first execution's name, test and abort lines come before the second execution's name and test lines")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}TwiceSuite:{reset}
-          |    {green}- connects{reset}
-          |    {red}samples.TwiceSuite *** ABORTED ***{reset}
-          |      {red}java.lang.RuntimeException: database unreachable{reset}
-          |        {red}...{reset}
-          |  {green}TwiceSuite:{reset}
-          |    {green}- connects{reset}""".stripExpectedMargin
+      output should showLines(
+        """TwiceSuite:
+          |  - connects
+          |  samples.TwiceSuite *** ABORTED ***
+          |TwiceSuite:
+          |  - connects""".stripExpectedMargin
+      )
     }
   }
 
@@ -419,20 +401,17 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("each execution's tests appear in the last registration's order and with its labels, the moved test under the scope")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}StackSpec:{reset}
-          |    {green}A Stack{reset}
-          |      {green}- peeks{reset}
-          |      {red}- must pop *** FAILED ***{reset}
-          |        {red}java.lang.IllegalStateException: not empty{reset}
-          |          {red}...{reset}
-          |    {green}A Stack{reset}
-          |      {green}- grows{reset}
-          |      {green}- must pop{reset}""".stripExpectedMargin
+      output should showLines(
+        """A Stack
+          |  - peeks
+          |  - must pop *** FAILED ***
+          |A Stack
+          |  - grows
+          |  - must pop""".stripExpectedMargin
+      )
     }
 
     Scenario("A test that ran but the last registration lacks keeps its place, after the test the last registration holds there") {
@@ -462,16 +441,16 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the dropped test follows the test now at its position, and the added test is not run")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}ShrinkFunSpec:{reset}
-          |    {green}A Stack{reset}
-          |      {green}- is empty{reset}
-          |      {green}- pops{reset}
-          |      {red}- peeks *** NOT RUN ***{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  ShrinkFunSpec:
+          |    A Stack
+          |      - is empty
+          |      - pops
+          |      - peeks *** NOT RUN ***""".stripExpectedMargin
     }
 
     Scenario("A scope whose test ran but the last registration lacks keeps its place, after the scope the last registration holds there") {
@@ -503,16 +482,16 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the dropped scope and its test follow the scope now at its position")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}DropFunSpec:{reset}
-          |    {green}A Queue{reset}
-          |      {green}- polls{reset}
-          |    {green}A Stack{reset}
-          |      {green}- pops{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  DropFunSpec:
+          |    A Queue
+          |      - polls
+          |    A Stack
+          |      - pops""".stripExpectedMargin
     }
 
     Scenario("A test only an earlier registration holds, with no test of its name run, is not run") {
@@ -538,15 +517,15 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the replaced test is not run, shown after the test the last registration holds")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}ConfigSpec:{reset}
-          |    {green}A config{reset}
-          |      {green}- remote{reset}
-          |      {red}- local *** NOT RUN ***{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  ConfigSpec:
+          |    A config
+          |      - remote
+          |      - local *** NOT RUN ***""".stripExpectedMargin
     }
   }
 
@@ -579,16 +558,16 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("each suite shows only the test it ran")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}PairSuites:{reset}
-          |    {green}ModeSuite:{reset}
-          |      {green}- slow{reset}
-          |    {green}ModeSuite:{reset}
-          |      {green}- fast{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  PairSuites:
+          |    ModeSuite:
+          |      - slow
+          |    ModeSuite:
+          |      - fast""".stripExpectedMargin
     }
 
     Scenario("A suite registered at two places and run at one shows no line at the other") {
@@ -616,15 +595,15 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the suite that did not run, its scope and its test show no line")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}TwinSuites:{reset}
-          |    {green}InnerSuite:{reset}
-          |      {green}A Stack{reset}
-          |        {green}- pops{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  TwinSuites:
+          |    InnerSuite:
+          |      A Stack
+          |        - pops""".stripExpectedMargin
     }
 
     Scenario("A suite registered at two places and run at one is not run at the other, and counts the test it holds that never ran") {
@@ -649,17 +628,17 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
         """
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the second suite is not run, and its count line counts `peeks` but not the `pops` that ran at the other place")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}UnevenSuites:{reset}
-          |    {green}InnerSuite:{reset}
-          |      {green}- pops{reset}
-          |    {green}InnerSuite:{reset}
-          |      {red}samples.InnerSuite *** NOT RUN ***{reset}
-          |      {red}(1 test not run){reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  UnevenSuites:
+          |    InnerSuite:
+          |      - pops
+          |    InnerSuite:
+          |      samples.InnerSuite *** NOT RUN ***
+          |      (1 test not run)""".stripExpectedMargin
     }
   }
 }

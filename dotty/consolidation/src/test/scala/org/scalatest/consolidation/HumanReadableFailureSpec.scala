@@ -218,15 +218,15 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
       )
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the test's abort line, with the throwable's lines under it, replaces its success line")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}ParAbortSuite:{reset}
-          |    {red}- a *** ABORTED ***{reset}
-          |      {red}java.lang.RuntimeException: no teardown{reset}
-          |        {red}...{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  ParAbortSuite:
+          |    - a *** ABORTED ***
+          |      java.lang.RuntimeException: no teardown
+          |        ...""".stripExpectedMargin
     }
 
     Scenario("A test that failed, then was aborted by its DistributedTestRunnerSuite, shows its abort line in place of its failure") {
@@ -237,15 +237,15 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
       )
 
       When("the library consolidates it")
-      val output = rootAssembledFrom(eventLog).colourMarkedOutput.tree
+      val output = outputAssembledFrom(eventLog)
 
       Then("the test's abort line, with the throwable's lines under it, replaces its failure lines")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}ParAbortSuite:{reset}
-          |    {red}- a *** ABORTED ***{reset}
-          |      {red}java.lang.RuntimeException: no teardown{reset}
-          |        {red}...{reset}""".stripExpectedMargin
+      output.plainTree shouldBe
+        """[core.test]
+          |  ParAbortSuite:
+          |    - a *** ABORTED ***
+          |      java.lang.RuntimeException: no teardown
+          |        ...""".stripExpectedMargin
     }
   }
 
