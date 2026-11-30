@@ -2,6 +2,7 @@ package org.scalatest.tools
 
 import java.io.IOException
 import java.io.OutputStream
+import java.nio.file.Paths
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -18,8 +19,10 @@ import org.scalatest.events.Event
 import org.scalatest.events.NodeId
 import org.scalatest.events.NodePlace
 import org.scalatest.events.Ordinal
+import org.scalatest.events.RunAborted
 import org.scalatest.events.RunCompleted
 import org.scalatest.events.RunStarting
+import org.scalatest.events.RunStopped
 import org.scalatest.events.SuiteId
 import org.scalatest.events.TestClassName
 import org.scalatest.events.TestEventLogEvent
@@ -54,6 +57,13 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
       mayBeRead.await(waitLimitSeconds, TimeUnit.SECONDS)
       "held back"
     }
+  }
+
+  private def linesWrittenFor(events: Event*): Vector[String] = {
+    val eventLog = new RecordingEventLog
+    val emitter = TestEventLogEmitter.appendingTo(eventLog)
+    events.foreach(emitter.writeRunEvent)
+    eventLog.writes.map(_.stripSuffix("\n"))
   }
 
   private def structureOf(
@@ -182,6 +192,73 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
         emitter.writeRunEvent(runCompleted)
         eventLog.writes shouldBe Vector(runStartingLine + "\n")
         eventLog.isClosed shouldBe true
+      }
+    }
+
+    "handed a run event" should {
+      "append it as one line assigned to the run" in {
+        val eventLog = new RecordingEventLog
+        TestEventLogEmitter.appendingTo(eventLog).writeRunEvent(runStarting)
+        eventLog.writes shouldBe Vector(runStartingLine + "\n")
+      }
+    }
+
+    "handed the event that closes the run" should {
+      "write that the run ended completed after a RunCompleted" in {
+        linesWrittenFor(runCompleted) shouldBe Vector(eventLine("RunCompleted", ""), TestEventLogLine.runEnded("completed"))
+      }
+
+      "write that the run ended stopped after a RunStopped" in {
+        linesWrittenFor(RunStopped(ordinal, threadName = "main", timeStamp = timeStamp)) shouldBe
+          Vector(eventLine("RunStopped", ""), TestEventLogLine.runEnded("stopped"))
+      }
+
+      "write that the run ended aborted after a RunAborted" in {
+        linesWrittenFor(RunAborted(ordinal, "no suites", None, threadName = "main", timeStamp = timeStamp)) shouldBe
+          Vector(eventLine("RunAborted", """"message":"no suites","""), TestEventLogLine.runEnded("aborted"))
+      }
+
+      "write nothing handed to it afterwards" in {
+        linesWrittenFor(runCompleted, alertProvided("late", "main"), runCompleted) shouldBe
+          Vector(eventLine("RunCompleted", ""), TestEventLogLine.runEnded("completed"))
+      }
+    }
+
+    "handed an event it cannot encode" should {
+      "not throw, and end the event log before that event" in {
+        linesWrittenFor(runStarting, cannotBeEncodedFor(new IllegalStateException("no text")), runCompleted) shouldBe Vector(runStartingLine)
+      }
+    }
+
+    "ended after a body" should {
+      "close the event log once a body that returns has returned, and return its result" in {
+        val eventLog = new RecordingEventLog
+        val result = TestEventLogEmitter.endedAfter(Some(TestEventLogEmitter.appendingTo(eventLog)))("the body's result")
+        (result, eventLog.isClosed) shouldBe (("the body's result", true))
+      }
+
+      "close the event log once a body that throws has thrown, and rethrow what it threw" in {
+        val eventLog = new RecordingEventLog
+        val bodyFailure = new IllegalStateException("the body failed")
+        val thrown = the[IllegalStateException] thrownBy TestEventLogEmitter.endedAfter(Some(TestEventLogEmitter.appendingTo(eventLog)))(throw bodyFailure)
+        thrown should be theSameInstanceAs bodyFailure
+        eventLog.isClosed shouldBe true
+      }
+    }
+
+    "ended if a body throws" should {
+      "close the event log, and rethrow what the body threw" in {
+        val eventLog = new RecordingEventLog
+        val bodyFailure = new IllegalStateException("the body failed")
+        val thrown = the[IllegalStateException] thrownBy TestEventLogEmitter.endedIfThrownBy(Some(TestEventLogEmitter.appendingTo(eventLog)))(throw bodyFailure)
+        thrown should be theSameInstanceAs bodyFailure
+        eventLog.isClosed shouldBe true
+      }
+
+      "leave the event log open where the body returns" in {
+        val eventLog = new RecordingEventLog
+        TestEventLogEmitter.endedIfThrownBy(Some(TestEventLogEmitter.appendingTo(eventLog)))("the body's result")
+        eventLog.isClosed shouldBe false
       }
     }
 
@@ -456,6 +533,15 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
     }
   }
 
+  "An emitter" should {
+    "fail to start saying why, and create no file, where the JVM has no ProcessHandle" in {
+      val inMissingFolder = Paths.get("a folder that does not exist", "events.log")
+      val noProcessHandle = new IllegalStateException("this JVM has no java.lang.ProcessHandle")
+      the[IllegalStateException] thrownBy TestEventLogEmitter.startedIfGiven(Some(inMissingFolder.toString), throw noProcessHandle) should
+        have message s"Cannot write the test event log $inMissingFolder: this JVM has no java.lang.ProcessHandle"
+    }
+  }
+
   "A run that has no emitter" should {
     "start each top-level suite with the reporter it would report to" in {
       val reporter = new RecordingReporter
@@ -464,6 +550,21 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
 
     "build no function to do so" in {
       TestEventLogEmitter.startOfTopLevelSuiteFor(None) should be theSameInstanceAs TestEventLogHandOff.startWithoutEventLog
+    }
+
+    "start none, and not read the process identity" in {
+      var identityRead = false
+      val emitter = TestEventLogEmitter.startedIfGiven(None, { identityRead = true; identity })
+      (emitter, identityRead) shouldBe ((None, false))
+    }
+
+    "return the result of a body it is to end the event log after" in {
+      TestEventLogEmitter.endedAfter(None)("the body's result") shouldBe "the body's result"
+    }
+
+    "rethrow what a body throws where it is to end the event log if that body throws" in {
+      val bodyFailure = new IllegalStateException("the body failed")
+      the[IllegalStateException] thrownBy TestEventLogEmitter.endedIfThrownBy(None)(throw bodyFailure) should be theSameInstanceAs bodyFailure
     }
   }
 }
