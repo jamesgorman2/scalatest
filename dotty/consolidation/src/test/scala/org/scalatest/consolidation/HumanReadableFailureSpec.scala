@@ -32,14 +32,10 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
     suiteNode("LaterSpec")(testNode("later", BuiltExecution.succeeded.withMessages(providedMessage("""InfoProvided(message: "still checked")"""))))
 
   private def withThrowableAsItsOwnCause(execution: BuiltExecution): BuiltExecution =
-    execution.copy(ending = execution.ending.map {
-      case failed: FailureEnding.TestFailed =>
-        failed.copy(throwable = failed.throwable.map { throwable =>
-          lazy val itsOwnCause: DecodedThrowable = LinkedThrowables.relinked(throwable, Some(itsOwnCause))
-          itsOwnCause
-        })
-      case other => other
-    })
+    execution.withFailureRelinked { throwable =>
+      lazy val itsOwnCause: DecodedThrowable = LinkedThrowables.relinked(throwable, Some(itsOwnCause))
+      itsOwnCause
+    }
 
   Feature("A failure's or cancel's lines sit under its test's line") {
 
