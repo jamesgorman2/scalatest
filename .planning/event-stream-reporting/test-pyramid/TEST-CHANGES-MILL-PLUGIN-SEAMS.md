@@ -181,7 +181,7 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 - **Subject** `S/ModuleSelection.scala`, `ModuleSelection` and `ResolvedModuleSelector`; `S/SelectedTestModule.scala`, `SelectedTestModule`.
 - **Problem** No seam. Selection calls `evaluator.resolveModulesOrTasks`, and `SelectedTestModule` wraps a Mill `TestModule`.
-- **End state** Refactor, R4, with `ResolvedModule(name, isTestModule, isJvm)`. The `isInstanceOf` tests behind `isJvm` stay in the Mill adapter, under K:module-resolve (MP-032).
+- **End state** Refactor, R4, with `ResolvedModule[M](name, testModule: Option[M], isJvm)`, where `M` is the module handle and `testModule` holds it only for a test module. Selection then gives each selected module's handle without a downcast in the adapter. The Mill adapter, `MillModuleSelection`, keeps `resolveModulesOrTasks` and the `isInstanceOf` tests behind `testModule` and `isJvm`, under K:module-resolve (MP-032). `SelectedTestModule` is deleted.
 - **Source** First analysis § 6 (R4); levels analysis § 3 (`ModuleSelection` and `SelectedTestModule` rows).
 
 ### MP-021 Test module selection

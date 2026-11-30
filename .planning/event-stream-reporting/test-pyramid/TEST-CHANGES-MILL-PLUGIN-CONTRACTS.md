@@ -49,7 +49,7 @@ Entries MP-027 to MP-043 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 ### MP-032 Extend the module-resolution contract test
 
-- **Subject** `IT/SeveralModuleSelectorsSpec.scala`, "A module selector that resolves to test modules and other modules". It covers K:module-resolve: `ResolvedModuleSelector.from` and `SelectedTestModule`.
+- **Subject** `IT/SeveralModuleSelectorsSpec.scala`, "A module selector that resolves to test modules and other modules". It covers K:module-resolve: `MillModuleSelection`, the Mill adapter that MP-020 leaves, which resolves selectors with `resolveModulesOrTasks` and keeps the `isInstanceOf` tests.
 - **Problem** Out of place in part: the cross-module folder name and Mill's unresolved-selector error are checked by other scenarios (MP-064, MP-056).
 - **End state** Keep out-of-process, with the extension the first analysis § 5.1 gives for K:module-resolve.
 - **Source** First analysis § 5.1 (K:module-resolve).
