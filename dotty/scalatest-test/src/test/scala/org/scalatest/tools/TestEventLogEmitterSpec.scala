@@ -2,7 +2,6 @@ package org.scalatest.tools
 
 import java.io.IOException
 import java.io.OutputStream
-import java.nio.file.Paths
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -523,15 +522,6 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
         thrown should be theSameInstanceAs outOfMemory
         eventLog.isClosed shouldBe true
       }
-    }
-  }
-
-  "An emitter" should {
-    "fail to start saying why, and create no file, where the JVM has no ProcessHandle" in {
-      val inMissingFolder = Paths.get("a folder that does not exist", "events.log")
-      val noProcessHandle = new IllegalStateException("this JVM has no java.lang.ProcessHandle")
-      the[IllegalStateException] thrownBy TestEventLogEmitter.startedIfGiven(Some(inMissingFolder.toString), throw noProcessHandle) should
-        have message s"Cannot write the test event log $inMissingFolder: this JVM has no java.lang.ProcessHandle"
     }
   }
 

@@ -12,7 +12,6 @@ import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import org.scalatest.Args
 import org.scalatest.Assertions
@@ -99,8 +98,7 @@ private[tools] object EventLogLines {
   }
 }
 
-private[tools] final class InMemoryEventLog {
-  private val written = new ByteArrayOutputStream
+private[tools] final class InMemoryEventLog(written: ByteArrayOutputStream = new ByteArrayOutputStream) {
   written.write(TestEventLogEncoder.runStarted(InMemoryEventLog.startedBy.pid, InMemoryEventLog.startedBy.startTime.toString).getBytes(StandardCharsets.UTF_8))
 
   val emitter: TestEventLogEmitter = TestEventLogEmitter.appendingTo(written)
@@ -115,22 +113,21 @@ private[tools] object InMemoryEventLog {
 
 private[tools] final class InMemoryEventLogToStart {
   private val closed = new AtomicBoolean
-  private val starts = new AtomicInteger
-  private val written = new ByteArrayOutputStream {
-    override def close(): Unit = closed.set(true)
-  }
-  written.write(TestEventLogEncoder.runStarted(InMemoryEventLog.startedBy.pid, InMemoryEventLog.startedBy.startTime.toString).getBytes(StandardCharsets.UTF_8))
+  private val started = new AtomicReference[Option[InMemoryEventLog]](None)
 
   val start: Option[String] => Option[TestEventLogEmitter] = _ => {
-    starts.incrementAndGet()
-    Some(TestEventLogEmitter.appendingTo(written))
+    val eventLog = new InMemoryEventLog(new ByteArrayOutputStream {
+      override def close(): Unit = closed.set(true)
+    })
+    started.set(Some(eventLog))
+    Some(eventLog.emitter)
   }
 
-  def wasStarted: Boolean = starts.get > 0
+  def wasStarted: Boolean = started.get.isDefined
 
   def isClosed: Boolean = closed.get
 
-  def lines: Vector[String] = EventLogLines.of(new String(written.toByteArray, StandardCharsets.UTF_8))
+  def lines: Vector[String] = started.get.fold(Vector.empty)(_.lines)
 }
 
 private[tools] final case class InMemoryRun(eventLogLines: Option[Vector[String]], reported: Vector[Event])

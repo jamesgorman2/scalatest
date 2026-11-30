@@ -20,6 +20,8 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
 
   private final case class EndedRun(suiteClassName: String, description: String, launch: Launch, ended: String)
 
+  private final case class EarlyAbortedRun(description: String, arguments: List[String], readRunAgainFile: String => List[Memento])
+
   private val runsThatEnd = List(
     EndedRun("samples.SqrtPropSpec", "a suite whose one property succeeds", Launch.ByFramework, "completed"),
     EndedRun("samples.SqrtPropSpec", "a suite whose one property succeeds", Launch.ByRunner, "completed"),
@@ -46,8 +48,9 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
 
   private val noProcessHandle = new IllegalStateException("this JVM has no java.lang.ProcessHandle")
 
+  // The process identity is passed by name, so the throw is delayed until the start reads it.
   private val startWithoutProcessHandle: Option[String] => Option[TestEventLogEmitter] =
-    TestEventLogEmitter.startedIfGiven(_, throw noProcessHandle)
+    eventLogFile => TestEventLogEmitter.startedIfGiven(eventLogFile, throw noProcessHandle)
 
   private def readerFindingNoFileNamed(missingFileName: String): String => List[Memento] = fileName => {
     if (fileName == missingFileName) throw new FileNotFoundException(s"$fileName (No such file or directory)")
@@ -202,15 +205,15 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
     val missingRunAgainFile = "no-such-file"
 
     val runsThatAbortEarly = List(
-      ("a custom reporter class that does not exist", List("-C", "samples.NoSuchReporter"), noRunAgainFileToRead),
-      ("a file of suites to run again that does not exist", List("-A", missingRunAgainFile), readerFindingNoFileNamed(missingRunAgainFile))
+      EarlyAbortedRun("a custom reporter class that does not exist", List("-C", "samples.NoSuchReporter"), noRunAgainFileToRead),
+      EarlyAbortedRun("a file of suites to run again that does not exist", List("-A", missingRunAgainFile), readerFindingNoFileNamed(missingRunAgainFile))
     )
 
-    runsThatAbortEarly.foreach { (description, arguments, readRunAgainFile) =>
-      Scenario(s"A run by the command-line runner given $description ends aborted") {
+    runsThatAbortEarly.foreach { run =>
+      Scenario(s"A run by the command-line runner given ${run.description} ends aborted") {
         val eventLog = new InMemoryEventLogToStart
-        When(s"the command-line runner is given $description, and the runner argument")
-        val allTestsPassed = runnerRunStartingEventLogWith(arguments ++ runnerArgument(eventLogFileLeftUnopened), eventLog.start, readRunAgainFile)
+        When(s"the command-line runner is given ${run.description}, and the runner argument")
+        val allTestsPassed = runnerRunStartingEventLogWith(run.arguments ++ runnerArgument(eventLogFileLeftUnopened), eventLog.start, run.readRunAgainFile)
 
         Then("it returns that not all tests passed")
         allTestsPassed shouldBe false
@@ -351,21 +354,24 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
 
   Feature("A sub-process runner") {
 
-    Scenario("A build tool's runner given remote arguments writes no event log") {
-      Given("a server for the runner's events, as sbt's main runner opens for a sub-process it forks")
-      val serverAsRemoteArguments = Array("localhost", "5005")
+    Scenario("A build tool's runner given remote arguments has no event log to write") {
+      Given("the runner argument names an event log file")
+      val eventLogFileOfArgument = Some(eventLogFileLeftUnopened.toString)
 
-      When("a build tool's runner is constructed with the runner argument and that server as its remote arguments, and is done")
-      val eventLogFileOfRunner = Framework.testEventLogFileOfRunner(Some(eventLogFileLeftUnopened.toString), serverAsRemoteArguments)
+      And("the remote arguments are a host and a port, as sbt's main runner gives a sub-process it forks")
+      val remoteArguments = Array("localhost", "5005")
 
-      Then("the event log's folder holds no file")
+      When("a build tool's runner chooses its event log from those arguments")
+      val eventLogFileOfRunner = Framework.testEventLogFileOfRunner(eventLogFileOfArgument, remoteArguments)
+
+      Then("the runner has no event log to write")
       eventLogFileOfRunner shouldBe None
     }
   }
 
   Feature("A JVM that has no ProcessHandle") {
 
-    val failureWithoutProcessHandle = s"Cannot write the test event log $eventLogFileInMissingFolder: this JVM has no java.lang.ProcessHandle"
+    val messageWithoutProcessHandle = s"Cannot write the test event log $eventLogFileInMissingFolder: this JVM has no java.lang.ProcessHandle"
 
     Scenario("A build tool's runner given the runner argument fails at construction") {
       When("a build tool's runner is constructed with the runner argument")
@@ -373,7 +379,7 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
         frameworkRunnerStartingEventLogWith(runnerArgument(eventLogFileInMissingFolder), startWithoutProcessHandle)
 
       Then("it fails, saying why")
-      failure should have message failureWithoutProcessHandle
+      failure should have message messageWithoutProcessHandle
 
       And("it creates no file")
       failure.getCause should be theSameInstanceAs noProcessHandle
@@ -385,7 +391,7 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
         runnerRunStartingEventLogWith(List("-s", "samples.SqrtPropSpec") ++ runnerArgument(eventLogFileInMissingFolder), startWithoutProcessHandle)
 
       Then("it fails, saying why")
-      failure should have message failureWithoutProcessHandle
+      failure should have message messageWithoutProcessHandle
 
       And("it creates no file")
       failure.getCause should be theSameInstanceAs noProcessHandle
