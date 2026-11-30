@@ -17,6 +17,9 @@ final class RegisteredSuiteSpec extends AnyWordSpec with Matchers {
   private val outerNode = NodeId.topLevelSuite(outerId, 0)
   private val testName = TestName("t")
   private val testNode = NodeId.test(outerNode, testName)
+  private val unknownNode = NodeId.nestedSuite(outerNode, unknownId, 0)
+  private val nestedTestName = TestName("i")
+  private val oneTestStructure = List(ScopeOrTest.Test("i", nestedTestName, "- i"))
 
   private def structureOf(suiteId: SuiteId, scopesAndTests: List[ScopeOrTest], nestedSuites: List[SuiteStructure]): SuiteStructure =
     SuiteStructure(new Suite {}, suiteId.value, suiteId, TestClassName(suiteId.value), scopesAndTests, nestedSuites, testsBeforeNestedSuites = false)
@@ -142,10 +145,9 @@ final class RegisteredSuiteSpec extends AnyWordSpec with Matchers {
       "return that table with the structure built for it" in {
         val registrations = new Registrations
         val registration = registrations.newNestedInRunOfOuter()
-        val structure = List(ScopeOrTest.Test("i", TestName("i"), "- i"))
         registrations.underLock {
-          registration.structureOnceTableIsSettled(_ => structure) shouldBe None
-          registration.fixNode(Some(innerId)) shouldBe Some((registrations.outerTable.nestedSuites(0), structure))
+          registration.structureOnceTableIsSettled(_ => oneTestStructure) shouldBe None
+          registration.fixNode(Some(innerId)) shouldBe Some((registrations.outerTable.nestedSuites(0), oneTestStructure))
         }
       }
     }
@@ -186,10 +188,9 @@ final class RegisteredSuiteSpec extends AnyWordSpec with Matchers {
         val registration = registrations.newNestedInRunOfOuter()
         registrations.underLock {
           registration.fixNode(Some(unknownId))
-          val node = NodeId.nestedSuite(outerNode, unknownId, 0)
           val structure = registration.addNewNode(Some("Unknown"))
-          registration.table.map(table => (table.node, table.name, table.parent)) shouldBe Some((node, "Unknown", Some(outerNode)))
-          structure.map(_.map(_.id)) shouldBe Some(Vector(node))
+          registration.table.map(table => (table.node, table.name, table.parent)) shouldBe Some((unknownNode, "Unknown", Some(outerNode)))
+          structure.map(_.map(_.id)) shouldBe Some(Vector(unknownNode))
         }
       }
     }
@@ -212,9 +213,8 @@ final class RegisteredSuiteSpec extends AnyWordSpec with Matchers {
         val registration = registrations.newNestedInRunOfOuter()
         registrations.underLock {
           registration.fixNode(Some(unknownId))
-          registration.structureOnceTableIsSettled(_ => List(ScopeOrTest.Test("i", TestName("i"), "- i"))) shouldBe None
-          val node = NodeId.nestedSuite(outerNode, unknownId, 0)
-          registration.addNewNode(Some("Unknown")).map(_.map(_.id)) shouldBe Some(Vector(node, NodeId.test(node, TestName("i"))))
+          registration.structureOnceTableIsSettled(_ => oneTestStructure) shouldBe None
+          registration.addNewNode(Some("Unknown")).map(_.map(_.id)) shouldBe Some(Vector(unknownNode, NodeId.test(unknownNode, nestedTestName)))
         }
       }
     }
