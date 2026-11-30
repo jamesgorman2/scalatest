@@ -54,6 +54,8 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
 
     def nodes(kind: NodeKind, name: String): Vector[JsonValue] = written.nodes(kind, name)
 
+    def allNodes: Vector[JsonValue] = written.allNodes
+
     private def written: JsonOutputRoot = JsonOutputRoot(root)
   }
 
