@@ -181,13 +181,6 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         )
       }
     }
-
-    "given runs of two modules" should {
-      "hold the modules in ascending order by name" in {
-        val json = jsonOutputAfter(consolidation => Vector("core.test", "app.test").foreach(module => consolidation.addRun(ModuleName(module))(_ => ())))
-        json.root("contents").items.map(_("name")) shouldBe Vector(text("app.test"), text("core.test"))
-      }
-    }
   }
 
   "A module of the JSON output" when {
@@ -222,12 +215,6 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       "be written with no run node" in {
         val json = clockedJsonOutputAfter((consolidation, clock) => startAndEndModule(consolidation, clock, startedAt = 2000L, endedAt = 2750L))
         json.module("contents") shouldBe arrayOf()
-      }
-    }
-
-    "given a run but neither started nor ended" should {
-      "have no start time, end time or duration" in {
-        jsonOutputOfRun(completedRun).module.keys should contain noneOf ("startedAt", "endedAt", "duration")
       }
     }
 

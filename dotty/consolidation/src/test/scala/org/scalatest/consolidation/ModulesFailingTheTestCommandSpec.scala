@@ -7,10 +7,12 @@ import org.scalatest.matchers.should
 
 final class ModulesFailingTheTestCommandSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
 
-  private def givenAnotherModuleCompleted(): Consolidation = {
+  private def givenAnotherModuleCompleted(treesOfModuleRuns: Vector[AssembledNode]*): Consolidation = {
     Given("a consolidation with a run of another module that ends completed and whose test succeeds")
-    startedWithOtherModuleCompleted()
+    startedWithOtherModuleCompleted(treesOfModuleRuns*)
   }
+
+  private val addsTestNotRun: BuiltNode.Test = testNode("adds", BuiltExecution(outcome = Some(NodeOutcome.NotRun), index = None))
 
   private def shouldBeFailedByTheModuleAlone(consolidation: Consolidation): Unit = {
     Then("the module, and no other, fails the test command")
@@ -22,7 +24,7 @@ final class ModulesFailingTheTestCommandSpec extends AnyFeatureSpec with GivenWh
   Feature("The modules that fail the test command") {
 
     Scenario("A module whose run completed and whose test succeeded does not fail the test command") {
-      val consolidation = givenAnotherModuleCompleted()
+      val consolidation = givenAnotherModuleCompleted(calculatorSuiteWithAddsSucceeded)
 
       When("the module is given a run that ends completed and whose test succeeds")
       consolidation.addRunOf(runWithSucceededTest)
@@ -31,9 +33,9 @@ final class ModulesFailingTheTestCommandSpec extends AnyFeatureSpec with GivenWh
       consolidation.modulesFailingTheTestCommand shouldBe empty
     }
 
-    for (testEnding <- Vector("TestFailed", "TestCanceled")) {
+    for ((testEnding, outcome) <- Vector("TestFailed" -> NodeOutcome.Failed, "TestCanceled" -> NodeOutcome.Canceled)) {
       Scenario(s"A run that completed and reports $testEnding makes its module fail the test command") {
-        val consolidation = givenAnotherModuleCompleted()
+        val consolidation = givenAnotherModuleCompleted(calculatorSuiteHolding(addsTestEndedAs(outcome)))
 
         When(s"the module is given a run that ends completed and reports the test `adds` with $testEnding")
         consolidation.addRunOf(runOfCalculatorSuite("""test "adds": TestStarting""", s"""test "adds": $testEnding"""))
@@ -43,7 +45,7 @@ final class ModulesFailingTheTestCommandSpec extends AnyFeatureSpec with GivenWh
     }
 
     Scenario("A suite that aborts inside a completed run makes its module fail the test command") {
-      val consolidation = givenAnotherModuleCompleted()
+      val consolidation = givenAnotherModuleCompleted(calculatorSuiteEndedAs(NodeOutcome.Aborted)())
 
       When("the module is given a run that ends completed and whose suite aborts")
       consolidation.addRunOf(
@@ -63,7 +65,7 @@ final class ModulesFailingTheTestCommandSpec extends AnyFeatureSpec with GivenWh
     }
 
     Scenario("A test not run inside a completed run makes its module fail the test command once the run's event stream ends") {
-      val consolidation = givenAnotherModuleCompleted()
+      val consolidation = givenAnotherModuleCompleted(calculatorSuiteHolding(addsTestNotRun))
 
       When("the module is given a run that ends completed and holds the test `adds`, which sends no event")
       consolidation.addRunOf(runOfCalculatorSuiteHolding(addsTest))
@@ -73,7 +75,7 @@ final class ModulesFailingTheTestCommandSpec extends AnyFeatureSpec with GivenWh
 
     for (outcome <- Vector("aborted", "stopped")) {
       Scenario(s"A run whose runEnded event records it as $outcome makes its module fail the test command") {
-        val consolidation = givenAnotherModuleCompleted()
+        val consolidation = givenAnotherModuleCompleted(Vector.empty)
 
         When(s"the module is given a run whose runEnded event records it as $outcome")
         consolidation.addRunOf(TestRunPart.Events(s"run started\nrun ended $outcome"))
@@ -83,7 +85,7 @@ final class ModulesFailingTheTestCommandSpec extends AnyFeatureSpec with GivenWh
     }
 
     Scenario("A run whose event stream ends without its runEnded event makes its module fail the test command") {
-      val consolidation = givenAnotherModuleCompleted()
+      val consolidation = givenAnotherModuleCompleted(Vector.empty)
 
       When("the module is given a run whose event stream ends after `run started`")
       consolidation.addRunOf(TestRunPart.Events("run started"))

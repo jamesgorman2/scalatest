@@ -12,16 +12,16 @@ import org.scalatest.time.Span
 
 final class ModuleEndedAbnormallySpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with Eventually with ConsolidatedRuns {
 
-  private def givenAnotherModuleCompleted(): Consolidation = {
+  private def givenAnotherModuleCompleted(treesOfModuleRuns: Vector[AssembledNode]*): Consolidation = {
     Given("a consolidation with a run of another module that ends completed and whose test succeeds")
-    startedWithOtherModuleCompleted()
+    startedWithOtherModuleCompleted(treesOfModuleRuns*)
   }
 
   Feature("Whether a module has ended abnormally") {
 
     Scenario("A module whose run completed has not ended abnormally, though one of its tests failed") {
       Given("a run of the module that ends completed and reports the test `adds` as failed")
-      val consolidation = started()
+      val consolidation = startedAssemblingRunsAs(calculatorSuiteHolding(addsTestEndedAs(NodeOutcome.Failed)))
 
       When("the run is added")
       consolidation.addRunOf(runOfCalculatorSuite("""test "adds": TestStarting""", """test "adds": TestFailed"""))
@@ -33,7 +33,7 @@ final class ModuleEndedAbnormallySpec extends AnyFeatureSpec with GivenWhenThen 
 
     Scenario("A module whose run completed has not ended abnormally, though one of its suites aborted") {
       Given("a run of the module that ends completed and reports the suite `CalculatorSuite` as aborted")
-      val consolidation = started()
+      val consolidation = startedAssemblingRunsAs(calculatorSuiteEndedAs(NodeOutcome.Aborted)())
 
       When("the run is added")
       consolidation.addRunOf(
@@ -72,7 +72,7 @@ final class ModuleEndedAbnormallySpec extends AnyFeatureSpec with GivenWhenThen 
     for (outcome <- Vector("aborted", "stopped")) {
       Scenario(s"A run whose runEnded event records it as $outcome ends its module abnormally before the run's event stream ends") {
         Given("a run of the module being fed")
-        val consolidation = started()
+        val consolidation = startedAssemblingRunsAs(Vector.empty)
         consolidation.addRun(module) { feed =>
           feed.addAll(TestRunPart.Events("run started"))
 
@@ -89,7 +89,7 @@ final class ModuleEndedAbnormallySpec extends AnyFeatureSpec with GivenWhenThen 
     }
 
     Scenario("A run whose event stream ends without its runEnded event ends its module abnormally and no other") {
-      val consolidation = givenAnotherModuleCompleted()
+      val consolidation = givenAnotherModuleCompleted(Vector.empty)
 
       When("the module is given a run whose event stream ends after `run started`")
       consolidation.addRunOf(TestRunPart.Events("run started"))

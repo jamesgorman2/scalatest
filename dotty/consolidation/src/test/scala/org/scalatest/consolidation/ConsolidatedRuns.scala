@@ -214,8 +214,36 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   val runWithSucceededTest: TestRunPart = runOfCalculatorSuite(addsSucceeds*)
 
-  def startedWithOtherModuleCompleted(): Consolidation = {
-    val consolidation = started()
+  def addsTestEndedAs(outcome: NodeOutcome): BuiltNode.Test = testNode("adds", BuiltExecution(outcome = Some(outcome)))
+
+  def calculatorSuiteHolding(nodes: BuiltNode*): Vector[AssembledNode] = assembledTopLevelSuites(suiteNode("CalculatorSuite")(nodes*))
+
+  def calculatorSuiteEndedAs(outcome: NodeOutcome)(nodes: BuiltNode*): Vector[AssembledNode] =
+    assembledTopLevelSuites(suiteNode("CalculatorSuite", BuiltExecution(outcome = Some(outcome)))(nodes*))
+
+  val calculatorSuiteWithAddsSucceeded: Vector[AssembledNode] = calculatorSuiteHolding(addsTestEndedAs(NodeOutcome.Succeeded))
+
+  /**
+   * Starts a consolidation that takes each run's top-level suites from `trees`, not from the run's events: the first run
+   * added takes the first tree, the second run the second, and so on.
+   */
+  def startedAssemblingRunsAs(trees: Vector[AssembledNode]*): Consolidation = {
+    val treesNotTaken = mutable.Queue(trees*)
+    new Consolidation(
+      moduleSelectors = Vector.empty,
+      buildTool = buildTool,
+      now = clockAt(0L),
+      newRun = (runModule, worker) => {
+        if (treesNotTaken.isEmpty) fail("a run was added with no tree left to take")
+        val tree = treesNotTaken.dequeue()
+        RunAssembly(runModule, worker, _ => tree)
+      }
+    )
+  }
+
+  /** Starts a consolidation with a completed run of another module, whose test succeeded; the module's runs take `treesOfModuleRuns`, in order. */
+  def startedWithOtherModuleCompleted(treesOfModuleRuns: Vector[AssembledNode]*): Consolidation = {
+    val consolidation = startedAssemblingRunsAs((calculatorSuiteWithAddsSucceeded +: treesOfModuleRuns)*)
     consolidation.addRun(otherModule)(_.addAll(runWithSucceededTest))
     consolidation
   }

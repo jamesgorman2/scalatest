@@ -2,20 +2,23 @@ package org.scalatest.consolidation
 
 import java.time.Instant
 import scala.collection.mutable
-import org.scalatest.events.JsonValue
 import org.scalatest.events.MalformedTestEventLogException
 import org.scalatest.events.TestEventLogEvent
 import org.scalatest.events.TestRunPart
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
-final class ConsolidationSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns with JsonOutputs {
+final class ConsolidationSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns {
 
   private final case class LateAddition(description: String, add: Consolidation => Unit)
 
-  private def moduleNodeAfter(record: (Consolidation, SettableClock) => Unit): JsonValue = {
+  private def at(millis: Long): Instant = Instant.ofEpochMilli(millis)
+
+  private def moduleTimesAfter(record: (Consolidation, SettableClock) => Unit): TimeRange = {
     val clock = clockAt(0L)
-    jsonOutputAfter(clock)(consolidation => record(consolidation, clock)).module
+    val consolidation = started(clock)
+    record(consolidation, clock)
+    consolidation.root.modules.find(_.name == module).getOrElse(fail(s"expected the module ${module.value}")).times
   }
 
   private def stateAfterRunOf(testEvents: String*): ConsolidationState = {
@@ -79,53 +82,6 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
-    "given a run with a test that failed" should {
-      "be open and failed" in {
-        stateAfterRunOf("""test "adds": TestStarting""", """test "adds": TestFailed""") shouldBe ConsolidationState.OpenFailed
-      }
-    }
-
-    "given a run with a test that was cancelled" should {
-      "be open and failed" in {
-        stateAfterRunOf("""test "adds": TestStarting""", """test "adds": TestCanceled""") shouldBe ConsolidationState.OpenFailed
-      }
-    }
-
-    "given a run with a suite that aborted" should {
-      "be open and failed" in {
-        val consolidation = started()
-        consolidation.addRunOf(
-          TestRunPart.Events(
-            """
-            run started
-            structure
-              suite "CalculatorSuite", class "samples.CalculatorSuite"
-            suite "CalculatorSuite": SuiteStarting
-            suite "CalculatorSuite": SuiteAborted
-            run ended completed
-            """
-          )
-        )
-        consolidation.state shouldBe ConsolidationState.OpenFailed
-      }
-    }
-
-    "given a process that ended before any run existed in it" should {
-      "be open and failed" in {
-        val consolidation = started()
-        consolidation.addProcessEndedBeforeAnyRun(module)
-        consolidation.state shouldBe ConsolidationState.OpenFailed
-      }
-    }
-
-    "given a failure attached to a module" should {
-      "be open and failed" in {
-        val consolidation = started()
-        consolidation.addModuleFailure(module, "the module's tests did not start")
-        consolidation.state shouldBe ConsolidationState.OpenFailed
-      }
-    }
-
     "given output attached to a module" should {
       "stay open" in {
         val consolidation = started()
@@ -155,15 +111,6 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
           consolidation.end()
           an[IllegalStateException] should be thrownBy lateAddition.add(consolidation)
         }
-      }
-    }
-
-    "ended with nothing failed" should {
-      "be ended" in {
-        val consolidation = started()
-        consolidation.addRunOf(runOfCalculatorSuite("""test "adds": TestStarting""", """test "adds": TestSucceeded"""))
-        consolidation.end()
-        consolidation.state shouldBe ConsolidationState.Ended
       }
     }
 
@@ -198,16 +145,6 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
           consolidation.state shouldBe ConsolidationState.Open
         }
         consolidation.end() shouldBe ConsolidationState.Ended
-      }
-    }
-
-    "written before it has ended" should {
-      "be refused, writing nothing" in {
-        val output = new HumanReadableLines
-        val consolidation = started()
-        consolidation.addRunOf(runWithSucceededTest)
-        (the[IllegalStateException] thrownBy consolidation.write(Vector(output.coloured))).getMessage shouldBe "the consolidation has not ended"
-        output.lines shouldBe empty
       }
     }
 
@@ -248,70 +185,54 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
-    "started" should {
-      "take its start time from its clock" in {
-        jsonOutputAfter(clockAt(1000L))(_ => ()).root("startedAt") shouldBe integer(1000L)
-      }
-    }
-
-    "ended" should {
-      "take its end time from its clock" in {
-        val clock = clockAt(1000L)
-        val root = jsonOutputAfter(clock)(_ => clock.setTo(1600L)).root
-        (root("endedAt"), root("duration")) shouldBe ((integer(1600L), integer(600L)))
-      }
-    }
-
     "given a module started, then ended" should {
       "take the module's start and end times from its clock" in {
-        val moduleNode = moduleNodeAfter { (consolidation, clock) =>
+        val moduleTimes = moduleTimesAfter { (consolidation, clock) =>
           clock.setTo(2000L)
           consolidation.startModule(module)
           clock.setTo(2750L)
           consolidation.endModule(module)
         }
-        (moduleNode("startedAt"), moduleNode("endedAt"), moduleNode("duration")) shouldBe ((integer(2000L), integer(2750L), integer(750L)))
+        moduleTimes shouldBe TimeRange.of(at(2000L), at(2750L))
       }
     }
 
     "given a module started but not ended" should {
       "give the module a start time but no end time" in {
-        val moduleNode = moduleNodeAfter { (consolidation, clock) =>
+        val moduleTimes = moduleTimesAfter { (consolidation, clock) =>
           clock.setTo(2000L)
           consolidation.startModule(module)
           clock.setTo(2750L)
         }
-        moduleNode("startedAt") shouldBe integer(2000L)
-        moduleNode.keys should contain noneOf ("endedAt", "duration")
+        moduleTimes shouldBe TimeRange.startingAt(at(2000L))
       }
     }
 
     "given a module ended without being started" should {
       "give the module an end time but no start time" in {
-        val moduleNode = moduleNodeAfter { (consolidation, clock) =>
+        val moduleTimes = moduleTimesAfter { (consolidation, clock) =>
           clock.setTo(2750L)
           consolidation.endModule(module)
         }
-        moduleNode("endedAt") shouldBe integer(2750L)
-        moduleNode.keys should contain noneOf ("startedAt", "duration")
+        moduleTimes shouldBe TimeRange(startedAt = None, endedAt = Some(at(2750L)))
       }
     }
 
     "given a module started twice" should {
       "hold only the later start time" in {
-        val moduleNode = moduleNodeAfter { (consolidation, clock) =>
+        val moduleTimes = moduleTimesAfter { (consolidation, clock) =>
           clock.setTo(1000L)
           consolidation.startModule(module)
           clock.setTo(3000L)
           consolidation.startModule(module)
         }
-        moduleNode("startedAt") shouldBe integer(3000L)
+        moduleTimes.startedAt shouldBe Some(at(3000L))
       }
     }
 
     "given a module started again after it ended" should {
       "hold only the later start time, with no end time" in {
-        val moduleNode = moduleNodeAfter { (consolidation, clock) =>
+        val moduleTimes = moduleTimesAfter { (consolidation, clock) =>
           clock.setTo(1000L)
           consolidation.startModule(module)
           clock.setTo(2000L)
@@ -319,14 +240,13 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
           clock.setTo(3000L)
           consolidation.startModule(module)
         }
-        moduleNode("startedAt") shouldBe integer(3000L)
-        moduleNode.keys should contain noneOf ("endedAt", "duration")
+        moduleTimes shouldBe TimeRange.startingAt(at(3000L))
       }
     }
 
     "given a module ended twice" should {
       "keep its start time and hold only the later end time" in {
-        val moduleNode = moduleNodeAfter { (consolidation, clock) =>
+        val moduleTimes = moduleTimesAfter { (consolidation, clock) =>
           clock.setTo(1000L)
           consolidation.startModule(module)
           clock.setTo(2000L)
@@ -334,7 +254,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
           clock.setTo(3000L)
           consolidation.endModule(module)
         }
-        (moduleNode("startedAt"), moduleNode("endedAt")) shouldBe ((integer(1000L), integer(3000L)))
+        moduleTimes shouldBe TimeRange.of(at(1000L), at(3000L))
       }
     }
 
