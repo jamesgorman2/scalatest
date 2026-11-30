@@ -293,17 +293,6 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
         output.linesWithoutSummaryLine shouldBe Vector("[core.test]", "  Run 1:", "    [stdout] late")
       }
     }
-
-    "ended with colour off" should {
-      "write the same text as with colour on, without ANSI escape sequences" in {
-        val root = consolidatedRoot(Vector(consolidatedModule(Vector(runHolding(suiteNode("CalculatorSuite")(testNode("adds", endedByFailure("TestFailed"))))))))
-        def outputWith(formattingCharacters: FormattingCharacter*): HumanReadableLines = linesWrittenFrom(root)(_.withFormatting(formattingCharacters*))
-
-        val uncoloured = outputWith(FormattingCharacter.WithoutColour)
-        uncoloured.lines shouldBe outputWith().lines.map(_.replaceAll("\u001b\\[[0-9;]*m", ""))
-        uncoloured.linesWithoutSummaryLine shouldBe Vector("[core.test]", "  CalculatorSuite:", "    - adds *** FAILED ***")
-      }
-    }
   }
 
   "A line of a run's test event log" when {

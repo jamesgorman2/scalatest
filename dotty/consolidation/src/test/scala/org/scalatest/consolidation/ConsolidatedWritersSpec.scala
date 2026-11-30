@@ -8,9 +8,6 @@ final class ConsolidatedWritersSpec extends AnyFeatureSpec with GivenWhenThen wi
 
   private val failedRun = runOfCalculatorSuite("""test "adds": TestStarting""", """test "adds": TestFailed(duration: 12)""")
 
-  private val rootOfFailedRun: ConsolidatedRoot =
-    consolidatedRoot(Vector(consolidatedModule(Vector(runHolding(suiteNode("CalculatorSuite")(testNode("adds", endedByFailure("TestFailed").closedAfter(12L))))))))
-
   private def outputWithoutFormattingCharactersWrittenBesideOneWith(character: FormattingCharacter): ColourMarkedOutput = {
     And(s"an output with `${character.character}`")
     val withCharacter = new HumanReadableLines
@@ -18,7 +15,7 @@ final class ConsolidatedWritersSpec extends AnyFeatureSpec with GivenWhenThen wi
     val withoutFormatting = new HumanReadableLines
 
     When("the library consolidates it into both outputs")
-    rootOfFailedRun.writeTo(withCharacter.withFormatting(character), withoutFormatting.coloured)
+    rootOfCalculatorSuiteWhoseAddsFailedAfter12Millis.writeTo(withCharacter.withFormatting(character), withoutFormatting.coloured)
     withoutFormatting.colourMarkedOutput
   }
 

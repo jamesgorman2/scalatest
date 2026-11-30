@@ -258,4 +258,6 @@ private[consolidation] trait BuiltTrees {
     buildTool: BuildTool = this.buildTool
   ): ConsolidatedRoot =
     ConsolidatedRoot(buildTool, moduleSelectors, times, modules.toVector, attachments)
+
+  def rootOfRuns(runs: AssembledRun*): ConsolidatedRoot = consolidatedRoot(Vector(consolidatedModule(runs)))
 }

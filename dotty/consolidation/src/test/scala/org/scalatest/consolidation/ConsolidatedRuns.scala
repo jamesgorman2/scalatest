@@ -111,7 +111,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     output
   }
 
-  def outputOfRuns(runs: AssembledRun*): ColourMarkedOutput = outputOfModule(consolidatedModule(runs))
+  def outputOfRuns(runs: AssembledRun*): ColourMarkedOutput = humanReadableOutputOf(rootOfRuns(runs*))
 
   def outputOfRunHolding(topLevelSuites: BuiltNode.Suite*): ColourMarkedOutput = outputOfRuns(runHolding(topLevelSuites*))
 
@@ -273,16 +273,6 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   def started(clock: () => Instant = clockAt(0L), moduleSelectors: Seq[ModuleSelector] = Vector.empty): Consolidation =
     Consolidation.start(moduleSelectors, buildTool, clock)
 
-  def outputAfter(
-    formattingCharacters: Seq[FormattingCharacter] = Vector.empty,
-    clock: () => Instant = clockAt(0L),
-    filteringCharacters: Seq[FilteringCharacter] = Vector.empty
-  )(act: Consolidation => Unit): HumanReadableLines = {
-    val output = new HumanReadableLines
-    consolidateInto(Vector(output.withCharacters(formattingCharacters, filteringCharacters)), clock = clock)(act)
-    output
-  }
-
   def consolidateInto(
     writers: Seq[ConsolidatedWriter],
     moduleSelectors: Seq[ModuleSelector] = Vector.empty,
@@ -299,7 +289,11 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     // A check that a line is absent passes on an output holding no line.
     if (lines.isEmpty) fail("expected the human-readable output to hold a line, but it holds none")
 
-  def colourMarkedOutputAfter(act: Consolidation => Unit): ColourMarkedOutput = outputAfter()(act).colourMarkedOutput
+  def colourMarkedOutputAfter(act: Consolidation => Unit): ColourMarkedOutput = {
+    val output = new HumanReadableLines
+    consolidateInto(Vector(output.coloured))(act)
+    output.colourMarkedOutput
+  }
 
   def colourMarkedTreeFrom(eventLog: String): String = colourMarkedTreeFrom(TestRunPart.Events(eventLog))
 
@@ -327,6 +321,9 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     assembledRun(assembledEventStream(Vector(suiteNode("SqrtPropSpec")(testNode("sqrt of a square is the root", BuiltExecution.succeeded)))))
 
   val runEndedAborted: AssembledRun = assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted)))
+
+  val rootOfCalculatorSuiteWhoseAddsFailedAfter12Millis: ConsolidatedRoot =
+    rootOfRuns(runHolding(suiteNode("CalculatorSuite")(testNode("adds", endedByFailure("TestFailed").closedAfter(12L)))))
 }
 
 private[consolidation] object ConsolidatedRuns {

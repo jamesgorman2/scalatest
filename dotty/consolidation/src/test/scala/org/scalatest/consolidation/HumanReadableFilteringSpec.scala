@@ -13,7 +13,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
   private val withoutColour: Vector[FormattingCharacter] = Vector(FormattingCharacter.WithoutColour)
 
   private def outputUnder(filteringCharacters: FilteringCharacter*)(run: AssembledRun): ColourMarkedOutput =
-    outputOfModule(consolidatedModule(Vector(run)), filteringCharacters = filteringCharacters.toSet)
+    humanReadableOutputOf(rootOfRuns(run), filteringCharacters = filteringCharacters.toSet)
 
   private def treeUnder(filteringCharacters: FilteringCharacter*)(run: AssembledRun): String = outputUnder(filteringCharacters*)(run).plainTree
 
@@ -40,7 +40,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     )
   )
 
-  private val stackSpecRoot: ConsolidatedRoot = consolidatedRoot(Vector(consolidatedModule(Vector(stackSpecRun))))
+  private val stackSpecRoot: ConsolidatedRoot = rootOfRuns(stackSpecRun)
 
   private val shrinksFails: BuiltExecution = endedByFailure("""TestFailed(message: "too small")""")
 
