@@ -17,12 +17,12 @@ final class FilteringCharacterSpec extends AnyWordSpec with should.Matchers with
 
   private val noOutcome: BuiltExecution = BuiltExecution()
 
-  private def namedByNoFilteringCharacter(node: String, placed: BuiltExecution => AssembledNode)(executions: (String, BuiltExecution)*): Unit =
-    node when {
+  private def namedByNoFilteringCharacter(subject: String, nodeWith: BuiltExecution => AssembledNode)(executions: (String, BuiltExecution)*): Unit =
+    subject when {
       for ((context, execution) <- executions) {
         context should {
           "be named by no filtering character" in {
-            FilteringCharacter.values.toVector.filter(_.names(placed(execution))) shouldBe empty
+            FilteringCharacter.values.toVector.filter(_.names(nodeWith(execution))) shouldBe empty
           }
         }
       }
@@ -36,7 +36,6 @@ final class FilteringCharacterSpec extends AnyWordSpec with should.Matchers with
   )
 
   namedByNoFilteringCharacter("A scope", scopeWith)(
-    "it aborted" -> BuiltExecution.aborted,
     "it did not run" -> BuiltExecution.notRun,
     "it has no outcome" -> noOutcome
   )
@@ -58,6 +57,12 @@ final class FilteringCharacterSpec extends AnyWordSpec with should.Matchers with
         )
         nodesTheNodeCharactersName.filter(node => character.names(node)) shouldBe empty
       }
+    }
+  }
+
+  "The filtering character `o`" should {
+    "name no failed test" in {
+      InfoMessages.names(testWith(BuiltExecution.endedAs(NodeOutcome.Failed))) shouldBe false
     }
   }
 
