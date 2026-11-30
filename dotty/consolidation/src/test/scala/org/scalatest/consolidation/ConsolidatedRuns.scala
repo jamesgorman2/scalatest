@@ -214,15 +214,6 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   val runWithSucceededTest: TestRunPart = runOfCalculatorSuite(addsSucceeds*)
 
-  def addsTestEndedAs(outcome: NodeOutcome): BuiltNode.Test = testNode("adds", BuiltExecution.endedAs(outcome))
-
-  def calculatorSuiteHolding(nodes: BuiltNode*): Vector[AssembledNode] = assembledTopLevelSuites(suiteNode("CalculatorSuite")(nodes*))
-
-  def calculatorSuiteEndedAs(outcome: NodeOutcome)(nodes: BuiltNode*): Vector[AssembledNode] =
-    assembledTopLevelSuites(suiteNode("CalculatorSuite", BuiltExecution.endedAs(outcome))(nodes*))
-
-  val calculatorSuiteWithAddsSucceeded: Vector[AssembledNode] = calculatorSuiteHolding(addsTestEndedAs(NodeOutcome.Succeeded))
-
   def structureOf(suite: String, nodes: String): String =
     (Vector("structure", s"""  suite "$suite", class "samples.$suite"""") ++ ConsolidatedRuns.nested(nodes, depth = 2)).mkString("\n")
 
