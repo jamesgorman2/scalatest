@@ -7,7 +7,7 @@ import org.scalatest.mill.TemporaryFolder
 import org.scalatest.wordspec.AnyWordSpec
 import scala.util.Using
 
-@FileSystemTest
+@FilesystemTest
 final class FilesystemIgnoresCaseSpec extends AnyWordSpec with should.Matchers {
 
   "Checking whether the filesystem ignores case" when {

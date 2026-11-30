@@ -14,7 +14,7 @@ import org.scalatest.mill.TemporaryFolder
 import org.scalatest.mill.TestCommandFailure
 import org.scalatest.wordspec.AnyWordSpec
 
-@FileSystemTest
+@FilesystemTest
 final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers {
 
   private def withFolder[A](test: Path => A): A = TemporaryFolder.within("consolidated-output-file")(test)

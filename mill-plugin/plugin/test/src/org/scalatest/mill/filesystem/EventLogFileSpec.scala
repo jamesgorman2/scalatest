@@ -9,7 +9,7 @@ import org.scalatest.matchers.should
 import org.scalatest.mill.EventLogFile
 import org.scalatest.mill.TemporaryFolder
 
-@FileSystemTest
+@FilesystemTest
 final class EventLogFileSpec extends AnyFreeSpec with should.Matchers {
 
   private def append(path: Path, text: String): Unit =

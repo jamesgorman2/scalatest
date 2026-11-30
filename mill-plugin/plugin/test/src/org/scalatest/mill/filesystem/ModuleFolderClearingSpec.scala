@@ -10,7 +10,7 @@ import org.scalatest.mill.TemporaryFolder
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
-@FileSystemTest
+@FilesystemTest
 final class ModuleFolderClearingSpec extends AnyFreeSpec with should.Matchers {
 
   private def entriesOf(folder: Path): Seq[Path] = Using.resource(Files.list(folder))(_.iterator.asScala.toSeq)
