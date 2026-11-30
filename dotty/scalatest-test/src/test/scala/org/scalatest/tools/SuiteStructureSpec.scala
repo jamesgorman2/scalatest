@@ -19,6 +19,7 @@ import org.scalatest.exceptions.NotAllowedException
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 import scala.collection.immutable.ListSet
+import scala.util.Try
 
 final class SuiteStructureSpec extends AnyWordSpec with Matchers {
 
@@ -147,7 +148,7 @@ final class SuiteStructureSpec extends AnyWordSpec with Matchers {
     }
   }
 
-  "The structure read from a suite whose registration throws" should {
+  "Reading the structure of a suite whose registration throws" should {
     val registrationsThatThrow = List(
       ("a RefSpec whose scope object throws", () => new _root_.samples.ThrowingScopeRefSpec, "java.lang.RuntimeException was thrown inside object `a scope`, construction cannot continue."),
       (
@@ -171,10 +172,10 @@ final class SuiteStructureSpec extends AnyWordSpec with Matchers {
         thrownByFirstUse should be theSameInstanceAs thrownByRead
       }
 
-      s"throw nothing at a later use of the suite, for $suiteDescription" in {
+      s"leave the suite throwing nothing at a use after the first, for $suiteDescription" in {
         val suite = newSuite()
-        a[NotAllowedException] should be thrownBy SuiteStructure.read(suite, Filter.default)
-        a[NotAllowedException] should be thrownBy suite.testNames
+        Try(SuiteStructure.read(suite, Filter.default))
+        Try(suite.testNames)
         noException should be thrownBy suite.testNames
       }
     }

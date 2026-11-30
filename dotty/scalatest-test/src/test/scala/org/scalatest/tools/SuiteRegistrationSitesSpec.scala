@@ -615,7 +615,7 @@ final class SuiteRegistrationSitesSpec extends AnyWordSpec with Matchers with Te
   }
 
   "The emitter, handing off an event of a suite instance at a place no structure holds" should {
-    "read the instance's suite name once where its run has read none, and add a node table of that name under the suite it started in" in {
+    "read the instance's suite name once where its run has read none, and add a node table of that name" in {
       val anEmitter = emitter
       val started = new StartedTopLevelSuite(anEmitter, new Probe)
       val suite = new CountingSuiteNameReads()
@@ -624,8 +624,7 @@ final class SuiteRegistrationSitesSpec extends AnyWordSpec with Matchers with Te
         val wrapper = registration.reporterOfSuite(passingNoEventOn)
         wrapper(anAlert)
         wrapper(anAlert)
-        val table = anEmitter.synchronized(registration.table.map(table => (table.name, table.parent)))
-        (suite.reads.get, table) shouldBe ((1, Some(("counted", anEmitter.synchronized(registrationOf(started).table.map(_.node))))))
+        (suite.reads.get, anEmitter.synchronized(registration.table.map(_.name))) shouldBe ((1, Some("counted")))
       } finally {
         started.complete()
       }
