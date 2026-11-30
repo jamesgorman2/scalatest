@@ -8,14 +8,19 @@ import java.util.concurrent.atomic.AtomicLong
 
 private[mill] final class InMemoryEventLogFile private (opensThatFail: Int) extends EventLogFile {
 
-  val name: String = s"in-memory event log ${InMemoryEventLogFile.created.incrementAndGet()}"
+  val name: String = s"in-memory event log ${InMemoryEventLogFile.instancesCreated.incrementAndGet()}"
 
   private val content = new ByteArrayOutputStream
+  private var written = false
   private val failedOpens = new AtomicLong(0)
 
-  def exists: Boolean = synchronized(content.size > 0)
+  def exists: Boolean = synchronized(written)
 
-  def append(text: String): Unit = synchronized(content.write(text.getBytes(StandardCharsets.UTF_8)))
+  def append(text: String): Unit =
+    synchronized {
+      content.write(text.getBytes(StandardCharsets.UTF_8))
+      written = true
+    }
 
   def open(): EventLogInput =
     if (failedOpens.getAndIncrement() < opensThatFail)
@@ -41,11 +46,19 @@ private[mill] final class InMemoryEventLogFile private (opensThatFail: Int) exte
 
 private[mill] object InMemoryEventLogFile {
 
-  private val created = new AtomicInteger(0)
+  private val instancesCreated = new AtomicInteger(0)
 
   def apply(): InMemoryEventLogFile = new InMemoryEventLogFile(opensThatFail = 0)
 
-  def openingAfterFailures(failures: Int): InMemoryEventLogFile = new InMemoryEventLogFile(opensThatFail = failures)
+  def holding(text: String): InMemoryEventLogFile = withContent(new InMemoryEventLogFile(opensThatFail = 0), text)
 
-  def neverOpening(): InMemoryEventLogFile = new InMemoryEventLogFile(opensThatFail = Int.MaxValue)
+  def openingAfterFailures(failures: Int, holding: String): InMemoryEventLogFile =
+    withContent(new InMemoryEventLogFile(opensThatFail = failures), holding)
+
+  def neverOpening(holding: String): InMemoryEventLogFile = withContent(new InMemoryEventLogFile(opensThatFail = Int.MaxValue), holding)
+
+  private def withContent(file: InMemoryEventLogFile, text: String): InMemoryEventLogFile = {
+    file.append(text)
+    file
+  }
 }

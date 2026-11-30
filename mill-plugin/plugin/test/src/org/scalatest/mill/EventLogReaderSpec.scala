@@ -76,9 +76,7 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers {
 
     "the event log holds a run that completes, and its process has exited" should {
       "add the run, with its every event, and end its event stream" in {
-        val file = InMemoryEventLogFile()
-        file.append(completedRun)
-        val reading = new Reading(file)
+        val reading = new Reading(InMemoryEventLogFile.holding(completedRun))
         reading.processExited.set(true)
         reading.reader.start()
         reading.stateAfterEnd() shouldBe ConsolidationState.Ended
@@ -90,9 +88,7 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers {
 
     "the event log file cannot be opened at first" should {
       "keep trying to open it, then read the run" in {
-        val file = InMemoryEventLogFile.openingAfterFailures(3)
-        file.append(completedRun)
-        val reading = new Reading(file)
+        val reading = new Reading(InMemoryEventLogFile.openingAfterFailures(3, holding = completedRun))
         reading.processExited.set(true)
         reading.reader.start()
         reading.stateAfterEnd() shouldBe ConsolidationState.Ended
@@ -102,9 +98,7 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers {
 
     "the event log file never opens" should {
       "fail with what opening it threw" in {
-        val file = InMemoryEventLogFile.neverOpening()
-        file.append(completedRun)
-        val reading = new Reading(file)
+        val reading = new Reading(InMemoryEventLogFile.neverOpening(holding = completedRun))
         reading.processExited.set(true)
         reading.reader.start()
         reading.reader.workerHasEnded(WorkerProcess.EndedWithResult)
@@ -127,9 +121,7 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers {
 
     "the event log holds a runStarted event" should {
       "watch the process the event names" in {
-        val file = InMemoryEventLogFile()
-        file.append(completedRun)
-        val reading = new Reading(file)
+        val reading = new Reading(InMemoryEventLogFile.holding(completedRun))
         reading.processExited.set(true)
         reading.reader.start()
         reading.stateAfterEnd()
@@ -140,9 +132,7 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers {
 
     "the run's process exits without the run's runEnded event" should {
       "end the run's event stream, so that the run does not finish" in {
-        val file = InMemoryEventLogFile()
-        file.append(s"$runStarted\n")
-        val reading = new Reading(file)
+        val reading = new Reading(InMemoryEventLogFile.holding(s"$runStarted\n"))
         reading.processExited.set(true)
         reading.reader.start()
         reading.stateAfterEnd() shouldBe ConsolidationState.EndedFailed
@@ -151,9 +141,7 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers {
 
     "the event log's last line is torn" should {
       "add no event for it" in {
-        val file = InMemoryEventLogFile()
-        file.append(s"$runStarted\n${runEndedCompleted.take(20)}")
-        val reading = new Reading(file)
+        val reading = new Reading(InMemoryEventLogFile.holding(s"$runStarted\n${runEndedCompleted.take(20)}"))
         reading.processExited.set(true)
         reading.reader.start()
         reading.stateAfterEnd() shouldBe ConsolidationState.EndedFailed
@@ -162,18 +150,14 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers {
 
     "a line cannot be decoded" should {
       "make the reader throw, naming the line and why it cannot be decoded" in {
-        val file = InMemoryEventLogFile()
-        file.append(s"$runStarted\nnot an event\n$runEndedCompleted\n")
-        val reading = new Reading(file)
+        val reading = new Reading(InMemoryEventLogFile.holding(s"$runStarted\nnot an event\n$runEndedCompleted\n"))
         reading.reader.start()
         val thrown = intercept[MalformedTestEventLogException](reading.stateAfterEnd())
         thrown.line shouldBe "not an event"
         thrown.reason should not be empty
       }
       "end the run's event stream there, though the process still runs" in {
-        val file = InMemoryEventLogFile()
-        file.append(s"$runStarted\nnot an event\n$runEndedCompleted\n")
-        val reading = new Reading(file)
+        val reading = new Reading(InMemoryEventLogFile.holding(s"$runStarted\nnot an event\n$runEndedCompleted\n"))
         reading.reader.start()
         intercept[MalformedTestEventLogException](reading.stateAfterEnd())
         reading.consolidation.end()

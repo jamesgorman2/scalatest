@@ -116,8 +116,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
   "Running a worker" when {
     "its event log file never becomes readable" should {
       "attach what reading threw to the module, naming the worker, end the run's event stream and fail the consolidation" in {
-        val fixture = new WorkerRunFixture(InMemoryEventLogFile.neverOpening())
-        fixture.eventLogFile.append(completedRun)
+        val fixture = new WorkerRunFixture(InMemoryEventLogFile.neverOpening(holding = completedRun))
         fixture.runAndEndConsolidation(processEndedWithResult)
         fixture.outputWithoutSummaryLine shouldBe Seq(
           "[core.test]",
@@ -130,8 +129,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
 
     "a line of its event log cannot be decoded" should {
       "attach to the module a failure naming the worker, the line and why, end the run's event stream and fail the consolidation" in {
-        val fixture = new WorkerRunFixture()
-        fixture.eventLogFile.append(s"$runStarted\nnot an event\n$runEndedCompleted\n")
+        val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(s"$runStarted\nnot an event\n$runEndedCompleted\n"))
         fixture.processExited = false
         fixture.runAndEndConsolidation(processEndedWithResult)
         fixture.outputWithoutSummaryLine shouldBe Seq(
@@ -145,8 +143,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
 
     "starting the worker throws after the worker wrote an unterminated line" should {
       "leave the capture streams open, so the line the worker's output pump goes on to finish is captured whole" in {
-        val fixture = new WorkerRunFixture()
-        fixture.eventLogFile.append(completedRun)
+        val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRun))
         fixture.run {
           writeStdout(fixture.capture, "partial")
           throw new IllegalStateException("claim log unreadable")
@@ -165,8 +162,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
 
     "the worker started on a future fails after it wrote an unterminated line, as where Mill cancels the task" should {
       "leave the capture streams open, so the line the worker's output pump goes on to finish is captured whole" in {
-        val fixture = new WorkerRunFixture()
-        fixture.eventLogFile.append(completedRun)
+        val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRun))
         fixture.run {
           writeStdout(fixture.capture, "partial")
           Future.failed(new InterruptedException("sleep interrupted"))
@@ -185,8 +181,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
 
     "the worker ends normally after it wrote an unterminated line" should {
       "end the capture streams, capturing that line" in {
-        val fixture = new WorkerRunFixture()
-        fixture.eventLogFile.append(completedRun)
+        val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRun))
         fixture.runAndEndConsolidation {
           writeStdout(fixture.capture, "partial")
           processEndedWithResult
@@ -266,8 +261,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
 
     "the worker started a process without starting its event log reader, as where it ran on the calling thread uncaptured" should {
       "read the worker's run once it has ended, and attach a failure naming the worker to the module" in {
-        val fixture = new WorkerRunFixture()
-        fixture.eventLogFile.append(completedRun)
+        val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRun))
         fixture.startWithoutMillStartingIt(processEndedWithResult)
         fixture.endWorker()
         fixture.consolidation.end()
@@ -284,8 +278,11 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
       "attach what starting threw to the module, naming the first worker, and still give the second worker's run to the consolidation" in {
         val consolidationUnderTest = new ConsolidationUnderTest
         val first = new WorkerRunFixture(workerName = "worker 0 of fork group 0", consolidationUnderTest = consolidationUnderTest)
-        val second = new WorkerRunFixture(workerName = "worker 0 of fork group 1", consolidationUnderTest = consolidationUnderTest)
-        second.eventLogFile.append(completedRun)
+        val second = new WorkerRunFixture(
+          InMemoryEventLogFile.holding(completedRun),
+          workerName = "worker 0 of fork group 1",
+          consolidationUnderTest = consolidationUnderTest
+        )
         first.run(throw new IllegalStateException("testargs already exists"))
         second.run {
           writeStdout(second.capture, "second\n")
@@ -312,8 +309,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
 
     "starting the worker throws a fatal error while the run's process, named in its event log, has not exited" should {
       "rethrow it without waiting for that process to exit" in {
-        val fixture = new WorkerRunFixture()
-        fixture.eventLogFile.append(completedRun)
+        val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRun))
         fixture.processExited = false
         implicit val signaler: Signaler = ThreadSignaler
         failAfter(patienceConfig.timeout) {
@@ -447,8 +443,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
   "Ending each worker" when {
     "a worker started on a future failed, and its process goes on writing after the consolidation has ended" should {
       "drop that output, throwing nothing" in {
-        val fixture = new WorkerRunFixture()
-        fixture.eventLogFile.append(completedRun)
+        val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRun))
         fixture.start(Future.failed(new InterruptedException("sleep interrupted")))
         fixture.awaitWorkerEnd()
         WorkerRun.endEach(Seq(fixture.workerRun))(_ => ())
