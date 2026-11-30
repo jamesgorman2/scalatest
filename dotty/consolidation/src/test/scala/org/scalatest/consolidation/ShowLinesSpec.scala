@@ -20,7 +20,7 @@ final class ShowLinesSpec extends AnyWordSpec with should.Matchers with Consolid
 
   "Showing an outline's lines" should {
 
-    "match the plain lines the outline names, in its order and relative indentation, among lines it leaves out" in {
+    "match the plain lines the outline names, in its order and relative indentation, ignoring the lines it leaves out" in {
       stackAndQueue should showLines(
         """A Stack
           |  - pops
@@ -28,7 +28,7 @@ final class ShowLinesSpec extends AnyWordSpec with should.Matchers with Consolid
       )
     }
 
-    "not match a line that sits under another parent than the line above it in the outline" in {
+    "not match a line the outline nests under the line above it, when the output nests it under a different line" in {
       stackAndQueue should not(
         showLines(
           """A Stack
@@ -37,7 +37,7 @@ final class ShowLinesSpec extends AnyWordSpec with should.Matchers with Consolid
       )
     }
 
-    "not match a line that sits under another parent than its sibling above it in the outline" in {
+    "not match lines the outline gives as siblings, when the output gives them different parents" in {
       stackAndQueue should not(
         showLines(
           """- pops

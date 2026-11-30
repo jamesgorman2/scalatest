@@ -84,8 +84,13 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
         .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(coloured = true)))
     )
 
-  /** Matches an output whose plain tree lines named in `outline` show in the order and relative indentation that `outline`
-    * gives them, with no line that `outline` leaves out putting one of them under another parent. `outline` must name a line.
+  /** Matches an output whose tree lines, with colour markers removed, show the lines `outline` names:
+    *
+    *  - in `outline`'s order;
+    *  - at `outline`'s relative indentation;
+    *  - with no line `outline` leaves out moving one of them under a different parent.
+    *
+    * `outline` must name at least one line.
     */
   def showLines(outline: String): Matcher[ColourMarkedOutput] = {
     val outlined = ConsolidatedRuns.withLeastIndentationDropped(ConsolidatedRuns.nonBlankLinesOf(outline))
@@ -165,10 +170,10 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
       val previous = plainTreeLines(previousAt)
       val next = plainTreeLines(nextAt)
       val nextIsUnderPrevious = ConsolidatedRuns.indentationOf(next) > ConsolidatedRuns.indentationOf(previous)
-      def leavesPrevious(line: String): Boolean = ConsolidatedRuns.indentationOf(line) <= ConsolidatedRuns.indentationOf(previous)
-      def leavesParentOfNext(line: String): Boolean = ConsolidatedRuns.indentationOf(line) < ConsolidatedRuns.indentationOf(next)
+      def isOutsidePrevious(line: String): Boolean = ConsolidatedRuns.indentationOf(line) <= ConsolidatedRuns.indentationOf(previous)
+      def isOutsideParentOfNext(line: String): Boolean = ConsolidatedRuns.indentationOf(line) < ConsolidatedRuns.indentationOf(next)
       def putsNextUnderAnotherParent(line: String): Boolean =
-        if (nextIsUnderPrevious) leavesPrevious(line) else leavesParentOfNext(line)
+        if (nextIsUnderPrevious) isOutsidePrevious(line) else isOutsideParentOfNext(line)
       plainTreeLines
         .slice(previousAt + 1, nextAt)
         .find(putsNextUnderAnotherParent)
