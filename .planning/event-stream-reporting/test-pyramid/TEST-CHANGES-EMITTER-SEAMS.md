@@ -41,10 +41,24 @@ Part of [TEST-CHANGES-EMITTER.md](TEST-CHANGES-EMITTER.md). Sources and path pre
 ### EM-004 Move the emitter start tests that need no file
 
 - **Subject:** `E/TestEventLogEmitterStartSpec.scala`: "appends it as one line assigned to the run"; "writes that the run ended completed after a RunCompleted"; "writes that the run ended stopped after a RunStopped"; "writes that the run ended aborted after a RunAborted"; "writes nothing handed to it afterwards"; "does not throw, and ends the event log before that event"; "saying why, and creates no file, where the JVM has no ProcessHandle".
-- **Problem:** Out of place. Each test writes a temporary file, but asserts only what the emitter writes. They are the only tests of the run-end lines (`TestEventLogEmitter.append`).
+- **Problem:** Out of place. Each test writes a temporary file, but asserts only what the emitter writes.
 - **End state:** Move to `E/TestEventLogEmitterSpec.scala`, over `TestEventLogEmitter.appendingTo` with a `RecordingEventLog`. The ProcessHandle test calls `TestEventLogEmitter.startedIfGiven(Some(path), throw …)` with a path in a folder that does not exist. If the start reached the file system, it would throw `NoSuchFileException` in place of the expected message.
 - **Depends on:** none
-- **Source:** first analysis § 4.1, I row; emitter analysis § 2.3; § 3, the run-end lines row.
+- **Source:** first analysis § 4.1, I row; emitter analysis § 2.3; § 3, the row "`TestEventLogEmitter`: the run-end line after the closing event".
+
+### EM-039 Delete the emitter tests of the run-end line
+
+- **Subject:** `E/TestEventLogEmitterSpec.scala`, under "handed the event that closes the run": "write that the run ended completed after a RunCompleted"; "write that the run ended stopped after a RunStopped"; "write that the run ended aborted after a RunAborted".
+- **Problem:** Duplicate. Each test asserts that the emitter writes the closing event's line and then the run-end line of that event's outcome. The `E/TestEventLogRunSpec.scala` scenarios listed under End state assert the same. The first analysis § 4.1, I row, rates these tests S. The code shows that they are duplicates.
+- **End state:** Delete. These `E/TestEventLogRunSpec.scala` scenarios still test the rule:
+  - "A build tool's runner relays a sub-process's RunStopped and still ends its event log with its own RunCompleted", which EM-028 moves to `ScalaTestRunner`, asserts the whole event log, which ends with the `RunCompleted` line and then the line that the run ended completed.
+  - "The command-line runner, given a suite by name, writes the suite's structure and events between the run's events", which EM-032 moves to `doRunRunRunDaDoRunRun`, asserts a whole event log that ends with the same two lines.
+  - "A run by the command-line runner given … ends aborted", which EM-034 moves to the R7 overloads, asserts the whole event log: the run's start, the `RunAborted` line, and then the line that the run ended aborted.
+  - "A run of a suite mixing in StopOnFailure whose first test fails, launched by a build tool, ends stopped", which EM-028 moves to `ScalaTestRunner`, asserts that the event log's last line is the line that the run ended stopped. It does not assert the line before it.
+
+  `TestEventLogEmitter.append` writes the closing event's line and the run-end line in one `synchronized` block on the emitter, whatever the outcome. So the stopped outcome's two lines come in the same order that the completed and aborted scenarios prove.
+- **Depends on:** EM-004
+- **Source:** first analysis § 4.1, I row; emitter analysis § 2.3, the `TestEventLogEmitter` row.
 
 ### EM-005 Unit-test ending and starting the event log
 

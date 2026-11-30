@@ -10,9 +10,9 @@ Nearly every out-of-process test here runs `Runner` or `Framework` inside the sb
 
 ## Parts
 
-Entry ids increase in dependency order across the parts. Every entry depends only on entries with lower ids.
+Entry ids increase in dependency order across the parts. The exception is EM-039, which sits after EM-004 in `TEST-CHANGES-EMITTER-SEAMS.md` § TestEventLogEmitter. Every entry depends only on entries with lower ids.
 
-- [TEST-CHANGES-EMITTER-SEAMS.md](TEST-CHANGES-EMITTER-SEAMS.md): EM-001 to EM-013. The R7 and R8 refactors, the in-memory run helpers, the emitter's own tests, and the line-separator edits.
+- [TEST-CHANGES-EMITTER-SEAMS.md](TEST-CHANGES-EMITTER-SEAMS.md): EM-001 to EM-013, and EM-039. The R7 and R8 refactors, the in-memory run helpers, the emitter's own tests, and the line-separator edits.
 - [TEST-CHANGES-EMITTER-SCENARIOS.md](TEST-CHANGES-EMITTER-SCENARIOS.md): EM-015 to EM-026. The decoder scenarios, the duplicates, and the BDD run scenarios whose rule belongs to the emitter or to the structure it writes.
 - [TEST-CHANGES-EMITTER-LAUNCHES.md](TEST-CHANGES-EMITTER-LAUNCHES.md): EM-027 to EM-038. The tests whose rule belongs to `Framework`, to `Runner` or to discovery, and the out-of-process tests of the target set that the launches keep.
 
