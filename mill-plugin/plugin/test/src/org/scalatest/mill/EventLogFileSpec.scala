@@ -15,7 +15,7 @@ final class EventLogFileSpec extends AnyFreeSpec with should.Matchers {
   private def textOf(bytes: Array[Byte]): String = new String(bytes, StandardCharsets.UTF_8)
 
   "An event log file at a path" - {
-    "exists once the file is written, reads nothing at its end, then reads what is appended after that" in {
+    "exists once the file is written, reads nothing at its end, then reads what is appended" in {
       TemporaryFolder.within("event-log-file") { folder =>
         val path = folder.resolve("events.jsonl")
         val file = EventLogFile.at(path)
