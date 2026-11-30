@@ -11,11 +11,11 @@ final class ProcessExitSpec extends AnyWordSpec with should.Matchers {
   private val startTime = Instant.parse("2026-11-30T10:15:30Z")
   private val process = RunProcess(Pid(4242), startTime)
 
-  private def hasExitedWhenTheLookupGives(found: Option[(Boolean, Option[Instant])]): Boolean =
+  private def hasExitedWhenTheLookupGives(found: Option[ProcessState]): Boolean =
     ProcessExit.hasExited(_ => found)(process)
 
   "Whether a run's process has exited" when {
-    "the OS knows no process with its PID" should {
+    "the lookup gives no process for its PID" should {
       "be yes" in {
         hasExitedWhenTheLookupGives(None) shouldBe true
       }
@@ -23,25 +23,25 @@ final class ProcessExitSpec extends AnyWordSpec with should.Matchers {
 
     "the process with its PID is dead" should {
       "be yes" in {
-        hasExitedWhenTheLookupGives(Some((false, Some(startTime)))) shouldBe true
+        hasExitedWhenTheLookupGives(Some(ProcessState(alive = false, startTime = Some(startTime)))) shouldBe true
       }
     }
 
     "the process with its PID is alive and started at another time, so the OS has reused the PID" should {
       "be yes" in {
-        hasExitedWhenTheLookupGives(Some((true, Some(startTime.plusSeconds(1))))) shouldBe true
+        hasExitedWhenTheLookupGives(Some(ProcessState(alive = true, startTime = Some(startTime.plusSeconds(1))))) shouldBe true
       }
     }
 
-    "the process with its PID is alive and the OS gives no start time" should {
+    "the process with its PID is alive and has no start time" should {
       "be yes" in {
-        hasExitedWhenTheLookupGives(Some((true, None))) shouldBe true
+        hasExitedWhenTheLookupGives(Some(ProcessState(alive = true, startTime = None))) shouldBe true
       }
     }
 
     "the process with its PID is alive and started at the same time" should {
       "be no" in {
-        hasExitedWhenTheLookupGives(Some((true, Some(startTime)))) shouldBe false
+        hasExitedWhenTheLookupGives(Some(ProcessState(alive = true, startTime = Some(startTime)))) shouldBe false
       }
     }
   }
