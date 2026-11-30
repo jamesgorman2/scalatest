@@ -111,9 +111,9 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       When(s"${launch.named} runs it without the runner argument")
       val reportedWithoutTheArgument = ReportedEvents.of(eventsReportedWhenLaunched(launch, suiteClassName, arguments))
 
-      val reportedWhateverTheOrder = reportedInEveryOrder.head
-      Then(ReportersAreTold.inOrder(reportedWhateverTheOrder))
-      reportedWithoutTheArgument shouldBe reportedWhateverTheOrder
+      val reportedInEveryTestOrder = reportedInEveryOrder.head
+      Then(ReportersAreTold.inOrder(reportedInEveryTestOrder))
+      reportedWithoutTheArgument shouldBe reportedInEveryTestOrder
 
       TemporaryEventLog.in { eventLogFile =>
         When(s"${launch.named} runs it with ${("the runner argument" :: arguments).mkString(" and ")}")
