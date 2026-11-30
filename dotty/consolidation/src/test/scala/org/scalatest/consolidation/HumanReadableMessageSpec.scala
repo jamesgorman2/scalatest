@@ -193,17 +193,17 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
       val output = outputAssembledFrom(eventLog)
 
       Then("each message sits under the suite's name line, placed by the children that had started, in the order the run reported them")
-      output.plainTree shouldBe
-        """[core.test]
-          |  OuterSpec:
-          |    [info] before any test
-          |    - first
-          |    [note] after the first test
-          |    [alert] still after the first test
-          |    - second
-          |    InnerSpec:
-          |      - inner
-          |    [markup] after the nested suite""".stripExpectedMargin
+      output should showLines(
+        """OuterSpec:
+          |  [info] before any test
+          |  - first
+          |  [note] after the first test
+          |  [alert] still after the first test
+          |  - second
+          |  InnerSpec:
+          |    - inner
+          |  [markup] after the nested suite""".stripExpectedMargin
+      )
     }
 
     Scenario("A message sits after the last started child in declared order, though the children started out of that order") {

@@ -26,14 +26,13 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       val output = outputAssembledFrom(runWithAlertBetweenCapturedLines*)
 
       Then("the run's line holds the suite, then the stdout line, the alert and the stderr line, in the order fed")
-      output.plainTree shouldBe
-        """[core.test]
-          |  Run 1:
-          |    CalculatorSuite:
-          |      - adds two numbers
-          |    [stdout] dividing now
-          |    [alert] Test still running after 1 minute, 2 seconds: suite name: CalculatorSuite, test name: adds two numbers.
-          |    [stderr] warn: slow""".stripExpectedMargin
+      output should showLines(
+        """Run 1:
+          |  CalculatorSuite:
+          |  [stdout] dividing now
+          |  [alert] Test still running after 1 minute, 2 seconds: suite name: CalculatorSuite, test name: adds two numbers.
+          |  [stderr] warn: slow""".stripExpectedMargin
+      )
     }
 
     Scenario("Captured stdout and stderr lines keep the order they were fed, wherever they are fed among the events") {

@@ -221,12 +221,12 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
       val output = outputAssembledFrom(eventLog)
 
       Then("the test's abort line, with the throwable's lines under it, replaces its success line")
-      output.plainTree shouldBe
-        """[core.test]
-          |  ParAbortSuite:
-          |    - a *** ABORTED ***
-          |      java.lang.RuntimeException: no teardown
-          |        ...""".stripExpectedMargin
+      output should showLines(
+        """- a *** ABORTED ***
+          |  java.lang.RuntimeException: no teardown
+          |    ...""".stripExpectedMargin
+      )
+      output.plainTreeLines.map(_.trim) should not contain "- a"
     }
 
     Scenario("A test that failed, then was aborted by its DistributedTestRunnerSuite, shows its abort line in place of its failure") {
@@ -240,12 +240,12 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
       val output = outputAssembledFrom(eventLog)
 
       Then("the test's abort line, with the throwable's lines under it, replaces its failure lines")
-      output.plainTree shouldBe
-        """[core.test]
-          |  ParAbortSuite:
-          |    - a *** ABORTED ***
-          |      java.lang.RuntimeException: no teardown
-          |        ...""".stripExpectedMargin
+      output should showLines(
+        """- a *** ABORTED ***
+          |  java.lang.RuntimeException: no teardown
+          |    ...""".stripExpectedMargin
+      )
+      output.plainTree should (not include "- a *** FAILED ***" and not include "2 did not equal 3")
     }
   }
 

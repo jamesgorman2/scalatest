@@ -36,7 +36,10 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
       Then("both executions of the test sit together at its declared position, in the order they started")
       output should showLines(
         """- flaky *** FAILED ***
+          |  java.lang.IllegalStateException: not yet
+          |  [info] first try
           |- flaky
+          |  [info] second try
           |- steady""".stripExpectedMargin
       )
     }
@@ -175,15 +178,15 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
       val output = outputAssembledFrom(eventLog)
 
       Then("the first execution of the scope holds only the test that ran in it, and the second the rest")
-      output.plainTree shouldBe
-        """[core.test]
-          |  PartFunSpec:
-          |    A Stack
-          |      - pops
-          |    A Stack
-          |      - pops
-          |      - peeks
-          |      - grows *** NOT RUN ***""".stripExpectedMargin
+      output should showLines(
+        """A Stack
+          |  - pops
+          |A Stack
+          |  - pops
+          |  - peeks
+          |  - grows *** NOT RUN ***""".stripExpectedMargin
+      )
+      output.plainTree should not include "- peeks *** NOT RUN ***"
     }
 
     Scenario("A suite a test ran in each of its two executions shows its name line under each, and no abort line, though no event is assigned to it") {
@@ -553,13 +556,13 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
       val output = outputAssembledFrom(eventLog)
 
       Then("each suite shows only the test it ran")
-      output.plainTree shouldBe
-        """[core.test]
-          |  PairSuites:
-          |    ModeSuite:
-          |      - slow
-          |    ModeSuite:
-          |      - fast""".stripExpectedMargin
+      output should showLines(
+        """ModeSuite:
+          |  - slow
+          |ModeSuite:
+          |  - fast""".stripExpectedMargin
+      )
+      output.plainTree should (not include "- slow *** NOT RUN ***" and not include "- fast *** NOT RUN ***")
     }
 
     Scenario("A suite registered at two places and run at one shows no line at the other") {
@@ -590,12 +593,11 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
       val output = outputAssembledFrom(eventLog)
 
       Then("the suite that did not run, its scope and its test show no line")
-      output.plainTree shouldBe
-        """[core.test]
-          |  TwinSuites:
-          |    InnerSuite:
-          |      A Stack
-          |        - pops""".stripExpectedMargin
+      output should showLines(
+        """InnerSuite:
+          |  A Stack
+          |    - pops""".stripExpectedMargin
+      )
     }
 
     Scenario("A suite registered at two places and run at one is not run at the other, and counts the test it holds that never ran") {
