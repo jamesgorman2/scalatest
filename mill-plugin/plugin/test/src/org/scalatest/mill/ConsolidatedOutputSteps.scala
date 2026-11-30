@@ -1,0 +1,51 @@
+package org.scalatest.mill
+
+import org.scalatest.GivenWhenThen
+import org.scalatest.matchers.should
+
+private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Matchers =>
+
+  private val stackSuiteLines: Seq[String] = Seq("StackSuite:", "- pushes", "- pops *** FAILED ***")
+
+  protected def andAFileWithoutDeletePermissionExistsAt(world: TestCommandWorld, file: String): Unit = {
+    And(s"a file that the test command has no permission to delete exists at $file")
+    world.outputFiles.addFileWithoutDeletePermission(file)
+  }
+
+  protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, world: TestCommandWorld): Unit = {
+    keyword("stdout should hold no consolidated output")
+    world.testCommand.stdout shouldBe empty
+  }
+
+  protected def stdoutShouldHoldTheHumanReadableOutput(keyword: String => Unit, world: TestCommandWorld): Unit = {
+    keyword("stdout should hold the human-readable output")
+    shouldBeStackSuitesHumanReadableOutput(world.testCommand.stdoutWithoutColourOrIndent)
+  }
+
+  protected def theFileShouldHoldTheHumanReadableOutput(keyword: String => Unit, world: TestCommandWorld, file: String): Unit = {
+    keyword(s"the file $file should hold the human-readable output")
+    shouldBeStackSuitesHumanReadableOutput(world.outputFiles.linesWithoutColourOrIndent(file))
+  }
+
+  protected def theFileShouldHoldTheSameHumanReadableOutputAs(keyword: String => Unit, world: TestCommandWorld, file: String, otherFile: String): Unit = {
+    keyword(s"the file $file should hold the same human-readable output as the file $otherFile")
+    world.outputFiles.text(file) shouldBe world.outputFiles.text(otherFile)
+  }
+
+  protected def theFileShouldHoldTheSameJsonOutputAs(keyword: String => Unit, world: TestCommandWorld, file: String, otherFile: String): Unit = {
+    keyword(s"the file $file should hold the same JSON output as the file $otherFile")
+    world.outputFiles.text(file) shouldBe world.outputFiles.text(otherFile)
+  }
+
+  protected def theFileShouldHoldJsonOutputHoldingCoreTest(keyword: String => Unit, world: TestCommandWorld, file: String): Unit = {
+    keyword(s"the file $file should hold JSON output whose root holds the module node core.test")
+    val root = world.outputFiles.jsonRoot(file)
+    root.kind shouldBe "root"
+    root.moduleNodeNames shouldBe Seq("core.test")
+  }
+
+  private def shouldBeStackSuitesHumanReadableOutput(lines: Seq[String]): Unit = {
+    lines should contain allElementsOf stackSuiteLines
+    lines.lastOption.getOrElse("") should startWith("Suites: ")
+  }
+}

@@ -101,7 +101,7 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
     }
 
     "written" should {
-      "write to an -fH file the human-readable output its characters give, each line ended by the line separator" in {
+      "write to each -fH file the human-readable output its characters give, each line ended by the line separator" in {
         val uncoloured = Path.of("uncoloured.txt")
         val targets = new RecordingOutputTargets
         val (uncolouredWriter, uncolouredLines) = humanReadableLines(withoutColour)

@@ -6,7 +6,6 @@ import org.scalatest.consolidation.BuildTool
 import org.scalatest.consolidation.ModuleName
 import scala.collection.mutable
 
-/** A test command run over the build given, recording what it writes to stdout. */
 private[mill] final class TestCommandUnderTest(
     build: TestCommandBuild[Unit],
     outputTargetAt: (Path, OutputLetter) => ConsolidatedOutputTarget = new RecordingOutputTargets().at,
@@ -23,11 +22,13 @@ private[mill] final class TestCommandUnderTest(
       clearedModuleFolder,
       line => stdoutLines += line,
       BuildTool("Mill", "1.3.1"),
-      "\n",
+      TestCommandUnderTest.lineSeparator,
       () => Instant.EPOCH
     ).execute(arguments)
 
   def stdout: Seq[String] = stdoutLines.toSeq
+
+  def stdoutWithoutColourOrIndent: Seq[String] = HumanReadableLines.withoutColourOrIndent(stdout)
 
   /** The human-readable output written to stdout, without colour, given `-oHw`, without its summary line. */
   def stdoutWithoutSummaryLine: Seq[String] = stdoutLines.toSeq.dropRight(1)
@@ -42,4 +43,6 @@ private[mill] object TestCommandUnderTest {
   val workspaceRoot: Path = Path.of("workspace").toAbsolutePath
 
   val modulesFolder: Path = workspaceRoot.resolve("out").resolve("modules")
+
+  val lineSeparator: String = "\n"
 }

@@ -6,7 +6,6 @@ import org.scalatest.consolidation.ConsolidationState
 import org.scalatest.consolidation.ModuleName
 import scala.collection.mutable
 
-/** Records the steps a test command run takes, and which of its writes it takes while writes are allowed anywhere. */
 private[mill] final class TestCommandSteps {
 
   private val takenSteps = mutable.Buffer.empty[String]
@@ -39,11 +38,13 @@ private[mill] final class TestCommandSteps {
 }
 
 /**
- * A build that selects the modules it is given, checks each as runnable unless told otherwise, and runs each by writing
- * one line of its stdout to the consolidation.
+ * A build that selects the modules it is given, resolving each module selector to the module it names, and checks each
+ * module as runnable unless told otherwise. It runs a module that holds sample suites by adding their run to the
+ * consolidation, and any other module by writing one line of its stdout to the consolidation.
  */
 private[mill] final class StubTestCommandBuild(
     modules: Seq[SelectedModule[Unit]],
+    suites: Map[ModuleName, Seq[SampleSuite]] = Map.empty,
     checkFailures: Map[ModuleName, String] = Map.empty,
     checks: Map[ModuleName, ModuleCheck] = Map.empty,
     runFailures: Map[ModuleName, String] = Map.empty,
@@ -55,13 +56,15 @@ private[mill] final class StubTestCommandBuild(
 
   def ran: Seq[RunnableModule[Unit]] = ranModules.toSeq
 
+  def testsRun: Seq[String] = ran.flatMap(module => suites.getOrElse(module.name, Nil)).flatMap(_.tests.map(_.name))
+
   def consolidationModulesRanWith: Consolidation = consolidationsRun.head._1
 
   def consolidationStateWhileModulesRan: ConsolidationState = consolidationsRun.head._2
 
   def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[Unit]] = {
     steps.take("select the modules")
-    Right(SelectedModules(modules, Vector.empty))
+    Right(SelectedModules(modules, moduleSelectors.map(selector => selector.resolvedTo(modules.map(_.name).filter(_.value == selector.text).toVector))))
   }
 
   def check(modules: Seq[SelectedModule[Unit]]): SelectedModule[Unit] => Either[String, ModuleCheck] = {
@@ -72,7 +75,10 @@ private[mill] final class StubTestCommandBuild(
   def run(modules: Seq[RunnableModule[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] = {
     modules.foreach { module =>
       steps.take(s"run ${module.name.value}")
-      consolidation.addModuleOutput(module.name, CapturedLine.Stdout(s"${module.name.value} ran"))
+      suites.get(module.name) match {
+        case Some(moduleSuites) => SampleSuite.addRun(consolidation, module.name, moduleSuites)
+        case None => consolidation.addModuleOutput(module.name, CapturedLine.Stdout(s"${module.name.value} ran"))
+      }
     }
     ranModules ++= modules
     consolidationsRun += consolidation -> consolidation.state

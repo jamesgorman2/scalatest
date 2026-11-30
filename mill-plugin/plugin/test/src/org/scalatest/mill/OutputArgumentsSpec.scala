@@ -5,17 +5,25 @@ import org.scalatest.GivenWhenThen
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
-final class OutputArgumentsSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with StackSuiteSteps {
+final class OutputArgumentsSpec
+    extends AnyFeatureSpec
+    with GivenWhenThen
+    with should.Matchers
+    with BuildSteps
+    with TestCommandInvocationSteps
+    with ConsolidatedOutputSteps {
 
   private final case class OutputArgumentNotTaken(arguments: Seq[String], argument: String)
 
   Feature("Output arguments") {
 
     Scenario("With a bare -o, stdout holds no consolidated output") {
-      Given("core.test holds CalculatorSuite, whose test adds two numbers writes dividing now to stdout")
-      val invocation = whenInvokedWith("-o")
+      val world = givenCoreTestHoldsCalculatorSuite()
+      whenInvokedWith(world)("-o")
 
-      stdoutShouldHoldNoConsolidatedOutput(Then, invocation)
+      stdoutShouldHoldNoConsolidatedOutput(Then, world)
+      // A test command that failed before any test started would also hold no consolidated output on stdout.
+      shouldHaveRun(world, "adds two numbers")
     }
 
     val outputArgumentsNotTaken = Seq(
@@ -29,30 +37,30 @@ final class OutputArgumentsSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     for (notTaken <- outputArgumentsNotTaken) {
       Scenario(s"The output argument ${notTaken.argument} fails the test command before any test starts") {
-        givenTheBackground()
-        val invocation = whenInvokedWith(notTaken.arguments*)
+        val world = givenTheBackground()
+        val result = whenInvokedWith(world)(notTaken.arguments*)
 
-        theTestCommandShouldFail(Then, invocation, s"naming ${notTaken.argument}", s"was given: ${notTaken.argument}")
-        neitherTestShouldHaveRun(And, invocation)
-        stdoutShouldHoldNoConsolidatedOutput(And, invocation)
+        theTestCommandShouldFail(Then, result, s"naming ${notTaken.argument}", s"was given: ${notTaken.argument}")
+        neitherTestShouldHaveRun(And, world)
+        stdoutShouldHoldNoConsolidatedOutput(And, world)
       }
     }
 
     Scenario("-oHP writes the human-readable output to stdout") {
-      givenTheBackground()
-      val invocation = whenInvokedWith("-oHP")
+      val world = givenTheBackground()
+      whenInvokedWith(world)("-oHP")
 
-      stdoutShouldHoldTheHumanReadableOutput(Then, invocation)
+      stdoutShouldHoldTheHumanReadableOutput(Then, world)
     }
 
     val fileArgumentsHoldingHAndP = Seq("-fHP", "-fPH")
 
     for (argument <- fileArgumentsHoldingHAndP) {
       Scenario(s"-o $argument tests.txt writes the human-readable output to the file tests.txt") {
-        givenTheBackground()
-        val invocation = whenInvokedWith("-o", argument, "tests.txt")
+        val world = givenTheBackground()
+        whenInvokedWith(world)("-o", argument, "tests.txt")
 
-        theFileShouldHoldTheHumanReadableOutput(Then, invocation, "tests.txt")
+        theFileShouldHoldTheHumanReadableOutput(Then, world, "tests.txt")
       }
     }
 
@@ -60,10 +68,10 @@ final class OutputArgumentsSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     for (arguments <- outputArgumentsHoldingOnlyP) {
       Scenario(s"The tests run under ${arguments.mkString(" ")}") {
-        givenTheBackground()
-        val invocation = whenInvokedWith(arguments*)
+        val world = givenTheBackground()
+        whenInvokedWith(world)(arguments*)
 
-        theTestPushesShouldHaveRun(Then, invocation)
+        theTestShouldHaveRun(Then, world, "pushes")
       }
     }
 
@@ -71,10 +79,10 @@ final class OutputArgumentsSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     for (variant <- ordersAndRepeatsOfFHwc) {
       Scenario(s"$variant writes the output that -fHwc writes") {
-        givenTheBackground()
-        val invocation = whenInvokedWith("-fHwc", "tests.txt", variant, "other.txt")
+        val world = givenTheBackground()
+        whenInvokedWith(world)("-fHwc", "tests.txt", variant, "other.txt")
 
-        theFileShouldHoldTheSameHumanReadableOutputAs(Then, invocation, "other.txt", "tests.txt")
+        theFileShouldHoldTheSameHumanReadableOutputAs(Then, world, "other.txt", "tests.txt")
       }
     }
 
@@ -82,10 +90,12 @@ final class OutputArgumentsSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     for (character <- charactersOnAnOWithNoOutputLetter) {
       Scenario(s"-o$character writes no consolidated output to stdout") {
-        givenTheBackground()
-        val invocation = whenInvokedWith(s"-o$character")
+        val world = givenTheBackground()
+        whenInvokedWith(world)(s"-o$character")
 
-        stdoutShouldHoldNoConsolidatedOutput(Then, invocation)
+        stdoutShouldHoldNoConsolidatedOutput(Then, world)
+        // A test command that failed before any test started would also hold no consolidated output on stdout.
+        shouldHaveRun(world, "pushes")
       }
     }
 
@@ -97,12 +107,12 @@ final class OutputArgumentsSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     for (arguments <- twoOutputFilesNamingOneFile) {
       Scenario(s"Two -f arguments that name one file fail the test command, naming the file: ${arguments.mkString(" ")}") {
-        givenTheBackground()
-        val invocation = whenInvokedWith(arguments*)
+        val world = givenTheBackground()
+        val result = whenInvokedWith(world)(arguments*)
 
-        theTestCommandShouldFail(Then, invocation, "naming tests.txt", "both name ", s"${File.separator}tests.txt")
-        neitherTestShouldHaveRun(And, invocation)
-        stdoutShouldHoldNoConsolidatedOutput(And, invocation)
+        theTestCommandShouldFail(Then, result, "naming tests.txt", "both name ", s"${File.separator}tests.txt")
+        neitherTestShouldHaveRun(And, world)
+        stdoutShouldHoldNoConsolidatedOutput(And, world)
       }
     }
   }
