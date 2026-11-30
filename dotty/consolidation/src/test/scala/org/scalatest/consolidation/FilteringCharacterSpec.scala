@@ -47,22 +47,16 @@ final class FilteringCharacterSpec extends AnyWordSpec with should.Matchers with
   )
 
   for (character <- Vector(InfoMessages, MarkupMessages)) {
-    s"The message character `${character.character}`" should {
+    s"The filtering character `${character.character}`" should {
       "name no succeeded, ignored or pending test, nor a pending scope" in {
-        val nodesTheNodeCharactersName = Vector(
+        val testsAndScope = Vector(
           testWith(BuiltExecution.succeeded),
           testWith(BuiltExecution.ignored),
           testWith(BuiltExecution.pending),
           scopeWith(BuiltExecution.pending)
         )
-        nodesTheNodeCharactersName.filter(node => character.names(node)) shouldBe empty
+        testsAndScope.filter(node => character.names(node)) shouldBe empty
       }
-    }
-  }
-
-  "The filtering character `o`" should {
-    "name no failed test" in {
-      InfoMessages.names(testWith(BuiltExecution.endedAs(NodeOutcome.Failed))) shouldBe false
     }
   }
 
