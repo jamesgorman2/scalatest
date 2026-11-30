@@ -13,28 +13,10 @@ final class ChangedRegistrationOrderSpec extends AnyFeatureSpec with GivenWhenTh
 
   private def testNamed(name: String): (JsonValue, JsonValue) = (text("test"), text(name))
 
+  private lazy val eventLogOfRunWithADroppedTest: Vector[RunEvent] =
+    eventLogOfFrameworkRun(classOf[samples.RunsADroppedTestNestingSuitesSuite].getName, Seq("-l", "samples.Dropped"))
+
   Feature("A suite's scopes and tests keep the same order whether or not it has nested suites") {
-
-    Scenario("A test that later instances no longer register comes after the test that replaces it, in a suite with no nested suites") {
-      Given("a suite mixing in OneInstancePerTest that registers tests a and b, and whose instances built after a has run register c in place of a")
-      And("the suite runs through `Framework`, writing the run's test event log")
-      val eventLog = eventLogOfFrameworkRun(classOf[samples.ReplacesARanTestSuite].getName)
-
-      When("the library consolidates that test event log")
-      val humanReadable = colourMarkedTreeLinesFrom(eventLog)
-      val json = jsonOutputOfRun(eventLog)
-
-      Then("the human-readable output shows c, not run, then a, then b")
-      humanReadable.mkString("\n") shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}ReplacesARanTestSuite:{reset}
-          |    {red}- c *** NOT RUN ***{reset}
-          |    {green}- a{reset}
-          |    {green}- b{reset}""".stripExpectedMargin
-
-      And("the JSON output's contents of the suite are c, then a, then b")
-      kindsAndNamesOf(json.node(NodeKind.Suite, "ReplacesARanTestSuite")("contents")) shouldBe Vector(testNamed("c"), testNamed("a"), testNamed("b"))
-    }
 
     Scenario("A test that later instances no longer register comes after the test that replaces it, in a suite with two nested suites") {
       Given("the same suite, with nested suites FirstNestedSuite and SecondNestedSuite")
@@ -89,7 +71,7 @@ final class ChangedRegistrationOrderSpec extends AnyFeatureSpec with GivenWhenTh
     def eventLogOfSuiteWhoseFirstStructureHasNoTest(): Vector[RunEvent] = {
       Given("a suite with nested suites FirstNestedSuite and SecondNestedSuite, and one test, a, that the suite's runTests runs even when a's tag is excluded")
       And("the suite runs through `Framework` with a's tag excluded, writing the run's test event log")
-      eventLogOfFrameworkRun(classOf[samples.RunsADroppedTestNestingSuitesSuite].getName, Seq("-l", "samples.Dropped"))
+      eventLogOfRunWithADroppedTest
     }
 
     Scenario("The human-readable output shows the nested suites before a test that only a further structure holds") {

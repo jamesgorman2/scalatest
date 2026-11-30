@@ -1,11 +1,12 @@
 package org.scalatest.consolidation
 
+import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
-import java.nio.file.Files
-import java.nio.file.Path
-import java.util.Comparator
 import org.scalatest.Assertions
+import org.scalatest.events.TestEventLogEncoder
 import org.scalatest.tools.Framework
+import org.scalatest.tools.TestEventLogArgument
+import org.scalatest.tools.TestEventLogEmitter
 import sbt.testing.EventHandler
 import sbt.testing.Logger
 import sbt.testing.Selector
@@ -14,29 +15,28 @@ import sbt.testing.SuiteSelector
 import sbt.testing.Task
 import sbt.testing.TaskDef
 import scala.annotation.tailrec
-import scala.jdk.CollectionConverters.*
 
 private[consolidation] trait EmittedRuns { this: Assertions & ConsolidatedRuns & JsonOutputs =>
 
   private val ignoringEvents: EventHandler = _ => ()
 
+  // The emitter writes to memory and ignores this file, but the argument still makes `Framework` choose its reporters
+  // as it does for a run that writes a test event log.
+  private val eventLogArgument: List[String] = TestEventLogArgument.forFile("events.log")
+
   def eventLogOfFrameworkRun(suiteClassName: String, runnerArguments: Seq[String] = Nil): Vector[RunEvent] = {
-    val folder = Files.createTempDirectory("emitted-run")
+    val eventLog = new ByteArrayOutputStream
+    eventLog.write(TestEventLogEncoder.runStarted(1L, "2026-01-02T03:04:05.678Z").getBytes(StandardCharsets.UTF_8))
+    val framework = new Framework
+    val runner =
+      framework.runner((eventLogArgument ++ runnerArguments).toArray, Array.empty, getClass.getClassLoader, _ => Some(TestEventLogEmitter.appendingTo(eventLog)))
     try {
-      val eventLogFile = folder.resolve("events.log")
-      val framework = new Framework
-      val runner = framework.runner((RunnerArgument.forEventLogFile(eventLogFile) ++ runnerArguments).toArray, Array.empty, getClass.getClassLoader)
-      try {
-        val taskDef = framework.fingerprints
-          .collectFirst { case subclass: SubclassFingerprint => new TaskDef(suiteClassName, subclass, true, Array[Selector](new SuiteSelector)) }
-          .getOrElse(fail("the framework has no subclass fingerprint"))
-        executeAll(runner.tasks(Array(taskDef)).toList)
-      } finally runner.done()
-      new String(Files.readAllBytes(eventLogFile), StandardCharsets.UTF_8).split('\n').toVector.map(RunEvent.decode)
-    } finally {
-      val walk = Files.walk(folder)
-      try walk.sorted(Comparator.reverseOrder[Path]()).iterator.asScala.foreach(Files.delete) finally walk.close()
-    }
+      val taskDef = framework.fingerprints
+        .collectFirst { case subclass: SubclassFingerprint => new TaskDef(suiteClassName, subclass, true, Array[Selector](new SuiteSelector)) }
+        .getOrElse(fail("the framework has no subclass fingerprint"))
+      executeAll(runner.tasks(Array(taskDef)).toList)
+    } finally runner.done()
+    new String(eventLog.toByteArray, StandardCharsets.UTF_8).split('\n').toVector.map(RunEvent.decode)
   }
 
   @tailrec

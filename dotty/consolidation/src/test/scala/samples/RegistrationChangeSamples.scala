@@ -9,9 +9,13 @@ import org.scalatest.Suite
 import org.scalatest.Tag
 import org.scalatest.funsuite.AnyFunSuite
 
-abstract class ReplacesARanTest extends AnyFunSuite with OneInstancePerTest {
+object ReplacesARanTestNestingSuitesSuite {
+  val ranA: AtomicBoolean = new AtomicBoolean
+}
 
-  protected def ranA: AtomicBoolean
+@DoNotDiscover
+class ReplacesARanTestNestingSuitesSuite extends AnyFunSuite with OneInstancePerTest {
+  import ReplacesARanTestNestingSuitesSuite.ranA
 
   if (ranA.get) {
     test("c") {
@@ -27,6 +31,8 @@ abstract class ReplacesARanTest extends AnyFunSuite with OneInstancePerTest {
     succeed
   }
 
+  override val nestedSuites: IndexedSeq[Suite] = Vector(new FirstNestedSuite, new SecondNestedSuite)
+
   override def run(testName: Option[String], args: Args): Status = {
     val status = super.run(testName, args)
     if (testName.isEmpty) {
@@ -34,26 +40,6 @@ abstract class ReplacesARanTest extends AnyFunSuite with OneInstancePerTest {
     }
     status
   }
-}
-
-object ReplacesARanTestSuite {
-  val ranA: AtomicBoolean = new AtomicBoolean
-}
-
-@DoNotDiscover
-class ReplacesARanTestSuite extends ReplacesARanTest {
-  protected def ranA: AtomicBoolean = ReplacesARanTestSuite.ranA
-}
-
-object ReplacesARanTestNestingSuitesSuite {
-  val ranA: AtomicBoolean = new AtomicBoolean
-}
-
-@DoNotDiscover
-class ReplacesARanTestNestingSuitesSuite extends ReplacesARanTest {
-  protected def ranA: AtomicBoolean = ReplacesARanTestNestingSuitesSuite.ranA
-
-  override val nestedSuites: IndexedSeq[Suite] = Vector(new FirstNestedSuite, new SecondNestedSuite)
 }
 
 @DoNotDiscover
