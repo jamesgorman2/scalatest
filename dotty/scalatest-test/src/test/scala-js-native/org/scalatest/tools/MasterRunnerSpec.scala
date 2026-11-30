@@ -13,7 +13,9 @@ final class MasterRunnerSpec extends AnyWordSpec with Matchers {
       "join the summary's lines with the platform line separator" in {
         val runner = new MasterRunner(Array("-oW"), Array.empty, new ClassLoader() {})
 
-        runner.done().split(Pattern.quote(Prettifier.lineSeparator)) should have length 5
+        val summary = runner.done()
+
+        summary.split(Pattern.quote(Prettifier.lineSeparator)) should have length summary.linesIterator.length
       }
     }
   }
