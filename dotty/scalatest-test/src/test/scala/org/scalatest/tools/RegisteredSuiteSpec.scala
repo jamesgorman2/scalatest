@@ -50,14 +50,14 @@ final class RegisteredSuiteSpec extends AnyWordSpec with Matchers {
       new RegisteredSuite(emitter, new Suite {}, Some(new InExecutionOfTest(outer, testName, executionOfTest, () => executionsOfTest)))
     }
 
-    def newUnstarted(): RegisteredSuite = new RegisteredSuite(emitter, new Suite {}, None)
+    def newStartedInNoOtherSuite(): RegisteredSuite = new RegisteredSuite(emitter, new Suite {}, None)
   }
 
   "A registration whose node is fixed" when {
     "it was started in no other suite" should {
       "take no node table" in {
         val registrations = new Registrations
-        val registration = registrations.newUnstarted()
+        val registration = registrations.newStartedInNoOtherSuite()
         registrations.underLock {
           registration.fixNode(Some(innerId)) shouldBe None
           (registration.isNodeFixed, registration.isTableSettled, registration.table) shouldBe ((true, true, None))
@@ -117,7 +117,7 @@ final class RegisteredSuiteSpec extends AnyWordSpec with Matchers {
 
       "take no node table where the outer suite has none" in {
         val registrations = new Registrations
-        val outerWithNoTable = registrations.newUnstarted()
+        val outerWithNoTable = registrations.newStartedInNoOtherSuite()
         val registration = registrations.newNestedInRunOf(outerWithNoTable)
         registrations.underLock {
           outerWithNoTable.fixNode(None)
@@ -151,14 +151,16 @@ final class RegisteredSuiteSpec extends AnyWordSpec with Matchers {
     }
 
     "its run was started before" should {
-      "start that run with the execution its node table keeps for the next run" in {
+      "start that run when its node is fixed, with the execution its node table keeps for the next run" in {
         val registrations = new Registrations
         val registration = registrations.newNestedInRunOfOuter()
         registrations.underLock {
+          val table = registrations.outerTable.nestedSuites(0)
           val kept = new Execution(registrations.emitter)
-          registrations.outerTable.nestedSuites(0).keepForNextRun(kept)
+          table.keepForNextRun(kept)
           registration.startRunOnceNodeIsFixed()
           registration.fixNode(Some(innerId))
+          table.keepForNextRun(new Execution(registrations.emitter))
           registration.executionOfRun() should be theSameInstanceAs kept
         }
       }
@@ -204,6 +206,19 @@ final class RegisteredSuiteSpec extends AnyWordSpec with Matchers {
       }
     }
 
+    "a structure awaits its settled table" should {
+      "return the structure built for its new table" in {
+        val registrations = new Registrations
+        val registration = registrations.newNestedInRunOfOuter()
+        registrations.underLock {
+          registration.fixNode(Some(unknownId))
+          registration.structureOnceTableIsSettled(_ => List(ScopeOrTest.Test("i", TestName("i"), "- i"))) shouldBe None
+          val node = NodeId.nestedSuite(outerNode, unknownId, 0)
+          registration.addNewNode(Some("Unknown")).map(_.map(_.id)) shouldBe Some(Vector(node, NodeId.test(node, TestName("i"))))
+        }
+      }
+    }
+
     "given no name" should {
       "settle its table with none" in {
         val registrations = new Registrations
@@ -237,7 +252,7 @@ final class RegisteredSuiteSpec extends AnyWordSpec with Matchers {
 
     "fail where it can have no node table" in {
       val registrations = new Registrations
-      val registration = registrations.newUnstarted()
+      val registration = registrations.newStartedInNoOtherSuite()
       registrations.underLock {
         registration.tryClaimSuiteIdRead() shouldBe false
       }
