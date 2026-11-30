@@ -334,7 +334,7 @@ final class TestEventLogEncoderSpec extends AnyWordSpec with Matchers {
     }
 
     "writing a string" should {
-      "escape a quotation mark, a backslash, a backspace, a form feed and a control character that has no short escape" in {
+      "escape a quotation mark, a backslash, a backspace, a form feed and a control character written as a \\u escape" in {
         infoLine("say \"hi\" \\ \b \f \u0000 \u001F end") shouldBe
           """{"item":"event","event":"InfoProvided","message":"say \"hi\" \\ \b \f \u0000 \u001F end",""" +
           """"threadName":"main","timeStamp":1700000000000}""" + "\n"

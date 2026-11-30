@@ -89,7 +89,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
   private def lineWithoutItemAndExecutions(fields: Vector[(String, JsonValue)]): String =
     JsonWriter.write(JsonValue.Object(fields.filterNot((key, _) => itemAndExecutions.contains(key))))
 
-  private def namedFieldsOfTestEvents(eventClasses: Set[Class[? <: Event]], lines: Seq[String]): Vector[String] = {
+  private def testEventsOf(eventClasses: Set[Class[? <: Event]], lines: Seq[String]): Vector[String] = {
     val eventNames = eventClasses.map(_.getSimpleName)
     lines.toVector
       .flatMap(fieldsOfTestEvent)
@@ -131,9 +131,9 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       val lines = runWithEventLog.eventLogLines.getOrElse(fail("the run kept no event log"))
 
       Then(s"the event log is $eventLogHolds")
-      val statedFields = namedFieldsOfTestEvents(eventClassesTheStepNames, stated.eventLogInFormat)
+      val statedFields = testEventsOf(eventClassesTheStepNames, stated.eventLogInFormat)
       statedFields should not be empty
-      StatedLines.mismatchWhenIs(namedFieldsOfTestEvents(eventClassesTheStepNames, lines), statedFields) shouldBe None
+      StatedLines.mismatchWhenIs(testEventsOf(eventClassesTheStepNames, lines), statedFields) shouldBe None
       furtherChecksOfRun(RunWithEventLog(runWithEventLog.reported, linesOfTestEvents(lines), messageCallTimes))
     }
 
