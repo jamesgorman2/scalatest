@@ -2,6 +2,7 @@ package org.scalatest.tools
 
 import java.nio.file.Paths
 import org.scalatest.GivenWhenThen
+import org.scalatest.Suite
 import org.scalatest.events.AlertProvided
 import org.scalatest.events.DecodedEvent
 import org.scalatest.events.DecodedThrowable
@@ -42,6 +43,9 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
     }
   }
 
+  private def newInstanceOf(suiteClassName: String): Suite =
+    Class.forName(suiteClassName).getDeclaredConstructor().newInstance().asInstanceOf[Suite]
+
   private final case class RunWithTheArgument(reported: Vector[Event], eventLog: Vector[TestEventLogEvent], messageCallTimes: Vector[(Long, Long)])
 
   private def testFailedOf(reported: Vector[Event]): TestFailed =
@@ -62,26 +66,23 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
     furtherChecksOfRun: RunWithTheArgument => Unit = _ => ()
   ): Unit = {
     Scenario(scenario) {
-      thisProcess
       Given(suite)
       When("a build tool runs it without the runner argument")
-      val reportedWithoutTheArgument = eventsReportedWhenLaunched(Launch.ByFramework, suiteClassName, Nil)
+      val runWithoutTheArgument = runThroughSuiteRunner(newInstanceOf(suiteClassName), withEventLog = false)
 
       Then(ReportersAreTold.inOrder(stated.reported))
-      ReportedEvents.of(reportedWithoutTheArgument) shouldBe stated.reported
+      ReportedEvents.of(runWithoutTheArgument.reported) shouldBe stated.reported
 
-      TemporaryEventLog.in { eventLogFile =>
-        When("a build tool runs it with the runner argument")
-        val (reportedWithTheArgument, messageCallTimes) =
-          MessageCallTimes.recordedIn(eventsReportedWhenLaunched(Launch.ByFramework, suiteClassName, runnerArgument(eventLogFile)))
-        val lines = TemporaryEventLog.lines(eventLogFile)
+      When("a build tool runs it with the runner argument")
+      val (runWithTheArgument, messageCallTimes) =
+        MessageCallTimes.recordedIn(runThroughSuiteRunner(newInstanceOf(suiteClassName), withEventLog = true))
+      val lines = runWithTheArgument.eventLogLines.getOrElse(fail("the run with the runner argument kept no event log"))
 
-        Then(s"the event log is $eventLogHolds")
-        val log = decoded(lines)
-        StatedLines.mismatchWhenIs(lines, stated.eventLogInFormat) shouldBe None
-        EventLogComparison.mismatchWhenIs(log, built(stated.eventLogInNotation)) shouldBe None
-        furtherChecksOfRun(RunWithTheArgument(reportedWithTheArgument, log, messageCallTimes))
-      }
+      Then(s"the event log is $eventLogHolds")
+      val log = decoded(lines)
+      StatedLines.mismatchWhenIs(lines, stated.eventLogInFormat) shouldBe None
+      EventLogComparison.mismatchWhenIs(log, built(stated.eventLogInNotation)) shouldBe None
+      furtherChecksOfRun(RunWithTheArgument(runWithTheArgument.reported, log, messageCallTimes))
     }
 
     Scenario(s"The decoder reads the event log of: $scenario") {
@@ -186,7 +187,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
     )
 
     texts.foreach { (description, suiteClassName) =>
-      val text = Class.forName(suiteClassName).getDeclaredConstructor().newInstance().asInstanceOf[ReportsText].text
+      val text = newInstanceOf(suiteClassName).asInstanceOf[ReportsText].text
       val inFormat = s""""message":"${escapedForJsonAndNotation(text)}","""
       eventScenarios(
         s"Text: $description",

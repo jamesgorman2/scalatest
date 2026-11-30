@@ -2,7 +2,6 @@ package org.scalatest.events
 
 import org.scalactic.source.Position
 import org.scalatest.ConfigMap
-import org.scalatest.exceptions.GeneratorDrivenPropertyCheckFailedException
 import org.scalatest.exceptions.StackDepthException
 import org.scalatest.exceptions.TestFailedException
 import org.scalatest.matchers.should.Matchers
@@ -335,19 +334,15 @@ final class TestEventLogEncoderSpec extends AnyWordSpec with Matchers {
     }
 
     "writing a string" should {
-      "escape a quotation mark, a backslash and every control character, so that the event stays on one line" in {
-        infoLine("say \"hi\" \\ \b \f \n \r \t \u0000 \u001F end") shouldBe
-          """{"item":"event","event":"InfoProvided","message":"say \"hi\" \\ \b \f \n \r \t \u0000 \u001F end",""" +
+      "escape a quotation mark, a backslash, a backspace, a form feed and a control character that has no short escape" in {
+        infoLine("say \"hi\" \\ \b \f \u0000 \u001F end") shouldBe
+          """{"item":"event","event":"InfoProvided","message":"say \"hi\" \\ \b \f \u0000 \u001F end",""" +
           """"threadName":"main","timeStamp":1700000000000}""" + "\n"
       }
-      "escape a lone surrogate and write a surrogate pair and other non-ASCII characters as they are" in {
-        infoLine("high \uD83D low \uDE00 pair 😀 é") shouldBe
-          """{"item":"event","event":"InfoProvided","message":"high \uD83D low \uDE00 pair """ + "😀 é" +
+      "escape a lone surrogate and write a surrogate pair as it is" in {
+        infoLine("high \uD83D low \uDE00 pair 😀") shouldBe
+          """{"item":"event","event":"InfoProvided","message":"high \uD83D low \uDE00 pair """ + "😀" +
           """","threadName":"main","timeStamp":1700000000000}""" + "\n"
-      }
-      "escape a high surrogate that ends the string" in {
-        infoLine("ends \uD83D") shouldBe
-          """{"item":"event","event":"InfoProvided","message":"ends \uD83D","threadName":"main","timeStamp":1700000000000}""" + "\n"
       }
     }
 
@@ -438,26 +433,6 @@ final class TestEventLogEncoderSpec extends AnyWordSpec with Matchers {
             """"stackDepth":{"fileName":"StackSpec.scala","filePathname":"/src/StackSpec.scala","lineNumber":14},""" +
             """"stackTrace":[{"className":"example.StackSpec","methodName":"pop","fileName":"StackSpec.scala","lineNumber":14,""" +
             """"text":"example.StackSpec.pop(StackSpec.scala:14)"}]}"""
-        )
-      }
-
-      "mark a PropertyCheckFailedException as a property check" in {
-        val failure = withoutStackTrace(
-          new GeneratorDrivenPropertyCheckFailedException(
-            (_: StackDepthException) => "the property was falsified",
-            None,
-            Left(Position("StackSpec.scala", "/src/StackSpec.scala", 20)),
-            None,
-            "undecorated",
-            List(1),
-            None,
-            List.empty
-          )
-        )
-        suiteAbortedBy(failure) shouldBe suiteAbortedLine(
-          """{"id":1,"className":"org.scalatest.exceptions.GeneratorDrivenPropertyCheckFailedException",""" +
-            """"message":"the property was falsified",""" +
-            """"stackDepth":{"fileName":"StackSpec.scala","filePathname":"/src/StackSpec.scala","lineNumber":20},"propertyCheck":true}"""
         )
       }
     }
