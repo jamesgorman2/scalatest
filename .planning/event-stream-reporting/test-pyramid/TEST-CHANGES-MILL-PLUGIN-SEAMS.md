@@ -82,7 +82,7 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 - **Subject** `S/ProcessExit.scala`, `ProcessExit.hasExited`.
 - **Problem** No seam. `hasExited` calls the static `ProcessHandle.of`, so no test can give it an absent handle or a live process with no start time.
-- **End state** Refactor. `hasExited` takes a lookup `Long => Option[(Boolean, Option[Instant])]`, giving whether the process is alive and its start time. The production lookup wraps `ProcessHandle.of`.
+- **End state** Refactor. `hasExited` takes a lookup `Pid => Option[ProcessState]`. `Pid` is `org.scalatest.consolidation.Pid`. `ProcessState` is `final case class ProcessState(alive: Boolean, startTime: Option[Instant])`. Given a PID that no OS process has, the lookup gives `None`. The production lookup is built on `ProcessHandle.of`.
 - **Source** Levels analysis § 3 (`ProcessExit` row).
 
 ### MP-011 Test every branch of `ProcessExit`
@@ -90,7 +90,12 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 - **Subject** `S/ProcessExit.scala`, `ProcessExit.hasExited`.
 - **Problem** Missing. The PID-reuse branch and the empty-start-time branch run in no test at any level. The absent handle runs only in integration.
 - **End state** Add.
-  - Solitary, over a stub lookup: no handle gives exited; a dead process gives exited; a live process with another start time (PID reuse) gives exited; a live process with no start time gives exited; a live process with the same start time gives not exited.
+  - Solitary, over a stub lookup:
+    - `None` from the lookup gives exited;
+    - a dead process gives exited;
+    - a live process with another start time (PID reuse) gives exited;
+    - a live process with no start time gives exited;
+    - a live process with the same start time gives not exited.
   - Sociable, over the production lookup and `ProcessHandle.current()`: the test JVM's own PID and start time give not exited, and its PID with another start time gives exited.
   - The empty-start-time case pins today's behaviour: a live process counts as exited, and `EventLogReader` then stops after one more read.
 - **Depends on** MP-010.

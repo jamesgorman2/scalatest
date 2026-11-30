@@ -61,18 +61,23 @@ The six BDD specs are `E/TestEventLog{Events,FurtherStructure,NodeEvents,Run,Str
 
 ### EM-020 Run the "without the runner argument" step in memory, and say what it checks
 
-- **Subject:** In every scenario of the six BDD specs that has it: the run "without the runner argument", and the step after it that claims a comparison with ScalaTest 3.2.20:
-  - "the run's reporters are told what ScalaTest 3.2.20 tells them";
-  - "the run's reporters are told what ScalaTest 3.2.20 tells them, without the argument", in the scenarios where the command-line runner discovers a runpath's suites, in `E/TestEventLogNodeEventsSpec.scala` and `E/TestEventLogFurtherStructureSpec.scala`;
-  - "the suite's task throws what the registration threw, as in ScalaTest 3.2.20", in `E/TestEventLogStructureSpec.scala` "A build tool runs …" (×3).
-- **Problem:** Repeated setup, and wrong wording. Each such scenario launches twice: once without the runner argument, then once with it. Each step compares the run with a list or a message that the spec states by hand, never with 3.2.20: a `StatedRun`'s `reported` (`E/StatedRun.scala`), a `RegistrationThatThrows`'s `reports`, or the message a registration throws (`E/TestEventLogStructureSpec.scala`).
+- **Subject:** In every scenario of the six BDD specs that runs "without the runner argument": that run, and the step after it that checks the run's reporters:
+  - "the run's reporters are told the events the stated run lists";
+  - "the run's reporters are told the events the stated run lists, without the argument", in:
+    - `E/TestEventLogNodeEventsSpec.scala` "A suite's constructor throws under discovery";
+    - `E/TestEventLogFurtherStructureSpec.scala` "A suite run through ConfigMapWrapperSuite, discovered by the command-line runner with -R and no -s";
+    - `E/TestEventLogFurtherStructureSpec.scala` "The command-line runner discovers with -R, without -s, a wrapped suite whose constructor throws given an empty config map";
+  - "the run's reporters are told the events one of the stated runs lists, without the argument", in `E/TestEventLogNodeEventsSpec.scala` "Suites the command-line runner discovers are top-level".
+- **Problem:** Repeated setup, and wrong wording. Each such scenario launches twice: once without the runner argument, then once with it. Each step claims a comparison with a stated run, but no step of the scenario states that run. Each step also names none of the events it checks. In fact, each step compares the run's reported events with a list that the spec states by hand: a `StatedRun`'s `reported` (`E/StatedRun.scala`), or a `RegistrationThatThrows`'s `reports` (`E/TestEventLogStructureSpec.scala`).
 - **End state:** Move, and reword.
   - The run without the runner argument goes, with no emitter, to the same location as its scenario's run with the argument, in the entry that moves or keeps that scenario.
-  - Each step is reworded to what it checks, as the correction of an essential error ([SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5):
-    - "the run's reporters are told what ScalaTest 3.2.20 tells them" becomes "the run's reporters are told the events the stated run lists";
-    - in "Suites the command-line runner discovers are top-level", which accepts either of two stated runs, the step becomes "the run's reporters are told the events one of the stated runs lists, without the argument"; in the other scenarios, the form ending ", without the argument" becomes "the run's reporters are told the events the stated run lists, without the argument";
-    - "the suite's task throws what the registration threw, as in ScalaTest 3.2.20" becomes "the suite's task throws what the registration threw".
-  - The comparison with 3.2.20 is `dotty/compatibility-test/src/test/scala/org/scalatest/compatibility/UpstreamCompatibilitySpec.scala`'s, under `--compat`.
+  - Each step is reworded to name the events it checks, as the correction of an essential error ([SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5). In each new wording, `<events>` stands for the list that the step compares with. Each entry is written as the list states it, and the entries are joined by "; ".
+  - In the 9 scenarios of `E/TestEventLogStructureSpec.scala` built from `registrationsThatThrow`, "the run's reporters are told the events the stated run lists" becomes "the run's reporters are told, in order and among others: <events>". Each of these steps compares only the run's events of the kinds that the spec's private `reported` keeps: `SuiteStarting`, `SuiteCompleted`, `SuiteAborted`, `TestSucceeded`, `TestFailed`, `RunAborted` and `RunCompleted`.
+  - In every other scenario, "the run's reporters are told the events the stated run lists" becomes "the run's reporters are told, in order: <events>".
+  - "the run's reporters are told the events the stated run lists, without the argument" becomes "the run's reporters are told, in order, without the argument: <events>".
+  - `E/TestEventLogNodeEventsSpec.scala` "Suites the command-line runner discovers are top-level" accepts either of two event lists, one for each order in which the runner can discover the two suites on the scenario's runpath. Its step becomes "the run's reporters are told, in order, without the argument, either: [<events>] or [<events>]". The first list is `discoveredWithAddSuiteFirst.reported`, and the second is `discoveredWithSqrtPropSpecFirst.reported`.
+  - `E/TestEventLogFurtherStructureSpec.scala` "A build tool runs a wrapped suite whose constructor throws given an empty config map" checks what the run without the runner argument throws and reports, but no step states that check. The check stays, and no step is added for it. Rule 5 changes a scenario's wording only to correct an essential error. A check that no step states makes no false claim.
+  - `dotty/compatibility-test/src/test/scala/org/scalatest/compatibility/UpstreamCompatibilitySpec.scala` compares the run with ScalaTest 3.2.20, under `--compat`.
 - **Depends on:** EM-003
 - **Source:** first analysis § 4.1, "A step in every run scenario claims more than it checks"; § 8 item 5; § 10.
 
