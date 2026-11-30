@@ -84,7 +84,7 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 | Tags | Files |
 |---|---|
 | `Arguments` | `TestCommandArguments`, `OutputArgumentKind`, `OutputCharacters`, `OutputLetter`, `OutputFile`, `AllowedFlag`, `FrameworkArguments`, `ClassGlob`, `RunArguments`, `ModuleScalaTestArguments`, `ModuleSelectorArgument`; `ScalaTestArgument` in the library |
-| `Modules` | `ModuleSelection`, `SelectedTestModule`, `ModuleCheck`, `ModuleCheckTask`, `CannotRunReason`, `ResolvedDependency`, `Organization`, `ArtifactName`, `LibraryVersion`, `FailFastOffEvaluator`, `EvaluatedTasks`, `FailedTask`, `FailedModuleCheck`, `ModuleSelectorFailure`, `ThrownException`, `TaskName` |
+| `Modules` | `ModuleSelection`, `SelectedTestModule`, `ModuleCheck`, `ModuleCheckTask`, `CannotRunReason`, `ResolvedDependency`, `Organization`, `ArtifactName`, `LibraryVersion`, `FailFastOffEvaluator`, `MillExecution`, `EvaluatedTasks`, `FailedTask`, `FailedModuleCheck`, `ModuleSelectorFailure`, `ThrownException`, `TaskName` |
 | `Workers` | `JvmTestModuleInputs`, `WorkerLayout`, `ForkGroupLabel`, `PaddedIndex`, `PathUnderModule`, `WorkerRun`, `WorkerProcess`, `ProcessExit`, `DelegatingTaskCtx`, `ModuleFolder`, `ModuleFolderTaskCtx` |
 | `Capture` | `OutputCapture`, `LineSplitter`, `StreamLines`, `EventLogReader`, `EventLogFile`, `EventLogLines`, `WorkerTaskCtx` |
 | `HumanReadable` | `HumanReadableOutput`, `HumanReadableWriter`, `FormattingCharacter`, `FilteringCharacter` and `ConsolidationState` in the library |

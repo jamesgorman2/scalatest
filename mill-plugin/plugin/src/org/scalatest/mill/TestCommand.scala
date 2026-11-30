@@ -91,7 +91,7 @@ private[mill] final class TestCommand private (
         ctx.log,
         workerCharset,
         EventLogFile.at,
-        ProcessExit.hasExited,
+        ProcessExit.hasExited(ProcessExit.processHandleLookup),
         10.millis,
         JvmTestModuleRun.filesystemIgnoresCase
       )
