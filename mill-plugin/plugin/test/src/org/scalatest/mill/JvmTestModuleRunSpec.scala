@@ -8,7 +8,6 @@ import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ConsolidationState
 import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.RunEvent
 import org.scalatest.matchers.should
 import org.scalatest.mill.WorkerLayoutFailure.ClassGlobsKeepNoTestClass
 import org.scalatest.mill.WorkerLayoutFailure.FilesystemCaseNotChecked
@@ -100,13 +99,11 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
   "Reporting, once a module's workers have ended, that its class globs gave no test result" when {
     val classGlobs = Seq(ClassGlob("samples.Alpha1"), ClassGlob("samples.Beta*"))
 
-    def addRunReading(consolidation: Consolidation, eventLog: Seq[String]): Unit =
-      consolidation.addRun(module)(feed => eventLog.foreach(line => feed.add(RunEvent.decode(line))))
-
     def addRunWithAbortedSuite(consolidation: Consolidation): Unit = {
       val suite = """[{"suiteId":"samples.Alpha1","index":0}]"""
-      addRunReading(
+      EventLogs.addRunReading(
         consolidation,
+        module,
         Seq(
           EventLogs.runStarted,
           s"""{"item":"structure","nodes":[{"id":$suite,"kind":"suite","name":"Alpha1","suiteId":"samples.Alpha1","className":"samples.Alpha1"}]}""",
@@ -118,10 +115,10 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
     }
 
     def addCompletedRunWithNoSuite(consolidation: Consolidation): Unit =
-      addRunReading(consolidation, Seq(EventLogs.runStarted, EventLogs.runEndedCompleted))
+      EventLogs.addRunReading(consolidation, module, Seq(EventLogs.runStarted, EventLogs.runEndedCompleted))
 
     def addUnfinishedRunWithNoSuite(consolidation: Consolidation): Unit =
-      addRunReading(consolidation, Seq(EventLogs.runStarted))
+      EventLogs.addRunReading(consolidation, module, Seq(EventLogs.runStarted))
 
     def consolidationEndedAfterReportingNoTestResult(
         addRun: Consolidation => Unit,

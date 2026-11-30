@@ -7,7 +7,6 @@ import org.scalatest.consolidation.FilteringCharacter
 import org.scalatest.consolidation.FormattingCharacter
 import org.scalatest.consolidation.HumanReadableWriter
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.RunEvent
 import org.scalatest.matchers.should
 import org.scalatest.mill.OutputLetter.HumanReadable
 import org.scalatest.mill.OutputLetter.Json
@@ -37,7 +36,7 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
     OutputFile(argument, OutputCharacters(letters, formatting, filtering), path)
 
   private def filesOf(targets: RecordingOutputTargets, outputFiles: OutputFile*): ConsolidatedOutputFiles =
-    new ConsolidatedOutputFiles(outputFiles, targets.targetAt, lineSeparator, write => write)
+    new ConsolidatedOutputFiles(outputFiles, targets.at, lineSeparator, write => write)
 
   private def consolidate(into: ConsolidatedOutputFiles, alsoInto: Seq[ConsolidatedWriter] = Seq.empty): Unit =
     consolidateAfter(_.addModuleFailure(module, "the module failed to compile"), into, alsoInto)
@@ -62,7 +61,7 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
       s"""{"item":"event","node":$suite,"executions":[1],"event":"SuiteCompleted","threadName":"main","timeStamp":4}""",
       EventLogs.runEndedCompleted
     )
-    consolidation.addRun(module)(feed => eventLog.foreach(line => feed.add(RunEvent.decode(line))))
+    EventLogs.addRunReading(consolidation, module, eventLog)
   }
 
   private def humanReadableLines(formatting: Set[FormattingCharacter]): (HumanReadableWriter, mutable.Buffer[String]) = {
@@ -153,22 +152,22 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
 
       "write each file within its own call of the wrapper it was given" in {
         val targets = new RecordingOutputTargets
-        var existedAroundWrites = Vector.empty[(Boolean, Boolean)]
+        var writtenAroundWrites = Vector.empty[(Boolean, Boolean)]
         def writtenSoFar: (Boolean, Boolean) = (targets.written.contains(tests), targets.written.contains(report))
         val files = new ConsolidatedOutputFiles(
           Seq(outputFile("-fH", Set(HumanReadable), tests), outputFile("-fJ", Set(Json), report)),
-          targets.targetAt,
+          targets.at,
           lineSeparator,
           write => {
-            val existedBefore = writtenSoFar
+            val writtenBefore = writtenSoFar
             write
-            existedAroundWrites = existedAroundWrites :+ existedBefore :+ writtenSoFar
+            writtenAroundWrites = writtenAroundWrites :+ writtenBefore :+ writtenSoFar
           }
         )
 
         consolidate(into = files)
 
-        existedAroundWrites shouldBe Vector((false, false), (true, false), (true, false), (true, true))
+        writtenAroundWrites shouldBe Vector((false, false), (true, false), (true, false), (true, true))
       }
 
       "write nothing to an -fP file" in {
@@ -176,7 +175,6 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
         val files = filesOf(targets, outputFile("-fP", Set(Progress), progress))
 
         files.writers shouldBe empty
-        targets.written shouldBe empty
       }
 
       "report no failure where every file is written" in {

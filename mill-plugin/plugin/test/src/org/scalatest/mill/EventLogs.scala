@@ -3,6 +3,7 @@ package org.scalatest.mill
 import java.util.concurrent.atomic.AtomicInteger
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.RunEvent
 import org.scalatest.consolidation.RunFeed
 
 private[mill] object EventLogs {
@@ -15,6 +16,9 @@ private[mill] object EventLogs {
   val undecodableLine: String = "not an event"
 
   val runWithUndecodableLine: String = s"$runStarted\n$undecodableLine\n$runEndedCompleted\n"
+
+  def addRunReading(consolidation: Consolidation, module: ModuleName, eventLog: Seq[String]): Unit =
+    consolidation.addRun(module)(feed => eventLog.foreach(line => feed.add(RunEvent.decode(line))))
 
   final class CountingConsolidation(consolidation: Consolidation, module: ModuleName) {
 

@@ -8,19 +8,17 @@ import scala.collection.mutable
  * Builds in-memory consolidated output targets, and records each delete and each output written through them.
  *
  * @param undeletable the paths whose target fails to delete, as a folder at the path does
- * @param unwritable the paths whose target fails to write
  */
 private[mill] final class RecordingOutputTargets(undeletable: Set[Path] = Set.empty, unwritable: Set[Path] = Set.empty) {
 
   private val deletedPaths: mutable.Buffer[Path] = mutable.Buffer.empty
   private val writtenOutputs: mutable.Map[Path, String] = mutable.Map.empty
 
-  def targetAt(path: Path, letter: OutputLetter): ConsolidatedOutputTarget = new Target(path, letter)
+  def at(path: Path, letter: OutputLetter): ConsolidatedOutputTarget = new Target(path, letter)
 
   /** The paths deleted, in the order they were deleted. */
   def deleted: Seq[Path] = deletedPaths.toSeq
 
-  /** The output written to each path. */
   def written: Map[Path, String] = writtenOutputs.toMap
 
   private final class Target(path: Path, letter: OutputLetter) extends ConsolidatedOutputTarget {
