@@ -111,16 +111,21 @@ private[tools] object InMemoryEventLog {
   val startedBy: ProcessIdentity = ProcessIdentity(1L, Instant.parse("2026-01-02T03:04:05.678Z"))
 }
 
-private[tools] final class InMemoryEventLogToStart {
+// Starts as TestEventLogEmitter.startedIfGiven does, but in memory and only for the file the runner argument names.
+private[tools] final class InMemoryEventLogToStart(namedByTheRunnerArgument: Path) {
   private val closed = new AtomicBoolean
   private val started = new AtomicReference[Option[InMemoryEventLog]](None)
 
-  val start: Option[String] => Option[TestEventLogEmitter] = _ => {
-    val eventLog = new InMemoryEventLog(new ByteArrayOutputStream {
-      override def close(): Unit = closed.set(true)
-    })
-    started.set(Some(eventLog))
-    Some(eventLog.emitter)
+  val start: Option[String] => Option[TestEventLogEmitter] = {
+    case None => None
+    case Some(eventLogFile) if eventLogFile == namedByTheRunnerArgument.toString =>
+      val eventLog = new InMemoryEventLog(new ByteArrayOutputStream {
+        override def close(): Unit = closed.set(true)
+      })
+      started.set(Some(eventLog))
+      Some(eventLog.emitter)
+    case Some(eventLogFile) =>
+      Assertions.fail(s"the run was given the event log file $eventLogFile, not $namedByTheRunnerArgument, which the runner argument names")
   }
 
   def wasStarted: Boolean = started.get.isDefined

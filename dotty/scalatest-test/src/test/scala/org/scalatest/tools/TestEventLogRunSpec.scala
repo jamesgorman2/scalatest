@@ -211,7 +211,7 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
 
     runsThatAbortEarly.foreach { run =>
       Scenario(s"A run by the command-line runner given ${run.description} ends aborted") {
-        val eventLog = new InMemoryEventLogToStart
+        val eventLog = new InMemoryEventLogToStart(eventLogFileLeftUnopened)
         When(s"the command-line runner is given ${run.description}, and the runner argument")
         val allTestsPassed = runnerRunStartingEventLogWith(run.arguments ++ runnerArgument(eventLogFileLeftUnopened), eventLog.start, run.readRunAgainFile)
 
@@ -233,7 +233,7 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
     }
 
     Scenario("A build tool's runner that fails at construction leaves an event log that holds only the run's start") {
-      val eventLog = new InMemoryEventLogToStart
+      val eventLog = new InMemoryEventLogToStart(eventLogFileLeftUnopened)
       When("a build tool's runner is constructed with a custom reporter class that does not exist, and the runner argument")
       Then("its construction fails")
       an[IllegalArgumentException] should be thrownBy
@@ -408,7 +408,7 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
       execute(runnerWithoutArgument, "samples.SqrtPropSpec", loggerWithoutArgument)
       runnerWithoutArgument.done()
       val loggerWithArgument = new RecordingLogger
-      val runnerWithArgument = frameworkRunnerStartingEventLogWith(runnerArgument(eventLogFileLeftUnopened), new InMemoryEventLogToStart().start)
+      val runnerWithArgument = frameworkRunnerStartingEventLogWith(runnerArgument(eventLogFileLeftUnopened), new InMemoryEventLogToStart(eventLogFileLeftUnopened).start)
       execute(runnerWithArgument, "samples.SqrtPropSpec", loggerWithArgument)
       runnerWithArgument.done()
 
@@ -441,7 +441,7 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
     }
 
     Scenario("The command-line runner rejects the graphic reporter given alongside the runner argument") {
-      val eventLog = new InMemoryEventLogToStart
+      val eventLog = new InMemoryEventLogToStart(eventLogFileLeftUnopened)
       When("the command-line runner is given -g and the runner argument")
       val rejection = the[IllegalArgumentException] thrownBy
         runnerRunStartingEventLogWith(List("-g") ++ runnerArgument(eventLogFileLeftUnopened), eventLog.start)
