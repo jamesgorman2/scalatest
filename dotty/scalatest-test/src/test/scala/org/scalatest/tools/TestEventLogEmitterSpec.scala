@@ -68,8 +68,6 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
 
   private def emitterAppendingTo(eventLog: RecordingEventLog): Option[TestEventLogEmitter] = Some(TestEventLogEmitter.appendingTo(eventLog))
 
-  private val bodyFailure = new IllegalStateException("the body failed")
-
   private def structureOf(
     instance: Suite,
     name: String,
@@ -246,6 +244,7 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
 
       "close the event log once a body that throws has thrown, and rethrow what it threw" in {
         val eventLog = new RecordingEventLog
+        val bodyFailure = new IllegalStateException("the body failed")
         var closedDuringBody = true
         val thrown = the[IllegalStateException] thrownBy TestEventLogEmitter.endedAfter(emitterAppendingTo(eventLog)) {
           closedDuringBody = eventLog.isClosed
@@ -259,6 +258,7 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
     "ended if a body throws" should {
       "close the event log, and rethrow what the body threw" in {
         val eventLog = new RecordingEventLog
+        val bodyFailure = new IllegalStateException("the body failed")
         val thrown = the[IllegalStateException] thrownBy TestEventLogEmitter.endedIfThrownBy(emitterAppendingTo(eventLog))(throw bodyFailure)
         thrown should be theSameInstanceAs bodyFailure
         eventLog.isClosed shouldBe true
@@ -571,7 +571,8 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
       TestEventLogEmitter.endedAfter(None)("the body's result") shouldBe "the body's result"
     }
 
-    "rethrow what a body throws, where the event log is to end if it throws" in {
+    "rethrow what a body throws, where the event log is to end if the body throws" in {
+      val bodyFailure = new IllegalStateException("the body failed")
       the[IllegalStateException] thrownBy TestEventLogEmitter.endedIfThrownBy(None)(throw bodyFailure) should be theSameInstanceAs bodyFailure
     }
   }
