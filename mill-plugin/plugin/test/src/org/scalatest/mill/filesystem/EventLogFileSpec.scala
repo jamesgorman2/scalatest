@@ -1,4 +1,4 @@
-package org.scalatest.mill
+package org.scalatest.mill.filesystem
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -6,7 +6,10 @@ import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
+import org.scalatest.mill.EventLogFile
+import org.scalatest.mill.TemporaryFolder
 
+@FileSystemTest
 final class EventLogFileSpec extends AnyFreeSpec with should.Matchers {
 
   private def append(path: Path, text: String): Unit =

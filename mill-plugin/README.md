@@ -49,6 +49,13 @@ Publish the fork and the library first (§ Publishing, step 1). Then, in `mill-p
 
 `plugin.test` holds the unit tests. `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.
 
+The unit tests that write to the file system are in `org.scalatest.mill.filesystem` and carry its `FileSystemTest` tag. `-l` leaves them out, and `-n` runs only them:
+
+```
+./mill --no-daemon plugin.test.testForked -l org.scalatest.mill.filesystem.FileSystemTest
+./mill --no-daemon plugin.test.testForked -n org.scalatest.mill.filesystem.FileSystemTest
+```
+
 ### Running one area's integration tests
 
 Every integration scenario carries the tag of each plugin area it tests. The tags are in `org.scalatest.mill.tags`. A Java annotation tags a whole suite; `AreaTag` or `CoreTag` tags one scenario.

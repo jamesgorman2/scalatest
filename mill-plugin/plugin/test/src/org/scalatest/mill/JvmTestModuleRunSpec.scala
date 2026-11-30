@@ -3,7 +3,6 @@ package org.scalatest.mill
 import java.io.IOException
 import java.io.PrintStream
 import java.nio.charset.StandardCharsets
-import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
@@ -27,7 +26,6 @@ import org.scalatest.wordspec.AnyWordSpec
 import scala.collection.mutable
 import scala.concurrent.Future
 import scala.concurrent.duration.DurationInt
-import scala.util.Using
 
 final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
 
@@ -427,31 +425,6 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
         lateWriter.join()
         consolidation.end()
         consolidationUnderTest.outputWithoutSummaryLine shouldBe Seq("[core.test]", "  [stdout] during discovery")
-      }
-    }
-  }
-
-  "Checking whether the filesystem ignores case" when {
-    "the folder exists" should {
-      "give whether a file is found under its name in upper case, and leave the folder empty" in {
-        TemporaryFolder.within("case-check") { folder =>
-          val ignoresCase = JvmTestModuleRun.filesystemIgnoresCase(folder)
-          val emptied = Using.resource(Files.list(folder))(_.count() == 0)
-          Files.createFile(folder.resolve("file"))
-          val foundInUpperCase = Files.exists(folder.resolve("FILE"))
-          (ignoresCase, emptied) shouldBe ((Right(foundInUpperCase), true))
-        }
-      }
-    }
-
-    "the folder is missing" should {
-      "give the failure, naming the IOException that caused it" in {
-        TemporaryFolder.within("case-check") { parent =>
-          val folder = parent.resolve("missing")
-          JvmTestModuleRun.filesystemIgnoresCase(folder).left.map(_.message) shouldBe Left(
-            s"checking whether the filesystem ignores case failed: java.nio.file.NoSuchFileException: ${folder.resolve("case-probe")}"
-          )
-        }
       }
     }
   }

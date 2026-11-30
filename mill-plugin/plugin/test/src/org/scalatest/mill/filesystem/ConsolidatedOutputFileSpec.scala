@@ -1,4 +1,4 @@
-package org.scalatest.mill
+package org.scalatest.mill.filesystem
 
 import java.io.IOException
 import java.nio.file.AccessDeniedException
@@ -7,8 +7,14 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 import org.scalatest.matchers.should
+import org.scalatest.mill.ConsolidatedOutputFile
+import org.scalatest.mill.OutputFileNotWritten
+import org.scalatest.mill.OutputLetter
+import org.scalatest.mill.TemporaryFolder
+import org.scalatest.mill.TestCommandFailure
 import org.scalatest.wordspec.AnyWordSpec
 
+@FileSystemTest
 final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers {
 
   private def withFolder[A](test: Path => A): A = TemporaryFolder.within("consolidated-output-file")(test)
