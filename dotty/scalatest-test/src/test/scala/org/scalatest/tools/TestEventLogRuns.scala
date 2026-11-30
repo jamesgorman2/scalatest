@@ -106,12 +106,9 @@ private[tools] final class InMemoryEventLog {
 private[tools] object InMemoryEventLog {
 
   val startedBy: ProcessIdentity = ProcessIdentity(1L, Instant.parse("2026-01-02T03:04:05.678Z"))
-
-  def linesOf(eventLog: Option[InMemoryEventLog]): Vector[String] = eventLog.fold(Vector.empty[String])(_.lines)
 }
 
-// A run given no event log has no lines.
-private[tools] final case class InMemoryRun(eventLogLines: Vector[String], reported: Vector[Event])
+private[tools] final case class InMemoryRun(eventLogLines: Option[Vector[String]], reported: Vector[Event])
 
 private[tools] final class ReceivingReporter extends Reporter {
   private val received = new ConcurrentLinkedQueue[Event]
@@ -224,85 +221,107 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     summary
   }
 
+  private val testSortingReporterTimeout = Span(Suite.defaultTestSortingReporterTimeoutInSeconds, Seconds)
+
+  private val frameworksSlowpokeConfigWhenDetectionIsOff = SlowpokeConfig(60000L, 60000L)
+
+  private def inMemoryRun(withEventLog: Boolean)(run: Option[TestEventLogEmitter] => Vector[Event]): InMemoryRun = {
+    val eventLog = Option.when(withEventLog)(new InMemoryEventLog)
+    val reported = run(eventLog.map(_.emitter))
+    InMemoryRun(eventLog.map(_.lines), reported)
+  }
+
+  private def inMemoryRunDispatched(withEventLog: Boolean)(run: (DispatchReporter, Option[TestEventLogEmitter]) => Unit): InMemoryRun = {
+    inMemoryRun(withEventLog) { emitter =>
+      val reporter = new ReceivingReporter
+      TestEventLogEmitter.endedAfter(emitter) {
+        val dispatch = new DispatchReporter(List(reporter))
+        dispatch.registerTestEventLogHandOff(TestEventLogEmitter.handOffTo(emitter))
+        run(dispatch, emitter)
+      }
+      reporter.events
+    }
+  }
+
   protected def runThroughSuiteRunner(
     suite: Suite,
     withEventLog: Boolean,
     filter: Filter = Filter.default,
     configMap: ConfigMap = ConfigMap.empty
   ): InMemoryRun = {
-    val eventLog = Option.when(withEventLog)(new InMemoryEventLog)
-    val emitter = eventLog.map(_.emitter)
-    val handOffToTestEventLog = TestEventLogEmitter.handOffTo(emitter)
-    val reporter = new ReceivingReporter
-    val dispatch = new DispatchReporter(List(reporter))
-    dispatch.registerTestEventLogHandOff(handOffToTestEventLog)
-    // The run events that Framework#ScalaTestRunner sends, sent as it sends them.
-    def sendRunEvent(event: Event): Unit = {
-      if (TestEventLogHandOff.isHandedOffByDispatchReporter(event)) {
-        dispatch.reportAndHandOff(event)
-      } else {
-        handOffToTestEventLog(event)
-        dispatch(event)
+    inMemoryRunDispatched(withEventLog) { (dispatch, emitter) =>
+      val handOffToTestEventLog = TestEventLogEmitter.handOffTo(emitter)
+      // The run events that Framework#ScalaTestRunner sends, sent as it sends them.
+      def sendRunEvent(event: Event): Unit = {
+        if (TestEventLogHandOff.isHandedOffByDispatchReporter(event)) {
+          dispatch.reportAndHandOff(event)
+        } else {
+          handOffToTestEventLog(event)
+          dispatch(event)
+        }
       }
-    }
-    val tracker = new Tracker
-    val stopper = Stopper.default
-    val runStartTime = System.currentTimeMillis
-    TestEventLogEmitter.endedAfter(emitter) {
+      val tracker = new Tracker
+      // Framework shares one Stopper between a run's suites only when it has an emitter.
+      val runStopper = emitter.map(_ => Stopper.default)
+      val runStartTime = System.currentTimeMillis
       try {
         sendRunEvent(RunStarting(tracker.nextOrdinal(), 0, configMap))
         val status = new ScalaTestStatefulStatus
-        val args = Args(dispatch, stopper, filter, configMap, tracker = tracker)
+        val args = Args(dispatch, runStopper.getOrElse(Stopper.default), filter, configMap, tracker = tracker)
         new SuiteRunner(suite, args, status, TestEventLogHandOff.none, TestEventLogEmitter.startOfTopLevelSuiteFor(emitter)).run()
         status.waitUntilCompleted()
         val duration = Some(System.currentTimeMillis - runStartTime)
-        sendRunEvent(if (stopper.stopRequested) RunStopped(tracker.nextOrdinal(), duration) else RunCompleted(tracker.nextOrdinal(), duration))
+        sendRunEvent(
+          if (runStopper.exists(_.stopRequested)) RunStopped(tracker.nextOrdinal(), duration)
+          else RunCompleted(tracker.nextOrdinal(), duration)
+        )
       } finally {
         dispatch.dispatchDisposeAndWaitUntilDone()
       }
     }
-    InMemoryRun(InMemoryEventLog.linesOf(eventLog), reporter.events)
   }
 
-  // Its reporter is a RunRecordingReporter, so build it inside RunRecordingReporter.eventsReportedIn.
-  protected def scalaTestRunnerWith(
-    eventLog: Option[InMemoryEventLog],
-    configMap: ConfigMap = ConfigMap.empty,
-    tagsToExclude: Set[String] = Set.empty,
-    slowpokeDetection: Option[SlowpokeConfig] = None
-  ): Framework#ScalaTestRunner = {
-    val framework = new Framework
-    new framework.ScalaTestRunner(
-      runArgs = Array.empty,
-      loader = getClass.getClassLoader,
-      tagsToInclude = Set.empty,
-      tagsToExclude = tagsToExclude,
-      membersOnly = Nil,
-      wildcard = Nil,
-      autoSelectors = Nil,
-      configMap = configMap,
-      repConfig = ArgsParser.parseReporterArgsIntoConfigurations(List("-C", classOf[RunRecordingReporter].getName)),
-      useSbtLogInfoReporter = false,
-      presentAllDurations = false,
-      presentInColor = false,
-      presentShortStackTraces = false,
-      presentFullStackTraces = false,
-      presentUnformatted = false,
-      presentReminder = false,
-      presentReminderWithShortStackTraces = false,
-      presentReminderWithFullStackTraces = false,
-      presentReminderWithoutCanceledTests = false,
-      presentFilePathname = false,
-      presentJson = false,
-      configSet = Set.empty,
-      detectSlowpokes = slowpokeDetection.isDefined,
-      // Framework's delay and period when slowpoke detection is off.
-      slowpokeDetectionDelay = slowpokeDetection.fold(60000L)(_.delayInMillis),
-      slowpokeDetectionPeriod = slowpokeDetection.fold(60000L)(_.periodInMillis),
-      concurrentConfig = ArgsParser.parseConcurrentConfig(Nil),
-      testSortingReporterTimeout = Span(Suite.defaultTestSortingReporterTimeoutInSeconds, Seconds),
-      testEventLogEmitter = eventLog.map(_.emitter)
-    )
+  private def eventsReportedByScalaTestRunner(
+    emitter: Option[TestEventLogEmitter],
+    configMap: ConfigMap,
+    tagsToExclude: Set[String],
+    slowpokeDetection: Option[SlowpokeConfig]
+  )(executeTasks: SbtRunner => Unit): Vector[Event] = {
+    val slowpokeConfig = slowpokeDetection.getOrElse(frameworksSlowpokeConfigWhenDetectionIsOff)
+    RunRecordingReporter.eventsReportedIn {
+      val framework = new Framework
+      val runner = new framework.ScalaTestRunner(
+        runArgs = Array.empty,
+        loader = getClass.getClassLoader,
+        tagsToInclude = Set.empty,
+        tagsToExclude = tagsToExclude,
+        membersOnly = Nil,
+        wildcard = Nil,
+        autoSelectors = Nil,
+        configMap = configMap,
+        repConfig = ArgsParser.parseReporterArgsIntoConfigurations(List("-C", classOf[RunRecordingReporter].getName)),
+        useSbtLogInfoReporter = false,
+        presentAllDurations = false,
+        presentInColor = false,
+        presentShortStackTraces = false,
+        presentFullStackTraces = false,
+        presentUnformatted = false,
+        presentReminder = false,
+        presentReminderWithShortStackTraces = false,
+        presentReminderWithFullStackTraces = false,
+        presentReminderWithoutCanceledTests = false,
+        presentFilePathname = false,
+        presentJson = false,
+        configSet = Set.empty,
+        detectSlowpokes = slowpokeDetection.isDefined,
+        slowpokeDetectionDelay = slowpokeConfig.delayInMillis,
+        slowpokeDetectionPeriod = slowpokeConfig.periodInMillis,
+        concurrentConfig = ArgsParser.parseConcurrentConfig(Nil),
+        testSortingReporterTimeout = testSortingReporterTimeout,
+        testEventLogEmitter = emitter
+      )
+      summaryOfDone(runner)(executeTasks)
+    }
   }
 
   protected def runByScalaTestRunner(
@@ -313,13 +332,11 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     tagsToExclude: Set[String] = Set.empty,
     slowpokeDetection: Option[SlowpokeConfig] = None
   ): InMemoryRun = {
-    val eventLog = Option.when(withEventLog)(new InMemoryEventLog)
-    val reported = RunRecordingReporter.eventsReportedIn {
-      summaryOfDone(scalaTestRunnerWith(eventLog, configMap, tagsToExclude, slowpokeDetection)) { runner =>
+    inMemoryRun(withEventLog) { emitter =>
+      eventsReportedByScalaTestRunner(emitter, configMap, tagsToExclude, slowpokeDetection) { runner =>
         execute(runner, suiteClassName, new RecordingLogger, nestedSuiteIds)
       }
     }
-    InMemoryRun(InMemoryEventLog.linesOf(eventLog), reported)
   }
 
   protected def runByDoRunRunRunDaDoRunRun(
@@ -329,14 +346,8 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     tagsToExclude: Set[String] = Set.empty,
     parallelThreadCount: Option[Int] = None
   ): InMemoryRun = {
-    val eventLog = Option.when(withEventLog)(new InMemoryEventLog)
-    val emitter = eventLog.map(_.emitter)
-    val handOffToTestEventLog = TestEventLogEmitter.handOffTo(emitter)
-    val reporter = new ReceivingReporter
     // Wired as Runner.run wires it.
-    TestEventLogEmitter.endedAfter(emitter) {
-      val dispatch = new DispatchReporter(List(reporter))
-      dispatch.registerTestEventLogHandOff(handOffToTestEventLog)
+    inMemoryRunDispatched(withEventLog) { (dispatch, emitter) =>
       Runner.doRunRunRunDaDoRunRun(
         dispatch = dispatch,
         suitesList = suiteClassNames.toList.map(suiteClassName => SuiteParam(suiteClassName, Array.empty, Array.empty, Array.empty)),
@@ -358,13 +369,12 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
         concurrentConfig = ConcurrentConfig(parallelThreadCount.getOrElse(0), false),
         suffixes = None,
         chosenStyleSet = Set.empty,
-        testSortingReporterTimeout = Span(Suite.defaultTestSortingReporterTimeoutInSeconds, Seconds),
-        handOffToTestEventLog = handOffToTestEventLog,
+        testSortingReporterTimeout = testSortingReporterTimeout,
+        handOffToTestEventLog = TestEventLogEmitter.handOffTo(emitter),
         startOfTopLevelSuite = TestEventLogEmitter.startOfTopLevelSuiteFor(emitter),
         readRunAgainFile = fileName => fail(s"the run was given no file of suites to run again, yet read $fileName")
       )
     }
-    InMemoryRun(InMemoryEventLog.linesOf(eventLog), reporter.events)
   }
 
   // A structure is written before any run event, so the log holds the run's start and the structure alone.
