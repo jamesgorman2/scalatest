@@ -95,12 +95,12 @@ class CheckpointsSpec extends AnyFunSpec with AssertionsForJUnit {
       }
 
       it("should separate the failure messages with the platform line separator") {
-        val cp = new Checkpoint
-        cp { 1 should equal (2) }
-        cp { 3 should equal (2) }
+        val checkpoint = new Checkpoint
+        checkpoint { 1 should equal (2) }
+        checkpoint { 3 should equal (2) }
         val caught =
           the [TestFailedException] thrownBy {
-            cp.reportAll()
+            checkpoint.reportAll()
           }
 
         caught.getMessage.split(Pattern.quote(Prettifier.lineSeparator)) should have length 2
