@@ -150,14 +150,14 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers {
 
     "a line cannot be decoded" should {
       "make the reader throw, naming the line and why it cannot be decoded" in {
-        val reading = new Reading(InMemoryEventLogFile.holding(s"$runStarted\nnot an event\n$runEndedCompleted\n"))
+        val reading = new Reading(InMemoryEventLogFile.holding(runWithUndecodableLine))
         reading.reader.start()
         val thrown = intercept[MalformedTestEventLogException](reading.stateAfterEnd())
-        thrown.line shouldBe "not an event"
+        thrown.line shouldBe undecodableLine
         thrown.reason should not be empty
       }
       "end the run's event stream there, though the process still runs" in {
-        val reading = new Reading(InMemoryEventLogFile.holding(s"$runStarted\nnot an event\n$runEndedCompleted\n"))
+        val reading = new Reading(InMemoryEventLogFile.holding(runWithUndecodableLine))
         reading.reader.start()
         intercept[MalformedTestEventLogException](reading.stateAfterEnd())
         reading.consolidation.end()

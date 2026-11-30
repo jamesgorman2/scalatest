@@ -129,7 +129,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
 
     "a line of its event log cannot be decoded" should {
       "attach to the module a failure naming the worker, the line and why, end the run's event stream and fail the consolidation" in {
-        val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(s"$runStarted\nnot an event\n$runEndedCompleted\n"))
+        val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(runWithUndecodableLine))
         fixture.processExited = false
         fixture.runAndEndConsolidation(processEndedWithResult)
         fixture.outputWithoutSummaryLine shouldBe Seq(

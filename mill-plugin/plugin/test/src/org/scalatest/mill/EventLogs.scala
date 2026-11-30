@@ -12,6 +12,10 @@ private[mill] object EventLogs {
 
   val completedRun: String = s"$runStarted\n$runEndedCompleted\n"
 
+  val undecodableLine: String = "not an event"
+
+  val runWithUndecodableLine: String = s"$runStarted\n$undecodableLine\n$runEndedCompleted\n"
+
   final class CountingConsolidation(consolidation: Consolidation, module: ModuleName) {
 
     private val runCount: AtomicInteger = new AtomicInteger(0)
