@@ -96,7 +96,7 @@ This part covers the tests whose rule `Framework`, `Runner` or discovery decides
 
 ## Decisions at the launchers' entry points
 
-### EM-034 Move the launcher-decision scenarios to the R7 overloads
+### EM-034 Move the launcher-decision scenarios to the R7 overloads, and delete the emitter's ProcessHandle test
 
 - **Subject:**
   - `E/TestEventLogRunSpec.scala`:
@@ -107,23 +107,30 @@ This part covers the tests whose rule `Framework`, `Runner` or discovery decides
     - "The command-line runner given the runner argument fails before it runs a suite";
     - "A build tool's run given the runner argument and no reporter writes nothing to the loggers";
     - "The command-line runner rejects the graphic reporter given alongside the runner argument".
+  - `E/TestEventLogEmitterSpec.scala` "An emitter" "fail to start saying why, and create no file, where the JVM has no ProcessHandle", which EM-004 moves there.
   - The production code: in `Framework.runner`, the default reporter (`useStdout`) and `endedIfThrownBy`; in `Runner.runOptionallyWithPassFailReporter`, the default reporter, the `-g` rejection and `endedAfter`.
-- **Problem:** Out of place. Each scenario writes a temporary file. Each one gives the launcher arguments that only its entry point acts on: an unknown reporter class, a run-again file, `-g`, or no reporter argument. Only R7 makes that entry point reachable in memory.
-  - The two ProcessHandle scenarios are cancelled on every JDK from 9, so they never run in this build.
+- **Problem:** Out of place, and duplicate. Each scenario writes a temporary file. Each one gives the launcher arguments that only its entry point acts on: an unknown reporter class, a run-again file, `-g`, or no reporter argument. Only R7 makes that entry point reachable in memory.
+  - The two ProcessHandle scenarios are cancelled on every JDK from 9, so they never run in this build. Once the two ProcessHandle scenarios run, the `E/TestEventLogEmitterSpec.scala` ProcessHandle test asserts their rule: a start whose ProcessHandle read throws fails with the message that each scenario asserts.
   - `Runner`'s default reporter has no test of its own. The "file of suites to run again" example is the only `Runner` run given the runner argument and no reporter argument. A graphic default reporter there would trip the `-g` rejection.
 - **End state:** Move to the R7 overloads. EM-003 gains a helper for them, which passes `_ => Some(appendingTo(log))` with the log holding the run's start.
-  - The ProcessHandle scenarios pass `TestEventLogEmitter.startedIfGiven(_, throw …)` with a path in a folder that does not exist, as EM-004 does. They then run on every JDK.
+  - The ProcessHandle scenarios pass `TestEventLogEmitter.startedIfGiven(_, throw …)` with a path in a folder that does not exist. If the start reached the file system, it would throw `NoSuchFileException` in place of the expected message. The scenarios then run on every JDK.
   - A "writes no event log" step asserts that the start function was not called.
   - The "can be moved" step asserts that the log is closed. EM-006 tests moving a real file.
   - The "file of suites to run again" example passes EM-001's run-again reader a function that throws `FileNotFoundException` for the file's name, as `Memento.readFromFile` does for a missing file. No file is read.
+  - Then delete the `E/TestEventLogEmitterSpec.scala` ProcessHandle test, as [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 7, states. The two ProcessHandle scenarios, "A build tool's runner given the runner argument fails at construction" and "The command-line runner given the runner argument fails before it runs a suite", still test the deleted test's rule. Each scenario asserts the deleted test's message for a start given the same path and the same throwing ProcessHandle read. Each scenario also asserts that the failure's cause is the exception that the ProcessHandle read throws.
 - **Depends on:** EM-001, EM-003, EM-004, EM-006
 - **Source:** first analysis § 4.1, S\* row, "launcher decisions" and the cancelled rows; emitter analysis § 2.1, the `Framework.runner` and `Runner.run` rows; § 3.
 
-### EM-035 Move the remote-arguments scenario to R8's function
+### EM-035 Move the remote-arguments scenario to R8's function, and reword it
 
 - **Subject:** `E/TestEventLogRunSpec.scala` "A build tool's runner given remote arguments writes no event log".
-- **Problem:** Out of place. The scenario opens a `ServerSocket` and a temporary folder to check a choice that R8 makes a pure function.
-- **End state:** Move to the function that EM-002 extracts. Given remote arguments and the runner argument, the function chooses no event log.
+- **Problem:** Out of place, and wrong wording. The scenario opens a `ServerSocket` and a temporary folder to check a choice that R8 makes a pure function. Once the scenario's automation calls R8's function, the automation opens no server, constructs no runner, calls no `done()` and looks in no folder. The automation then checks only that R8's function, given the runner argument and remote arguments, chooses no event log. The scenario's `Given` and `When` then claim a server and a runner that the automation does not create, and its title and `Then` claim checks that the automation does not make. Each such claim is an essential error under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5.
+- **End state:** Move to the function that EM-002 extracts, `Framework.testEventLogFileOfRunner`, and reword the scenario to state only its rule: given remote arguments and the runner argument, the function chooses no event log. The new wording:
+  - The title "A build tool's runner given remote arguments writes no event log" becomes "A build tool's runner given remote arguments has no event log to write".
+  - The `Given` "a server for the runner's events, as sbt's main runner opens for a sub-process it forks" becomes two steps: `Given` "the runner argument names an event log file", and `And` "the remote arguments are a host and a port, as sbt's main runner gives a sub-process it forks".
+  - The `When` "a build tool's runner is constructed with the runner argument and that server as its remote arguments, and is done" becomes "a build tool's runner chooses its event log from those arguments".
+  - The `Then` "the event log's folder holds no file" becomes "the runner has no event log to write".
+  - The Feature "A sub-process runner" is unchanged.
 - **Depends on:** EM-002
 - **Source:** first analysis § 4.1, S\* row; § 6, R8.
 
