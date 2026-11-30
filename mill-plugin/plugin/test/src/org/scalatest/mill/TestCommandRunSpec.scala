@@ -194,7 +194,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
 
       "check only the JVM modules" in {
         val steps = new Steps
-        new TestCommandUnderTest(new StubBuild(modules, steps = steps), new StepRecordingFileSystem(steps)).execute("core.test")
+        new TestCommandUnderTest(new StubBuild(modules, steps = steps)).execute("core.test")
         steps.taken.filter(_.startsWith("check ")) shouldBe Seq("check core.test")
       }
     }
