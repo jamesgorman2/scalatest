@@ -161,7 +161,7 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("A run's assigned test classes accumulate across calls") {
       Given("a run of suite Beta, given assigned test class samples.Alpha and then samples.Beta")
       val library = new LibraryCalledDirectly
-      val run = library.addRun(0, 0, runOfSuites("Beta")*)
+      val run = library.addRun(0, 0, runOfSuites("Beta" -> Vector("t"))*)
       run.addAssignedTestClasses(classes("samples.Alpha"))
       run.addAssignedTestClasses(classes("samples.Beta"))
 
@@ -184,7 +184,7 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("Assigned test classes cannot be added once the consolidation has ended") {
       Given("a run whose consolidation has ended")
       val library = new LibraryCalledDirectly
-      val run = library.addRun(0, 0, runOfSuites("Beta")*)
+      val run = library.addRun(0, 0, runOfSuites("Beta" -> Vector("t"))*)
       library.consolidated()
 
       When("the caller adds the run's assigned test classes")

@@ -22,29 +22,17 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
     And("the JSON output is the JSON value parsed from the file at <report> once the test command has ended")
   }
 
-  // The suites of a run share their tests' names, so each suite's events name its tests by their occurrence in the run.
-  private def runOfSucceedingSuites(testsBySuite: (String, Seq[String])*): TestRunPart =
-    TestRunPart.Events(
-      completedRunOf(testsBySuite.zipWithIndex.map { case ((suite, tests), index) => eventLogOfSucceedingSuite(suite, tests, index + 1) }*)
-    )
-
-  private def eventLogOfSucceedingSuite(suite: String, tests: Seq[String], occurrence: Int): String =
-    eventLogOfSuite(
-      suite,
-      tests.map(test => s"""test "$test", label "- $test"""").mkString("\n"),
-      tests.flatMap(test => Seq(s"""test "$test" #$occurrence: TestStarting""", s"""test "$test" #$occurrence: TestSucceeded"""))*
-    )
-
-  private def consolidatedInOrder(json: RecordingJsonWriter, runsBySelector: Seq[(String, TestRunPart)]): Unit = {
-    val selectors = runsBySelector.map((selector, _) => ModuleSelector(selector, Vector(ModuleName(selector))))
+  private def jsonOutputOfModulesInOrder(runsByModule: Seq[(ModuleName, Seq[TestRunPart])]): RecordingJsonWriter = {
+    val json = new RecordingJsonWriter
+    val selectors = runsByModule.map((module, _) => ModuleSelector(module.value, Vector(module)))
     consolidateInto(Vector(json), selectors) { consolidation =>
-      for ((selector, run) <- runsBySelector) {
-        val selected = ModuleName(selector)
-        consolidation.startModule(selected)
-        consolidation.addRun(selected)(_.addAll(run))
-        consolidation.endModule(selected)
+      for ((module, run) <- runsByModule) {
+        consolidation.startModule(module)
+        consolidation.addRun(module)(_.addAll(run*))
+        consolidation.endModule(module)
       }
     }
+    json
   }
 
   Feature("Several module selectors") {
@@ -52,17 +40,16 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("Module names that sort by character code") {
       givenTheBackground()
       Given("the build also has the JVM test modules B1.test, b10.test and b2.test, each testing with com.edc::scalatest at the release under test and holding one AnyFunSuite whose one test succeeds")
-      val runsBySelector = Seq(
-        "b2.test" -> runOfSucceedingSuites("B2Suite" -> Seq("succeeds")),
-        "beta.test" -> runOfSucceedingSuites("Beta1" -> fastAndSlow),
-        "b10.test" -> runOfSucceedingSuites("B10Suite" -> Seq("succeeds")),
-        "alpha.test" -> runOfSucceedingSuites("Alpha1" -> fastAndSlow, "Alpha2" -> fastAndSlow),
-        "B1.test" -> runOfSucceedingSuites("B1Suite" -> Seq("succeeds"))
+      val runsByModule = Seq(
+        ModuleName("b2.test") -> runOfSuites("B2Suite" -> Seq("succeeds")),
+        ModuleName("beta.test") -> runOfSuites("Beta1" -> fastAndSlow),
+        ModuleName("b10.test") -> runOfSuites("B10Suite" -> Seq("succeeds")),
+        ModuleName("alpha.test") -> runOfSuites("Alpha1" -> fastAndSlow, "Alpha2" -> fastAndSlow),
+        ModuleName("B1.test") -> runOfSuites("B1Suite" -> Seq("succeeds"))
       )
 
-      When(s"the test command is invoked with the module selectors ${runsBySelector.map(_._1).mkString(" ")}")
-      val json = new RecordingJsonWriter
-      consolidatedInOrder(json, runsBySelector)
+      When(s"the test command is invoked with the module selectors ${runsByModule.map((module, _) => module.value).mkString(" ")}")
+      val json = jsonOutputOfModulesInOrder(runsByModule)
 
       Then("the JSON output's root holds exactly the module nodes B1.test, alpha.test, b10.test, b2.test and beta.test, in that order")
       json.root("contents").items.map(_("name")) shouldBe Vector("B1.test", "alpha.test", "b10.test", "b2.test", "beta.test").map(text)

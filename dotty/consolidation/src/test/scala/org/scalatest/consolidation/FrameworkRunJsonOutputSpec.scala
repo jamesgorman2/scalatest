@@ -18,9 +18,8 @@ final class FrameworkRunJsonOutputSpec extends AnyFeatureSpec with GivenWhenThen
 
     Scenario("A message sent from another thread records that thread") {
       Given("the module holds the one suite RowSuite, an AnyFunSuite whose test talks calls info(\"away\") on another thread and waits for it")
-      val eventLog = eventLogOfFrameworkRun(Seq(classOf[samples.RowSuite]))
       When("the test command is invoked as mill scalatest/test core.test -fJ <report>")
-      val json = jsonOutputOfRun(eventLog)
+      val json = jsonOutputOfRun(eventLogOfFrameworkRun(Seq(classOf[samples.RowSuite])))
 
       Then("test talks's output is the message, with a thread other than the test's")
       val test = json.node(NodeKind.Test, "talks")
@@ -34,9 +33,8 @@ final class FrameworkRunJsonOutputSpec extends AnyFeatureSpec with GivenWhenThen
 
     Scenario("A message holding characters JSON must escape is written as valid UTF-8 and reads back unchanged") {
       Given("EscapeSuite, whose test `escapes` calls info with a tab, a quote, a backslash, a bell, é, an emoji and a lone surrogate")
-      val eventLog = eventLogOfFrameworkRun(Seq(classOf[samples.EscapeSuite]))
       When("the test command is invoked as mill scalatest/test core.test -fJ <report>")
-      val json = jsonOutputOfRun(eventLog)
+      val json = jsonOutputOfRun(eventLogOfFrameworkRun(Seq(classOf[samples.EscapeSuite])))
 
       Then("the file is valid UTF-8 and holds no JSON null")
       encodesAsValidUtf8(json.text) shouldBe true

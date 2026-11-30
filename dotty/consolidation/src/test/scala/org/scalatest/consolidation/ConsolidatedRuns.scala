@@ -256,18 +256,18 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   def structureOf(suite: String, nodes: String): String =
     (Vector("structure", s"""  suite "$suite", class "samples.$suite"""") ++ ConsolidatedRuns.nested(nodes, depth = 2)).mkString("\n")
 
-  def suiteRuns(suite: String, test: String = "t", occurrenceAmongTestsOfItsName: Int = 1): TestRunPart =
+  def suiteRuns(suite: String, tests: Seq[String], occurrenceAmongTestsOfItsName: Int): TestRunPart =
     TestRunPart.Events(
       eventLogOfSuite(
         suite,
-        s"""test "$test", label "- $test"""",
-        s"""test "$test" #$occurrenceAmongTestsOfItsName: TestStarting""",
-        s"""test "$test" #$occurrenceAmongTestsOfItsName: TestSucceeded"""
+        tests.map(test => s"""test "$test", label "- $test"""").mkString("\n"),
+        tests.flatMap(test => Vector(s"""test "$test" #$occurrenceAmongTestsOfItsName: TestStarting""", s"""test "$test" #$occurrenceAmongTestsOfItsName: TestSucceeded"""))*
       )
     )
 
-  def runOfSuites(suites: String*): Vector[TestRunPart] =
-    runStarts +: suites.zipWithIndex.map((suite, index) => suiteRuns(suite, occurrenceAmongTestsOfItsName = index + 1)).toVector :+ runEndsCompleted
+  // The suites of a run share their tests' names, so each suite's events name its tests by their occurrence in the run.
+  def runOfSuites(testsBySuite: (String, Seq[String])*): Vector[TestRunPart] =
+    runStarts +: testsBySuite.zipWithIndex.map { case ((suite, tests), index) => suiteRuns(suite, tests, occurrenceAmongTestsOfItsName = index + 1) }.toVector :+ runEndsCompleted
 
   def workerAt(forkGroup: Int, workerIndex: Int): Worker =
     Worker(ForkGroup.at(forkGroup), WorkerIndex(workerIndex))

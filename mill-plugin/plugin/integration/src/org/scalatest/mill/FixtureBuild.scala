@@ -24,8 +24,6 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   private val coreModule: String = "core"
 
-  def testSources: os.Path = testSourcesOf(coreModule)
-
   def samples: os.Path = samplesOf(coreModule)
 
   def samplesOf(module: String): os.Path = testSourcesOf(module) / "samples"

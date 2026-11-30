@@ -56,8 +56,8 @@ final class JsonOutputTreeSpec extends AnyFeatureSpec with GivenWhenThen with sh
     Scenario("Both outputs hold the same suites, scopes and tests in the same order") {
       Given("suites holding a nested suite, scopes nested in scopes, a pending scope, and tests of every outcome except aborted")
       And("a suite wrapped with ConfigMapWrapperSuite, holding a scope whose tests two instances of the suite register")
-      val eventLog = eventLogOfFrameworkRun(Seq(classOf[samples.NestingSuite], classOf[samples.OutcomesSpec], classOf[samples.WrappedSpec]))
       When("the test command is invoked as mill scalatest/test core.test -fJ <report>")
+      val eventLog = eventLogOfFrameworkRun(Seq(classOf[samples.NestingSuite], classOf[samples.OutcomesSpec], classOf[samples.WrappedSpec]))
       val humanReadable = new HumanReadableLines
       val json = new RecordingJsonWriter
       consolidateInto(Vector(humanReadable.uncoloured, json))(_.addRunOf(eventLog))
