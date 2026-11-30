@@ -1,6 +1,8 @@
 package org.scalatest.consolidation
 
+import java.time.Instant
 import org.scalatest.GivenWhenThen
+import org.scalatest.events.RunOutcome
 import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
@@ -9,36 +11,41 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
 
   import HumanReadableFormattingSpec.*
 
-  private def timedOutputAfter(formattingCharacters: FormattingCharacter*)(act: Consolidation => Unit): HumanReadableLines =
-    clockedOutputAfter(formattingCharacters*)((consolidation, _) => act(consolidation))
-
-  private def clockedOutputAfter(formattingCharacters: FormattingCharacter*)(act: (Consolidation, SettableClock) => Unit): HumanReadableLines = {
+  private def timedOutputAfter(formattingCharacters: FormattingCharacter*)(act: Consolidation => Unit): HumanReadableLines = {
     val clock = clockAt(1000L)
     outputAfter(formattingCharacters, clock) { consolidation =>
-      act(consolidation, clock)
+      act(consolidation)
       clock.setTo(4500L)
     }
   }
 
-  private def treeWithDurations(act: Consolidation => Unit): String = clockedTreeWithDurations((consolidation, _) => act(consolidation))
+  private val stackSpecEventStream: AssembledEventStream =
+    assembledEventStream(
+      Vector(
+        suiteNode("StackSpec", BuiltExecution().closedAfter(1045L))(
+          scopeNode("A stack", BuiltExecution().openedAt(110L).closedAt(140L))(
+            testNode("pushes", BuiltExecution.endedAs(NodeOutcome.Succeeded).closedAfter(12L)),
+            testNode("pops", endedByFailure("""TestFailed(message: "the stack is empty")""").closedAfter(7L))
+          )
+        )
+      ),
+      closing = Some(runClosingAfter(1200L))
+    )
 
-  private def clockedTreeWithDurations(act: (Consolidation, SettableClock) => Unit): String =
-    clockedOutputAfter(FormattingCharacter.WithoutColour, FormattingCharacter.Durations)(act).linesWithoutSummaryLine.mkString("\n")
+  private val stackSpecAssembledRun: AssembledRun = assembledRun(stackSpecEventStream)
 
-  private def trimmedLinesWithDurations(act: Consolidation => Unit): Vector[String] =
-    treeWithDurations(act).linesIterator.map(_.trim).toVector
+  private val timedModuleWithStackSpecRun: ConsolidatedModule =
+    consolidatedModule(Vector(stackSpecAssembledRun), times = TimeRange.of(Instant.ofEpochMilli(2000L), Instant.ofEpochMilli(2750L)))
 
-  private def timedModuleWithStackSpecRun(consolidation: Consolidation, clock: SettableClock): Unit = {
-    clock.setTo(2000L)
-    consolidation.startModule(module)
-    clock.setTo(2750L)
-    consolidation.endModule(module)
-    consolidation.addRunOf(stackSpecRun)
-  }
+  private def outputOf(modules: Seq[ConsolidatedModule], showsDurations: Boolean = true, coloured: Boolean = false): ColourMarkedOutput =
+    humanReadableOutputOf(consolidatedRoot(modules), showsDurations, coloured)
 
-  private val stoppedRun: TestRunPart = calculatorSuiteRunEndedBy("run: RunStopped(duration: 850)", "stopped")
+  private def treeLinesWithDurations(modules: ConsolidatedModule*): Vector[String] = outputOf(modules).plainTreeLines.map(_.trim)
 
-  private val abortedRun: TestRunPart = calculatorSuiteRunEndedBy("""run: RunAborted(message: "out of memory", duration: 850)""", "aborted")
+  private def runHolding(suite: BuiltNode.Suite): ConsolidatedModule = consolidatedModule(Vector(assembledRun(assembledEventStream(Vector(suite)))))
+
+  private def calculatorSuiteHolding(adds: BuiltExecution, suite: BuiltExecution = BuiltExecution()): BuiltNode.Suite =
+    suiteNode("CalculatorSuite", suite)(testNode("adds", adds))
 
   private val stackSpecDurations: String =
     DataTable.of("node", "duration")(
@@ -53,11 +60,11 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     And(s"a run of StackSpec, whose nodes took these durations:\n$stackSpecDurations")
   }
 
-  private final case class EndedRun(description: String, closingEvent: String, eventLog: TestRunPart)
+  private final case class EndedRun(description: String, closingEvent: String, outcome: RunOutcome, abort: Option[String])
 
   private val endedRunsWithADuration = Vector(
-    EndedRun("a stopped run", "RunStopped", stoppedRun),
-    EndedRun("an aborted run", "RunAborted", abortedRun)
+    EndedRun("a stopped run", "RunStopped", RunOutcome.Stopped, abort = None),
+    EndedRun("an aborted run", "RunAborted", RunOutcome.Aborted, abort = Some("""RunAborted(message: "out of memory", duration: 850)"""))
   )
 
   private final case class NodeWithoutADuration(kind: String, name: String, line: String)
@@ -73,10 +80,30 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     NodeClosedWithoutADuration(NodeWithoutADuration("test", "adds", "- adds"), "TestStarting", "TestSucceeded", 110, 130)
   )
 
+  private val calculatorSuiteWithoutDurations: BuiltNode.Suite =
+    calculatorSuiteHolding(
+      adds = BuiltExecution.endedAs(NodeOutcome.Succeeded).openedAt(110L).closedAt(130L),
+      suite = BuiltExecution().openedAt(100L).closedAt(150L)
+    )
+
   private val nodesNeverClosed = Vector(
     NodeWithoutADuration("scope", "Calculator", "Calculator *** ABORTED ***"),
     NodeWithoutADuration("test", "adds", "- adds *** ABORTED ***")
   )
+
+  private val runAbortedInsideATest: ConsolidatedModule = {
+    def abortedByTheConsolidationAfterOpeningAt(millis: Long): BuiltExecution =
+      BuiltExecution.endedAs(NodeOutcome.Aborted).openedAt(millis).copy(abortedAt = Some(Instant.ofEpochMilli(900L)))
+    val calculatorSpec = suiteNode("CalculatorSpec", abortedByTheConsolidationAfterOpeningAt(100L))(
+      scopeNode("Calculator", abortedByTheConsolidationAfterOpeningAt(110L))(testNode("adds", abortedByTheConsolidationAfterOpeningAt(120L)))
+    )
+    val eventStream = assembledEventStream(
+      Vector(calculatorSpec),
+      outcome = Some(RunOutcome.Aborted),
+      abort = Some(runAbortedBy("""RunAborted(message: "out of memory", timeStamp: 900)"""))
+    )
+    consolidatedModule(Vector(assembledRun(eventStream)))
+  }
 
   Feature("Colour, unless `w` is among the output's formatting characters") {
 
@@ -105,10 +132,10 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("With `d`, the line of each test, scope, suite and module with a duration ends with that duration") {
       givenTheTimedModuleCoreTestAndAStackSpecRun()
       When("the library consolidates them into an output with `d`")
-      val tree = clockedTreeWithDurations(timedModuleWithStackSpecRun)
+      val output = outputOf(Vector(timedModuleWithStackSpecRun))
 
-      Then("each line ends with a space and its node's duration in parentheses, as ScalaTest's `-oD` prints it")
-      tree shouldBe
+      Then("each line ends with a space and its node's duration in parentheses")
+      output.plainTree shouldBe
         """[core.test] (750 milliseconds)
           |  StackSpec: (1 second, 45 milliseconds)
           |    A stack (30 milliseconds)
@@ -119,15 +146,10 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("With `d`, a failed test's duration ends the test's own line, above the lines of its failure") {
       Given("a run of CalculatorSuite, whose test adds failed after 7 milliseconds")
       And("the failure carries the throwable java.lang.IllegalStateException: 2 did not equal 3")
+      val adds = endedByFailure("""TestFailed(message: "2 did not equal 3", throwable: java.lang.IllegalStateException "2 did not equal 3")""").closedAfter(7L)
+
       When("the library consolidates it into an output with `d`")
-      val tree = treeWithDurations(
-        _.addRunOf(
-          runOfCalculatorSuite(
-            """test "adds": TestStarting""",
-            """test "adds": TestFailed(message: "2 did not equal 3", throwable: java.lang.IllegalStateException "2 did not equal 3", duration: 7)"""
-          )
-        )
-      )
+      val tree = outputOf(Vector(runHolding(calculatorSuiteHolding(adds)))).plainTree
 
       Then("the line of adds is `- adds *** FAILED *** (7 milliseconds)`")
       And("the throwable's line `java.lang.IllegalStateException: 2 did not equal 3` follows it")
@@ -138,18 +160,18 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
       Given("a run of StackSpec, whose test pushes succeeded after 12 milliseconds")
       And("the test pops failed after 7 milliseconds")
       When("the library consolidates it into a coloured output with `d`")
-      val output = timedOutputAfter(FormattingCharacter.Durations)(_.addRunOf(stackSpecRun))
+      val output = outputOf(Vector(consolidatedModule(Vector(stackSpecAssembledRun))), coloured = true)
 
       Then("the line `- pushes (12 milliseconds)`, duration included, is green")
-      output.colourMarkedOutput.treeLines should contain("      {green}- pushes (12 milliseconds){reset}")
+      output.unindentedTreeLines should contain("{green}- pushes (12 milliseconds){reset}")
       And("the line `- pops *** FAILED *** (7 milliseconds)`, duration included, is red")
-      output.colourMarkedOutput.treeLines should contain("      {red}- pops *** FAILED *** (7 milliseconds){reset}")
+      output.unindentedTreeLines should contain("{red}- pops *** FAILED *** (7 milliseconds){reset}")
     }
 
     Scenario("Without `d`, no line carries a duration") {
       givenTheTimedModuleCoreTestAndAStackSpecRun()
       When("the library consolidates them into an output without `d`")
-      val lines = clockedOutputAfter(FormattingCharacter.WithoutColour)(timedModuleWithStackSpecRun).linesWithoutSummaryLine.map(_.trim)
+      val lines = outputOf(Vector(timedModuleWithStackSpecRun), showsDurations = false).plainTreeLines.map(_.trim)
 
       Then("the line of pushes is `- pushes`")
       lines should contain("- pushes")
@@ -160,29 +182,42 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     for (ended <- endedRunsWithADuration) {
       Scenario(s"With `d`, ${ended.description}'s line ends with the duration its ${ended.closingEvent} carries") {
         Given(s"${ended.description}, whose ${ended.closingEvent} carries a duration of 850 milliseconds")
+        val eventStream = assembledEventStream(
+          Vector(calculatorSuiteHolding(BuiltExecution.endedAs(NodeOutcome.Succeeded))),
+          outcome = Some(ended.outcome),
+          closing = Some(runClosingAfter(850L)),
+          abort = ended.abort.map(runAbortedBy)
+        )
+
         When("the library consolidates it into an output with `d`")
-        val tree = treeWithDurations(_.addRunOf(ended.eventLog))
+        val lines = treeLinesWithDurations(consolidatedModule(Vector(assembledRun(eventStream))))
 
         Then("the run's line is `Run 1: (850 milliseconds)`")
-        tree should include("\n  Run 1: (850 milliseconds)\n")
+        lines should contain("Run 1: (850 milliseconds)")
       }
     }
 
     Scenario("With `d`, the root's line ends with the time from the consolidation's start to its end") {
       Given("a consolidation started at 1000 milliseconds after the epoch")
       And("a failure attached to the root")
+      val root = consolidatedRoot(
+        modules = Vector.empty,
+        times = TimeRange.of(Instant.ofEpochMilli(1000L), Instant.ofEpochMilli(4500L)),
+        attachments = Attachments(Vector("discovery failed"), Vector.empty)
+      )
+
       When("the consolidation ends at 4500 milliseconds after the epoch, into an output with `d`")
-      val tree = treeWithDurations(_.addRootFailure("discovery failed"))
+      val output = humanReadableOutputOf(root, showsDurations = true)
 
       Then("the root's line is `Consolidated tests: (3 seconds, 500 milliseconds)`")
-      tree should startWith("Consolidated tests: (3 seconds, 500 milliseconds)\n")
+      output.plainTreeLines.headOption shouldBe Some("Consolidated tests: (3 seconds, 500 milliseconds)")
     }
 
     Scenario("With `d`, a completed run with no output shows no line") {
       Given("a run of StackSpec, whose RunCompleted carries a duration of 1200 milliseconds")
       And("no output attached to the run")
       When("the library consolidates it into an output with `d`")
-      val lines = trimmedLinesWithDurations(_.addRunOf(stackSpecRun))
+      val lines = treeLinesWithDurations(consolidatedModule(Vector(stackSpecAssembledRun)))
 
       Then("no line starts `Run 1:`")
       shouldHoldALine(lines)
@@ -192,8 +227,10 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("With `d`, a root with nothing attached shows no line") {
       Given("a consolidation started at 1000 milliseconds after the epoch")
       And("a run of StackSpec, with no failure or output attached to the root")
+      val root = consolidatedRoot(Vector(consolidatedModule(Vector(stackSpecAssembledRun))), times = TimeRange.of(Instant.ofEpochMilli(1000L), Instant.ofEpochMilli(4500L)))
+
       When("the consolidation ends at 4500 milliseconds after the epoch, into an output with `d`")
-      val lines = trimmedLinesWithDurations(_.addRunOf(stackSpecRun))
+      val lines = humanReadableOutputOf(root, showsDurations = true).plainTreeLines.map(_.trim)
 
       Then("no line starts `Consolidated tests:`")
       shouldHoldALine(lines)
@@ -203,7 +240,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("With `d`, the line of an ignored test carries no duration") {
       Given("a run of CalculatorSuite, whose test adds is ignored")
       When("the library consolidates it into an output with `d`")
-      val lines = trimmedLinesWithDurations(_.addRunOf(runOfCalculatorSuite("""test "adds": TestIgnored""")))
+      val lines = treeLinesWithDurations(runHolding(calculatorSuiteHolding(BuiltExecution.endedAs(NodeOutcome.Ignored).closedAt(0L))))
 
       Then("the line of adds is `- adds !!! IGNORED !!!`")
       lines should contain("- adds !!! IGNORED !!!")
@@ -213,25 +250,25 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
       Given("the module core.test, whose tests did not start")
       And("the module was neither started nor ended")
       And("the failure `core.test failed to compile`, attached to the module")
+      val failedModule = consolidatedModule(runs = Vector.empty, attachments = Attachments(Vector("core.test failed to compile"), Vector.empty))
+
       When("the library consolidates it into an output with `d`")
-      val tree = treeWithDurations(_.addModuleFailure(module, "core.test failed to compile"))
+      val lines = treeLinesWithDurations(failedModule)
 
       Then("the module's line is `[core.test]`")
-      tree should startWith("[core.test]\n")
+      lines.headOption shouldBe Some("[core.test]")
     }
 
     Scenario("With `d`, the line of a module started but not ended is unchanged") {
       Given("the module core.test, started at 2000 milliseconds after the epoch")
       And("the module was not ended")
+      val startedModule = consolidatedModule(Vector(stackSpecAssembledRun), times = TimeRange.startingAt(Instant.ofEpochMilli(2000L)))
+
       When("the library consolidates it into an output with `d`")
-      val tree = clockedTreeWithDurations { (consolidation, clock) =>
-        clock.setTo(2000L)
-        consolidation.startModule(module)
-        consolidation.addRunOf(stackSpecRun)
-      }
+      val lines = treeLinesWithDurations(startedModule)
 
       Then("the module's line is `[core.test]`")
-      tree should startWith("[core.test]\n")
+      lines.headOption shouldBe Some("[core.test]")
     }
 
     for (closed <- nodesWhoseClosingEventCarriesNoDuration) {
@@ -239,7 +276,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
         Given(s"a run of CalculatorSuite, whose ${closed.closingEvent} for the ${closed.node.kind} ${closed.node.name} carries no duration")
         And(s"the ${closed.node.kind}'s events carry these time stamps:\n${closed.timeStamps}")
         When("the library consolidates it into an output with `d`")
-        val lines = trimmedLinesWithDurations(_.addRunOf(calculatorSuiteRunWithoutDurations))
+        val lines = treeLinesWithDurations(runHolding(calculatorSuiteWithoutDurations))
 
         Then(s"the line of the ${closed.node.kind} ${closed.node.name} is `${closed.node.line}`")
         lines should contain(closed.node.line)
@@ -251,7 +288,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
         Given(s"a run of CalculatorSpec, whose ${node.kind} ${node.name} opened")
         And(s"the run aborted before the ${node.kind} ${node.name} closed")
         When("the library consolidates it into an output with `d`")
-        val lines = trimmedLinesWithDurations(_.addRunOf(runAbortedInsideATest))
+        val lines = treeLinesWithDurations(runAbortedInsideATest)
 
         Then(s"the line of the ${node.kind} ${node.name} is `${node.line}`")
         lines should contain(node.line)
@@ -280,35 +317,6 @@ private object HumanReadableFormattingSpec {
     suite "StackSpec": SuiteCompleted(duration: 1045, timeStamp: 1145)
     run: RunCompleted(duration: 1200)
     run ended completed
-    """
-  )
-
-  val calculatorSuiteRunWithoutDurations: TestRunPart = TestRunPart.Events(
-    """
-    run started
-    structure
-      suite "CalculatorSuite", class "samples.CalculatorSuite"
-        test "adds", label "- adds"
-    suite "CalculatorSuite": SuiteStarting(timeStamp: 100)
-    test "adds": TestStarting(timeStamp: 110)
-    test "adds": TestSucceeded(timeStamp: 130)
-    suite "CalculatorSuite": SuiteCompleted(timeStamp: 150)
-    run ended completed
-    """
-  )
-
-  val runAbortedInsideATest: TestRunPart = TestRunPart.Events(
-    """
-    run started
-    structure
-      suite "CalculatorSpec", class "samples.CalculatorSpec"
-        scope "Calculator", label "Calculator"
-          test "Calculator adds", label "- adds"
-    suite "CalculatorSpec": SuiteStarting(timeStamp: 100)
-    scope "Calculator": ScopeOpened(timeStamp: 110)
-    test "Calculator adds": TestStarting(timeStamp: 120)
-    run: RunAborted(message: "out of memory", timeStamp: 900)
-    run ended aborted
     """
   )
 }

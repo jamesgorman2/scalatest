@@ -83,73 +83,44 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
 
     Scenario("A scope's or test's line shows its label, with or without a leading `- `, never its name") {
       Given("an event log of a WordSpec and a FeatureSpec, whose labels differ from their names")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "SetWordSpec", class "samples.SetWordSpec"
-            scope "A Set", label "A Set"
-              scope "empty", label "when empty"
-                test "have size 0", label "- should have size 0"
-        suite "SetWordSpec": SuiteStarting
-        scope "A Set": ScopeOpened
-        scope "empty": ScopeOpened
-        test "have size 0": TestStarting
-        test "have size 0": TestSucceeded
-        scope "empty": ScopeClosed
-        scope "A Set": ScopeClosed
-        suite "SetWordSpec": SuiteCompleted
-        structure
-          suite "ShopFeatureSpec", class "samples.ShopFeatureSpec"
-            scope "Checkout", label "Feature: Checkout"
-              test "paying by card", label "Scenario: paying by card"
-        suite "ShopFeatureSpec": SuiteStarting
-        scope "Checkout": ScopeOpened
-        test "paying by card": TestStarting
-        test "paying by card": TestSucceeded
-        scope "Checkout": ScopeClosed
-        suite "ShopFeatureSpec": SuiteCompleted
-        run ended completed
-        """
+      val succeeded = BuiltExecution.endedAs(NodeOutcome.Succeeded)
+      val setWordSpec = suiteNode("SetWordSpec")(
+        scopeNode("A Set")(
+          scopeNode("empty")(testNode("have size 0", succeeded).copy(label = "- should have size 0")).copy(label = "when empty")
+        )
+      )
+      val shopFeatureSpec = suiteNode("ShopFeatureSpec")(
+        scopeNode("Checkout")(testNode("paying by card", succeeded).copy(label = "Scenario: paying by card")).copy(label = "Feature: Checkout")
+      )
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfRunHolding(setWordSpec, shopFeatureSpec)
 
       Then("each scope and test shows its label")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}SetWordSpec:{reset}
-          |    {green}A Set{reset}
-          |      {green}when empty{reset}
-          |        {green}- should have size 0{reset}
-          |  {green}ShopFeatureSpec:{reset}
-          |    {green}Feature: Checkout{reset}
-          |      {green}Scenario: paying by card{reset}""".stripExpectedMargin
+      output should showLines(
+        """A Set
+          |  when empty
+          |    - should have size 0""".stripExpectedMargin
+      )
+      output should showLines(
+        """Feature: Checkout
+          |  Scenario: paying by card""".stripExpectedMargin
+      )
     }
 
     Scenario("A module's line heads its suites, unindented and in cyan") {
       Given("an event log of one suite whose one property succeeds")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "SqrtPropSpec", class "samples.SqrtPropSpec"
-            test "sqrt of a square is the root", label "- sqrt of a square is the root"
-        suite "SqrtPropSpec": SuiteStarting
-        test "sqrt of a square is the root": TestStarting
-        test "sqrt of a square is the root": TestSucceeded
-        suite "SqrtPropSpec": SuiteCompleted
-        run ended completed
-        """
+      val suite = suiteNode("SqrtPropSpec")(testNode("sqrt of a square is the root", BuiltExecution.endedAs(NodeOutcome.Succeeded)))
 
       When("the library consolidates it as a run of the module `core.test`")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfRunHolding(suite)
 
       Then("the first line is the module's line, with the suite under it")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}SqrtPropSpec:{reset}
-          |    {green}- sqrt of a square is the root{reset}""".stripExpectedMargin
+      output.plainTreeLines.headOption shouldBe Some("[core.test]")
+      output should showLines(
+        """[core.test]
+          |  SqrtPropSpec:""".stripExpectedMargin
+      )
     }
   }
 

@@ -1,5 +1,6 @@
 package org.scalatest.consolidation
 
+import java.time.Duration
 import java.time.Instant
 import org.scalatest.events.DecodedEvent
 import org.scalatest.events.NodeId
@@ -7,7 +8,10 @@ import org.scalatest.events.RunOutcome
 import org.scalatest.events.StructureNode
 import org.scalatest.events.SuiteId
 import org.scalatest.events.TestClassName
+import org.scalatest.events.TestEventLogEvent
 import org.scalatest.events.TestName
+import org.scalatest.events.TestRunBuilder
+import org.scalatest.events.TestRunPart
 
 /** A node's execution before its node is placed: placing the node assembles it with the node's children. */
 private[consolidation] final case class BuiltExecution(
@@ -22,11 +26,29 @@ private[consolidation] final case class BuiltExecution(
 
   def assembledWith(children: Vector[AssembledNode]): AssembledExecution =
     AssembledExecution(index, outcome, ending, opening, closing, abortedAt, messages, children)
+
+  /** Places every message before the node's first child. */
+  def withMessages(provided: ProvidedMessage*): BuiltExecution = copy(messages = provided.toVector.map(PlacedMessage(_, childrenBefore = 0)))
+
+  def openedAt(millis: Long): BuiltExecution = copy(opening = Some(BuiltExecution.nodeEventAt(millis, duration = None)))
+
+  /** Closes the execution with a closing event that carries no duration. */
+  def closedAt(millis: Long): BuiltExecution = copy(closing = Some(BuiltExecution.nodeEventAt(millis, duration = None)))
+
+  def closedAfter(durationMillis: Long): BuiltExecution = copy(closing = Some(BuiltExecution.nodeEventAt(0L, Some(Duration.ofMillis(durationMillis)))))
 }
 
 private[consolidation] object BuiltExecution {
 
   def endedAs(outcome: NodeOutcome): BuiltExecution = BuiltExecution(outcome = Some(outcome))
+
+  /** The execution of a node that never started, so has no execution index. */
+  def neverStartedAs(outcome: NodeOutcome): BuiltExecution = BuiltExecution(outcome = Some(outcome), index = None)
+
+  val notRun: BuiltExecution = neverStartedAs(NodeOutcome.NotRun)
+
+  private def nodeEventAt(millis: Long, duration: Option[Duration]): NodeEvent =
+    NodeEvent(Instant.ofEpochMilli(millis), duration, location = None, threadName = TestRunBuilder.defaultThreadName)
 }
 
 /** A node of a built tree before it is placed: placing it gives it, and each node below it, a `NodeId` and a position. */
@@ -119,6 +141,51 @@ private[consolidation] trait BuiltTrees {
 
   def testNode(name: String, execution: BuiltExecution = BuiltExecution()): BuiltNode.Test =
     BuiltNode.Test(name, s"- $name", ignored = false, execution)
+
+  /**
+   * An execution ended by a `TestFailed`, `TestCanceled` or `SuiteAborted`, written as an event of the test-event
+   * notation with no node, such as `TestFailed(message: "boom")`. Its outcome is the one the event gives.
+   */
+  def endedByFailure(event: String): BuiltExecution = {
+    val ending = decodedEventWritten(event) match {
+      case failure: DecodedEvent.NodeFailure => FailureEnding.of(failure)
+      case _ => throw new IllegalArgumentException(s"$event is not a TestFailed, TestCanceled or SuiteAborted")
+    }
+    val outcome = ending match {
+      case _: FailureEnding.TestFailed => NodeOutcome.Failed
+      case _: FailureEnding.TestCanceled => NodeOutcome.Canceled
+      case _: FailureEnding.SuiteAborted => NodeOutcome.Aborted
+    }
+    BuiltExecution(outcome = Some(outcome), ending = Some(ending))
+  }
+
+  /** A message written as an event of the test-event notation with no node, such as `InfoProvided(message: "hi")`. */
+  def providedMessage(event: String): ProvidedMessage =
+    decodedEventWritten(event) match {
+      case message: DecodedEvent.Message => ProvidedMessage.of(message)
+      case _ => throw new IllegalArgumentException(s"$event is not a message")
+    }
+
+  /** A `RunAborted` written as an event of the test-event notation with no node. */
+  def runAbortedBy(event: String): DecodedEvent.RunAborted =
+    decodedEventWritten(event) match {
+      case aborted: DecodedEvent.RunAborted => aborted
+      case _ => throw new IllegalArgumentException(s"$event is not a RunAborted")
+    }
+
+  def runClosingAfter(durationMillis: Long): RunClosing = RunClosing(Instant.EPOCH, Some(Duration.ofMillis(durationMillis)), summary = None)
+
+  def stdout(line: String): RunOutput = RunOutput.Captured(CapturedLine.Stdout(line))
+
+  def stderr(line: String): RunOutput = RunOutput.Captured(CapturedLine.Stderr(line))
+
+  def runMessage(event: String): RunOutput = RunOutput.Message(providedMessage(event))
+
+  private def decodedEventWritten(event: String): DecodedEvent =
+    TestRunBuilder.build(TestRunPart.Events(s"run: $event")).events.map(_.event) match {
+      case Vector(TestEventLogEvent.ScalaTestEvent(_, decoded)) => decoded
+      case events => throw new IllegalArgumentException(s"$event is not one event: $events")
+    }
 
   def assembledTopLevelSuites(suites: BuiltNode.Suite*): Vector[AssembledNode] = BuiltNode.placedAtTopLevel(suites.toVector)
 

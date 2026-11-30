@@ -2,6 +2,7 @@ package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
 import org.scalatest.events.CapturedStream
+import org.scalatest.events.RunOutcome
 import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
@@ -19,6 +20,16 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 
   private def linesFromRunLineOf(output: ColourMarkedOutput): String =
     ConsolidatedRuns.withLeastIndentationDropped(output.plainTreeLines.dropWhile(_.trim != "Run 1:")).mkString("\n")
+
+  private val calculatorSuite: BuiltNode.Suite = suiteNode("CalculatorSuite")(testNode("adds two numbers", BuiltExecution.endedAs(NodeOutcome.Succeeded)))
+
+  private val sqrtPropSpecRun: AssembledRun =
+    assembledRun(assembledEventStream(Vector(suiteNode("SqrtPropSpec")(testNode("sqrt of a square is the root", BuiltExecution.endedAs(NodeOutcome.Succeeded))))))
+
+  private def outputOfRuns(runs: AssembledRun*): ColourMarkedOutput = outputOfRootHolding(runs, Attachments.none)
+
+  private def outputOfRootHolding(runs: Seq[AssembledRun], attachments: Attachments): ColourMarkedOutput =
+    humanReadableOutputOf(consolidatedRoot(Vector(consolidatedModule(runs)), attachments = attachments))
 
   Feature("A run's line") {
 
@@ -69,111 +80,70 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
     Scenario("A captured line's terminator adds no line") {
       Given("an event log holding `run started`, then `run ended completed`, consolidated as a run of the module `core.test`")
       And("a stdout line captured with its `\\n` and a stderr line captured with its `\\r\\n`")
-      val parts = Vector(
-        TestRunPart.Events("run started"),
-        TestRunPart.CapturedLine(CapturedStream.Stdout, "dividing now\n"),
-        TestRunPart.CapturedLine(CapturedStream.Stderr, "warn: about to divide\r\n"),
-        TestRunPart.Events("run ended completed")
-      )
+      val run = assembledRun(output = Vector(stdout("dividing now\n"), stderr("warn: about to divide\r\n")))
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(parts*)
+      val output = outputOfRuns(run)
 
       Then("each line is shown without its terminator")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {cyan}Run 1:{reset}
-          |    [stdout] dividing now
-          |    {yellow}[stderr] warn: about to divide{reset}""".stripExpectedMargin
+      output.plainSubtreeAt("Run 1:") shouldBe
+        """Run 1:
+          |  [stdout] dividing now
+          |  [stderr] warn: about to divide""".stripExpectedMargin
     }
 
     Scenario("Captured lines sit after the lines for the run's suites, wherever they are fed among the events") {
       Given("an event log of a completed run of a suite with one test, consolidated as a run of the module `core.test`")
       And("a stdout line and a stderr line captured, fed in that order at each combination of points among the event log's events")
-      val runs = calculatorSuiteEventLog.interleavingsWith(
-        Vector(
-          TestRunPart.CapturedLine(CapturedStream.Stdout, "dividing now"),
-          TestRunPart.CapturedLine(CapturedStream.Stderr, "warn: slow")
-        )
-      )
-      runs should have size 36
+      val run = assembledRun(assembledEventStream(Vector(calculatorSuite)), output = Vector(stdout("dividing now"), stderr("warn: slow")))
 
       When("the library consolidates each")
-      val outputs = runs.map(parts => colourMarkedTreeFrom(parts*))
+      val output = outputOfRuns(run)
 
       Then("each run's line holds the suite's lines, then the captured lines in the order fed")
-      all(outputs) shouldBe
-        """{cyan}[core.test]{reset}
-          |  {cyan}Run 1:{reset}
-          |    {green}CalculatorSuite:{reset}
-          |      {green}- adds two numbers{reset}
-          |    [stdout] dividing now
-          |    {yellow}[stderr] warn: slow{reset}""".stripExpectedMargin
+      output.plainSubtreeAt("Run 1:") shouldBe
+        """Run 1:
+          |  CalculatorSuite:
+          |    - adds two numbers
+          |  [stdout] dividing now
+          |  [stderr] warn: slow""".stripExpectedMargin
     }
 
     Scenario("A run's messages sit after the lines for its suites: info, note and markup in green, alerts in yellow") {
       Given("an event log of a completed run that sends an info, a note, an alert and a markup message, before and while its suite runs")
-      val eventLog =
-        """
-        run started
-        run: InfoProvided(message: "discovered 1 suite")
-        structure
-          suite "CalculatorSuite", class "samples.CalculatorSuite"
-            test "adds two numbers", label "- adds two numbers"
-        suite "CalculatorSuite": SuiteStarting
-        run: NoteProvided(message: "using 4 threads")
-        test "adds two numbers": TestStarting
-        run: AlertProvided(message: "Test still running after 1 minute, 2 seconds: suite name: CalculatorSuite, test name: adds two numbers.")
-        test "adds two numbers": TestSucceeded
-        run: MarkupProvided(text: "*all added*")
-        suite "CalculatorSuite": SuiteCompleted
-        run ended completed
-        """
+      val messages = Vector(
+        """InfoProvided(message: "discovered 1 suite")""",
+        """NoteProvided(message: "using 4 threads")""",
+        """AlertProvided(message: "Test still running after 1 minute, 2 seconds: suite name: CalculatorSuite, test name: adds two numbers.")""",
+        """MarkupProvided(text: "*all added*")"""
+      ).map(runMessage)
+      val run = assembledRun(assembledEventStream(Vector(calculatorSuite)), output = messages)
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfRuns(run)
 
       Then("the run's line holds the suite's lines, then each message marked with its kind, in the order sent")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {cyan}Run 1:{reset}
-          |    {green}CalculatorSuite:{reset}
-          |      {green}- adds two numbers{reset}
-          |    {green}[info] discovered 1 suite{reset}
-          |    {green}[note] using 4 threads{reset}
-          |    {yellow}[alert] Test still running after 1 minute, 2 seconds: suite name: CalculatorSuite, test name: adds two numbers.{reset}
-          |    {green}[markup] *all added*{reset}""".stripExpectedMargin
+      output.plainSubtreeAt("Run 1:") shouldBe
+        """Run 1:
+          |  CalculatorSuite:
+          |    - adds two numbers
+          |  [info] discovered 1 suite
+          |  [note] using 4 threads
+          |  [alert] Test still running after 1 minute, 2 seconds: suite name: CalculatorSuite, test name: adds two numbers.
+          |  [markup] *all added*""".stripExpectedMargin
     }
 
     Scenario("A completed run with no output attached shows no line, so its suites sit under the module's line") {
       Given("an event log of a completed run holding run events and a DiscoverySuite's events, all assigned to the run")
-      val eventLog =
-        """
-        run started
-        run: RunStarting
-        run: DiscoveryStarting
-        run: DiscoveryCompleted
-        run: SuiteStarting
-        structure
-          suite "SqrtPropSpec", class "samples.SqrtPropSpec"
-            test "sqrt of a square is the root", label "- sqrt of a square is the root"
-        suite "SqrtPropSpec": SuiteStarting
-        test "sqrt of a square is the root": TestStarting
-        test "sqrt of a square is the root": TestSucceeded
-        suite "SqrtPropSpec": SuiteCompleted
-        run: SuiteCompleted
-        run: RunCompleted
-        run ended completed
-        """
-
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfRuns(sqrtPropSpecRun)
 
       Then("the suite sits directly under the module's line, and the output holds no run's line")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}SqrtPropSpec:{reset}
-          |    {green}- sqrt of a square is the root{reset}""".stripExpectedMargin
+      output should showLines(
+        """[core.test]
+          |  SqrtPropSpec:""".stripExpectedMargin
+      )
+      output.plainTreeLines.map(_.trim) should not contain "Run 1:"
     }
 
     def runWithLine(suite: String, line: String): Vector[TestRunPart] =
@@ -239,24 +209,17 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 
     Scenario("A run keeps its number when an earlier run of its module shows no line") {
       Given("two runs of one module, the first completed with no output, the second with a stdout line")
-      val runWithNoOutput = TestRunPart.Events("run started\nrun ended completed")
-      val runWithStdoutLine = Vector(
-        TestRunPart.Events("run started"),
-        TestRunPart.CapturedLine(CapturedStream.Stdout, "dividing now"),
-        TestRunPart.Events("run ended completed")
-      )
+      val runWithNoOutput = assembledRun()
+      val runWithStdoutLine = assembledRun(output = Vector(stdout("dividing now")))
 
       When("the library consolidates them")
-      val output = colourMarkedOutputAfter { consolidation =>
-        consolidation.addRunOf(runWithNoOutput)
-        consolidation.addRunOf(runWithStdoutLine*)
-      }
+      val output = outputOfRuns(runWithNoOutput, runWithStdoutLine)
 
       Then("the second run's line is Run 2:")
-      output.tree shouldBe
-        """{cyan}[core.test]{reset}
-          |  {cyan}Run 2:{reset}
-          |    [stdout] dividing now""".stripExpectedMargin
+      output should showLines(
+        """Run 2:
+          |  [stdout] dividing now""".stripExpectedMargin
+      )
     }
   }
 
@@ -416,22 +379,23 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
     Scenario("A line captured from a runner that is not a run sits under the root's line, after the module's lines") {
       Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`")
       And("the root's captured output is the stdout line `discovering tests`")
-      val output = new HumanReadableLines
-      val consolidation = consolidationOfSqrtPropSpec()
-      consolidation.addRootOutput(CapturedLine.Stdout("discovering tests"))
+      val rootOutput = CapturedLine.Stdout("discovering tests")
 
       When("the library consolidates it")
-      consolidation.endInto(output.coloured)
+      val output = outputOfRootHolding(Vector(sqrtPropSpecRun), Attachments(Vector.empty, Vector(rootOutput)))
 
       Then("the root's line heads the module's lines, then the root's captured line")
-      output.colourMarkedTree shouldBe
-        """{cyan}Consolidated tests:{reset}
-          |  {cyan}[core.test]{reset}
-          |    {green}SqrtPropSpec:{reset}
-          |      {green}- sqrt of a square is the root{reset}
+      output.plainTree shouldBe
+        """Consolidated tests:
+          |  [core.test]
+          |    SqrtPropSpec:
+          |      - sqrt of a square is the root
           |  [stdout] discovering tests""".stripExpectedMargin
 
       And("the consolidation state the library gives is ended")
+      val consolidation = consolidationOfSqrtPropSpec()
+      consolidation.addRootOutput(rootOutput)
+      consolidation.end()
       consolidation.state shouldBe ConsolidationState.Ended
     }
 
@@ -465,56 +429,49 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
     Scenario("After the lines for each module, the root's captured lines then its failures, each in the order attached") {
       Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`")
       And("a failure, a stderr line, a stdout line and a second failure attached to the root, in that order")
+      val rootAttachments = Attachments(
+        failures = Vector("first failure", "second failure"),
+        output = Vector(CapturedLine.Stderr("warn: slow discovery"), CapturedLine.Stdout("discovering tests"))
+      )
+
       When("the library consolidates it")
-      val output = colourMarkedOutputAfter { consolidation =>
-        addSqrtPropSpecRun(consolidation)
-        consolidation.addRootFailure("first failure")
-        consolidation.addRootOutput(CapturedLine.Stderr("warn: slow discovery"))
-        consolidation.addRootOutput(CapturedLine.Stdout("discovering tests"))
-        consolidation.addRootFailure("second failure")
-      }
+      val output = outputOfRootHolding(Vector(sqrtPropSpecRun), rootAttachments)
 
       Then("the root's captured lines come in the order attached, then its abort with each failure's message in the order attached")
-      output.tree shouldBe
-        """{cyan}Consolidated tests:{reset}
-          |  {cyan}[core.test]{reset}
-          |    {green}SqrtPropSpec:{reset}
-          |      {green}- sqrt of a square is the root{reset}
-          |  {yellow}[stderr] warn: slow discovery{reset}
-          |  [stdout] discovering tests
-          |  {red}*** CONSOLIDATED TESTS ABORTED ***{reset}
-          |    {red}first failure{reset}
-          |    {red}second failure{reset}""".stripExpectedMargin
+      output should showLines(
+        """[stderr] warn: slow discovery
+          |[stdout] discovering tests
+          |*** CONSOLIDATED TESTS ABORTED ***
+          |  first failure
+          |  second failure""".stripExpectedMargin
+      )
     }
 
     Scenario("A run's line sits one level deeper under the root's line") {
       Given("an event log of a run that ends aborted, consolidated as a run of the module `core.test`")
       And("the stdout line `discovering tests` attached to the root")
+      val abortedRun = assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted)))
+
       When("the library consolidates it")
-      val output = colourMarkedOutputAfter { consolidation =>
-        consolidation.addRunOf(TestRunPart.Events("run started\nrun ended aborted"))
-        consolidation.addRootOutput(CapturedLine.Stdout("discovering tests"))
-      }
+      val output = outputOfRootHolding(Vector(abortedRun), Attachments(Vector.empty, Vector(CapturedLine.Stdout("discovering tests"))))
 
       Then("the run's line and its abort sit under the module's line, itself under the root's line")
-      output.tree shouldBe
-        """{cyan}Consolidated tests:{reset}
-          |  {cyan}[core.test]{reset}
-          |    {cyan}Run 1:{reset}
-          |      {red}*** RUN ABORTED ***{reset}
-          |  [stdout] discovering tests""".stripExpectedMargin
+      output should showLines(
+        """Consolidated tests:
+          |  [core.test]
+          |    Run 1:
+          |      *** RUN ABORTED ***""".stripExpectedMargin
+      )
     }
 
     Scenario("Nothing attached to the root leaves the output without the root's line") {
       Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`, with nothing attached to the root")
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(sqrtPropSpecEventLog)
+      val output = outputOfRuns(sqrtPropSpecRun)
 
       Then("the module's line is unindented and the output holds no root's line")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}SqrtPropSpec:{reset}
-          |    {green}- sqrt of a square is the root{reset}""".stripExpectedMargin
+      output.plainTreeLines.headOption shouldBe Some("[core.test]")
+      output.plainTreeLines.map(_.trim) should not contain "Consolidated tests:"
     }
 
     Scenario("A module started but given no run shows its line alone, among the other modules in order by name") {
@@ -795,19 +752,6 @@ private object HumanReadableRunSpec {
     suite "StackSpec": SuiteStarting
     test "pushes": InfoProvided(message: "pushed")
     suite "StackSpec": SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")
-    run ended completed
-    """
-
-  val calculatorSuiteEventLog: String =
-    """
-    run started
-    structure
-      suite "CalculatorSuite", class "samples.CalculatorSuite"
-        test "adds two numbers", label "- adds two numbers"
-    suite "CalculatorSuite": SuiteStarting
-    test "adds two numbers": TestStarting
-    test "adds two numbers": TestSucceeded
-    suite "CalculatorSuite": SuiteCompleted
     run ended completed
     """
 

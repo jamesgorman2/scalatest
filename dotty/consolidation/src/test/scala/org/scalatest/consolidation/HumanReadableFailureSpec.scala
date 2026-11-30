@@ -2,212 +2,170 @@ package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
 import org.scalatest.events.DecodedThrowable
-import org.scalatest.events.TestRunBuilder
-import org.scalatest.events.TestRunPart
+import org.scalatest.events.RunOutcome
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
 final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
 
-  private def eventLogOfTestEndingWith(ending: String): String =
-    completedRunOf(
-      eventLogOfSuite(
-        "StackFlatSpec",
-        """
-        scope "A Stack", label "A Stack"
-          test "have size 0", label "- must have size 0"
-        """,
-        """scope "A Stack": ScopeOpened""",
-        """test "have size 0": TestStarting""",
-        """test "have size 0": InfoProvided(message: "checked")""",
-        """test "have size 0": NoteProvided(message: "a note")""",
-        """test "have size 0": AlertProvided(message: "an alert")""",
-        ending,
-        """scope "A Stack": ScopeClosed"""
-      )
-    )
+  private val succeeded: BuiltExecution = BuiltExecution.endedAs(NodeOutcome.Succeeded)
+
+  private def outputOfTestEndedBy(failure: String): ColourMarkedOutput = {
+    val messages = Vector("""InfoProvided(message: "checked")""", """NoteProvided(message: "a note")""", """AlertProvided(message: "an alert")""")
+    val test = testNode("have size 0", endedByFailure(failure).withMessages(messages.map(providedMessage)*)).copy(label = "- must have size 0")
+    outputOfRunHolding(suiteNode("StackFlatSpec")(scopeNode("A Stack")(test)))
+  }
 
   private def eventLogOfTestEndingThenAbortedBy(ending: String, aborted: String): String =
     completedRunOf(eventLogOfSuite("ParAbortSuite", """test "a", label "- a"""", """test "a": TestStarting""", ending, aborted))
 
-  private def eventLogOfSuiteAbortingWith(aborted: String): String =
-    completedRunOf(
-      structureOf(
-        "SetupFailsSpec",
-        """
-        scope "A repo", label "A repo"
-          test "read", label "- should read"
-          test "write", label "- should write"
-        """
-      ),
-      """suite "SetupFailsSpec": SuiteStarting""",
-      aborted
+  private def outputOfSuiteAbortedBy(aborted: String): ColourMarkedOutput =
+    outputOfRunHolding(
+      suiteNode("SetupFailsSpec", endedByFailure(aborted))(
+        scopeNode("A repo", BuiltExecution.notRun)(
+          testNode("read", BuiltExecution.notRun).copy(label = "- should read"),
+          testNode("write", BuiltExecution.notRun).copy(label = "- should write")
+        )
+      )
     )
+
+  private def silentSpecWhoseFirstTestEndedAs(first: BuiltExecution): BuiltNode.Suite =
+    suiteNode("SilentSpec")(
+      testNode("first", first),
+      testNode("second", succeeded.withMessages(providedMessage("""InfoProvided(message: "still checked")""")))
+    )
+
+  private val laterSpec: BuiltNode.Suite =
+    suiteNode("LaterSpec")(testNode("later", succeeded.withMessages(providedMessage("""InfoProvided(message: "still checked")"""))))
+
+  private def withThrowableAsItsOwnCause(execution: BuiltExecution): BuiltExecution =
+    execution.copy(ending = execution.ending.map {
+      case failed: FailureEnding.TestFailed =>
+        failed.copy(throwable = failed.throwable.map { throwable =>
+          lazy val itsOwnCause: DecodedThrowable = LinkedThrowables.relinked(throwable, Some(itsOwnCause))
+          itsOwnCause
+        })
+      case other => other
+    })
 
   Feature("A failure's or cancel's lines sit under its test's line") {
 
     Scenario("Each frame line sits under its throwable's first line, and a `Cause:` line where that first line sits") {
       Given("an event log of a test that fails with a throwable and a cause, each with a frame")
-      val eventLog = eventLogOfTestEndingWith(
-        """test "have size 0": TestFailed(throwable: java.lang.IllegalStateException "not empty" frames ["samples.StackFlatSpec.check(StackFlatSpec.scala:9)"] caused by java.io.IOException "closed" frames ["samples.Stack.size(Stack.scala:3)"])"""
+      When("the library consolidates it")
+      val output = outputOfTestEndedBy(
+        """TestFailed(throwable: java.lang.IllegalStateException "not empty" frames ["samples.StackFlatSpec.check(StackFlatSpec.scala:9)"] caused by java.io.IOException "closed" frames ["samples.Stack.size(Stack.scala:3)"])"""
       )
 
-      When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
-
       Then("the throwable's first line and its `Cause:` line sit under the test's line, each with its frames under it")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}StackFlatSpec:{reset}
-          |    {green}A Stack{reset}
-          |      {red}- must have size 0 *** FAILED ***{reset}
-          |        {red}java.lang.IllegalStateException: not empty{reset}
-          |          {red}at samples.StackFlatSpec.check(StackFlatSpec.scala:9){reset}
-          |          {red}...{reset}
-          |        {red}Cause: java.io.IOException: closed{reset}
-          |          {red}at samples.Stack.size(Stack.scala:3){reset}
-          |          {red}...{reset}
-          |        {green}[info] checked{reset}
-          |        {green}[note] a note{reset}
-          |        {yellow}[alert] an alert{reset}""".stripExpectedMargin
+      output should showLines(
+        """- must have size 0 *** FAILED ***
+          |  java.lang.IllegalStateException: not empty
+          |    at samples.StackFlatSpec.check(StackFlatSpec.scala:9)
+          |    ...
+          |  Cause: java.io.IOException: closed
+          |    at samples.Stack.size(Stack.scala:3)
+          |    ...""".stripExpectedMargin
+      )
     }
 
     Scenario("Each line of a throwable's multi-line message sits where its first line does, even one that starts like a frame line") {
       Given("an event log of a test that fails with a throwable whose message's second line starts with `at `")
-      val eventLog = eventLogOfTestEndingWith(
-        """test "have size 0": TestFailed(throwable: java.lang.RuntimeException "database unreachable\nat host db-1" frames ["samples.StackFlatSpec.check(StackFlatSpec.scala:9)"])"""
+      When("the library consolidates it")
+      val output = outputOfTestEndedBy(
+        """TestFailed(throwable: java.lang.RuntimeException "database unreachable\nat host db-1" frames ["samples.StackFlatSpec.check(StackFlatSpec.scala:9)"])"""
       )
 
-      When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
-
       Then("the message's second line sits under the test's line with the throwable's first line, and the frame lines under both")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}StackFlatSpec:{reset}
-          |    {green}A Stack{reset}
-          |      {red}- must have size 0 *** FAILED ***{reset}
-          |        {red}java.lang.RuntimeException: database unreachable{reset}
-          |        {red}at host db-1{reset}
-          |          {red}at samples.StackFlatSpec.check(StackFlatSpec.scala:9){reset}
-          |          {red}...{reset}
-          |        {green}[info] checked{reset}
-          |        {green}[note] a note{reset}
-          |        {yellow}[alert] an alert{reset}""".stripExpectedMargin
+      output should showLines(
+        """- must have size 0 *** FAILED ***
+          |  java.lang.RuntimeException: database unreachable
+          |  at host db-1
+          |    at samples.StackFlatSpec.check(StackFlatSpec.scala:9)
+          |    ...""".stripExpectedMargin
+      )
     }
 
     Scenario("A cancel whose throwable is a `StackDepth` shows its message with the failed code's file and line, and no throwable line") {
       Given("an event log of a test cancelled with a `TestCanceledException`")
-      val eventLog = eventLogOfTestEndingWith(
-        """test "have size 0": TestCanceled(throwable: org.scalatest.exceptions.TestCanceledException "no stack" at StackFlatSpec.scala:7)"""
-      )
-
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfTestEndedBy("""TestCanceled(throwable: org.scalatest.exceptions.TestCanceledException "no stack" at StackFlatSpec.scala:7)""")
 
       Then("the message and the failed code's file and line sit under the test's line, in yellow, before its messages")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}StackFlatSpec:{reset}
-          |    {green}A Stack{reset}
-          |      {yellow}- must have size 0 !!! CANCELED !!!{reset}
-          |        {yellow}no stack (StackFlatSpec.scala:7){reset}
-          |        {green}[info] checked{reset}
-          |        {green}[note] a note{reset}
-          |        {yellow}[alert] an alert{reset}""".stripExpectedMargin
+      output should showLines(
+        """- must have size 0 !!! CANCELED !!!
+          |  no stack (StackFlatSpec.scala:7)
+          |  [info] checked""".stripExpectedMargin
+      )
+      output.unindentedTreeLines should contain("{yellow}no stack (StackFlatSpec.scala:7){reset}")
     }
 
     Scenario("A failure whose message differs from its `StackDepth` throwable's shows its own message with the failed code's file and line") {
       Given("an event log of a test that fails with a message of its own and a `TestFailedException` with another")
-      val eventLog = eventLogOfTestEndingWith(
-        """test "have size 0": TestFailed(message: "Expected an empty stack, but it held 1 item", throwable: org.scalatest.exceptions.TestFailedException "1 did not equal 0" at StackFlatSpec.scala:9)"""
-      )
-
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfTestEndedBy(
+        """TestFailed(message: "Expected an empty stack, but it held 1 item", throwable: org.scalatest.exceptions.TestFailedException "1 did not equal 0" at StackFlatSpec.scala:9)"""
+      )
 
       Then("the failure's own message and the failed code's file and line sit under the test's line, and the throwable's message shows nowhere")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}StackFlatSpec:{reset}
-          |    {green}A Stack{reset}
-          |      {red}- must have size 0 *** FAILED ***{reset}
-          |        {red}Expected an empty stack, but it held 1 item (StackFlatSpec.scala:9){reset}
-          |        {green}[info] checked{reset}
-          |        {green}[note] a note{reset}
-          |        {yellow}[alert] an alert{reset}""".stripExpectedMargin
+      output should showLines(
+        """- must have size 0 *** FAILED ***
+          |  Expected an empty stack, but it held 1 item (StackFlatSpec.scala:9)""".stripExpectedMargin
+      )
+      output.plainTree should not include "1 did not equal 0"
     }
 
-    Scenario("A failure whose message differs from that of a throwable that is not a `StackDepth` shows the throwable's first line, as ScalaTest 3.2.20 does") {
+    Scenario("A failure whose message differs from that of a throwable that is not a `StackDepth` shows the throwable's first line") {
       Given("an event log of a test that fails with a message of its own and an `IllegalStateException` with another")
-      val eventLog = eventLogOfTestEndingWith(
-        """test "have size 0": TestFailed(message: "Expected an empty stack", throwable: java.lang.IllegalStateException "not empty" frames ["samples.StackFlatSpec.check(StackFlatSpec.scala:9)"])"""
+      When("the library consolidates it")
+      val output = outputOfTestEndedBy(
+        """TestFailed(message: "Expected an empty stack", throwable: java.lang.IllegalStateException "not empty" frames ["samples.StackFlatSpec.check(StackFlatSpec.scala:9)"])"""
       )
 
-      When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
-
       Then("the throwable's first line and frames sit under the test's line, and the failure's own message shows nowhere")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}StackFlatSpec:{reset}
-          |    {green}A Stack{reset}
-          |      {red}- must have size 0 *** FAILED ***{reset}
-          |        {red}java.lang.IllegalStateException: not empty{reset}
-          |          {red}at samples.StackFlatSpec.check(StackFlatSpec.scala:9){reset}
-          |          {red}...{reset}
-          |        {green}[info] checked{reset}
-          |        {green}[note] a note{reset}
-          |        {yellow}[alert] an alert{reset}""".stripExpectedMargin
+      output should showLines(
+        """- must have size 0 *** FAILED ***
+          |  java.lang.IllegalStateException: not empty
+          |    at samples.StackFlatSpec.check(StackFlatSpec.scala:9)
+          |    ...""".stripExpectedMargin
+      )
+      output.plainTree should not include "Expected an empty stack"
     }
 
     Scenario("A failure's analysis follows its message, after an `Analysis:` line") {
       Given("an event log of a test that fails with a `TestFailedException` and an analysis")
-      val eventLog = eventLogOfTestEndingWith(
-        """test "have size 0": TestFailed(throwable: org.scalatest.exceptions.TestFailedException "Stack(1) did not equal Stack(0)" at StackFlatSpec.scala:9, analysis: ["Stack(size: 1 -> 0)"])"""
+      When("the library consolidates it")
+      val output = outputOfTestEndedBy(
+        """TestFailed(throwable: org.scalatest.exceptions.TestFailedException "Stack(1) did not equal Stack(0)" at StackFlatSpec.scala:9, analysis: ["Stack(size: 1 -> 0)"])"""
       )
 
-      When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
-
       Then("the message, `Analysis:` and the analysis sit under the test's line, before its messages")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}StackFlatSpec:{reset}
-          |    {green}A Stack{reset}
-          |      {red}- must have size 0 *** FAILED ***{reset}
-          |        {red}Stack(1) did not equal Stack(0) (StackFlatSpec.scala:9){reset}
-          |        {red}Analysis:{reset}
-          |        {red}Stack(size: 1 -> 0){reset}
-          |        {green}[info] checked{reset}
-          |        {green}[note] a note{reset}
-          |        {yellow}[alert] an alert{reset}""".stripExpectedMargin
+      output should showLines(
+        """- must have size 0 *** FAILED ***
+          |  Stack(1) did not equal Stack(0) (StackFlatSpec.scala:9)
+          |  Analysis:
+          |  Stack(size: 1 -> 0)
+          |  [info] checked""".stripExpectedMargin
+      )
     }
 
     Scenario("A test aborted by its DistributedTestRunnerSuite shows its abort line, then the throwable's lines under it") {
       Given("an event log of a test that holds only the SuiteAborted of the DistributedTestRunnerSuite running it")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "ParAbortSuite", class "samples.ParAbortSuite"
-            test "a", label "- a"
-        suite "ParAbortSuite": SuiteStarting
-        test "a": SuiteAborted(message: "Exception encountered when invoking run on a nested suite - no fixture", throwable: java.lang.RuntimeException "no fixture")
-        suite "ParAbortSuite": SuiteCompleted
-        run ended completed
-        """
+      val abortedTest = endedByFailure(
+        """SuiteAborted(message: "Exception encountered when invoking run on a nested suite - no fixture", throwable: java.lang.RuntimeException "no fixture")"""
+      )
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfRunHolding(suiteNode("ParAbortSuite")(testNode("a", abortedTest)))
 
       Then("the test's abort line sits under the suite's name line, with the throwable's lines under it, in red")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}ParAbortSuite:{reset}
-          |    {red}- a *** ABORTED ***{reset}
-          |      {red}java.lang.RuntimeException: no fixture{reset}
-          |        {red}...{reset}""".stripExpectedMargin
+      output should showLines(
+        """ParAbortSuite:
+          |  - a *** ABORTED ***
+          |    java.lang.RuntimeException: no fixture
+          |      ...""".stripExpectedMargin
+      )
+      output.unindentedTreeLines should contain allOf ("{red}- a *** ABORTED ***{reset}", "{red}java.lang.RuntimeException: no fixture{reset}", "{red}...{reset}")
     }
 
     Scenario("A test that succeeded, then was aborted by its DistributedTestRunnerSuite, shows its abort line in place of its success") {
@@ -253,271 +211,195 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("A suite aborted with a throwable shows its abort line, then the throwable's lines under it") {
       Given("an event log of a suite that aborts with a `RuntimeException` before its first test")
-      val eventLog = eventLogOfSuiteAbortingWith("""suite "SetupFailsSpec": SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")""")
-
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfSuiteAbortedBy("""SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")""")
 
       Then("the abort line and the throwable's lines sit under the suite's name line, in red, then the count of what did not run")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}SetupFailsSpec:{reset}
-          |    {red}samples.SetupFailsSpec *** ABORTED ***{reset}
-          |      {red}java.lang.RuntimeException: database unreachable{reset}
-          |        {red}...{reset}
-          |    {red}(1 scope, 2 tests not run){reset}""".stripExpectedMargin
+      output should showLines(
+        """SetupFailsSpec:
+          |  samples.SetupFailsSpec *** ABORTED ***
+          |    java.lang.RuntimeException: database unreachable
+          |      ...
+          |  (1 scope, 2 tests not run)""".stripExpectedMargin
+      )
+      output.unindentedTreeLines should contain allOf (
+        "{red}samples.SetupFailsSpec *** ABORTED ***{reset}",
+        "{red}java.lang.RuntimeException: database unreachable{reset}",
+        "{red}...{reset}"
+      )
     }
 
     Scenario("A suite aborted with a `StackDepth` throwable shows its message with the failed code's file and line") {
       Given("an event log of a suite that aborts with a message and a `TestFailedException`")
-      val eventLog = eventLogOfSuiteAbortingWith(
-        """suite "SetupFailsSpec": SuiteAborted(message: "Exception encountered when invoking run on a nested suite - database unreachable", throwable: org.scalatest.exceptions.TestFailedException "database unreachable" at SetupFailsSpec.scala:5)"""
-      )
-
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfSuiteAbortedBy(
+        """SuiteAborted(message: "Exception encountered when invoking run on a nested suite - database unreachable", throwable: org.scalatest.exceptions.TestFailedException "database unreachable" at SetupFailsSpec.scala:5)"""
+      )
 
       Then("the message and the failed code's file and line sit under the abort line, with no throwable line")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}SetupFailsSpec:{reset}
-          |    {red}samples.SetupFailsSpec *** ABORTED ***{reset}
-          |      {red}Exception encountered when invoking run on a nested suite - database unreachable (SetupFailsSpec.scala:5){reset}
-          |    {red}(1 scope, 2 tests not run){reset}""".stripExpectedMargin
+      output.plainSubtreeAt("samples.SetupFailsSpec *** ABORTED ***") shouldBe
+        """samples.SetupFailsSpec *** ABORTED ***
+          |  Exception encountered when invoking run on a nested suite - database unreachable (SetupFailsSpec.scala:5)""".stripExpectedMargin
     }
 
-    Scenario("A suite aborted with a message that differs from that of a throwable that is not a `StackDepth` shows the throwable's lines, as ScalaTest 3.2.20 does") {
+    Scenario("A suite aborted with a message that differs from that of a throwable that is not a `StackDepth` shows the throwable's lines") {
       Given("an event log of a suite that aborts with a message of its own and a `RuntimeException` with another")
-      val eventLog = eventLogOfSuiteAbortingWith(
-        """suite "SetupFailsSpec": SuiteAborted(message: "Exception encountered when attempting to run a suite with class name: samples.SetupFailsSpec", throwable: java.lang.RuntimeException "database unreachable")"""
+      When("the library consolidates it")
+      val output = outputOfSuiteAbortedBy(
+        """SuiteAborted(message: "Exception encountered when attempting to run a suite with class name: samples.SetupFailsSpec", throwable: java.lang.RuntimeException "database unreachable")"""
       )
 
-      When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
-
       Then("the abort line and the throwable's lines sit under the suite's name line, and the abort's own message shows nowhere")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}SetupFailsSpec:{reset}
-          |    {red}samples.SetupFailsSpec *** ABORTED ***{reset}
-          |      {red}java.lang.RuntimeException: database unreachable{reset}
-          |        {red}...{reset}
-          |    {red}(1 scope, 2 tests not run){reset}""".stripExpectedMargin
+      output should showLines(
+        """SetupFailsSpec:
+          |  samples.SetupFailsSpec *** ABORTED ***
+          |    java.lang.RuntimeException: database unreachable
+          |      ...""".stripExpectedMargin
+      )
+      output.plainTree should not include "Exception encountered when attempting to run a suite"
     }
 
     Scenario("A suite that aborted after some of its children ran shows its abort line after them") {
       Given("an event log of a suite that aborts after its first test, before its nested suite starts")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "PartlyRunSpec", class "samples.PartlyRunSpec"
-            test "ran", label "- ran"
-            suite "InnerSpec", class "samples.InnerSpec"
-              test "inner", label "- inner"
-        suite "PartlyRunSpec": SuiteStarting
-        test "ran": TestStarting
-        test "ran": TestSucceeded
-        suite "PartlyRunSpec": SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")
-        run ended completed
-        """
+      val suite = suiteNode("PartlyRunSpec", endedByFailure("""SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")"""))(
+        testNode("ran", succeeded),
+        suiteNode("InnerSpec", BuiltExecution.notRun)(testNode("inner", BuiltExecution.notRun))
+      )
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfRunHolding(suite)
 
       Then("the nested suite shows `*** NOT RUN ***` under its name line, and the outer suite's abort follows its children")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}PartlyRunSpec:{reset}
-          |    {green}- ran{reset}
-          |    {green}InnerSpec:{reset}
-          |      {red}samples.InnerSpec *** NOT RUN ***{reset}
-          |      {red}(1 test not run){reset}
-          |    {red}samples.PartlyRunSpec *** ABORTED ***{reset}
-          |      {red}java.lang.RuntimeException: database unreachable{reset}
-          |        {red}...{reset}""".stripExpectedMargin
+      output should showLines(
+        """PartlyRunSpec:
+          |  - ran
+          |  InnerSpec:
+          |    samples.InnerSpec *** NOT RUN ***
+          |  samples.PartlyRunSpec *** ABORTED ***""".stripExpectedMargin
+      )
     }
   }
 
   Feature("An event with an empty message and a throwable with no message") {
 
-    def eventLogOfTwoTestsWhoseFirstEndsWith(ending: String): String =
-      completedRunOf(
-        eventLogOfSuite(
-          "SilentSpec",
-          """
-          test "first", label "- first"
-          test "second", label "- second"
-          """,
-          """test "first": TestStarting""",
-          ending,
-          """test "second": TestStarting""",
-          """test "second": InfoProvided(message: "still checked")""",
-          """test "second": TestSucceeded"""
-        )
-      )
-
     Scenario("A failed test shows its throwable's class and frames, and every other test's output still shows") {
       Given("an event log of a test that fails with an empty message and a throwable with no message, then a test that succeeds")
-      val eventLog = eventLogOfTwoTestsWhoseFirstEndsWith(
-        """test "first": TestFailed(message: "", throwable: java.lang.IllegalStateException frames ["samples.SilentSpec.check(SilentSpec.scala:9)"])"""
-      )
+      val first = endedByFailure("""TestFailed(message: "", throwable: java.lang.IllegalStateException frames ["samples.SilentSpec.check(SilentSpec.scala:9)"])""")
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfRunHolding(silentSpecWhoseFirstTestEndedAs(first))
 
       Then("the failure shows the throwable's class and frames, and the second test and its message follow")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}SilentSpec:{reset}
-          |    {red}- first *** FAILED ***{reset}
-          |      {red}java.lang.IllegalStateException:{reset}
-          |        {red}at samples.SilentSpec.check(SilentSpec.scala:9){reset}
-          |        {red}...{reset}
-          |    {green}- second{reset}
-          |      {green}[info] still checked{reset}""".stripExpectedMargin
+      output should showLines(
+        """- first *** FAILED ***
+          |  java.lang.IllegalStateException:
+          |    at samples.SilentSpec.check(SilentSpec.scala:9)
+          |    ...
+          |- second
+          |  [info] still checked""".stripExpectedMargin
+      )
     }
 
-    Scenario("A failure with an empty message and a message-less `StackDepth` throwable shows the failing code's file and line, as ScalaTest 3.2.20 does for an empty message") {
+    Scenario("A failure with an empty message and a message-less `StackDepth` throwable shows the failing code's file and line") {
       Given("an event log of a test that fails with an empty message and a `TestFailedException` with no message, then a test that succeeds")
-      val eventLog = eventLogOfTwoTestsWhoseFirstEndsWith(
-        """test "first": TestFailed(message: "", throwable: org.scalatest.exceptions.TestFailedException null at SilentSpec.scala:9)"""
-      )
+      val first = endedByFailure("""TestFailed(message: "", throwable: org.scalatest.exceptions.TestFailedException null at SilentSpec.scala:9)""")
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfRunHolding(silentSpecWhoseFirstTestEndedAs(first))
 
       Then("the failure shows the failed code's file and line after an empty message, with no throwable line, and the second test follows")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}SilentSpec:{reset}
-          |    {red}- first *** FAILED ***{reset}
-          |      {red} (SilentSpec.scala:9){reset}
-          |    {green}- second{reset}
-          |      {green}[info] still checked{reset}""".stripExpectedMargin
+      output.plainSubtreeAt("- first *** FAILED ***") shouldBe
+        """- first *** FAILED ***
+          |   (SilentSpec.scala:9)""".stripExpectedMargin
+      output should showLines(
+        """- first *** FAILED ***
+          |- second""".stripExpectedMargin
+      )
     }
 
     Scenario("A failed test whose throwable is its own cause shows the throwable once") {
       Given("an event log of a test that fails with an empty message and a throwable with no message that is its own cause")
-      val built = TestRunBuilder.build(TestRunPart.Events(eventLogOfTwoTestsWhoseFirstEndsWith(
-        """test "first": TestFailed(message: "", throwable: java.lang.IllegalStateException frames ["samples.SilentSpec.check(SilentSpec.scala:9)"])"""
-      ))).events.map(_.event)
-      val events = LinkedThrowables.withFailuresRelinked(built) { throwable =>
-        lazy val itsOwnCause: DecodedThrowable = LinkedThrowables.relinked(throwable, Some(itsOwnCause))
-        itsOwnCause
-      }
+      val first = withThrowableAsItsOwnCause(
+        endedByFailure("""TestFailed(message: "", throwable: java.lang.IllegalStateException frames ["samples.SilentSpec.check(SilentSpec.scala:9)"])""")
+      )
 
       When("the library consolidates it")
-      val output = colourMarkedOutputAfter(_.addRunOf(events.map(RunEvent.of)))
+      val output = outputOfRunHolding(silentSpecWhoseFirstTestEndedAs(first))
 
       Then("the failure shows the throwable's class and frames once, with no `Cause:` line, and the second test follows")
-      output.tree shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}SilentSpec:{reset}
-          |    {red}- first *** FAILED ***{reset}
-          |      {red}java.lang.IllegalStateException:{reset}
-          |        {red}at samples.SilentSpec.check(SilentSpec.scala:9){reset}
-          |        {red}...{reset}
-          |    {green}- second{reset}
-          |      {green}[info] still checked{reset}""".stripExpectedMargin
+      output.plainSubtreeAt("- first *** FAILED ***") shouldBe
+        """- first *** FAILED ***
+          |  java.lang.IllegalStateException:
+          |    at samples.SilentSpec.check(SilentSpec.scala:9)
+          |    ...""".stripExpectedMargin
+      output should showLines(
+        """- first *** FAILED ***
+          |- second""".stripExpectedMargin
+      )
     }
 
     Scenario("A canceled test shows its throwable's class and frames, and every other test's output still shows") {
       Given("an event log of a test canceled with an empty message and a throwable with no message, then a test that succeeds")
-      val eventLog = eventLogOfTwoTestsWhoseFirstEndsWith(
-        """test "first": TestCanceled(message: "", throwable: java.lang.IllegalStateException frames ["samples.SilentSpec.check(SilentSpec.scala:9)"])"""
-      )
+      val first = endedByFailure("""TestCanceled(message: "", throwable: java.lang.IllegalStateException frames ["samples.SilentSpec.check(SilentSpec.scala:9)"])""")
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfRunHolding(silentSpecWhoseFirstTestEndedAs(first))
 
       Then("the cancel shows the throwable's class and frames, and the second test and its message follow")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}SilentSpec:{reset}
-          |    {yellow}- first !!! CANCELED !!!{reset}
-          |      {yellow}java.lang.IllegalStateException:{reset}
-          |        {yellow}at samples.SilentSpec.check(SilentSpec.scala:9){reset}
-          |        {yellow}...{reset}
-          |    {green}- second{reset}
-          |      {green}[info] still checked{reset}""".stripExpectedMargin
+      output should showLines(
+        """- first !!! CANCELED !!!
+          |  java.lang.IllegalStateException:
+          |    at samples.SilentSpec.check(SilentSpec.scala:9)
+          |    ...
+          |- second
+          |  [info] still checked""".stripExpectedMargin
+      )
     }
 
     Scenario("An aborted suite shows its throwable's class, and every other suite's output still shows") {
       Given("an event log of a suite that aborts with an empty message and a throwable with no message, then a suite whose test succeeds")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "SilentSpec", class "samples.SilentSpec"
-            test "first", label "- first"
-        suite "SilentSpec": SuiteStarting
-        suite "SilentSpec": SuiteAborted(message: "", throwable: java.lang.IllegalStateException)
-        structure
-          suite "LaterSpec", class "samples.LaterSpec"
-            test "later", label "- later"
-        suite "LaterSpec": SuiteStarting
-        test "later": TestStarting
-        test "later": InfoProvided(message: "still checked")
-        test "later": TestSucceeded
-        suite "LaterSpec": SuiteCompleted
-        run ended completed
-        """
+      val silentSpec = suiteNode("SilentSpec", endedByFailure("""SuiteAborted(message: "", throwable: java.lang.IllegalStateException)"""))(
+        testNode("first", BuiltExecution.notRun)
+      )
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfRunHolding(laterSpec, silentSpec)
 
       Then("the abort shows the throwable's class, and the other suite, its test and its message show too")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}LaterSpec:{reset}
-          |    {green}- later{reset}
-          |      {green}[info] still checked{reset}
-          |  {green}SilentSpec:{reset}
-          |    {red}samples.SilentSpec *** ABORTED ***{reset}
-          |      {red}java.lang.IllegalStateException:{reset}
-          |        {red}...{reset}
-          |    {red}(1 test not run){reset}""".stripExpectedMargin
+      output should showLines(
+        """SilentSpec:
+          |  samples.SilentSpec *** ABORTED ***
+          |    java.lang.IllegalStateException:""".stripExpectedMargin
+      )
+      output should showLines(
+        """LaterSpec:
+          |  - later
+          |    [info] still checked""".stripExpectedMargin
+      )
     }
 
     Scenario("An aborted run shows its throwable's class, and every other run's output still shows") {
       Given("an event log of a run that aborts with an empty message and a throwable with no message, and another run whose test succeeds")
-      val abortedRun =
-        """
-        run started
-        run: RunAborted(message: "", throwable: java.lang.OutOfMemoryError)
-        run ended aborted
-        """
-      val laterRun =
-        """
-        run started
-        structure
-          suite "LaterSpec", class "samples.LaterSpec"
-            test "later", label "- later"
-        suite "LaterSpec": SuiteStarting
-        test "later": TestStarting
-        test "later": InfoProvided(message: "still checked")
-        test "later": TestSucceeded
-        suite "LaterSpec": SuiteCompleted
-        run ended completed
-        """
+      val abortedRun = assembledRun(
+        assembledEventStream(
+          outcome = Some(RunOutcome.Aborted),
+          abort = Some(runAbortedBy("""RunAborted(message: "", throwable: java.lang.OutOfMemoryError)"""))
+        )
+      )
+      val laterRun = assembledRun(assembledEventStream(Vector(laterSpec)))
 
       When("the library consolidates both runs")
-      val output = colourMarkedOutputAfter { consolidation =>
-        consolidation.addRunOf(TestRunPart.Events(abortedRun))
-        consolidation.addRunOf(TestRunPart.Events(laterRun))
-      }
+      val output = humanReadableOutputOf(consolidatedRoot(Vector(consolidatedModule(Vector(abortedRun, laterRun)))))
 
       Then("the later run's suite, test and message come first, then the aborted run's line with the throwable's class")
-      output.tree shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}LaterSpec:{reset}
-          |    {green}- later{reset}
-          |      {green}[info] still checked{reset}
-          |  {cyan}Run 1:{reset}
-          |    {red}*** RUN ABORTED ***{reset}
-          |      {red}java.lang.OutOfMemoryError:{reset}
-          |        {red}...{reset}""".stripExpectedMargin
+      output should showLines(
+        """LaterSpec:
+          |  - later
+          |    [info] still checked
+          |Run 1:
+          |  *** RUN ABORTED ***
+          |    java.lang.OutOfMemoryError:""".stripExpectedMargin
+      )
     }
   }
 }

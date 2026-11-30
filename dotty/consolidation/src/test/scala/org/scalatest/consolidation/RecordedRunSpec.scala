@@ -6,6 +6,7 @@ import org.scalatest.events.DecodedEvent
 import org.scalatest.events.NodeId
 import org.scalatest.events.SuiteId
 import org.scalatest.events.Summary
+import org.scalatest.events.TestClassName
 import org.scalatest.events.TestEventLogEvent
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
@@ -117,6 +118,19 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
       }
       "hold the RunAborted as its abort" in {
         recorded.abort.map(_.message) shouldBe Some("boom")
+      }
+    }
+
+    "fed a structure of a suite that nests another" should {
+      "hold both suites' classes as its suite classes" in {
+        val recorded = recordedRunOf(
+          """
+          structure
+            suite "OuterSuite", class "samples.OuterSuite"
+              suite "InnerSuite", class "samples.InnerSuite"
+          """
+        )
+        recorded.suiteClasses shouldBe Set(TestClassName("samples.OuterSuite"), TestClassName("samples.InnerSuite"))
       }
     }
 

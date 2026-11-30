@@ -78,11 +78,16 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   def outputAssembledFrom(eventLog: String): ColourMarkedOutput = outputAssembledFrom(TestRunPart.Events(eventLog))
 
-  def outputAssembledFrom(parts: TestRunPart*): ColourMarkedOutput =
+  def outputAssembledFrom(parts: TestRunPart*): ColourMarkedOutput = humanReadableOutputOf(rootAssembledFrom(parts*))
+
+  def humanReadableOutputOf(root: ConsolidatedRoot, showsDurations: Boolean = false, coloured: Boolean = true): ColourMarkedOutput =
     ColourMarkedOutput(
-      new HumanReadableOutput(rootAssembledFrom(parts*), showsDurations = false, filteringCharacters = Set.empty).lines.toVector
-        .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(coloured = true)))
+      new HumanReadableOutput(root, showsDurations, filteringCharacters = Set.empty).lines.toVector
+        .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(coloured)))
     )
+
+  def outputOfRunHolding(topLevelSuites: BuiltNode.Suite*): ColourMarkedOutput =
+    humanReadableOutputOf(consolidatedRoot(Vector(consolidatedModule(Vector(assembledRun(assembledEventStream(topLevelSuites)))))))
 
   /** Matches an output whose tree lines, with colour markers removed, show the lines `outline` names:
     *
@@ -150,6 +155,15 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     lazy val plainTreeLines: Vector[String] = treeLines.map(ConsolidatedRuns.plain)
 
     def plainTree: String = plainTreeLines.mkString("\n")
+
+    /** The first tree line whose text, without colour markers or indentation, is `line`, then every line below it. */
+    def plainSubtreeAt(line: String): String = {
+      val at = plainTreeLines.indexWhere(ConsolidatedRuns.unindented(_) == line)
+      if (at < 0) fail(s"no line of the human-readable output is `$line`")
+      val headIndentation = ConsolidatedRuns.indentationOf(plainTreeLines(at))
+      val below = plainTreeLines.drop(at + 1).takeWhile(ConsolidatedRuns.indentationOf(_) > headIndentation)
+      ConsolidatedRuns.withLeastIndentationDropped(plainTreeLines(at) +: below).mkString("\n")
+    }
 
     def summaryLine: String = lines.lastOption.getOrElse(fail("the human-readable output has no line"))
 

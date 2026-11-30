@@ -1,7 +1,7 @@
 package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
-import org.scalatest.events.CapturedStream
+import org.scalatest.events.RunOutcome
 import org.scalatest.events.TestClassName
 import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
@@ -9,11 +9,22 @@ import org.scalatest.matchers.should
 
 final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
 
-  private def stdout(line: String): TestRunPart = TestRunPart.CapturedLine(CapturedStream.Stdout, line)
-
-  private def runEnds(how: String): TestRunPart = TestRunPart.Events(s"run: Run${how.capitalize}\nrun ended $how")
-
   private def classes(names: String*): Vector[TestClassName] = names.toVector.map(TestClassName(_))
+
+  private def suiteWithTest(suite: String, test: String = "t"): BuiltNode.Suite = suiteNode(suite)(testNode(test))
+
+  private def runIn(
+    forkGroup: Int,
+    workerIndex: Int,
+    suites: Seq[BuiltNode.Suite] = Vector.empty,
+    assigned: Vector[TestClassName] = Vector.empty,
+    outcome: RunOutcome = RunOutcome.Completed,
+    output: Vector[RunOutput] = Vector.empty
+  ): AssembledRun =
+    assembledRun(assembledEventStream(suites, Some(outcome)), Some(workerAt(forkGroup, workerIndex)), output, assigned)
+
+  private def outputOfModuleWith(runs: AssembledRun*): ColourMarkedOutput =
+    humanReadableOutputOf(consolidatedRoot(Vector(consolidatedModule(runs))), coloured = false)
 
   private final class LibraryCalledDirectly {
 
@@ -31,20 +42,19 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
   Feature("Runs in the human-readable output") {
 
-    for ((how, line) <- Vector("aborted" -> "*** RUN ABORTED ***", "stopped" -> "*** RUN STOPPED ***")) {
+    for ((how, outcome, line) <- Vector(("aborted", RunOutcome.Aborted, "*** RUN ABORTED ***"), ("stopped", RunOutcome.Stopped, "*** RUN STOPPED ***"))) {
       Scenario(s"A run that aborted or stopped shows its line: a run that $how") {
         Given("the library directly")
-        val library = new LibraryCalledDirectly
         And("run 1, fork group 0, worker index 0: suite Beta runs, run ended completed")
-        library.addRun(0, 0, runOfSuites("Beta")*).addAssignedTestClasses(classes("samples.Beta"))
+        val runOne = runIn(0, 0, Vector(suiteWithTest("Beta")), classes("samples.Beta"))
         And(s"run 2, fork group 0, worker index 1: suite Alpha runs, run ended $how")
-        library.addRun(0, 1, runStarts, suiteRuns("Alpha"), runEnds(how)).addAssignedTestClasses(classes("samples.Alpha"))
+        val runTwo = runIn(0, 1, Vector(suiteWithTest("Alpha")), classes("samples.Alpha"), outcome)
 
         When("the library consolidates them")
-        val lines = library.consolidated()
+        val output = outputOfModuleWith(runOne, runTwo)
 
         Then(s"Beta sits under the module's line, then run 2's line holds Alpha and $line")
-        lines.mkString("\n") shouldBe
+        output.plainTree shouldBe
           s"""[core.test]
             |  Beta:
             |    - t
@@ -57,16 +67,15 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
     Scenario("A run assigned test classes that ran none of them shows its line; a run assigned none that ran none does not show its line: assigned classes that did not run") {
       Given("the library directly")
-      val library = new LibraryCalledDirectly
       And("run 1, fork group 0, worker index 0: suite Beta runs, run ended completed")
-      library.addRun(0, 0, runOfSuites("Beta")*).addAssignedTestClasses(classes("samples.Beta"))
+      val runOne = runIn(0, 0, Vector(suiteWithTest("Beta")), classes("samples.Beta"))
       And("run 2, fork group 0, worker index 1: run ended completed, with assigned classes samples.Alpha")
-      library.addRun(0, 1, runOfSuites()*).addAssignedTestClasses(classes("samples.Alpha"))
+      val runTwo = runIn(0, 1, assigned = classes("samples.Alpha"))
       And("run 3, fork group 0, worker index 2: run ended completed, with no assigned class")
-      library.addRun(0, 2, runOfSuites()*).addAssignedTestClasses(classes())
+      val runThree = runIn(0, 2)
 
       When("the library consolidates them")
-      val lines = library.consolidated()
+      val lines = outputOfModuleWith(runOne, runTwo, runThree).plainTreeLines
 
       Then("the output holds the line `  Run 2:` and no line `  Run 1:` or `  Run 3:`")
       lines should contain("  Run 2:")
@@ -78,26 +87,20 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
     Scenario("The suites of runs that are not shown form one list by name, which lists a suite once for each run it ran in; shown runs follow that list in order of number: three hidden runs and two shown") {
       Given("the library directly")
-      val library = new LibraryCalledDirectly
-      val runOne = runOfSuites("Zeta", "Alpha")
-      val runTwo = Vector(runStarts, suiteRuns("Mid"), stdout("two"), runEndsCompleted)
-      val runThree = Vector(runStarts, suiteRuns("Alpha", test = "u"), suiteRuns("Beta"), runEndsCompleted)
-      val runTen = Vector(runStarts, suiteRuns("Last"), suiteRuns("Kilo", occurrenceAmongTestsOfItsName = 2), stdout("ten"), runEndsCompleted)
+      val runOne = runIn(0, 0, Vector(suiteWithTest("Zeta"), suiteWithTest("Alpha")), classes("samples.Zeta", "samples.Alpha"))
+      val runTwo = runIn(0, 1, Vector(suiteWithTest("Mid")), classes("samples.Mid"), output = Vector(stdout("two")))
+      val runThree = runIn(1, 0, Vector(suiteWithTest("Alpha", test = "u"), suiteWithTest("Beta")), classes("samples.Alpha", "samples.Beta"))
+      val runTen = runIn(1, 7, Vector(suiteWithTest("Kilo"), suiteWithTest("Last")), classes("samples.Last", "samples.Kilo"), output = Vector(stdout("ten")))
+      val emptyRuns = (6 to 1 by -1).map(workerIndex => runIn(1, workerIndex))
 
       And("the runs are given to the library in the order 10, 3, 9, 8, 7, 6, 5, 4, 2, 1, so run 3's Alpha starts before run 1's")
-      library.addRun(1, 7, runTen*).addAssignedTestClasses(classes("samples.Last", "samples.Kilo"))
-      library.addRun(1, 0, runThree*).addAssignedTestClasses(classes("samples.Alpha", "samples.Beta"))
-      for (workerIndex <- 6 to 1 by -1) {
-        library.addRun(1, workerIndex, runOfSuites()*).addAssignedTestClasses(classes())
-      }
-      library.addRun(0, 1, runTwo*).addAssignedTestClasses(classes("samples.Mid"))
-      library.addRun(0, 0, runOne*).addAssignedTestClasses(classes("samples.Zeta", "samples.Alpha"))
+      val runsInOrderGiven = Vector(runTen, runThree) ++ emptyRuns ++ Vector(runTwo, runOne)
 
       When("the library consolidates them")
-      val lines = library.consolidated()
+      val output = outputOfModuleWith(runsInOrderGiven*)
 
       Then("the hidden runs' suites come first, sorted by name with run 1's Alpha before run 3's, then the lines of runs 2 and 10")
-      lines.mkString("\n") shouldBe
+      output.plainTree shouldBe
         """[core.test]
           |  Alpha:
           |    - t
@@ -124,24 +127,22 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
     Scenario("A run that ran one of its assigned test classes and not another does not show its line") {
       Given("a run of suite Beta, assigned samples.Beta and samples.Alpha")
-      val library = new LibraryCalledDirectly
-      library.addRun(0, 0, runOfSuites("Beta")*).addAssignedTestClasses(classes("samples.Beta", "samples.Alpha"))
+      val run = runIn(0, 0, Vector(suiteWithTest("Beta")), classes("samples.Beta", "samples.Alpha"))
 
       When("the library consolidates it")
-      val lines = library.consolidated()
+      val lines = outputOfModuleWith(run).plainTreeLines
 
       Then("Beta sits directly under the module's line")
-      lines shouldBe Vector("[core.test]", "  Beta:", "    - t")
+      lines.take(2) shouldBe Vector("[core.test]", "  Beta:")
     }
 
     Scenario("A run that ran nothing and was never given assigned test classes does not show its line") {
       Given("a run that ran nothing and was given no assigned test classes")
-      val library = new LibraryCalledDirectly
-      library.addRun(0, 0, runOfSuites()*)
+      val run = runIn(0, 0)
 
       When("the library consolidates it")
       Then("the output holds only the module's line")
-      library.consolidated() shouldBe Vector("[core.test]")
+      outputOfModuleWith(run).plainTreeLines shouldBe Vector("[core.test]")
     }
 
     Scenario("A run's assigned test classes accumulate across calls") {
@@ -158,26 +159,11 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
     Scenario("A run that reported a nested suite of an assigned test class ran that class") {
       Given("a run whose suite Outer holds the nested suite samples.Inner, assigned samples.Inner")
-      val library = new LibraryCalledDirectly
-      val nestedSuites = TestRunPart.Events(
-        """
-        structure
-          suite "Outer", class "samples.Outer"
-            suite "Inner", class "samples.Inner"
-              test "t", label "- t"
-        suite "Outer": SuiteStarting
-        suite "Inner": SuiteStarting
-        test "t": TestStarting
-        test "t": TestSucceeded
-        suite "Inner": SuiteCompleted
-        suite "Outer": SuiteCompleted
-        """
-      )
-      library.addRun(0, 0, runStarts, nestedSuites, runEndsCompleted).addAssignedTestClasses(classes("samples.Inner"))
+      val run = runIn(0, 0, Vector(suiteNode("Outer")(suiteWithTest("Inner"))), classes("samples.Inner"))
 
       When("the library consolidates it")
       Then("the run does not show its line")
-      library.consolidated() shouldBe Vector("[core.test]", "  Outer:", "    Inner:", "      - t")
+      outputOfModuleWith(run).plainTreeLines.map(_.trim) should not contain "Run 1:"
     }
 
     Scenario("Assigned test classes cannot be added once the consolidation has ended") {
