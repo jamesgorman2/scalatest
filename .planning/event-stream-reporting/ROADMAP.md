@@ -2,6 +2,14 @@
 
 No feature is released before the epic is complete. Behaviour a feature leaves to a later one is undefined until that later feature, and a feature specifies it only where its own acceptance criteria need it.
 
+## 21. Fix the inverted test pyramid
+
+The changes in `main...HEAD` are tested mostly by integration tests and BDD specs, with too few unit and module tests. This causes two problems. Builds are slow, because large tests start Mill, fork JVMs or launch `Framework` to prove behaviour that could be proved in memory. The design is poor, because integration tests do not need dependency injection, so the logic behind them has no seam a unit test can reach. This feature moves that proof down the pyramid: it adds the missing unit and module tests, gives Mill-typed and launcher-bound logic seams to test them through, and removes the integration tests and scenarios that then repeat them. One end-to-end check stays for each requirement that names a Mill feature, and one contract test for each Mill seam.
+
+The starting point is `research/integration-test-redundancy.md`, which classifies each integration test and BDD scenario on the branch, lists the refactors that give its logic a unit seam (§ 6), the excessive IO and repeated setup (§ 8), and the behaviour that only BDD specs or integration specs test (§ 10). A second analysis is needed before the design: how far the test hierarchy is inverted across `main...HEAD`, and which new code is poorly tested, measured from unit and module tests rather than from the integration tests.
+
+Epic requirements: none. The feature changes how the epic's behaviour is tested, not the behaviour.
+
 ## 20. Output that belongs to no run
 
 From the moment the consolidation starts until it ends, output written by the test command's own task, and by each task of the test command's nested evaluation of the modules' tests, is captured against the most specific node it can be tied to. That node is the one selected test module a task belongs to, or else the root. Such output is withheld from Mill's console, so it appears once, in the consolidated output. Compiler output from a module's compile, for example, appears under that module. Today the only output the test command captures outside a run is its discovery runner's output, which goes to the module. Everything else goes to Mill's console, and `Consolidation.addRootOutput` has no caller.
