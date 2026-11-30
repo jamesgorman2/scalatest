@@ -769,17 +769,19 @@ final class SuiteRegistrationUnderABuildToolSpec extends AnyFreeSpec with Matche
 
   private def instancesRunByScalaTestRunner(withEventLog: Boolean): Vector[(Suite, SuiteRegistration)] =
     RegistrationProbeSuite.instancesRunIn {
-      runByScalaTestRunner(classOf[RegistrationProbeSuite].getName, withEventLog)
+      runByScalaTestRunner(List(classOf[RegistrationProbeSuite].getName), withEventLog)
       ()
     }
 
-  "A suite run by a build tool" - {
-    "runs its test in the context of its registration, when given the runner argument" in {
+  "A suite run by a build tool with the emitter on" - {
+    "runs its test in the context of its registration" in {
       val ran = instancesRunByScalaTestRunner(withEventLog = true)
       ran.map((_, registrationAsItRan) => registrationAsItRan ne SuiteRegistration.none) shouldBe Vector(true)
     }
+  }
 
-    "finds no registration while it runs without the runner argument" in {
+  "A suite run by a build tool with the emitter off" - {
+    "finds no registration while it runs" in {
       val ran = instancesRunByScalaTestRunner(withEventLog = false)
       ran.map((_, registrationAsItRan) => registrationAsItRan) shouldBe Vector(SuiteRegistration.none)
     }

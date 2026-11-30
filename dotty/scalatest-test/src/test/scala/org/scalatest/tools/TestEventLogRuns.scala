@@ -138,7 +138,20 @@ private[tools] final class InMemoryEventLogToStart(eventLogFile: Path) {
   def lines: Vector[String] = started.get.fold(Vector.empty)(_.lines)
 }
 
-private[tools] final case class InMemoryRun(eventLogLines: Option[Vector[String]], reported: Vector[Event])
+private[tools] sealed trait InMemoryRun {
+  def eventLogLines: Option[Vector[String]]
+  def reported: Vector[Event]
+}
+
+private[tools] final case class DispatchReporterRun(eventLogLines: Option[Vector[String]], reported: Vector[Event]) extends InMemoryRun
+
+private[tools] final case class ScalaTestRunnerRun(eventLogLines: Option[Vector[String]], reported: Vector[Event], summary: String) extends InMemoryRun
+
+private[tools] final case class ScalaTestRunnerRunWhoseTaskMayThrow(
+  eventLogLines: Option[Vector[String]],
+  reported: Vector[Event],
+  thrownByTask: Option[Throwable]
+) extends InMemoryRun
 
 private[tools] final class ReceivingReporter extends Reporter {
   private val received = new ConcurrentLinkedQueue[Event]
@@ -275,25 +288,19 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
 
   private val frameworksSlowpokeConfigWhenDetectionIsOff = SlowpokeConfig(60000L, 60000L)
 
-  private def inMemoryRun(withEventLog: Boolean)(run: Option[TestEventLogEmitter] => Vector[Event]): InMemoryRun = {
-    val eventLog = Option.when(withEventLog)(new InMemoryEventLog)
-    val reported = run(eventLog.map(_.emitter))
-    InMemoryRun(eventLog.map(_.lines), reported)
-  }
-
   private def inMemoryRunThroughDispatchReporter(withEventLog: Boolean)(
     run: (DispatchReporter, Event => Unit, Option[TestEventLogEmitter]) => Unit
-  ): InMemoryRun = {
-    inMemoryRun(withEventLog) { emitter =>
-      val reporter = new ReceivingReporter
-      TestEventLogEmitter.endedAfter(emitter) {
-        val dispatch = new DispatchReporter(List(reporter))
-        val handOffToTestEventLog = TestEventLogEmitter.handOffTo(emitter)
-        dispatch.registerTestEventLogHandOff(handOffToTestEventLog)
-        run(dispatch, handOffToTestEventLog, emitter)
-      }
-      reporter.events
+  ): DispatchReporterRun = {
+    val eventLog = Option.when(withEventLog)(new InMemoryEventLog)
+    val emitter = eventLog.map(_.emitter)
+    val reporter = new ReceivingReporter
+    TestEventLogEmitter.endedAfter(emitter) {
+      val dispatch = new DispatchReporter(List(reporter))
+      val handOffToTestEventLog = TestEventLogEmitter.handOffTo(emitter)
+      dispatch.registerTestEventLogHandOff(handOffToTestEventLog)
+      run(dispatch, handOffToTestEventLog, emitter)
     }
+    DispatchReporterRun(eventLog.map(_.lines), reporter.events)
   }
 
   protected def runThroughSuiteRunner(
@@ -301,7 +308,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     withEventLog: Boolean,
     filter: Filter = Filter.default,
     configMap: ConfigMap = ConfigMap.empty
-  ): InMemoryRun = {
+  ): DispatchReporterRun = {
     inMemoryRunThroughDispatchReporter(withEventLog) { (dispatch, handOffToTestEventLog, emitter) =>
       // Sends a run event as Framework#ScalaTestRunner does. Framework counts the run's summary
       // itself; here the DispatchReporter adds it to the run's last event before handing that event to the event log.
@@ -353,9 +360,16 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     RunDriver(
       Launch.ByFramework.named,
       configMap.toList.map((key, value) => s"-D$key=$value"),
-      () => runByScalaTestRunner(suiteClassName, withEventLog = false, configMap = configMap).reported,
-      () => eventLogLinesOf(runByScalaTestRunner(suiteClassName, withEventLog = true, configMap = configMap))
+      () => runByScalaTestRunner(List(suiteClassName), withEventLog = false, configMap = configMap).reported,
+      () => eventLogLinesOf(runByScalaTestRunner(List(suiteClassName), withEventLog = true, configMap = configMap))
     )
+
+  protected def driverOf(launch: Launch, suiteClassName: String): RunDriver = {
+    launch match {
+      case Launch.ByFramework => driverRunningByScalaTestRunner(suiteClassName)
+      case Launch.ByRunner => driverLaunching(launch, suiteClassName)
+    }
+  }
 
   protected def driverLaunching(launch: Launch, suiteClassName: String, arguments: List[String] = Nil): RunDriver =
     RunDriver(
@@ -414,17 +428,31 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
   }
 
   protected def runByScalaTestRunner(
-    suiteClassName: String,
+    suiteClassNames: Seq[String],
     withEventLog: Boolean,
     configMap: ConfigMap = ConfigMap.empty,
     tagsToExclude: Set[String] = Set.empty,
     slowpokeDetection: Option[SlowpokeConfig] = None
-  ): InMemoryRun = {
-    inMemoryRun(withEventLog) { emitter =>
-      eventsReportedByScalaTestRunnerAlongside(emitter, configMap, tagsToExclude, slowpokeDetection) { runner =>
-        summaryAfterExecuting(runner)(execute(_, suiteClassName, new RecordingLogger))
-      }._1
+  ): ScalaTestRunnerRun = {
+    val eventLog = Option.when(withEventLog)(new InMemoryEventLog)
+    val (reported, summary) =
+      eventsReportedByScalaTestRunnerAlongside(eventLog.map(_.emitter), configMap, tagsToExclude, slowpokeDetection) { runner =>
+        summaryAfterExecuting(runner)(executeInOrder(_, suiteClassNames))
+      }
+    ScalaTestRunnerRun(eventLog.map(_.lines), reported, summary)
+  }
+
+  protected def runByScalaTestRunnerWhoseTaskMayThrow(
+    suiteClassName: String,
+    withEventLog: Boolean,
+    eventHandler: EventHandler = _ => ()
+  ): ScalaTestRunnerRunWhoseTaskMayThrow = {
+    val eventLog = Option.when(withEventLog)(new InMemoryEventLog)
+    val (reported, thrownByTask) = eventsReportedByScalaTestRunnerAlongside(eventLog.map(_.emitter)) { runner =>
+      try Try(execute(runner, suiteClassName, eventHandler, new RecordingLogger)).failed.toOption
+      finally runner.done()
     }
+    ScalaTestRunnerRunWhoseTaskMayThrow(eventLog.map(_.lines), reported, thrownByTask)
   }
 
   protected def runByDoRunRunRunDaDoRunRun(
@@ -433,7 +461,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     configMap: ConfigMap = ConfigMap.empty,
     tagsToExclude: Set[String] = Set.empty,
     parallelThreadCount: Option[Int] = None
-  ): InMemoryRun = {
+  ): DispatchReporterRun = {
     // Wired as Runner.run wires it.
     inMemoryRunThroughDispatchReporter(withEventLog) { (dispatch, handOffToTestEventLog, emitter) =>
       Runner.doRunRunRunDaDoRunRun(

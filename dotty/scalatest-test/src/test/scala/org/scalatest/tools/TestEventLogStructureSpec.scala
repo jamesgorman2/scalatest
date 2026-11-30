@@ -36,7 +36,7 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
   private def isEventOfTest(eventName: String, testName: String)(line: String): Boolean =
     isEvent(eventName)(line) && line.contains(s"""{"test":"$testName"}""")
 
-  private def structureScenario(
+  private def structureScenarioWithAnEventLogFile(
     scenario: String,
     suite: String,
     arguments: List[String],
@@ -45,7 +45,7 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
     launch: Launch = Launch.ByFramework,
     events: StatedEvents = StatedEvents.none
   ): Unit = {
-    scenarioOfAStructure(scenario, suite, launch.named, arguments, holds, structure, events) {
+    structureScenarioOfTheGivenRun(scenario, suite, launch.named, arguments, holds, structure, events) {
       thisProcess
       TemporaryEventLog.in { eventLogFile =>
         launched(launch, structure.suiteClassName, arguments ++ runnerArgument(eventLogFile))
@@ -54,7 +54,7 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
     }
   }
 
-  private def scenarioOfAStructure(
+  private def structureScenarioOfTheGivenRun(
     scenario: String,
     suite: String,
     launcher: String,
@@ -151,20 +151,6 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
         )
       }
     }
-
-  private def driverOf(launch: Launch, suiteClassName: String): RunDriver = {
-    launch match {
-      case Launch.ByFramework => driverRunningByScalaTestRunner(suiteClassName)
-      case Launch.ByRunner => driverLaunching(launch, suiteClassName)
-    }
-  }
-
-  private def thrownByFrameworkTask(suiteClassName: String, emitter: Option[TestEventLogEmitter]): String = {
-    eventsReportedByScalaTestRunnerAlongside(emitter) { runner =>
-      try thrownBy(scala.util.Try(execute(runner, suiteClassName, new RecordingLogger)).failed.toOption)
-      finally runner.done()
-    }._2
-  }
 
   private def scopeHoldingTests(scopeText: String, testNamesAndLabels: (String, String)*): NodePath => List[String] = { suite =>
     val scope = suite.scope(scopeText)
@@ -486,21 +472,20 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
       Scenario(s"A build tool runs $suite") {
         Given(suite)
         When("a build tool runs it without the runner argument")
-        val thrownWithoutTheArgument = thrownByFrameworkTask(suiteClassName, None)
+        val runWithoutTheArgument = runByScalaTestRunnerWhoseTaskMayThrow(suiteClassName, withEventLog = false)
 
         Then("the suite's task throws what the registration threw")
-        thrownWithoutTheArgument shouldBe thrown
+        thrownBy(runWithoutTheArgument.thrownByTask) shouldBe thrown
 
         When("a build tool runs it with the runner argument")
-        val eventLog = new InMemoryEventLog
-        val thrownWithTheArgument = thrownByFrameworkTask(suiteClassName, Some(eventLog.emitter))
+        val runWithTheArgument = runByScalaTestRunnerWhoseTaskMayThrow(suiteClassName, withEventLog = true)
 
         Then("the suite's task throws the same")
-        thrownWithTheArgument shouldBe thrown
+        thrownBy(runWithTheArgument.thrownByTask) shouldBe thrown
 
         And("the event log holds no structure")
         EventLogComparison.mismatchWhenIs(
-          decoded(eventLog.lines),
+          decoded(eventLogLinesOf(runWithTheArgument)),
           built("run started\nrun: RunStarting\nrun: RunCompleted\nrun ended completed")
         ) shouldBe None
       }
@@ -523,7 +508,7 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
       }
     }
 
-    structureScenario(
+    structureScenarioWithAnEventLogFile(
       "A suite that nests suites",
       "a suite with no tests that nests two suites, each with one test",
       Nil,
@@ -551,7 +536,7 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
       Launch.ByRunner
     )
 
-    structureScenario(
+    structureScenarioWithAnEventLogFile(
       "A suite with a tag excluded and a test ignored",
       "a suite declaring tests fast, slow and later, of which slow is tagged samples.Slow and later is ignored",
       List("-l", "samples.Slow"),
@@ -578,7 +563,7 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
       EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(runHolding(shuffledSuite, StatedEvents.none))) shouldBe None
     }
 
-    structureScenario(
+    structureScenarioWithAnEventLogFile(
       "A suite with no registration tree",
       "a Suite that overrides testNames as b, a and c, tags c with samples.Slow, and overrides runTest",
       List("-l", "samples.Slow"),
@@ -594,7 +579,7 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
 
   Feature("Tests marked ignored") {
 
-    structureScenario(
+    structureScenarioWithAnEventLogFile(
       "Every test of a suite annotated @Ignore",
       "an AnyFunSuite annotated @Ignore, declaring tests a and b",
       Nil,
@@ -612,7 +597,7 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
       )
     )
 
-    structureScenario(
+    structureScenarioWithAnEventLogFile(
       "A test tagged org.scalatest.Ignore in a suite with no registration tree",
       "a Suite that overrides testNames as b, a and c, tags a with org.scalatest.Ignore, and overrides runTest",
       Nil,
@@ -631,7 +616,7 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
       events = StatedEvents("the event log holds the TestIgnored of a, and no TestStarting of a", List("test \"a\": TestIgnored"), isEventOfTest("TestStarting", "a"))
     )
 
-    structureScenario(
+    structureScenarioWithAnEventLogFile(
       "An ignored test that the filter drops is not in the structure",
       "an AnyFunSuite declaring tests fast and later, of which later is declared with ignore and tagged samples.Slow",
       List("-l", "samples.Slow"),
@@ -649,7 +634,7 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
   Feature("Labels") {
 
     for (declared <- labelledDeclarations; style <- declared.styles) {
-      structureScenario(
+      structureScenarioWithAnEventLogFile(
         s"${style} declaring ${declared.declaration}",
         s"a suite of ${style}, declaring ${declared.declaration}",
         Nil,
@@ -666,7 +651,7 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
 
   Feature("A suite's class name") {
 
-    scenarioOfAStructure(
+    structureScenarioOfTheGivenRun(
       "A suite's constructor throws",
       "a suite class whose constructor throws",
       Launch.ByFramework.named,
@@ -674,7 +659,7 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
       "the suite alone, with the class that failed to construct",
       StatedStructure("ThrowingConstructorSpec", "samples.ThrowingConstructorSpec", "", _ => Nil),
       StatedEvents.none
-    )(eventLogLinesOf(runByScalaTestRunner("samples.ThrowingConstructorSpec", withEventLog = true)))
+    )(eventLogLinesOf(runByScalaTestRunner(List("samples.ThrowingConstructorSpec"), withEventLog = true)))
   }
 }
 

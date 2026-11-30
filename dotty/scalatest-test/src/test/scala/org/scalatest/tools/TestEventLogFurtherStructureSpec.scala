@@ -17,7 +17,6 @@ import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 import org.scalatest.tools.TestEventLogLine.nodeEvent
-import sbt.testing.EventHandler
 import scala.jdk.CollectionConverters.*
 
 final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWhenThen with Matchers with TestEventLogRuns {
@@ -28,7 +27,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
 
   private final case class SuiteNameAndClassName(suiteName: String, className: String)
 
-  private def scenarioOfARun(
+  private def scenarioOfARunWithAnEventLogFile(
     scenario: String,
     suite: String,
     suiteClassName: String,
@@ -40,7 +39,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
     structures: Option[Int] = None,
     classNameOfEveryStructure: Option[SuiteNameAndClassName] = None
   ): Unit =
-    scenarioOfARunBy(
+    scenarioOfTheGivenRun(
       scenario,
       suite,
       driverLaunching(launch, suiteClassName, arguments),
@@ -51,7 +50,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       classNameOfEveryStructure
     )
 
-  private def scenarioOfARunBy(
+  private def scenarioOfTheGivenRun(
     scenario: String,
     suite: String,
     run: RunDriver,
@@ -97,7 +96,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
 
   Feature("A suite run through ConfigMapWrapperSuite") {
 
-    scenarioOfARunBy(
+    scenarioOfTheGivenRun(
       "A suite run through ConfigMapWrapperSuite, by a build tool",
       "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), declaring scope 'A config' holding test 'reads'",
       driverRunningByScalaTestRunner("samples.ConfigSpec"),
@@ -107,7 +106,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       structures = Some(1)
     )
 
-    scenarioOfARun(
+    scenarioOfARunWithAnEventLogFile(
       "A suite run through ConfigMapWrapperSuite, by the command-line runner with -s",
       "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), declaring scope 'A config' holding test 'reads'",
       "samples.ConfigSpec",
@@ -140,7 +139,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       }
     }
 
-    scenarioOfARun(
+    scenarioOfARunWithAnEventLogFile(
       "What a suite run through ConfigMapWrapperSuite registers depends on its config map",
       "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), declaring scope 'A config' holding test 'remote' " +
         "where its config map holds db, and test 'local' where it does not",
@@ -151,7 +150,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       arguments = List("-Ddb=on")
     )
 
-    scenarioOfARun(
+    scenarioOfARunWithAnEventLogFile(
       "A further structure marks an ignored test that only the suite instance that runs registers",
       "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), declaring scope 'A config' holding test 'remote', " +
         "declared with ignore, where its config map holds db, and test 'local' where it does not",
@@ -162,7 +161,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       arguments = List("-Ddb=on")
     )
 
-    scenarioOfARun(
+    scenarioOfARunWithAnEventLogFile(
       "A scope and a test that both structures of a suite run through ConfigMapWrapperSuite contain",
       "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), declaring scope 'A config' holding test 'reads', " +
         "then test 'remote' where its config map holds db, and test 'local' where it does not",
@@ -177,28 +176,23 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       Given("a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), whose constructor throws IllegalStateException(\"no db\") where its config map lacks db")
       val suiteClassName = "samples.ConfigWithoutDbFailsSpec"
       val thrownByTheTask = "java.lang.reflect.InvocationTargetException caused by java.lang.IllegalStateException: no db"
-      def thrownAndReported(emitter: Option[TestEventLogEmitter], eventHandler: EventHandler): (String, Vector[String]) = {
-        val (events, thrown) = eventsReportedByScalaTestRunnerAlongside(emitter) { runner =>
-          try {
-            scala.util.Try(execute(runner, suiteClassName, eventHandler, new RecordingLogger)).failed.toOption.fold("nothing") { failure =>
-              s"${failure.getClass.getName} caused by ${failure.getCause.getClass.getName}: ${failure.getCause.getMessage}"
-            }
-          } finally runner.done()
+      def thrownWithItsCause(run: ScalaTestRunnerRunWhoseTaskMayThrow): String =
+        run.thrownByTask.fold("nothing") { failure =>
+          s"${failure.getClass.getName} caused by ${failure.getCause.getClass.getName}: ${failure.getCause.getMessage}"
         }
-        (thrown, ReportedEvents.of(events))
-      }
 
       When("a build tool runs it without the runner argument")
-      thrownAndReported(None, _ => ()) shouldBe ((thrownByTheTask, configWithoutDbFailsSpec.reported))
+      val runWithoutTheArgument = runByScalaTestRunnerWhoseTaskMayThrow(suiteClassName, withEventLog = false)
+      thrownWithItsCause(runWithoutTheArgument) shouldBe thrownByTheTask
+      ReportedEvents.of(runWithoutTheArgument.reported) shouldBe configWithoutDbFailsSpec.reported
 
       When("a build tool runs it with the runner argument")
-      val eventLog = new InMemoryEventLog
       val handled = new ConcurrentLinkedQueue[sbt.testing.Event]
-      val (thrown, _) = thrownAndReported(Some(eventLog.emitter), event => handled.add(event))
-      val lines = eventLog.lines
+      val runWithTheArgument = runByScalaTestRunnerWhoseTaskMayThrow(suiteClassName, withEventLog = true, event => handled.add(event))
+      val lines = eventLogLinesOf(runWithTheArgument)
 
       Then("the execute of the task for the suite throws that InvocationTargetException, and the build tool's test-interface event handler receives no event for the suite")
-      thrown shouldBe thrownByTheTask
+      thrownWithItsCause(runWithTheArgument) shouldBe thrownByTheTask
       handled.asScala.toVector.map(_.fullyQualifiedName) shouldBe Vector.empty
 
       And("the event log is the suite's structure, its SuiteStarting and its SuiteAborted, and the run's events")
@@ -258,7 +252,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
 
   Feature("A suite's class name, for a suite run through ConfigMapWrapperSuite") {
 
-    scenarioOfARun(
+    scenarioOfARunWithAnEventLogFile(
       "A wrapped suite's beforeAll throws",
       "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), mixing in BeforeAndAfterAll, whose beforeAll throws",
       "samples.ConfigSetupFailsSpec",
@@ -268,7 +262,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       classNameOfEveryStructure = Some(SuiteNameAndClassName("ConfigSetupFailsSpec", "samples.ConfigSetupFailsSpec"))
     )
 
-    scenarioOfARunBy(
+    scenarioOfTheGivenRun(
       "A wrapped suite's constructor throws given the run's config map",
       "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), whose constructor throws where its config map holds db",
       driverRunningByScalaTestRunner("samples.ConfigWithDbFailsSpec", ConfigMap("db" -> "on")),
@@ -281,7 +275,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
 
   Feature("Further structures") {
 
-    scenarioOfARun(
+    scenarioOfARunWithAnEventLogFile(
       "A suite with no registration tree runs other tests than its first structure contains",
       "a Suite run through ConfigMapWrapperSuite whose one test is 'remote' where its config map holds db, and 'local' where it does not",
       "samples.ConfigNamedTestSuite",
@@ -290,7 +284,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       arguments = List("-Ddb=on")
     )
 
-    scenarioOfARun(
+    scenarioOfARunWithAnEventLogFile(
       "A suite that runs its tests itself runs a test the filter drops",
       "an AnyFunSuite declaring tests a and b, b tagged samples.Slow, that also runs b when it runs its tests",
       "samples.RunsADroppedTestSuite",
@@ -299,7 +293,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       arguments = List("-l", "samples.Slow")
     )
 
-    scenarioOfARun(
+    scenarioOfARunWithAnEventLogFile(
       "A nested suite's instance that runs registers a different tree from its first structure",
       "a Suites nesting a ConfigMapWrapperSuite of a suite declaring scope 'A config' holding test 'remote' where its " +
         "config map holds db, and test 'local' where it does not",
@@ -314,7 +308,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       structures = Some(2)
     )
 
-    scenarioOfARun(
+    scenarioOfARunWithAnEventLogFile(
       "An async suite's instance that runs registers a different tree from its first structure",
       "an AsyncFunSpec run through ConfigMapWrapperSuite, declaring scope 'A config' holding test 'remote' where its " +
         "config map holds db, and test 'local' where it does not",
@@ -325,7 +319,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       arguments = List("-Ddb=on")
     )
 
-    scenarioOfARun(
+    scenarioOfARunWithAnEventLogFile(
       "Each test runs in an instance of its own, each registering the same tree",
       "an AnyFunSuite mixing in OneInstancePerTest, declaring tests a and b",
       "samples.OneInstancePerTestSuite",
@@ -335,7 +329,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       structures = Some(1)
     )
 
-    scenarioOfARun(
+    scenarioOfARunWithAnEventLogFile(
       "A later instance of a suite nesting suites registers a different tree from its first structure",
       "an AnyFunSuite mixing in OneInstancePerTest, nesting two suites, declaring tests a and b, and tests c and b in " +
         "each instance built after a has run",
@@ -347,7 +341,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       structures = Some(2)
     )
 
-    scenarioOfARun(
+    scenarioOfARunWithAnEventLogFile(
       "A tags override drops a test its registered tags keep",
       "an AnyFunSuite declaring tests a and b, whose tags override tags b with samples.Slow",
       "samples.TagsOverrideSuite",

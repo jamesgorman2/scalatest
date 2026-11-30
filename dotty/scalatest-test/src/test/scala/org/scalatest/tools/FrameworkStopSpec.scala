@@ -42,14 +42,14 @@ final class FrameworkStopSpec extends AnyFreeSpec with Matchers with TestEventLo
   private val laterSuite = classOf[samples.AddSuite].getName
   private val otherSuite = classOf[samples.SqrtPropSpec].getName
 
-  private def finishedRunOf(emitter: Option[TestEventLogEmitter], suiteClassNames: String*): FinishedRun = {
-    val (reported, summary) = eventsReportedByScalaTestRunnerAlongside(emitter)(summaryAfterExecuting(_)(executeInOrder(_, suiteClassNames)))
-    FinishedRun(reported, summary)
+  private def finishedRunOf(withEventLog: Boolean, suiteClassNames: Seq[String]): FinishedRun = {
+    val run = runByScalaTestRunner(suiteClassNames, withEventLog)
+    FinishedRun(run.reported, run.summary)
   }
 
-  private def finishedRunWithoutTheEmitterOf(suiteClassNames: String*): FinishedRun = finishedRunOf(None, suiteClassNames*)
+  private def finishedRunWithoutTheEmitterOf(suiteClassNames: String*): FinishedRun = finishedRunOf(withEventLog = false, suiteClassNames)
 
-  private def finishedRunWithTheEmitterOf(suiteClassNames: String*): FinishedRun = finishedRunOf(Some(new InMemoryEventLog().emitter), suiteClassNames*)
+  private def finishedRunWithTheEmitterOf(suiteClassNames: String*): FinishedRun = finishedRunOf(withEventLog = true, suiteClassNames)
 
   "A build tool's run with the emitter off" - {
 

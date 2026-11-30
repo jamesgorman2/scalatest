@@ -53,21 +53,6 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
     else noRunAgainFileToRead(fileName)
   }
 
-  private def eventLogWithTheArgument(run: EndedRun): Vector[String] = {
-    run.launch match {
-      case Launch.ByFramework => eventLogLinesOf(runByScalaTestRunner(run.suiteClassName, withEventLog = true))
-      case Launch.ByRunner =>
-        thisProcess
-        TemporaryEventLog.in { eventLogFile =>
-          launched(run.launch, run.suiteClassName, runnerArgument(eventLogFile))
-          TemporaryEventLog.lines(eventLogFile)
-        }
-    }
-  }
-
-  private def summaryOfARunOfSqrtPropSpec(emitter: Option[TestEventLogEmitter]): String =
-    eventsReportedByScalaTestRunnerAlongside(emitter)(summaryAfterExecuting(_)(execute(_, "samples.SqrtPropSpec", new RecordingLogger)))._2
-
   Feature("The run in its test event log") {
 
     Scenario("A build tool's runner writes the run's start when it is constructed") {
@@ -102,7 +87,7 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
       Scenario(s"A run of ${run.description}, launched by ${run.launch.named}, ends ${run.ended}") {
         Given(run.description)
         When(s"${run.launch.named} runs it with the runner argument")
-        val lines = eventLogWithTheArgument(run)
+        val lines = driverOf(run.launch, run.suiteClassName).eventLogWithTheArgument()
 
         Then(s"the event log's last event is that the run ended ${run.ended}")
         lines.last shouldBe TestEventLogLine.runEnded(run.ended)
@@ -113,7 +98,7 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
     Scenario("The events of a build tool's run that fall outside every suite are assigned to the run") {
       Given("a suite whose one property succeeds")
       When("a build tool runs it with the runner argument")
-      val lines = eventLogLinesOf(runByScalaTestRunner("samples.SqrtPropSpec", withEventLog = true))
+      val lines = eventLogLinesOf(runByScalaTestRunner(List("samples.SqrtPropSpec"), withEventLog = true))
 
       Then("the event log holds the run's start, its run events assigned to the run, and its end, in that order")
       EventLogComparison.mismatchWhenHoldsInOrder(
@@ -289,11 +274,8 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
       Given("StopSuite, whose failing first test requests a stop through StopOnFailure")
       And("AddSuite")
       When("a build tool runs them, in that order, in one run with the runner argument")
-      val eventLog = new InMemoryEventLog
-      eventsReportedByScalaTestRunnerAlongside(Some(eventLog.emitter)) {
-        summaryAfterExecuting(_)(executeInOrder(_, List("org.scalatest.samples.StopSuite", "samples.AddSuite")))
-      }
-      val events = decoded(eventLog.lines)
+      val run = runByScalaTestRunner(List("org.scalatest.samples.StopSuite", "samples.AddSuite"), withEventLog = true)
+      val events = decoded(eventLogLinesOf(run))
 
       Then("the event log gives StopSuite a structure")
       classNamesGivenTo("StopSuite", events) shouldBe Vector("org.scalatest.samples.StopSuite")
@@ -305,7 +287,7 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
     Scenario("A build tool's run whose suite requests a stop ends the events assigned to the run with RunStopped") {
       Given("StopSuite, whose failing first test requests a stop through StopOnFailure")
       When("a build tool runs it with the runner argument")
-      val lines = eventLogLinesOf(runByScalaTestRunner("org.scalatest.samples.StopSuite", withEventLog = true))
+      val lines = eventLogLinesOf(runByScalaTestRunner(List("org.scalatest.samples.StopSuite"), withEventLog = true))
 
       Then("the last event the event log assigns to the run is RunStopped")
       val runEvents = decoded(lines).collect { case runEvent @ TestEventLogEvent.ScalaTestEvent(None, _) => runEvent }
@@ -411,8 +393,8 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
     Scenario("A build tool's run given the runner argument returns no end-of-run summary") {
       Given("a suite whose one property succeeds")
       When("a build tool runs it with no argument, and again with the runner argument alone")
-      val summaryWithoutArgument = summaryOfARunOfSqrtPropSpec(None)
-      val summaryWithArgument = summaryOfARunOfSqrtPropSpec(Some(new InMemoryEventLog().emitter))
+      val summaryWithoutArgument = runByScalaTestRunner(List("samples.SqrtPropSpec"), withEventLog = false).summary
+      val summaryWithArgument = runByScalaTestRunner(List("samples.SqrtPropSpec"), withEventLog = true).summary
 
       Then("done() returns the end-of-run summary without the runner argument")
       summaryWithoutArgument should include("Run completed in")

@@ -308,7 +308,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
     Scenario("A slowpoke alert") {
       Given("an AnyFunSuite whose one test sleeps 3 seconds, then succeeds")
       When("a build tool runs it with the runner argument and -W 1 1")
-      val run = runByScalaTestRunner("samples.SlowSuite", withEventLog = true, slowpokeDetection = Some(SlowpokeConfig(1000L, 1000L)))
+      val run = runByScalaTestRunner(List("samples.SlowSuite"), withEventLog = true, slowpokeDetection = Some(SlowpokeConfig(1000L, 1000L)))
       val lines = eventLogLinesOf(run)
 
       Then("each line of the run's test event log decodes to one event")
