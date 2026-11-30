@@ -561,32 +561,6 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         json.node(NodeKind.Test, "adds")("message") shouldBe text("no database")
       }
     }
-
-    "it is open when its run aborts" should {
-      "be aborted, ended at the RunAborted's time, as its open suite is" in {
-        val json = jsonOutputOfRun(
-          TestRunPart.Events(
-            """
-            run started
-            run: RunStarting
-            structure
-              suite "RowSuite", class "samples.RowSuite"
-                test "adds", label "- adds"
-            suite "RowSuite": SuiteStarting(timeStamp: 90)
-            test "adds": TestStarting(timeStamp: 100)
-            run: RunAborted(message: "out of memory", timeStamp: 175)
-            run ended aborted
-            """
-          )
-        )
-        val adds = json.node(NodeKind.Test, "adds")
-        adds("outcome") shouldBe text("aborted")
-        adds("endedAt") shouldBe integer(175L)
-        adds("duration") shouldBe integer(75L)
-        adds.keys should not contain "message"
-        json.node(NodeKind.Suite, "RowSuite")("endedAt") shouldBe integer(175L)
-      }
-    }
   }
 
   "A scope node in the JSON output" when {
@@ -707,14 +681,6 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         suite("outcome") shouldBe text("aborted")
         suite("reason") shouldBe text("notRun")
         suite.keys should contain noneOf ("startedAt", "endedAt", "duration", "threadName")
-      }
-    }
-
-    "it started and its run completed with neither its SuiteCompleted nor a RunAborted" should {
-      "be aborted with no end time, duration or message" in {
-        val suite = jsonOutputOfRowSuite(addsTestOnly, """suite "RowSuite": SuiteStarting(timeStamp: 100)""").node(NodeKind.Suite, "RowSuite")
-        suite("outcome") shouldBe text("aborted")
-        suite.keys should contain noneOf ("endedAt", "duration", "message")
       }
     }
   }

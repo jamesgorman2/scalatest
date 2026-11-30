@@ -9,13 +9,9 @@ import org.scalatest.events.CapturedStream
 import org.scalatest.events.TestRunBuilder
 import org.scalatest.events.TestRunPart
 
-private[consolidation] trait ConsolidatedRuns { this: Assertions =>
-
-  val module: ModuleName = ModuleName("core.test")
+private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Assertions =>
 
   val otherModule: ModuleName = ModuleName("api.test")
-
-  val buildTool: BuildTool = BuildTool("Mill", "1.3.1")
 
   final class SettableClock(startingAt: Instant) extends (() => Instant) {
 
@@ -71,6 +67,9 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
   }
 
   def runEventsOf(parts: TestRunPart*): Vector[RunEvent] = TestRunBuilder.build(parts*).events.map(runEventOf)
+
+  def recordedRunOf(eventLog: String): RecordedRun =
+    TestRunBuilder.build(TestRunPart.Events(eventLog)).events.map(_.event).foldLeft(RecordedRun.empty)(_.added(_))
 
   private def runEventOf(built: BuiltEvent): RunEvent = RunEvent.of(built.event)
 
