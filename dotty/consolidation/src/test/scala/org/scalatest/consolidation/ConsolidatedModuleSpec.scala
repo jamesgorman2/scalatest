@@ -21,8 +21,6 @@ final class ConsolidatedModuleSpec extends AnyWordSpec with should.Matchers with
   private def runIn(forkGroup: Int, workerIndex: Int, assignedTestClass: String = "samples.Suite"): AssembledRun =
     runIn(Some(workerAt(forkGroup, workerIndex)), assignedTestClass)
 
-  private val runGivenNoWorker: AssembledRun = runIn(None, "samples.Suite")
-
   private def numbersOf(runs: Vector[AssembledRun]): Vector[(RunNumber, AssembledRun)] =
     ConsolidatedModule.of(module, TimeRange.unmeasured, runs, Attachments.none).runs.map(run => (run.number, run.assembled))
 
@@ -47,7 +45,7 @@ final class ConsolidatedModuleSpec extends AnyWordSpec with should.Matchers with
     "given no worker" should {
       "come before the runs given one" in {
         val givenAWorker = runIn(0, 0)
-        val givenNoWorker = runGivenNoWorker
+        val givenNoWorker = runIn(None, "samples.Suite")
         numbersOf(Vector(givenAWorker, givenNoWorker)) shouldBe Vector(RunNumber(1) -> givenNoWorker, RunNumber(2) -> givenAWorker)
       }
     }
