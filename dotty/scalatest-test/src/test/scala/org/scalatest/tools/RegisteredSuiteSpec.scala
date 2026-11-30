@@ -1,0 +1,285 @@
+package org.scalatest.tools
+
+import java.io.ByteArrayOutputStream
+import org.scalatest.Suite
+import org.scalatest.events.NodeId
+import org.scalatest.events.SuiteId
+import org.scalatest.events.TestClassName
+import org.scalatest.events.TestName
+import org.scalatest.matchers.should.Matchers
+import org.scalatest.wordspec.AnyWordSpec
+
+final class RegisteredSuiteSpec extends AnyWordSpec with Matchers {
+
+  private val outerId = SuiteId("samples.Outer")
+  private val innerId = SuiteId("samples.Inner")
+  private val unknownId = SuiteId("samples.Unknown")
+  private val outerNode = NodeId.topLevelSuite(outerId, 0)
+  private val testName = TestName("t")
+  private val testNode = NodeId.test(outerNode, testName)
+
+  private def structureOf(suiteId: SuiteId, scopesAndTests: List[ScopeOrTest], nestedSuites: List[SuiteStructure]): SuiteStructure =
+    SuiteStructure(new Suite {}, suiteId.value, suiteId, TestClassName(suiteId.value), scopesAndTests, nestedSuites, testsBeforeNestedSuites = false)
+
+  private val outerNestingTwoInner: SuiteStructure =
+    structureOf(
+      outerId,
+      List(ScopeOrTest.Test("t", testName, "- t")),
+      List(structureOf(innerId, Nil, Nil), structureOf(innerId, Nil, Nil))
+    )
+
+  private final class Run {
+    val emitter: TestEventLogEmitter = TestEventLogEmitter.appendingTo(new ByteArrayOutputStream)
+    val outer: RegisteredSuite = new RegisteredSuite(emitter, new Suite {}, None)
+    val outerTable: SuiteNodeTable = emitter.synchronized {
+      val (table, _) = SuiteNodeTable.ofTopLevelSuite(emitter, outerNestingTwoInner, 0)
+      outer.fixAsTopLevelSuite(table)
+      table
+    }
+
+    def underLock[A](body: => A): A = emitter.synchronized(body)
+
+    def nestedInRunOf(registration: RegisteredSuite): RegisteredSuite =
+      new RegisteredSuite(emitter, new Suite {}, Some(new InRunOfSuite(registration, None)))
+
+    def nestedInRunOfOuter(): RegisteredSuite = nestedInRunOf(outer)
+
+    def nestedInTestOfOuter(): RegisteredSuite = {
+      val executionOfTest = new Execution(emitter)
+      val executionsOfTest = NamedExecutions(None, new Execution(emitter), Map.empty, Some(executionOfTest))
+      new RegisteredSuite(emitter, new Suite {}, Some(new InExecutionOfTest(outer, testName, executionOfTest, () => executionsOfTest)))
+    }
+
+    def unstarted(): RegisteredSuite = new RegisteredSuite(emitter, new Suite {}, None)
+  }
+
+  "A registration whose node is fixed" when {
+    "it was started in no other suite" should {
+      "take no node table" in {
+        val run = new Run
+        val registration = run.unstarted()
+        run.underLock {
+          registration.fixNode(Some(innerId)) shouldBe None
+          (registration.isNodeFixed, registration.isTableSettled, registration.table) shouldBe ((true, true, None))
+        }
+      }
+    }
+
+    "it was started in the run of a suite of the same suite ID" should {
+      "take that suite's node table" in {
+        val run = new Run
+        val registration = run.nestedInRunOfOuter()
+        run.underLock {
+          registration.fixNode(Some(outerId))
+          registration.table.map(_ eq run.outerTable) shouldBe Some(true)
+        }
+      }
+
+      "take the execution of that suite's run" in {
+        val run = new Run
+        val registration = run.nestedInRunOfOuter()
+        run.underLock {
+          registration.fixNode(Some(outerId))
+          registration.executionOfRun() should be theSameInstanceAs run.outer.executionOfRun()
+        }
+      }
+    }
+
+    "it was started in the run of another suite" should {
+      "take the node table of the nested suite of its suite ID" in {
+        val run = new Run
+        val registration = run.nestedInRunOfOuter()
+        run.underLock {
+          registration.fixNode(Some(innerId))
+          registration.table.map(_ eq run.outerTable.nestedSuites(0)) shouldBe Some(true)
+        }
+      }
+
+      "take the node table of the next nested suite of its suite ID where an earlier one started in the same run" in {
+        val run = new Run
+        val first = run.nestedInRunOfOuter()
+        val second = run.nestedInRunOfOuter()
+        run.underLock {
+          first.fixNode(Some(innerId))
+          second.fixNode(Some(innerId))
+          second.table.map(_ eq run.outerTable.nestedSuites(1)) shouldBe Some(true)
+        }
+      }
+
+      "leave its table unsettled, awaiting its name, where the outer suite's structure holds no suite at its place" in {
+        val run = new Run
+        val registration = run.nestedInRunOfOuter()
+        run.underLock {
+          registration.fixNode(Some(unknownId)) shouldBe None
+          (registration.isNodeFixed, registration.isTableSettled, registration.table) shouldBe ((true, false, None))
+        }
+      }
+
+      "take no node table where the outer suite has none" in {
+        val run = new Run
+        val outerWithNoTable = run.unstarted()
+        val registration = run.nestedInRunOf(outerWithNoTable)
+        run.underLock {
+          outerWithNoTable.fixNode(None)
+          registration.fixNode(Some(innerId)) shouldBe None
+          (registration.isTableSettled, registration.table) shouldBe ((true, None))
+        }
+      }
+    }
+
+    "it was started in a test of another suite" should {
+      "leave its table unsettled, awaiting its name, where the outer suite's structure holds no suite under that test" in {
+        val run = new Run
+        val registration = run.nestedInTestOfOuter()
+        run.underLock {
+          registration.fixNode(Some(innerId)) shouldBe None
+          (registration.isNodeFixed, registration.isTableSettled) shouldBe ((true, false))
+        }
+      }
+    }
+
+    "a structure awaits its settled table" should {
+      "return that table with the structure built for it" in {
+        val run = new Run
+        val registration = run.nestedInRunOfOuter()
+        val structure = List(ScopeOrTest.Test("i", TestName("i"), "- i"))
+        run.underLock {
+          registration.structureOnceTableIsSettled(_ => structure) shouldBe None
+          registration.fixNode(Some(innerId)) shouldBe Some((run.outerTable.nestedSuites(0), structure))
+        }
+      }
+    }
+
+    "its run was started before" should {
+      "start that run with the execution its node table keeps for the next run" in {
+        val run = new Run
+        val registration = run.nestedInRunOfOuter()
+        run.underLock {
+          val kept = new Execution(run.emitter)
+          run.outerTable.nestedSuites(0).keepForNextRun(kept)
+          registration.startRunOnceNodeIsFixed()
+          registration.fixNode(Some(innerId))
+          registration.executionOfRun() should be theSameInstanceAs kept
+        }
+      }
+    }
+
+    "its node is already fixed" should {
+      "keep its node table" in {
+        val run = new Run
+        val registration = run.nestedInRunOfOuter()
+        run.underLock {
+          registration.fixNode(Some(innerId))
+          registration.fixNode(Some(outerId)) shouldBe None
+          registration.table.map(_ eq run.outerTable.nestedSuites(0)) shouldBe Some(true)
+        }
+      }
+    }
+  }
+
+  "A registration awaiting its name for a new node" when {
+    "started in the run of another suite" should {
+      "add a node table of that name under the outer suite's node, and return its structure" in {
+        val run = new Run
+        val registration = run.nestedInRunOfOuter()
+        run.underLock {
+          registration.fixNode(Some(unknownId))
+          val node = NodeId.nestedSuite(outerNode, unknownId, 0)
+          val structure = registration.addNewNode(Some("Unknown"))
+          registration.table.map(table => (table.node, table.name, table.parent)) shouldBe Some((node, "Unknown", Some(outerNode)))
+          structure.map(_.map(_.id)) shouldBe Some(Vector(node))
+        }
+      }
+    }
+
+    "started in a test of another suite" should {
+      "add a node table of that name under the test's node" in {
+        val run = new Run
+        val registration = run.nestedInTestOfOuter()
+        run.underLock {
+          registration.fixNode(Some(innerId))
+          registration.addNewNode(Some("Inner"))
+          registration.table.map(table => (table.node, table.parent)) shouldBe Some((NodeId.nestedSuite(testNode, innerId, 0), Some(testNode)))
+        }
+      }
+    }
+
+    "given no name" should {
+      "settle its table with none" in {
+        val run = new Run
+        val registration = run.nestedInRunOfOuter()
+        run.underLock {
+          registration.fixNode(Some(unknownId))
+          registration.addNewNode(None) shouldBe None
+          (registration.isTableSettled, registration.table) shouldBe ((true, None))
+        }
+      }
+    }
+  }
+
+  "A registration's claim to read its instance's suite ID" should {
+    "succeed once, where its node is not fixed and it can have a node table" in {
+      val run = new Run
+      val registration = run.nestedInRunOfOuter()
+      run.underLock {
+        List(registration.tryClaimSuiteIdRead(), registration.tryClaimSuiteIdRead()) shouldBe List(true, false)
+      }
+    }
+
+    "fail where its run has read a suite ID" in {
+      val run = new Run
+      val registration = run.nestedInRunOfOuter()
+      run.underLock {
+        registration.keepSuiteIdItsRunRead(innerId)
+        registration.tryClaimSuiteIdRead() shouldBe false
+      }
+    }
+
+    "fail where it can have no node table" in {
+      val run = new Run
+      val registration = run.unstarted()
+      run.underLock {
+        registration.tryClaimSuiteIdRead() shouldBe false
+      }
+    }
+
+    "fail where its node is fixed" in {
+      val run = new Run
+      val registration = run.nestedInRunOfOuter()
+      run.underLock {
+        registration.fixNode(Some(innerId))
+        registration.tryClaimSuiteIdRead() shouldBe false
+      }
+    }
+  }
+
+  "A registration's claim to read its instance's suite name" should {
+    "succeed once, where a new node awaits its name" in {
+      val run = new Run
+      val registration = run.nestedInRunOfOuter()
+      run.underLock {
+        registration.fixNode(Some(unknownId))
+        List(registration.tryClaimSuiteNameRead(), registration.tryClaimSuiteNameRead()) shouldBe List(true, false)
+      }
+    }
+
+    "fail where its run has read a suite name" in {
+      val run = new Run
+      val registration = run.nestedInRunOfOuter()
+      run.underLock {
+        registration.fixNode(Some(unknownId))
+        registration.keepSuiteNameItsRunRead("Unknown")
+        registration.tryClaimSuiteNameRead() shouldBe false
+      }
+    }
+
+    "fail where no new node awaits its name" in {
+      val run = new Run
+      val registration = run.nestedInRunOfOuter()
+      run.underLock {
+        registration.fixNode(Some(innerId))
+        registration.tryClaimSuiteNameRead() shouldBe false
+      }
+    }
+  }
+}

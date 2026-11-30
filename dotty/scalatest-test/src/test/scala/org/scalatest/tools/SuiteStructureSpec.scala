@@ -15,6 +15,7 @@ import org.scalatest.funsuite.AnyFunSuite
 import org.scalatest.events.SuiteId
 import org.scalatest.events.TestClassName
 import org.scalatest.events.TestName
+import org.scalatest.exceptions.NotAllowedException
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 import scala.collection.immutable.ListSet
@@ -143,6 +144,39 @@ final class SuiteStructureSpec extends AnyWordSpec with Matchers {
     "say that its scopes and tests come before its nested suites only for a suite that runs its tests first" in {
       val structures = List(new TestsFirst(new Inner("one")), new Suites(new Inner("one"))).map(SuiteStructure.read(_, Filter.default))
       structures.map(_.testsBeforeNestedSuites) shouldBe List(true, false)
+    }
+  }
+
+  "The structure read from a suite whose registration throws" should {
+    val registrationsThatThrow = List(
+      ("a RefSpec whose scope object throws", () => new _root_.samples.ThrowingScopeRefSpec, "java.lang.RuntimeException was thrown inside object `a scope`, construction cannot continue."),
+      (
+        "a PathAnyFunSpec whose second scope throws",
+        () => new _root_.samples.ThrowingSecondScopePathFunSpec,
+        "java.lang.RuntimeException was thrown inside describe(\"b\"), construction cannot continue: \"boom\""
+      ),
+      (
+        "a PathAnyFreeSpec whose second scope throws",
+        () => new _root_.samples.ThrowingSecondScopePathFreeSpec,
+        "java.lang.RuntimeException was thrown inside \"b\" -, construction cannot continue: \"boom\""
+      )
+    )
+
+    registrationsThatThrow.foreach { (suiteDescription, newSuite, message) =>
+      s"throw what the registration threw, and hold it for the first use of the suite, for $suiteDescription" in {
+        val suite = newSuite()
+        val thrownByRead = the[NotAllowedException] thrownBy SuiteStructure.read(suite, Filter.default)
+        val thrownByFirstUse = the[NotAllowedException] thrownBy suite.testNames
+        thrownByRead.getMessage shouldBe message
+        thrownByFirstUse should be theSameInstanceAs thrownByRead
+      }
+
+      s"throw nothing at a later use of the suite, for $suiteDescription" in {
+        val suite = newSuite()
+        a[NotAllowedException] should be thrownBy SuiteStructure.read(suite, Filter.default)
+        a[NotAllowedException] should be thrownBy suite.testNames
+        noException should be thrownBy suite.testNames
+      }
     }
   }
 
