@@ -59,7 +59,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
 
   private final case class ReportedText(description: String, suiteClassName: String, textAsWritten: String)
 
-  private val keysOfEveryTestEvent = Set("item", "executions")
+  private val itemAndExecutions = Set("item", "executions")
 
   private def isTestPlace(place: JsonValue): Boolean = {
     place match {
@@ -87,7 +87,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
     lines.toVector.filter(line => fieldsOfTestEvent(line).nonEmpty)
 
   private def lineWithoutItemAndExecutions(fields: Vector[(String, JsonValue)]): String =
-    JsonWriter.write(JsonValue.Object(fields.filterNot((key, _) => keysOfEveryTestEvent.contains(key))))
+    JsonWriter.write(JsonValue.Object(fields.filterNot((key, _) => itemAndExecutions.contains(key))))
 
   private def namedFieldsOfTestEvents(eventClasses: Set[Class[? <: Event]], lines: Seq[String]): Vector[String] = {
     val eventNames = eventClasses.map(_.getSimpleName)
@@ -311,14 +311,14 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       }
     )
 
-    def failSuite(
+    def failSuiteRun(
       suiteClassName: String,
       throwableInNotation: String,
       testFailedInFormat: String,
       testFailedTheDecoderReads: String,
       reportedFailure: String
     ): StatedRun = {
-      val suite = SuiteOfOneTest("FailSuite", suiteClassName, "t")
+      val suite = failSuite.copy(className = suiteClassName)
       StatedRun(
         Vector("RunStarting", "SuiteStarting FailSuite", "TestStarting t", s"TestFailed t: $reportedFailure", "SuiteCompleted FailSuite", "RunCompleted"),
         notationOfOneTest(suite, "TestStarting", s"TestFailed($throwableInNotation)"),
@@ -335,7 +335,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       "samples.FailSuite",
       "the test's failure, holding a TestFailedException that gives the failed code's file, pathname and line",
       Set(classOf[TestFailed]),
-      failSuite(
+      failSuiteRun(
         "samples.FailSuite",
         """throwable: org.scalatest.exceptions.TestFailedException "boom" at FailSuite.scala:7""",
         """"throwable":{"className":"org.scalatest.exceptions.TestFailedException","stackDepth":{"fileName":"FailSuite.scala","lineNumber":7}},""",
@@ -363,7 +363,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       "samples.PropertyCheckFailSuite",
       "the test's failure, holding a throwable marked a property check failure",
       Set(classOf[TestFailed]),
-      failSuite(
+      failSuiteRun(
         "samples.PropertyCheckFailSuite",
         "throwable: org.scalatest.exceptions.TableDrivenPropertyCheckFailedException property check",
         """"throwable":{"propertyCheck":true},""",
@@ -378,7 +378,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       "samples.NullMessageFailSuite",
       "the test's failure, holding a RuntimeException with no message",
       Set(classOf[TestFailed]),
-      failSuite(
+      failSuiteRun(
         "samples.NullMessageFailSuite",
         "throwable: java.lang.RuntimeException null",
         """"throwable":{"className":"java.lang.RuntimeException"},""",
@@ -397,7 +397,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       "samples.AnalysisFailSuite",
       "the test's failure, holding its analysis",
       Set(classOf[TestFailed]),
-      failSuite(
+      failSuiteRun(
         "samples.AnalysisFailSuite",
         s"analysis: [\"${AnalysisFailure.analysis}\"]",
         s""""analysis":["${AnalysisFailure.analysis}"],""",
@@ -440,18 +440,20 @@ private[tools] object TestEventLogEventsSpec {
   val runCompleted: String = TestEventLogLine.runEvent("RunCompleted")
   val runEndedCompleted: String = TestEventLogLine.runEnded("completed")
 
-  final case class SuiteOfOneTest(suiteName: String, suiteClassName: String, testName: String)
+  final case class SuiteOfOneTest(name: String, className: String, testName: String)
 
   val throwSuite: SuiteOfOneTest = SuiteOfOneTest("ThrowSuite", "samples.ThrowSuite", "throws")
 
+  val failSuite: SuiteOfOneTest = SuiteOfOneTest("FailSuite", "samples.FailSuite", "t")
+
   def frameworkRunOfOneTest(suite: SuiteOfOneTest, eventsOfTest: (NodePath => String)*): List[String] = {
-    val suiteNode = NodePath.topLevel(suite.suiteClassName)
+    val suiteNode = NodePath.topLevel(suite.className)
     val testNode = suiteNode.test(suite.testName)
     List(
       runStarted,
       runStartingOfFramework,
       TestEventLogLine.structure(
-        TestEventLogLine.topLevelSuite(suite.suiteName, suite.suiteClassName),
+        TestEventLogLine.topLevelSuite(suite.name, suite.className),
         TestEventLogLine.test(testNode, suiteNode, 0, suite.testName, s"- ${suite.testName}")
       ),
       TestEventLogLine.nodeEvent(suiteNode, List(1), "SuiteStarting")
@@ -469,11 +471,11 @@ private[tools] object TestEventLogEventsSpec {
     run started
     run: RunStarting
     structure
-      suite "${suite.suiteName}", class "${suite.suiteClassName}"
+      suite "${suite.name}", class "${suite.className}"
         test "${suite.testName}", label "- ${suite.testName}"
-    suite "${suite.suiteName}": SuiteStarting
+    suite "${suite.name}": SuiteStarting
     ${eventsOfTest.map(event => s"test \"${suite.testName}\": $event").mkString("\n    ")}
-    suite "${suite.suiteName}": SuiteCompleted
+    suite "${suite.name}": SuiteCompleted
     run: RunCompleted
     run ended completed
     """
@@ -511,7 +513,6 @@ final class TestEventLogEventsDecoderSpec extends AnyWordSpec with Matchers with
 
   "The decoder, given the lines of an event log whose TestFailedException gives the failed code's pathname" should {
     "yield the throwable with that pathname in the file name's place" in {
-      val failSuite = SuiteOfOneTest("FailSuite", "samples.FailSuite", "t")
       val events = decoded(
         frameworkRunOfOneFailedTest(
           failSuite,
