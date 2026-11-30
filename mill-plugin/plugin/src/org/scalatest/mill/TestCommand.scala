@@ -123,7 +123,12 @@ private[mill] object TestCommand {
     val outcome = for {
       commandArguments <- TestCommandArguments.parse(arguments, BuildCtx.workspaceRoot.toNIO)
       // Mill's filesystem checker refuses writes outside this task's `dest`, such as to the files the -f arguments name.
-      outputFiles = new ConsolidatedOutputFiles(commandArguments.outputFiles, System.lineSeparator(), write => BuildCtx.withFilesystemCheckerDisabled(write))
+      outputFiles = new ConsolidatedOutputFiles(
+        commandArguments.outputFiles,
+        ConsolidatedOutputFile(_, _),
+        System.lineSeparator(),
+        write => BuildCtx.withFilesystemCheckerDisabled(write)
+      )
       _ <- BuildCtx.withFilesystemCheckerDisabled(outputFiles.delete())
       selection <- ModuleSelection.from(evaluator, commandArguments.moduleSelectors)
       // Fail-fast off lets every module's tests run, whatever happens to the others' tasks.

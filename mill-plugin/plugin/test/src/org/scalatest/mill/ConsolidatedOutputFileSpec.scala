@@ -166,6 +166,29 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
           Files.exists(path) shouldBe false
         }
       }
+
+      "fail with the cause, and with why the partly written file was not deleted, where the output fails part way through and its folder has no write permission" in {
+        assume(!scala.util.Properties.isWin, "Windows does not apply POSIX permissions")
+        withFolder { folder =>
+          val parent = Files.createDirectory(folder.resolve("reports"))
+          val file = jsonFile(parent.resolve("report.json"))
+          val parentPermissions = Files.getPosixFilePermissions(parent)
+          val cause = new IOException("no space left")
+          try {
+            val written = file.write { output =>
+              output("""{"kind":"root",""")
+              Files.setPosixFilePermissions(parent, PosixFilePermissions.fromString("r-xr-xr-x"))
+              throw cause
+            }
+            assume(!Files.isWritable(parent), "this user can write to a folder without write permission, as root can")
+            written should matchPattern {
+              case Left(OutputFileNotWritten(`file`, `cause`, Some(_: AccessDeniedException))) =>
+            }
+          } finally {
+            Files.setPosixFilePermissions(parent, parentPermissions)
+          }
+        }
+      }
     }
   }
 }

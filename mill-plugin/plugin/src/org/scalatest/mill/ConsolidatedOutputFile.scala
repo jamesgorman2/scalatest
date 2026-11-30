@@ -9,7 +9,7 @@ import java.nio.file.StandardOpenOption
 import scala.util.Try
 import scala.util.Using
 
-private[mill] final case class ConsolidatedOutputFile(path: Path, letter: OutputLetter) {
+private[mill] final case class ConsolidatedOutputFile(path: Path, letter: OutputLetter) extends ConsolidatedOutputTarget {
 
   def delete(): Either[TestCommandFailure, Unit] =
     if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
