@@ -172,7 +172,7 @@ final class SuiteStructureSpec extends AnyWordSpec with Matchers {
         thrownByFirstUse should be theSameInstanceAs thrownByRead
       }
 
-      s"leave the suite throwing nothing at a use after the first, for $suiteDescription" in {
+      s"let a later use of the suite throw nothing, for $suiteDescription" in {
         val suite = newSuite()
         Try(SuiteStructure.read(suite, Filter.default))
         Try(suite.testNames)

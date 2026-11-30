@@ -199,7 +199,7 @@ final class SuiteNodeTableSpec extends AnyWordSpec with Matchers {
     }
   }
 
-  "Filtering the tests of a further structure" should {
+  "Filtering the tests of a later structure" should {
     "keep the verdict the first structure gave a test over a new one" in {
       val tables = new TablesOfOuterSuite
       tables.underLock {
@@ -207,7 +207,7 @@ final class SuiteNodeTableSpec extends AnyWordSpec with Matchers {
       }
     }
 
-    "give a test the first structure did not hold the new verdict, and keep it over a later one" in {
+    "give a test absent from the first structure the new verdict, and keep that verdict over a later one" in {
       val tables = new TablesOfOuterSuite
       tables.underLock {
         val first = tables.outer.filterKeepingEarlier(List(TestName("added")), _ => earlierVerdict)

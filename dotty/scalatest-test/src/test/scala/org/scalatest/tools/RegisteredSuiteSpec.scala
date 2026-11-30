@@ -56,7 +56,7 @@ final class RegisteredSuiteSpec extends AnyWordSpec with Matchers {
     def newStartedInNoOtherSuite(): RegisteredSuite = new RegisteredSuite(emitter, new Suite {}, None)
   }
 
-  "A registration whose node is fixed" when {
+  "A registration fixing its node" when {
     "it was started in no other suite" should {
       "take no node table" in {
         val registrations = new Registrations
@@ -152,8 +152,8 @@ final class RegisteredSuiteSpec extends AnyWordSpec with Matchers {
       }
     }
 
-    "its run was started before" should {
-      "start that run when its node is fixed, with the execution its node table keeps for the next run" in {
+    "its run was asked to start before its node was fixed" should {
+      "start that run with the execution its node table keeps for the next run" in {
         val registrations = new Registrations
         val registration = registrations.newNestedInRunOfOuter()
         registrations.underLock {
@@ -220,7 +220,7 @@ final class RegisteredSuiteSpec extends AnyWordSpec with Matchers {
     }
 
     "given no name" should {
-      "settle its table with none" in {
+      "settle with no node table" in {
         val registrations = new Registrations
         val registration = registrations.newNestedInRunOfOuter()
         registrations.underLock {
