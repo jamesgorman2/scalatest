@@ -1,6 +1,6 @@
 ---
 kind: mill-build-tooling
-description: How Mill 1.x, its bootstrap scripts, testkit, test runners, BSP server and plugin API misbehave or constrain a build. Read before running Mill from GitBash on Windows, writing a Mill plugin or its integration tests, tuning a parallel test run, driving Mill's BSP server, or inspecting a meta-build's classpath.
+description: How Mill 1.x, its bootstrap scripts, testkit, test runners, BSP server and plugin API misbehave or constrain a build. Read before running Mill from GitBash on Windows, writing a Mill plugin or its integration tests, tuning a parallel test run or trusting its failures, driving Mill's BSP server, or inspecting a meta-build's classpath.
 ---
 
 <learning>
@@ -323,4 +323,15 @@ To make a build's work start only after a condition, such as a marker file anoth
 Declare the wait as a `Task.Input`. Mill evaluates an input on every run, so the wait still happens where the downstream task is cached, such as on a test fixture build that several scenarios reuse.
 
 A `Task.Input` with no upstream task starts as soon as the build starts evaluating tasks, not when the task that depends on it is reached. A timeout inside the wait therefore also covers every other module's dependency resolution and cold compile running at the same time. In a full parallel integration run (16 workers on 8 cores), these took about 140 s, and a 120 s wait timed out before the waited-for test had started. Size the timeout for a cold build under a full parallel run, or start the clock from a later condition.
+</learning>
+
+<learning>
+date: 2026-12-01
+---
+This repository's full plugin run, `mill.bat --no-daemon plugin.test.testForked + plugin.integration.testForked` in `mill-plugin/` (about 25 minutes, integration suites in parallel), has two integration scenarios that fail intermittently on changes that do not touch them, and pass when re-run alone:
+
+- `MillBspServerSpec` "The server gives core.test's JVM test environment the same with the plugin as without it": Mill 1.3.1's BSP server answers `buildTarget/jvmTestEnvironment` with `java.nio.channels.OverlappingFileLockException`.
+- `EveryWorkerSpec` "Runs are numbered by fork group even when the first fork group's run ends last": `1796077039110 was not greater than 1796077039949 (EveryWorkerSpec.scala:110)`. The scenario needs one fork group's run to end after the other's, which a loaded run does not guarantee.
+
+When a full run fails only in one of these, re-run that spec alone, as `mill.bat --no-daemon plugin.integration.testOnly org.scalatest.mill.<spec>`, before treating the change as broken, and report both runs as test evidence. Any other failure, in these specs or elsewhere, is not covered.
 </learning>
