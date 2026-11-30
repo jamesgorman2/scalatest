@@ -60,6 +60,11 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     }
   }
 
+  extension (root: ConsolidatedRoot) {
+
+    def writeTo(writers: ConsolidatedWriter*): Unit = writers.foreach(writer => writer(root))
+  }
+
   extension (feed: RunFeed) {
 
     def addAll(parts: TestRunPart*): Unit =
@@ -99,6 +104,12 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     filteringCharacters: Set[FilteringCharacter] = Set.empty
   ): ColourMarkedOutput =
     humanReadableOutputOf(consolidatedRoot(Vector(module), rootTimes, rootAttachments), showsDurations, filteringCharacters)
+
+  def linesWrittenFrom(root: ConsolidatedRoot)(writerTo: HumanReadableLines => HumanReadableWriter): HumanReadableLines = {
+    val output = new HumanReadableLines
+    root.writeTo(writerTo(output))
+    output
+  }
 
   def outputOfRuns(runs: AssembledRun*): ColourMarkedOutput = outputOfModule(consolidatedModule(runs))
 

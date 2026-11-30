@@ -3,14 +3,12 @@ package org.scalatest.consolidation
 import org.scalatest.Assertion
 import org.scalatest.GivenWhenThen
 import org.scalatest.events.RunOutcome
-import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
 final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with JsonOutputs {
 
   import FilteringCharacter.*
-  import HumanReadableFilteringSpec.*
 
   private val withoutColour: Vector[FormattingCharacter] = Vector(FormattingCharacter.WithoutColour)
 
@@ -22,8 +20,8 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
   private def linesUnder(filteringCharacters: FilteringCharacter*)(run: AssembledRun): Vector[String] =
     outputUnder(filteringCharacters*)(run).plainTreeLines.map(_.trim)
 
-  private def linesConsolidatedUnder(filteringCharacters: FilteringCharacter*)(eventLog: TestRunPart): Vector[String] =
-    outputAfter(withoutColour, filteringCharacters = filteringCharacters)(_.addRunOf(eventLog)).lines
+  private def linesOfStackSpecRootWrittenAloneUnder(filteringCharacters: FilteringCharacter*): Vector[String] =
+    linesWrittenFrom(stackSpecRoot)(_.withCharacters(withoutColour, filteringCharacters)).lines
 
   private def theLines(lines: Seq[String]): String = lines.map(line => s"`$line`").mkString(", ")
 
@@ -41,6 +39,8 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       scopeNode("A queue", BuiltExecution.pending)()
     )
   )
+
+  private val stackSpecRoot: ConsolidatedRoot = consolidatedRoot(Vector(consolidatedModule(Vector(stackSpecRun))))
 
   private val shrinksFails: BuiltExecution = endedByFailure("""TestFailed(message: "too small")""")
 
@@ -557,14 +557,12 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       val withoutFiltering = new HumanReadableLines
 
       When("the library consolidates a run of StackSpec into both")
-      consolidateInto(Vector(withC.withCharacters(withoutColour, Vector(SucceededTests)), withoutFiltering.withCharacters(withoutColour, Vector.empty)))(
-        _.addRunOf(stackSpecEventLog)
-      )
+      stackSpecRoot.writeTo(withC.withCharacters(withoutColour, Vector(SucceededTests)), withoutFiltering.withCharacters(withoutColour, Vector.empty))
 
       Then("the output without filtering characters holds the lines it holds when consolidated alone")
-      withoutFiltering.lines shouldBe linesConsolidatedUnder()(stackSpecEventLog)
+      withoutFiltering.lines shouldBe linesOfStackSpecRootWrittenAloneUnder()
       And("the output with `c` holds the lines it holds when consolidated alone")
-      withC.lines shouldBe linesConsolidatedUnder(SucceededTests)(stackSpecEventLog)
+      withC.lines shouldBe linesOfStackSpecRootWrittenAloneUnder(SucceededTests)
     }
 
     Scenario("`c` on a human-readable output leaves the JSON output unchanged") {
@@ -574,55 +572,12 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       val json = new RecordingJsonWriter
 
       When("the library consolidates a run of StackSpec into both")
-      consolidateWithModuleSelectedInto(withC.withCharacters(withoutColour, Vector(SucceededTests)), json)(_.addRunOf(stackSpecEventLog))
+      stackSpecRoot.writeTo(withC.withCharacters(withoutColour, Vector(SucceededTests)), json)
 
       Then("the JSON output is the one written when it is consolidated alone")
-      json.text shouldBe jsonOutputOfRun(stackSpecEventLog).text
+      val jsonWrittenAlone = new RecordingJsonWriter
+      stackSpecRoot.writeTo(jsonWrittenAlone)
+      json.text shouldBe jsonWrittenAlone.text
     }
   }
-}
-
-private object HumanReadableFilteringSpec {
-
-  val stackSpecEventLog: TestRunPart = TestRunPart.Events(
-    """
-    run started
-    structure
-      suite "StackSpec", class "samples.StackSpec"
-        scope "A stack", label "A stack"
-          test "A stack pushes", label "- pushes"
-          test "A stack pops", label "- pops"
-          test "A stack peeks", label "- peeks"
-          test "A stack clears", label "- clears"
-        scope "A set", label "A set"
-          scope "A set when empty", label "when empty"
-            test "A set when empty has size 0", label "- has size 0"
-        scope "A queue", label "A queue"
-    suite "StackSpec": SuiteStarting
-    scope "A stack": ScopeOpened
-    test "A stack pushes": TestStarting
-    test "A stack pushes": NoteProvided(message: "pushed")
-    test "A stack pushes": TestSucceeded
-    test "A stack pops": TestStarting
-    test "A stack pops": InfoProvided(message: "checked")
-    test "A stack pops": MarkupProvided(text: "popped")
-    test "A stack pops": NoteProvided(message: "noted")
-    test "A stack pops": AlertProvided(message: "alerted")
-    test "A stack pops": TestFailed(message: "the stack is empty")
-    test "A stack peeks": TestIgnored
-    test "A stack clears": TestStarting
-    test "A stack clears": TestPending
-    scope "A stack": ScopeClosed
-    scope "A set": ScopeOpened
-    scope "A set when empty": ScopeOpened
-    scope "A set when empty": InfoProvided(message: "built")
-    test "A set when empty has size 0": TestStarting
-    test "A set when empty has size 0": TestSucceeded
-    scope "A set when empty": ScopeClosed
-    scope "A set": ScopeClosed
-    scope "A queue": ScopePending
-    suite "StackSpec": SuiteCompleted
-    run ended completed
-    """
-  )
 }

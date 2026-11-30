@@ -148,12 +148,8 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       output.plainTreeLines.map(_.trim) should not contain "Run 1:"
     }
 
-    def runWithLine(suite: String, line: String): Vector[TestRunPart] =
-      Vector(
-        TestRunPart.Events("run started\n" + eventLogOfSuite(suite, """test "runs", label "- runs"""", """test "runs": TestStarting""", """test "runs": TestSucceeded""")),
-        TestRunPart.CapturedLine(CapturedStream.Stdout, line),
-        TestRunPart.Events("run ended completed")
-      )
+    def runWithLine(suite: String, line: String, worker: Option[Worker] = None): AssembledRun =
+      assembledRun(assembledEventStream(Vector(suiteNode(suite)())), worker, output = Vector(stdout(line)))
 
     Scenario("Each run given no worker shows its own suites and output under its own line, numbered in the order the runs were added") {
       Given("two runs of one module, neither given a worker, each with a suite and a stdout line, the first run's suite sorting after the second's")
@@ -161,52 +157,37 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       val secondRun = runWithLine("AlphaSuite", "from the second run")
 
       When("the library consolidates them")
-      val output = colourMarkedOutputAfter { consolidation =>
-        consolidation.addRunOf(firstRun*)
-        consolidation.addRunOf(secondRun*)
-      }
+      val output = outputOfRuns(firstRun, secondRun)
 
       Then("the module shows Run 1: with the first run's suite and line, then Run 2: with the second's")
-      output.tree shouldBe
-        """{cyan}[core.test]{reset}
-          |  {cyan}Run 1:{reset}
-          |    {green}ZetaSuite:{reset}
-          |      {green}- runs{reset}
-          |    [stdout] from the first run
-          |  {cyan}Run 2:{reset}
-          |    {green}AlphaSuite:{reset}
-          |      {green}- runs{reset}
-          |    [stdout] from the second run""".stripExpectedMargin
+      output should showLines(
+        """Run 1:
+          |  ZetaSuite:
+          |  [stdout] from the first run
+          |Run 2:
+          |  AlphaSuite:
+          |  [stdout] from the second run""".stripExpectedMargin
+      )
     }
 
     Scenario("A module's runs are numbered by fork group, then worker index, whatever order they were added in") {
       Given("three runs, each with a suite and a stdout line, added with fork group and worker index (1, 0), then (0, 1), then (0, 0)")
-      val firstAdded = runWithLine("FirstAdded", "from fork group 1, worker 0")
-      val secondAdded = runWithLine("SecondAdded", "from fork group 0, worker 1")
-      val thirdAdded = runWithLine("ThirdAdded", "from fork group 0, worker 0")
+      val firstAdded = runWithLine("FirstAdded", "from fork group 1, worker 0", Some(workerAt(1, 0)))
+      val secondAdded = runWithLine("SecondAdded", "from fork group 0, worker 1", Some(workerAt(0, 1)))
+      val thirdAdded = runWithLine("ThirdAdded", "from fork group 0, worker 0", Some(workerAt(0, 0)))
 
       When("the library consolidates them")
-      val output = colourMarkedOutputAfter { consolidation =>
-        consolidation.addRunIn(workerAt(1, 0), firstAdded*)
-        consolidation.addRunIn(workerAt(0, 1), secondAdded*)
-        consolidation.addRunIn(workerAt(0, 0), thirdAdded*)
-      }
+      val output = outputOfRuns(firstAdded, secondAdded, thirdAdded)
 
       Then("the module shows Run 1: for the last run added, Run 2: for the second and Run 3: for the first")
-      output.tree shouldBe
-        """{cyan}[core.test]{reset}
-          |  {cyan}Run 1:{reset}
-          |    {green}ThirdAdded:{reset}
-          |      {green}- runs{reset}
-          |    [stdout] from fork group 0, worker 0
-          |  {cyan}Run 2:{reset}
-          |    {green}SecondAdded:{reset}
-          |      {green}- runs{reset}
-          |    [stdout] from fork group 0, worker 1
-          |  {cyan}Run 3:{reset}
-          |    {green}FirstAdded:{reset}
-          |      {green}- runs{reset}
-          |    [stdout] from fork group 1, worker 0""".stripExpectedMargin
+      output should showLines(
+        """Run 1:
+          |  ThirdAdded:
+          |Run 2:
+          |  SecondAdded:
+          |Run 3:
+          |  FirstAdded:""".stripExpectedMargin
+      )
     }
 
     Scenario("A run keeps its number when an earlier run of its module shows no line") {

@@ -3,13 +3,10 @@ package org.scalatest.consolidation
 import java.time.Instant
 import org.scalatest.GivenWhenThen
 import org.scalatest.events.RunOutcome
-import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
 final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
-
-  import HumanReadableFormattingSpec.*
 
   private final case class NodeDuration(node: String, millis: Long) {
 
@@ -43,6 +40,9 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
 
   private val timedModuleWithStackSpecRun: ConsolidatedModule =
     moduleWithStackSpecRun.copy(times = TimeRange.of(Instant.ofEpochMilli(2000L), Instant.ofEpochMilli(2750L)))
+
+  private def stackSpecRunWrittenWith(formattingCharacters: FormattingCharacter*): HumanReadableLines =
+    linesWrittenFrom(consolidatedRoot(Vector(moduleWithStackSpecRun)))(_.withFormatting(formattingCharacters*))
 
   private def outputWithDurationsOf(module: ConsolidatedModule): ColourMarkedOutput = outputOfModule(module, showsDurations = true)
 
@@ -116,16 +116,16 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("An output without `w` is in colour") {
       Given("a run of StackSpec, whose test pops fails")
       When("the library consolidates it into an output without formatting characters")
-      val output = outputAfter()(_.addRunOf(stackSpecRun))
+      val output = stackSpecRunWrittenWith()
 
       Then("the line `- pops *** FAILED ***` is red")
-      output.colourMarkedOutput.treeLines should contain("      {red}- pops *** FAILED ***{reset}")
+      output.colourMarkedOutput.unindentedTreeLines should contain("{red}- pops *** FAILED ***{reset}")
     }
 
     Scenario("An output with `w` has no colour") {
       Given("a run of StackSpec, whose test pops fails")
       When("the library consolidates it into an output with `w`")
-      val output = outputAfter(Vector(FormattingCharacter.WithoutColour))(_.addRunOf(stackSpecRun))
+      val output = stackSpecRunWrittenWith(FormattingCharacter.WithoutColour)
 
       Then("no line, including the summary line, carries an ANSI escape sequence")
       shouldHoldALine(output.lines)
@@ -301,28 +301,4 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
       }
     }
   }
-}
-
-private object HumanReadableFormattingSpec {
-
-  val stackSpecRun: TestRunPart = TestRunPart.Events(
-    """
-    run started
-    structure
-      suite "StackSpec", class "samples.StackSpec"
-        scope "A stack", label "A stack"
-          test "A stack pushes", label "- pushes"
-          test "A stack pops", label "- pops"
-    suite "StackSpec": SuiteStarting(timeStamp: 100)
-    scope "A stack": ScopeOpened(timeStamp: 110)
-    test "A stack pushes": TestStarting(timeStamp: 115)
-    test "A stack pushes": TestSucceeded(duration: 12, timeStamp: 127)
-    test "A stack pops": TestStarting(timeStamp: 128)
-    test "A stack pops": TestFailed(message: "the stack is empty", duration: 7, timeStamp: 135)
-    scope "A stack": ScopeClosed(timeStamp: 140)
-    suite "StackSpec": SuiteCompleted(duration: 1045, timeStamp: 1145)
-    run: RunCompleted(duration: 1200)
-    run ended completed
-    """
-  )
 }

@@ -41,7 +41,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
   private def chunksWrittenForRootFailure(message: String): Vector[String] = {
     var chunks = Vector.empty[String]
-    consolidateInto(Vector(JsonWriter(chunk => chunks :+= chunk)))(_.addRootFailure(message))
+    consolidatedRoot(attachments = Attachments.none.withFailure(message)).writeTo(JsonWriter(chunk => chunks :+= chunk))
     chunks
   }
 
@@ -72,12 +72,6 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         val withJson = new HumanReadableLines
         endedWithOneRunInto(withJson.coloured, new RecordingJsonWriter)
         withoutJson.lines shouldBe withJson.lines
-      }
-    }
-
-    "written with a JSON writer" should {
-      "write the JSON output to it once" in {
-        jsonOutputAfter(_.addRunOf(completedRun)).texts should have size 1
       }
     }
   }

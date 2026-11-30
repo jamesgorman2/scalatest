@@ -65,9 +65,6 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
 
   def startedWithModuleSelected(clock: () => Instant = clockAt(0L)): Consolidation = started(clock, Vector(moduleSelectedAsItself))
 
-  def consolidateWithModuleSelectedInto(writers: ConsolidatedWriter*)(act: Consolidation => Unit): Unit =
-    endAfter(startedWithModuleSelected(), writers)(act)
-
   def jsonOutputAfter(act: Consolidation => Unit): RecordingJsonWriter = jsonOutputAfter(clockAt(0L))(act)
 
   def jsonOutputAfter(clock: () => Instant)(act: Consolidation => Unit): RecordingJsonWriter = {
