@@ -116,7 +116,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       When("a build tool runs it with the runner argument")
       val (runWithEventLog, messageCallTimes) =
         MessageCallTimes.recordedIn(runThroughSuiteRunner(newInstanceOf(suiteClassName), withEventLog = true))
-      val lines = runWithEventLog.eventLogLines.getOrElse(fail("the run kept no event log"))
+      val lines = eventLogLinesOf(runWithEventLog)
 
       Then(s"the event log is $eventLogHolds")
       val statedFields = testEventsOf(eventClassesTheStepNames, statedLines)

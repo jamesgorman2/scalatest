@@ -33,6 +33,7 @@ import org.scalatest.events.TestEventLogEncoder
 import org.scalatest.events.TestEventLogEvent
 import org.scalatest.events.TestRunBuilder
 import org.scalatest.events.TestRunPart
+import org.scalatest.time.Millis
 import org.scalatest.time.Seconds
 import org.scalatest.time.Span
 import sbt.testing.EventHandler
@@ -266,11 +267,14 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
       val tracker = new Tracker
       // Framework shares one Stopper between a run's suites only when it has an emitter.
       val runStopper = emitter.map(_ => Stopper.default)
+      // Framework reports a run's suite events through a SuiteSortingReporter, which holds a nested suite's events back
+      // until the suite nesting it completes and passes on none of a suite that sent it no SuiteStarting.
+      val suiteSorter = new SuiteSortingReporter(dispatch, Span(testSortingReporterTimeout.millisPart, Millis), System.err)
       val runStartTime = System.currentTimeMillis
       try {
         sendRunEvent(RunStarting(tracker.nextOrdinal(), 0, configMap))
         val status = new ScalaTestStatefulStatus
-        val args = Args(dispatch, runStopper.getOrElse(Stopper.default), filter, configMap, tracker = tracker)
+        val args = Args(suiteSorter, runStopper.getOrElse(Stopper.default), filter, configMap, tracker = tracker, distributedSuiteSorter = Some(suiteSorter))
         new SuiteRunner(suite, args, status, TestEventLogHandOff.none, TestEventLogEmitter.startOfTopLevelSuiteFor(emitter)).run()
         status.waitUntilCompleted()
         val duration = Some(System.currentTimeMillis - runStartTime)
@@ -283,6 +287,8 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
       }
     }
   }
+
+  protected def eventLogLinesOf(run: InMemoryRun): Vector[String] = run.eventLogLines.getOrElse(fail("the run kept no event log"))
 
   private def eventsReportedByScalaTestRunner(
     emitter: Option[TestEventLogEmitter],
