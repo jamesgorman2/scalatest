@@ -144,8 +144,8 @@ private[consolidation] trait BuiltTrees {
     BuiltNode.Test(name, label, ignored = false, execution)
 
   /**
-   * An execution ended by a `TestFailed`, `TestCanceled` or `SuiteAborted`, written as an event of the test-event
-   * notation with no node, such as `TestFailed(message: "boom")`. Its outcome is the one the event gives.
+   * An execution ended by a `TestFailed`, `TestCanceled` or `SuiteAborted`, written as an `EventNotation` event
+   * without a node prefix, such as `TestFailed(message: "boom")`. Its outcome is the one the event gives.
    */
   def endedByFailure(event: String): BuiltExecution = {
     val ending = decodedEventWritten(event) match {
@@ -163,14 +163,14 @@ private[consolidation] trait BuiltTrees {
   def abortedByRuntimeException(message: String): BuiltExecution =
     endedByFailure(s"""SuiteAborted(throwable: java.lang.RuntimeException "$message")""")
 
-  /** A message written as an event of the test-event notation with no node, such as `InfoProvided(message: "hi")`. */
+  /** A message written as an `EventNotation` event without a node prefix, such as `InfoProvided(message: "hi")`. */
   def providedMessage(event: String): ProvidedMessage =
     decodedEventWritten(event) match {
       case message: DecodedEvent.Message => ProvidedMessage.of(message)
       case _ => throw new IllegalArgumentException(s"$event is not a message")
     }
 
-  /** A `RunAborted` written as an event of the test-event notation with no node. */
+  /** A `RunAborted` written as an `EventNotation` event without a node prefix. */
   def runAbortedBy(event: String): DecodedEvent.RunAborted =
     decodedEventWritten(event) match {
       case aborted: DecodedEvent.RunAborted => aborted

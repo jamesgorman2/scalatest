@@ -81,10 +81,10 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   def outputAssembledFrom(parts: TestRunPart*): ColourMarkedOutput = outputOfRuns(runAssembledFrom(RunAssembly(module, None), parts*))
 
-  def humanReadableOutputOf(root: ConsolidatedRoot, showsDurations: Boolean = false, coloured: Boolean = true): ColourMarkedOutput =
+  def humanReadableOutputOf(root: ConsolidatedRoot, showsDurations: Boolean = false): ColourMarkedOutput =
     ColourMarkedOutput(
       new HumanReadableOutput(root, showsDurations, filteringCharacters = Set.empty).lines.toVector
-        .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(coloured)))
+        .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(true)))
     )
 
   def outputOfModule(
