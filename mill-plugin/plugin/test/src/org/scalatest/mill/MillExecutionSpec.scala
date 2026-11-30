@@ -24,7 +24,9 @@ final class MillExecutionSpec extends AnyWordSpec with should.Matchers {
 
 private object MillExecutionSpec {
 
-  final case class ExecutionWithFailFast(threadCount: Int, failFast: Boolean, workspace: String)
+  final case class ExecutionWithFailFast(threadCount: Int, failFast: Boolean, workspace: String) {
+    def this(threadCount: Int, failFast: Boolean) = this(threadCount, failFast, "default")
+  }
 
   final case class ExecutionWithoutFailFast(threadCount: Int)
 }

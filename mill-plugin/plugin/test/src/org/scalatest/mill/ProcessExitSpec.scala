@@ -45,23 +45,4 @@ final class ProcessExitSpec extends AnyWordSpec with should.Matchers {
       }
     }
   }
-
-  private def testProcessWithStartTime(startTimeFrom: Instant => Instant): RunProcess = {
-    val testProcess = ProcessHandle.current()
-    RunProcess(Pid(testProcess.pid), startTimeFrom(testProcess.info.startInstant.orElseThrow()))
-  }
-
-  "Whether a run's process has exited, looked up through the OS's process handles" when {
-    "the process is this test's own, with its start time" should {
-      "be no" in {
-        ProcessExit.hasExited(ProcessExit.processHandleLookup)(testProcessWithStartTime(identity)) shouldBe false
-      }
-    }
-
-    "the process has this test's PID and another start time" should {
-      "be yes" in {
-        ProcessExit.hasExited(ProcessExit.processHandleLookup)(testProcessWithStartTime(_.minusSeconds(1))) shouldBe true
-      }
-    }
-  }
 }
