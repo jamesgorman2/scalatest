@@ -24,7 +24,7 @@ object JsonOutput {
       Vector[Field](
         "kind" -> Some(JsonValue.Text("root")),
         "scalaTestVersion" -> Some(JsonValue.Text(Consolidation.scalaTestVersion)),
-        "buildTool" -> root.buildTool.map(_.toJson),
+        "buildTool" -> Some(root.buildTool.toJson),
         "moduleSelectors" -> Some(JsonValue.Array(root.moduleSelectors.toVector.map(_.toJson)))
       ) ++
         failureFields(root.attachments) ++
@@ -59,7 +59,7 @@ object JsonOutput {
 
   private def capturedOutputField(attachments: Attachments): Option[JsonValue] = nonEmptyArray(attachments.output.map(capturedOutputItem))
 
-  private def measuredTimeFields(times: MeasuredTimes): Vector[Field] =
+  private def measuredTimeFields(times: TimeRange): Vector[Field] =
     Vector(
       "startedAt" -> times.startedAt.map(epochMillis),
       "endedAt" -> times.endedAt.map(epochMillis),

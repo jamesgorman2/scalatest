@@ -46,10 +46,9 @@ private[mill] final class TestCommand private (
     val stdoutCharacters = commandArguments.stdoutCharacters
     val stdoutWriter = Option.when(stdoutCharacters.writesHumanReadableOutput)(stdoutCharacters.humanReadableWriter(line => output.println(line)))
     val consolidation = Consolidation.start(
-      stdoutWriter.toVector ++ outputFiles.writers,
       moduleSelectors = selection.moduleSelectors,
-      buildTool = Some(BuildTool("Mill", BuildInfo.millVersion)),
-      startedAt = Some(now())
+      buildTool = BuildTool("Mill", BuildInfo.millVersion),
+      now = now
     )
     failedChecks.foreach(failedCheck => consolidation.addModuleFailure(failedCheck.module, failedCheck.message))
     val workerCharset = OutputCapture.workerCharset(systemProperty)
@@ -62,7 +61,11 @@ private[mill] final class TestCommand private (
     runTasks.foreach { runTask =>
       runTask.failureIn(runResults).foreach(failure => consolidation.addModuleFailure(runTask.module.name, failure))
     }
-    val endedState = consolidation.end(Some(now()))
+    val endedState = consolidation.end()
+    consolidation.write(
+      stdoutWriter.toVector ++ outputFiles.writers
+    ) 
+    
     outputFiles.writeFailure.toLeft(()).flatMap { _ =>
       if (endedState.failed)
         Left(TestCommandFailure.ModulesFailed(consolidation.modulesFailingTheTestCommand))
@@ -89,7 +92,6 @@ private[mill] final class TestCommand private (
         moduleFolder,
         Task.ctx(),
         ctx.log,
-        now,
         workerCharset,
         EventLogFile.at,
         ProcessExit.hasExited,

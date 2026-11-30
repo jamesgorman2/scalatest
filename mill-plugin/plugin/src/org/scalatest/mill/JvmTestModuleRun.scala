@@ -35,7 +35,6 @@ private[mill] final class JvmTestModuleRun(
     moduleFolder: os.Path,
     taskCtx: TaskCtx,
     workerLog: Logger,
-    now: () => Instant,
     workerCharset: Charset,
     eventLogFileAt: Path => EventLogFile,
     processHasExited: RunProcess => Boolean,
@@ -66,13 +65,13 @@ private[mill] final class JvmTestModuleRun(
 
   private def runWorkers(consolidation: Consolidation, launcher: WorkerLauncher): Unit = {
     val laidOutForkGroups = JvmTestModuleRun.layOutForkGroups(consolidation, module, launcher.layout.forkGroups)(launcher.layOut)
-    val startedAt = now()
+    consolidation.startModule(module)
     val workers = laidOutForkGroups.flatMap { case (forkGroup, laidOut) => forkGroup.workers.map(plannedWorker => (forkGroup, laidOut, plannedWorker)) }
     val workerRuns = WorkerRun.startEach(workers) { case (forkGroup, laidOut, plannedWorker) =>
       startWorker(consolidation, plannedWorker)((workerCtx, testModuleUtil) => launcher.launch(forkGroup, laidOut, plannedWorker, workerCtx, testModuleUtil))
     }
     val workerEndings = WorkerRun.endEach(workerRuns)(workerEnd => ctx.fork.blocking(Await.ready(workerEnd, Duration.Inf)))
-    consolidation.timeModule(module, Some(startedAt), Some(now()))
+    consolidation.endModule(module)
     JvmTestModuleRun.reportNoTestResultForClassGlobs(
       consolidation,
       module,
