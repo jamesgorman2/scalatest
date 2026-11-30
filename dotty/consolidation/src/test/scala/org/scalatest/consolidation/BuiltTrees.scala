@@ -54,7 +54,7 @@ private[consolidation] object BuiltExecution {
 private[consolidation] enum BuiltNode {
   case Suite(name: String, className: TestClassName, execution: BuiltExecution, children: Vector[BuiltNode])
   case Scope(name: String, label: String, execution: BuiltExecution, children: Vector[BuiltNode])
-  case Test(name: String, label: String, ignored: Boolean, execution: BuiltExecution)
+  case Test(name: String, label: String, ignored: Boolean, execution: BuiltExecution, suitesRan: Vector[BuiltNode.Suite] = Vector.empty)
 
   private def placedUnder(parent: BuiltNode.Parent, placement: BuiltNode.Placement): AssembledNode =
     this match {
@@ -67,7 +67,8 @@ private[consolidation] enum BuiltNode {
       }
       case test: Test => {
         val id = NodeId.test(parent.suite, TestName((parent.scopeNames :+ test.name).mkString(" ")))
-        AssembledNode(StructureNode.Test(id, parent.id, placement.position, test.name, test.label, test.ignored), test.execution.assembledWith(Vector.empty))
+        val structure = StructureNode.Test(id, parent.id, placement.position, test.name, test.label, test.ignored)
+        AssembledNode(structure, test.execution.assembledWith(parent.testBelow(id).placed(test.suitesRan)))
       }
     }
 
@@ -87,6 +88,8 @@ private[consolidation] object BuiltNode {
       placedInOrder(children)((child, placement) => child.placedUnder(this, placement))
 
     def scopeBelow(scope: NodeId, scopeName: String): Parent = Parent(scope, suite, scopeNames :+ scopeName)
+
+    def testBelow(test: NodeId): Parent = copy(id = test)
   }
 
   def placedAtTopLevel(suites: Vector[Suite]): Vector[AssembledNode] =
@@ -142,6 +145,9 @@ private[consolidation] trait BuiltTrees {
 
   def labelledTestNode(name: String, label: String, execution: BuiltExecution = BuiltExecution()): BuiltNode.Test =
     BuiltNode.Test(name, label, ignored = false, execution)
+
+  def testNodeRunning(name: String, execution: BuiltExecution = BuiltExecution())(suites: BuiltNode.Suite*): BuiltNode.Test =
+    testNode(name, execution).copy(suitesRan = suites.toVector)
 
   /**
    * An execution ended by a `TestFailed`, `TestCanceled` or `SuiteAborted`, written as an `EventNotation` event
