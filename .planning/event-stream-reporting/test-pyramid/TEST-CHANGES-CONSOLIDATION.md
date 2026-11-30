@@ -2,7 +2,7 @@
 
 ## Summary
 
-This part of [TEST-CHANGES.md](TEST-CHANGES.md) covers `dotty/consolidation/`. No test of the library starts a process. The library's out-of-process tests are the 6 `Framework` runs that write a temp event-log file. Most BDD scenarios run every class of the library through `Consolidation`, so one rule of `TreeAssembler`, `RecordedRun` or `ConsolidatedModule` is asserted through both writers by many scenarios. The entries give the scenarios a built tree, move each one to the class that owns the rule its title states, add unit tests for the edge cases no scenario states, and delete the duplicates.
+This part of [TEST-CHANGES.md](TEST-CHANGES.md) covers `dotty/consolidation/`. No test of the library starts a process. The library's out-of-process tests are the 6 `Framework` runs that write a temp event-log file. Most BDD scenarios run every class of the library through `Consolidation`, so one rule of `TreeAssembler`, `RecordedRun` or `ConsolidatedModule` is asserted through both writers by many scenarios. The entries give the scenarios a built tree, move each one to the class that owns the rule its title names, add unit tests for the edge cases no scenario states, and delete the duplicates.
 
 ## Conventions
 
@@ -61,7 +61,11 @@ Where an entry keeps a consolidation scenario that a Mill integration scenario r
   - the abort time of a node aborted with no closing event, taken from its suite's `SuiteAborted`, else from the run's `RunAborted`, else absent;
   - two top-level suites of one name that never started, ordered as their structures first held them;
   - a suite, scope and test still open when the run's event stream ends without the run's outcome are not aborted;
-  - a test that sent only a message, with no `TestStarting` or closing event, in a completed run whose suite completed, is not aborted.
+  - a test that sent only a message, with no `TestStarting` or closing event, in a completed run whose suite completed, is not aborted;
+  - of a test's executions, only the execution that failed has the failure;
+  - each execution of a test keeps its own messages.
+
+  The Then step of `C/HumanReadableExecutionSpec.scala` "A test shows a line for each execution, each with that execution's outcome, failure and messages" can tell the test's two executions apart only by their outcomes. So that scenario, not this test, is the one test of the rule that each execution keeps its own outcome ([SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 13).
 
   Delete the two `JsonWriterSpec` tests, which this test replaces.
 - **Depends on** CO-003.
@@ -69,7 +73,7 @@ Where an entry keeps a consolidation scenario that a Mill integration scenario r
 
 ### CO-006 Move the assembly scenarios off `Consolidation`
 
-- **Subject** The scenarios whose title states a rule of `RecordedRun`, `RunAssembly` or `TreeAssembler`:
+- **Subject** The scenarios whose title names a rule of `RecordedRun`, `RunAssembly` or `TreeAssembler`:
   - `C/HumanReadableTreeSpec.scala`: "Nested suites sit under the suite that nests them"; "A suite a test ran sits under the test's line"; Feature "The order of suites, scopes and tests" except "A run's top-level suites appear in ascending lexicographic order by name, whatever their classes and the order they ran in" (CO-020); Feature "Nodes that share a name".
   - `C/HumanReadableExecutionSpec.scala`: every scenario.
   - `C/HumanReadableOutcomeSpec.scala`: Feature "Nodes without an outcome of their own when their suite aborts"; "A marked test with no execution, in a suite that completed, shows as ignored rather than 'not run'"; "A test that sends `TestIgnored` is ignored although no structure marks it ignored"; "A marked test that succeeded shows its execution's outcome".
@@ -78,7 +82,7 @@ Where an entry keeps a consolidation scenario that a Mill integration scenario r
   - `C/HumanReadableSummaryLineSpec.scala`: Feature "An attributed suite or test is not counted".
   - `C/HumanReadableFailureSpec.scala`: "A test that succeeded, then was aborted by its DistributedTestRunnerSuite, shows its abort line in place of its success"; "A test that failed, then was aborted by its DistributedTestRunnerSuite, shows its abort line in place of its failure".
 - **Problem** Out of place. Each runs `Consolidation`, `RunFeed`, `ConsolidatedModule` and `HumanReadableWriter` to reach a rule of the run's assembly.
-- **End state** Move. Add one helper to `C/ConsolidatedRuns.scala` that feeds a scenario's events and captured lines to `RunAssembly(module, worker)`, with the real `RecordedRun` and `TreeAssembler`, puts the assembled run in a CO-001 root, and renders it with `new HumanReadableOutput(root, …).lines`. These scenarios use it. Their wording is unchanged. Each becomes the one scenario that asserts its rule. `C/HumanReadableMessageSpec.scala` "A scope's message sits after the children that had started before the run reported it, and before the next" stays as the twin that the first analysis § 1.2 names for a Mill scenario.
+- **End state** Move. Add one helper to `C/ConsolidatedRuns.scala` that feeds a scenario's events and captured lines to `RunAssembly(module, worker)`, with the real `RecordedRun` and `TreeAssembler`, puts the assembled run in a CO-001 root, and renders it with `new HumanReadableOutput(root, …).lines`. These scenarios use it. Their wording is unchanged. `C/HumanReadableMessageSpec.scala` "A scope's message sits after the children that had started before the run reported it, and before the next" stays as the twin that the first analysis § 1.2 names for a Mill scenario.
 - **Depends on** CO-001.
 - **Source** Levels analysis, Short answer finding 2, § 2.2 (`TreeAssembler`), and § 2.3 (`RecordedRun` and `RecordedExecution`, the outcome rules and `closingEvent`; `RunAssembly.added`).
 
@@ -86,7 +90,7 @@ Where an entry keeps a consolidation scenario that a Mill integration scenario r
 
 ### CO-007 Move the rendering scenarios onto built trees
 
-- **Subject** The human-readable scenarios whose title states a rule of rendering a given tree:
+- **Subject** The human-readable scenarios whose title names a rule of rendering a given tree:
   - `C/HumanReadableCollapseSpec.scala`: every scenario.
   - `C/HumanReadableFailureSpec.scala`: every scenario except the two that CO-006 moves.
   - `C/HumanReadableFormattingSpec.scala`: Feature "Durations, only where `d` is among the output's formatting characters".
@@ -189,7 +193,7 @@ Where an entry keeps a consolidation scenario that a Mill integration scenario r
 
 - **Subject** `C/JsonOutputNodesSpec.scala`, every scenario; `C/JsonOutputRunsSpec.scala`, both scenarios; `C/JsonOutputFedDirectlySpec.scala`, "A run node records how the run ended" (×3), "A test open when its suite aborts is aborted, ended by the suite's abort, with no message of its own" and "Output and failures attached to the root are written on the root: discovery fails".
 - **Problem** Out of place. Each feeds events through `Consolidation` and `JsonWriter` to reach `JsonOutput`, and many repeat a tree rule that a human-readable scenario states (levels analysis § 2.2, `TreeAssembler`).
-- **End state** Move to `JsonOutput.rootNode` over a CO-001 root. Wording is unchanged. Two scenarios state a tree rule that no other test asserts: "A run's top-level suites are ordered by their names' code units, so an uppercase name sorts before a lowercase one" and "A suite's start and completion assigned to the run, as a DiscoverySuite's are, contribute to no node". They use CO-006's helper and render with `JsonOutput.rootNode` instead. Where the task finds another scenario whose title states a tree rule that no CO-006 scenario and no CO-003 or CO-005 test asserts, that scenario does the same. These stay as the twins that the first analysis § 1.2 names for Mill scenarios: `JsonOutputNodesSpec` "A failed test holds its outcome…", "A canceled test holds its outcome…" and the code-unit scenario; `JsonOutputRunsSpec` "Every run node is kept, in order of number…"; `JsonOutputFedDirectlySpec` "A run node records how the run ended".
+- **End state** Move to `JsonOutput.rootNode` over a CO-001 root. Wording is unchanged. Two scenarios state a tree rule that no other test asserts: "A run's top-level suites are ordered by their names' code units, so an uppercase name sorts before a lowercase one" and "A suite's start and completion assigned to the run, as a DiscoverySuite's are, contribute to no node". They use CO-006's helper, but render with `JsonOutput.rootNode` in place of `HumanReadableOutput`. Where the task finds another scenario that states a tree rule that no CO-006 scenario and no CO-003 or CO-005 test asserts, that scenario also uses CO-006's helper and renders with `JsonOutput.rootNode`. These stay as the twins that the first analysis § 1.2 names for Mill scenarios: `JsonOutputNodesSpec` "A failed test holds its outcome…", "A canceled test holds its outcome…" and the code-unit scenario; `JsonOutputRunsSpec` "Every run node is kept, in order of number…"; `JsonOutputFedDirectlySpec` "A run node records how the run ended".
 - **Depends on** CO-001, CO-006.
 - **Source** Levels analysis § 2.3 (`JsonOutput`); first analysis § 2.3, S rows.
 

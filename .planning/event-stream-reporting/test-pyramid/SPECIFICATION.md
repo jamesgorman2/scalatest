@@ -43,6 +43,7 @@ Terms:
 - An **out-of-process test** is any test that is not an in-process test. A test that writes to the file system is an out-of-process test.
 - A **solitary unit test** replaces the unit's collaborators with test doubles. A **sociable unit test** runs the unit with its real collaborators. Both terms are from Fowler, [On the Diverse And Fantastical Shapes of Testing](https://martinfowler.com/articles/2021-test-shapes.html), which divides unit tests into these two kinds.
 - A **BDD scenario** is a scenario of an `AnyFeatureSpec` with `GivenWhenThen`. Each existing BDD scenario is an acceptance criterion of an earlier feature.
+- A BDD scenario **states** a rule only through its steps. A title that names a rule that no step states does not make the scenario state that rule.
 - A **contract test** is an out-of-process test that shows that one seam behaves as the in-process tests assume.
 - The **target set** is the out-of-process tests that may remain:
   - the kept test of each seam in [../research/integration-test-redundancy.md](../research/integration-test-redundancy.md) § 5.1, with the extension that § 5.1 gives it;
@@ -65,6 +66,9 @@ Rules:
 10. A contract test runs only against the real implementation: real Mill, a real JVM, the real file system. It does not also run against the in-process test doubles.
 11. Out-of-process tests that run Mill share a fixture build where they can. A scenario that changes a shared build restores it with `WorkspaceReset` (`mill-plugin/plugin/integration/src/org/scalatest/mill/WorkspaceReset.scala`). A command whose result several assertions read runs once, as a lazily shared result.
 12. The feature has no numeric run-time target.
+13. The automation of a BDD scenario asserts the rules that the scenario states. The automation removes every check of a rule that the scenario does not state, except in two cases:
+    - A step cannot be checked without that check. For example, a Then step that orders a test's two executions can tell them apart only by their outcomes, so its automation checks each execution's outcome. The scenario is then the one test of the check's rule, and rule 7 deletes any non-BDD test of that rule.
+    - No other test asserts the check's rule.
 
 ## Success metrics
 
