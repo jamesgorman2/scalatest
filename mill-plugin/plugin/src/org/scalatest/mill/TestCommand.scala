@@ -14,24 +14,22 @@ import scala.concurrent.duration.DurationInt
 
 /** The Mill build that the test command runs in. */
 private[mill] final class MillTestCommandBuild(evaluator: Evaluator, ctx: TaskCtx, systemProperty: String => Option[String])
-    extends TestCommandBuild[SelectedTestModule] {
+    extends TestCommandBuild[MillTestModule] {
 
   // Fail-fast off lets every module's tests run, whatever happens to the others' tasks.
   private lazy val failFastOffEvaluator: Evaluator = FailFastOffEvaluator.from(evaluator)
 
-  def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[SelectedTestModule]] =
-    ModuleSelection
-      .from(evaluator, moduleSelectors)
-      .map(selection => SelectedModules(selection.modules.map(module => SelectedModule(module, module.name, module.isJvm)), selection.moduleSelectors))
+  def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[MillTestModule]] =
+    MillModuleSelection.from(evaluator, moduleSelectors)
 
-  def check(modules: Seq[SelectedModule[SelectedTestModule]]): SelectedModule[SelectedTestModule] => Either[String, ModuleCheck] =
+  def check(modules: Seq[SelectedModule[MillTestModule]]): SelectedModule[MillTestModule] => Either[String, ModuleCheck] =
     resultsOf(modules)(module => ModuleCheckTask.of(module.handle))
 
   def run(
-      modules: Seq[RunnableModule[SelectedTestModule]],
+      modules: Seq[RunnableModule[MillTestModule]],
       classGlobs: Seq[ClassGlob],
       consolidation: Consolidation
-  ): RunnableModule[SelectedTestModule] => Option[String] = {
+  ): RunnableModule[MillTestModule] => Option[String] = {
     val workerCharset = OutputCapture.workerCharset(systemProperty)
     val runResults = resultsOf(modules)(module => moduleRunTask(module, classGlobs, consolidation, workerCharset))
     module => runResults(module).left.toOption
@@ -42,19 +40,19 @@ private[mill] final class MillTestCommandBuild(evaluator: Evaluator, ctx: TaskCt
 
   private def resultsOf[M, V](modules: Seq[M])(taskOf: M => Task[V]): M => Either[String, V] = {
     val tasks = modules.map(module => module -> taskOf(module)).toMap
-    val results = EvaluatedTasks.of(failFastOffEvaluator.execute(modules.map(tasks), logger = ctx.log))
-    module => results.valueOrFailure(tasks(module))
+    val results = MillEvaluatedTasks.of(failFastOffEvaluator.execute(modules.map(tasks), logger = ctx.log))
+    module => results.valueOrFailure(tasks(module)).map(_.asInstanceOf[V])
   }
 
   // Each module's tests run in this task's body, downstream of only that module's inputs, so they start once that
   // module's inputs are evaluated.
   private def moduleRunTask(
-      runnable: RunnableModule[SelectedTestModule],
+      runnable: RunnableModule[MillTestModule],
       classGlobs: Seq[ClassGlob],
       consolidation: Consolidation,
       workerCharset: Charset
   ): Task[Unit] = {
-    val inputsTask = JvmTestModuleInputs.task(runnable.handle.testModule)
+    val inputsTask = JvmTestModuleInputs.task(runnable.handle)
     val moduleFolder = os.Path(runnable.folder)
     Task.Anon {
       val inputs = inputsTask()

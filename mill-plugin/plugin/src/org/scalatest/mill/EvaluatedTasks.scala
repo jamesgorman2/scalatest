@@ -1,52 +1,38 @@
 package org.scalatest.mill
 
-import mill.api.Evaluator
-import mill.api.ExecResult
-import mill.api.Task
-import mill.api.Val
 import scala.annotation.tailrec
 
-private[mill] final class EvaluatedTasks private (results: Map[Task[?], ExecResult[Val]]) {
+/**
+ * The outcomes of an evaluation's tasks, with each task's inputs.
+ *
+ * @param outcomes the outcome of each task that succeeded or failed; a task the evaluation skipped has none
+ * @tparam K the build's handle on a task
+ */
+private[mill] final class EvaluatedTasks[K](outcomes: Map[K, TaskOutcome], inputs: K => Seq[K], name: K => Option[TaskName]) {
 
-  def valueOrFailure[V](task: Task[V]): Either[String, V] =
-    results
+  /** The task's value, or the failures of the task and of every task upstream of it, one per line. */
+  def valueOrFailure(task: K): Either[String, Any] =
+    outcomes
       .get(task)
-      .flatMap(_.asSuccess)
-      .map(_.value.value.asInstanceOf[V])
+      .collect { case TaskOutcome.Succeeded(value) => value }
       .toRight(FailedTask.message(failedAtOrUpstreamOf(task)))
 
-  private def failedAtOrUpstreamOf(task: Task[?]): Seq[FailedTask] =
+  private def failedAtOrUpstreamOf(task: K): Seq[FailedTask] =
     for {
-      upstream <- EvaluatedTasks.atOrUpstreamOf(List(task), Set.empty).toSeq
-      failing <- results.get(upstream).flatMap(_.asFailing)
-    } yield FailedTask(EvaluatedTasks.nameOf(upstream), EvaluatedTasks.errorOf(failing))
-}
-
-private[mill] object EvaluatedTasks {
-
-  def of(evaluation: Evaluator.Result[?]): EvaluatedTasks = new EvaluatedTasks(evaluation.executionResults.transitiveResults)
+      upstream <- atOrUpstreamOf(List(task), Set.empty).toSeq
+      error <- outcomes.get(upstream).collect { case TaskOutcome.Failed(error) => error }
+    } yield FailedTask(name(upstream), error)
 
   @tailrec
-  private def atOrUpstreamOf(pending: List[Task[?]], found: Set[Task[?]]): Set[Task[?]] =
+  private def atOrUpstreamOf(pending: List[K], found: Set[K]): Set[K] =
     pending match {
       case Nil => found
       case task :: rest if found.contains(task) => atOrUpstreamOf(rest, found)
-      case task :: rest => atOrUpstreamOf(task.inputs.toList ++ rest, found + task)
+      case task :: rest => atOrUpstreamOf(inputs(task).toList ++ rest, found + task)
     }
+}
 
-  private def nameOf(task: Task[?]): Option[TaskName] =
-    task match {
-      // A named task's segments are `private[mill]`; its `toString` renders them, as Mill writes the task's name.
-      case named: Task.Named[?] => Some(TaskName(named.toString))
-      case _ => None
-    }
-
-  private def errorOf(failing: ExecResult.Failing[?]): String = {
-    val error = failing match {
-      case failure: ExecResult.Failure[?] => failure.msg
-      case exception: ExecResult.Exception => ThrownException.from(exception.throwable).error
-    }
-    // A failed Coursier resolution reaches a task as an exception whose message begins and ends with a line break.
-    error.strip
-  }
+private[mill] enum TaskOutcome {
+  case Succeeded(value: Any)
+  case Failed(error: String)
 }
