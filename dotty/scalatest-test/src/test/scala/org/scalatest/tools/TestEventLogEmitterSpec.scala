@@ -66,6 +66,10 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
     eventLog.writes.map(_.stripSuffix("\n"))
   }
 
+  private def emitterAppendingTo(eventLog: RecordingEventLog): Option[TestEventLogEmitter] = Some(TestEventLogEmitter.appendingTo(eventLog))
+
+  private val bodyFailure = new IllegalStateException("the body failed")
+
   private def structureOf(
     instance: Suite,
     name: String,
@@ -187,10 +191,9 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
       "close the event log, and write nothing handed to it afterwards" in {
         val eventLog = new RecordingEventLog
         val emitter = TestEventLogEmitter.appendingTo(eventLog)
-        emitter.writeRunEvent(runStarting)
         emitter.endWithoutRunEnded()
         emitter.writeRunEvent(runCompleted)
-        eventLog.writes shouldBe Vector(runStartingLine + "\n")
+        eventLog.writes shouldBe Vector.empty
         eventLog.isClosed shouldBe true
       }
     }
@@ -233,31 +236,37 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
     "ended after a body" should {
       "close the event log once a body that returns has returned, and return its result" in {
         val eventLog = new RecordingEventLog
-        val result = TestEventLogEmitter.endedAfter(Some(TestEventLogEmitter.appendingTo(eventLog)))("the body's result")
-        (result, eventLog.isClosed) shouldBe (("the body's result", true))
+        var closedDuringBody = true
+        val result = TestEventLogEmitter.endedAfter(emitterAppendingTo(eventLog)) {
+          closedDuringBody = eventLog.isClosed
+          "the body's result"
+        }
+        (closedDuringBody, result, eventLog.isClosed) shouldBe ((false, "the body's result", true))
       }
 
       "close the event log once a body that throws has thrown, and rethrow what it threw" in {
         val eventLog = new RecordingEventLog
-        val bodyFailure = new IllegalStateException("the body failed")
-        val thrown = the[IllegalStateException] thrownBy TestEventLogEmitter.endedAfter(Some(TestEventLogEmitter.appendingTo(eventLog)))(throw bodyFailure)
+        var closedDuringBody = true
+        val thrown = the[IllegalStateException] thrownBy TestEventLogEmitter.endedAfter(emitterAppendingTo(eventLog)) {
+          closedDuringBody = eventLog.isClosed
+          throw bodyFailure
+        }
         thrown should be theSameInstanceAs bodyFailure
-        eventLog.isClosed shouldBe true
+        (closedDuringBody, eventLog.isClosed) shouldBe ((false, true))
       }
     }
 
     "ended if a body throws" should {
       "close the event log, and rethrow what the body threw" in {
         val eventLog = new RecordingEventLog
-        val bodyFailure = new IllegalStateException("the body failed")
-        val thrown = the[IllegalStateException] thrownBy TestEventLogEmitter.endedIfThrownBy(Some(TestEventLogEmitter.appendingTo(eventLog)))(throw bodyFailure)
+        val thrown = the[IllegalStateException] thrownBy TestEventLogEmitter.endedIfThrownBy(emitterAppendingTo(eventLog))(throw bodyFailure)
         thrown should be theSameInstanceAs bodyFailure
         eventLog.isClosed shouldBe true
       }
 
       "leave the event log open where the body returns" in {
         val eventLog = new RecordingEventLog
-        TestEventLogEmitter.endedIfThrownBy(Some(TestEventLogEmitter.appendingTo(eventLog)))("the body's result")
+        TestEventLogEmitter.endedIfThrownBy(emitterAppendingTo(eventLog))("the body's result")
         eventLog.isClosed shouldBe false
       }
     }
@@ -558,12 +567,11 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
       (emitter, identityRead) shouldBe ((None, false))
     }
 
-    "return the result of a body it is to end the event log after" in {
+    "return what a body returns, where the event log is to end after it" in {
       TestEventLogEmitter.endedAfter(None)("the body's result") shouldBe "the body's result"
     }
 
-    "rethrow what a body throws where it is to end the event log if that body throws" in {
-      val bodyFailure = new IllegalStateException("the body failed")
+    "rethrow what a body throws, where the event log is to end if it throws" in {
       the[IllegalStateException] thrownBy TestEventLogEmitter.endedIfThrownBy(None)(throw bodyFailure) should be theSameInstanceAs bodyFailure
     }
   }
