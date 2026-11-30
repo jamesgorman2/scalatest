@@ -2,7 +2,6 @@ package org.scalatest.mill
 
 import java.nio.file.Path
 import java.time.Instant
-import org.scalatest.Inside
 import org.scalatest.consolidation.BuildTool
 import org.scalatest.consolidation.CapturedLine
 import org.scalatest.consolidation.Consolidation
@@ -12,7 +11,7 @@ import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 import scala.collection.mutable
 
-final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Inside {
+final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
 
   private val workspaceRoot: Path = Path.of("workspace").toAbsolutePath
 
@@ -194,11 +193,9 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       }
 
       "check only the JVM modules" in {
-        val failingEveryCheck = Map(ModuleName("js.test") -> "js.test cannot resolve", ModuleName("core.test") -> "core.test cannot resolve")
-        val result = new TestCommandUnderTest(new StubBuild(modules, checkFailures = failingEveryCheck)).execute("core.test")
-        inside(result) { case Left(TestCommandFailure.CannotRunModules(_, failedChecks)) =>
-          failedChecks.map(_.module) shouldBe Seq(ModuleName("core.test"))
-        }
+        val steps = new Steps
+        new TestCommandUnderTest(new StubBuild(modules, steps = steps), new StepRecordingFileSystem(steps)).execute("core.test")
+        steps.taken.filter(_.startsWith("check ")) shouldBe Seq("check core.test")
       }
     }
 
