@@ -23,7 +23,7 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
 
   private val stackScope = stackScopeWithPops()
 
-  private val popsTest = stackScope.execution.children.head.node.id
+  private val popsTestId = stackScope.execution.children.head.node.id
 
   private val stackScopeOpenedAgain: Vector[String] = Vector(
     """scope "A stack": ScopeOpened""",
@@ -152,7 +152,7 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
           """test "pops" execution 2: TestStarting""",
           """scope "A stack" execution 2: InfoProvided(message: "after pops")"""
         )
-        messages.map(_.childrenStarted) shouldBe Vector(Set(ExecutionOfNode(popsTest, ExecutionIndex(2))))
+        messages.map(_.childrenStarted) shouldBe Vector(Set(ExecutionOfNode(popsTestId, ExecutionIndex(2))))
       }
     }
   }
@@ -163,7 +163,7 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
       "be placed after the test" in {
         val children = stackScopeWithPops(BuiltExecution(index = Some(ExecutionIndex(2)))).execution.children
         val provided = ProvidedMessage(MessageKind.Info, "after pops", Instant.EPOCH, None, None, "main")
-        ReceivedMessage(provided, Set(ExecutionOfNode(popsTest, ExecutionIndex(2)))).placedAmong(children).childrenBefore shouldBe 1
+        ReceivedMessage(provided, Set(ExecutionOfNode(popsTestId, ExecutionIndex(2)))).placedAmong(children).childrenBefore shouldBe 1
       }
     }
   }

@@ -30,18 +30,18 @@ private[consolidation] enum BuiltNode {
   case Scope(name: String, label: String, execution: BuiltExecution, children: Vector[BuiltNode])
   case Test(name: String, label: String, ignored: Boolean, execution: BuiltExecution)
 
-  private def placedUnder(parent: BuiltNode.Parent, position: Int, index: Int): AssembledNode =
+  private def placedUnder(parent: BuiltNode.Parent, placement: BuiltNode.Placement): AssembledNode =
     this match {
       case suite: Suite =>
-        suite.placedAs(NodeId.nestedSuite(parent.id, suite.suiteId, index), Some(parent.id), Some(position))
+        suite.placedAs(NodeId.nestedSuite(parent.id, suite.suiteId, placement.index), Some(parent.id), Some(placement.position))
       case scope: Scope => {
-        val id = NodeId.scope(parent.id, scope.name, index)
-        val structure = StructureNode.Scope(id, parent.id, position, scope.name, scope.label)
+        val id = NodeId.scope(parent.id, scope.name, placement.index)
+        val structure = StructureNode.Scope(id, parent.id, placement.position, scope.name, scope.label)
         AssembledNode(structure, scope.execution.assembledWith(parent.scopeBelow(id, scope.name).placed(scope.children)))
       }
       case test: Test => {
         val id = NodeId.test(parent.suite, TestName((parent.scopeNames :+ test.name).mkString(" ")))
-        AssembledNode(StructureNode.Test(id, parent.id, position, test.name, test.label, test.ignored), test.execution.assembledWith(Vector.empty))
+        AssembledNode(StructureNode.Test(id, parent.id, placement.position, test.name, test.label, test.ignored), test.execution.assembledWith(Vector.empty))
       }
     }
 
@@ -58,18 +58,25 @@ private[consolidation] object BuiltNode {
   private final case class Parent(id: NodeId, suite: NodeId, scopeNames: Vector[String]) {
 
     def placed(children: Vector[BuiltNode]): Vector[AssembledNode] =
-      placedInOrder(children)((child, position, index) => child.placedUnder(this, position, index))
+      placedInOrder(children)((child, placement) => child.placedUnder(this, placement))
 
     def scopeBelow(scope: NodeId, scopeName: String): Parent = Parent(scope, suite, scopeNames :+ scopeName)
   }
 
   def placedAtTopLevel(suites: Vector[Suite]): Vector[AssembledNode] =
-    placedInOrder(suites)((suite, _, index) => suite.placedAs(NodeId.topLevelSuite(suite.suiteId, index), parent = None, position = None))
+    placedInOrder(suites)((suite, placement) => suite.placedAs(NodeId.topLevelSuite(suite.suiteId, placement.index), parent = None, position = None))
 
   // Numbered as the emitter numbers them: a position counts every earlier sibling, and a NodeId's index counts the
   // earlier siblings that share its suite ID or scope name.
-  private def placedInOrder[N <: BuiltNode](siblings: Vector[N])(place: (N, Int, Int) => AssembledNode): Vector[AssembledNode] =
-    siblings.zipWithIndex.map((sibling, position) => place(sibling, position, siblings.take(position).count(sibling.sharesSuiteIdOrScopeNameWith)))
+  private final case class Placement(position: Int, index: Int)
+
+  private def placedInOrder[N <: BuiltNode](siblings: Vector[N])(place: (N, Placement) => AssembledNode): Vector[AssembledNode] =
+    siblings.zipWithIndex.map((sibling, position) => place(sibling, placementAt(position, siblings)))
+
+  private def placementAt(position: Int, siblings: Vector[BuiltNode]): Placement = {
+    val earlierSiblings = siblings.take(position)
+    Placement(position, index = earlierSiblings.count(siblings(position).sharesSuiteIdOrScopeNameWith))
+  }
 
   extension (suite: Suite) {
 
