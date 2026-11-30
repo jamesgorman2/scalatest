@@ -25,6 +25,8 @@ final class MillExecutionSpec extends AnyWordSpec with should.Matchers {
 private object MillExecutionSpec {
 
   final case class ExecutionWithFailFast(threadCount: Int, failFast: Boolean, workspace: String) {
+    // Mirrors `Execution`'s narrower constructor, so the copy test fails if `copyWithFailFastOff` picks any constructor
+    // but the widest.
     def this(threadCount: Int, failFast: Boolean) = this(threadCount, failFast, "default")
   }
 
