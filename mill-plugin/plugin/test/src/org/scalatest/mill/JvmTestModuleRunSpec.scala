@@ -12,6 +12,8 @@ import org.scalatest.consolidation.ConsolidationState
 import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.RunnerArgument
+import org.scalatest.consolidation.Worker
+import org.scalatest.consolidation.WorkerIndex
 import org.scalatest.events.TestClassName
 import org.scalatest.matchers.should
 import org.scalatest.mill.WorkerLayoutFailure.ClassGlobsKeepNoTestClass
@@ -34,6 +36,8 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
   private def forkGroupAt(position: Int): PlannedForkGroup =
     PlannedForkGroup(ForkGroup.at(position), ForkGroupLabel.of(position, 2), PathUnderModule(s"group-$position"), Nil, Nil)
 
+  private def workerOf(position: Int, index: Int): Worker = Worker(ForkGroup.at(position), WorkerIndex(index))
+
   private def layOutAllButTheFirst(forkGroup: PlannedForkGroup): String =
     if (forkGroup == forkGroupAt(0))
       throw new IllegalStateException("disk full")
@@ -47,7 +51,12 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
     consolidationUnderTest
   }
 
-  private final case class Launch(launcher: String, worker: String, runnerArguments: Seq[String])
+  private enum LaunchKind {
+    case Queue
+    case Batch
+  }
+
+  private final case class Launch(kind: LaunchKind, worker: Worker, runnerArguments: Seq[String])
 
   private final class RecordingLauncher(onLaunch: () => Unit = () => (), onAwaitEnd: () => Unit = () => ()) extends WorkerLauncher {
 
@@ -57,13 +66,13 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
 
     def discover(stdout: PrintStream, stderr: PrintStream): Set[TestClassName] = Set(TestClassName("samples.A1"), TestClassName("samples.B1"))
 
-    def queue(layout: WorkerLayout): ForkGroupLauncher = new RecordingForkGroupLauncher("queue", layout)
+    def forQueue(layout: WorkerLayout): ForkGroupLauncher = new RecordingForkGroupLauncher(LaunchKind.Queue, layout)
 
-    def batches(layout: WorkerLayout): ForkGroupLauncher = new RecordingForkGroupLauncher("batch", layout)
+    def forBatches(layout: WorkerLayout): ForkGroupLauncher = new RecordingForkGroupLauncher(LaunchKind.Batch, layout)
 
     def awaitEnd(workerEnd: Future[WorkerProcess]): Unit = onAwaitEnd()
 
-    private final class RecordingForkGroupLauncher(name: String, val layout: WorkerLayout) extends ForkGroupLauncher {
+    private final class RecordingForkGroupLauncher(kind: LaunchKind, val layout: WorkerLayout) extends ForkGroupLauncher {
 
       type LaidOut = Unit
 
@@ -77,7 +86,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
           capture: OutputCapture,
           workerStarting: () => Unit
       ): Future[WorkerProcess] = {
-        recorded += Launch(name, worker.description, runnerArguments)
+        recorded += Launch(kind, worker.id, runnerArguments)
         onLaunch()
         Future.successful(WorkerProcess.NotStarted)
       }
@@ -122,7 +131,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
         val launcher = new RecordingLauncher
         moduleRun(JvmTestModuleRun.WorkerSettings(forkGroupPerClass, testBatchFrameworkTasks = true, testParallelism = false, jobs = 1), launcher)
           .execute(new ConsolidationUnderTest().consolidation)
-        launcher.launches.map(launch => (launch.launcher, launch.worker)) shouldBe Seq("batch" -> "worker 0 of fork group 0", "batch" -> "worker 0 of fork group 1")
+        launcher.launches.map(launch => (launch.kind, launch.worker)) shouldBe Seq(LaunchKind.Batch -> workerOf(0, 0), LaunchKind.Batch -> workerOf(1, 0))
       }
     }
 
@@ -131,7 +140,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
         val launcher = new RecordingLauncher
         moduleRun(JvmTestModuleRun.WorkerSettings(forkGroupPerClass, testBatchFrameworkTasks = false, testParallelism = false, jobs = 1), launcher)
           .execute(new ConsolidationUnderTest().consolidation)
-        launcher.launches.map(launch => (launch.launcher, launch.worker)) shouldBe Seq("queue" -> "worker 0 of fork group 0", "queue" -> "worker 0 of fork group 1")
+        launcher.launches.map(launch => (launch.kind, launch.worker)) shouldBe Seq(LaunchKind.Queue -> workerOf(0, 0), LaunchKind.Queue -> workerOf(1, 0))
       }
     }
 
@@ -165,8 +174,8 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
         val launcher = new RecordingLauncher
         moduleRun(settings, launcher).execute(new ConsolidationUnderTest().consolidation)
         launcher.launches.map(launch => (launch.worker, launch.runnerArguments)) shouldBe Seq(
-          "worker 0 of fork group 0" -> RunnerArgument.forEventLogFile(firstWorkersEventLog),
-          "worker 1 of fork group 0" -> RunnerArgument.forEventLogFile(secondWorkersEventLog)
+          workerOf(0, 0) -> RunnerArgument.forEventLogFile(firstWorkersEventLog),
+          workerOf(0, 1) -> RunnerArgument.forEventLogFile(secondWorkersEventLog)
         )
       }
     }
@@ -177,7 +186,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
       val sharing = ForkGroupsShareProcessFolders(Seq(SharedProcessFolder(Seq(ForkGroup.at(0), ForkGroup.at(1)), PathUnderModule("samples.A1"))))
 
       "attach the groups and the folder to the module, without naming the module" in {
-        consolidationEndedAfter(consolidation => JvmTestModuleRun.launcherOrReportFailure(consolidation, module, Left(sharing))).outputWithoutSummaryLine shouldBe Seq(
+        consolidationEndedAfter(consolidation => JvmTestModuleRun.forkGroupLauncherOrReportFailure(consolidation, module, Left(sharing))).outputWithoutSummaryLine shouldBe Seq(
           "[core.test]",
           "  *** MODULE ABORTED ***",
           "    Laying out the workers failed: fork groups 0 and 1 share the processFolder samples.A1"
@@ -186,14 +195,14 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
 
       "give nothing to launch" in {
         val consolidation = new ConsolidationUnderTest().consolidation
-        JvmTestModuleRun.launcherOrReportFailure(consolidation, module, Left(sharing)) shouldBe None
+        JvmTestModuleRun.forkGroupLauncherOrReportFailure(consolidation, module, Left(sharing)) shouldBe None
       }
     }
 
     "checking whether the filesystem ignores case fails" should {
       "attach why the check failed to the module, without naming the module" in {
         val notChecked = FilesystemCaseNotChecked(new IOException("disk full"))
-        consolidationEndedAfter(consolidation => JvmTestModuleRun.launcherOrReportFailure(consolidation, module, Left(notChecked))).outputWithoutSummaryLine shouldBe Seq(
+        consolidationEndedAfter(consolidation => JvmTestModuleRun.forkGroupLauncherOrReportFailure(consolidation, module, Left(notChecked))).outputWithoutSummaryLine shouldBe Seq(
           "[core.test]",
           "  *** MODULE ABORTED ***",
           "    Laying out the workers failed: checking whether the filesystem ignores case failed: java.io.IOException: disk full"
@@ -207,7 +216,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
       "attach to the module the failure Mill's testOnly fails with, unprefixed, and show the module with no run" in {
         val consolidationUnderTest = new ConsolidationUnderTest
         val consolidation = consolidationUnderTest.consolidation
-        JvmTestModuleRun.launcherOrReportFailure(consolidation, module, Left(noClassKept))
+        JvmTestModuleRun.forkGroupLauncherOrReportFailure(consolidation, module, Left(noClassKept))
         consolidation.end()
         consolidationUnderTest.outputWithoutSummaryLine shouldBe Seq(
           "[core.test]",
@@ -220,9 +229,10 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
     }
 
     "the workers are laid out" should {
-      "give the launcher, attaching nothing to the module" in {
+      "give the fork group launcher, attaching nothing to the module" in {
         val consolidation = new ConsolidationUnderTest().consolidation
-        JvmTestModuleRun.launcherOrReportFailure(consolidation, module, Right("launcher")) shouldBe Some("launcher")
+        val forkGroupLauncher = new RecordingLauncher().forQueue(WorkerLayout(Nil))
+        JvmTestModuleRun.forkGroupLauncherOrReportFailure(consolidation, module, Right(forkGroupLauncher)) shouldBe Some(forkGroupLauncher)
         consolidation.end()
         consolidation.state shouldBe ConsolidationState.Ended
       }

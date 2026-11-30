@@ -14,6 +14,10 @@ import scala.util.control.NoStackTrace
 private[mill] final case class WorkerLayout(forkGroups: Seq[PlannedForkGroup]) {
 
   def testClassCount: Int = forkGroups.map(_.testClasses.size).sum
+
+  // As Mill 1.3.1 does, each fork group's batch worker is forked where there is more than one fork group, whatever the
+  // module's `testParallelism`.
+  def forksBatchWorkers: Boolean = forkGroups.size > 1
 }
 
 private[mill] final case class PlannedForkGroup(
@@ -27,6 +31,13 @@ private[mill] final case class PlannedForkGroup(
   def workerIndexDigits: Int = PaddedIndex.digits(workers.size)
 
   def description: String = id.description
+
+  // As Mill 1.3.1 does, the test queue forks a worker only where it has a `processFolder` of its own.
+  def runsQueueWorkerOnThisThread(worker: PlannedWorker): Boolean = worker.processFolder == folder
+
+  // An empty class list would select every class, so, as Mill 1.3.1 does, an empty fork group's batch worker gets an
+  // empty queue instead.
+  def batchGetsEmptyQueue: Boolean = testClasses.isEmpty
 }
 
 extension (forkGroup: ForkGroup) {

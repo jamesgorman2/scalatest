@@ -46,6 +46,9 @@ final class WorkerLayoutSpec extends AnyWordSpec with should.Matchers {
   private def processFoldersOf(layout: Either[WorkerLayoutFailure, WorkerLayout]): Either[WorkerLayoutFailure, Seq[Seq[String]]] =
     workersOf(layout).map(_.map(_.processFolder.segments))
 
+  private def plannedForkGroup(position: Int, testClasses: Seq[TestClassName] = Nil): PlannedForkGroup =
+    PlannedForkGroup(ForkGroup.at(position), ForkGroupLabel.of(position, 2), PathUnderModule(s"group-$position"), testClasses, Nil)
+
   private def sharing(positions: Seq[Int], processFolder: String*): ForkGroupsShareProcessFolders =
     new ForkGroupsShareProcessFolders(Seq(SharedProcessFolder(positions.map(ForkGroup.at), PathUnderModule(processFolder*))))
 
@@ -343,6 +346,48 @@ final class WorkerLayoutSpec extends AnyWordSpec with should.Matchers {
     "two fork groups each hold the same one class" should {
       "give no layout, naming the shared processFolder and the groups sharing it" in {
         batchLayoutOf(Seq(Seq("samples.A1"), Seq("samples.A1"))) shouldBe Left(sharing(Seq(0, 1), "samples.A1"))
+      }
+    }
+  }
+
+  "Choosing where a queue worker runs" when {
+    "the worker's processFolder is its fork group's folder" should {
+      "run the worker on this thread" in {
+        plannedForkGroup(0).runsQueueWorkerOnThisThread(PlannedWorker(workerOf(0), PathUnderModule("group-0"))) shouldBe true
+      }
+    }
+
+    "the worker has a processFolder of its own" should {
+      "not run the worker on this thread" in {
+        plannedForkGroup(0).runsQueueWorkerOnThisThread(PlannedWorker(workerOf(0), PathUnderModule("group-0", "worker-0"))) shouldBe false
+      }
+    }
+  }
+
+  "Choosing what a batch fork group selects" when {
+    "the fork group holds no class" should {
+      "give it an empty queue" in {
+        plannedForkGroup(0).batchGetsEmptyQueue shouldBe true
+      }
+    }
+
+    "the fork group holds a class" should {
+      "not give it an empty queue" in {
+        plannedForkGroup(0, classes("samples.A1")).batchGetsEmptyQueue shouldBe false
+      }
+    }
+  }
+
+  "Choosing whether batch workers fork" when {
+    "the module has one fork group" should {
+      "not fork" in {
+        WorkerLayout(Seq(plannedForkGroup(0))).forksBatchWorkers shouldBe false
+      }
+    }
+
+    "the module has two fork groups" should {
+      "fork" in {
+        WorkerLayout(Seq(plannedForkGroup(0), plannedForkGroup(1))).forksBatchWorkers shouldBe true
       }
     }
   }

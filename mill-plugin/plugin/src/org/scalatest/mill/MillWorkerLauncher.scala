@@ -6,6 +6,7 @@ import mill.api.Logger
 import mill.api.Result
 import mill.api.SystemStreams
 import mill.api.TaskCtx
+import mill.javalib.TestModuleUtil
 import mill.javalib.api.internal.ZincOp
 import org.scalatest.events.TestClassName
 import scala.concurrent.Await
@@ -48,15 +49,22 @@ private[mill] final class MillWorkerLauncher(
         .toSet
     }
 
-  def queue(layout: WorkerLayout): ForkGroupLauncher = new QueueLauncher(layout)
+  def forQueue(layout: WorkerLayout): ForkGroupLauncher = new QueueLauncher(layout)
 
-  def batches(layout: WorkerLayout): ForkGroupLauncher = new BatchLauncher(layout)
+  def forBatches(layout: WorkerLayout): ForkGroupLauncher = new BatchLauncher(layout)
 
   def awaitEnd(workerEnd: Future[WorkerProcess]): Unit = ctx.fork.blocking(Await.ready(workerEnd, Duration.Inf))
 
   private def inModuleFolder(path: PathUnderModule): os.Path = os.Path(path.under(moduleFolder.toNIO))
 
   private def resultLog(groupFolder: os.Path): os.Path = groupFolder / "result.log"
+
+  private final case class WorkerLaunchContext(ctx: WorkerTaskCtx, testModuleUtil: TestModuleUtil, groupFolder: os.Path)
+
+  private def workerLaunchContext(forkGroup: PlannedForkGroup, runnerArguments: Seq[String], capture: OutputCapture, workerStarting: () => Unit): WorkerLaunchContext = {
+    val workerCtx = new WorkerTaskCtx(ctx, workerLog, capture, workerStarting)
+    WorkerLaunchContext(workerCtx, inputs.testModuleUtil(runnerArguments, workerCtx), inModuleFolder(forkGroup.folder))
+  }
 
   // Mill 1.3.1 gives a failure for a process only where it exited without writing its `out.json`. Beyond that, the
   // `Result` is ignored: the consolidation decides the test command's result.
@@ -81,9 +89,7 @@ private[mill] final class MillWorkerLauncher(
         capture: OutputCapture,
         workerStarting: () => Unit
     ): Future[WorkerProcess] = {
-      val workerCtx = new WorkerTaskCtx(ctx, workerLog, capture, workerStarting)
-      val testModuleUtil = inputs.testModuleUtil(runnerArguments, workerCtx)
-      val groupFolder = inModuleFolder(forkGroup.folder)
+      val WorkerLaunchContext(workerCtx, testModuleUtil, groupFolder) = workerLaunchContext(forkGroup, runnerArguments, capture, workerStarting)
       def joinQueue() =
         testModuleUtil.runTestFuture(
           layout.testClassCount,
@@ -95,7 +101,7 @@ private[mill] final class MillWorkerLauncher(
           forkGroup.label.value,
           worker.id.index.value
         )
-      val (_, workerEnd) = if (ForkGroupLauncher.runsQueueWorkerOnThisThread(forkGroup, worker)) workerCtx.runOnThisThread(joinQueue()) else joinQueue()
+      val (_, workerEnd) = if (forkGroup.runsQueueWorkerOnThisThread(worker)) workerCtx.runOnThisThread(joinQueue()) else joinQueue()
       workerEnd.map { case (_, _, processResult) => processResult.map(processEndedWith).getOrElse(WorkerProcess.NotStarted) }(using ExecutionContext.parasitic)
     }
   }
@@ -108,7 +114,7 @@ private[mill] final class MillWorkerLauncher(
       val groupFolder = inModuleFolder(forkGroup.folder)
       // As Mill 1.3.1 does, each fork group's `result.log` starts as `(0L, 0L)`.
       os.write.over(resultLog(groupFolder), upickle.write((0L, 0L)), createFolders = true)
-      if (ForkGroupLauncher.givesBatchAnEmptyQueue(forkGroup)) {
+      if (forkGroup.batchGetsEmptyQueue) {
         val queue = inputs.testModuleUtil(runArguments.commandLine, ctx).prepareTestClassesFolder(Nil, groupFolder)
         val claimFolder = groupFolder / "claim"
         os.makeDir.all(claimFolder)
@@ -126,12 +132,10 @@ private[mill] final class MillWorkerLauncher(
         capture: OutputCapture,
         workerStarting: () => Unit
     ): Future[WorkerProcess] = {
-      val workerCtx = new WorkerTaskCtx(ctx, workerLog, capture, workerStarting)
-      val testModuleUtil = inputs.testModuleUtil(runnerArguments, workerCtx)
-      val groupFolder = inModuleFolder(forkGroup.folder)
+      val WorkerLaunchContext(workerCtx, testModuleUtil, groupFolder) = workerLaunchContext(forkGroup, runnerArguments, capture, workerStarting)
       def runProcess(): WorkerProcess =
         processEndedWith(testModuleUtil.callTestRunnerSubprocess(groupFolder, resultLog(groupFolder), selector.toMill, () => ())(using workerCtx))
-      if (ForkGroupLauncher.forksBatchWorkers(layout.forkGroups.size))
+      if (layout.forksBatchWorkers)
         workerCtx.fork.async(groupFolder, forkGroup.label.value, "", priority = -1)(_ => runProcess())(using workerCtx)
       else
         workerCtx.runOnThisThread(Future.successful(runProcess()))

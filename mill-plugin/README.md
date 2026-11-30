@@ -102,7 +102,7 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 | | `checkAndRunTests`, `ModuleTask`, `CheckedModule`, `RunnableModule` | `Modules` |
 | | `runTests` | `Modules`, `Json`, `HumanReadable`, `Capture` |
 | | `moduleRunTask`, `clearedModuleFolder` | `Workers` |
-| `JvmTestModuleRun.scala` | `execute`, `layOutWorkers`, `runWorkers`, `WorkerSettings`, `filesystemIgnoresCase`, `launcherOrReportFailure`, `layOutForkGroups` | `Workers` |
+| `JvmTestModuleRun.scala` | `execute`, `layOutWorkers`, `runWorkers`, `WorkerSettings`, `filesystemIgnoresCase`, `forkGroupLauncherOrReportFailure`, `layOutForkGroups` | `Workers` |
 | | `discoveredTestClasses`, `attachingDiscoveryOutput`, `startWorker`, `eventLogFileName` | `Capture` |
 | | `reportNoTestResultForClassGlobs` | `Arguments` |
 

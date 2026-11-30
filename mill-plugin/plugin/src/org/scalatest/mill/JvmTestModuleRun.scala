@@ -33,7 +33,7 @@ private[mill] final class JvmTestModuleRun(
 
   def execute(consolidation: Consolidation): Unit =
     JvmTestModuleRun
-      .launcherOrReportFailure(consolidation, module, layOutWorkers(consolidation))
+      .forkGroupLauncherOrReportFailure(consolidation, module, layOutWorkers(consolidation))
       .foreach(forkGroupLauncher => runWorkers(consolidation, forkGroupLauncher))
 
   private def layOutWorkers(consolidation: Consolidation): Either[WorkerLayoutFailure, ForkGroupLauncher] = {
@@ -41,11 +41,11 @@ private[mill] final class JvmTestModuleRun(
     // As Mill 1.3.1 does, batch workers run, without discovery, the classes in each fork group's `testForkGrouping` list
     // that the class globs match.
     if (settings.testBatchFrameworkTasks)
-      WorkerLayout.ofBatches(settings.forkGroups, classGlobs, moduleFolderIgnoresCase).map(launcher.batches)
+      WorkerLayout.ofBatches(settings.forkGroups, classGlobs, moduleFolderIgnoresCase).map(launcher.forBatches)
     else
       WorkerLayout
         .ofQueue(settings.forkGroups, discoveredTestClasses(consolidation), classGlobs, settings.testParallelism, settings.jobs, moduleFolderIgnoresCase)
-        .map(launcher.queue)
+        .map(launcher.forQueue)
   }
 
   private def runWorkers(consolidation: Consolidation, forkGroupLauncher: ForkGroupLauncher): Unit = {
@@ -133,17 +133,17 @@ private[mill] object JvmTestModuleRun {
     }
   }
 
-  def launcherOrReportFailure[Launcher](
+  def forkGroupLauncherOrReportFailure(
       consolidation: Consolidation,
       module: ModuleName,
-      outcomeOfLayingOut: Either[WorkerLayoutFailure, Launcher]
-  ): Option[Launcher] =
+      outcomeOfLayingOut: Either[WorkerLayoutFailure, ForkGroupLauncher]
+  ): Option[ForkGroupLauncher] =
     outcomeOfLayingOut.fold(
       failure => {
         consolidation.addModuleFailure(module, failure.moduleMessage)
         None
       },
-      launcher => Some(launcher)
+      forkGroupLauncher => Some(forkGroupLauncher)
     )
 
   def reportNoTestResultForClassGlobs(
