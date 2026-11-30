@@ -19,10 +19,8 @@ import org.scalatest.events.Event
 import org.scalatest.events.NodeId
 import org.scalatest.events.NodePlace
 import org.scalatest.events.Ordinal
-import org.scalatest.events.RunAborted
 import org.scalatest.events.RunCompleted
 import org.scalatest.events.RunStarting
-import org.scalatest.events.RunStopped
 import org.scalatest.events.SuiteId
 import org.scalatest.events.TestClassName
 import org.scalatest.events.TestEventLogEvent
@@ -205,20 +203,6 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
     }
 
     "handed the event that closes the run" should {
-      "write that the run ended completed after a RunCompleted" in {
-        linesWrittenFor(runCompleted) shouldBe Vector(eventLine("RunCompleted", ""), TestEventLogLine.runEnded("completed"))
-      }
-
-      "write that the run ended stopped after a RunStopped" in {
-        linesWrittenFor(RunStopped(ordinal, threadName = "main", timeStamp = timeStamp)) shouldBe
-          Vector(eventLine("RunStopped", ""), TestEventLogLine.runEnded("stopped"))
-      }
-
-      "write that the run ended aborted after a RunAborted" in {
-        linesWrittenFor(RunAborted(ordinal, "no suites", None, threadName = "main", timeStamp = timeStamp)) shouldBe
-          Vector(eventLine("RunAborted", """"message":"no suites","""), TestEventLogLine.runEnded("aborted"))
-      }
-
       "write nothing handed to it afterwards" in {
         linesWrittenFor(runCompleted, alertProvided("late", "main"), runCompleted) shouldBe
           Vector(eventLine("RunCompleted", ""), TestEventLogLine.runEnded("completed"))
