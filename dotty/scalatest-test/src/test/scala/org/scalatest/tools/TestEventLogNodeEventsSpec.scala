@@ -111,8 +111,9 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       When(s"${launch.named} runs it without the runner argument")
       val reportedWithoutTheArgument = ReportedEvents.of(eventsReportedWhenLaunched(launch, suiteClassName, arguments))
 
-      Then(ReportersAreTold.inOrder(reportedInEveryOrder.head))
-      reportedWithoutTheArgument shouldBe reportedInEveryOrder.head
+      val reportedWhateverTheOrder = reportedInEveryOrder.head
+      Then(ReportersAreTold.inOrder(reportedWhateverTheOrder))
+      reportedWithoutTheArgument shouldBe reportedWhateverTheOrder
 
       TemporaryEventLog.in { eventLogFile =>
         When(s"${launch.named} runs it with ${("the runner argument" :: arguments).mkString(" and ")}")
@@ -151,8 +152,9 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
           val reportedWithTheArgument = ReportedEvents.of(toldWithTheArgument)
           val lines = TemporaryEventLog.lines(eventLogFile)
 
-          Then(ReportersAreTold.inOrderWithoutTheArgumentEitherOf(runsOfDiscoveredSuites.map(_.reported)))
-          runsOfDiscoveredSuites.map(_.reported) should contain(reportedWithoutTheArgument)
+          val reportedInEitherDiscoveryOrder = runsOfDiscoveredSuites.map(_.reported)
+          Then(ReportersAreTold.inOrderWithoutTheArgumentEitherOf(reportedInEitherDiscoveryOrder))
+          reportedInEitherDiscoveryOrder should contain(reportedWithoutTheArgument)
 
           And("each suite has its own structure, whose root is that suite, before its events, which are assigned to it and its test")
           And("no structure holds the discovery suite, whose SuiteStarting and SuiteCompleted are assigned to the run")
