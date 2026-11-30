@@ -12,8 +12,6 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
 
   private final case class LateAddition(description: String, add: Consolidation => Unit)
 
-  private def at(millis: Long): Instant = Instant.ofEpochMilli(millis)
-
   private def moduleTimesAfter(record: (Consolidation, SettableClock) => Unit): TimeRange = {
     val clock = clockAt(0L)
     val consolidation = started(clock)

@@ -161,6 +161,8 @@ private[consolidation] trait BuiltTrees {
 
   val buildTool: BuildTool = BuildTool("Mill", "1.3.1")
 
+  def at(millis: Long): Instant = Instant.ofEpochMilli(millis)
+
   def suiteNode(name: String, execution: BuiltExecution = BuiltExecution())(children: BuiltNode*): BuiltNode.Suite =
     BuiltNode.Suite(name, TestClassName(s"samples.$name"), execution, children.toVector)
 

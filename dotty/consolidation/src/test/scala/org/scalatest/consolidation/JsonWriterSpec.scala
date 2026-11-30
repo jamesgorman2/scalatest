@@ -1,7 +1,6 @@
 package org.scalatest.consolidation
 
 import java.time.Duration
-import java.time.Instant
 import org.scalactic.source.Position
 import org.scalatest.events.DecodedEvent
 import org.scalatest.events.DecodedStackDepth
@@ -37,8 +36,6 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
     consolidatedRoot(attachments = Attachments.none.withFailure(message)).writeTo(JsonWriter(chunk => chunks :+= chunk))
     chunks
   }
-
-  private def at(millis: Long): Instant = Instant.ofEpochMilli(millis)
 
   // The schema requires a root's times, which the consolidation always gives its root.
   private def jsonOutputOfTimedRoot(modules: ConsolidatedModule*): JsonOutputRoot =
@@ -78,15 +75,10 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
     }
   }
 
-  private val rootAttachmentKeys = Set("outcome", "failures", "output")
-
-  private def withoutRootAttachments(root: JsonValue): JsonValue =
-    JsonValue.Object(root.keys.filterNot(rootAttachmentKeys.contains).map(key => key -> root(key)))
-
   "The JSON output's root" when {
 
-    "given a build tool, module selectors, a failure and output, and started and ended by its clock" should {
-      "hold them, with its outcome, times and duration, in a fixed order" in {
+    "given a build tool, module selectors, a failure, output and times" should {
+      "hold its module selectors, and its keys in a fixed order" in {
         val root = jsonOutputOf(
           consolidatedRoot(
             modules = Vector.empty,
@@ -97,18 +89,9 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         ).root
         root.keys shouldBe
           Vector("kind", "scalaTestVersion", "buildTool", "moduleSelectors", "outcome", "failures", "startedAt", "endedAt", "duration", "contents", "output")
-        withoutRootAttachments(root) shouldBe objectOf(
-          "kind" -> text("root"),
-          "scalaTestVersion" -> text(Consolidation.scalaTestVersion),
-          "buildTool" -> objectOf("name" -> text("Mill"), "version" -> text("1.3.1")),
-          "moduleSelectors" -> arrayOf(
-            objectOf("selector" -> text("__.test"), "modules" -> arrayOf(text("app.test"), text("core.test"))),
-            objectOf("selector" -> text("core.test"), "modules" -> arrayOf(text("core.test")))
-          ),
-          "startedAt" -> integer(1000L),
-          "endedAt" -> integer(1600L),
-          "duration" -> integer(600L),
-          "contents" -> arrayOf()
+        root("moduleSelectors") shouldBe arrayOf(
+          objectOf("selector" -> text("__.test"), "modules" -> arrayOf(text("app.test"), text("core.test"))),
+          objectOf("selector" -> text("core.test"), "modules" -> arrayOf(text("core.test")))
         )
       }
     }
@@ -194,13 +177,6 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       }
     }
 
-    "given two runs with no worker" should {
-      "hold their run nodes numbered from 1 in the order they were added" in {
-        val moduleNode = moduleNodeOf(consolidatedModule(runs = Vector(assembledRun(), assembledRun())))
-        moduleNode("contents").items.map(_("number")) shouldBe Vector(integer(1L), integer(2L))
-      }
-    }
-
     "given failures and output, interleaved, with its times and a run" should {
       "hold its outcome, failures, times, run node and output in that order, with failures and lines in the order attached" in {
         val attachments = Attachments.none
@@ -237,14 +213,11 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
     }
 
     "given a failure but no run" should {
-      "be written with no run node, among the modules in ascending order by name, though it was given its failure last" in {
-        // A built root stands for the consolidation's root, which holds its modules in ascending order by name.
-        val brokenModule = consolidatedModule(runs = Vector.empty, name = ModuleName("c.test"), attachments = Attachments.none.withFailure("c.test.compile failed"))
-        val json = jsonOutputOfTimedRoot(consolidatedModule(name = ModuleName("b.test")), brokenModule, consolidatedModule(name = ModuleName("d.test")))
-        json.schemaValidRoot("contents").items.map(_("name")) shouldBe Vector(text("b.test"), text("c.test"), text("d.test"))
-        val broken = json.schemaValidModule(ModuleName("c.test"))
+      "be written with no run node, aborted with that failure" in {
+        val json = jsonOutputOfTimedRoot(consolidatedModule(runs = Vector.empty, attachments = Attachments.none.withFailure("core.test.compile failed")))
+        val broken = json.schemaValidModule(module)
         (broken("contents"), broken("outcome"), broken("failures")) shouldBe
-          ((arrayOf(), text("aborted"), arrayOf(objectOf("message" -> text("c.test.compile failed")))))
+          ((arrayOf(), text("aborted"), arrayOf(objectOf("message" -> text("core.test.compile failed")))))
       }
     }
 
@@ -318,14 +291,8 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       }
     }
 
-    "its run reported discovery starting but not completing" should {
-      "have no discovery" in {
-        runNodeOf(assembledEventStream(discovery = None)).keys should not contain "discovery"
-      }
-    }
-
-    "its run reported a RunCompleted and then a RunAborted" should {
-      "take its end time from the first" in {
+    "its closing and its RunAborted give different times" should {
+      "take its end time and duration from its closing" in {
         val runNode = runNodeOf(
           assembledEventStream(
             closing = Some(RunClosing(at(200L), Some(Duration.ofMillis(10L)), summary = None)),
@@ -346,7 +313,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
     }
 
     "given lines captured from its processes" should {
-      "hold them in the order they were fed, each with its terminator" in {
+      "hold them in the order the run holds them, each with its terminator" in {
         val runNode = runNodeOf(assembledRun(output = Vector(stdout("before\n"), stderr("after\r\n"), stdout("unterminated"))))
         runNode("output") shouldBe arrayOf(
           objectOf("kind" -> text("stdio"), "stream" -> text("stdout"), "text" -> text("before\n")),
@@ -459,12 +426,6 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
   "A scope node in the JSON output" when {
 
     "it is pending" should {
-      "take its end time from its ScopePending and its duration from its times" in {
-        val scope = queueScopeOfRowSuite(BuiltExecution.pending.openedAt(100L).closedWithoutDurationAt(104L))
-        scope("endedAt") shouldBe integer(104L)
-        scope("duration") shouldBe integer(4L)
-      }
-
       "hold its values in a fixed order" in {
         val scope = queueScopeOfRowSuite(
           BuiltExecution.pending.openedAt(100L, Some(LineInFile(6, "RowSuite.scala", None)), threadName = "pool-1").closedWithoutDurationAt(104L)

@@ -26,6 +26,15 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
 
   private val popsTestId = stackScope.execution.children.head.node.id
 
+  private val stackScopeHoldingPops: String =
+    """
+    scope "A stack", label "A stack"
+      test "pops", label "- pops"
+    """
+
+  private def stackScopesExecutionAfter(index: Int, events: String*): RecordedExecution =
+    recordedRunOf(eventLogOfStartedSuite("StackSuite", stackScopeHoldingPops, events*)).executions(ExecutionOfNode(stackScope.node.id, ExecutionIndex(index)))
+
   private val stackScopeOpenedAgain: Vector[String] = Vector(
     """scope "A stack": ScopeOpened""",
     """test "pops": TestStarting""",
@@ -39,17 +48,8 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
   private def rowSuitesAddsAfter(events: String*): RecordedExecution =
     recordedRunOf(eventLogOfStartedSuite("RowSuite", addsTest, events*)).executions(rowSuitesAdds)
 
-  private def messagesToTheStackScopesSecondExecutionAfter(eventsInIt: String*): Vector[ReceivedMessage] = {
-    val eventLog = eventLogOfStartedSuite(
-      "StackSuite",
-      """
-      scope "A stack", label "A stack"
-        test "pops", label "- pops"
-      """,
-      (stackScopeOpenedAgain ++ eventsInIt)*
-    )
-    recordedRunOf(eventLog).executions(ExecutionOfNode(stackScope.node.id, ExecutionIndex(2))).messages
-  }
+  private def messagesToTheStackScopesSecondExecutionAfter(eventsInIt: String*): Vector[ReceivedMessage] =
+    stackScopesExecutionAfter(2, (stackScopeOpenedAgain ++ eventsInIt)*).messages
 
   "A recorded run" when {
 
@@ -168,6 +168,20 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
           """test "adds": SuiteAborted(message: "no fixture", timeStamp: 140)"""
         )
         aborted.opening.map(_.at) shouldBe Some(Instant.ofEpochMilli(100L))
+      }
+    }
+  }
+
+  "A scope's recorded execution" when {
+
+    "fed a ScopeOpened, then a ScopePending" should {
+      "close at the ScopePending's time" in {
+        val pending = stackScopesExecutionAfter(
+          1,
+          """scope "A stack": ScopeOpened(timeStamp: 100)""",
+          """scope "A stack": ScopePending(timeStamp: 104)"""
+        )
+        pending.closing.map(_.at) shouldBe Some(at(104L))
       }
     }
   }

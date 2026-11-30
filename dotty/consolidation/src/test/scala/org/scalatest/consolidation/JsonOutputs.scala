@@ -37,13 +37,11 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
 
     /** The root, failing where the JSON output does not validate against the Mill plugin's JSON schema. */
     def schemaValidRoot: JsonValue = {
-      validatedAgainstTheSchema(text)
+      failUnlessValidAgainstTheSchema(text)
       root
     }
 
     def module: JsonValue = written.module
-
-    def runNode: JsonValue = written.runNode
 
     def node(kind: NodeKind, name: String): JsonValue = written.node(kind, name)
 
@@ -58,7 +56,7 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
 
     /** The root, failing where its JSON text does not validate against the Mill plugin's JSON schema. */
     def schemaValidRoot: JsonValue = {
-      validatedAgainstTheSchema(JsonText.write(root))
+      failUnlessValidAgainstTheSchema(JsonText.write(root))
       root
     }
 
@@ -85,7 +83,7 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
       parent.get("contents").fold(Vector.empty[JsonValue])(_.items.flatMap(child => child +: allNodesUnder(child)))
   }
 
-  private def validatedAgainstTheSchema(text: String): Unit = {
+  private def failUnlessValidAgainstTheSchema(text: String): Unit = {
     val violations = MillPluginDocuments.schemaViolationsOf(text)
     if (violations.nonEmpty) {
       fail(s"the JSON output does not validate against consolidated.schema.json: ${violations.mkString("; ")}\n$text")
@@ -107,8 +105,6 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
     endAfter(startedWithModuleSelected(clock), Vector(json))(act)
     json
   }
-
-  def jsonOutputOfRun(parts: TestRunPart*): RecordingJsonWriter = jsonOutputAfter(_.addRunOf(parts*))
 
   def jsonOutputOfRun(events: Vector[RunEvent]): RecordingJsonWriter = jsonOutputAfter(_.addRunOf(events))
 
