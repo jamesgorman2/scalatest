@@ -165,7 +165,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
         val events = RunRecordingReporter.eventsReportedIn {
           val runner = frameworkRunner(arguments ++ List("-C", classOf[RunRecordingReporter].getName))
           try {
-            scala.util.Try(execute(runner, suiteClassName, eventHandler, new RecordingLogger, Nil)).failed.foreach { failure =>
+            scala.util.Try(execute(runner, suiteClassName, eventHandler, new RecordingLogger)).failed.foreach { failure =>
               thrown = s"${failure.getClass.getName} caused by ${failure.getCause.getClass.getName}: ${failure.getCause.getMessage}"
             }
           } finally runner.done()

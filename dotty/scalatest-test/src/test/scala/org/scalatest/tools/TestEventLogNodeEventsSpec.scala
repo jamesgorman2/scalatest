@@ -1,8 +1,5 @@
 package org.scalatest.tools
 
-import org.scalatest.Filter
-import org.scalatest.GivenWhenThen
-import org.scalatest.Suite
 import org.scalatest.events.AlertProvided
 import org.scalatest.events.DecodedEvent
 import org.scalatest.events.Event
@@ -27,71 +24,19 @@ import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 import org.scalatest.tools.TestEventLogLine.nodeEvent
 
-final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen with Matchers with TestEventLogRuns {
+final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogRunScenarios {
 
   import TestEventLogNodeEventsSpec.*
 
-  private def scenarioOfARun(
-    scenario: String,
-    suite: String,
-    suiteClassName: String,
-    eventLogHolds: String,
-    stated: StatedRun,
-    launch: Launch = Launch.ByFramework,
-    arguments: List[String] = Nil
-  ): Unit = {
-    Scenario(scenario) {
-      thisProcess
-      Given(suite)
-      When(s"${launch.named} runs it without the runner argument")
-      val reportedWithoutTheArgument = ReportedEvents.of(eventsReportedWhenLaunched(launch, suiteClassName, arguments))
-
-      Then(ReportersAreTold.inOrder(stated.reported))
-      reportedWithoutTheArgument shouldBe stated.reported
-
-      TemporaryEventLog.in { eventLogFile =>
-        When(s"${launch.named} runs it with ${("the runner argument" :: arguments).mkString(" and ")}")
-        eventsReportedWhenLaunched(launch, suiteClassName, arguments ++ runnerArgument(eventLogFile))
-        thenTheEventLogIs(TemporaryEventLog.lines(eventLogFile), eventLogHolds, stated)
-      }
-    }
-  }
-
-  private def scenarioOfARunThroughSuiteRunner(
-    scenario: String,
-    suite: String,
-    newSuite: => Suite,
-    eventLogHolds: String,
-    stated: StatedRun,
-    excludedTag: Option[String] = None
-  ): Unit = {
-    val filter = Filter(None, excludedTag.toSet)
-    val arguments = excludedTag.toList.flatMap(tag => List("-l", tag))
-    scenarioOfAnInMemoryRun(scenario, suite, eventLogHolds, stated, arguments)(withEventLog => runThroughSuiteRunner(newSuite, withEventLog, filter))
-  }
-
-  // Framework, unlike SuiteRunner, reports a top-level suite whose run throws with the exception's own message.
-  private def scenarioOfARunByScalaTestRunner(scenario: String, suite: String, suiteClassName: String, eventLogHolds: String, stated: StatedRun): Unit =
-    scenarioOfAnInMemoryRun(scenario, suite, eventLogHolds, stated, Nil)(withEventLog => runByScalaTestRunner(suiteClassName, withEventLog))
-
-  private def scenarioOfAnInMemoryRun(scenario: String, suite: String, eventLogHolds: String, stated: StatedRun, arguments: List[String])(
-    runWithEventLog: Boolean => InMemoryRun
-  ): Unit = {
-    Scenario(scenario) {
-      Given(suite)
-      When("a build tool runs it without the runner argument")
-      val reportedWithoutTheArgument = ReportedEvents.of(runWithEventLog(false).reported)
-
-      Then(ReportersAreTold.inOrder(stated.reported))
-      reportedWithoutTheArgument shouldBe stated.reported
-
-      When(s"a build tool runs it with ${("the runner argument" :: arguments).mkString(" and ")}")
-      thenTheEventLogIs(eventLogLinesOf(runWithEventLog(true)), eventLogHolds, stated)
-    }
-  }
+  private def scenarioWhereTheEventLogIs(scenario: String, suite: String, run: RunDriver, eventLogHolds: String, stated: StatedRun): Unit =
+    scenarioOfARun(scenario, suite, run, stated.reported)(lines => thenTheEventLogIs(lines, eventLogHolds, stated))
 
   private def thenTheEventLogIs(lines: Vector[String], eventLogHolds: String, stated: StatedRun): Unit = {
     Then(s"the event log is $eventLogHolds")
+    assertEventLogIs(lines, stated)
+  }
+
+  private def assertEventLogIs(lines: Vector[String], stated: StatedRun): Unit = {
     StatedLines.mismatchWhenIs(lines, stated.eventLogInFormat) shouldBe None
     EventLogComparison.mismatchWhenIs(decoded(lines), built(stated.eventLogInNotation)) shouldBe None
   }
@@ -122,65 +67,34 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
     }
   }
 
-  private def scenarioOfARunWithTestsInAnyOrder(
+  private def scenarioWhereTheEventLogIsInOneOrder(
     scenario: String,
     suite: String,
-    suiteClassName: String,
-    eventLogHolds: String,
-    runInEachOrder: List[StatedRun],
-    launch: Launch,
-    arguments: List[String]
-  ): Unit = {
-    val reportedInEveryOrder = runInEachOrder.map(_.reported).distinct
-    Scenario(scenario) {
-      thisProcess
-      reportedInEveryOrder should have size 1
-      Given(suite)
-      When(s"${launch.named} runs it without the runner argument")
-      val reportedWithoutTheArgument = ReportedEvents.of(eventsReportedWhenLaunched(launch, suiteClassName, arguments))
-
-      val reportedInEveryTestOrder = reportedInEveryOrder.head
-      Then(ReportersAreTold.inOrder(reportedInEveryTestOrder))
-      reportedWithoutTheArgument shouldBe reportedInEveryTestOrder
-
-      TemporaryEventLog.in { eventLogFile =>
-        When(s"${launch.named} runs it with ${("the runner argument" :: arguments).mkString(" and ")}")
-        eventsReportedWhenLaunched(launch, suiteClassName, arguments ++ runnerArgument(eventLogFile))
-        thenTheEventLogIsInOneOrder(TemporaryEventLog.lines(eventLogFile), eventLogHolds, runInEachOrder)
-      }
-    }
-  }
-
-  private def scenarioOfARunThroughSuiteRunnerWithTestsInAnyOrder(
-    scenario: String,
-    suite: String,
-    newSuite: => Suite,
+    run: RunDriver,
     eventLogHolds: String,
     runInEachOrder: List[StatedRun]
-  ): Unit = {
-    val reportedInEveryOrder = runInEachOrder.map(_.reported).distinct
-    Scenario(scenario) {
-      reportedInEveryOrder should have size 1
-      Given(suite)
-      When("a build tool runs it without the runner argument")
-      val reportedWithoutTheArgument = ReportedEvents.of(runThroughSuiteRunner(newSuite, withEventLog = false).reported)
-
-      val reportedInEveryTestOrder = reportedInEveryOrder.head
-      Then(ReportersAreTold.inOrder(reportedInEveryTestOrder))
-      reportedWithoutTheArgument shouldBe reportedInEveryTestOrder
-
-      When("a build tool runs it with the runner argument")
-      thenTheEventLogIsInOneOrder(eventLogLinesOf(runThroughSuiteRunner(newSuite, withEventLog = true)), eventLogHolds, runInEachOrder)
+  ): Unit =
+    scenarioOfARun(scenario, suite, run, reportedTheSameInEveryOrder(runInEachOrder)) { lines =>
+      thenTheEventLogIsInOneOrder(lines, eventLogHolds, runInEachOrder)
     }
+
+  private def reportedTheSameInEveryOrder(runInEachOrder: List[StatedRun]): Vector[String] = {
+    val reportedInEachOrder = runInEachOrder.map(_.reported).distinct
+    reportedInEachOrder should have size 1
+    reportedInEachOrder.head
   }
 
   private def thenTheEventLogIsInOneOrder(lines: Vector[String], eventLogHolds: String, runInEachOrder: List[StatedRun]): Unit = {
     Then(s"the event log is $eventLogHolds, in one of the orders the tests may run in")
+    assertEventLogIsInOneOrder(lines, runInEachOrder)
+  }
+
+  private def assertEventLogIsInOneOrder(lines: Vector[String], runInEachOrder: List[StatedRun]): Unit = {
     val runInOrderWritten = runInEachOrder.filter(run => StatedLines.mismatchWhenIs(lines, run.eventLogInFormat).isEmpty)
     withClue(s"The event log is:\n${lines.mkString("\n")}\n") {
       runInOrderWritten should have size 1
     }
-    EventLogComparison.mismatchWhenIs(decoded(lines), built(runInOrderWritten.head.eventLogInNotation)) shouldBe None
+    assertEventLogIs(lines, runInOrderWritten.head)
   }
 
   Feature("Each suite's structure") {
@@ -212,155 +126,151 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       }
     }
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "A suite whose tests run",
       "an AnyFunSpec declaring scope A Stack, holding scope when empty, holding tests is empty and pops, each succeeding",
-      new samples.StackFunSpec,
+      driverRunningThroughSuiteRunner(new samples.StackFunSpec),
       "the suite's structure, then each event of the suite, its scopes and its tests assigned to its own node, between the run's events",
       stackFunSpec
     )
 
-    scenarioOfARunByScalaTestRunner(
+    scenarioWhereTheEventLogIs(
       "A suite whose beforeAll throws",
       "an AnyWordSpec declaring scope A repo, holding tests read and write, whose beforeAll throws",
-      "samples.SetupFailsSpec",
+      // Framework, unlike SuiteRunner, reports a top-level suite whose run throws with the exception's own message.
+      driverRunningByScalaTestRunner("samples.SetupFailsSpec"),
       "the suite's structure, then the suite's SuiteStarting and SuiteAborted assigned to the suite, and no event of its scope or tests",
       setupFailsSpec
     )
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "Nested suites sit under the suite that nests them",
       "a suite with no tests that nests two suites, each with one test that succeeds",
-      new samples.OuterSuites,
+      driverRunningThroughSuiteRunner(new samples.OuterSuites),
       "one structure holding all three suites, then each suite's events assigned to that suite and each test's to that test",
       outerSuites
     )
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "Sibling scopes of one text",
       "an AnyFunSpec declaring scope s twice, the first holding test t and the second test u",
-      new samples.TwinScopesFunSpec,
+      driverRunningThroughSuiteRunner(new samples.TwinScopesFunSpec),
       "the suite's structure, then the events of each scope and its test assigned to that scope and test, in declared order",
       twinScopesFunSpec
     )
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "Sibling scopes of one text in an async suite",
       "an AsyncFunSpec declaring scope s twice, the first holding test t and the second test u",
-      new samples.TwinScopesAsyncFunSpec,
+      driverRunningThroughSuiteRunner(new samples.TwinScopesAsyncFunSpec),
       "the suite's structure, then the events of each scope and its test assigned to that scope and test, in declared order",
       twinScopesAsyncFunSpec
     )
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "A path suite whose tests run",
       "a PathAnyFunSpec declaring scope A Stack, holding test is empty and scope when full, which holds test pops, each test succeeding",
-      new samples.StackPathFunSpec,
+      driverRunningThroughSuiteRunner(new samples.StackPathFunSpec),
       "the suite's structure, then each event of the suite, its scopes and its tests assigned to its own node, each in a first execution",
       stackPathFunSpec
     )
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "A suite with no registration tree",
       "a Suite that overrides testNames as b and a, tags a to be ignored, and overrides runTest to report TestStarting and TestSucceeded itself",
-      new samples.UnregisteredSuite,
+      driverRunningThroughSuiteRunner(new samples.UnregisteredSuite),
       "the suite's structure and events, with the events its runTest reports for b assigned to b, and a TestIgnored assigned to a",
       unregisteredSuite
     )
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "An async suite whose tests run one after another",
       "an AsyncFunSpec declaring scope A Stack, holding test is empty, which succeeds, and test pops, which is ignored",
-      new samples.StackAsyncFunSpec,
+      driverRunningThroughSuiteRunner(new samples.StackAsyncFunSpec),
       "the suite's structure, then each event of the suite, its scope and its tests assigned to its own node",
       stackAsyncFunSpec
     )
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "A suite wraps its reporter in its own",
       "an AnyFunSuite whose tests a and b succeed, and whose run passes on its reporter wrapped in one that forwards each event",
-      new samples.ForwardingSuite,
+      driverRunningThroughSuiteRunner(new samples.ForwardingSuite),
       "the suite's structure and events, with one TestStarting and one TestSucceeded assigned to each of a and b",
       forwardingSuite
     )
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "A suite runs its tests with the reporter its run was given",
       "an AnyFunSuite whose runTest passes on, in place of the reporter it is given, the reporter the suite's run was given",
-      new samples.KeepsItsRunsReporterSuite,
+      driverRunningThroughSuiteRunner(new samples.KeepsItsRunsReporterSuite),
       "the suite's structure and events, with the test's TestStarting and TestSucceeded assigned to the test",
       keepsItsRunsReporterSuite
     )
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "An async suite runs its tests with the reporter its run was given",
       "an AsyncFunSpec with tests t and u, whose runTest passes on, in place of the reporter it is given, the reporter the suite's run was given",
-      new samples.KeepsItsRunsReporterAsyncSpec,
+      driverRunningThroughSuiteRunner(new samples.KeepsItsRunsReporterAsyncSpec),
       "the suite's structure and events, with each test's TestStarting and TestSucceeded assigned to that test",
       keepsItsRunsReporterAsyncSpec
     )
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "A suite with a tag excluded and a test ignored",
       "an AnyFunSuite declaring tests fast, slow and later, of which slow is tagged samples.Slow and later is ignored",
-      new samples.FilteredSuite,
+      driverRunningThroughSuiteRunner(new samples.FilteredSuite, excludedTag = Some("samples.Slow")),
       "the suite's structure and events, with a TestIgnored assigned to later and no event assigned to slow",
-      filteredSuite,
-      excludedTag = Some("samples.Slow")
+      filteredSuite
     )
 
-    scenarioOfARunWithTestsInAnyOrder(
+    scenarioWhereTheEventLogIsInOneOrder(
       "Tests run in parallel by the command-line runner",
       "an AnyFunSuite mixing in ParallelTestExecution, whose tests a and b succeed",
-      "samples.ParFunSuite",
+      driverLaunching(Launch.ByRunner, "samples.ParFunSuite", List("-P2")),
       "one structure holding the suite and no structure holding a DistributedTestRunnerSuite, then the suite's events, " +
         "with one TestStarting and one TestSucceeded assigned to each of a and b",
-      parFunSuiteRuns,
-      Launch.ByRunner,
-      List("-P2")
+      parFunSuiteRuns
     )
 
-    scenarioOfARunThroughSuiteRunnerWithTestsInAnyOrder(
+    scenarioWhereTheEventLogIsInOneOrder(
       "The events of tests in random order are assigned to their own nodes",
       "an AnyFunSuite mixing in RandomTestOrder, registering tests a, b and c in that order, each succeeding",
-      new samples.ShuffledSuite,
+      driverRunningThroughSuiteRunner(new samples.ShuffledSuite),
       "the suite's structure, then its events, with one TestStarting and one TestSucceeded assigned to each of a, b and c",
       shuffledSuiteRuns
     )
 
-    scenarioOfARun(
+    scenarioWhereTheEventLogIs(
       "The suite running one test in parallel throws",
       "an AnyFunSuite mixing in ParallelTestExecution, whose one test is a, and whose run throws when given a test name",
-      "samples.ParAbortSuite",
+      driverLaunching(Launch.ByRunner, "samples.ParAbortSuite", List("-P2")),
       "the suite's structure and events, with the SuiteAborted of the suite that ran a assigned to a",
-      parAbortSuite,
-      launch = Launch.ByRunner,
-      arguments = List("-P2")
+      parAbortSuite
     )
   }
 
   Feature("A suite's class name") {
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "A suite that completes",
       "an AnyFunSuite whose one test, 'adds', succeeds",
-      new samples.AddSuite,
+      driverRunningThroughSuiteRunner(new samples.AddSuite),
       "a structure holding the suite, every structure holding it giving it the runtime class of the suite instance, and in this order after it the suite's SuiteCompleted",
       completingAddSuite
     )
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "A nested suite's beforeAll throws",
       "a suite with no tests nesting an AnyWordSpec whose beforeAll throws",
-      new samples.SetupFailsSuites,
+      driverRunningThroughSuiteRunner(new samples.SetupFailsSuites),
       "a structure holding the nested suite, every structure holding it giving it its class name, and in this order after it that suite's SuiteAborted",
       setupFailsSuites
     )
 
-    scenarioOfARun(
+    scenarioWhereTheEventLogIs(
       "A suite's constructor throws",
       "a suite class whose constructor throws",
-      "samples.ThrowingConstructorSpec",
+      driverLaunching(Launch.ByFramework, "samples.ThrowingConstructorSpec"),
       "a structure holding the suite, every structure holding it giving it the class that failed to construct, and in this order after it the suite's SuiteAborted",
       throwingConstructorSpec
     )
@@ -431,23 +341,22 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       }
     }
 
-    scenarioOfARun(
+    scenarioWhereTheEventLogIs(
       "The command-line runner aborts on an OutOfMemoryError",
       "an AnyFunSuite whose one test throws OutOfMemoryError",
-      "samples.AbortSuite",
+      driverLaunching(Launch.ByRunner, "samples.AbortSuite"),
       "the test's TestStarting assigned to the test, then the RunAborted assigned to the run and that the run ended aborted, " +
         "with no SuiteAborted and no closing event of the test",
-      abortSuite,
-      launch = Launch.ByRunner
+      abortSuite
     )
   }
 
   Feature("Nested suites run in other ways") {
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "A Suites nests one instance twice",
       "a suite with no tests whose two nested suites are one instance of an AnyFunSuite with one test",
-      new samples.TwiceSuites,
+      driverRunningThroughSuiteRunner(new samples.TwiceSuites),
       "a structure holding the nested suite twice, then the events of each of its runs assigned to one of those two suites and its test, in the order nested",
       twiceSuites
     )
@@ -455,10 +364,10 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
 
   Feature("A test run more than once") {
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "A suite runs a failed test again",
       "an AnyFunSuite whose runTest runs a test a second time where the first fails, and whose one test calls info, then fails the first time and succeeds the second",
-      new samples.RetrySuite,
+      driverRunningThroughSuiteRunner(new samples.RetrySuite),
       "the test's TestStarting, InfoProvided and TestFailed in its first execution, then its TestStarting, InfoProvided and TestSucceeded in its second",
       retrySuite
     )
@@ -466,18 +375,18 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
 
   Feature("A suite run more than once") {
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "A suite's run runs its tests twice",
       "an AnyFunSuite with one test, whose run calls super.run twice",
-      new samples.RunsTwiceSuite,
+      driverRunningThroughSuiteRunner(new samples.RunsTwiceSuite),
       "the test's events in its first execution, then in its second, which ran in a second execution of the suite, in which the suite completes",
       runsTwiceSuite
     )
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "An async suite's run runs its tests twice",
       "an AsyncFunSpec with one test, whose run calls super.run twice",
-      new samples.RunsTwiceAsyncSpec,
+      driverRunningThroughSuiteRunner(new samples.RunsTwiceAsyncSpec),
       "the test's events in its first execution, then in its second, which ran in a second execution of the suite, in which the suite completes",
       runsTwiceAsyncSpec
     )
@@ -485,26 +394,26 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
 
   Feature("Messages") {
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "A DocSpec's markup",
       "a DocSpec, which is private to ScalaTest's package, whose document is one markup snippet",
-      new org.scalatest.samples.MarkupDocSpec,
+      driverRunningThroughSuiteRunner(new org.scalatest.samples.MarkupDocSpec),
       "the markup assigned to the suite, between its SuiteStarting and its SuiteCompleted",
       markupDocSpec
     )
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "A suite's own messages",
       "an AnyFunSuite that calls info before each test, and declares an info after its one test",
-      new samples.AnnouncingSuite,
+      driverRunningThroughSuiteRunner(new samples.AnnouncingSuite),
       "each info assigned to the suite, the first before the test's TestStarting and the second after its TestSucceeded",
       announcingSuite
     )
 
-    scenarioOfARunThroughSuiteRunner(
+    scenarioWhereTheEventLogIs(
       "An info between two children of a scope",
       "an AnyFunSpec whose scope A Stack declares test is empty, then calls info, then declares scope when full",
-      new samples.ScopeInfoFunSpec,
+      driverRunningThroughSuiteRunner(new samples.ScopeInfoFunSpec),
       "the info assigned to scope A Stack, after the TestSucceeded of is empty and before the ScopeOpened of when full",
       scopeInfoFunSpec
     )

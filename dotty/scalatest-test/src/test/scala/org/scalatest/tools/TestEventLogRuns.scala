@@ -17,6 +17,7 @@ import org.scalatest.Assertions
 import org.scalatest.ConfigMap
 import org.scalatest.DispatchReporter
 import org.scalatest.Filter
+import org.scalatest.GivenWhenThen
 import org.scalatest.Reporter
 import org.scalatest.ScalaTestStatefulStatus
 import org.scalatest.Stopper
@@ -33,12 +34,13 @@ import org.scalatest.events.TestEventLogEncoder
 import org.scalatest.events.TestEventLogEvent
 import org.scalatest.events.TestRunBuilder
 import org.scalatest.events.TestRunPart
+import org.scalatest.featurespec.AnyFeatureSpecLike
+import org.scalatest.matchers.should.Matchers
 import org.scalatest.time.Millis
 import org.scalatest.time.Seconds
 import org.scalatest.time.Span
 import sbt.testing.EventHandler
 import sbt.testing.Logger
-import sbt.testing.NestedSuiteSelector
 import sbt.testing.Runner as SbtRunner
 import sbt.testing.Selector
 import sbt.testing.SubclassFingerprint
@@ -117,6 +119,13 @@ private[tools] final class ReceivingReporter extends Reporter {
   def apply(event: Event): Unit = received.add(event)
 }
 
+private[tools] final case class RunDriver(
+  launcher: String,
+  arguments: List[String],
+  reportedWithoutTheArgument: () => Vector[Event],
+  eventLogWithTheArgument: () => Vector[String]
+)
+
 private[tools] final case class JvmOutput(stdout: Vector[String], stderr: Vector[String])
 
 object FrameworkRunInItsOwnJvm extends Assertions with TestEventLogRuns {
@@ -192,10 +201,8 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
   private val subclassFingerprint: SubclassFingerprint =
     new Framework().fingerprints.collectFirst { case subclass: SubclassFingerprint => subclass }.get
 
-  protected def execute(runner: SbtRunner, suiteClassName: String, eventHandler: EventHandler, logger: Logger, nestedSuiteIds: Seq[String]): Unit = {
-    // Framework, given a suite by name, runs none of the tests of the suites it nests unless the task also selects their suite IDs.
-    val selectors = Array[Selector](new SuiteSelector) ++ nestedSuiteIds.map(suiteId => new NestedSuiteSelector(suiteId))
-    var tasks = runner.tasks(Array(new TaskDef(suiteClassName, subclassFingerprint, true, selectors))).toList
+  protected def execute(runner: SbtRunner, suiteClassName: String, eventHandler: EventHandler, logger: Logger): Unit = {
+    var tasks = runner.tasks(Array(new TaskDef(suiteClassName, subclassFingerprint, true, Array[Selector](new SuiteSelector)))).toList
     while (tasks.nonEmpty) {
       tasks = tasks.head.execute(eventHandler, Array(logger)).toList ::: tasks.tail
     }
@@ -207,10 +214,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     tasks.foreach(_.execute(_ => (), Array(new RecordingLogger)))
   }
 
-  protected def execute(runner: SbtRunner, suiteClassName: String, logger: Logger, nestedSuiteIds: Seq[String]): Unit =
-    execute(runner, suiteClassName, _ => (), logger, nestedSuiteIds)
-
-  protected def execute(runner: SbtRunner, suiteClassName: String, logger: Logger): Unit = execute(runner, suiteClassName, logger, Nil)
+  protected def execute(runner: SbtRunner, suiteClassName: String, logger: Logger): Unit = execute(runner, suiteClassName, _ => (), logger)
 
   protected def frameworkRunSummary(arguments: Seq[String])(executeTasks: SbtRunner => Unit): String =
     summaryAfterExecuting(frameworkRunner(arguments))(executeTasks)
@@ -290,6 +294,38 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
 
   protected def eventLogLinesOf(run: InMemoryRun): Vector[String] = run.eventLogLines.getOrElse(fail("the run kept no event log"))
 
+  protected def driverRunningThroughSuiteRunner(newSuite: => Suite, excludedTag: Option[String] = None): RunDriver = {
+    val filter = Filter(None, excludedTag.toSet)
+    RunDriver(
+      Launch.ByFramework.named,
+      excludedTag.toList.flatMap(tag => List("-l", tag)),
+      () => runThroughSuiteRunner(newSuite, withEventLog = false, filter).reported,
+      () => eventLogLinesOf(runThroughSuiteRunner(newSuite, withEventLog = true, filter))
+    )
+  }
+
+  protected def driverRunningByScalaTestRunner(suiteClassName: String): RunDriver =
+    RunDriver(
+      Launch.ByFramework.named,
+      Nil,
+      () => runByScalaTestRunner(suiteClassName, withEventLog = false).reported,
+      () => eventLogLinesOf(runByScalaTestRunner(suiteClassName, withEventLog = true))
+    )
+
+  protected def driverLaunching(launch: Launch, suiteClassName: String, arguments: List[String] = Nil): RunDriver =
+    RunDriver(
+      launch.named,
+      arguments,
+      () => eventsReportedWhenLaunched(launch, suiteClassName, arguments),
+      () => {
+        thisProcess
+        TemporaryEventLog.in { eventLogFile =>
+          eventsReportedWhenLaunched(launch, suiteClassName, arguments ++ runnerArgument(eventLogFile))
+          TemporaryEventLog.lines(eventLogFile)
+        }
+      }
+    )
+
   private def eventsReportedByScalaTestRunner(
     emitter: Option[TestEventLogEmitter],
     configMap: ConfigMap,
@@ -336,14 +372,13 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
   protected def runByScalaTestRunner(
     suiteClassName: String,
     withEventLog: Boolean,
-    nestedSuiteIds: Seq[String] = Nil,
     configMap: ConfigMap = ConfigMap.empty,
     tagsToExclude: Set[String] = Set.empty,
     slowpokeDetection: Option[SlowpokeConfig] = None
   ): InMemoryRun = {
     inMemoryRun(withEventLog) { emitter =>
       eventsReportedByScalaTestRunner(emitter, configMap, tagsToExclude, slowpokeDetection) { runner =>
-        execute(runner, suiteClassName, new RecordingLogger, nestedSuiteIds)
+        execute(runner, suiteClassName, new RecordingLogger)
       }
     }
   }
@@ -393,25 +428,17 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     eventLog.lines
   }
 
-  protected def launched(launch: Launch, suiteClassName: String, arguments: Seq[String], nestedSuiteIds: Seq[String] = Nil): Unit = {
+  protected def launched(launch: Launch, suiteClassName: String, arguments: Seq[String]): Unit = {
     launch match {
       case Launch.ByFramework =>
-        frameworkRunSummary(arguments)(execute(_, suiteClassName, new RecordingLogger, nestedSuiteIds))
+        frameworkRunSummary(arguments)(execute(_, suiteClassName, new RecordingLogger))
       case Launch.ByRunner =>
         runnerRun(List("-R", testClassesRunpath, "-s", suiteClassName) ++ arguments)
     }
   }
 
-  protected def eventsReportedWhenLaunched(
-    launch: Launch,
-    suiteClassName: String,
-    arguments: Seq[String],
-    nestedSuiteIds: Seq[String] = Nil
-  ): Vector[Event] = {
-    RunRecordingReporter.eventsReportedIn(
-      launched(launch, suiteClassName, arguments ++ List("-C", classOf[RunRecordingReporter].getName), nestedSuiteIds)
-    )
-  }
+  protected def eventsReportedWhenLaunched(launch: Launch, suiteClassName: String, arguments: Seq[String]): Vector[Event] =
+    RunRecordingReporter.eventsReportedIn(launched(launch, suiteClassName, arguments ++ List("-C", classOf[RunRecordingReporter].getName)))
 
   private def classpathOf(loader: Option[ClassLoader]): List[URL] = {
     loader match {
@@ -460,5 +487,26 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
       try Files.copy(source, copy) finally source.close()
     }
     body(runpathOf(folder.toFile))
+  }
+}
+
+private[tools] trait TestEventLogRunScenarios extends AnyFeatureSpecLike with GivenWhenThen with Matchers with TestEventLogRuns {
+
+  protected def scenarioOfARun(scenario: String, suite: String, run: RunDriver, reported: => Vector[String], alsoGiven: List[String] = Nil)(
+    thenTheEventLog: Vector[String] => Unit
+  ): Unit = {
+    Scenario(scenario) {
+      val reportedInOrder = reported
+      Given(suite)
+      alsoGiven.foreach(step => And(step))
+      When(s"${run.launcher} runs it without the runner argument")
+      val reportedWithoutTheArgument = ReportedEvents.of(run.reportedWithoutTheArgument())
+
+      Then(ReportersAreTold.inOrder(reportedInOrder))
+      reportedWithoutTheArgument shouldBe reportedInOrder
+
+      When(s"${run.launcher} runs it with ${("the runner argument" :: run.arguments).mkString(" and ")}")
+      thenTheEventLog(run.eventLogWithTheArgument())
+    }
   }
 }
