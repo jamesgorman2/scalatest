@@ -23,17 +23,6 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val sharedUnchangedSeveralModules: SharedFixtureBuild = sharedSeveralModules(_ => ())
 
-  private val sharedSeveralModulesWithModulesThatSortByCharacterCode: SharedFixtureBuild =
-    sharedSeveralModules { build =>
-      Seq("B1", "b10", "b2").foreach(module => build.appendToBuild(moduleWithEmptyTestModule(module)))
-    }
-
-  private def inSharedSeveralModulesWithModulesThatSortByCharacterCode[A](test: FixtureBuild => A): A =
-    inSharedBuild(sharedSeveralModulesWithModulesThatSortByCharacterCode) { build =>
-      Given("the build also has the JVM test modules B1.test, b10.test and b2.test, each testing with com.edc::scalatest at the release under test and holding one AnyFunSuite whose one test succeeds")
-      test(build)
-    }
-
   private val alphaAndEveryTestModule: Seq[String] = Seq("alpha.test", "__.test")
 
   private final case class ModuleSelectorEntry(selector: String, modules: Seq[String])
@@ -131,7 +120,9 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
     }
 
     Scenario("A module selector's test modules are ordered by name", AreaTag.Modules) {
-      inSharedSeveralModulesWithModulesThatSortByCharacterCode { build =>
+      withSeveralModules { build =>
+        Given("the build also has the JVM test modules B1.test, b10.test and b2.test, each testing with com.edc::scalatest at the release under test and holding one AnyFunSuite whose one test succeeds")
+        Seq("B1", "b10", "b2").foreach(module => build.appendToBuild(moduleWithEmptyTestModule(module)))
         val (result, json) = whenTheTestCommandIsInvokedWithTwoJobsParsingJsonOutput(build)("__.test")
 
         val moduleSelectors = moduleSelectorsOf(json)

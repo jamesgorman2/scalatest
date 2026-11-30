@@ -76,7 +76,7 @@ The core set alone:
 
 A change to any source the fork or the library is built from also needs these steps, at the repository root:
 
-- For a change under `dotty/consolidation/`, or to the compatibility fixture's suites under `dotty/compatibility-test/src/fixture/`, which the library's tests run, run the library's tests: `sbt scalatestConsolidation/test`.
+- For a change under `dotty/consolidation/` or to the compatibility fixture's suites (`dotty/compatibility-test/src/fixture/`), run the library's tests: `sbt scalatestConsolidation/test`.
 - Before any plugin test, republish the fork and the library (§ Publishing, step 1). The plugin and the fixture builds take them from `~/.ivy2/local`, so without this step they test the old versions.
 
 These sources are `build.sbt` and everything under:
