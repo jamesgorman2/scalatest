@@ -1089,7 +1089,15 @@ class Framework extends SbtFramework {
    * @return a <code>Runner</code> implementation representing the newly started run to run ScalaTest's tests.
    * @throws IllegalArgumentException when invalid or unsupported argument is passed
    */
-  def runner(args: Array[String], remoteArgs: Array[String], testClassLoader: ClassLoader): SbtRunner = {
+  def runner(args: Array[String], remoteArgs: Array[String], testClassLoader: ClassLoader): SbtRunner =
+    runner(args, remoteArgs, testClassLoader, TestEventLogEmitter.startedIfGiven(_))
+
+  private[scalatest] def runner(
+    args: Array[String],
+    remoteArgs: Array[String],
+    testClassLoader: ClassLoader,
+    startEventLogIfGiven: Option[String] => Option[TestEventLogEmitter]
+  ): SbtRunner = {
 
     val (
       ParsedArgs(
@@ -1115,8 +1123,7 @@ class Framework extends SbtFramework {
       testEventLogFileArg
     ) = parseArgsWithTestEventLog(args)
 
-    // The runner of a sub-process sbt forks is given the main runner's arguments, and must not write to the main runner's file.
-    val testEventLogFile = if (remoteArgs.isEmpty) testEventLogFileArg else None
+    val testEventLogFile = Framework.testEventLogFileOfRunner(testEventLogFileArg, remoteArgs)
 
     if (!runpathArgs.isEmpty)
       throw new IllegalArgumentException("Specifying a runpath (-R <runpath>) is not supported when running ScalaTest from sbt.")
@@ -1256,7 +1263,7 @@ class Framework extends SbtFramework {
     if (!concurrentArgs.isEmpty && concurrentConfig.numThreads == 0)
       throw new IllegalArgumentException("-P without specifying <numthreads> is not supported when running ScalaTest from sbt, please use sbt parallel configuration instead.")
 
-    val testEventLogEmitter = TestEventLogEmitter.startedIfGiven(testEventLogFile)
+    val testEventLogEmitter = startEventLogIfGiven(testEventLogFile)
     TestEventLogEmitter.endedIfThrownBy(testEventLogEmitter) {
       new ScalaTestRunner(
         args,
@@ -1353,4 +1360,11 @@ class Framework extends SbtFramework {
         }
       }
     }
+}
+
+private[scalatest] object Framework {
+
+  // The runner of a sub-process sbt forks is given the main runner's arguments, and must not write to the main runner's file.
+  def testEventLogFileOfRunner(testEventLogFileArg: Option[String], remoteArgs: Array[String]): Option[String] =
+    if (remoteArgs.isEmpty) testEventLogFileArg else None
 }

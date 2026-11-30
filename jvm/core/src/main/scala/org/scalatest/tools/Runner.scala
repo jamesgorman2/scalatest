@@ -769,10 +769,10 @@ object Runner {
         val version = org.scalatest.ScalaTestVersions.ScalaTestVersion
         val scalaVersion = org.scalatest.ScalaTestVersions.BuiltForScalaVersion
         println("ScalaTest " + version + " (Built for Scala " + scalaVersion + ")")
-        runOptionallyWithPassFailReporter(args.filter(arg => arg != "-v" && arg != "--version"), true)
+        runOptionallyWithPassFailReporter(args.filter(arg => arg != "-v" && arg != "--version"), true, TestEventLogEmitter.startedIfGiven(_), Memento.readFromFile)
       }
       else
-        runOptionallyWithPassFailReporter(args, true)
+        runOptionallyWithPassFailReporter(args, true, TestEventLogEmitter.startedIfGiven(_), Memento.readFromFile)
 
     if (result)
       System.exit(0)
@@ -790,17 +790,29 @@ object Runner {
    *
    * @return true if all tests were executed and passed.
    */
-  def run(args: Array[String]): Boolean = {
+  def run(args: Array[String]): Boolean =
+    run(args, TestEventLogEmitter.startedIfGiven(_), Memento.readFromFile)
+
+  private[scalatest] def run(
+    args: Array[String],
+    startEventLogIfGiven: Option[String] => Option[TestEventLogEmitter],
+    readAgainFile: String => List[Memento]
+  ): Boolean = {
     // println("FOR DEBUGGING, THESE ARE THE ARGS PASSED TO run(): " + args.mkString(" "))
     val originalThreadName = Thread.currentThread.getName
     try {
       Thread.currentThread.setName("ScalaTest-run")
-      runOptionallyWithPassFailReporter(args, true)
+      runOptionallyWithPassFailReporter(args, true, startEventLogIfGiven, readAgainFile)
     }
     finally Thread.currentThread.setName(originalThreadName)
   }
 
-  private def runOptionallyWithPassFailReporter(args: Array[String], runWithPassFailReporter: Boolean): Boolean = {
+  private def runOptionallyWithPassFailReporter(
+    args: Array[String],
+    runWithPassFailReporter: Boolean,
+    startEventLogIfGiven: Option[String] => Option[TestEventLogEmitter],
+    readAgainFile: String => List[Memento]
+  ): Boolean = {
 
     checkArgsForValidity(args) match {
       case Some(s) => {
@@ -965,7 +977,7 @@ object Runner {
         rjf.blockUntilWindowClosed()
       }
       case None => { // Run the test without a GUI
-        val testEventLogEmitter = TestEventLogEmitter.startedIfGiven(testEventLogFile)
+        val testEventLogEmitter = startEventLogIfGiven(testEventLogFile)
         val handOffToTestEventLog = TestEventLogEmitter.handOffTo(testEventLogEmitter)
         TestEventLogEmitter.endedAfter(testEventLogEmitter) {
           withClassLoaderAndDispatchReporter(
@@ -1002,7 +1014,8 @@ object Runner {
               chosenStyleSet,
               testSortingReporterTimeout,
               handOffToTestEventLog,
-              TestEventLogEmitter.startOfTopLevelSuiteFor(testEventLogEmitter)
+              TestEventLogEmitter.startOfTopLevelSuiteFor(testEventLogEmitter),
+              readAgainFile
             )
           }
         }
@@ -1101,7 +1114,8 @@ object Runner {
       chosenStyleSet,
       testSortingReporterTimeout,
       TestEventLogHandOff.none,
-      TestEventLogHandOff.startWithoutEventLog
+      TestEventLogHandOff.startWithoutEventLog,
+      Memento.readFromFile
     )
 
   private[scalatest] def doRunRunRunDaDoRunRun(
@@ -1127,7 +1141,8 @@ object Runner {
     chosenStyleSet: Set[String],
     testSortingReporterTimeout: Span,
     handOffToTestEventLog: Event => Unit,
-    startOfTopLevelSuite: (Suite, Filter, Reporter) => SuiteStart
+    startOfTopLevelSuite: (Suite, Filter, Reporter) => SuiteStart,
+    readAgainFile: String => List[Memento]
   ): Unit = {
 
     // TODO: add more, and to RunnerThread too
@@ -1250,7 +1265,7 @@ object Runner {
     }
 
     // suites specified by name, either directly via -s or in a file via -A
-    val againSuites = readMemoryFiles(agains, dispatch, tracker)
+    val againSuites = readMemoryFiles(agains, dispatch, tracker, readAgainFile)
     val specificSuites = nonGlobSuites ::: againSuites
 
     val runStartTime = System.currentTimeMillis
@@ -1457,11 +1472,18 @@ object Runner {
                                      reporter: Reporter,
                                      tracker: Tracker):
   List[SuiteParam] =
+    readMemoryFiles(fileNames, reporter, tracker, Memento.readFromFile)
+
+  private[tools] def readMemoryFiles(fileNames: List[String],
+                                     reporter: Reporter,
+                                     tracker: Tracker,
+                                     readAgainFile: String => List[Memento]):
+  List[SuiteParam] =
   {
     val mementos =
       for {
         fileName <- fileNames
-        memento <- Memento.readFromFile(fileName)
+        memento <- readAgainFile(fileName)
       }
       yield memento
 
