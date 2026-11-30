@@ -57,7 +57,6 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
     private def written: JsonOutputRoot = JsonOutputRoot(root)
   }
 
-  /** The root node of a JSON output, read by where its modules, runs and nodes sit. */
   final case class JsonOutputRoot(root: JsonValue) {
 
     def module: JsonValue = root("contents").only

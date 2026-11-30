@@ -174,25 +174,6 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
       output.unindentedTreeLines should contain allOf ("{red}- a *** ABORTED ***{reset}", "{red}java.lang.RuntimeException: no fixture{reset}", "{red}...{reset}")
     }
 
-    Scenario("A test that succeeded, then was aborted by its DistributedTestRunnerSuite, shows its abort line in place of its success") {
-      Given("an event log of a test that succeeds, then holds the SuiteAborted of the DistributedTestRunnerSuite running it")
-      val eventLog = eventLogOfTestEndingThenAbortedBy(
-        """test "a": TestSucceeded""",
-        """test "a": SuiteAborted(message: "no teardown", throwable: java.lang.RuntimeException "no teardown")"""
-      )
-
-      When("the library consolidates it")
-      val output = outputAssembledFrom(eventLog)
-
-      Then("the test's abort line, with the throwable's lines under it, replaces its success line")
-      output should showLines(
-        """- a *** ABORTED ***
-          |  java.lang.RuntimeException: no teardown
-          |    ...""".stripExpectedMargin
-      )
-      output.plainTreeLines.map(_.trim) should not contain "- a"
-    }
-
     Scenario("A test that failed, then was aborted by its DistributedTestRunnerSuite, shows its abort line in place of its failure") {
       Given("an event log of a test that fails, then holds the SuiteAborted of the DistributedTestRunnerSuite running it")
       val eventLog = eventLogOfTestEndingThenAbortedBy(

@@ -9,18 +9,16 @@ final class JsonOutputRunsSpec extends AnyFeatureSpec with GivenWhenThen with sh
 
   private def namesIn(runNode: JsonValue): Vector[JsonValue] = runNode("contents").items.map(_("name"))
 
-  private def runHoldingSuitesNamed(worker: Option[Worker], suiteNames: String*): AssembledRun =
-    assembledRun(assembledEventStream(suiteNames.map(suiteNode(_)())), worker)
-
   Feature("Runs in the JSON output") {
 
     Scenario("Every run node is kept, in order of number, with its own suites and its fork group: runs given out of order") {
       Given("run 1, fork group 0, worker index 0, running suites Zeta then Alpha")
-      val runOne = runHoldingSuitesNamed(Some(workerAt(0, 0)), "Alpha", "Zeta")
+      // A built run holds its top-level suites as the run's assembly orders them: by name, not by the order they ran.
+      val runOne = runHoldingSuitesNamed("Alpha", "Zeta").copy(worker = Some(workerAt(0, 0)))
       And("run 2, fork group 0, worker index 1, running suite Mid and writing `two` to stdout")
-      val runTwo = runHoldingSuitesNamed(Some(workerAt(0, 1)), "Mid").copy(output = Vector(stdout("two\n")))
+      val runTwo = runHoldingSuitesNamed("Mid").copy(worker = Some(workerAt(0, 1)), output = Vector(stdout("two\n")))
       And("run 3, fork group 1, worker index 0, running suites Alpha then Beta")
-      val runThree = runHoldingSuitesNamed(Some(workerAt(1, 0)), "Alpha", "Beta")
+      val runThree = runHoldingSuitesNamed("Alpha", "Beta").copy(worker = Some(workerAt(1, 0)))
 
       When("the runs are added in the order 3, 2, 1 and the library consolidates them")
       val json = jsonOutputOf(rootOfRuns(runThree, runTwo, runOne))
@@ -48,9 +46,9 @@ final class JsonOutputRunsSpec extends AnyFeatureSpec with GivenWhenThen with sh
 
     Scenario("A run given no fork group has no forkGroup, and a module's runs given none are numbered in the order they are given: runs without a fork group") {
       Given("a run with no worker, running suite Beta")
-      val betaRun = runHoldingSuitesNamed(None, "Beta")
+      val betaRun = runHoldingSuitesNamed("Beta")
       And("then a run with no worker, running suite Alpha")
-      val alphaRun = runHoldingSuitesNamed(None, "Alpha")
+      val alphaRun = runHoldingSuitesNamed("Alpha")
 
       When("the library consolidates them")
       val runNodes = jsonOutputOf(rootOfRuns(betaRun, alphaRun)).module("contents").items

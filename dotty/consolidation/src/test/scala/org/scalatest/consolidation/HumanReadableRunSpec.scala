@@ -148,13 +148,10 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       output.plainTreeLines.map(_.trim) should not contain "Run 1:"
     }
 
-    def runWithLine(suite: String, line: String, worker: Option[Worker] = None): AssembledRun =
-      assembledRun(assembledEventStream(Vector(suiteNode(suite)())), worker, output = Vector(stdout(line)))
-
     Scenario("Each run given no worker shows its own suites and output under its own line, numbered in the order the runs were added") {
       Given("two runs of one module, neither given a worker, each with a suite and a stdout line, the first run's suite sorting after the second's")
-      val firstRun = runWithLine("ZetaSuite", "from the first run")
-      val secondRun = runWithLine("AlphaSuite", "from the second run")
+      val firstRun = runHoldingSuitesNamed("ZetaSuite").copy(output = Vector(stdout("from the first run")))
+      val secondRun = runHoldingSuitesNamed("AlphaSuite").copy(output = Vector(stdout("from the second run")))
 
       When("the library consolidates them")
       val output = outputOfRuns(firstRun, secondRun)
@@ -172,9 +169,9 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 
     Scenario("A module's runs are numbered by fork group, then worker index, whatever order they were added in") {
       Given("three runs, each with a suite and a stdout line, added with fork group and worker index (1, 0), then (0, 1), then (0, 0)")
-      val firstAdded = runWithLine("FirstAdded", "from fork group 1, worker 0", Some(workerAt(1, 0)))
-      val secondAdded = runWithLine("SecondAdded", "from fork group 0, worker 1", Some(workerAt(0, 1)))
-      val thirdAdded = runWithLine("ThirdAdded", "from fork group 0, worker 0", Some(workerAt(0, 0)))
+      val firstAdded = runHoldingSuitesNamed("FirstAdded").copy(worker = Some(workerAt(1, 0)), output = Vector(stdout("from fork group 1, worker 0")))
+      val secondAdded = runHoldingSuitesNamed("SecondAdded").copy(worker = Some(workerAt(0, 1)), output = Vector(stdout("from fork group 0, worker 1")))
+      val thirdAdded = runHoldingSuitesNamed("ThirdAdded").copy(worker = Some(workerAt(0, 0)), output = Vector(stdout("from fork group 0, worker 0")))
 
       When("the library consolidates them")
       val output = outputOfRuns(firstAdded, secondAdded, thirdAdded)

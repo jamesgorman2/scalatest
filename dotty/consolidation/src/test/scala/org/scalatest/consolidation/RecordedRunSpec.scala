@@ -7,6 +7,7 @@ import org.scalatest.events.NodeId
 import org.scalatest.events.SuiteId
 import org.scalatest.events.Summary
 import org.scalatest.events.TestEventLogEvent
+import org.scalatest.events.TestName
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -32,6 +33,11 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
     """scope "A stack": ScopeClosed""",
     """scope "A stack" execution 2: ScopeOpened"""
   )
+
+  private val rowSuitesAdds = ExecutionOfNode(NodeId.test(NodeId.topLevelSuite(SuiteId("samples.RowSuite"), 0), TestName("adds")), ExecutionIndex(1))
+
+  private def rowSuitesAddsAfter(events: String*): RecordedExecution =
+    recordedRunOf(eventLogOfStartedSuite("RowSuite", addsTest, events*)).executions(rowSuitesAdds)
 
   private def messagesToTheStackScopesSecondExecutionAfter(eventsInIt: String*): Vector[ReceivedMessage] = {
     val eventLog = eventLogOfStartedSuite(
@@ -133,6 +139,29 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
           """
         )
         recorded.firstScopeOrTestPosition.get(NodeId.topLevelSuite(SuiteId("samples.OuterSuite"), 0)) shouldBe Some(1)
+      }
+    }
+  }
+
+  "A test's recorded execution" when {
+
+    "fed only a TestIgnored" should {
+      val ignored = rowSuitesAddsAfter("""test "adds": TestIgnored(threadName: "pool-1", timeStamp: 140)""")
+      "close at the TestIgnored's time, on its thread" in {
+        ignored.closing.map(closing => (closing.at, closing.threadName)) shouldBe Some((Instant.ofEpochMilli(140L), "pool-1"))
+      }
+      "have no opening" in {
+        ignored.opening shouldBe None
+      }
+    }
+
+    "fed a TestStarting, then the SuiteAborted of the DistributedTestRunnerSuite running it" should {
+      "open at the TestStarting's time" in {
+        val aborted = rowSuitesAddsAfter(
+          """test "adds": TestStarting(timeStamp: 100)""",
+          """test "adds": SuiteAborted(message: "no fixture", timeStamp: 140)"""
+        )
+        aborted.opening.map(_.at) shouldBe Some(Instant.ofEpochMilli(100L))
       }
     }
   }

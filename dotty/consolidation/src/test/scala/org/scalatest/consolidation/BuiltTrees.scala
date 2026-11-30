@@ -37,10 +37,9 @@ private[consolidation] final case class BuiltExecution(
   def closedWithoutDurationAt(millis: Long, threadName: String = TestRunBuilder.defaultThreadName): BuiltExecution =
     copy(closing = Some(BuiltExecution.nodeEventAt(millis, duration = None).copy(threadName = threadName)))
 
-  def closedAfter(durationMillis: Long, atMillis: Long = 0L): BuiltExecution =
-    copy(closing = Some(BuiltExecution.nodeEventAt(atMillis, Some(Duration.ofMillis(durationMillis)))))
+  def closedAfter(durationMillis: Long): BuiltExecution =
+    copy(closing = Some(BuiltExecution.nodeEventAt(0L, Some(Duration.ofMillis(durationMillis)))))
 
-  /** This execution with the throwable of its `TestFailed` ending replaced by `relink` of that throwable. */
   def withFailureRelinked(relink: DecodedThrowable => DecodedThrowable): BuiltExecution =
     copy(ending = ending.map {
       case failed: FailureEnding.TestFailed => failed.copy(throwable = failed.throwable.map(relink))
@@ -250,6 +249,8 @@ private[consolidation] trait BuiltTrees {
     AssembledRun(module, worker, eventStream, output, assignedTestClasses)
 
   def runHolding(topLevelSuites: BuiltNode.Suite*): AssembledRun = runEndedAs(RunOutcome.Completed)(topLevelSuites*)
+
+  def runHoldingSuitesNamed(suiteNames: String*): AssembledRun = runHolding(suiteNames.map(suiteNode(_)())*)
 
   def runEndedAs(outcome: RunOutcome)(topLevelSuites: BuiltNode.Suite*): AssembledRun =
     assembledRun(assembledEventStream(topLevelSuites, outcome = Some(outcome)))
