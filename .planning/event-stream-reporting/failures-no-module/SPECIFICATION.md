@@ -13,7 +13,7 @@ Today, a failure that belongs to no module, such as the exception that Mill's ev
 ## Spec documents
 
 - [../SPECIFICATION.md](../SPECIFICATION.md) — the epic's specification. The last table of § Acceptance criteria cites its requirements.
-- [../ROADMAP.md](../ROADMAP.md) — the epic's roadmap. § Out of scope excludes the roadmap's feature 20, which covers output captured outside a run.
+- [../ROADMAP.md](../ROADMAP.md) — the epic's roadmap. § Out of scope cites its feature 20.
 - [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — the decisions behind this specification.
 - [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how this feature is built and how its acceptance criteria are tested.
 
@@ -45,7 +45,7 @@ The consolidation library already shows a root with a failure attached, in the h
 
 - A failure before the test command starts the selected modules' tests, such as the exception that Mill's evaluation of the selected modules' check tasks throws.
 - A failure thrown while the test command writes the consolidated output, such as the exception `Consolidation.end` throws.
-- A failure that belongs to no module after which a selected test module whose tests started ends its tests without returning control to the test command. One example is Mill stopping those tests as Mill's evaluation throws.
+- A failure that belongs to no module after which a selected test module whose tests started ends its tests without returning control to the test command. One example is Mill stopping a started module's tests as Mill's evaluation throws.
 - Output captured against the root or a module outside a run: [../ROADMAP.md](../ROADMAP.md) § 20. Output that belongs to no run.
 - Special handling of an interrupt, such as one from Ctrl-C.
 
@@ -162,7 +162,7 @@ Feature: Failures attached to the root
       Then the module `api.test` of the JSON output in the file `report.json` should hold a failure that shows the error of resolving its dependencies
       But the module `api.test` of the JSON output in the file `report.json` should not hold a failure saying that its tests did not run
 
-    Scenario: AC-019 A module whose compile failed without a failure that belongs to no module holds no failure saying its tests did not run
+    Scenario: AC-019 Without a failure that belongs to no module, a module whose compile failed holds no failure saying its tests did not run
       Given `core.test` fails to compile
       When `mill scalatest/test core.test -fJ report.json` is invoked
       Then the module `core.test` of the JSON output in the file `report.json` should hold no failure saying that its tests did not run
