@@ -7,7 +7,7 @@ import scala.jdk.OptionConverters.RichOptional
 
 private[mill] final case class ProcessState(alive: Boolean, startTime: Option[Instant]) {
 
-  // The OS may have reused the PID for a later process, which has a different start time.
+  // A live process with a start time other than `startedAt` is a later process that the OS gave the same PID.
   def isRunning(startedAt: Instant): Boolean = alive && startTime.contains(startedAt)
 }
 
