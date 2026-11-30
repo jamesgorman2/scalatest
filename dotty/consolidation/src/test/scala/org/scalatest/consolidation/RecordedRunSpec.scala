@@ -91,6 +91,12 @@ final class RecordedRunSpec extends AnyWordSpec with should.Matchers with Consol
       }
     }
 
+    "fed a DiscoveryStarting but no DiscoveryCompleted" should {
+      "have no discovery" in {
+        recordedRunOf("run: DiscoveryStarting(timeStamp: 110)").discovery shouldBe None
+      }
+    }
+
     "closed by a RunCompleted" should {
       "take its closing's time, duration and summary from it" in {
         recordedRunFedWith(DecodedEvent.RunCompleted(Some(400L), Some(summary), None, "main", 500L)).closing shouldBe

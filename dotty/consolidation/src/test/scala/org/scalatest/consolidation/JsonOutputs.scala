@@ -6,6 +6,7 @@ import org.scalatest.Assertions
 import org.scalatest.events.DecodedEvent
 import org.scalatest.events.JsonReader
 import org.scalatest.events.JsonValue
+import org.scalatest.events.JsonWriter as JsonText
 import org.scalatest.events.TestEventLogEvent
 import org.scalatest.events.TestRunBuilder
 import org.scalatest.events.TestRunPart
@@ -36,15 +37,9 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
 
     /** The root, failing where the JSON output does not validate against the Mill plugin's JSON schema. */
     def schemaValidRoot: JsonValue = {
-      val violations = MillPluginDocuments.schemaViolationsOf(text)
-      if (violations.nonEmpty) {
-        fail(s"the JSON output does not validate against consolidated.schema.json: ${violations.mkString("; ")}\n$text")
-      }
+      validatedAgainstTheSchema(text)
       root
     }
-
-    def schemaValidModule(name: ModuleName): JsonValue =
-      schemaValidRoot("contents").items.find(_("name") == JsonValue.Text(name.value)).getOrElse(fail(s"expected the module ${name.value}"))
 
     def module: JsonValue = written.module
 
@@ -60,6 +55,15 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
   }
 
   final case class JsonOutputRoot(root: JsonValue) {
+
+    /** The root, failing where its JSON text does not validate against the Mill plugin's JSON schema. */
+    def schemaValidRoot: JsonValue = {
+      validatedAgainstTheSchema(JsonText.write(root))
+      root
+    }
+
+    def schemaValidModule(name: ModuleName): JsonValue =
+      schemaValidRoot("contents").items.find(_("name") == JsonValue.Text(name.value)).getOrElse(fail(s"expected the module ${name.value}"))
 
     def module: JsonValue = root("contents").only
 
@@ -79,6 +83,13 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
 
     private def allNodesUnder(parent: JsonValue): Vector[JsonValue] =
       parent.get("contents").fold(Vector.empty[JsonValue])(_.items.flatMap(child => child +: allNodesUnder(child)))
+  }
+
+  private def validatedAgainstTheSchema(text: String): Unit = {
+    val violations = MillPluginDocuments.schemaViolationsOf(text)
+    if (violations.nonEmpty) {
+      fail(s"the JSON output does not validate against consolidated.schema.json: ${violations.mkString("; ")}\n$text")
+    }
   }
 
   def jsonOutputOf(root: ConsolidatedRoot): JsonOutputRoot = JsonOutputRoot(JsonOutput.rootNode(root))

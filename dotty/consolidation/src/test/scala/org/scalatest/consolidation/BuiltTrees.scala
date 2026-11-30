@@ -31,14 +31,21 @@ private[consolidation] final case class BuiltExecution(
 
   def withMessages(provided: ProvidedMessage*): BuiltExecution = copy(messages = provided.toVector.map(PlacedMessage(_, childrenBefore = 0)))
 
-  def openedAt(millis: Long, location: Option[Location] = None): BuiltExecution =
-    copy(opening = Some(BuiltExecution.nodeEventAt(millis, duration = None).copy(location = location)))
+  def openedAt(millis: Long, location: Option[Location] = None, threadName: String = TestRunBuilder.defaultThreadName): BuiltExecution =
+    copy(opening = Some(BuiltExecution.nodeEventAt(millis, duration = None, location, threadName)))
+
+  def closedAt(
+    millis: Long,
+    durationMillis: Option[Long] = None,
+    location: Option[Location] = None,
+    threadName: String = TestRunBuilder.defaultThreadName
+  ): BuiltExecution =
+    copy(closing = Some(BuiltExecution.nodeEventAt(millis, durationMillis.map(Duration.ofMillis), location, threadName)))
 
   def closedWithoutDurationAt(millis: Long, threadName: String = TestRunBuilder.defaultThreadName): BuiltExecution =
-    copy(closing = Some(BuiltExecution.nodeEventAt(millis, duration = None).copy(threadName = threadName)))
+    closedAt(millis, threadName = threadName)
 
-  def closedAfter(durationMillis: Long): BuiltExecution =
-    copy(closing = Some(BuiltExecution.nodeEventAt(0L, Some(Duration.ofMillis(durationMillis)))))
+  def closedAfter(durationMillis: Long): BuiltExecution = closedAt(0L, Some(durationMillis))
 
   def withFailureRelinked(relink: DecodedThrowable => DecodedThrowable): BuiltExecution =
     copy(ending = ending.map {
@@ -65,8 +72,8 @@ private[consolidation] object BuiltExecution {
 
   val aborted: BuiltExecution = endedAs(NodeOutcome.Aborted)
 
-  private def nodeEventAt(millis: Long, duration: Option[Duration]): NodeEvent =
-    NodeEvent(Instant.ofEpochMilli(millis), duration, location = None, threadName = TestRunBuilder.defaultThreadName)
+  private def nodeEventAt(millis: Long, duration: Option[Duration], location: Option[Location], threadName: String): NodeEvent =
+    NodeEvent(Instant.ofEpochMilli(millis), duration, location, threadName)
 }
 
 /** A node of a built tree before it is placed: placing it gives it, and each node below it, a `NodeId` and a position. */
