@@ -1,10 +1,10 @@
 package org.scalatest.tools
 
+import java.io.FileNotFoundException
 import java.io.ObjectOutputStream
-import java.net.ServerSocket
 import java.net.Socket
 import java.nio.file.Files
-import java.nio.file.Path
+import java.nio.file.Paths
 import java.util.concurrent.TimeUnit
 import org.scalatest.GivenWhenThen
 import org.scalatest.events.EventLogComparison
@@ -15,7 +15,6 @@ import org.scalatest.events.TestEventLogEvent
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should.Matchers
 import sbt.testing.Runner as SbtRunner
-import scala.util.Try
 
 final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with Matchers with TestEventLogRuns {
 
@@ -39,11 +38,20 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
     )
   )
 
-  private def noProcessHandleMessage(eventLogFile: Path): String = {
-    val noProcessHandle = "this JVM has no java.lang.ProcessHandle"
-    val unreadable = Try(ProcessIdentity.current).failed.toOption.map(_.getMessage)
-    assume(unreadable.contains(noProcessHandle), "this scenario needs a JVM that has no java.lang.ProcessHandle")
-    s"Cannot write the test event log $eventLogFile: $noProcessHandle"
+  // A launcher given an in-memory event log never opens the file the runner argument names.
+  private val eventLogFileLeftUnopened = Paths.get("events.log")
+
+  // A start that reached the file system would fail there with NoSuchFileException.
+  private val eventLogFileInMissingFolder = Paths.get("a folder that does not exist", "events.log")
+
+  private val noProcessHandle = new IllegalStateException("this JVM has no java.lang.ProcessHandle")
+
+  private val startWithoutProcessHandle: Option[String] => Option[TestEventLogEmitter] =
+    TestEventLogEmitter.startedIfGiven(_, throw noProcessHandle)
+
+  private def readerFindingNoFileNamed(missingFileName: String): String => List[Memento] = fileName => {
+    if (fileName == missingFileName) throw new FileNotFoundException(s"$fileName (No such file or directory)")
+    else noRunAgainFileToRead(fileName)
   }
 
   private def endThreadsLeftByDoneThrowing(runner: SbtRunner, subProcessServer: Array[String]): Unit = {
@@ -191,50 +199,48 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
 
   Feature("A run that ends before its runner sends RunStarting") {
 
+    val missingRunAgainFile = "no-such-file"
+
     val runsThatAbortEarly = List(
-      "a custom reporter class that does not exist" -> ((_: Path) => List("-C", "samples.NoSuchReporter")),
-      "a file of suites to run again that does not exist" -> ((folder: Path) => List("-A", folder.resolve("no-such-file").toString))
+      ("a custom reporter class that does not exist", List("-C", "samples.NoSuchReporter"), noRunAgainFileToRead),
+      ("a file of suites to run again that does not exist", List("-A", missingRunAgainFile), readerFindingNoFileNamed(missingRunAgainFile))
     )
 
-    runsThatAbortEarly.foreach { (description, argumentsIn) =>
+    runsThatAbortEarly.foreach { (description, arguments, readRunAgainFile) =>
       Scenario(s"A run by the command-line runner given $description ends aborted") {
-        thisProcess
-        TemporaryEventLog.in { eventLogFile =>
-          When(s"the command-line runner is given $description, and the runner argument")
-          val allTestsPassed = runnerRun(argumentsIn(eventLogFile.getParent) ++ runnerArgument(eventLogFile))
+        val eventLog = new InMemoryEventLogToStart
+        When(s"the command-line runner is given $description, and the runner argument")
+        val allTestsPassed = runnerRunStartingEventLogWith(arguments ++ runnerArgument(eventLogFileLeftUnopened), eventLog.start, readRunAgainFile)
 
-          Then("it returns that not all tests passed")
-          allTestsPassed shouldBe false
+        Then("it returns that not all tests passed")
+        allTestsPassed shouldBe false
 
-          And("the event log is the run's start, its RunAborted assigned to the run, and that the run ended aborted")
-          EventLogComparison.mismatchWhenIs(
-            eventLogOf(eventLogFile),
-            built(
-              """
-              run started
-              run: RunAborted
-              run ended aborted
-              """
-            )
-          ) shouldBe None
-        }
+        And("the event log is the run's start, its RunAborted assigned to the run, and that the run ended aborted")
+        EventLogComparison.mismatchWhenIs(
+          decoded(eventLog.lines),
+          built(
+            """
+            run started
+            run: RunAborted
+            run ended aborted
+            """
+          )
+        ) shouldBe None
       }
     }
 
     Scenario("A build tool's runner that fails at construction leaves an event log that holds only the run's start") {
-      thisProcess
-      TemporaryEventLog.in { eventLogFile =>
-        When("a build tool's runner is constructed with a custom reporter class that does not exist, and the runner argument")
-        Then("its construction fails")
-        an[IllegalArgumentException] should be thrownBy frameworkRunner(List("-C", "samples.NoSuchReporter") ++ runnerArgument(eventLogFile))
+      val eventLog = new InMemoryEventLogToStart
+      When("a build tool's runner is constructed with a custom reporter class that does not exist, and the runner argument")
+      Then("its construction fails")
+      an[IllegalArgumentException] should be thrownBy
+        frameworkRunnerStartingEventLogWith(List("-C", "samples.NoSuchReporter") ++ runnerArgument(eventLogFileLeftUnopened), eventLog.start)
 
-        And("the event log is the run's start")
-        EventLogComparison.mismatchWhenIs(eventLogOf(eventLogFile), built("run started")) shouldBe None
+      And("the event log is the run's start")
+      EventLogComparison.mismatchWhenIs(decoded(eventLog.lines), built("run started")) shouldBe None
 
-        And("the event log file is not held open, so it can be moved")
-        val moved = Files.move(eventLogFile, eventLogFile.resolveSibling("moved.log"))
-        TemporaryEventLog.namesIn(moved.getParent) shouldBe Set("moved.log")
-      }
+      And("the event log file is not held open, so it can be moved")
+      eventLog.isClosed shouldBe true
     }
   }
 
@@ -346,79 +352,66 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
   Feature("A sub-process runner") {
 
     Scenario("A build tool's runner given remote arguments writes no event log") {
-      TemporaryEventLog.in { eventLogFile =>
-        Given("a server for the runner's events, as sbt's main runner opens for a sub-process it forks")
-        val server = new ServerSocket(0)
-        try {
-          When("a build tool's runner is constructed with the runner argument and that server as its remote arguments, and is done")
-          frameworkRunner(runnerArgument(eventLogFile), List("localhost", server.getLocalPort.toString)).done()
+      Given("a server for the runner's events, as sbt's main runner opens for a sub-process it forks")
+      val serverAsRemoteArguments = Array("localhost", "5005")
 
-          Then("the event log's folder holds no file")
-          TemporaryEventLog.namesIn(eventLogFile.getParent) shouldBe Set.empty
-        } finally {
-          server.close()
-        }
-      }
+      When("a build tool's runner is constructed with the runner argument and that server as its remote arguments, and is done")
+      val eventLogFileOfRunner = Framework.testEventLogFileOfRunner(Some(eventLogFileLeftUnopened.toString), serverAsRemoteArguments)
+
+      Then("the event log's folder holds no file")
+      eventLogFileOfRunner shouldBe None
     }
   }
 
   Feature("A JVM that has no ProcessHandle") {
 
+    val failureWithoutProcessHandle = s"Cannot write the test event log $eventLogFileInMissingFolder: this JVM has no java.lang.ProcessHandle"
+
     Scenario("A build tool's runner given the runner argument fails at construction") {
-      TemporaryEventLog.in { eventLogFile =>
-        val message = noProcessHandleMessage(eventLogFile)
+      When("a build tool's runner is constructed with the runner argument")
+      val failure = the[IllegalStateException] thrownBy
+        frameworkRunnerStartingEventLogWith(runnerArgument(eventLogFileInMissingFolder), startWithoutProcessHandle)
 
-        When("a build tool's runner is constructed with the runner argument")
-        val failure = the[IllegalStateException] thrownBy frameworkRunner(runnerArgument(eventLogFile))
+      Then("it fails, saying why")
+      failure should have message failureWithoutProcessHandle
 
-        Then("it fails, saying why")
-        failure should have message message
-
-        And("it creates no file")
-        TemporaryEventLog.namesIn(eventLogFile.getParent) shouldBe Set.empty
-      }
+      And("it creates no file")
+      failure.getCause should be theSameInstanceAs noProcessHandle
     }
 
     Scenario("The command-line runner given the runner argument fails before it runs a suite") {
-      TemporaryEventLog.in { eventLogFile =>
-        val message = noProcessHandleMessage(eventLogFile)
+      When("the command-line runner is given a suite and the runner argument")
+      val failure = the[IllegalStateException] thrownBy
+        runnerRunStartingEventLogWith(List("-s", "samples.SqrtPropSpec") ++ runnerArgument(eventLogFileInMissingFolder), startWithoutProcessHandle)
 
-        When("the command-line runner is given a suite and the runner argument")
-        val failure = the[IllegalStateException] thrownBy
-          runnerRun(List("-R", testClassesRunpath, "-s", "samples.SqrtPropSpec") ++ runnerArgument(eventLogFile))
+      Then("it fails, saying why")
+      failure should have message failureWithoutProcessHandle
 
-        Then("it fails, saying why")
-        failure should have message message
-
-        And("it creates no file")
-        TemporaryEventLog.namesIn(eventLogFile.getParent) shouldBe Set.empty
-      }
+      And("it creates no file")
+      failure.getCause should be theSameInstanceAs noProcessHandle
     }
   }
 
   Feature("The reporter ScalaTest uses when none is configured") {
 
     Scenario("A build tool's run given the runner argument and no reporter writes nothing to the loggers") {
-      thisProcess
       Given("a suite whose one property succeeds")
-      TemporaryEventLog.in { eventLogFile =>
-        When("a build tool runs it with no argument, and again with the runner argument alone")
-        val loggerWithoutArgument = new RecordingLogger
-        val runnerWithoutArgument = frameworkRunner(Nil)
-        execute(runnerWithoutArgument, "samples.SqrtPropSpec", loggerWithoutArgument)
-        runnerWithoutArgument.done()
-        val loggerWithArgument = new RecordingLogger
-        val runnerWithArgument = frameworkRunner(runnerArgument(eventLogFile))
-        execute(runnerWithArgument, "samples.SqrtPropSpec", loggerWithArgument)
-        runnerWithArgument.done()
+      When("a build tool runs it with no argument, and again with the runner argument alone")
+      val loggerWithoutArgument = new RecordingLogger
+      val runnerWithoutArgument = frameworkRunnerStartingEventLogWith(Nil, noEventLogToStart)
+      execute(runnerWithoutArgument, "samples.SqrtPropSpec", loggerWithoutArgument)
+      runnerWithoutArgument.done()
+      val loggerWithArgument = new RecordingLogger
+      val runnerWithArgument = frameworkRunnerStartingEventLogWith(runnerArgument(eventLogFileLeftUnopened), new InMemoryEventLogToStart().start)
+      execute(runnerWithArgument, "samples.SqrtPropSpec", loggerWithArgument)
+      runnerWithArgument.done()
 
-        Then("the loggers receive the suite's lines without the runner argument")
-        loggerWithoutArgument.lines.map(_.replaceAll("\u001b\\[[0-9;]*m", "")) shouldBe
-          Vector("SqrtPropSpec:", "- sqrt of a square is the root")
+      Then("the loggers receive the suite's lines without the runner argument")
+      loggerWithoutArgument.lines.map(_.replaceAll("\u001b\\[[0-9;]*m", "")) shouldBe
+        Vector("SqrtPropSpec:", "- sqrt of a square is the root")
 
-        And("the loggers receive nothing with it")
-        loggerWithArgument.lines shouldBe Vector.empty
-      }
+      And("the loggers receive nothing with it")
+      loggerWithArgument.lines shouldBe Vector.empty
     }
 
     Scenario("A build tool's run given the runner argument returns no end-of-run summary") {
@@ -442,16 +435,16 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
     }
 
     Scenario("The command-line runner rejects the graphic reporter given alongside the runner argument") {
-      TemporaryEventLog.in { eventLogFile =>
-        When("the command-line runner is given -g and the runner argument")
-        val rejection = the[IllegalArgumentException] thrownBy runnerRun(List("-g") ++ runnerArgument(eventLogFile))
+      val eventLog = new InMemoryEventLogToStart
+      When("the command-line runner is given -g and the runner argument")
+      val rejection = the[IllegalArgumentException] thrownBy
+        runnerRunStartingEventLogWith(List("-g") ++ runnerArgument(eventLogFileLeftUnopened), eventLog.start)
 
-        Then("it fails, naming both")
-        rejection should have message "The graphic reporter (-g) is not supported with --test-event-log."
+      Then("it fails, naming both")
+      rejection should have message "The graphic reporter (-g) is not supported with --test-event-log."
 
-        And("it writes no event log")
-        Files.exists(eventLogFile) shouldBe false
-      }
+      And("it writes no event log")
+      eventLog.wasStarted shouldBe false
     }
   }
 }

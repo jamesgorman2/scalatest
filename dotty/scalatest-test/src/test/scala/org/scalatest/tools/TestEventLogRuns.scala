@@ -11,6 +11,8 @@ import java.nio.file.Paths
 import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 import org.scalatest.Args
 import org.scalatest.Assertions
@@ -111,6 +113,26 @@ private[tools] object InMemoryEventLog {
   val startedBy: ProcessIdentity = ProcessIdentity(1L, Instant.parse("2026-01-02T03:04:05.678Z"))
 }
 
+private[tools] final class InMemoryEventLogToStart {
+  private val closed = new AtomicBoolean
+  private val starts = new AtomicInteger
+  private val written = new ByteArrayOutputStream {
+    override def close(): Unit = closed.set(true)
+  }
+  written.write(TestEventLogEncoder.runStarted(InMemoryEventLog.startedBy.pid, InMemoryEventLog.startedBy.startTime.toString).getBytes(StandardCharsets.UTF_8))
+
+  val start: Option[String] => Option[TestEventLogEmitter] = _ => {
+    starts.incrementAndGet()
+    Some(TestEventLogEmitter.appendingTo(written))
+  }
+
+  def wasStarted: Boolean = starts.get > 0
+
+  def isClosed: Boolean = closed.get
+
+  def lines: Vector[String] = EventLogLines.of(new String(written.toByteArray, StandardCharsets.UTF_8))
+}
+
 private[tools] final case class InMemoryRun(eventLogLines: Option[Vector[String]], reported: Vector[Event])
 
 private[tools] final class ReceivingReporter extends Reporter {
@@ -159,7 +181,22 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
 
   protected def runnerArgument(eventLogFile: Path): List[String] = TestEventLogArgument.forFile(eventLogFile.toString)
 
-  protected def runnerRun(arguments: Seq[String], threadGroupName: Option[String] = None): Boolean = {
+  protected def runnerRun(arguments: Seq[String], threadGroupName: Option[String] = None): Boolean =
+    onThreadOfRun(threadGroupName)(Runner.run(arguments.toArray))
+
+  protected def runnerRunStartingEventLogWith(
+    arguments: Seq[String],
+    startEventLogIfGiven: Option[String] => Option[TestEventLogEmitter],
+    readRunAgainFile: String => List[Memento] = noRunAgainFileToRead
+  ): Boolean =
+    onThreadOfRun(None)(Runner.run(arguments.toArray, startEventLogIfGiven, readRunAgainFile))
+
+  protected val noEventLogToStart: Option[String] => Option[TestEventLogEmitter] = _ => None
+
+  protected val noRunAgainFileToRead: String => List[Memento] =
+    fileName => fail(s"the run was given no file of suites to run again, yet read $fileName")
+
+  private def onThreadOfRun(threadGroupName: Option[String])(runOfRunner: => Boolean): Boolean = {
     val outcome = new AtomicReference[Option[Either[Throwable, Boolean]]](None)
     // Runner.run renames its thread, so a sample that must tell that thread apart reads the name of its thread group.
     val threadGroup = threadGroupName.map { name =>
@@ -170,7 +207,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     val run = new Thread(
       threadGroup.orNull,
       () => {
-        outcome.set(Some(try Right(Runner.run(arguments.toArray)) catch { case thrown: Throwable => Left(thrown) }))
+        outcome.set(Some(try Right(runOfRunner) catch { case thrown: Throwable => Left(thrown) }))
       },
       "runs Runner.run"
     )
@@ -195,8 +232,11 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
   protected def testClassesRunpath: String =
     runpathOf(new File(classOf[samples.SqrtPropSpec].getProtectionDomain.getCodeSource.getLocation.toURI))
 
-  protected def frameworkRunner(arguments: Seq[String], remoteArguments: Seq[String] = Nil): SbtRunner =
-    new Framework().runner(arguments.toArray, remoteArguments.toArray, getClass.getClassLoader)
+  protected def frameworkRunner(arguments: Seq[String]): SbtRunner =
+    new Framework().runner(arguments.toArray, Array.empty, getClass.getClassLoader)
+
+  protected def frameworkRunnerStartingEventLogWith(arguments: Seq[String], startEventLogIfGiven: Option[String] => Option[TestEventLogEmitter]): SbtRunner =
+    new Framework().runner(arguments.toArray, Array.empty, getClass.getClassLoader, startEventLogIfGiven)
 
   private val subclassFingerprint: SubclassFingerprint =
     new Framework().fingerprints.collectFirst { case subclass: SubclassFingerprint => subclass }.get
@@ -416,7 +456,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
         testSortingReporterTimeout = testSortingReporterTimeout,
         handOffToTestEventLog = handOffToTestEventLog,
         startOfTopLevelSuite = TestEventLogEmitter.startOfTopLevelSuiteFor(emitter),
-        readRunAgainFile = fileName => fail(s"the run was given no file of suites to run again, yet read $fileName")
+        readRunAgainFile = noRunAgainFileToRead
       )
     }
   }
