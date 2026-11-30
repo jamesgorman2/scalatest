@@ -1,102 +1,22 @@
 package org.scalatest.mill
 
 import java.nio.file.Path
-import java.time.Instant
-import org.scalatest.consolidation.BuildTool
-import org.scalatest.consolidation.CapturedLine
-import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ConsolidationState
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.matchers.should
+import org.scalatest.mill.StubTestCommandBuild.jvmModule
+import org.scalatest.mill.StubTestCommandBuild.scalaJsModule
 import org.scalatest.wordspec.AnyWordSpec
-import scala.collection.mutable
 
 final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
 
-  private val workspaceRoot: Path = Path.of("workspace").toAbsolutePath
+  private val workspaceRoot: Path = TestCommandUnderTest.workspaceRoot
 
-  private val modulesFolder: Path = workspaceRoot.resolve("out").resolve("modules")
-
-  private def jvmModule(name: String): SelectedModule[Unit] = SelectedModule((), ModuleName(name), isJvm = true)
-
-  private def scalaJsModule(name: String): SelectedModule[Unit] = SelectedModule((), ModuleName(name), isJvm = false)
-
-  private val runnableCheck: ModuleCheck = ModuleCheck(Nil, Set(ResolvedDependency.forkCoreOfThisRelease))
+  private val modulesFolder: Path = TestCommandUnderTest.modulesFolder
 
   private val checkWithoutThisRelease: ModuleCheck = ModuleCheck(Nil, Set.empty)
 
-  private final class Steps {
-
-    private val takenSteps = mutable.Buffer.empty[String]
-    private val writingStepsAllowedAnywhere = mutable.Buffer.empty[String]
-    private var writesAllowedAnywhere = false
-
-    def taken: Seq[String] = takenSteps.toSeq
-
-    /** The steps that write to the file system, taken while the build allowed writes outside the command's folder. */
-    def writesTakenWhileAllowedAnywhere: Seq[String] = writingStepsAllowedAnywhere.toSeq
-
-    def take(step: String): Unit = takenSteps += step
-
-    def takeWriting(step: String): Unit = {
-      take(step)
-      if (writesAllowedAnywhere) {
-        writingStepsAllowedAnywhere += step
-      }
-    }
-
-    def allowingWritesAnywhere[A](write: => A): A = {
-      val allowedBefore = writesAllowedAnywhere
-      writesAllowedAnywhere = true
-      try {
-        write
-      } finally {
-        writesAllowedAnywhere = allowedBefore
-      }
-    }
-  }
-
-  private final class StubBuild(
-      modules: Seq[SelectedModule[Unit]],
-      checkFailures: Map[ModuleName, String] = Map.empty,
-      checks: Map[ModuleName, ModuleCheck] = Map.empty,
-      runFailures: Map[ModuleName, String] = Map.empty,
-      steps: Steps = new Steps
-  ) extends TestCommandBuild[Unit] {
-
-    private val ranModules = mutable.Buffer.empty[RunnableModule[Unit]]
-    private val consolidationsRun = mutable.Buffer.empty[(Consolidation, ConsolidationState)]
-
-    def ran: Seq[RunnableModule[Unit]] = ranModules.toSeq
-
-    def consolidationModulesRanWith: Consolidation = consolidationsRun.head._1
-
-    def consolidationStateWhileModulesRan: ConsolidationState = consolidationsRun.head._2
-
-    def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[Unit]] = {
-      steps.take("select the modules")
-      Right(SelectedModules(modules, Vector.empty))
-    }
-
-    def check(modules: Seq[SelectedModule[Unit]]): SelectedModule[Unit] => Either[String, ModuleCheck] = {
-      modules.foreach(module => steps.take(s"check ${module.name.value}"))
-      module => checkFailures.get(module.name).toLeft(checks.getOrElse(module.name, runnableCheck))
-    }
-
-    def run(modules: Seq[RunnableModule[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] = {
-      modules.foreach { module =>
-        steps.take(s"run ${module.name.value}")
-        consolidation.addModuleOutput(module.name, CapturedLine.Stdout(s"${module.name.value} ran"))
-      }
-      ranModules ++= modules
-      consolidationsRun += consolidation -> consolidation.state
-      module => runFailures.get(module.name)
-    }
-
-    def allowingWritesAnywhere[A](write: => A): A = steps.allowingWritesAnywhere(write)
-  }
-
-  private final class StepRecordingFileSystem(steps: Steps) {
+  private final class StepRecordingFileSystem(steps: TestCommandSteps) {
 
     val targetAt: (Path, OutputLetter) => ConsolidatedOutputTarget = (path, _) =>
       new ConsolidatedOutputTarget {
@@ -119,35 +39,16 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
     }
   }
 
-  private final class TestCommandUnderTest(
-      build: TestCommandBuild[Unit],
-      outputTargetAt: (Path, OutputLetter) => ConsolidatedOutputTarget = new RecordingOutputTargets().at,
-      clearedModuleFolder: ModuleName => Path = module => modulesFolder.resolve(module.value)
-  ) {
-
-    private val stdoutLines = mutable.Buffer.empty[String]
-
-    def this(build: TestCommandBuild[Unit], fileSystem: StepRecordingFileSystem) =
-      this(build, fileSystem.targetAt, fileSystem.clearedModuleFolder)
-
-    def execute(arguments: String*): Either[TestCommandFailure, Unit] =
-      new TestCommandRun(build, workspaceRoot, outputTargetAt, clearedModuleFolder, line => stdoutLines += line, BuildTool("Mill", "1.3.1"), "\n", () => Instant.EPOCH)
-        .execute(arguments)
-
-    /** The human-readable output written to stdout, without colour, given `-oHw`, without its summary line. */
-    def stdoutWithoutSummaryLine: Seq[String] = stdoutLines.toSeq.dropRight(1)
-
-    /** The lines under the module's line in the human-readable output written to stdout, given `-oHw`. */
-    def stdoutUnderModule(module: String): Seq[String] =
-      stdoutLines.toSeq.dropWhile(_ != s"[$module]").drop(1).takeWhile(_.startsWith(" "))
+  private def testCommandRecording(steps: TestCommandSteps): TestCommandUnderTest = {
+    val fileSystem = new StepRecordingFileSystem(steps)
+    new TestCommandUnderTest(new StubTestCommandBuild(Seq(jvmModule("core.test")), steps = steps), fileSystem.targetAt, fileSystem.clearedModuleFolder)
   }
 
   "A test command run" when {
     "its arguments do not parse" should {
       "fail on them before taking any other step" in {
-        val steps = new Steps
-        val result = new TestCommandUnderTest(new StubBuild(Seq(jvmModule("core.test")), steps = steps), new StepRecordingFileSystem(steps))
-          .execute("core.test", "-fJ")
+        val steps = new TestCommandSteps
+        val result = testCommandRecording(steps).execute("core.test", "-fJ")
         result shouldBe Left(TestCommandFailure.OutputPathMissing("-fJ"))
         steps.taken shouldBe empty
       }
@@ -155,27 +56,25 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
 
     "every selected module can run" should {
       "delete the output files, select the modules, check them, clear their folders, run them and write the outputs, in that order" in {
-        val steps = new Steps
-        new TestCommandUnderTest(new StubBuild(Seq(jvmModule("core.test")), steps = steps), new StepRecordingFileSystem(steps))
-          .execute("core.test", "-fJ", "report.json")
+        val steps = new TestCommandSteps
+        testCommandRecording(steps).execute("core.test", "-fJ", "report.json")
         steps.taken shouldBe Seq("delete report.json", "select the modules", "check core.test", "clear core.test", "run core.test", "write report.json")
       }
 
       "delete the output files, clear the module folders and write the outputs with writes allowed outside the command's folder" in {
-        val steps = new Steps
-        new TestCommandUnderTest(new StubBuild(Seq(jvmModule("core.test")), steps = steps), new StepRecordingFileSystem(steps))
-          .execute("core.test", "-fJ", "report.json")
+        val steps = new TestCommandSteps
+        testCommandRecording(steps).execute("core.test", "-fJ", "report.json")
         steps.writesTakenWhileAllowedAnywhere shouldBe Seq("delete report.json", "clear core.test", "write report.json")
       }
 
       "end the consolidation once the modules have run" in {
-        val build = new StubBuild(Seq(jvmModule("core.test")))
+        val build = new StubTestCommandBuild(Seq(jvmModule("core.test")))
         new TestCommandUnderTest(build).execute("core.test")
         (build.consolidationStateWhileModulesRan, build.consolidationModulesRanWith.state) shouldBe ((ConsolidationState.Open, ConsolidationState.Ended))
       }
 
       "run each module in the folder that clearing it gave" in {
-        val build = new StubBuild(Seq(jvmModule("core.test"), jvmModule("util.test")))
+        val build = new StubTestCommandBuild(Seq(jvmModule("core.test"), jvmModule("util.test")))
         new TestCommandUnderTest(build, clearedModuleFolder = module => modulesFolder.resolve(s"cleared-${module.value}")).execute("core.test")
         build.ran.map(module => module.name -> module.folder) shouldBe Seq(
           ModuleName("core.test") -> modulesFolder.resolve("cleared-core.test"),
@@ -188,20 +87,20 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
       val modules = Seq(scalaJsModule("js.test"), jvmModule("core.test"))
 
       "fail, giving that module the reason that it is not a JVM module" in {
-        new TestCommandUnderTest(new StubBuild(modules)).execute("core.test") shouldBe
+        new TestCommandUnderTest(new StubTestCommandBuild(modules)).execute("core.test") shouldBe
           Left(TestCommandFailure.CannotRunModules(Seq(CannotRunReason.NotJvm(ModuleName("js.test"))), Nil))
       }
 
       "check only the JVM modules" in {
-        val steps = new Steps
-        new TestCommandUnderTest(new StubBuild(modules, steps = steps)).execute("core.test")
+        val steps = new TestCommandSteps
+        new TestCommandUnderTest(new StubTestCommandBuild(modules, steps = steps)).execute("core.test")
         steps.taken.filter(_.startsWith("check ")) shouldBe Seq("check core.test")
       }
     }
 
     "modules cannot run, and the checks of others fail" should {
       "list the reasons, and the failed checks, each sorted by module name" in {
-        val build = new StubBuild(
+        val build = new StubTestCommandBuild(
           Seq(scalaJsModule("js.test"), jvmModule("core.test"), jvmModule("util.test"), jvmModule("app.test")),
           checkFailures = Map(ModuleName("util.test") -> "util.test cannot resolve", ModuleName("app.test") -> "app.test cannot resolve"),
           checks = Map(ModuleName("core.test") -> checkWithoutThisRelease)
@@ -220,13 +119,13 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
       val checkFailures = Map(ModuleName("alpha.test") -> "alpha.test cannot resolve")
 
       "attach the check's failure to that module" in {
-        val testCommand = new TestCommandUnderTest(new StubBuild(modules, checkFailures = checkFailures))
+        val testCommand = new TestCommandUnderTest(new StubTestCommandBuild(modules, checkFailures = checkFailures))
         testCommand.execute("alpha.test", "-oHw")
         testCommand.stdoutUnderModule("alpha.test") shouldBe Seq("  *** MODULE ABORTED ***", "    alpha.test cannot resolve")
       }
 
       "still run the other modules" in {
-        val testCommand = new TestCommandUnderTest(new StubBuild(modules, checkFailures = checkFailures))
+        val testCommand = new TestCommandUnderTest(new StubTestCommandBuild(modules, checkFailures = checkFailures))
         testCommand.execute("alpha.test", "-oHw")
         testCommand.stdoutUnderModule("beta.test") shouldBe Seq("  [stdout] beta.test ran")
       }
@@ -235,7 +134,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
     "one module's run fails" should {
       "attach the run's failure to that module only" in {
         val testCommand = new TestCommandUnderTest(
-          new StubBuild(Seq(jvmModule("alpha.test"), jvmModule("beta.test")), runFailures = Map(ModuleName("alpha.test") -> "alpha.test does not compile"))
+          new StubTestCommandBuild(Seq(jvmModule("alpha.test"), jvmModule("beta.test")), runFailures = Map(ModuleName("alpha.test") -> "alpha.test does not compile"))
         )
         testCommand.execute("alpha.test", "-oHw")
         testCommand.stdoutWithoutSummaryLine shouldBe Seq(
@@ -250,7 +149,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
     }
 
     "a module fails" should {
-      val newBuild = () => new StubBuild(Seq(jvmModule("alpha.test")), runFailures = Map(ModuleName("alpha.test") -> "alpha.test does not compile"))
+      val newBuild = () => new StubTestCommandBuild(Seq(jvmModule("alpha.test")), runFailures = Map(ModuleName("alpha.test") -> "alpha.test does not compile"))
 
       "fail naming the module, where the outputs are written" in {
         new TestCommandUnderTest(newBuild()).execute("alpha.test", "-fJ", "report.json") shouldBe
@@ -267,7 +166,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
 
     "no module fails, and the outputs are written" should {
       "succeed" in {
-        new TestCommandUnderTest(new StubBuild(Seq(jvmModule("alpha.test")))).execute("alpha.test", "-fJ", "report.json") shouldBe Right(())
+        new TestCommandUnderTest(new StubTestCommandBuild(Seq(jvmModule("alpha.test")))).execute("alpha.test", "-fJ", "report.json") shouldBe Right(())
       }
     }
   }

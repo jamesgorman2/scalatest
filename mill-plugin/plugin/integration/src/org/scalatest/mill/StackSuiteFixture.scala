@@ -1,20 +1,14 @@
 package org.scalatest.mill
 
-import java.nio.file.Files
 import org.scalatest.GivenWhenThen
-import org.scalatest.Outcome
 import org.scalatest.TestSuite
-import org.scalatest.TestSuiteMixin
 import org.scalatest.matchers.should
-
-import scala.collection.mutable
 
 trait StackSuiteFixture
     extends SharedFixtureBuilds
     with FixtureBuildSteps
     with CoreTestCommandStep
-    with HumanReadableOutputSteps
-    with TestSuiteMixin { this: TestSuite & GivenWhenThen & should.Matchers =>
+    with HumanReadableOutputSteps { this: TestSuite & GivenWhenThen & should.Matchers =>
 
   protected val sharedStackSuiteBuild: SharedFixtureBuild =
     sharedFixtureBuild(
@@ -33,27 +27,6 @@ trait StackSuiteFixture
     }
 
   private def addStackSuite(build: FixtureBuild): Unit = build.addSuites("StackSuite")
-
-  private val filesLeftWithoutDeletePermission: mutable.Buffer[os.Path] = mutable.Buffer.empty
-
-  // A file left without delete permission would stop the shared build's reset, and the next run's workspace set-up, from deleting it.
-  abstract protected override def withFixture(test: NoArgTest): Outcome =
-    try {
-      super.withFixture(test)
-    } finally {
-      filesLeftWithoutDeletePermission.filter(os.exists(_)).foreach(file => Files.setAttribute(file.toNIO, "dos:readonly", false))
-      filesLeftWithoutDeletePermission.clear()
-    }
-
-  protected final class FilesWithoutDeletePermission(workspace: os.Path) {
-
-    def write(path: os.SubPath, text: String): Unit = {
-      val file = workspace / path
-      os.write(file, text)
-      filesLeftWithoutDeletePermission += file
-      Files.setAttribute(file.toNIO, "dos:readonly", true)
-    }
-  }
 
   protected final class StackSuiteSample(build: FixtureBuild) {
 
@@ -82,8 +55,6 @@ trait StackSuiteFixture
   extension (build: FixtureBuild) {
 
     protected def stackSuite: StackSuiteSample = new StackSuiteSample(build)
-
-    protected def filesWithoutDeletePermission: FilesWithoutDeletePermission = new FilesWithoutDeletePermission(build.workspace)
   }
 
   protected def givenTheBackground(): Unit = {
@@ -122,19 +93,6 @@ trait StackSuiteFixture
       lines should contain allOf ("StackSuite:", "- pushes", failedPopsLine)
       lines.lastOption.exists(_.startsWith("Suites: ")) shouldBe true
     }
-
-  protected def theFileShouldHoldTheSameHumanReadableOutputAs(
-      keyword: String => Unit,
-      build: FixtureBuild,
-      file: os.SubPath,
-      otherFile: os.SubPath,
-      result: TestCommandResult
-  ): Unit = {
-    keyword(s"the file $file should hold the same human-readable output as the file $otherFile")
-    withClue(result.debugString) {
-      build.humanReadableOutputFile(file).text shouldBe build.humanReadableOutputFile(otherFile).text
-    }
-  }
 
   protected def theFileShouldHoldJsonOutputHoldingCoreTest(keyword: String => Unit, build: FixtureBuild, file: os.SubPath, result: TestCommandResult): Unit = {
     keyword(s"the file $file should hold JSON output whose root holds the module node core.test")

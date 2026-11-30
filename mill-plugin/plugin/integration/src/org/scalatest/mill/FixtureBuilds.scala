@@ -122,11 +122,6 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
     build.markers shouldBe empty
   }
 
-  protected def theTestShouldHaveRun(keyword: String => Unit, marker: TestMarker, build: FixtureBuild, result: TestCommandResult): Unit = {
-    keyword(s"the test ${marker.test} should have run")
-    shouldHaveRun(build, result, marker)
-  }
-
   protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, result: TestCommandResult): Unit = {
     keyword("stdout should hold no consolidated output")
     shouldHoldNoConsolidatedOutput(result)

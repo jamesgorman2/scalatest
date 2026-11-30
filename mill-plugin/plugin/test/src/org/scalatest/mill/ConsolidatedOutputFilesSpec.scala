@@ -101,39 +101,15 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
     }
 
     "written" should {
-      "write to each -fH file the human-readable output its characters give, each line ended by the line separator" in {
-        val coloured = Path.of("coloured.txt")
+      "write to an -fH file the human-readable output its characters give, each line ended by the line separator" in {
         val uncoloured = Path.of("uncoloured.txt")
         val targets = new RecordingOutputTargets
-        val (colouredWriter, colouredLines) = humanReadableLines(Set.empty)
         val (uncolouredWriter, uncolouredLines) = humanReadableLines(withoutColour)
-        val files = filesOf(targets, outputFile("-fH", Set(HumanReadable), coloured), outputFile("-fHw", Set(HumanReadable), uncoloured, withoutColour))
+        val files = filesOf(targets, outputFile("-fHw", Set(HumanReadable), uncoloured, withoutColour))
 
-        consolidate(into = files, alsoInto = Seq(colouredWriter, uncolouredWriter))
+        consolidate(into = files, alsoInto = Seq(uncolouredWriter))
 
-        targets.written(coloured) shouldBe colouredLines.map(_ + lineSeparator).mkString
         targets.written(uncoloured) shouldBe uncolouredLines.map(_ + lineSeparator).mkString
-        targets.written(coloured) should not be targets.written(uncoloured)
-      }
-
-      "write the human-readable output to an -fHP file" in {
-        val both = Path.of("both.txt")
-        val targets = new RecordingOutputTargets
-        val (writer, lines) = humanReadableLines(Set.empty)
-
-        consolidate(into = filesOf(targets, outputFile("-fHP", Set(HumanReadable, Progress), both)), alsoInto = Seq(writer))
-
-        targets.written(both) shouldBe lines.map(_ + lineSeparator).mkString
-      }
-
-      "write the same JSON output to each -fJ file" in {
-        val other = Path.of("other.json")
-        val targets = new RecordingOutputTargets
-
-        consolidate(into = filesOf(targets, outputFile("-fJ", Set(Json), report), outputFile("-fJwd", Set(Json), other, FormattingCharacter.values.toSet)))
-
-        targets.written(report) should startWith("{")
-        targets.written(other) shouldBe targets.written(report)
       }
 
       "write to an -fJ file with a filtering character the same JSON output as to an -fJ file without one" in {

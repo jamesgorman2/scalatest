@@ -1,6 +1,7 @@
 package org.scalatest.mill
 
 import java.io.IOException
+import java.nio.file.AccessDeniedException
 import java.nio.file.Path
 import scala.collection.mutable
 
@@ -8,8 +9,14 @@ import scala.collection.mutable
  * Builds in-memory consolidated output targets, and records each delete and each output written through them.
  *
  * @param undeletable the paths whose target fails to delete, as a folder at the path does
+ * @param withoutDeletePermission the paths whose target fails to delete, as a file the test command has no permission
+ *   to delete does
  */
-private[mill] final class RecordingOutputTargets(undeletable: Set[Path] = Set.empty, unwritable: Set[Path] = Set.empty) {
+private[mill] final class RecordingOutputTargets(
+    undeletable: Set[Path] = Set.empty,
+    withoutDeletePermission: Set[Path] = Set.empty,
+    unwritable: Set[Path] = Set.empty
+) {
 
   private val deletedPaths: mutable.Buffer[Path] = mutable.Buffer.empty
   private val writtenOutputs: mutable.Map[Path, String] = mutable.Map.empty
@@ -26,6 +33,8 @@ private[mill] final class RecordingOutputTargets(undeletable: Set[Path] = Set.em
     def delete(): Either[TestCommandFailure, Unit] =
       if (undeletable.contains(path))
         Left(TestCommandFailure.OutputPathIsFolder(ConsolidatedOutputFile(path, letter)))
+      else if (withoutDeletePermission.contains(path))
+        Left(TestCommandFailure.OutputFileNotDeleted(ConsolidatedOutputFile(path, letter), new AccessDeniedException(path.toString)))
       else {
         deletedPaths += path
         Right(())

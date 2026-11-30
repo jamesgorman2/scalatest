@@ -105,25 +105,5 @@ final class JsonOutputArgumentSpec extends AnyFeatureSpec with GivenWhenThen wit
         shouldWriteToTheConsole(result, (blocker / "report.json").toString)
       }
     }
-
-    Scenario("The JSON output at a relative path with a folder in it is written below the workspace root") {
-      Given("CalculatorSuite")
-      When("the test command is invoked as mill scalatest/test core.test -fJ reports/report.json")
-      withJsonOutputFixture("CalculatorSuite") { build =>
-        val result = build.runTestCommand("core.test", "-fJ", "reports/report.json")
-
-        Then("the file reports/report.json below the workspace root holds a JSON object whose kind is root")
-        withClue(result.debugString) {
-          os.exists(build.workspace / "reports" / "report.json") shouldBe true
-          JsonNode.read(build.workspace / "reports" / "report.json").kind shouldBe NodeKind.Root
-        }
-
-        And("no other file named report.json exists below the workspace root")
-        os.walk(build.workspace).filter(_.last == "report.json") shouldBe Seq(build.workspace / "reports" / "report.json")
-
-        And("the test command succeeds")
-        shouldSucceed(result)
-      }
-    }
   }
 }

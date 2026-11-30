@@ -2,8 +2,6 @@ package org.scalatest.mill
 
 final class HumanReadableOutputFile(path: os.Path) {
 
-  def text: String = os.read(path)
-
   def lines: Seq[String] = os.read.lines(path)
 
   def colourMarkedLines: Seq[String] = lines.map(TestCommandResult.colourMarked)

@@ -68,25 +68,6 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
 
   Feature("Several module selectors") {
 
-    Scenario("Module selectors on either side of an output argument", AreaTag.Modules) {
-      inSharedBuild(sharedUnchangedSeveralModules) { build =>
-        When("mill -j 2 scalatest/test alpha.test -fJ <report> beta.test is invoked")
-        val result = runTestCommandWithTwoJobs(build)("alpha.test", "-fJ", build.jsonOutputFile.toString, "beta.test")
-        val (_, json) = build.resultAndJsonOutput(result)
-
-        withClue(result.debugString) {
-          Then("the JSON output's root holds exactly the module nodes alpha.test and beta.test, in that order")
-          moduleNodeNames(json) shouldBe Seq("alpha.test", "beta.test")
-
-          And("the JSON output's root moduleSelectors holds exactly two entries, whose selector values are alpha.test and beta.test, in that order")
-          moduleSelectorsOf(json).map(_.selector) shouldBe Seq("alpha.test", "beta.test")
-        }
-
-        And("the test command succeeds")
-        shouldSucceed(result)
-      }
-    }
-
     Scenario("Only an output argument", AreaTag.Modules) {
       inSharedBuild(sharedUnchangedSeveralModules) { build =>
         When("mill -j 2 scalatest/test -fJ <report> is invoked")

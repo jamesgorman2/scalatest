@@ -1,0 +1,92 @@
+package org.scalatest.mill
+
+import org.scalatest.consolidation.CapturedLine
+import org.scalatest.consolidation.Consolidation
+import org.scalatest.consolidation.ConsolidationState
+import org.scalatest.consolidation.ModuleName
+import scala.collection.mutable
+
+/** Records the steps a test command run takes, and which of its writes it takes while writes are allowed anywhere. */
+private[mill] final class TestCommandSteps {
+
+  private val takenSteps = mutable.Buffer.empty[String]
+  private val writingStepsAllowedAnywhere = mutable.Buffer.empty[String]
+  private var writesAllowedAnywhere = false
+
+  def taken: Seq[String] = takenSteps.toSeq
+
+  /** The steps that write to the file system, taken while the build allowed writes outside the command's folder. */
+  def writesTakenWhileAllowedAnywhere: Seq[String] = writingStepsAllowedAnywhere.toSeq
+
+  def take(step: String): Unit = takenSteps += step
+
+  def takeWriting(step: String): Unit = {
+    take(step)
+    if (writesAllowedAnywhere) {
+      writingStepsAllowedAnywhere += step
+    }
+  }
+
+  def allowingWritesAnywhere[A](write: => A): A = {
+    val allowedBefore = writesAllowedAnywhere
+    writesAllowedAnywhere = true
+    try {
+      write
+    } finally {
+      writesAllowedAnywhere = allowedBefore
+    }
+  }
+}
+
+/**
+ * A build that selects the modules it is given, checks each as runnable unless told otherwise, and runs each by writing
+ * one line of its stdout to the consolidation.
+ */
+private[mill] final class StubTestCommandBuild(
+    modules: Seq[SelectedModule[Unit]],
+    checkFailures: Map[ModuleName, String] = Map.empty,
+    checks: Map[ModuleName, ModuleCheck] = Map.empty,
+    runFailures: Map[ModuleName, String] = Map.empty,
+    steps: TestCommandSteps = new TestCommandSteps
+) extends TestCommandBuild[Unit] {
+
+  private val ranModules = mutable.Buffer.empty[RunnableModule[Unit]]
+  private val consolidationsRun = mutable.Buffer.empty[(Consolidation, ConsolidationState)]
+
+  def ran: Seq[RunnableModule[Unit]] = ranModules.toSeq
+
+  def consolidationModulesRanWith: Consolidation = consolidationsRun.head._1
+
+  def consolidationStateWhileModulesRan: ConsolidationState = consolidationsRun.head._2
+
+  def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[Unit]] = {
+    steps.take("select the modules")
+    Right(SelectedModules(modules, Vector.empty))
+  }
+
+  def check(modules: Seq[SelectedModule[Unit]]): SelectedModule[Unit] => Either[String, ModuleCheck] = {
+    modules.foreach(module => steps.take(s"check ${module.name.value}"))
+    module => checkFailures.get(module.name).toLeft(checks.getOrElse(module.name, StubTestCommandBuild.runnableCheck))
+  }
+
+  def run(modules: Seq[RunnableModule[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] = {
+    modules.foreach { module =>
+      steps.take(s"run ${module.name.value}")
+      consolidation.addModuleOutput(module.name, CapturedLine.Stdout(s"${module.name.value} ran"))
+    }
+    ranModules ++= modules
+    consolidationsRun += consolidation -> consolidation.state
+    module => runFailures.get(module.name)
+  }
+
+  def allowingWritesAnywhere[A](write: => A): A = steps.allowingWritesAnywhere(write)
+}
+
+private[mill] object StubTestCommandBuild {
+
+  val runnableCheck: ModuleCheck = ModuleCheck(Nil, Set(ResolvedDependency.forkCoreOfThisRelease))
+
+  def jvmModule(name: String): SelectedModule[Unit] = SelectedModule((), ModuleName(name), isJvm = true)
+
+  def scalaJsModule(name: String): SelectedModule[Unit] = SelectedModule((), ModuleName(name), isJvm = false)
+}

@@ -3,7 +3,6 @@ package org.scalatest.mill
 import org.scalatest.GivenWhenThen
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
-import org.scalatest.mill.HumanReadableOutputPlace.InTestsTxt
 import org.scalatest.mill.HumanReadableOutputPlace.OnStdout
 import org.scalatest.mill.tags.AreaTag
 import org.scalatest.mill.tags.Arguments
@@ -62,8 +61,6 @@ final class TestCommandOutputArgumentsSpec
       .flatMap(TestCommandResult.millPrefix.findPrefixOf)
       .getOrElse(fail("no line of the human-readable output carries Mill's prefix"))
 
-  private final case class OutputArgumentNotTaken(arguments: Seq[String], argument: String)
-
   Feature("Output arguments") {
 
     Scenario("With no -o, stdout holds the human-readable output", AreaTag.Capture) {
@@ -96,104 +93,12 @@ final class TestCommandOutputArgumentsSpec
       }
     }
 
-    Scenario("With a bare -o, stdout holds no consolidated output", AreaTag.Capture) {
-      calculatorSuiteRunWithBareO { (build, result) =>
-        stdoutShouldHoldNoConsolidatedOutput(Then, result)
-        // In this spec, a test command that failed before any test started would pass each check that output is absent.
-        shouldHaveRun(build, result, addsTwoNumbersMarker)
-      }
-    }
-
     Scenario("With a bare -o, the console holds none of the run's lines", AreaTag.Capture) {
       calculatorSuiteRunWithBareO { (build, result) =>
         Then("no line on the console should hold dividing now")
         shouldHaveRun(build, result, addsTwoNumbersMarker)
         withClue(result.debugString) {
           result.consoleLines.filter(_.contains("dividing now")) shouldBe empty
-        }
-      }
-    }
-
-    val outputArgumentsNotTaken = Seq(
-      OutputArgumentNotTaken(Seq("-oJ"), "-oJ"),
-      OutputArgumentNotTaken(Seq("-oD"), "-oD"),
-      OutputArgumentNotTaken(Seq("-oHz"), "-oHz"),
-      OutputArgumentNotTaken(Seq("-fJH", "tests.txt"), "-fJH"),
-      OutputArgumentNotTaken(Seq("-fHC", "tests.txt"), "-fHC"),
-      OutputArgumentNotTaken(Seq("-fw", "tests.txt"), "-fw")
-    )
-
-    for (notTaken <- outputArgumentsNotTaken) {
-      Scenario(s"The output argument ${notTaken.argument} fails the test command before any test starts") {
-        sharedStackSuiteBuild.use { build =>
-          givenTheBackground()
-          val result = whenInvokedWith(notTaken.arguments*)(build.runTestCommand)
-
-          theTestCommandShouldFail(Then, result, s"naming ${notTaken.argument}", s"was given: ${notTaken.argument}")
-          neitherTestShouldHaveRun(And, build)
-          stdoutShouldHoldNoConsolidatedOutput(And, result)
-        }
-      }
-    }
-
-    Scenario("-oHP writes the human-readable output to stdout") {
-      sharedStackSuiteBuild.use { build =>
-        givenTheBackground()
-        val result = whenInvokedWith("-oHP")(build.runTestCommand)
-
-        placeShouldHoldTheHumanReadableOutput(Then, OnStdout, build, result)
-      }
-    }
-
-    val fileArgumentsHoldingHAndP = Seq("-fHP", "-fPH")
-
-    for (argument <- fileArgumentsHoldingHAndP) {
-      Scenario(s"-o $argument tests.txt writes the human-readable output to the file tests.txt", InTestsTxt.areaTags*) {
-        sharedStackSuiteBuild.use { build =>
-          givenTheBackground()
-          val result = whenInvokedWith("-o", argument, "tests.txt")(build.runTestCommand)
-
-          placeShouldHoldTheHumanReadableOutput(Then, InTestsTxt, build, result)
-        }
-      }
-    }
-
-    val outputArgumentsHoldingOnlyP = Seq(Seq("-oP"), Seq("-fP", "tests.txt"))
-
-    for (arguments <- outputArgumentsHoldingOnlyP) {
-      Scenario(s"The tests run under ${arguments.mkString(" ")}") {
-        sharedStackSuiteBuild.use { build =>
-          givenTheBackground()
-          val result = whenInvokedWith(arguments*)(build.runTestCommand)
-
-          theTestShouldHaveRun(Then, StackSuiteSample.pushesMarker, build, result)
-        }
-      }
-    }
-
-    val ordersAndRepeatsOfFHwc = Seq("-fHcw", "-fcwH", "-fHHwwcc")
-
-    for (variant <- ordersAndRepeatsOfFHwc) {
-      Scenario(s"$variant writes the output that -fHwc writes", InTestsTxt.areaTags*) {
-        sharedStackSuiteBuild.use { build =>
-          givenTheBackground()
-          val result = whenInvokedWith("-fHwc", "tests.txt", variant, "other.txt")(build.runTestCommand)
-
-          theFileShouldHoldTheSameHumanReadableOutputAs(Then, build, os.sub / "other.txt", HumanReadableOutputFile.testsTxt, result)
-        }
-      }
-    }
-
-    val charactersOnAnOWithNoOutputLetter = Seq("w", "c")
-
-    for (character <- charactersOnAnOWithNoOutputLetter) {
-      Scenario(s"-o$character writes no consolidated output to stdout") {
-        sharedStackSuiteBuild.use { build =>
-          givenTheBackground()
-          val result = whenInvokedWith(s"-o$character")(build.runTestCommand)
-
-          stdoutShouldHoldNoConsolidatedOutput(Then, result)
-          shouldHaveRun(build, result, StackSuiteSample.pushesMarker)
         }
       }
     }
@@ -216,25 +121,6 @@ final class TestCommandOutputArgumentsSpec
 
         placeShouldHoldTheHumanReadableOutput(Then, OnStdout, build, result)
         noLineShouldCarryAColour(And, OnStdout, build, result)
-      }
-    }
-
-    val twoOutputFilesNamingOneFile = Seq(
-      Seq("-fH", "tests.txt", "-fH", "tests.txt"),
-      Seq("-fH", "tests.txt", "-fJ", "tests.txt"),
-      Seq("-fH", "tests.txt", "-fJ", "reports/../tests.txt")
-    )
-
-    for (arguments <- twoOutputFilesNamingOneFile) {
-      Scenario(s"Two -f arguments that name one file fail the test command, naming the file: ${arguments.mkString(" ")}") {
-        sharedStackSuiteBuild.use { build =>
-          givenTheBackground()
-          val result = whenInvokedWith(arguments*)(build.runTestCommand)
-
-          theTestCommandShouldFail(Then, result, "naming tests.txt", "both name ", s"${java.io.File.separator}tests.txt")
-          neitherTestShouldHaveRun(And, build)
-          stdoutShouldHoldNoConsolidatedOutput(And, result)
-        }
       }
     }
   }

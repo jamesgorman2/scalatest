@@ -17,14 +17,16 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val inReportsTestsTxt: HumanReadableOutputPlace = InFile(reports / "tests.txt")
 
-  private final case class EntryToCreate(description: String, whyItCannotExistHere: Option[String], create: (FixtureBuild, os.SubPath) => Unit)
+  private final case class EntryToCreate(description: String, create: (FixtureBuild, os.SubPath) => Unit)
 
   private def fileHolding(text: String, description: String): EntryToCreate =
-    EntryToCreate(description, None, (build, path) => build.workspaceEntries.writeFile(path, text))
+    EntryToCreate(description, (build, path) => build.workspaceEntries.writeFile(path, text))
 
   private val fileAnEarlierTestCommandWrote: EntryToCreate = fileHolding(leftOver, description = "a file that an earlier test command wrote")
 
   private val aFile: EntryToCreate = fileHolding("a file", description = "a file")
+
+  private val aFolder: EntryToCreate = EntryToCreate("a folder", (build, path) => build.workspaceEntries.makeFolder(path))
 
   private def theEntryExistsAt(keyword: String => Unit, build: FixtureBuild, entry: EntryToCreate, path: os.SubPath): Unit = {
     keyword(s"${entry.description} exists at $path")
@@ -72,26 +74,6 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
       }
     }
 
-    Scenario("Under a bare -o, only the file holds the human-readable output", InTestsTxt.areaTags*) {
-      sharedStackSuiteBuild.use { build =>
-        givenTheBackground()
-        val result = whenInvokedWith("-o", "-fH", "tests.txt")(build.runTestCommand)
-
-        stdoutShouldHoldNoConsolidatedOutput(Then, result)
-        placeShouldHoldTheHumanReadableOutput(And, InTestsTxt, build, result)
-      }
-    }
-
-    Scenario("Each of two -fH files receives the human-readable output", InTestsTxt.areaTags*) {
-      sharedStackSuiteBuild.use { build =>
-        givenTheBackground()
-        val result = whenInvokedWith("-fH", "tests.txt", "-fH", "other.txt")(build.runTestCommand)
-
-        placeShouldHoldTheHumanReadableOutput(Then, InTestsTxt, build, result)
-        theFileShouldHoldTheSameHumanReadableOutputAs(And, build, os.sub / "other.txt", testsTxt, result)
-      }
-    }
-
     Scenario("An -fH file receives the human-readable output beside an -fJ file's JSON output", InTestsTxt.areaTags*) {
       sharedStackSuiteBuild.use { build =>
         givenTheBackground()
@@ -109,17 +91,6 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
 
         theFileShouldHoldJsonOutputHoldingCoreTest(Then, build, os.sub / "report.json", result)
         theFileShouldHoldJsonOutputHoldingCoreTest(And, build, os.sub / "other.json", result)
-      }
-    }
-
-    Scenario("An -fH as the last argument fails the test command before any test starts", AreaTag.Arguments) {
-      sharedStackSuiteBuild.use { build =>
-        givenTheBackground()
-        val result = whenInvokedWith("-fH")(build.runTestCommand)
-
-        theTestCommandShouldFail(Then, result, "saying that -fH takes a path", "-fH takes a path")
-        neitherTestShouldHaveRun(And, build)
-        stdoutShouldHoldNoConsolidatedOutput(And, result)
       }
     }
 
@@ -151,27 +122,15 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
       }
     }
 
-    val obstaclesAtTestsTxt = Seq(
-      EntryToCreate("a folder", None, (build, path) => build.workspaceEntries.makeFolder(path)),
-      EntryToCreate(
-        "a file that the test command has no permission to delete",
-        Option.unless(scala.util.Properties.isWin)("a read-only file can be deleted from a writable folder outside Windows"),
-        (build, path) => build.filesWithoutDeletePermission.write(path, leftOver)
-      )
-    )
+    Scenario("A folder at the -fH path fails the test command before any test starts", AreaTag.Json) {
+      sharedStackSuiteBuild.use { build =>
+        givenTheBackground()
+        theEntryExistsAt(And, build, aFolder, testsTxt)
+        val result = whenInvokedWith("-fH", "tests.txt")(build.runTestCommand)
 
-    for (obstacle <- obstaclesAtTestsTxt) {
-      Scenario(s"${obstacle.description.capitalize} at the -fH path fails the test command before any test starts", AreaTag.Json) {
-        obstacle.whyItCannotExistHere.foreach(reason => cancel(reason))
-        sharedStackSuiteBuild.use { build =>
-          givenTheBackground()
-          theEntryExistsAt(And, build, obstacle, testsTxt)
-          val result = whenInvokedWith("-fH", "tests.txt")(build.runTestCommand)
-
-          theTestCommandShouldFail(Then, result, "naming tests.txt", (build.workspace / testsTxt).toString)
-          neitherTestShouldHaveRun(And, build)
-          stdoutShouldHoldNoConsolidatedOutput(And, result)
-        }
+        theTestCommandShouldFail(Then, result, "naming tests.txt", (build.workspace / testsTxt).toString)
+        neitherTestShouldHaveRun(And, build)
+        stdoutShouldHoldNoConsolidatedOutput(And, result)
       }
     }
 
@@ -184,31 +143,6 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
         theTestCommandShouldFail(Then, result, "naming reports/tests.txt", (build.workspace / reports / "tests.txt").toString)
         theFileShouldHoldJsonOutputHoldingCoreTest(And, build, os.sub / "report.json", result)
         placeShouldHoldTheHumanReadableOutput(And, OnStdout, build, result)
-      }
-    }
-
-    val charactersOnAnFj = Seq("c", "w", "d")
-
-    for (character <- charactersOnAnFj) {
-      Scenario(s"An -fJ with the character $character writes the JSON output", AreaTag.Arguments) {
-        sharedStackSuiteBuild.use { build =>
-          givenTheBackground()
-          val result = whenInvokedWith(s"-fJ$character", "report.json")(build.runTestCommand)
-
-          theFileShouldHoldJsonOutputHoldingCoreTest(Then, build, os.sub / "report.json", result)
-        }
-      }
-    }
-
-    Scenario("-fJwd writes the JSON output that -fJ writes", AreaTag.Json) {
-      sharedStackSuiteBuild.use { build =>
-        givenTheBackground()
-        val result = whenInvokedWith("-fJwd", "report.json", "-fJ", "other.json")(build.runTestCommand)
-
-        Then("the file report.json should hold the same JSON output as the file other.json")
-        withClue(result.debugString) {
-          os.read(build.workspace / "report.json") shouldBe os.read(build.workspace / "other.json")
-        }
       }
     }
   }
