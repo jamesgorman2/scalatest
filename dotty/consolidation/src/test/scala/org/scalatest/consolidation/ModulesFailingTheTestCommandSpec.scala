@@ -5,7 +5,7 @@ import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
-final class ModulesFailingTheTestCommandSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with BuiltTreeRuns {
+final class ModulesFailingTheTestCommandSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with BuiltTreeRuns {
 
   private val addsTestNotRun: BuiltNode.Test = testNode("adds", BuiltExecution.endedAs(NodeOutcome.NotRun).copy(index = None))
 

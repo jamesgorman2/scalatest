@@ -4,7 +4,7 @@ import org.scalatest.Assertions
 import org.scalatest.GivenWhenThen
 import org.scalatest.events.TestRunPart
 
-private[consolidation] trait BuiltTreeRuns { this: Assertions & GivenWhenThen & ConsolidatedRuns =>
+private[consolidation] trait BuiltTreeRuns extends ConsolidatedRuns { this: Assertions & GivenWhenThen =>
 
   final case class RunOfBuiltTree(eventStream: TestRunPart, topLevelSuites: Vector[AssembledNode])
 

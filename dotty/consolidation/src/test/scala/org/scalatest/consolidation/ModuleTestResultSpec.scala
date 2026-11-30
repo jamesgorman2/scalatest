@@ -5,7 +5,7 @@ import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
-final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with BuiltTreeRuns with JsonOutputs {
+final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with BuiltTreeRuns with JsonOutputs {
 
   private val calculatorSuiteStructure = structureOf("CalculatorSuite", addsTest)
 

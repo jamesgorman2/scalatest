@@ -10,7 +10,7 @@ import org.scalatest.matchers.should
 import org.scalatest.time.Seconds
 import org.scalatest.time.Span
 
-final class ModuleEndedAbnormallySpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with Eventually with ConsolidatedRuns with BuiltTreeRuns {
+final class ModuleEndedAbnormallySpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with Eventually with BuiltTreeRuns {
 
   Feature("Whether a module has ended abnormally") {
 
