@@ -14,17 +14,28 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
   private def suiteWithTest(suite: String, test: String = "t"): BuiltNode.Suite = suiteNode(suite)(testNode(test))
 
   private def runIn(
-    forkGroup: Int,
-    workerIndex: Int,
+    worker: Worker,
     suites: Seq[BuiltNode.Suite] = Vector.empty,
     assigned: Vector[TestClassName] = Vector.empty,
     outcome: RunOutcome = RunOutcome.Completed,
     output: Vector[RunOutput] = Vector.empty
   ): AssembledRun =
-    assembledRun(assembledEventStream(suites, Some(outcome)), Some(workerAt(forkGroup, workerIndex)), output, assigned)
+    assembledRun(assembledEventStream(suites, Some(outcome)), Some(worker), output, assigned)
 
-  private def outputOfModuleWith(runs: AssembledRun*): ColourMarkedOutput =
-    humanReadableOutputOf(consolidatedRoot(Vector(consolidatedModule(runs))), coloured = false)
+  private val outerHoldingInner: TestRunPart = TestRunPart.Events(
+    """
+    structure
+      suite "Outer", class "samples.Outer"
+        suite "Inner", class "samples.Inner"
+          test "t", label "- t"
+    suite "Outer": SuiteStarting
+    suite "Inner": SuiteStarting
+    test "t": TestStarting
+    test "t": TestSucceeded
+    suite "Inner": SuiteCompleted
+    suite "Outer": SuiteCompleted
+    """
+  )
 
   private final class LibraryCalledDirectly {
 
@@ -46,12 +57,12 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
       Scenario(s"A run that aborted or stopped shows its line: a run that $how") {
         Given("the library directly")
         And("run 1, fork group 0, worker index 0: suite Beta runs, run ended completed")
-        val runOne = runIn(0, 0, Vector(suiteWithTest("Beta")), classes("samples.Beta"))
+        val runOne = runIn(workerAt(0, 0), Vector(suiteWithTest("Beta")), classes("samples.Beta"))
         And(s"run 2, fork group 0, worker index 1: suite Alpha runs, run ended $how")
-        val runTwo = runIn(0, 1, Vector(suiteWithTest("Alpha")), classes("samples.Alpha"), outcome)
+        val runTwo = runIn(workerAt(0, 1), Vector(suiteWithTest("Alpha")), classes("samples.Alpha"), outcome)
 
         When("the library consolidates them")
-        val output = outputOfModuleWith(runOne, runTwo)
+        val output = outputOfRuns(runOne, runTwo)
 
         Then(s"Beta sits under the module's line, then run 2's line holds Alpha and $line")
         output.plainTree shouldBe
@@ -68,14 +79,14 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("A run assigned test classes that ran none of them shows its line; a run assigned none that ran none does not show its line: assigned classes that did not run") {
       Given("the library directly")
       And("run 1, fork group 0, worker index 0: suite Beta runs, run ended completed")
-      val runOne = runIn(0, 0, Vector(suiteWithTest("Beta")), classes("samples.Beta"))
+      val runOne = runIn(workerAt(0, 0), Vector(suiteWithTest("Beta")), classes("samples.Beta"))
       And("run 2, fork group 0, worker index 1: run ended completed, with assigned classes samples.Alpha")
-      val runTwo = runIn(0, 1, assigned = classes("samples.Alpha"))
+      val runTwo = runIn(workerAt(0, 1), assigned = classes("samples.Alpha"))
       And("run 3, fork group 0, worker index 2: run ended completed, with no assigned class")
-      val runThree = runIn(0, 2)
+      val runThree = runIn(workerAt(0, 2))
 
       When("the library consolidates them")
-      val lines = outputOfModuleWith(runOne, runTwo, runThree).plainTreeLines
+      val lines = outputOfRuns(runOne, runTwo, runThree).plainTreeLines
 
       Then("the output holds the line `  Run 2:` and no line `  Run 1:` or `  Run 3:`")
       lines should contain("  Run 2:")
@@ -87,17 +98,17 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
     Scenario("The suites of runs that are not shown form one list by name, which lists a suite once for each run it ran in; shown runs follow that list in order of number: three hidden runs and two shown") {
       Given("the library directly")
-      val runOne = runIn(0, 0, Vector(suiteWithTest("Zeta"), suiteWithTest("Alpha")), classes("samples.Zeta", "samples.Alpha"))
-      val runTwo = runIn(0, 1, Vector(suiteWithTest("Mid")), classes("samples.Mid"), output = Vector(stdout("two")))
-      val runThree = runIn(1, 0, Vector(suiteWithTest("Alpha", test = "u"), suiteWithTest("Beta")), classes("samples.Alpha", "samples.Beta"))
-      val runTen = runIn(1, 7, Vector(suiteWithTest("Kilo"), suiteWithTest("Last")), classes("samples.Last", "samples.Kilo"), output = Vector(stdout("ten")))
-      val emptyRuns = (6 to 1 by -1).map(workerIndex => runIn(1, workerIndex))
+      val runOne = runIn(workerAt(0, 0), Vector(suiteWithTest("Zeta"), suiteWithTest("Alpha")), classes("samples.Zeta", "samples.Alpha"))
+      val runTwo = runIn(workerAt(0, 1), Vector(suiteWithTest("Mid")), classes("samples.Mid"), output = Vector(stdout("two")))
+      val runThree = runIn(workerAt(1, 0), Vector(suiteWithTest("Alpha", test = "u"), suiteWithTest("Beta")), classes("samples.Alpha", "samples.Beta"))
+      val runTen = runIn(workerAt(1, 7), Vector(suiteWithTest("Kilo"), suiteWithTest("Last")), classes("samples.Last", "samples.Kilo"), output = Vector(stdout("ten")))
+      val emptyRuns = (6 to 1 by -1).map(workerIndex => runIn(workerAt(1, workerIndex)))
 
       And("the runs are given to the library in the order 10, 3, 9, 8, 7, 6, 5, 4, 2, 1, so run 3's Alpha starts before run 1's")
       val runsInOrderGiven = Vector(runTen, runThree) ++ emptyRuns ++ Vector(runTwo, runOne)
 
       When("the library consolidates them")
-      val output = outputOfModuleWith(runsInOrderGiven*)
+      val output = outputOfRuns(runsInOrderGiven*)
 
       Then("the hidden runs' suites come first, sorted by name with run 1's Alpha before run 3's, then the lines of runs 2 and 10")
       output.plainTree shouldBe
@@ -127,10 +138,10 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
     Scenario("A run that ran one of its assigned test classes and not another does not show its line") {
       Given("a run of suite Beta, assigned samples.Beta and samples.Alpha")
-      val run = runIn(0, 0, Vector(suiteWithTest("Beta")), classes("samples.Beta", "samples.Alpha"))
+      val run = runIn(workerAt(0, 0), Vector(suiteWithTest("Beta")), classes("samples.Beta", "samples.Alpha"))
 
       When("the library consolidates it")
-      val lines = outputOfModuleWith(run).plainTreeLines
+      val lines = outputOfRuns(run).plainTreeLines
 
       Then("Beta sits directly under the module's line")
       lines.take(2) shouldBe Vector("[core.test]", "  Beta:")
@@ -138,11 +149,13 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
     Scenario("A run that ran nothing and was never given assigned test classes does not show its line") {
       Given("a run that ran nothing and was given no assigned test classes")
-      val run = runIn(0, 0)
+      val run = runIn(workerAt(0, 0))
 
       When("the library consolidates it")
+      val lines = outputOfRuns(run).plainTreeLines
+
       Then("the output holds only the module's line")
-      outputOfModuleWith(run).plainTreeLines shouldBe Vector("[core.test]")
+      lines shouldBe Vector("[core.test]")
     }
 
     Scenario("A run's assigned test classes accumulate across calls") {
@@ -159,11 +172,14 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
     Scenario("A run that reported a nested suite of an assigned test class ran that class") {
       Given("a run whose suite Outer holds the nested suite samples.Inner, assigned samples.Inner")
-      val run = runIn(0, 0, Vector(suiteNode("Outer")(suiteWithTest("Inner"))), classes("samples.Inner"))
+      val assignedInner = RunAssembly(module, worker = None).withAssigned(classes("samples.Inner"))
+      val run = runAssembledFrom(assignedInner, runStarts, outerHoldingInner, runEndsCompleted)
 
       When("the library consolidates it")
+      val lines = outputOfRuns(run).plainTreeLines
+
       Then("the run does not show its line")
-      outputOfModuleWith(run).plainTreeLines.map(_.trim) should not contain "Run 1:"
+      lines.map(_.trim) should not contain "Run 1:"
     }
 
     Scenario("Assigned test classes cannot be added once the consolidation has ended") {

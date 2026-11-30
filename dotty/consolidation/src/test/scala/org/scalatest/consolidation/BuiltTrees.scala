@@ -27,13 +27,11 @@ private[consolidation] final case class BuiltExecution(
   def assembledWith(children: Vector[AssembledNode]): AssembledExecution =
     AssembledExecution(index, outcome, ending, opening, closing, abortedAt, messages, children)
 
-  /** Places every message before the node's first child. */
   def withMessages(provided: ProvidedMessage*): BuiltExecution = copy(messages = provided.toVector.map(PlacedMessage(_, childrenBefore = 0)))
 
   def openedAt(millis: Long): BuiltExecution = copy(opening = Some(BuiltExecution.nodeEventAt(millis, duration = None)))
 
-  /** Closes the execution with a closing event that carries no duration. */
-  def closedAt(millis: Long): BuiltExecution = copy(closing = Some(BuiltExecution.nodeEventAt(millis, duration = None)))
+  def closedWithoutDurationAt(millis: Long): BuiltExecution = copy(closing = Some(BuiltExecution.nodeEventAt(millis, duration = None)))
 
   def closedAfter(durationMillis: Long): BuiltExecution = copy(closing = Some(BuiltExecution.nodeEventAt(0L, Some(Duration.ofMillis(durationMillis)))))
 }
@@ -42,10 +40,11 @@ private[consolidation] object BuiltExecution {
 
   def endedAs(outcome: NodeOutcome): BuiltExecution = BuiltExecution(outcome = Some(outcome))
 
-  /** The execution of a node that never started, so has no execution index. */
   def neverStartedAs(outcome: NodeOutcome): BuiltExecution = BuiltExecution(outcome = Some(outcome), index = None)
 
   val notRun: BuiltExecution = neverStartedAs(NodeOutcome.NotRun)
+
+  val succeeded: BuiltExecution = endedAs(NodeOutcome.Succeeded)
 
   private def nodeEventAt(millis: Long, duration: Option[Duration]): NodeEvent =
     NodeEvent(Instant.ofEpochMilli(millis), duration, location = None, threadName = TestRunBuilder.defaultThreadName)
@@ -139,8 +138,10 @@ private[consolidation] trait BuiltTrees {
   def scopeNode(name: String, execution: BuiltExecution = BuiltExecution())(children: BuiltNode*): BuiltNode.Scope =
     BuiltNode.Scope(name, name, execution, children.toVector)
 
-  def testNode(name: String, execution: BuiltExecution = BuiltExecution()): BuiltNode.Test =
-    BuiltNode.Test(name, s"- $name", ignored = false, execution)
+  def testNode(name: String, execution: BuiltExecution = BuiltExecution()): BuiltNode.Test = labelledTestNode(name, s"- $name", execution)
+
+  def labelledTestNode(name: String, label: String, execution: BuiltExecution = BuiltExecution()): BuiltNode.Test =
+    BuiltNode.Test(name, label, ignored = false, execution)
 
   /**
    * An execution ended by a `TestFailed`, `TestCanceled` or `SuiteAborted`, written as an event of the test-event
@@ -158,6 +159,9 @@ private[consolidation] trait BuiltTrees {
     }
     BuiltExecution(outcome = Some(outcome), ending = Some(ending))
   }
+
+  def abortedByRuntimeException(message: String): BuiltExecution =
+    endedByFailure(s"""SuiteAborted(throwable: java.lang.RuntimeException "$message")""")
 
   /** A message written as an event of the test-event notation with no node, such as `InfoProvided(message: "hi")`. */
   def providedMessage(event: String): ProvidedMessage =

@@ -2,7 +2,6 @@ package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
 import org.scalatest.events.CapturedStream
-import org.scalatest.events.RunOutcome
 import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
@@ -21,15 +20,10 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
   private def linesFromRunLineOf(output: ColourMarkedOutput): String =
     ConsolidatedRuns.withLeastIndentationDropped(output.plainTreeLines.dropWhile(_.trim != "Run 1:")).mkString("\n")
 
-  private val calculatorSuite: BuiltNode.Suite = suiteNode("CalculatorSuite")(testNode("adds two numbers", BuiltExecution.endedAs(NodeOutcome.Succeeded)))
+  private val calculatorSuite: BuiltNode.Suite = suiteNode("CalculatorSuite")(testNode("adds two numbers", BuiltExecution.succeeded))
 
-  private val sqrtPropSpecRun: AssembledRun =
-    assembledRun(assembledEventStream(Vector(suiteNode("SqrtPropSpec")(testNode("sqrt of a square is the root", BuiltExecution.endedAs(NodeOutcome.Succeeded))))))
-
-  private def outputOfRuns(runs: AssembledRun*): ColourMarkedOutput = outputOfRootHolding(runs, Attachments.none)
-
-  private def outputOfRootHolding(runs: Seq[AssembledRun], attachments: Attachments): ColourMarkedOutput =
-    humanReadableOutputOf(consolidatedRoot(Vector(consolidatedModule(runs)), attachments = attachments))
+  private def outputOfSqrtPropSpecRunWith(rootAttachments: Attachments): ColourMarkedOutput =
+    outputOfModule(consolidatedModule(Vector(sqrtPropSpecRun)), rootAttachments)
 
   Feature("A run's line") {
 
@@ -95,13 +89,19 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
     Scenario("Captured lines sit after the lines for the run's suites, wherever they are fed among the events") {
       Given("an event log of a completed run of a suite with one test, consolidated as a run of the module `core.test`")
       And("a stdout line and a stderr line captured, fed in that order at each combination of points among the event log's events")
-      val run = assembledRun(assembledEventStream(Vector(calculatorSuite)), output = Vector(stdout("dividing now"), stderr("warn: slow")))
+      val runs = calculatorSuiteEventLog.interleavingsWith(
+        Vector(
+          TestRunPart.CapturedLine(CapturedStream.Stdout, "dividing now"),
+          TestRunPart.CapturedLine(CapturedStream.Stderr, "warn: slow")
+        )
+      )
+      runs should have size 36
 
       When("the library consolidates each")
-      val output = outputOfRuns(run)
+      val outputs = runs.map(parts => outputAssembledFrom(parts*))
 
       Then("each run's line holds the suite's lines, then the captured lines in the order fed")
-      output.plainSubtreeAt("Run 1:") shouldBe
+      all(outputs.map(_.plainSubtreeAt("Run 1:"))) shouldBe
         """Run 1:
           |  CalculatorSuite:
           |    - adds two numbers
@@ -135,8 +135,10 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 
     Scenario("A completed run with no output attached shows no line, so its suites sit under the module's line") {
       Given("an event log of a completed run holding run events and a DiscoverySuite's events, all assigned to the run")
+      val eventLog = completedRunWithDiscoverySuiteEventLog
+
       When("the library consolidates it")
-      val output = outputOfRuns(sqrtPropSpecRun)
+      val output = outputAssembledFrom(eventLog)
 
       Then("the suite sits directly under the module's line, and the output holds no run's line")
       output should showLines(
@@ -376,13 +378,21 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       consolidation
     }
 
+    def stateAfterEndOfSqrtPropSpecRunWith(rootOutput: CapturedLine): ConsolidationState = {
+      val consolidation = consolidationOfSqrtPropSpec()
+      consolidation.addRootOutput(rootOutput)
+      consolidation.end()
+      consolidation.state
+    }
+
     Scenario("A line captured from a runner that is not a run sits under the root's line, after the module's lines") {
       Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`")
       And("the root's captured output is the stdout line `discovering tests`")
       val rootOutput = CapturedLine.Stdout("discovering tests")
 
       When("the library consolidates it")
-      val output = outputOfRootHolding(Vector(sqrtPropSpecRun), Attachments(Vector.empty, Vector(rootOutput)))
+      val output = outputOfSqrtPropSpecRunWith(Attachments(Vector.empty, Vector(rootOutput)))
+      val state = stateAfterEndOfSqrtPropSpecRunWith(rootOutput)
 
       Then("the root's line heads the module's lines, then the root's captured line")
       output.plainTree shouldBe
@@ -393,10 +403,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
           |  [stdout] discovering tests""".stripExpectedMargin
 
       And("the consolidation state the library gives is ended")
-      val consolidation = consolidationOfSqrtPropSpec()
-      consolidation.addRootOutput(rootOutput)
-      consolidation.end()
-      consolidation.state shouldBe ConsolidationState.Ended
+      state shouldBe ConsolidationState.Ended
     }
 
     Scenario("A failure of a runner that is not a run fails the consolidation, and sits under the root's abort line") {
@@ -435,7 +442,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       )
 
       When("the library consolidates it")
-      val output = outputOfRootHolding(Vector(sqrtPropSpecRun), rootAttachments)
+      val output = outputOfSqrtPropSpecRunWith(rootAttachments)
 
       Then("the root's captured lines come in the order attached, then its abort with each failure's message in the order attached")
       output should showLines(
@@ -450,10 +457,10 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
     Scenario("A run's line sits one level deeper under the root's line") {
       Given("an event log of a run that ends aborted, consolidated as a run of the module `core.test`")
       And("the stdout line `discovering tests` attached to the root")
-      val abortedRun = assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted)))
+      val rootAttachments = Attachments(Vector.empty, Vector(CapturedLine.Stdout("discovering tests")))
 
       When("the library consolidates it")
-      val output = outputOfRootHolding(Vector(abortedRun), Attachments(Vector.empty, Vector(CapturedLine.Stdout("discovering tests"))))
+      val output = outputOfModule(consolidatedModule(Vector(runEndedAborted)), rootAttachments)
 
       Then("the run's line and its abort sit under the module's line, itself under the root's line")
       output should showLines(
@@ -466,8 +473,10 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 
     Scenario("Nothing attached to the root leaves the output without the root's line") {
       Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`, with nothing attached to the root")
+      val run = sqrtPropSpecRun
+
       When("the library consolidates it")
-      val output = outputOfRuns(sqrtPropSpecRun)
+      val output = outputOfRuns(run)
 
       Then("the module's line is unindented and the output holds no root's line")
       output.plainTreeLines.headOption shouldBe Some("[core.test]")
@@ -752,6 +761,38 @@ private object HumanReadableRunSpec {
     suite "StackSpec": SuiteStarting
     test "pushes": InfoProvided(message: "pushed")
     suite "StackSpec": SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")
+    run ended completed
+    """
+
+  val calculatorSuiteEventLog: String =
+    """
+    run started
+    structure
+      suite "CalculatorSuite", class "samples.CalculatorSuite"
+        test "adds two numbers", label "- adds two numbers"
+    suite "CalculatorSuite": SuiteStarting
+    test "adds two numbers": TestStarting
+    test "adds two numbers": TestSucceeded
+    suite "CalculatorSuite": SuiteCompleted
+    run ended completed
+    """
+
+  val completedRunWithDiscoverySuiteEventLog: String =
+    """
+    run started
+    run: RunStarting
+    run: DiscoveryStarting
+    run: DiscoveryCompleted
+    run: SuiteStarting
+    structure
+      suite "SqrtPropSpec", class "samples.SqrtPropSpec"
+        test "sqrt of a square is the root", label "- sqrt of a square is the root"
+    suite "SqrtPropSpec": SuiteStarting
+    test "sqrt of a square is the root": TestStarting
+    test "sqrt of a square is the root": TestSucceeded
+    suite "SqrtPropSpec": SuiteCompleted
+    run: SuiteCompleted
+    run: RunCompleted
     run ended completed
     """
 

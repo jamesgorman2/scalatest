@@ -83,14 +83,13 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
 
     Scenario("A scope's or test's line shows its label, with or without a leading `- `, never its name") {
       Given("an event log of a WordSpec and a FeatureSpec, whose labels differ from their names")
-      val succeeded = BuiltExecution.endedAs(NodeOutcome.Succeeded)
       val setWordSpec = suiteNode("SetWordSpec")(
         scopeNode("A Set")(
-          scopeNode("empty")(testNode("have size 0", succeeded).copy(label = "- should have size 0")).copy(label = "when empty")
+          scopeNode("empty")(labelledTestNode("have size 0", "- should have size 0", BuiltExecution.succeeded)).copy(label = "when empty")
         )
       )
       val shopFeatureSpec = suiteNode("ShopFeatureSpec")(
-        scopeNode("Checkout")(testNode("paying by card", succeeded).copy(label = "Scenario: paying by card")).copy(label = "Feature: Checkout")
+        scopeNode("Checkout")(labelledTestNode("paying by card", "Scenario: paying by card", BuiltExecution.succeeded)).copy(label = "Feature: Checkout")
       )
 
       When("the library consolidates it")
@@ -110,7 +109,7 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
 
     Scenario("A module's line heads its suites, unindented and in cyan") {
       Given("an event log of one suite whose one property succeeds")
-      val suite = suiteNode("SqrtPropSpec")(testNode("sqrt of a square is the root", BuiltExecution.endedAs(NodeOutcome.Succeeded)))
+      val suite = suiteNode("SqrtPropSpec")(testNode("sqrt of a square is the root", BuiltExecution.succeeded))
 
       When("the library consolidates it as a run of the module `core.test`")
       val output = outputOfRunHolding(suite)

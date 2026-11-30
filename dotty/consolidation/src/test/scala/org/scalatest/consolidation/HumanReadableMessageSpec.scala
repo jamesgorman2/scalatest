@@ -6,22 +6,24 @@ import org.scalatest.matchers.should
 
 final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
 
-  private def outputOfTestWithMessages(info: String): ColourMarkedOutput = {
-    val messages = Vector(
-      info,
-      """NoteProvided(message: "a note")""",
-      """AlertProvided(message: "an alert")""",
-      """MarkupProvided(text: "*markup*")"""
-    ).map(providedMessage)
-    outputOfRunHolding(suiteNode("StackFunSuite")(testNode("is empty", BuiltExecution.endedAs(NodeOutcome.Succeeded).withMessages(messages*))))
-  }
+  private def succeededTestSending(messages: String*): BuiltNode.Test =
+    testNode("is empty", BuiltExecution.succeeded.withMessages(messages.map(providedMessage)*))
+
+  private def outputOfStackFunSuiteHolding(test: BuiltNode.Test): ColourMarkedOutput = outputOfRunHolding(suiteNode("StackFunSuite")(test))
 
   Feature("Messages sit under the node they attach to, each marked with its kind") {
 
     Scenario("A test's messages sit under it in the order the run reported them: info, note and markup in green, alerts in yellow") {
       Given("an event log of a test that sends an info, a note, an alert and a markup message, then succeeds")
+      val test = succeededTestSending(
+        """InfoProvided(message: "checked size")""",
+        """NoteProvided(message: "a note")""",
+        """AlertProvided(message: "an alert")""",
+        """MarkupProvided(text: "*markup*")"""
+      )
+
       When("the library consolidates it")
-      val output = outputOfTestWithMessages("""InfoProvided(message: "checked size")""")
+      val output = outputOfStackFunSuiteHolding(test)
 
       Then("each message sits under the test's line, marked with its kind")
       output.plainSubtreeAt("- is empty") shouldBe
@@ -34,8 +36,10 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("Each line of a multi-line message sits where its first line does, whichever line break separates them") {
       Given("an event log of a test whose info holds three lines, separated by a CRLF and an LF")
+      val test = succeededTestSending("""InfoProvided(message: "checked size\r\nand order\nand contents")""")
+
       When("the library consolidates it")
-      val output = outputOfTestWithMessages("""InfoProvided(message: "checked size\r\nand order\nand contents")""")
+      val output = outputOfStackFunSuiteHolding(test)
 
       Then("each line of the info sits under the test's line, with no carriage return left in it")
       output should showLines(
@@ -49,10 +53,12 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("A message's throwable sits under the message, with its cause") {
       Given("an event log of a test whose info carries a throwable with a cause")
-      When("the library consolidates it")
-      val output = outputOfTestWithMessages(
+      val test = succeededTestSending(
         """InfoProvided(message: "checked size", throwable: java.lang.IllegalStateException "size unknown" caused by java.io.IOException "closed")"""
       )
+
+      When("the library consolidates it")
+      val output = outputOfStackFunSuiteHolding(test)
 
       Then("the throwable's first line and its `Cause:` line sit under the info, each with its frame lines under it")
       output should showLines(
@@ -68,7 +74,7 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
       Given("an event log of a test that sends an info, a note and an alert, then fails")
       val messages = Vector("""InfoProvided(message: "checked")""", """NoteProvided(message: "a note")""", """AlertProvided(message: "an alert")""")
       val failedTest = endedByFailure("""TestFailed(throwable: java.lang.IllegalStateException "not empty")""").withMessages(messages.map(providedMessage)*)
-      val suite = suiteNode("StackFlatSpec")(scopeNode("A Stack")(testNode("have size 0", failedTest).copy(label = "- must have size 0")))
+      val suite = suiteNode("StackFlatSpec")(scopeNode("A Stack")(labelledTestNode("have size 0", "- must have size 0", failedTest)))
 
       When("the library consolidates it")
       val output = outputOfRunHolding(suite)

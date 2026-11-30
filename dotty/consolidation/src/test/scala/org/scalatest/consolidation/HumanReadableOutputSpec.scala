@@ -6,19 +6,16 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class HumanReadableOutputSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns {
 
-  private val succeeded: BuiltExecution = BuiltExecution.endedAs(NodeOutcome.Succeeded)
+  private def moduleFailureLinesOf(failure: String): Vector[String] =
+    outputOfModule(consolidatedModule(runs = Vector.empty, attachments = Attachments(Vector(failure), Vector.empty))).plainTreeLines.drop(2)
 
-  private def moduleFailureLinesOf(failure: String): Vector[String] = {
-    val module = consolidatedModule(runs = Vector.empty, attachments = Attachments(Vector(failure), Vector.empty))
-    humanReadableOutputOf(consolidatedRoot(Vector(module))).plainTreeLines.drop(2)
-  }
+  private def colouredLinesOfRootWith(attachments: Attachments): Vector[String] =
+    outputOfModule(consolidatedModule(), rootAttachments = attachments).unindentedTreeLines
 
-  private def colouredLinesOf(root: ConsolidatedRoot): Vector[String] = humanReadableOutputOf(root).unindentedTreeLines
-
-  private def colouredLinesOfRun(run: AssembledRun): Vector[String] = colouredLinesOf(consolidatedRoot(Vector(consolidatedModule(Vector(run)))))
+  private def colouredLinesOfRun(run: AssembledRun): Vector[String] = outputOfRuns(run).unindentedTreeLines
 
   private def colouredLinesOfTestWithMessage(message: String): Vector[String] =
-    outputOfRunHolding(suiteNode("CalculatorSuite")(testNode("adds", succeeded.withMessages(providedMessage(message))))).unindentedTreeLines
+    outputOfRunHolding(suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.succeeded.withMessages(providedMessage(message))))).unindentedTreeLines
 
   "A text of the output" when {
 
@@ -56,72 +53,68 @@ final class HumanReadableOutputSpec extends AnyWordSpec with should.Matchers wit
     }
   }
 
-  "The line of" when {
-
-    "a module" should {
-      "be cyan" in {
-        colouredLinesOf(consolidatedRoot()) should contain("{cyan}[core.test]{reset}")
-      }
+  "The line of a module" should {
+    "be cyan" in {
+      outputOfModule(consolidatedModule()).unindentedTreeLines should contain("{cyan}[core.test]{reset}")
     }
+  }
 
-    "a run" should {
-      "be cyan" in {
-        colouredLinesOfRun(assembledRun(output = Vector(stdout("dividing now")))) should contain("{cyan}Run 1:{reset}")
-      }
+  "The line of a run" should {
+    "be cyan" in {
+      colouredLinesOfRun(assembledRun(output = Vector(stdout("dividing now")))) should contain("{cyan}Run 1:{reset}")
     }
+  }
 
-    "the root" should {
-      "be cyan" in {
-        colouredLinesOf(consolidatedRoot(attachments = Attachments(Vector.empty, Vector(CapturedLine.Stdout("discovering tests"))))) should
-          contain("{cyan}Consolidated tests:{reset}")
-      }
+  "The line of the root" should {
+    "be cyan" in {
+      colouredLinesOfRootWith(Attachments(Vector.empty, Vector(CapturedLine.Stdout("discovering tests")))) should contain("{cyan}Consolidated tests:{reset}")
     }
+  }
 
-    "a suite's name" should {
-      "be green" in {
-        outputOfRunHolding(suiteNode("CalculatorSuite")()).unindentedTreeLines should contain("{green}CalculatorSuite:{reset}")
-      }
+  "The line of a suite's name" should {
+    "be green" in {
+      outputOfRunHolding(suiteNode("CalculatorSuite")()).unindentedTreeLines should contain("{green}CalculatorSuite:{reset}")
     }
+  }
 
-    "a suite that did not run" should {
-      "show its not-run line in red" in {
-        outputOfRunHolding(suiteNode("CalculatorSuite", BuiltExecution.notRun)()).unindentedTreeLines should
-          contain("{red}samples.CalculatorSuite *** NOT RUN ***{reset}")
-      }
+  "A suite that did not run" should {
+    "show its not-run line in red" in {
+      outputOfRunHolding(suiteNode("CalculatorSuite", BuiltExecution.notRun)()).unindentedTreeLines should
+        contain("{red}samples.CalculatorSuite *** NOT RUN ***{reset}")
     }
+  }
 
-    "a captured stdout line" should {
-      "carry no colour" in {
-        colouredLinesOfRun(assembledRun(output = Vector(stdout("dividing now")))) should contain("[stdout] dividing now")
-      }
+  "A captured stdout line" should {
+    "carry no colour" in {
+      colouredLinesOfRun(assembledRun(output = Vector(stdout("dividing now")))) should contain("[stdout] dividing now")
     }
+  }
 
-    "a run that stopped" should {
-      "end with the run's stop line, in red" in {
-        colouredLinesOfRun(assembledRun(assembledEventStream(outcome = Some(RunOutcome.Stopped)))).lastOption shouldBe
-          Some("{red}*** RUN STOPPED ***{reset}")
-      }
+  "A run that stopped" should {
+    "end with the run's stop line, in red" in {
+      colouredLinesOfRun(assembledRun(assembledEventStream(outcome = Some(RunOutcome.Stopped)))).lastOption shouldBe
+        Some("{red}*** RUN STOPPED ***{reset}")
     }
+  }
 
-    "a run that aborted" should {
-      "show the run's abort and the lines under it in red" in {
-        val abort = runAbortedBy("""RunAborted(message: "out of memory", throwable: java.lang.OutOfMemoryError "Java heap space")""")
-        colouredLinesOfRun(assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted), abort = Some(abort)))).drop(2) shouldBe Vector(
-          "{red}*** RUN ABORTED ***{reset}",
-          "{red}out of memory{reset}",
-          "{red}java.lang.OutOfMemoryError: Java heap space{reset}",
-          "{red}...{reset}"
-        )
-      }
+  "A run that aborted" should {
+    "show the run's abort and the lines under it in red" in {
+      val abort = runAbortedBy("""RunAborted(message: "out of memory", throwable: java.lang.OutOfMemoryError "Java heap space")""")
+      colouredLinesOfRun(assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted), abort = Some(abort)))).drop(2) shouldBe Vector(
+        "{red}*** RUN ABORTED ***{reset}",
+        "{red}out of memory{reset}",
+        "{red}java.lang.OutOfMemoryError: Java heap space{reset}",
+        "{red}...{reset}"
+      )
     }
+  }
 
-    "the root's failures" should {
-      "show the root's abort and each failure in red" in {
-        colouredLinesOf(consolidatedRoot(attachments = Attachments(Vector("discovery failed"), Vector.empty))).takeRight(2) shouldBe Vector(
-          "{red}*** CONSOLIDATED TESTS ABORTED ***{reset}",
-          "{red}discovery failed{reset}"
-        )
-      }
+  "The root's failures" should {
+    "show the root's abort and each failure in red" in {
+      colouredLinesOfRootWith(Attachments(Vector("discovery failed"), Vector.empty)).takeRight(2) shouldBe Vector(
+        "{red}*** CONSOLIDATED TESTS ABORTED ***{reset}",
+        "{red}discovery failed{reset}"
+      )
     }
   }
 

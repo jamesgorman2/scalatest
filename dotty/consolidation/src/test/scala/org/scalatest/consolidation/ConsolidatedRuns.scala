@@ -6,6 +6,7 @@ import org.scalatest.Assertions
 import org.scalatest.events.BuiltEvent
 import org.scalatest.events.BuiltRunItem
 import org.scalatest.events.CapturedStream
+import org.scalatest.events.RunOutcome
 import org.scalatest.events.TestEventLogEvent
 import org.scalatest.events.TestRunBuilder
 import org.scalatest.events.TestRunPart
@@ -68,17 +69,17 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
       }
   }
 
-  def rootAssembledFrom(parts: TestRunPart*): ConsolidatedRoot = {
-    val assembly = TestRunBuilder.build(parts*).items.foldLeft(RunAssembly(module, None)) {
+  def runAssembledFrom(assembly: RunAssembly, parts: TestRunPart*): AssembledRun = {
+    val fed = TestRunBuilder.build(parts*).items.foldLeft(assembly) {
       case (assembly, BuiltRunItem.Event(built)) => assembly.added(built.event)
       case (assembly, BuiltRunItem.CapturedLine(stream, line)) => assembly.added(capturedLineOf(stream, line))
     }
-    consolidatedRoot(Vector(consolidatedModule(Vector(assembly.assembled(assembly.assembledWholeEventStream)))))
+    fed.assembled(fed.assembledWholeEventStream)
   }
 
   def outputAssembledFrom(eventLog: String): ColourMarkedOutput = outputAssembledFrom(TestRunPart.Events(eventLog))
 
-  def outputAssembledFrom(parts: TestRunPart*): ColourMarkedOutput = humanReadableOutputOf(rootAssembledFrom(parts*))
+  def outputAssembledFrom(parts: TestRunPart*): ColourMarkedOutput = outputOfRuns(runAssembledFrom(RunAssembly(module, None), parts*))
 
   def humanReadableOutputOf(root: ConsolidatedRoot, showsDurations: Boolean = false, coloured: Boolean = true): ColourMarkedOutput =
     ColourMarkedOutput(
@@ -86,8 +87,17 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
         .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(coloured)))
     )
 
-  def outputOfRunHolding(topLevelSuites: BuiltNode.Suite*): ColourMarkedOutput =
-    humanReadableOutputOf(consolidatedRoot(Vector(consolidatedModule(Vector(assembledRun(assembledEventStream(topLevelSuites)))))))
+  def outputOfModule(
+    module: ConsolidatedModule,
+    rootAttachments: Attachments = Attachments.none,
+    rootTimes: TimeRange = TimeRange.unmeasured,
+    showsDurations: Boolean = false
+  ): ColourMarkedOutput =
+    humanReadableOutputOf(consolidatedRoot(Vector(module), rootTimes, rootAttachments), showsDurations)
+
+  def outputOfRuns(runs: AssembledRun*): ColourMarkedOutput = outputOfModule(consolidatedModule(runs))
+
+  def outputOfRunHolding(topLevelSuites: BuiltNode.Suite*): ColourMarkedOutput = outputOfRuns(assembledRun(assembledEventStream(topLevelSuites)))
 
   /** Matches an output whose tree lines, with colour markers removed, show the lines `outline` names:
     *
@@ -301,6 +311,11 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   def addSqrtPropSpecRun(consolidation: Consolidation): Unit =
     consolidation.addRunOf(TestRunPart.Events(sqrtPropSpecEventLog))
+
+  val sqrtPropSpecRun: AssembledRun =
+    assembledRun(assembledEventStream(Vector(suiteNode("SqrtPropSpec")(testNode("sqrt of a square is the root", BuiltExecution.succeeded)))))
+
+  val runEndedAborted: AssembledRun = assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted)))
 }
 
 private[consolidation] object ConsolidatedRuns {

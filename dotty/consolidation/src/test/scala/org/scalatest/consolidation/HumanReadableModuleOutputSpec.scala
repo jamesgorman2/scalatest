@@ -1,19 +1,10 @@
 package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
-import org.scalatest.events.RunOutcome
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
 final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
-
-  private val sqrtPropSpecRun: AssembledRun =
-    assembledRun(assembledEventStream(Vector(suiteNode("SqrtPropSpec")(testNode("sqrt of a square is the root")))))
-
-  private val abortedRun: AssembledRun = assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted)))
-
-  private def outputOfModule(runs: Seq[AssembledRun], attachments: Attachments, rootAttachments: Attachments = Attachments.none): ColourMarkedOutput =
-    humanReadableOutputOf(consolidatedRoot(Vector(consolidatedModule(runs, attachments = attachments)), attachments = rootAttachments))
 
   Feature("A module's output and failures") {
 
@@ -26,7 +17,7 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
       )
 
       When("the library consolidates it")
-      val output = outputOfModule(Vector(sqrtPropSpecRun), attachments)
+      val output = outputOfModule(consolidatedModule(Vector(sqrtPropSpecRun), attachments = attachments))
 
       Then("the module's captured lines sit one level under its line, in the order attached")
       output should showLines(
@@ -56,7 +47,7 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
       val attachments = Attachments(Vector("no test result"), Vector(CapturedLine.Stdout("loading samples.Noisy")))
 
       When("the library consolidates it")
-      val output = outputOfModule(Vector(abortedRun), attachments)
+      val output = outputOfModule(consolidatedModule(Vector(runEndedAborted), attachments = attachments))
 
       Then("the run's line and its abort come first, then the module's captured line and abort, each one level under the module's line")
       output.plainTree shouldBe
@@ -92,7 +83,7 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
       val attachments = Attachments(Vector.empty, Vector(CapturedLine.Stdout("loading samples.Noisy")))
 
       When("the library consolidates it")
-      val output = outputOfModule(Vector.empty, attachments)
+      val output = outputOfModule(consolidatedModule(Vector.empty, attachments = attachments))
 
       Then("the module's line holds only the captured line")
       output.plainTree shouldBe
@@ -106,7 +97,7 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
       val rootAttachments = Attachments(Vector("root failure"), Vector.empty)
 
       When("the library consolidates it")
-      val output = outputOfModule(Vector.empty, moduleAttachments, rootAttachments)
+      val output = outputOfModule(consolidatedModule(Vector.empty, attachments = moduleAttachments), rootAttachments)
 
       Then("the module's captured line and abort sit under the module's line, itself under the root's line, before the root's abort")
       output.plainTree shouldBe

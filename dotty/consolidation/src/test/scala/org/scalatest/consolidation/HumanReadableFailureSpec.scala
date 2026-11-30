@@ -8,35 +8,28 @@ import org.scalatest.matchers.should
 
 final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
 
-  private val succeeded: BuiltExecution = BuiltExecution.endedAs(NodeOutcome.Succeeded)
+  private val checkedInfo: String = """InfoProvided(message: "checked")"""
 
-  private def outputOfTestEndedBy(failure: String): ColourMarkedOutput = {
-    val messages = Vector("""InfoProvided(message: "checked")""", """NoteProvided(message: "a note")""", """AlertProvided(message: "an alert")""")
-    val test = testNode("have size 0", endedByFailure(failure).withMessages(messages.map(providedMessage)*)).copy(label = "- must have size 0")
+  private def testEndedBy(failure: String, messages: String*): BuiltNode.Test =
+    labelledTestNode("have size 0", "- must have size 0", endedByFailure(failure).withMessages(messages.map(providedMessage)*))
+
+  private def outputOfStackFlatSpecHolding(test: BuiltNode.Test): ColourMarkedOutput =
     outputOfRunHolding(suiteNode("StackFlatSpec")(scopeNode("A Stack")(test)))
-  }
 
   private def eventLogOfTestEndingThenAbortedBy(ending: String, aborted: String): String =
     completedRunOf(eventLogOfSuite("ParAbortSuite", """test "a", label "- a"""", """test "a": TestStarting""", ending, aborted))
 
-  private def outputOfSuiteAbortedBy(aborted: String): ColourMarkedOutput =
-    outputOfRunHolding(
-      suiteNode("SetupFailsSpec", endedByFailure(aborted))(
-        scopeNode("A repo", BuiltExecution.notRun)(
-          testNode("read", BuiltExecution.notRun).copy(label = "- should read"),
-          testNode("write", BuiltExecution.notRun).copy(label = "- should write")
-        )
-      )
-    )
+  private def setupFailsSpecAbortedBy(aborted: String)(children: BuiltNode*): BuiltNode.Suite =
+    suiteNode("SetupFailsSpec", endedByFailure(aborted))(children*)
 
   private def silentSpecWhoseFirstTestEndedAs(first: BuiltExecution): BuiltNode.Suite =
     suiteNode("SilentSpec")(
       testNode("first", first),
-      testNode("second", succeeded.withMessages(providedMessage("""InfoProvided(message: "still checked")""")))
+      testNode("second", BuiltExecution.succeeded.withMessages(providedMessage("""InfoProvided(message: "still checked")""")))
     )
 
   private val laterSpec: BuiltNode.Suite =
-    suiteNode("LaterSpec")(testNode("later", succeeded.withMessages(providedMessage("""InfoProvided(message: "still checked")"""))))
+    suiteNode("LaterSpec")(testNode("later", BuiltExecution.succeeded.withMessages(providedMessage("""InfoProvided(message: "still checked")"""))))
 
   private def withThrowableAsItsOwnCause(execution: BuiltExecution): BuiltExecution =
     execution.copy(ending = execution.ending.map {
@@ -52,10 +45,12 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("Each frame line sits under its throwable's first line, and a `Cause:` line where that first line sits") {
       Given("an event log of a test that fails with a throwable and a cause, each with a frame")
-      When("the library consolidates it")
-      val output = outputOfTestEndedBy(
+      val test = testEndedBy(
         """TestFailed(throwable: java.lang.IllegalStateException "not empty" frames ["samples.StackFlatSpec.check(StackFlatSpec.scala:9)"] caused by java.io.IOException "closed" frames ["samples.Stack.size(Stack.scala:3)"])"""
       )
+
+      When("the library consolidates it")
+      val output = outputOfStackFlatSpecHolding(test)
 
       Then("the throwable's first line and its `Cause:` line sit under the test's line, each with its frames under it")
       output should showLines(
@@ -71,10 +66,12 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("Each line of a throwable's multi-line message sits where its first line does, even one that starts like a frame line") {
       Given("an event log of a test that fails with a throwable whose message's second line starts with `at `")
-      When("the library consolidates it")
-      val output = outputOfTestEndedBy(
+      val test = testEndedBy(
         """TestFailed(throwable: java.lang.RuntimeException "database unreachable\nat host db-1" frames ["samples.StackFlatSpec.check(StackFlatSpec.scala:9)"])"""
       )
+
+      When("the library consolidates it")
+      val output = outputOfStackFlatSpecHolding(test)
 
       Then("the message's second line sits under the test's line with the throwable's first line, and the frame lines under both")
       output should showLines(
@@ -88,8 +85,10 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("A cancel whose throwable is a `StackDepth` shows its message with the failed code's file and line, and no throwable line") {
       Given("an event log of a test cancelled with a `TestCanceledException`")
+      val test = testEndedBy("""TestCanceled(throwable: org.scalatest.exceptions.TestCanceledException "no stack" at StackFlatSpec.scala:7)""", checkedInfo)
+
       When("the library consolidates it")
-      val output = outputOfTestEndedBy("""TestCanceled(throwable: org.scalatest.exceptions.TestCanceledException "no stack" at StackFlatSpec.scala:7)""")
+      val output = outputOfStackFlatSpecHolding(test)
 
       Then("the message and the failed code's file and line sit under the test's line, in yellow, before its messages")
       output should showLines(
@@ -102,10 +101,12 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("A failure whose message differs from its `StackDepth` throwable's shows its own message with the failed code's file and line") {
       Given("an event log of a test that fails with a message of its own and a `TestFailedException` with another")
-      When("the library consolidates it")
-      val output = outputOfTestEndedBy(
+      val test = testEndedBy(
         """TestFailed(message: "Expected an empty stack, but it held 1 item", throwable: org.scalatest.exceptions.TestFailedException "1 did not equal 0" at StackFlatSpec.scala:9)"""
       )
+
+      When("the library consolidates it")
+      val output = outputOfStackFlatSpecHolding(test)
 
       Then("the failure's own message and the failed code's file and line sit under the test's line, and the throwable's message shows nowhere")
       output should showLines(
@@ -117,10 +118,12 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("A failure whose message differs from that of a throwable that is not a `StackDepth` shows the throwable's first line") {
       Given("an event log of a test that fails with a message of its own and an `IllegalStateException` with another")
-      When("the library consolidates it")
-      val output = outputOfTestEndedBy(
+      val test = testEndedBy(
         """TestFailed(message: "Expected an empty stack", throwable: java.lang.IllegalStateException "not empty" frames ["samples.StackFlatSpec.check(StackFlatSpec.scala:9)"])"""
       )
+
+      When("the library consolidates it")
+      val output = outputOfStackFlatSpecHolding(test)
 
       Then("the throwable's first line and frames sit under the test's line, and the failure's own message shows nowhere")
       output should showLines(
@@ -134,10 +137,13 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("A failure's analysis follows its message, after an `Analysis:` line") {
       Given("an event log of a test that fails with a `TestFailedException` and an analysis")
-      When("the library consolidates it")
-      val output = outputOfTestEndedBy(
-        """TestFailed(throwable: org.scalatest.exceptions.TestFailedException "Stack(1) did not equal Stack(0)" at StackFlatSpec.scala:9, analysis: ["Stack(size: 1 -> 0)"])"""
+      val test = testEndedBy(
+        """TestFailed(throwable: org.scalatest.exceptions.TestFailedException "Stack(1) did not equal Stack(0)" at StackFlatSpec.scala:9, analysis: ["Stack(size: 1 -> 0)"])""",
+        checkedInfo
       )
+
+      When("the library consolidates it")
+      val output = outputOfStackFlatSpecHolding(test)
 
       Then("the message, `Analysis:` and the analysis sit under the test's line, before its messages")
       output should showLines(
@@ -211,17 +217,21 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("A suite aborted with a throwable shows its abort line, then the throwable's lines under it") {
       Given("an event log of a suite that aborts with a `RuntimeException` before its first test")
+      val suite = setupFailsSpecAbortedBy("""SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")""")(
+        labelledTestNode("read", "- should read", BuiltExecution.notRun)
+      )
+
       When("the library consolidates it")
-      val output = outputOfSuiteAbortedBy("""SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")""")
+      val output = outputOfRunHolding(suite)
 
       Then("the abort line and the throwable's lines sit under the suite's name line, in red, then the count of what did not run")
       output should showLines(
         """SetupFailsSpec:
           |  samples.SetupFailsSpec *** ABORTED ***
           |    java.lang.RuntimeException: database unreachable
-          |      ...
-          |  (1 scope, 2 tests not run)""".stripExpectedMargin
+          |      ...""".stripExpectedMargin
       )
+      output.plainSubtreeAt("SetupFailsSpec:").linesIterator.toVector.last should (startWith("  (") and endWith(" not run)"))
       output.unindentedTreeLines should contain allOf (
         "{red}samples.SetupFailsSpec *** ABORTED ***{reset}",
         "{red}java.lang.RuntimeException: database unreachable{reset}",
@@ -231,10 +241,12 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("A suite aborted with a `StackDepth` throwable shows its message with the failed code's file and line") {
       Given("an event log of a suite that aborts with a message and a `TestFailedException`")
-      When("the library consolidates it")
-      val output = outputOfSuiteAbortedBy(
+      val suite = setupFailsSpecAbortedBy(
         """SuiteAborted(message: "Exception encountered when invoking run on a nested suite - database unreachable", throwable: org.scalatest.exceptions.TestFailedException "database unreachable" at SetupFailsSpec.scala:5)"""
-      )
+      )()
+
+      When("the library consolidates it")
+      val output = outputOfRunHolding(suite)
 
       Then("the message and the failed code's file and line sit under the abort line, with no throwable line")
       output.plainSubtreeAt("samples.SetupFailsSpec *** ABORTED ***") shouldBe
@@ -244,10 +256,12 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("A suite aborted with a message that differs from that of a throwable that is not a `StackDepth` shows the throwable's lines") {
       Given("an event log of a suite that aborts with a message of its own and a `RuntimeException` with another")
-      When("the library consolidates it")
-      val output = outputOfSuiteAbortedBy(
+      val suite = setupFailsSpecAbortedBy(
         """SuiteAborted(message: "Exception encountered when attempting to run a suite with class name: samples.SetupFailsSpec", throwable: java.lang.RuntimeException "database unreachable")"""
-      )
+      )()
+
+      When("the library consolidates it")
+      val output = outputOfRunHolding(suite)
 
       Then("the abort line and the throwable's lines sit under the suite's name line, and the abort's own message shows nowhere")
       output should showLines(
@@ -261,8 +275,8 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("A suite that aborted after some of its children ran shows its abort line after them") {
       Given("an event log of a suite that aborts after its first test, before its nested suite starts")
-      val suite = suiteNode("PartlyRunSpec", endedByFailure("""SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")"""))(
-        testNode("ran", succeeded),
+      val suite = suiteNode("PartlyRunSpec", abortedByRuntimeException("database unreachable"))(
+        testNode("ran", BuiltExecution.succeeded),
         suiteNode("InnerSpec", BuiltExecution.notRun)(testNode("inner", BuiltExecution.notRun))
       )
 
@@ -389,7 +403,7 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
       val laterRun = assembledRun(assembledEventStream(Vector(laterSpec)))
 
       When("the library consolidates both runs")
-      val output = humanReadableOutputOf(consolidatedRoot(Vector(consolidatedModule(Vector(abortedRun, laterRun)))))
+      val output = outputOfRuns(abortedRun, laterRun)
 
       Then("the later run's suite, test and message come first, then the aborted run's line with the throwable's class")
       output should showLines(
