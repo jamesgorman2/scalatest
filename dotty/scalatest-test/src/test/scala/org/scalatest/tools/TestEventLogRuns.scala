@@ -231,13 +231,16 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     InMemoryRun(eventLog.map(_.lines), reported)
   }
 
-  private def inMemoryRunDispatched(withEventLog: Boolean)(run: (DispatchReporter, Option[TestEventLogEmitter]) => Unit): InMemoryRun = {
+  private def inMemoryRunThroughDispatchReporter(withEventLog: Boolean)(
+    run: (DispatchReporter, Event => Unit, Option[TestEventLogEmitter]) => Unit
+  ): InMemoryRun = {
     inMemoryRun(withEventLog) { emitter =>
       val reporter = new ReceivingReporter
       TestEventLogEmitter.endedAfter(emitter) {
         val dispatch = new DispatchReporter(List(reporter))
-        dispatch.registerTestEventLogHandOff(TestEventLogEmitter.handOffTo(emitter))
-        run(dispatch, emitter)
+        val handOffToTestEventLog = TestEventLogEmitter.handOffTo(emitter)
+        dispatch.registerTestEventLogHandOff(handOffToTestEventLog)
+        run(dispatch, handOffToTestEventLog, emitter)
       }
       reporter.events
     }
@@ -249,9 +252,9 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     filter: Filter = Filter.default,
     configMap: ConfigMap = ConfigMap.empty
   ): InMemoryRun = {
-    inMemoryRunDispatched(withEventLog) { (dispatch, emitter) =>
-      val handOffToTestEventLog = TestEventLogEmitter.handOffTo(emitter)
-      // The run events that Framework#ScalaTestRunner sends, sent as it sends them.
+    inMemoryRunThroughDispatchReporter(withEventLog) { (dispatch, handOffToTestEventLog, emitter) =>
+      // The run events that Framework#ScalaTestRunner sends, sent as it sends them. Framework counts the run's summary
+      // itself; here the DispatchReporter adds it to the run's last event before handing that event to the event log.
       def sendRunEvent(event: Event): Unit = {
         if (TestEventLogHandOff.isHandedOffByDispatchReporter(event)) {
           dispatch.reportAndHandOff(event)
@@ -347,7 +350,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     parallelThreadCount: Option[Int] = None
   ): InMemoryRun = {
     // Wired as Runner.run wires it.
-    inMemoryRunDispatched(withEventLog) { (dispatch, emitter) =>
+    inMemoryRunThroughDispatchReporter(withEventLog) { (dispatch, handOffToTestEventLog, emitter) =>
       Runner.doRunRunRunDaDoRunRun(
         dispatch = dispatch,
         suitesList = suiteClassNames.toList.map(suiteClassName => SuiteParam(suiteClassName, Array.empty, Array.empty, Array.empty)),
@@ -370,7 +373,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
         suffixes = None,
         chosenStyleSet = Set.empty,
         testSortingReporterTimeout = testSortingReporterTimeout,
-        handOffToTestEventLog = TestEventLogEmitter.handOffTo(emitter),
+        handOffToTestEventLog = handOffToTestEventLog,
         startOfTopLevelSuite = TestEventLogEmitter.startOfTopLevelSuiteFor(emitter),
         readRunAgainFile = fileName => fail(s"the run was given no file of suites to run again, yet read $fileName")
       )
