@@ -95,7 +95,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
   private def throwableOfTestFailed(runWithEventLog: RunWithEventLog): DecodedThrowable =
     runWithEventLog.decodedTestEvents.collectFirst { case failed: DecodedEvent.TestFailed => failed.throwable }.flatten.getOrElse(fail("no TestFailed holds a throwable"))
 
-  private def eventScenarios(
+  private def eventScenario(
     scenario: String,
     suite: String,
     suiteClassName: String,
@@ -188,7 +188,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
     )
 
     rows.foreach { (style, outcome, suiteClassName, reportedMessagesAndClose, fails) =>
-      eventScenarios(
+      eventScenario(
         s"MessagesSpec, $style: a test that $outcome",
         s"$style whose test is empty calls info, note, alert and markup in that order, then $outcome",
         suiteClassName,
@@ -215,7 +215,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       val text = newInstanceOf(reportedText.suiteClassName).asInstanceOf[ReportsText].text
       val suite = SuiteOfOneTest("TextSuite", reportedText.suiteClassName, "reports")
       val messageField = s""""message":"${reportedText.textAsWritten}","""
-      eventScenarios(
+      eventScenario(
         s"Text: ${reportedText.description}",
         s"an AnyFunSuite whose test reports calls info with ${reportedText.description}, then fails with it",
         reportedText.suiteClassName,
@@ -234,7 +234,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       )
     }
 
-    eventScenarios(
+    eventScenario(
       "A cause chain with a suppressed throwable",
       "an AnyFunSuite whose test throws an IllegalStateException whose cause is an IOException and which suppresses a RuntimeException",
       "samples.ThrowSuite",
@@ -266,7 +266,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
 
     val pathnameUnfilled = "Please set the environment variable SCALACTIC_FILL_FILE_PATHNAMES to yes at compile time to enable this feature."
 
-    eventScenarios(
+    eventScenario(
       "A StackDepth exception",
       "an AnyFunSuite in file FailSuite.scala whose test t calls fail(\"boom\") at line 7",
       "samples.FailSuite",
@@ -292,7 +292,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       }
     )
 
-    eventScenarios(
+    eventScenario(
       "A property check failure",
       "an AnyFunSuite whose test t runs a forAll from TableDrivenPropertyChecks whose property fails",
       "samples.PropertyCheckFailSuite",
@@ -302,7 +302,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       linesOfFailSuite("samples.PropertyCheckFailSuite", """"throwable":{"propertyCheck":true},""")
     )
 
-    eventScenarios(
+    eventScenario(
       "A throwable whose message is null",
       "an AnyFunSuite whose test t throws new RuntimeException()",
       "samples.NullMessageFailSuite",
@@ -316,7 +316,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       }
     )
 
-    eventScenarios(
+    eventScenario(
       "An assertion with analysis",
       "an AnyFunSuite whose test t asserts that two instances of a case class differing in one field are equal",
       "samples.AnalysisFailSuite",

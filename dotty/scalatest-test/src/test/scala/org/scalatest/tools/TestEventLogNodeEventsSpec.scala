@@ -29,7 +29,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
 
   import TestEventLogNodeEventsSpec.*
 
-  private def runAndDecoderScenarios(
+  private def runScenario(
     scenario: String,
     suite: String,
     suiteClassName: String,
@@ -86,7 +86,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
     }
   }
 
-  private def runAndDecoderScenariosInAnyOrder(
+  private def runScenarioInAnyOrder(
     scenario: String,
     suite: String,
     suiteClassName: String,
@@ -151,7 +151,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       }
     }
 
-    runAndDecoderScenarios(
+    runScenario(
       "A suite whose tests run",
       "an AnyFunSpec declaring scope A Stack, holding scope when empty, holding tests is empty and pops, each succeeding",
       "samples.StackFunSpec",
@@ -159,7 +159,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       stackFunSpec
     )
 
-    runAndDecoderScenarios(
+    runScenario(
       "A suite whose beforeAll throws",
       "an AnyWordSpec declaring scope A repo, holding tests read and write, whose beforeAll throws",
       "samples.SetupFailsSpec",
@@ -167,7 +167,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       setupFailsSpec
     )
 
-    runAndDecoderScenarios(
+    runScenario(
       "Nested suites sit under the suite that nests them",
       "a suite with no tests that nests two suites, each with one test that succeeds",
       "samples.OuterSuites",
@@ -176,7 +176,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       nestedSuiteIds = List("samples.Inner1Suite", "samples.Inner2Suite")
     )
 
-    runAndDecoderScenarios(
+    runScenario(
       "Sibling scopes of one text",
       "an AnyFunSpec declaring scope s twice, the first holding test t and the second test u",
       "samples.TwinScopesFunSpec",
@@ -184,7 +184,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       twinScopesFunSpec
     )
 
-    runAndDecoderScenarios(
+    runScenario(
       "Sibling scopes of one text in an async suite",
       "an AsyncFunSpec declaring scope s twice, the first holding test t and the second test u",
       "samples.TwinScopesAsyncFunSpec",
@@ -192,7 +192,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       twinScopesAsyncFunSpec
     )
 
-    runAndDecoderScenarios(
+    runScenario(
       "A path suite whose tests run",
       "a PathAnyFunSpec declaring scope A Stack, holding test is empty and scope when full, which holds test pops, each test succeeding",
       "samples.StackPathFunSpec",
@@ -200,7 +200,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       stackPathFunSpec
     )
 
-    runAndDecoderScenarios(
+    runScenario(
       "A suite with no registration tree",
       "a Suite that overrides testNames as b and a, tags a to be ignored, and overrides runTest to report TestStarting and TestSucceeded itself",
       "samples.UnregisteredSuite",
@@ -208,7 +208,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       unregisteredSuite
     )
 
-    runAndDecoderScenarios(
+    runScenario(
       "An async suite whose tests run one after another",
       "an AsyncFunSpec declaring scope A Stack, holding test is empty, which succeeds, and test pops, which is ignored",
       "samples.StackAsyncFunSpec",
@@ -216,7 +216,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       stackAsyncFunSpec
     )
 
-    runAndDecoderScenarios(
+    runScenario(
       "A suite wraps its reporter in its own",
       "an AnyFunSuite whose tests a and b succeed, and whose run passes on its reporter wrapped in one that forwards each event",
       "samples.ForwardingSuite",
@@ -224,7 +224,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       forwardingSuite
     )
 
-    runAndDecoderScenarios(
+    runScenario(
       "A suite runs its tests with the reporter its run was given",
       "an AnyFunSuite whose runTest passes on, in place of the reporter it is given, the reporter the suite's run was given",
       "samples.KeepsItsRunsReporterSuite",
@@ -232,7 +232,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       keepsItsRunsReporterSuite
     )
 
-    runAndDecoderScenarios(
+    runScenario(
       "An async suite runs its tests with the reporter its run was given",
       "an AsyncFunSpec with tests t and u, whose runTest passes on, in place of the reporter it is given, the reporter the suite's run was given",
       "samples.KeepsItsRunsReporterAsyncSpec",
@@ -240,7 +240,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       keepsItsRunsReporterAsyncSpec
     )
 
-    runAndDecoderScenarios(
+    runScenario(
       "A suite with a tag excluded and a test ignored",
       "an AnyFunSuite declaring tests fast, slow and later, of which slow is tagged samples.Slow and later is ignored",
       "samples.FilteredSuite",
@@ -249,7 +249,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       arguments = List("-l", "samples.Slow")
     )
 
-    runAndDecoderScenariosInAnyOrder(
+    runScenarioInAnyOrder(
       "Tests run in parallel by the command-line runner",
       "an AnyFunSuite mixing in ParallelTestExecution, whose tests a and b succeed",
       "samples.ParFunSuite",
@@ -260,7 +260,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       List("-P2")
     )
 
-    runAndDecoderScenariosInAnyOrder(
+    runScenarioInAnyOrder(
       "The events of tests in random order are assigned to their own nodes",
       "an AnyFunSuite mixing in RandomTestOrder, registering tests a, b and c in that order, each succeeding",
       "samples.ShuffledSuite",
@@ -270,7 +270,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       Nil
     )
 
-    runAndDecoderScenarios(
+    runScenario(
       "The suite running one test in parallel throws",
       "an AnyFunSuite mixing in ParallelTestExecution, whose one test is a, and whose run throws when given a test name",
       "samples.ParAbortSuite",
@@ -283,7 +283,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
 
   Feature("A suite's class name") {
 
-    runAndDecoderScenarios(
+    runScenario(
       "A suite that completes",
       "an AnyFunSuite whose one test, 'adds', succeeds",
       "samples.AddSuite",
@@ -291,7 +291,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       completingAddSuite
     )
 
-    runAndDecoderScenarios(
+    runScenario(
       "A nested suite's beforeAll throws",
       "a suite with no tests nesting an AnyWordSpec whose beforeAll throws",
       "samples.SetupFailsSuites",
@@ -300,7 +300,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       nestedSuiteIds = List("samples.SetupFailsSpec")
     )
 
-    runAndDecoderScenarios(
+    runScenario(
       "A suite's constructor throws",
       "a suite class whose constructor throws",
       "samples.ThrowingConstructorSpec",
@@ -374,7 +374,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       }
     }
 
-    runAndDecoderScenarios(
+    runScenario(
       "The command-line runner aborts on an OutOfMemoryError",
       "an AnyFunSuite whose one test throws OutOfMemoryError",
       "samples.AbortSuite",
@@ -387,7 +387,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
 
   Feature("Nested suites run in other ways") {
 
-    runAndDecoderScenarios(
+    runScenario(
       "A Suites nests one instance twice",
       "a suite with no tests whose two nested suites are one instance of an AnyFunSuite with one test",
       "samples.TwiceSuites",
@@ -399,7 +399,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
 
   Feature("A test run more than once") {
 
-    runAndDecoderScenarios(
+    runScenario(
       "A suite runs a failed test again",
       "an AnyFunSuite whose runTest runs a test a second time where the first fails, and whose one test calls info, then fails the first time and succeeds the second",
       "samples.RetrySuite",
@@ -410,7 +410,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
 
   Feature("A suite run more than once") {
 
-    runAndDecoderScenarios(
+    runScenario(
       "A suite's run runs its tests twice",
       "an AnyFunSuite with one test, whose run calls super.run twice",
       "samples.RunsTwiceSuite",
@@ -418,7 +418,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       runsTwiceSuite
     )
 
-    runAndDecoderScenarios(
+    runScenario(
       "An async suite's run runs its tests twice",
       "an AsyncFunSpec with one test, whose run calls super.run twice",
       "samples.RunsTwiceAsyncSpec",
@@ -429,7 +429,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
 
   Feature("Messages") {
 
-    runAndDecoderScenarios(
+    runScenario(
       "A DocSpec's markup",
       "a DocSpec, which is private to ScalaTest's package, whose document is one markup snippet",
       "org.scalatest.samples.MarkupDocSpec",
@@ -437,7 +437,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       markupDocSpec
     )
 
-    runAndDecoderScenarios(
+    runScenario(
       "A suite's own messages",
       "an AnyFunSuite that calls info before each test, and declares an info after its one test",
       "samples.AnnouncingSuite",
@@ -445,7 +445,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with GivenWhenThen
       announcingSuite
     )
 
-    runAndDecoderScenarios(
+    runScenario(
       "An info between two children of a scope",
       "an AnyFunSpec whose scope A Stack declares test is empty, then calls info, then declares scope when full",
       "samples.ScopeInfoFunSpec",
