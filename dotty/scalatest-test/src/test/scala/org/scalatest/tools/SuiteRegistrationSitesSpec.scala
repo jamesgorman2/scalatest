@@ -767,19 +767,20 @@ final class SuiteRegistrationSitesSpec extends AnyWordSpec with Matchers with Te
 
 final class SuiteRegistrationUnderABuildToolSpec extends AnyFreeSpec with Matchers with TestEventLogRuns {
 
+  private def instancesRunByScalaTestRunner(withEventLog: Boolean): Vector[(Suite, SuiteRegistration)] =
+    RegistrationProbeSuite.instancesRunIn {
+      runByScalaTestRunner(classOf[RegistrationProbeSuite].getName, withEventLog)
+      ()
+    }
+
   "A suite run by a build tool" - {
     "runs its test in the context of its registration, when given the runner argument" in {
-      thisProcess
-      TemporaryEventLog.in { eventLogFile =>
-        val ran = RegistrationProbeSuite.instancesRunIn {
-          launched(Launch.ByFramework, classOf[RegistrationProbeSuite].getName, runnerArgument(eventLogFile))
-        }
-        ran.map((_, registrationAsItRan) => registrationAsItRan ne SuiteRegistration.none) shouldBe Vector(true)
-      }
+      val ran = instancesRunByScalaTestRunner(withEventLog = true)
+      ran.map((_, registrationAsItRan) => registrationAsItRan ne SuiteRegistration.none) shouldBe Vector(true)
     }
 
     "finds no registration while it runs without the runner argument" in {
-      val ran = RegistrationProbeSuite.instancesRunIn(launched(Launch.ByFramework, classOf[RegistrationProbeSuite].getName, Nil))
+      val ran = instancesRunByScalaTestRunner(withEventLog = false)
       ran.map((_, registrationAsItRan) => registrationAsItRan) shouldBe Vector(SuiteRegistration.none)
     }
   }

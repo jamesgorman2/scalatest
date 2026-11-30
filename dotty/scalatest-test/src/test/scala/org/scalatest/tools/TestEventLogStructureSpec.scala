@@ -45,22 +45,36 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
     launch: Launch = Launch.ByFramework,
     events: StatedEvents = StatedEvents.none
   ): Unit = {
-    Scenario(scenario) {
+    scenarioOfAStructure(scenario, suite, launch.named, arguments, holds, structure, events) {
       thisProcess
-      Given(suite)
       TemporaryEventLog.in { eventLogFile =>
-        When(s"${launch.named} runs it with ${("the runner argument" :: arguments).mkString(" and ")}")
         launched(launch, structure.suiteClassName, arguments ++ runnerArgument(eventLogFile))
-        val lines = TemporaryEventLog.lines(eventLogFile)
-
-        Then(s"the event log's one structure holds $holds")
-        if (events.description.nonEmpty) {
-          And(events.description)
-        }
-        structureLinesOf(lines) shouldBe Vector(structure.line)
-        EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(runHolding(structure, events))) shouldBe None
-        lines.filter(events.mustNotHold) shouldBe empty
+        TemporaryEventLog.lines(eventLogFile)
       }
+    }
+  }
+
+  private def scenarioOfAStructure(
+    scenario: String,
+    suite: String,
+    launcher: String,
+    arguments: List[String],
+    holds: String,
+    structure: StatedStructure,
+    events: StatedEvents
+  )(eventLogWithTheArgument: => Vector[String]): Unit = {
+    Scenario(scenario) {
+      Given(suite)
+      When(s"$launcher runs it with ${("the runner argument" :: arguments).mkString(" and ")}")
+      val lines = eventLogWithTheArgument
+
+      Then(s"the event log's one structure holds $holds")
+      if (events.description.nonEmpty) {
+        And(events.description)
+      }
+      structureLinesOf(lines) shouldBe Vector(structure.line)
+      EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(runHolding(structure, events))) shouldBe None
+      lines.filter(events.mustNotHold) shouldBe empty
     }
   }
 
@@ -95,8 +109,7 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
 
   private final case class RegistrationThatThrows(
     suite: String,
-    suiteClassName: String,
-    launch: Launch,
+    run: RunDriver,
     reports: Vector[String],
     eventLogIs: String
   )
@@ -124,8 +137,7 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
     suitesWhoseRegistrationThrows.map { (suite, sampleName, thrown) =>
       RegistrationThatThrows(
         suite,
-        "samples." + sampleName,
-        Launch.ByRunner,
+        driverLaunching(Launch.ByRunner, "samples." + sampleName),
         Vector(s"RunAborted, thrown $thrown"),
         "run started\nrun: RunAborted\nrun ended aborted"
       )
@@ -133,18 +145,25 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
       suitesWhoseRegistrationThrows.map { (suite, sampleName, thrown) =>
         RegistrationThatThrows(
           s"a suite nesting $suite, and counting none of its tests",
-          "samples.Nests" + sampleName,
-          launch,
+          driverOf(launch, "samples.Nests" + sampleName),
           Vector(s"SuiteStarting Nests$sampleName", s"SuiteAborted Nests$sampleName, thrown $thrown", "RunCompleted"),
           "run started\nrun: RunStarting"
         )
       }
     }
 
-  private def thrownByFrameworkTask(suiteClassName: String, arguments: Seq[String]): String = {
-    val runner = frameworkRunner(arguments)
-    try thrownBy(scala.util.Try(execute(runner, suiteClassName, new RecordingLogger)).failed.toOption)
-    finally runner.done()
+  private def driverOf(launch: Launch, suiteClassName: String): RunDriver = {
+    launch match {
+      case Launch.ByFramework => driverRunningByScalaTestRunner(suiteClassName)
+      case Launch.ByRunner => driverLaunching(launch, suiteClassName)
+    }
+  }
+
+  private def thrownByFrameworkTask(suiteClassName: String, emitter: Option[TestEventLogEmitter]): String = {
+    eventsReportedByScalaTestRunnerAlongside(emitter) { runner =>
+      try thrownBy(scala.util.Try(execute(runner, suiteClassName, new RecordingLogger)).failed.toOption)
+      finally runner.done()
+    }._2
   }
 
   private def scopeHoldingTests(scopeText: String, testNamesAndLabels: (String, String)*): NodePath => List[String] = { suite =>
@@ -465,47 +484,42 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
 
     registrationsThatThrowFromFrameworkTasks.foreach { (suite, suiteClassName, thrown) =>
       Scenario(s"A build tool runs $suite") {
-        thisProcess
         Given(suite)
         When("a build tool runs it without the runner argument")
-        val thrownWithoutTheArgument = thrownByFrameworkTask(suiteClassName, Nil)
+        val thrownWithoutTheArgument = thrownByFrameworkTask(suiteClassName, None)
 
         Then("the suite's task throws what the registration threw")
         thrownWithoutTheArgument shouldBe thrown
 
-        TemporaryEventLog.in { eventLogFile =>
-          When("a build tool runs it with the runner argument")
-          val thrownWithTheArgument = thrownByFrameworkTask(suiteClassName, runnerArgument(eventLogFile))
+        When("a build tool runs it with the runner argument")
+        val eventLog = new InMemoryEventLog
+        val thrownWithTheArgument = thrownByFrameworkTask(suiteClassName, Some(eventLog.emitter))
 
-          Then("the suite's task throws the same")
-          thrownWithTheArgument shouldBe thrown
+        Then("the suite's task throws the same")
+        thrownWithTheArgument shouldBe thrown
 
-          And("the event log holds no structure")
-          EventLogComparison.mismatchWhenIs(
-            eventLogOf(eventLogFile),
-            built("run started\nrun: RunStarting\nrun: RunCompleted\nrun ended completed")
-          ) shouldBe None
-        }
+        And("the event log holds no structure")
+        EventLogComparison.mismatchWhenIs(
+          decoded(eventLog.lines),
+          built("run started\nrun: RunStarting\nrun: RunCompleted\nrun ended completed")
+        ) shouldBe None
       }
     }
 
     registrationsThatThrow.foreach { registration =>
-      Scenario(s"${registration.launch.named.capitalize} runs ${registration.suite}") {
-        thisProcess
+      Scenario(s"${registration.run.launcher.capitalize} runs ${registration.suite}") {
         Given(registration.suite)
-        When(s"${registration.launch.named} runs it without the runner argument")
-        val reportedWithoutTheArgument = reported(eventsReportedWhenLaunched(registration.launch, registration.suiteClassName, Nil))
+        When(s"${registration.run.launcher} runs it without the runner argument")
+        val reportedWithoutTheArgument = reported(registration.run.reportedWithoutTheArgument())
 
         Then(ReportersAreTold.inOrderAmongOthers(registration.reports))
         reportedWithoutTheArgument shouldBe registration.reports
 
-        TemporaryEventLog.in { eventLogFile =>
-          When(s"${registration.launch.named} runs it with the runner argument")
-          eventsReportedWhenLaunched(registration.launch, registration.suiteClassName, runnerArgument(eventLogFile))
+        When(s"${registration.run.launcher} runs it with the runner argument")
+        val lines = registration.run.eventLogWithTheArgument()
 
-          Then("the event log holds no structure of the suite")
-          EventLogComparison.mismatchWhenIs(eventLogOf(eventLogFile), built(registration.eventLogIs)) shouldBe None
-        }
+        Then("the event log holds no structure of the suite")
+        EventLogComparison.mismatchWhenIs(decoded(lines), built(registration.eventLogIs)) shouldBe None
       }
     }
 
@@ -652,13 +666,15 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
 
   Feature("A suite's class name") {
 
-    structureScenario(
+    scenarioOfAStructure(
       "A suite's constructor throws",
       "a suite class whose constructor throws",
+      Launch.ByFramework.named,
       Nil,
       "the suite alone, with the class that failed to construct",
-      StatedStructure("ThrowingConstructorSpec", "samples.ThrowingConstructorSpec", "", _ => Nil)
-    )
+      StatedStructure("ThrowingConstructorSpec", "samples.ThrowingConstructorSpec", "", _ => Nil),
+      StatedEvents.none
+    )(eventLogLinesOf(runByScalaTestRunner("samples.ThrowingConstructorSpec", withEventLog = true)))
   }
 }
 

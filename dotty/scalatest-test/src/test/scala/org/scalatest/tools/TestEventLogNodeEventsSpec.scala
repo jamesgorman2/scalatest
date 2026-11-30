@@ -270,7 +270,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
     scenarioWhereTheEventLogIs(
       "A suite's constructor throws",
       "a suite class whose constructor throws",
-      driverLaunching(Launch.ByFramework, "samples.ThrowingConstructorSpec"),
+      driverRunningByScalaTestRunner("samples.ThrowingConstructorSpec"),
       "a structure holding the suite, every structure holding it giving it the class that failed to construct, and in this order after it the suite's SuiteAborted",
       throwingConstructorSpec
     )
@@ -306,39 +306,36 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
   Feature("The run in its test event log") {
 
     Scenario("A slowpoke alert") {
-      thisProcess
       Given("an AnyFunSuite whose one test sleeps 3 seconds, then succeeds")
-      TemporaryEventLog.in { eventLogFile =>
-        When("a build tool runs it with the runner argument and -W 1 1")
-        val events = eventsReportedWhenLaunched(Launch.ByFramework, "samples.SlowSuite", List("-W", "1", "1") ++ runnerArgument(eventLogFile))
-        val lines = TemporaryEventLog.lines(eventLogFile)
+      When("a build tool runs it with the runner argument and -W 1 1")
+      val run = runByScalaTestRunner("samples.SlowSuite", withEventLog = true, slowpokeDetection = Some(SlowpokeConfig(1000L, 1000L)))
+      val lines = eventLogLinesOf(run)
 
-        Then("each line of the run's test event log decodes to one event")
-        val eventLog = decoded(lines)
+      Then("each line of the run's test event log decodes to one event")
+      val eventLog = decoded(lines)
 
-        And("the event log holds the test's TestStarting, an AlertProvided assigned to the run, and the test's TestSucceeded, in that order")
-        StatedLines.mismatchWhenHoldsInOrder(lines, slowSuiteAlertedWithAnyMessage) shouldBe None
-        EventLogComparison.mismatchWhenHoldsInOrder(eventLog, built(slowSuiteAlerted.eventLogInNotation)) shouldBe None
+      And("the event log holds the test's TestStarting, an AlertProvided assigned to the run, and the test's TestSucceeded, in that order")
+      StatedLines.mismatchWhenHoldsInOrder(lines, slowSuiteAlertedWithAnyMessage) shouldBe None
+      EventLogComparison.mismatchWhenHoldsInOrder(eventLog, built(slowSuiteAlerted.eventLogInNotation)) shouldBe None
 
-        And("for each AlertProvided the emitter receives before the run ends, the event log holds a run: AlertProvided with that alert's message, in the order the emitter received the alerts")
-        // The slowpoke timer hands each alert to the emitter and then to the reporters, on its one thread, and no reporter
-        // reorders an alert assigned to no suite. So the alerts reported before RunCompleted are the event log's first
-        // alerts, in the same order. An alert sent as the run ends reaches the reporters after RunCompleted, once the
-        // event log has closed.
-        val alertsReported = events.takeWhile(!_.isInstanceOf[RunCompleted]).collect { case alert: AlertProvided => alert.message }
-        val alertsInEventLog = eventLog.collect { case TestEventLogEvent.ScalaTestEvent(execution, alert: DecodedEvent.AlertProvided) =>
-          execution.map(_.node) -> alert.message
-        }
-        alertsReported.head should startWith("Test still running after ")
-        alertsReported.head should endWith(": suite name: SlowSuite, test name: sleeps.")
-        alertsInEventLog.take(alertsReported.size) shouldBe alertsReported.map(message => None -> message)
-
-        And("no AlertProvided is assigned to the test or its suite")
-        alertsInEventLog.filter((node, _) => node.isDefined) shouldBe Vector.empty
-
-        And("its other events are the run's, and those of the suite and its test assigned to their own nodes")
-        EventLogComparison.mismatchWhenIs(eventLog.filterNot(isAlert), built(slowSuiteWithoutItsAlerts.eventLogInNotation)) shouldBe None
+      And("for each AlertProvided the emitter receives before the run ends, the event log holds a run: AlertProvided with that alert's message, in the order the emitter received the alerts")
+      // The slowpoke timer hands each alert to the emitter and then to the reporters, on its one thread, and no reporter
+      // reorders an alert assigned to no suite. So the alerts reported before RunCompleted are the event log's first
+      // alerts, in the same order. An alert sent as the run ends reaches the reporters after RunCompleted, once the
+      // event log has closed.
+      val alertsReported = run.reported.takeWhile(!_.isInstanceOf[RunCompleted]).collect { case alert: AlertProvided => alert.message }
+      val alertsInEventLog = eventLog.collect { case TestEventLogEvent.ScalaTestEvent(execution, alert: DecodedEvent.AlertProvided) =>
+        execution.map(_.node) -> alert.message
       }
+      alertsReported.head should startWith("Test still running after ")
+      alertsReported.head should endWith(": suite name: SlowSuite, test name: sleeps.")
+      alertsInEventLog.take(alertsReported.size) shouldBe alertsReported.map(message => None -> message)
+
+      And("no AlertProvided is assigned to the test or its suite")
+      alertsInEventLog.filter((node, _) => node.isDefined) shouldBe Vector.empty
+
+      And("its other events are the run's, and those of the suite and its test assigned to their own nodes")
+      EventLogComparison.mismatchWhenIs(eventLog.filterNot(isAlert), built(slowSuiteWithoutItsAlerts.eventLogInNotation)) shouldBe None
     }
 
     scenarioWhereTheEventLogIs(

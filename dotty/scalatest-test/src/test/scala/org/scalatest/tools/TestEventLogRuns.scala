@@ -98,12 +98,18 @@ private[tools] object EventLogLines {
   }
 }
 
-private[tools] final class InMemoryEventLog(written: ByteArrayOutputStream = new ByteArrayOutputStream) {
+private[tools] final class InMemoryEventLog {
+  private val closed = new AtomicBoolean
+  private val written = new ByteArrayOutputStream {
+    override def close(): Unit = closed.set(true)
+  }
   written.write(TestEventLogEncoder.runStarted(InMemoryEventLog.startedBy.pid, InMemoryEventLog.startedBy.startTime.toString).getBytes(StandardCharsets.UTF_8))
 
   val emitter: TestEventLogEmitter = TestEventLogEmitter.appendingTo(written)
 
   def lines: Vector[String] = EventLogLines.of(new String(written.toByteArray, StandardCharsets.UTF_8))
+
+  def isClosed: Boolean = closed.get
 }
 
 private[tools] object InMemoryEventLog {
@@ -113,15 +119,12 @@ private[tools] object InMemoryEventLog {
 
 // Starts as TestEventLogEmitter.startedIfGiven does, but in memory and only for the given event log file.
 private[tools] final class InMemoryEventLogToStart(eventLogFile: Path) {
-  private val closed = new AtomicBoolean
   private val started = new AtomicReference[Option[InMemoryEventLog]](None)
 
   val start: Option[String] => Option[TestEventLogEmitter] = {
     case None => None
     case Some(startedFile) if startedFile == eventLogFile.toString =>
-      val eventLog = new InMemoryEventLog(new ByteArrayOutputStream {
-        override def close(): Unit = closed.set(true)
-      })
+      val eventLog = new InMemoryEventLog
       started.set(Some(eventLog))
       Some(eventLog.emitter)
     case Some(startedFile) =>
@@ -130,7 +133,7 @@ private[tools] final class InMemoryEventLogToStart(eventLogFile: Path) {
 
   def wasStarted: Boolean = started.get.isDefined
 
-  def isClosed: Boolean = closed.get
+  def isClosed: Boolean = started.get.exists(_.isClosed)
 
   def lines: Vector[String] = started.get.fold(Vector.empty)(_.lines)
 }
@@ -261,7 +264,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
   protected def frameworkRunSummary(arguments: Seq[String])(executeTasks: SbtRunner => Unit): String =
     summaryAfterExecuting(frameworkRunner(arguments))(executeTasks)
 
-  private def summaryAfterExecuting(runner: SbtRunner)(executeTasks: SbtRunner => Unit): String = {
+  protected def summaryAfterExecuting(runner: SbtRunner)(executeTasks: SbtRunner => Unit): String = {
     val executed = Try(executeTasks(runner))
     val summary = runner.done()
     executed.get
@@ -346,12 +349,12 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     )
   }
 
-  protected def driverRunningByScalaTestRunner(suiteClassName: String): RunDriver =
+  protected def driverRunningByScalaTestRunner(suiteClassName: String, configMap: ConfigMap = ConfigMap.empty): RunDriver =
     RunDriver(
       Launch.ByFramework.named,
-      Nil,
-      () => runByScalaTestRunner(suiteClassName, withEventLog = false).reported,
-      () => eventLogLinesOf(runByScalaTestRunner(suiteClassName, withEventLog = true))
+      configMap.toList.map((key, value) => s"-D$key=$value"),
+      () => runByScalaTestRunner(suiteClassName, withEventLog = false, configMap = configMap).reported,
+      () => eventLogLinesOf(runByScalaTestRunner(suiteClassName, withEventLog = true, configMap = configMap))
     )
 
   protected def driverLaunching(launch: Launch, suiteClassName: String, arguments: List[String] = Nil): RunDriver =
@@ -368,16 +371,16 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
       }
     )
 
-  private def eventsReportedByScalaTestRunner(
+  protected def eventsReportedByScalaTestRunnerAlongside[A](
     emitter: Option[TestEventLogEmitter],
-    configMap: ConfigMap,
-    tagsToExclude: Set[String],
-    slowpokeDetection: Option[SlowpokeConfig]
-  )(executeTasks: SbtRunner => Unit): Vector[Event] = {
+    configMap: ConfigMap = ConfigMap.empty,
+    tagsToExclude: Set[String] = Set.empty,
+    slowpokeDetection: Option[SlowpokeConfig] = None
+  )(use: Framework#ScalaTestRunner => A): (Vector[Event], A) = {
     val slowpokeConfig = slowpokeDetection.getOrElse(frameworksSlowpokeConfigWhenDetectionIsOff)
-    RunRecordingReporter.eventsReportedIn {
+    RunRecordingReporter.eventsReportedAlongside {
       val framework = new Framework
-      val runner = new framework.ScalaTestRunner(
+      use(new framework.ScalaTestRunner(
         runArgs = Array.empty,
         loader = getClass.getClassLoader,
         tagsToInclude = Set.empty,
@@ -406,8 +409,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
         concurrentConfig = ArgsParser.parseConcurrentConfig(Nil),
         testSortingReporterTimeout = testSortingReporterTimeout,
         testEventLogEmitter = emitter
-      )
-      summaryAfterExecuting(runner)(executeTasks)
+      ))
     }
   }
 
@@ -419,9 +421,9 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     slowpokeDetection: Option[SlowpokeConfig] = None
   ): InMemoryRun = {
     inMemoryRun(withEventLog) { emitter =>
-      eventsReportedByScalaTestRunner(emitter, configMap, tagsToExclude, slowpokeDetection) { runner =>
-        execute(runner, suiteClassName, new RecordingLogger)
-      }
+      eventsReportedByScalaTestRunnerAlongside(emitter, configMap, tagsToExclude, slowpokeDetection) { runner =>
+        summaryAfterExecuting(runner)(execute(_, suiteClassName, new RecordingLogger))
+      }._1
     }
   }
 

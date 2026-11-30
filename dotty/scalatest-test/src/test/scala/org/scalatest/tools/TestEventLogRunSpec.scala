@@ -1,20 +1,16 @@
 package org.scalatest.tools
 
 import java.io.FileNotFoundException
-import java.io.ObjectOutputStream
-import java.net.Socket
-import java.nio.file.Files
 import java.nio.file.Paths
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.scalatest.GivenWhenThen
 import org.scalatest.events.EventLogComparison
 import org.scalatest.events.Ordinal
-import org.scalatest.events.RunCompleted
 import org.scalatest.events.RunStopped
 import org.scalatest.events.TestEventLogEvent
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should.Matchers
-import sbt.testing.Runner as SbtRunner
 
 final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with Matchers with TestEventLogRuns {
 
@@ -57,20 +53,20 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
     else noRunAgainFileToRead(fileName)
   }
 
-  private def endThreadsLeftByDoneThrowing(runner: SbtRunner, subProcessServer: Array[String]): Unit = {
-    val scalaTestRunner = runner.asInstanceOf[Framework#ScalaTestRunner]
-    val socket = new Socket(subProcessServer(0), subProcessServer(1).toInt)
-    try {
-      val events = new ObjectOutputStream(socket.getOutputStream)
-      // The server thread is no daemon, and ends only when it reads RunCompleted, RunStopped or RunAborted.
-      events.writeObject(RunCompleted(new Ordinal(1)))
-      events.flush()
-      scalaTestRunner.serverThread.get.foreach(_.join(TimeUnit.SECONDS.toMillis(runTimeLimitSeconds)))
-    } finally {
-      socket.close()
-      scalaTestRunner.dispatchReporter.dispatchDisposeAndWaitUntilDone()
+  private def eventLogWithTheArgument(run: EndedRun): Vector[String] = {
+    run.launch match {
+      case Launch.ByFramework => eventLogLinesOf(runByScalaTestRunner(run.suiteClassName, withEventLog = true))
+      case Launch.ByRunner =>
+        thisProcess
+        TemporaryEventLog.in { eventLogFile =>
+          launched(run.launch, run.suiteClassName, runnerArgument(eventLogFile))
+          TemporaryEventLog.lines(eventLogFile)
+        }
     }
   }
+
+  private def summaryOfARunOfSqrtPropSpec(emitter: Option[TestEventLogEmitter]): String =
+    eventsReportedByScalaTestRunnerAlongside(emitter)(summaryAfterExecuting(_)(execute(_, "samples.SqrtPropSpec", new RecordingLogger)))._2
 
   Feature("The run in its test event log") {
 
@@ -104,40 +100,33 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
 
     runsThatEnd.foreach { run =>
       Scenario(s"A run of ${run.description}, launched by ${run.launch.named}, ends ${run.ended}") {
-        thisProcess
         Given(run.description)
-        TemporaryEventLog.in { eventLogFile =>
-          When(s"${run.launch.named} runs it with the runner argument")
-          launched(run.launch, run.suiteClassName, runnerArgument(eventLogFile))
-          val lines = TemporaryEventLog.lines(eventLogFile)
+        When(s"${run.launch.named} runs it with the runner argument")
+        val lines = eventLogWithTheArgument(run)
 
-          Then(s"the event log's last event is that the run ended ${run.ended}")
-          lines.last shouldBe TestEventLogLine.runEnded(run.ended)
-          EventLogComparison.mismatchWhenIs(decoded(lines).takeRight(1), built(s"run ended ${run.ended}")) shouldBe None
-        }
+        Then(s"the event log's last event is that the run ended ${run.ended}")
+        lines.last shouldBe TestEventLogLine.runEnded(run.ended)
+        EventLogComparison.mismatchWhenIs(decoded(lines).takeRight(1), built(s"run ended ${run.ended}")) shouldBe None
       }
     }
 
     Scenario("The events of a build tool's run that fall outside every suite are assigned to the run") {
-      thisProcess
       Given("a suite whose one property succeeds")
-      TemporaryEventLog.in { eventLogFile =>
-        When("a build tool runs it with the runner argument")
-        launched(Launch.ByFramework, "samples.SqrtPropSpec", runnerArgument(eventLogFile))
+      When("a build tool runs it with the runner argument")
+      val lines = eventLogLinesOf(runByScalaTestRunner("samples.SqrtPropSpec", withEventLog = true))
 
-        Then("the event log holds the run's start, its run events assigned to the run, and its end, in that order")
-        EventLogComparison.mismatchWhenHoldsInOrder(
-          eventLogOf(eventLogFile),
-          built(
-            """
-            run started
-            run: RunStarting(testCount: 0)
-            run: RunCompleted
-            run ended completed
-            """
-          )
-        ) shouldBe None
-      }
+      Then("the event log holds the run's start, its run events assigned to the run, and its end, in that order")
+      EventLogComparison.mismatchWhenHoldsInOrder(
+        decoded(lines),
+        built(
+          """
+          run started
+          run: RunStarting(testCount: 0)
+          run: RunCompleted
+          run ended completed
+          """
+        )
+      ) shouldBe None
     }
 
     Scenario("The command-line runner, given a suite by name, writes the suite's structure and events between the run's events") {
@@ -250,11 +239,21 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
   Feature("A build tool's run whose done() throws before it sends RunCompleted") {
 
     Scenario("A build tool's runner whose done() is interrupted while it waits for a sub-process's events closes its event log") {
-      thisProcess
-      TemporaryEventLog.in { eventLogFile =>
+      val eventLog = new InMemoryEventLog
+      eventsReportedByScalaTestRunnerAlongside(Some(eventLog.emitter)) { runner =>
         Given("a build tool's runner constructed with the runner argument, waiting for the events of a sub-process")
-        val runner = frameworkRunner(runnerArgument(eventLogFile))
-        val subProcessServer = runner.remoteArgs()
+        // done() waits for the thread that relays a sub-process's events, so a thread that waits for nothing else stands in for it.
+        val subProcessEventsEnd = new CountDownLatch(1)
+        val serverThread = new Thread(
+          () => {
+            subProcessEventsEnd.await(runTimeLimitSeconds, TimeUnit.SECONDS)
+            ()
+          },
+          "waits as a sub-process's server thread"
+        )
+        serverThread.setDaemon(true)
+        serverThread.start()
+        runner.serverThread.set(Some(serverThread))
         try {
           When("its done() is called by a thread that has been interrupted")
           Then("done() throws InterruptedException")
@@ -263,7 +262,7 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
 
           And("the event log is the run's start and its RunStarting, without the run's end")
           EventLogComparison.mismatchWhenIs(
-            eventLogOf(eventLogFile),
+            decoded(eventLog.lines),
             built(
               """
               run started
@@ -273,10 +272,12 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
           ) shouldBe None
 
           And("the event log file is not held open, so it can be moved")
-          val moved = Files.move(eventLogFile, eventLogFile.resolveSibling("moved.log"))
-          TemporaryEventLog.namesIn(moved.getParent) shouldBe Set("moved.log")
+          eventLog.isClosed shouldBe true
         } finally {
-          endThreadsLeftByDoneThrowing(runner, subProcessServer)
+          subProcessEventsEnd.countDown()
+          serverThread.join(TimeUnit.SECONDS.toMillis(runTimeLimitSeconds))
+          runner.dispatchReporter.dispatchDisposeAndWaitUntilDone()
+          runner.execSvc.shutdown()
         }
       }
     }
@@ -285,70 +286,57 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
   Feature("A build tool's run that a test stops") {
 
     Scenario("A build tool's run whose first suite requests a stop gives its later suite no structure") {
-      thisProcess
       Given("StopSuite, whose failing first test requests a stop through StopOnFailure")
       And("AddSuite")
-      TemporaryEventLog.in { eventLogFile =>
-        When("a build tool runs them, in that order, in one run with the runner argument")
-        frameworkRunSummary(runnerArgument(eventLogFile))(executeInOrder(_, List("org.scalatest.samples.StopSuite", "samples.AddSuite")))
-        val events = eventLogOf(eventLogFile)
-
-        Then("the event log gives StopSuite a structure")
-        classNamesGivenTo("StopSuite", events) shouldBe Vector("org.scalatest.samples.StopSuite")
-
-        And("the event log gives AddSuite no structure")
-        classNamesGivenTo("AddSuite", events) shouldBe empty
+      When("a build tool runs them, in that order, in one run with the runner argument")
+      val eventLog = new InMemoryEventLog
+      eventsReportedByScalaTestRunnerAlongside(Some(eventLog.emitter)) {
+        summaryAfterExecuting(_)(executeInOrder(_, List("org.scalatest.samples.StopSuite", "samples.AddSuite")))
       }
+      val events = decoded(eventLog.lines)
+
+      Then("the event log gives StopSuite a structure")
+      classNamesGivenTo("StopSuite", events) shouldBe Vector("org.scalatest.samples.StopSuite")
+
+      And("the event log gives AddSuite no structure")
+      classNamesGivenTo("AddSuite", events) shouldBe empty
     }
 
     Scenario("A build tool's run whose suite requests a stop ends the events assigned to the run with RunStopped") {
-      thisProcess
       Given("StopSuite, whose failing first test requests a stop through StopOnFailure")
-      TemporaryEventLog.in { eventLogFile =>
-        When("a build tool runs it with the runner argument")
-        launched(Launch.ByFramework, "org.scalatest.samples.StopSuite", runnerArgument(eventLogFile))
+      When("a build tool runs it with the runner argument")
+      val lines = eventLogLinesOf(runByScalaTestRunner("org.scalatest.samples.StopSuite", withEventLog = true))
 
-        Then("the last event the event log assigns to the run is RunStopped")
-        val runEvents = eventLogOf(eventLogFile).collect { case runEvent @ TestEventLogEvent.ScalaTestEvent(None, _) => runEvent }
-        EventLogComparison.mismatchWhenIs(runEvents.takeRight(1), built("run: RunStopped")) shouldBe None
-      }
+      Then("the last event the event log assigns to the run is RunStopped")
+      val runEvents = decoded(lines).collect { case runEvent @ TestEventLogEvent.ScalaTestEvent(None, _) => runEvent }
+      EventLogComparison.mismatchWhenIs(runEvents.takeRight(1), built("run: RunStopped")) shouldBe None
     }
   }
 
   Feature("A run whose sub-process stops") {
 
     Scenario("A build tool's runner relays a sub-process's RunStopped and still ends its event log with its own RunCompleted") {
-      thisProcess
-      TemporaryEventLog.in { eventLogFile =>
+      val eventLog = new InMemoryEventLog
+      eventsReportedByScalaTestRunnerAlongside(Some(eventLog.emitter)) { runner =>
         Given("a build tool's runner constructed with the runner argument, waiting for the events of a sub-process")
-        val runner = frameworkRunner(runnerArgument(eventLogFile))
-        val subProcessServer = runner.remoteArgs()
-
         When("the sub-process sends RunStopped, and the runner is done")
-        val socket = new Socket(subProcessServer(0), subProcessServer(1).toInt)
-        try {
-          val events = new ObjectOutputStream(socket.getOutputStream)
-          events.writeObject(RunStopped(new Ordinal(0)))
-          events.flush()
-          runner.asInstanceOf[Framework#ScalaTestRunner].serverThread.get.foreach(_.join(TimeUnit.SECONDS.toMillis(runTimeLimitSeconds)))
-        } finally {
-          socket.close()
-        }
+        // The runner's server thread relays a sub-process's RunStopped to its dispatch reporter, as here.
+        runner.dispatchReporter(RunStopped(new Ordinal(0)))
         runner.done()
-
-        Then("the event log is the run's start, its RunStarting, its RunCompleted and its end, completed")
-        EventLogComparison.mismatchWhenIs(
-          eventLogOf(eventLogFile),
-          built(
-            """
-            run started
-            run: RunStarting(testCount: 0)
-            run: RunCompleted
-            run ended completed
-            """
-          )
-        ) shouldBe None
       }
+
+      Then("the event log is the run's start, its RunStarting, its RunCompleted and its end, completed")
+      EventLogComparison.mismatchWhenIs(
+        decoded(eventLog.lines),
+        built(
+          """
+          run started
+          run: RunStarting(testCount: 0)
+          run: RunCompleted
+          run ended completed
+          """
+        )
+      ) shouldBe None
     }
   }
 
@@ -421,23 +409,16 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
     }
 
     Scenario("A build tool's run given the runner argument returns no end-of-run summary") {
-      thisProcess
       Given("a suite whose one property succeeds")
-      TemporaryEventLog.in { eventLogFile =>
-        When("a build tool runs it with no argument, and again with the runner argument alone")
-        val runnerWithoutArgument = frameworkRunner(Nil)
-        execute(runnerWithoutArgument, "samples.SqrtPropSpec", new RecordingLogger)
-        val summaryWithoutArgument = runnerWithoutArgument.done()
-        val runnerWithArgument = frameworkRunner(runnerArgument(eventLogFile))
-        execute(runnerWithArgument, "samples.SqrtPropSpec", new RecordingLogger)
-        val summaryWithArgument = runnerWithArgument.done()
+      When("a build tool runs it with no argument, and again with the runner argument alone")
+      val summaryWithoutArgument = summaryOfARunOfSqrtPropSpec(None)
+      val summaryWithArgument = summaryOfARunOfSqrtPropSpec(Some(new InMemoryEventLog().emitter))
 
-        Then("done() returns the end-of-run summary without the runner argument")
-        summaryWithoutArgument should include("Run completed in")
+      Then("done() returns the end-of-run summary without the runner argument")
+      summaryWithoutArgument should include("Run completed in")
 
-        And("done() returns nothing with it")
-        summaryWithArgument shouldBe ""
-      }
+      And("done() returns nothing with it")
+      summaryWithArgument shouldBe ""
     }
 
     Scenario("The command-line runner rejects the graphic reporter given alongside the runner argument") {

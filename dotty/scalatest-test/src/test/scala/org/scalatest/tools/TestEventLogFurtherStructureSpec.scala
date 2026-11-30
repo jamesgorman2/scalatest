@@ -1,6 +1,7 @@
 package org.scalatest.tools
 
 import java.util.concurrent.ConcurrentLinkedQueue
+import org.scalatest.ConfigMap
 import org.scalatest.GivenWhenThen
 import org.scalatest.events.Event
 import org.scalatest.events.EventLogComparison
@@ -38,39 +39,56 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
     eventLogIsOnlyTheStated: Boolean = true,
     structures: Option[Int] = None,
     classNameOfEveryStructure: Option[SuiteNameAndClassName] = None
+  ): Unit =
+    scenarioOfARunBy(
+      scenario,
+      suite,
+      driverLaunching(launch, suiteClassName, arguments),
+      eventLogHolds,
+      stated,
+      eventLogIsOnlyTheStated,
+      structures,
+      classNameOfEveryStructure
+    )
+
+  private def scenarioOfARunBy(
+    scenario: String,
+    suite: String,
+    run: RunDriver,
+    eventLogHolds: String,
+    stated: StatedRun,
+    eventLogIsOnlyTheStated: Boolean = true,
+    structures: Option[Int] = None,
+    classNameOfEveryStructure: Option[SuiteNameAndClassName] = None
   ): Unit = {
     Scenario(scenario) {
-      thisProcess
       Given(suite)
-      When(s"${launch.named} runs it without the runner argument")
-      val reportedWithoutTheArgument = ReportedEvents.of(eventsReportedWhenLaunched(launch, suiteClassName, arguments))
+      When(s"${run.launcher} runs it without the runner argument")
+      val reportedWithoutTheArgument = ReportedEvents.of(run.reportedWithoutTheArgument())
 
       Then(ReportersAreTold.inOrder(stated.reported))
       reportedWithoutTheArgument shouldBe stated.reported
 
-      TemporaryEventLog.in { eventLogFile =>
-        When(s"${launch.named} runs it with ${("the runner argument" :: arguments).mkString(" and ")}")
-        eventsReportedWhenLaunched(launch, suiteClassName, arguments ++ runnerArgument(eventLogFile))
-        val lines = TemporaryEventLog.lines(eventLogFile)
+      When(s"${run.launcher} runs it with ${("the runner argument" :: run.arguments).mkString(" and ")}")
+      val lines = run.eventLogWithTheArgument()
 
-        Then(s"the event log ${if (eventLogIsOnlyTheStated) "is" else "holds, in order,"} $eventLogHolds")
-        if (eventLogIsOnlyTheStated) {
-          StatedLines.mismatchWhenIs(lines, stated.eventLogInFormat) shouldBe None
-          EventLogComparison.mismatchWhenIs(decoded(lines), built(stated.eventLogInNotation)) shouldBe None
-        } else {
-          StatedLines.mismatchWhenHoldsInOrder(lines, stated.eventLogInFormat) shouldBe None
-          EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(stated.eventLogInNotation)) shouldBe None
-        }
-        structures.foreach { count =>
-          And(s"the event log holds $count structure${if (count == 1) "" else "s"}")
-          structuresIn(lines) shouldBe count
-        }
-        classNameOfEveryStructure.foreach { case SuiteNameAndClassName(suiteName, className) =>
-          And(s"every structure holding $suiteName gives it class name $className")
-          val classNames = classNamesGivenTo(suiteName, decoded(lines))
-          classNames should not be empty
-          classNames.distinct shouldBe Vector(className)
-        }
+      Then(s"the event log ${if (eventLogIsOnlyTheStated) "is" else "holds, in order,"} $eventLogHolds")
+      if (eventLogIsOnlyTheStated) {
+        StatedLines.mismatchWhenIs(lines, stated.eventLogInFormat) shouldBe None
+        EventLogComparison.mismatchWhenIs(decoded(lines), built(stated.eventLogInNotation)) shouldBe None
+      } else {
+        StatedLines.mismatchWhenHoldsInOrder(lines, stated.eventLogInFormat) shouldBe None
+        EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(stated.eventLogInNotation)) shouldBe None
+      }
+      structures.foreach { count =>
+        And(s"the event log holds $count structure${if (count == 1) "" else "s"}")
+        structuresIn(lines) shouldBe count
+      }
+      classNameOfEveryStructure.foreach { case SuiteNameAndClassName(suiteName, className) =>
+        And(s"every structure holding $suiteName gives it class name $className")
+        val classNames = classNamesGivenTo(suiteName, decoded(lines))
+        classNames should not be empty
+        classNames.distinct shouldBe Vector(className)
       }
     }
   }
@@ -79,10 +97,10 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
 
   Feature("A suite run through ConfigMapWrapperSuite") {
 
-    scenarioOfARun(
+    scenarioOfARunBy(
       "A suite run through ConfigMapWrapperSuite, by a build tool",
       "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), declaring scope 'A config' holding test 'reads'",
-      "samples.ConfigSpec",
+      driverRunningByScalaTestRunner("samples.ConfigSpec"),
       "the structure of the wrapped class, then the suite's events, and no other structure",
       configSpec,
       eventLogIsOnlyTheStated = false,
@@ -156,17 +174,14 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
     )
 
     Scenario("A build tool runs a wrapped suite whose constructor throws given an empty config map") {
-      thisProcess
       Given("a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), whose constructor throws IllegalStateException(\"no db\") where its config map lacks db")
       val suiteClassName = "samples.ConfigWithoutDbFailsSpec"
       val thrownByTheTask = "java.lang.reflect.InvocationTargetException caused by java.lang.IllegalStateException: no db"
-      def thrownAndReported(arguments: List[String], eventHandler: EventHandler): (String, Vector[String]) = {
-        var thrown = "nothing"
-        val events = RunRecordingReporter.eventsReportedIn {
-          val runner = frameworkRunner(arguments ++ List("-C", classOf[RunRecordingReporter].getName))
+      def thrownAndReported(emitter: Option[TestEventLogEmitter], eventHandler: EventHandler): (String, Vector[String]) = {
+        val (events, thrown) = eventsReportedByScalaTestRunnerAlongside(emitter) { runner =>
           try {
-            scala.util.Try(execute(runner, suiteClassName, eventHandler, new RecordingLogger)).failed.foreach { failure =>
-              thrown = s"${failure.getClass.getName} caused by ${failure.getCause.getClass.getName}: ${failure.getCause.getMessage}"
+            scala.util.Try(execute(runner, suiteClassName, eventHandler, new RecordingLogger)).failed.toOption.fold("nothing") { failure =>
+              s"${failure.getClass.getName} caused by ${failure.getCause.getClass.getName}: ${failure.getCause.getMessage}"
             }
           } finally runner.done()
         }
@@ -174,22 +189,21 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       }
 
       When("a build tool runs it without the runner argument")
-      thrownAndReported(Nil, _ => ()) shouldBe ((thrownByTheTask, configWithoutDbFailsSpec.reported))
+      thrownAndReported(None, _ => ()) shouldBe ((thrownByTheTask, configWithoutDbFailsSpec.reported))
 
-      TemporaryEventLog.in { eventLogFile =>
-        When("a build tool runs it with the runner argument")
-        val handled = new ConcurrentLinkedQueue[sbt.testing.Event]
-        val (thrown, _) = thrownAndReported(runnerArgument(eventLogFile), event => handled.add(event))
-        val lines = TemporaryEventLog.lines(eventLogFile)
+      When("a build tool runs it with the runner argument")
+      val eventLog = new InMemoryEventLog
+      val handled = new ConcurrentLinkedQueue[sbt.testing.Event]
+      val (thrown, _) = thrownAndReported(Some(eventLog.emitter), event => handled.add(event))
+      val lines = eventLog.lines
 
-        Then("the execute of the task for the suite throws that InvocationTargetException, and the build tool's test-interface event handler receives no event for the suite")
-        thrown shouldBe thrownByTheTask
-        handled.asScala.toVector.map(_.fullyQualifiedName) shouldBe Vector.empty
+      Then("the execute of the task for the suite throws that InvocationTargetException, and the build tool's test-interface event handler receives no event for the suite")
+      thrown shouldBe thrownByTheTask
+      handled.asScala.toVector.map(_.fullyQualifiedName) shouldBe Vector.empty
 
-        And("the event log is the suite's structure, its SuiteStarting and its SuiteAborted, and the run's events")
-        StatedLines.mismatchWhenIs(lines, configWithoutDbFailsSpec.eventLogInFormat) shouldBe None
-        EventLogComparison.mismatchWhenIs(decoded(lines), built(configWithoutDbFailsSpec.eventLogInNotation)) shouldBe None
-      }
+      And("the event log is the suite's structure, its SuiteStarting and its SuiteAborted, and the run's events")
+      StatedLines.mismatchWhenIs(lines, configWithoutDbFailsSpec.eventLogInFormat) shouldBe None
+      EventLogComparison.mismatchWhenIs(decoded(lines), built(configWithoutDbFailsSpec.eventLogInNotation)) shouldBe None
     }
 
     Scenario("The command-line runner, given -s, runs a wrapped suite whose constructor throws given an empty config map") {
@@ -254,13 +268,12 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       classNameOfEveryStructure = Some(SuiteNameAndClassName("ConfigSetupFailsSpec", "samples.ConfigSetupFailsSpec"))
     )
 
-    scenarioOfARun(
+    scenarioOfARunBy(
       "A wrapped suite's constructor throws given the run's config map",
       "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), whose constructor throws where its config map holds db",
-      "samples.ConfigWithDbFailsSpec",
+      driverRunningByScalaTestRunner("samples.ConfigWithDbFailsSpec", ConfigMap("db" -> "on")),
       "a structure holding the suite, every structure holding it giving it the wrapped class's name, and in this order after it the suite's SuiteAborted",
       configWithDbFailsSpec,
-      arguments = List("-Ddb=on"),
       eventLogIsOnlyTheStated = false,
       classNameOfEveryStructure = Some(SuiteNameAndClassName("ConfigWithDbFailsSpec", "samples.ConfigWithDbFailsSpec"))
     )

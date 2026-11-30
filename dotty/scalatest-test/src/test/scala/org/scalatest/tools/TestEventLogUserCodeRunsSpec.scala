@@ -851,7 +851,7 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with TestEventLo
       "A custom @WrapWith wrapper runs the class it wraps",
       "a suite annotated @WrapWith(classOf[DelegatingSuite]) declaring scope 'A Stack' holding test 'pops', where " +
         "DelegatingSuite gives the wrapped instance's names and tests as its own and runs that instance in its place",
-      driverLaunching(Launch.ByFramework, "samples.StackSpec"),
+      driverRunningByScalaTestRunner("samples.StackSpec"),
       "the wrapper's structure, the suite's SuiteStarting, then a further structure of the wrapped instance's tree, " +
         "in which 'pops' keeps the node path of the wrapper's 'A Stack pops', before the instance's events",
       stackSpec
@@ -868,7 +868,7 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with TestEventLo
       "A suite annotated @WrapWith with a wrapper other than ConfigMapWrapperSuite",
       "an AnyFunSpec annotated @WrapWith(classOf[DelegatingSuite]) declaring scope 'A Stack' holding test 'pops', where " +
         "DelegatingSuite gives the wrapped instance's names and tests as its own and runs that instance in its place",
-      driverLaunching(Launch.ByFramework, "samples.StackSpec"),
+      driverRunningByScalaTestRunner("samples.StackSpec"),
       "a structure holding the suite, giving it the wrapper's class name, and after it the suite's SuiteCompleted",
       stackSpec
     ) { lines =>
