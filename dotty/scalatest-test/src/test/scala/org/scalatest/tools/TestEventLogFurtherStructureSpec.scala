@@ -96,11 +96,11 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
 
     Scenario("A suite run through ConfigMapWrapperSuite, discovered by the command-line runner with -R and no -s") {
       Given("a runpath holding one suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), declaring scope 'A config' holding test 'reads'")
-      val suitesOnTheRunpath = Set("samples.ConfigSpec")
+      val discovery = driverRunningThroughDiscoverySuite(Set("samples.ConfigSpec"))
 
       When("the command-line runner discovers and runs the runpath's suites without the runner argument, and again with it")
-      val reportedWithoutTheArgument = ReportedEvents.of(runThroughDiscoverySuite(suitesOnTheRunpath, withEventLog = false).reported)
-      val lines = eventLogLinesOf(runThroughDiscoverySuite(suitesOnTheRunpath, withEventLog = true))
+      val reportedWithoutTheArgument = ReportedEvents.of(discovery.reportedWithoutTheArgument())
+      val lines = discovery.eventLogWithTheArgument()
 
       Then(ReportersAreTold.inOrderWithoutTheArgument(configSpecDiscovered.reported))
       reportedWithoutTheArgument shouldBe configSpecDiscovered.reported
@@ -189,11 +189,11 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
 
     Scenario("The command-line runner discovers with -R, without -s, a wrapped suite whose constructor throws given an empty config map") {
       Given("a runpath holding one suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), whose constructor throws where its config map lacks db")
-      val suitesOnTheRunpath = Set("samples.ConfigWithoutDbFailsSpec")
+      val discovery = driverRunningThroughDiscoverySuite(Set("samples.ConfigWithoutDbFailsSpec"))
 
       When("the command-line runner discovers and runs the runpath's suites without the runner argument, and again with it")
-      val reportedWithoutTheArgument = ReportedEvents.of(runThroughDiscoverySuite(suitesOnTheRunpath, withEventLog = false).reported)
-      val lines = eventLogLinesOf(runThroughDiscoverySuite(suitesOnTheRunpath, withEventLog = true))
+      val reportedWithoutTheArgument = ReportedEvents.of(discovery.reportedWithoutTheArgument())
+      val lines = discovery.eventLogWithTheArgument()
 
       Then(ReportersAreTold.inOrderWithoutTheArgument(configWithoutDbFailsDiscovered.reported))
       reportedWithoutTheArgument shouldBe configWithoutDbFailsDiscovered.reported

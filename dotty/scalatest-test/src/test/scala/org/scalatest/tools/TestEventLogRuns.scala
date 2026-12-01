@@ -389,6 +389,11 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
       runByDoRunRunRunDaDoRunRun(List(suiteClassName), withEventLog, configMap, parallelThreadCount = parallelThreadCount)
     }
 
+  protected def driverRunningThroughDiscoverySuite(suiteClassNames: Set[String]): RunDriver =
+    driverOfInMemoryRun(Launch.ByRunner.named, Nil) { withEventLog =>
+      runThroughDiscoverySuite(suiteClassNames, withEventLog)
+    }
+
   protected def driverOf(launch: Launch, suiteClassName: String): RunDriver = {
     launch match {
       case Launch.ByFramework => driverRunningByScalaTestRunner(suiteClassName)
