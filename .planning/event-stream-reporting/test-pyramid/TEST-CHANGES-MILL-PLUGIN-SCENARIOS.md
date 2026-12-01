@@ -305,15 +305,20 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
 - **Depends on** MP-028.
 - **Source** First analysis § 1.3, "How this was checked" qualification 3, § 10; levels analysis § 2.4.
 
-### MP-057 Move the R5 scenarios to the module run
+### MP-057 Move the R5 scenarios to the module run, and reword the root's times scenario
 
 - **Subject**
   - `IT/TestCommandFormattingCharactersSpec.scala` "With d, the line for the module core.test ends with its duration".
   - `IT/OutputOfEachWorkerSpec.scala` "Without test parallelism, the module's time spans its runs, and each fork group's worker writes its event log in the group's processFolder".
   - `IT/JsonOutputRootSpec.scala` "The root's times enclose the module's, the module's enclose the run's, and no test event log records the root's or the module's times".
   - `IT/LibraryWithoutMillSpec.scala` "Replaying the test command's run through the library writes the same JSON text".
-- **Problem** Out of place. Each checks the module's timing or what the plugin feeds the library, which have no seam until R5 (with R1 for the root's times and the library feed).
-- **End state** Move to the MP-022 class body over a stub launcher, with the MP-014 class where the root is involved. The worker folders are MP-027.
+- **Problem** Out of place, and wrong wording in the `JsonOutputRootSpec` scenario. Each scenario checks the module's timing or what the plugin feeds the library, which have no seam until R5 (with R1 for the root's times and the library feed). At the module run, a stub launcher stands in for the worker's emitter, which writes the event log. The `JsonOutputRootSpec` scenario's step "the run's test event log holds no event for the root or the module", and its title's clause "and no test event log records the root's or the module's times", then claim a check that the moved automation cannot make. That claim is an essential error under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5.
+- **End state** Move to the MP-022 class body over a stub launcher, with the MP-014 class where the root is involved. The worker folders are MP-027. Reword the `JsonOutputRootSpec` scenario:
+  - Delete the step "And the run's test event log holds no event for the root or the module".
+  - Retitle the scenario "The root's times enclose the module's, and the module's enclose the run's".
+  - No other step changes.
+
+  The deleted step's rule needs no test of its own, because the test event log has no item for a root or a module. `TestEventLogEncoder` (`dotty/core/src/main/scala/org/scalatest/events/TestEventLogEncoder.scala`) writes only `runStarted`, `structure`, `event` and `runEnded` items, and none of its inputs carries a build tool, a module selector or a module. `TestEventLogDecoder` rejects any other item, as `dotty/scalatest-test/src/test/scala/org/scalatest/events/TestEventLogDecoderSpec.scala` "report an unknown item" asserts. The moved automation makes no check in the deleted step's place. `U/JvmTestModuleRunSpec.scala` "give each worker the runner argument that names its event log" asserts the runner arguments each worker receives, so rule 13 removes any such check from the scenario.
 - **Depends on** MP-014, MP-024, MP-027.
 - **Source** First analysis § 1.4 (rows marked R5).
 
