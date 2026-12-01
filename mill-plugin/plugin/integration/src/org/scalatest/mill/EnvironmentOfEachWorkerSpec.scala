@@ -32,8 +32,13 @@ final class EnvironmentOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThe
 
     val workingDirectoryKey = "cwd"
 
+    val workingDirectoryStart = s"$workingDirectoryKey="
+
     def sendingVariablesAndWorkingDirectory(names: Seq[String]): String =
-      s"""${sendingVariables(names)} + "\\n$workingDirectoryKey=" + System.getProperty("user.dir")"""
+      s"""${sendingVariables(names)} + "\\n$workingDirectoryStart" + System.getProperty("user.dir")"""
+
+    def workingDirectoryIn(line: String): Option[String] =
+      Some(line.indexOf(workingDirectoryStart)).filter(_ >= 0).map(index => line.substring(index + workingDirectoryStart.length).trim)
 
     val forkEnvMember = """def forkEnv = Task { Map("FIXTURE_FORK" -> "from-forkEnv", "FIXTURE_BOTH" -> "from-forkEnv") }"""
 
@@ -70,72 +75,67 @@ final class EnvironmentOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThe
     }
 
     Scenario(s"With propagateEnv true, a worker receives FIXTURE_OUTER from the environment in which mill started, ${daemonDescription(daemonMode = true)}") {
-      val secondModule = "other.test"
+      val secondModule = "other"
+      val secondTestModule = s"$secondModule.test"
       Given("the module's propagateEnv is true")
       And("the module's forkEnv sets FIXTURE_FORK to from-forkEnv and FIXTURE_BOTH to from-forkEnv")
-      And(s"a second module, $secondModule, holds the same suites and has the same forkEnv, with propagateEnv false and test sandboxing off")
-      And("both modules' testReportXml is Some(\"test-report.xml\")")
+      And(s"a second module, $secondTestModule, holds the same suites as core.test")
+      And(s"$secondTestModule's forkEnv is the same as core.test's")
+      And(s"$secondTestModule's propagateEnv is false")
+      And(s"test sandboxing is off in $secondTestModule")
+      And("both modules set testReportXml to test-report.xml")
       And("a Mill daemon that an earlier mill command started in an environment setting neither FIXTURE_OUTER nor FIXTURE_BOTH")
       And("the environment in which mill starts sets FIXTURE_OUTER to from-outer and FIXTURE_BOTH to from-outer")
       And(s"Alpha1's test fast sends an info message holding the environment variables ${EnglishList.of(sentVariables)}, each absent where it is not set")
-      And("that info message also holds the test's working directory")
-      When(s"the test command runs core.test and $secondModule, writing JSON output, with -- samples.Alpha1, and then testForked runs $secondModule")
+      And("in both modules, Alpha1's info message also holds the test's working directory")
+      And(s"testForked has run $secondTestModule")
+      When(s"the test command runs core.test and $secondTestModule, writing JSON output, with -- samples.Alpha1")
       withMarkingSuites(daemonMode = true) { build =>
         build.addToTestModule("def propagateEnv = true", forkEnvMember, testReportXmlMember)
-        build.appendToBuild(
-          Seq(
-            "object other extends ScalaModule {",
-            "  def scalaVersion = \"3.3.8\"",
-            "",
-            "  object test extends ScalaTests, TestModule.ScalaTest {",
-            "    def mvnDeps = Seq(mvn\"com.edc::scalatest::3.2.20\")",
-            "    def testParallelism = false",
-            "    def testSandboxWorkingDir = false",
-            "    def propagateEnv = false",
-            "    def forkArgs = Task { Seq(s\"-Dmarkers=${BuildCtx.workspaceRoot / \"markers\"}\") }",
-            s"    $forkEnvMember",
-            s"    $testReportXmlMember",
-            "    def sources = Task.Sources(BuildCtx.workspaceRoot / \"core\" / \"test\" / \"src\")",
-            "  }",
-            "}"
-          ).mkString("\n")
+        build.addScalaTestModule(
+          secondModule,
+          "def testParallelism = false",
+          "def testSandboxWorkingDir = false",
+          "def propagateEnv = false",
+          "def forkArgs = Task { Seq(s\"-Dmarkers=${BuildCtx.workspaceRoot / \"markers\"}\") }",
+          forkEnvMember,
+          testReportXmlMember,
+          "def sources = Task.Sources(BuildCtx.workspaceRoot / \"core\" / \"test\" / \"src\")"
         )
         makeAlpha1FastSendInfo(build, sendingVariablesAndWorkingDirectory(sentVariables))
         startDaemonInAnotherEnvironment(build)
+        val testForked = build.eval(Seq(s"$secondTestModule.testForked"))
         val (result, json) = build.resultAndJsonOutput(
           build.runTestCommandWithMillArguments(FixtureBuild.jobsArguments(2), outerEnvironment)(
             "core.test",
-            secondModule,
+            secondTestModule,
             "-fJ",
             build.jsonOutputFile.toString,
             "--",
             "samples.Alpha1"
           )
         )
-        val testForked = build.eval(Seq(s"$secondModule.testForked"))
-        val secondModuleVariables = json.node(NodeKind.Module, secondModule).infoMessagesInSubtree.map(variablesIn)
+        val secondModuleVariables = json.node(NodeKind.Module, secondTestModule).infoMessagesInSubtree.map(variablesIn)
 
         Then("the info message holds FIXTURE_OUTER from-outer, FIXTURE_FORK and FIXTURE_BOTH from-forkEnv, and MILL_WORKSPACE_ROOT the absolute path of the build's workspace")
         withClue(result.debugString) {
           variablesShouldBe(infoMessages(json).map(variablesIn), "from-outer", build)
         }
 
-        And(s"$secondModule's info message holds FIXTURE_OUTER absent, FIXTURE_FORK and FIXTURE_BOTH from-forkEnv, and MILL_WORKSPACE_ROOT the absolute path of the build's workspace")
+        And(s"$secondTestModule's info message holds FIXTURE_OUTER absent, FIXTURE_FORK and FIXTURE_BOTH from-forkEnv, and MILL_WORKSPACE_ROOT the absolute path of the build's workspace")
         withClue(result.debugString) {
           variablesShouldBe(secondModuleVariables, "absent", build)
         }
 
-        And(s"$secondModule's working directory is the one testForked gave its worker")
-        val workingDirectoryStart = s"$workingDirectoryKey="
-        val testForkedWorkingDirectories =
-          testForked.out.linesIterator.filter(_.contains(workingDirectoryStart)).map(line => line.substring(line.indexOf(workingDirectoryStart) + workingDirectoryStart.length).trim).toSeq
+        And(s"$secondTestModule's working directory is the one testForked gave its worker")
+        val testForkedWorkingDirectories = testForked.out.linesIterator.flatMap(workingDirectoryIn).toSeq
         withClue(testForked.debugString) {
           testForkedWorkingDirectories should have size 1
           secondModuleVariables.flatMap(_.get(workingDirectoryKey)) shouldBe testForkedWorkingDirectories
         }
 
         And("neither module folder holds a JUnit XML report")
-        Seq("core.test", secondModule).flatMap(module => JUnitXmlReports.in(build.modulesFolder / module)) shouldBe empty
+        Seq("core.test", secondTestModule).flatMap(module => JUnitXmlReports.in(build.modulesFolder / module)) shouldBe empty
 
         And("the test command succeeds")
         shouldSucceed(result)

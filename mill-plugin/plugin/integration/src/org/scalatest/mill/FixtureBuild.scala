@@ -8,6 +8,8 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   private val buildFile: os.Path = tester.workspacePath / "build.mill"
 
+  private val scalaVersion: String = "3.3.8"
+
   private val testModuleDependencies: String = """    def mvnDeps = Seq(mvn"com.edc::scalatest::3.2.20")"""
 
   def workspace: os.Path = tester.workspacePath
@@ -99,13 +101,25 @@ final class FixtureBuild(tester: IntegrationTester) {
     appendToBuild(
       Seq(
         "object munit extends ScalaModule {",
-        "  def scalaVersion = \"3.3.8\"",
+        s"  def scalaVersion = \"$scalaVersion\"",
         "",
         "  object test extends ScalaTests, TestModule.Munit {",
         "    def mvnDeps = Seq(mvn\"org.scalameta::munit::1.2.4\")",
         "  }",
         "}"
       ).mkString("\n")
+    )
+
+  // `addToTestModule` matches this test module's dependency line too, so call it before this.
+  def addScalaTestModule(module: String, testModuleMembers: String*): Unit =
+    appendToBuild(
+      (Seq(
+        s"object $module extends ScalaModule {",
+        s"  def scalaVersion = \"$scalaVersion\"",
+        "",
+        "  object test extends ScalaTests, TestModule.ScalaTest {",
+        testModuleDependencies
+      ) ++ testModuleMembers.map("    " + _) ++ Seq("  }", "}")).mkString("\n")
     )
 
   def addSuites(suites: String*): Unit = addSuitesTo(coreModule, suites*)

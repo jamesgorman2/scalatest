@@ -1,6 +1,7 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.ModuleName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.tags.CoreTag
@@ -9,14 +10,23 @@ import org.scalatest.mill.tags.Workers
 @Workers
 final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with EveryWorkerFixture {
 
-  import WorkerLaunchRun.{batchModule, noClassesModule, noGroupsModule, parallelModule, serialModule}
-
-  private val modulesWhoseTestsRun: Seq[String] = Seq(serialModule, parallelModule, batchModule)
-
-  private val modulesUnderTestParallelism: Set[String] = Set(parallelModule, noClassesModule)
+  import WorkerLaunchRun.{
+    batchModule,
+    modulesRunningNoTest,
+    modulesRunningTests,
+    modulesUnderTestParallelism,
+    modulesWithOneRunPerForkGroup,
+    modulesWithoutTestParallelism,
+    noClassesModule,
+    noGroupsModule,
+    parallelModule,
+    serialModule
+  }
 
   private lazy val workerLaunch: WorkerLaunchRun =
     sharedFixtureBuild(FixtureName.workerLaunch, WorkspaceReset.onlyTheBuildFile)(_ => ()).use(WorkerLaunchRun.of)
+
+  private def listed(modules: Seq[ModuleName]): String = EnglishList.of(modules.map(_.value))
 
   Feature("Every worker of a JVM module") {
 
@@ -39,9 +49,17 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
     Scenario("Under test parallelism, each fork group runs its suites in one or two workers of its own", CoreTag) {
       givenTheModuleHoldsTwoForkGroups()
       And("test parallelism is on, and test sandboxing is on by default")
-      And("A1's and A2's tests each wait up to 30 seconds for the other to start")
-      And("four other modules: one like it with test parallelism off, one like it under testBatchFrameworkTasks, one with test parallelism on and no test class, and one under testBatchFrameworkTasks with no fork group")
-      And("every module's testLogLevel is Debug, and each test writes a line to stdout and one to stderr, and sends its working directory and the config map's value for launched as info messages")
+      And(s"the module is $parallelModule")
+      And(s"A1's and A2's tests in $parallelModule each wait up to 30 seconds for the other to start")
+      And(s"a second module, $serialModule, is like $parallelModule with test parallelism off")
+      And(s"a third module, $batchModule, is like $serialModule under testBatchFrameworkTasks")
+      And(s"a fourth module, $noClassesModule, has test parallelism on and no test class")
+      And(s"a fifth module, $noGroupsModule, is under testBatchFrameworkTasks with no fork group")
+      And("every module's testLogLevel is Debug")
+      And("each test writes a line to stdout")
+      And("each test writes a line to stderr")
+      And("each test sends its working directory as an info message")
+      And("each test sends the config map's value for launched as an info message")
       When("the test command runs the five modules with four jobs, Mill's ticker on and the framework argument -Dlaunched=yes")
       val launch = workerLaunch
       val result = launch.result
@@ -50,41 +68,51 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
         shouldRunEachForkGroupInItsOwnWorkers(launch.runs(parallelModule))
       }
 
-      And("A1 and A2 each ran in a run of its own")
+      And(s"$parallelModule's A1 and A2 each ran in a run of its own")
       ofForkGroup(launch.runs(parallelModule), 1).map(_.contentNames) should contain theSameElementsAs Seq(Seq("A1"), Seq("A2"))
 
-      And("the other two modules with two fork groups each have one run per fork group, holding B1 and B2, then A1 and A2")
+      And(s"${listed(modulesWithOneRunPerForkGroup)} each have one run per fork group, holding B1 and B2, then A1 and A2")
       withClue(result.debugString) {
-        Seq(serialModule, batchModule).foreach { module =>
+        modulesWithOneRunPerForkGroup.foreach { module =>
           launch.runs(module).map(run => (run.forkGroup, run.contentNames.sorted)) should contain theSameElementsAs
             Seq((Some(0), Seq("B1", "B2")), (Some(1), Seq("A1", "A2")))
         }
       }
 
-      And("the modules with no test class or no fork group each have one run, of the first fork group, which ran nothing")
+      And(s"${listed(modulesRunningNoTest)} each have one run, of the first fork group, which ran nothing")
       withClue(result.debugString) {
-        Seq(noClassesModule, noGroupsModule).foreach { module =>
+        modulesRunningNoTest.foreach { module =>
           launch.runs(module).map(run => (run.forkGroup, run.contents)) shouldBe Seq((Some(0), Nil))
         }
       }
 
-      And("each event log is in the processFolder whose sandbox is its worker's working directory, a worker-<i> folder only under test parallelism")
+      And(s"each event log of ${listed(modulesRunningTests)} is in the processFolder whose sandbox is its worker's working directory")
       withClue(result.debugString) {
-        modulesWhoseTestsRun.foreach { module =>
+        modulesRunningTests.foreach { module =>
           launch.eventLogFolders(module).map(_ / "sandbox") should contain theSameElementsAs launch.workingDirectories(module).distinct
-        }
-        Seq(noClassesModule, noGroupsModule).foreach(module => all(launch.eventLogFolders(module).map(folder => os.isDir(folder / "sandbox"))) shouldBe true)
-        WorkerLaunchRun.modules.foreach { module =>
-          val workerFolderNames = launch.eventLogFoldersUnderTheModuleFolder(module).flatMap(_.segments).filter(_.matches("worker-[0-9]+"))
-          if (modulesUnderTestParallelism.contains(module))
-            workerFolderNames should have size launch.eventLogFolders(module).size
-          else
-            workerFolderNames shouldBe empty
         }
       }
 
+      And(s"${listed(modulesRunningNoTest)} each have one event log, in a processFolder holding a sandbox folder")
+      withClue(result.debugString) {
+        modulesRunningNoTest.foreach { module =>
+          launch.eventLogFolders(module) should have size 1
+          os.isDir(launch.eventLogFolders(module).head / "sandbox") shouldBe true
+        }
+      }
+
+      And(s"each event log of ${listed(modulesUnderTestParallelism)} is in a worker-<i> folder")
+      withClue(result.debugString) {
+        modulesUnderTestParallelism.foreach(module => launch.eventLogFoldersInWorkerFolders(module) shouldBe launch.eventLogFolders(module))
+      }
+
+      And(s"no event log of ${listed(modulesWithoutTestParallelism)} is in a worker-<i> folder")
+      withClue(result.debugString) {
+        modulesWithoutTestParallelism.foreach(module => launch.eventLogFoldersInWorkerFolders(module) shouldBe empty)
+      }
+
       And("every test received yes as the config map's value for launched")
-      modulesWhoseTestsRun.foreach(module => launch.launchedValues(module).distinct shouldBe Seq("yes"))
+      modulesRunningTests.foreach(module => launch.launchedValues(module).distinct shouldBe Seq("yes"))
 
       And("each run's stdout and stderr hold the lines of the suites it ran, and no others")
       for {
@@ -95,8 +123,13 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
         run.stderrLines.filter(_.startsWith("stderr of ")) should contain theSameElementsAs run.contentNames.map(suite => s"stderr of $module $suite")
       }
 
-      And("no console line outside the human-readable output holds a test's line or a test class name, and no console line holds Running Test Class")
-      result.consoleLinesOutsideHumanReadableOutput.filter(line => Seq("stdout of ", "stderr of ", "samples.").exists(line.contains)) shouldBe empty
+      And("no console line outside the human-readable output holds a line a test wrote")
+      result.consoleLinesOutsideHumanReadableOutput.filter(line => Seq("stdout of ", "stderr of ").exists(line.contains)) shouldBe empty
+
+      And("no console line outside the human-readable output holds a test class name")
+      result.consoleLinesOutsideHumanReadableOutput.filter(_.contains("samples.")) shouldBe empty
+
+      And("no console line holds Running Test Class")
       result.consoleLines.filter(_.contains("Running Test Class")) shouldBe empty
 
       And("no module holds a failure")
