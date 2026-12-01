@@ -2,6 +2,7 @@ package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
 import org.scalatest.Suite
+import org.scalatest.matchers.Matcher
 import org.scalatest.matchers.should
 
 trait SeveralModulesFixture extends JsonOutputFixture with SharedFixtureBuilds with FixtureBuildSteps { this: Suite & should.Matchers & GivenWhenThen =>
@@ -55,14 +56,24 @@ trait SeveralModulesFixture extends JsonOutputFixture with SharedFixtureBuilds w
 
   protected def moduleNodeNames(json: JsonNode): Seq[String] = json.contents.map(_.name)
 
+  protected def shouldBeAborted(json: JsonNode, module: String): Unit =
+    moduleNode(json, module).outcome shouldBe Some("aborted")
+
+  protected def shouldHaveOneFailure(json: JsonNode, module: String): Unit =
+    moduleNode(json, module).failureMessages should have size 1
+
+  protected def shouldHaveOneFailure(json: JsonNode, module: String, messageMatcher: Matcher[String]): Unit = {
+    shouldHaveOneFailure(json, module)
+    moduleNode(json, module).failureMessages.head should messageMatcher
+  }
+
   protected def shouldBeAbortedWithOneFailure(json: JsonNode, module: String): Unit = {
-    val node = moduleNode(json, module)
-    node.outcome shouldBe Some("aborted")
-    node.failureMessages should have size 1
+    shouldBeAborted(json, module)
+    shouldHaveOneFailure(json, module)
   }
 
   protected def shouldBeAbortedWithOneFailureContaining(json: JsonNode, module: String, text: String): Unit = {
-    shouldBeAbortedWithOneFailure(json, module)
-    moduleNode(json, module).failureMessages.head should include(text)
+    shouldBeAborted(json, module)
+    shouldHaveOneFailure(json, module, include(text))
   }
 }

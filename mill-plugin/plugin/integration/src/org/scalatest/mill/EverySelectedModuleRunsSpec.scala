@@ -3,7 +3,6 @@ package org.scalatest.mill
 import org.scalatest.GivenWhenThen
 import org.scalatest.consolidation.CapturedLine
 import org.scalatest.featurespec.AnyFeatureSpec
-import org.scalatest.matchers.Matcher
 import org.scalatest.matchers.should
 import org.scalatest.mill.tags.AreaTag
 import org.scalatest.mill.tags.CoreTag
@@ -187,15 +186,6 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
     val classGlobs = classGlobsMatchingAlpha1NoisyThrowingAndFast
     When(s"mill -j 2 scalatest/test ${selectors.mkString(" ")} -fJ <report> -- ${classGlobs.mkString(" ")} is invoked")
     build.resultAndJsonOutput(runTestCommandWithTwoJobs(build)((selectors ++ Seq("-fJ", build.jsonOutputFile.toString, "--") ++ classGlobs)*))
-  }
-
-  private def shouldBeAborted(json: JsonNode, module: String): Unit =
-    moduleNode(json, module).outcome shouldBe Some("aborted")
-
-  private def shouldHaveOneFailure(json: JsonNode, module: String, message: Matcher[String]): Unit = {
-    val failureMessages = moduleNode(json, module).failureMessages
-    failureMessages should have size 1
-    failureMessages.head should message
   }
 
   private def moduleOutputShouldBeOneStdoutLine(json: JsonNode, module: String, line: String): Unit = {

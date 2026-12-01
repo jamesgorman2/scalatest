@@ -23,7 +23,7 @@ final class OutputOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThen wit
   Feature("Each worker of a JVM module has its own event log, output and time") {
 
     Scenario("Without test parallelism, the module's time spans its runs, and each fork group's worker writes its event log in the group's processFolder") {
-      inSharedEveryWorkerBuild { build =>
+      withEveryWorkerBuild { build =>
         givenTheModuleHoldsTwoForkGroups()
         And("test parallelism is off")
         When("the test command runs the module")

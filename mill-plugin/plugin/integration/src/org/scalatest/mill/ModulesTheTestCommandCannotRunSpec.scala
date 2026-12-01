@@ -14,7 +14,7 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
   private val modulesWhoseTestsCannotStartHeader: String = "The tests of these selected test modules cannot start:"
 
   private val sharedModulesTheTestCommandCannotRun: SharedFixtureBuild =
-    sharedFixtureBuildWithAFileAtTheReport(FixtureName.modulesTheTestCommandCannotRun, addSharedIndirectTestAndArgsTest)
+    sharedFixtureBuildWithAPlainFileAtTheReport(FixtureName.modulesTheTestCommandCannotRun, addSharedIndirectTestAndArgsTest)
 
   private def addShared(build: FixtureBuild): Unit =
     build.appendToBuild("object shared extends SampleModule {\n  def mvnDeps = Seq(mvn\"com.edc::scalatest::3.2.20\")\n}")

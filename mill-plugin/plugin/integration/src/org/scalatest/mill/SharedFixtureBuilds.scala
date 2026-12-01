@@ -40,20 +40,20 @@ trait SharedFixtureBuilds extends FixtureBuilds with BeforeAndAfterAll { this: S
   protected def sharedFixtureBuildWithEarlierReport(fixture: FixtureName, setUp: FixtureBuild => Unit)(
       earlierTestCommand: FixtureBuild => TestCommandResult
   ): SharedFixtureBuild =
-    sharedFixtureBuildLeavingAFileAtTheReport(fixture) { build =>
+    sharedFixtureBuildRestoringTheFileAtTheReport(fixture) { build =>
       setUp(build)
       writeEarlierReport(build)(earlierTestCommand)
     }
 
   // For a build whose scenarios all fail before any test starts: the test command deletes the file whatever it holds,
   // so no earlier test command need run to leave it.
-  protected def sharedFixtureBuildWithAFileAtTheReport(fixture: FixtureName, setUp: FixtureBuild => Unit): SharedFixtureBuild =
-    sharedFixtureBuildLeavingAFileAtTheReport(fixture) { build =>
+  protected def sharedFixtureBuildWithAPlainFileAtTheReport(fixture: FixtureName, setUp: FixtureBuild => Unit): SharedFixtureBuild =
+    sharedFixtureBuildRestoringTheFileAtTheReport(fixture) { build =>
       setUp(build)
       os.write(build.jsonOutputFile, "a file at the report's path before the test command runs\n")
     }
 
-  private def sharedFixtureBuildLeavingAFileAtTheReport(fixture: FixtureName)(leaveAFileAtTheReport: FixtureBuild => Unit): SharedFixtureBuild =
+  private def sharedFixtureBuildRestoringTheFileAtTheReport(fixture: FixtureName)(leaveAFileAtTheReport: FixtureBuild => Unit): SharedFixtureBuild =
     sharedFixtureBuild(fixture, WorkspaceReset.emptyMarkersFolder.and(WorkspaceReset.jsonOutputFileAsSavedIn(savedEarlierReport))) { build =>
       leaveAFileAtTheReport(build)
       os.copy(build.jsonOutputFile, build.workspace / savedEarlierReport)

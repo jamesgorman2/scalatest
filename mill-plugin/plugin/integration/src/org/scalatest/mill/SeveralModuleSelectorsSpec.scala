@@ -124,10 +124,10 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
         }
 
         withClue(run.everyModule.debugString) {
-          And("the JSON output's root holds exactly the module nodes alpha.test, beta.test and crossed.3_3_8.test, in that order")
+          And("the root of the JSON output of the test command invoked with __ holds exactly the module nodes alpha.test, beta.test and crossed.3_3_8.test, in that order")
           moduleNodeNames(run.json) shouldBe Seq("alpha.test", "beta.test", "crossed.3_3_8.test")
 
-          And("the JSON output's root moduleSelectors holds exactly one entry, whose selector is __ and whose modules holds exactly alpha.test, beta.test and crossed.3_3_8.test")
+          And("the root moduleSelectors of the JSON output of the test command invoked with __ holds exactly one entry, whose selector is __ and whose modules holds exactly alpha.test, beta.test and crossed.3_3_8.test")
           moduleSelectorsOf(run.json) shouldBe Seq(ModuleSelectorEntry("__", Seq("alpha.test", "beta.test", "crossed.3_3_8.test")))
         }
 
