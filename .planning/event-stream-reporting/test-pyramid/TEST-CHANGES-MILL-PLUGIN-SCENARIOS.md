@@ -326,7 +326,7 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
 
 - **Subject** `IT/CapturedOutputSpec.scala`, "At testLogLevel Debug, the run's line still holds the test's output, and Mill's Running Test Class line is not shown".
 - **Problem** Out of place. The clamp has no seam until R6.
-- **End state** Move to the MP-025 function. MP-027 shows that the clamped level reaches Mill's workers.
+- **End state** Move to the MP-025 function. MP-027 shows that the clamped level reaches Mill's workers. At the MP-025 function the test command writes no console of its own, so reword the step "no line of the human-readable output or of the console holds Running Test Class" to "no line of the human-readable output holds Running Test Class". The step's console half claims a check the moved automation cannot make, which is an essential error under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5. MP-027 checks that no console line holds `Running Test Class` in a real run.
 - **Depends on** MP-026, MP-027.
 - **Source** First analysis § 1.4, `CapturedOutputSpec.scala:111` row.
 
