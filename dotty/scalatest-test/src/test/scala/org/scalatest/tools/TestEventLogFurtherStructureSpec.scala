@@ -3,7 +3,6 @@ package org.scalatest.tools
 import java.util.concurrent.ConcurrentLinkedQueue
 import org.scalatest.ConfigMap
 import org.scalatest.ConfigMapWrapperSuite
-import org.scalatest.GivenWhenThen
 import org.scalatest.events.Event
 import org.scalatest.events.EventLogComparison
 import org.scalatest.events.RunAborted
@@ -15,12 +14,10 @@ import org.scalatest.events.SuiteStarting
 import org.scalatest.events.TestStarting
 import org.scalatest.events.TestSucceeded
 import org.scalatest.featurespec.AnyFeatureSpec
-import org.scalatest.matchers.should.Matchers
-import org.scalatest.wordspec.AnyWordSpec
 import org.scalatest.tools.TestEventLogLine.nodeEvent
 import scala.jdk.CollectionConverters.*
 
-final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWhenThen with Matchers with TestEventLogRuns {
+final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with TestEventLogRunScenarios {
 
   import TestEventLogFurtherStructureSpec.*
 
@@ -38,17 +35,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
     structures: Option[Int] = None,
     classNameOfEveryStructure: Option[SuiteNameAndClassName] = None
   ): Unit = {
-    Scenario(scenario) {
-      Given(suite)
-      When(s"${run.launcher} runs it without the runner argument")
-      val reportedWithoutTheArgument = ReportedEvents.of(run.reportedWithoutTheArgument())
-
-      Then(ReportersAreTold.inOrder(stated.reported))
-      reportedWithoutTheArgument shouldBe stated.reported
-
-      When(s"${run.launcher} runs it with ${("the runner argument" :: run.arguments).mkString(" and ")}")
-      val lines = run.eventLogWithTheArgument()
-
+    scenarioOfARun(scenario, suite, run, stated.reported) { lines =>
       Then(s"the event log ${if (eventLogIsOnlyTheStated) "is" else "holds, in order,"} $eventLogHolds")
       if (eventLogIsOnlyTheStated) {
         StatedLines.mismatchWhenIs(lines, stated.eventLogInFormat) shouldBe None
@@ -94,17 +81,12 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       structures = Some(1)
     )
 
-    Scenario("A suite run through ConfigMapWrapperSuite, discovered by the command-line runner with -R and no -s") {
-      Given("a runpath holding one suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), declaring scope 'A config' holding test 'reads'")
-      val discovery = driverRunningThroughDiscoverySuite(Set("samples.ConfigSpec"))
-
-      When("the command-line runner discovers and runs the runpath's suites without the runner argument, and again with it")
-      val reportedWithoutTheArgument = ReportedEvents.of(discovery.reportedWithoutTheArgument())
-      val lines = discovery.eventLogWithTheArgument()
-
-      Then(ReportersAreTold.inOrderWithoutTheArgument(configSpecDiscovered.reported))
-      reportedWithoutTheArgument shouldBe configSpecDiscovered.reported
-
+    scenarioOfADiscoveryRun(
+      "A suite run through ConfigMapWrapperSuite, discovered by the command-line runner with -R and no -s",
+      "a runpath holding one suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), declaring scope 'A config' holding test 'reads'",
+      "samples.ConfigSpec",
+      configSpecDiscovered.reported
+    ) { lines =>
       And("the event log holds, in order, the structure of the wrapped class, then the suite's events, and no other structure")
       StatedLines.mismatchWhenHoldsInOrder(lines, configSpecDiscovered.eventLogInFormat) shouldBe None
       EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(configSpecDiscovered.eventLogInNotation)) shouldBe None
@@ -169,17 +151,12 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       EventLogComparison.mismatchWhenIs(decoded(lines), built(configWithoutDbFailsSpec.eventLogInNotation)) shouldBe None
     }
 
-    Scenario("The command-line runner, given -s, runs a wrapped suite whose constructor throws given an empty config map") {
-      Given("a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), whose constructor throws IllegalStateException(\"no db\") where its config map lacks db")
-      When("the command-line runner runs it without the runner argument")
-      val reportedWithoutTheArgument = ReportedEvents.of(runByDoRunRunRunDaDoRunRun(List("samples.ConfigWithoutDbFailsSpec"), withEventLog = false).reported)
-
-      Then(ReportersAreTold.inOrder(configWithoutDbFailsBySuite.reported))
-      reportedWithoutTheArgument shouldBe configWithoutDbFailsBySuite.reported
-
-      When("the command-line runner runs it with the runner argument")
-      val lines = eventLogLinesOf(runByDoRunRunRunDaDoRunRun(List("samples.ConfigWithoutDbFailsSpec"), withEventLog = true))
-
+    scenarioOfARun(
+      "The command-line runner, given -s, runs a wrapped suite whose constructor throws given an empty config map",
+      "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), whose constructor throws IllegalStateException(\"no db\") where its config map lacks db",
+      driverRunningByDoRunRunRunDaDoRunRun("samples.ConfigWithoutDbFailsSpec"),
+      configWithoutDbFailsBySuite.reported
+    ) { lines =>
       Then("the event log holds, in order, the run's RunAborted and its end, and no structure or SuiteAborted")
       StatedLines.mismatchWhenHoldsInOrder(lines, configWithoutDbFailsBySuite.eventLogInFormat) shouldBe None
       EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(configWithoutDbFailsBySuite.eventLogInNotation)) shouldBe None
@@ -187,17 +164,12 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
       lines.exists(_.contains(""""event":"SuiteAborted"""")) shouldBe false
     }
 
-    Scenario("The command-line runner discovers with -R, without -s, a wrapped suite whose constructor throws given an empty config map") {
-      Given("a runpath holding one suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), whose constructor throws where its config map lacks db")
-      val discovery = driverRunningThroughDiscoverySuite(Set("samples.ConfigWithoutDbFailsSpec"))
-
-      When("the command-line runner discovers and runs the runpath's suites without the runner argument, and again with it")
-      val reportedWithoutTheArgument = ReportedEvents.of(discovery.reportedWithoutTheArgument())
-      val lines = discovery.eventLogWithTheArgument()
-
-      Then(ReportersAreTold.inOrderWithoutTheArgument(configWithoutDbFailsDiscovered.reported))
-      reportedWithoutTheArgument shouldBe configWithoutDbFailsDiscovered.reported
-
+    scenarioOfADiscoveryRun(
+      "The command-line runner discovers with -R, without -s, a wrapped suite whose constructor throws given an empty config map",
+      "a runpath holding one suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), whose constructor throws where its config map lacks db",
+      "samples.ConfigWithoutDbFailsSpec",
+      configWithoutDbFailsDiscovered.reported
+    ) { lines =>
       And("the event log holds, in order, the run's RunAborted and its end, and no structure or SuiteAborted")
       StatedLines.mismatchWhenHoldsInOrder(lines, configWithoutDbFailsDiscovered.eventLogInFormat) shouldBe None
       EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(configWithoutDbFailsDiscovered.eventLogInNotation)) shouldBe None
@@ -911,24 +883,4 @@ private[tools] object TestEventLogFurtherStructureSpec {
 
   val configWithoutDbFailsDiscovered: StatedRun =
     configWithoutDbFailsUnderRunner(runAbortedByConstructor, Vector("DiscoveryStarting", "DiscoveryCompleted"))
-}
-
-final class TestEventLogFurtherStructureDecoderSpec extends AnyWordSpec with Matchers with TestEventLogRuns {
-
-  import TestEventLogFurtherStructureSpec.*
-
-  private val runsAndWhatTheirEventLogsHold = List(
-    ("a run in which the command-line runner discovers with -R a suite run through ConfigMapWrapperSuite", "the structure of the wrapped class, then the suite's events", configSpecDiscovered),
-    ("a run of a wrapped suite whose constructor throws given an empty config map, by a build tool", "the suite's structure, its SuiteStarting and its SuiteAborted, and the run's events", configWithoutDbFailsSpec),
-    ("a run of a wrapped suite whose constructor throws given an empty config map, by the command-line runner with -s", "the run's RunAborted and its end", configWithoutDbFailsBySuite),
-    ("a run in which the command-line runner discovers with -R a wrapped suite whose constructor throws given an empty config map", "the run's RunAborted and its end", configWithoutDbFailsDiscovered)
-  )
-
-  runsAndWhatTheirEventLogsHold.foreach { (run, eventLogHolds, stated) =>
-    s"The decoder, given the lines of the event log of $run" should {
-      s"yield $eventLogHolds" in {
-        EventLogComparison.mismatchWhenIs(decoded(stated.eventLogInFormat), built(stated.eventLogInNotation)) shouldBe None
-      }
-    }
-  }
 }

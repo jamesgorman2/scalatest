@@ -11,6 +11,7 @@ import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.tools.TestEventLogEmitterSpec.*
 
+@OutOfProcessTest
 final class TestEventLogEmitterStartSpec extends AnyFreeSpec with Matchers {
 
   "An emitter started on the file system" - {

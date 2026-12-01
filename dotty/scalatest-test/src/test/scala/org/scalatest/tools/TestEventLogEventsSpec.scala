@@ -104,21 +104,21 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
     Scenario(scenario) {
       Given(suite)
       When("a build tool runs it without the runner argument")
-      val runWithoutEventLog = runThroughSuiteRunner(newSuiteOf(suiteClassName), withEventLog = false)
+      val runWithoutTheArgument = runThroughSuiteRunner(newSuiteOf(suiteClassName), withEventLog = false)
 
       Then(ReportersAreTold.inOrder(reported))
-      ReportedEvents.of(runWithoutEventLog.reported) shouldBe reported
+      ReportedEvents.of(runWithoutTheArgument.reported) shouldBe reported
 
       When("a build tool runs it with the runner argument")
-      val (runWithEventLog, messageCallTimes) =
+      val (runWithTheArgument, messageCallTimes) =
         MessageCallTimes.recordedIn(runThroughSuiteRunner(newSuiteOf(suiteClassName), withEventLog = true))
-      val lines = eventLogLinesOf(runWithEventLog)
+      val lines = eventLogLinesOf(runWithTheArgument)
 
       Then(s"the event log is $eventLogHolds")
       val statedFields = testEventsOf(eventClassesTheStepNames, statedLines)
       statedFields should not be empty
       StatedLines.mismatchWhenIs(testEventsOf(eventClassesTheStepNames, lines), statedFields) shouldBe None
-      furtherChecksOfRun(RunWithEventLog(runWithEventLog.reported, linesOfTestEvents(lines), messageCallTimes))
+      furtherChecksOfRun(RunWithEventLog(runWithTheArgument.reported, linesOfTestEvents(lines), messageCallTimes))
     }
   }
 

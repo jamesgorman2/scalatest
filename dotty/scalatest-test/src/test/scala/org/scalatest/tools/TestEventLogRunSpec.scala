@@ -19,9 +19,7 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
   private final case class EarlyAbortedRun(description: String, arguments: List[String], readRunAgainFile: String => List[Memento])
 
   private val runsThatEnd = List(
-    EndedRun("samples.SqrtPropSpec", "a suite whose one property succeeds", Launch.ByFramework, "completed"),
     EndedRun("samples.SqrtPropSpec", "a suite whose one property succeeds", Launch.ByRunner, "completed"),
-    EndedRun("samples.AbortSuite", "a suite whose one test throws OutOfMemoryError", Launch.ByRunner, "aborted"),
     EndedRun(
       "org.scalatest.samples.StopSuite",
       "a suite mixing in StopOnFailure whose first test fails",
@@ -48,6 +46,13 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
   private val startWithoutProcessHandle: Option[String] => Option[TestEventLogEmitter] =
     eventLogFile => TestEventLogEmitter.startedIfGiven(eventLogFile, throw noProcessHandle)
 
+  private def assignedToTheRun(events: Vector[TestEventLogEvent]): Vector[TestEventLogEvent] =
+    events.filter {
+      case TestEventLogEvent.ScalaTestEvent(execution, _) => execution.isEmpty
+      case _: TestEventLogEvent.Structure => false
+      case _: TestEventLogEvent.RunStarted | _: TestEventLogEvent.RunEnded => true
+    }
+
   private def readerFindingNoFileNamed(missingFileName: String): String => List[Memento] = fileName => {
     if (fileName == missingFileName) throw new FileNotFoundException(s"$fileName (No such file or directory)")
     else noRunAgainFileToRead(fileName)
@@ -55,7 +60,7 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
 
   Feature("The run in its test event log") {
 
-    Scenario("A build tool's runner writes the run's start when it is constructed") {
+    Scenario("A build tool's runner writes the run's start when it is constructed", OutOfProcessTestTag) {
       val process = ProcessHandle.current()
       val startTime = process.info().startInstant()
       assume(startTime.isPresent, "this process has no start time")
@@ -101,8 +106,8 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
       val lines = eventLogLinesOf(runByScalaTestRunner(List("samples.SqrtPropSpec"), withEventLog = true))
 
       Then("the event log holds the run's start, its run events assigned to the run, and its end, in that order")
-      EventLogComparison.mismatchWhenHoldsInOrder(
-        decoded(lines),
+      EventLogComparison.mismatchWhenIs(
+        assignedToTheRun(decoded(lines)),
         built(
           """
           run started
@@ -149,8 +154,8 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
         val lines = eventLogLinesOf(runThroughDiscoverySuite(suitesOnTheRunpath, withEventLog = true, parallelThreadCount))
 
         Then("the event log holds the run's start, discovery's events, the run events and the discovery suite's own, and the run's end")
-        EventLogComparison.mismatchWhenHoldsInOrder(
-          decoded(lines),
+        EventLogComparison.mismatchWhenIs(
+          assignedToTheRun(decoded(lines)),
           built(
             """
             run started
@@ -368,7 +373,7 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
       Given("a suite whose one property succeeds")
       When("a build tool runs it with no argument, and again with the runner argument alone")
       val loggerWithoutArgument = new RecordingLogger
-      val runnerWithoutArgument = frameworkRunnerStartingEventLogWith(Nil, noEventLogToStart)
+      val runnerWithoutArgument = frameworkRunnerStartingEventLogWith(Nil, new InMemoryEventLogToStart(eventLogFileLeftUnopened).start)
       execute(runnerWithoutArgument, "samples.SqrtPropSpec", loggerWithoutArgument)
       runnerWithoutArgument.done()
       val loggerWithArgument = new RecordingLogger

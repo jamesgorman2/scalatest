@@ -56,6 +56,15 @@ final class RegisteredSuiteSpec extends AnyWordSpec with Matchers {
     def newStartedInNoOtherSuite(): RegisteredSuite = new RegisteredSuite(emitter, new Suite {}, None)
   }
 
+  "A registration of an emitter's run" should {
+    "fail where its node table is read without the emitter's lock" in {
+      val registrations = new Registrations
+      val registration = registrations.newStartedInNoOtherSuite()
+      (the[AssertionError] thrownBy registration.table).getMessage should include ("The test event log emitter's lock is not held")
+      registrations.underLock(registration.table) shouldBe None
+    }
+  }
+
   "A registration fixing its node" when {
     "it was started in no other suite" should {
       "take no node table" in {

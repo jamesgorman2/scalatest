@@ -149,31 +149,17 @@ final class SuiteStructureSpec extends AnyWordSpec with Matchers {
   }
 
   "Reading the structure of a suite whose registration throws" should {
-    val registrationsThatThrow = List(
-      ("a RefSpec whose scope object throws", () => new _root_.samples.ThrowingScopeRefSpec, "java.lang.RuntimeException was thrown inside object `a scope`, construction cannot continue."),
-      (
-        "a PathAnyFunSpec whose second scope throws",
-        () => new _root_.samples.ThrowingSecondScopePathFunSpec,
-        "java.lang.RuntimeException was thrown inside describe(\"b\"), construction cannot continue: \"boom\""
-      ),
-      (
-        "a PathAnyFreeSpec whose second scope throws",
-        () => new _root_.samples.ThrowingSecondScopePathFreeSpec,
-        "java.lang.RuntimeException was thrown inside \"b\" -, construction cannot continue: \"boom\""
-      )
-    )
-
-    registrationsThatThrow.foreach { (suiteDescription, newSuite, message) =>
-      s"throw what the registration threw, and hold it for the first use of the suite, for $suiteDescription" in {
-        val suite = newSuite()
+    SuiteWhoseRegistrationThrows.all.foreach { registration =>
+      s"throw what the registration threw, and hold it for the first use of the suite, for ${registration.description}" in {
+        val suite = registration.newSuite()
         val thrownByRead = the[NotAllowedException] thrownBy SuiteStructure.read(suite, Filter.default)
         val thrownByFirstUse = the[NotAllowedException] thrownBy suite.testNames
-        thrownByRead.getMessage shouldBe message
+        thrownByRead.getMessage shouldBe registration.message
         thrownByFirstUse should be theSameInstanceAs thrownByRead
       }
 
-      s"let a later use of the suite throw nothing, for $suiteDescription" in {
-        val suite = newSuite()
+      s"let a later use of the suite throw nothing, for ${registration.description}" in {
+        val suite = registration.newSuite()
         Try(SuiteStructure.read(suite, Filter.default))
         Try(suite.testNames)
         noException should be thrownBy suite.testNames

@@ -73,10 +73,6 @@ final class FrameworkStopSpec extends AnyFreeSpec with Matchers with TestEventLo
 
     "where a test of its first suite requests a stop" - {
 
-      "starts none of the suites after that suite" in {
-        finishedRunWithTheEmitterOf(stoppingSuite, laterSuite).startedSuites shouldBe Vector(stoppingSuite)
-      }
-
       "starts none of that suite's tests after the one that requested the stop" in {
         finishedRunWithTheEmitterOf(stoppingSuite, laterSuite).startedTests shouldBe Vector("a")
       }

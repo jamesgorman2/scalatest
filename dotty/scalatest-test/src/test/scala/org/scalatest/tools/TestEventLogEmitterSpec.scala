@@ -93,15 +93,6 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
     )
   }
 
-  "A registration of an emitter's run" should {
-    "fail where its node table is read without the emitter's lock" in {
-      val emitter = TestEventLogEmitter.appendingTo(new java.io.ByteArrayOutputStream)
-      val registration = new RegisteredSuite(emitter, new Suite {}, None)
-      (the[AssertionError] thrownBy registration.table).getMessage should include ("The test event log emitter's lock is not held")
-      emitter.synchronized(registration.table) shouldBe None
-    }
-  }
-
   "An emitter" when {
     "handed an event whose encoding is interrupted" should {
       "not throw, close the event log, and leave its thread interrupted" in {

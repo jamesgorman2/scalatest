@@ -160,12 +160,6 @@ private[tools] final case class ScalaTestRunnerRunWhoseTaskMayThrow(
   thrownByTask: Option[Throwable]
 ) extends InMemoryRun
 
-private[tools] final class ReceivingReporter extends Reporter {
-  private val received = new ConcurrentLinkedQueue[Event]
-  def events: Vector[Event] = received.asScala.toVector
-  def apply(event: Event): Unit = received.add(event)
-}
-
 private[tools] final case class RunDriver(
   launcher: String,
   arguments: List[String],
@@ -188,8 +182,6 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     TestRunBuilder.build(TestRunPart.Events(notation)).events
 
   protected def decoded(lines: Seq[String]): Vector[TestEventLogEvent] = lines.toVector.map(TestEventLogDecoder.decode)
-
-  protected def eventLogOf(eventLogFile: Path): Vector[TestEventLogEvent] = decoded(TemporaryEventLog.lines(eventLogFile))
 
   protected def classNamesGivenTo(suiteName: String, events: Seq[TestEventLogEvent]): Vector[String] =
     events.toVector
@@ -215,8 +207,6 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     readRunAgainFile: String => List[Memento] = noRunAgainFileToRead
   ): Boolean =
     onThreadOfRun(Runner.run(arguments.toArray, startEventLogIfGiven, readRunAgainFile))
-
-  protected val noEventLogToStart: Option[String] => Option[TestEventLogEmitter] = _ => None
 
   protected val noRunAgainFileToRead: String => List[Memento] =
     fileName => fail(s"the run was given no file of suites to run again, yet read $fileName")
@@ -250,8 +240,8 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
   protected def testClassesRunpath: String =
     runpathOf(new File(classOf[samples.SqrtPropSpec].getProtectionDomain.getCodeSource.getLocation.toURI))
 
-  protected def frameworkRunner(arguments: Seq[String]): SbtRunner =
-    new Framework().runner(arguments.toArray, Array.empty, getClass.getClassLoader)
+  protected def frameworkRunner(arguments: Seq[String], remoteArguments: Seq[String] = Nil): SbtRunner =
+    new Framework().runner(arguments.toArray, remoteArguments.toArray, getClass.getClassLoader)
 
   protected def frameworkRunnerStartingEventLogWith(arguments: Seq[String], startEventLogIfGiven: Option[String] => Option[TestEventLogEmitter]): SbtRunner =
     new Framework().runner(arguments.toArray, Array.empty, getClass.getClassLoader, startEventLogIfGiven)
@@ -295,7 +285,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
   ): DispatchReporterRun = {
     val eventLog = Option.when(withEventLog)(new InMemoryEventLog)
     val emitter = eventLog.map(_.emitter)
-    val reporter = new ReceivingReporter
+    val reporter = new RecordingReporter
     TestEventLogEmitter.endedAfter(emitter) {
       val dispatch = new DispatchReporter(List(reporter))
       val handOffToTestEventLog = TestEventLogEmitter.handOffTo(emitter)
@@ -404,7 +394,6 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
   protected def eventsReportedByScalaTestRunnerAlongside[A](
     emitter: Option[TestEventLogEmitter],
     configMap: ConfigMap = ConfigMap.empty,
-    tagsToExclude: Set[String] = Set.empty,
     slowpokeDetection: Option[SlowpokeConfig] = None
   )(use: Framework#ScalaTestRunner => A): (Vector[Event], A) = {
     val slowpokeConfig = slowpokeDetection.getOrElse(frameworksSlowpokeConfigWhenDetectionIsOff)
@@ -414,7 +403,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
         runArgs = Array.empty,
         loader = getClass.getClassLoader,
         tagsToInclude = Set.empty,
-        tagsToExclude = tagsToExclude,
+        tagsToExclude = Set.empty,
         membersOnly = Nil,
         wildcard = Nil,
         autoSelectors = Nil,
@@ -447,13 +436,12 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     suiteClassNames: Seq[String],
     withEventLog: Boolean,
     configMap: ConfigMap = ConfigMap.empty,
-    tagsToExclude: Set[String] = Set.empty,
     slowpokeDetection: Option[SlowpokeConfig] = None,
     nestedSuiteIds: Seq[String] = Nil
   ): ScalaTestRunnerRun = {
     val eventLog = Option.when(withEventLog)(new InMemoryEventLog)
     val (reported, summary) =
-      eventsReportedByScalaTestRunnerAlongside(eventLog.map(_.emitter), configMap, tagsToExclude, slowpokeDetection) { runner =>
+      eventsReportedByScalaTestRunnerAlongside(eventLog.map(_.emitter), configMap, slowpokeDetection) { runner =>
         summaryAfterExecuting(runner)(executeInOrder(_, suiteClassNames, nestedSuiteIds))
       }
     ScalaTestRunnerRun(eventLog.map(_.lines), reported, summary)
@@ -476,7 +464,6 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     suiteClassNames: Seq[String],
     withEventLog: Boolean,
     configMap: ConfigMap = ConfigMap.empty,
-    tagsToExclude: Set[String] = Set.empty,
     parallelThreadCount: Option[Int] = None
   ): DispatchReporterRun = {
     // Wired as Runner.run wires it.
@@ -489,7 +476,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
         junitsList = Nil,
         stopper = Stopper.default,
         tagsToIncludeSet = Set.empty,
-        tagsToExcludeSet = tagsToExclude,
+        tagsToExcludeSet = Set.empty,
         configMap = configMap,
         concurrent = parallelThreadCount.isDefined,
         membersOnlyList = Nil,
@@ -643,6 +630,24 @@ private[tools] trait TestEventLogRunScenarios extends AnyFeatureSpecLike with Gi
 
       When(s"${run.launcher} runs it with ${("the runner argument" :: run.arguments).mkString(" and ")}")
       thenTheEventLog(run.eventLogWithTheArgument())
+    }
+  }
+
+  protected def scenarioOfADiscoveryRun(scenario: String, runpath: String, suiteClassName: String, reported: Vector[String])(
+    andTheEventLog: Vector[String] => Unit
+  ): Unit = {
+    Scenario(scenario) {
+      Given(runpath)
+      val discovery = driverRunningThroughDiscoverySuite(Set(suiteClassName))
+
+      When("the command-line runner discovers and runs the runpath's suites without the runner argument, and again with it")
+      val reportedWithoutTheArgument = ReportedEvents.of(discovery.reportedWithoutTheArgument())
+      val lines = discovery.eventLogWithTheArgument()
+
+      Then(ReportersAreTold.inOrderWithoutTheArgument(reported))
+      reportedWithoutTheArgument shouldBe reported
+
+      andTheEventLog(lines)
     }
   }
 }

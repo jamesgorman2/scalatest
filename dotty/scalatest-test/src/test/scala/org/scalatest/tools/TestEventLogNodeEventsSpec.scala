@@ -20,8 +20,7 @@ import org.scalatest.events.TestIgnored
 import org.scalatest.events.TestStarting
 import org.scalatest.events.TestSucceeded
 import org.scalatest.featurespec.AnyFeatureSpec
-import org.scalatest.matchers.should.Matchers
-import org.scalatest.wordspec.AnyWordSpec
+import org.scalatest.tagobjects.Slow
 import org.scalatest.tools.TestEventLogLine.nodeEvent
 
 final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogRunScenarios {
@@ -99,7 +98,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
 
   Feature("Each suite's structure") {
 
-    Scenario("Suites the command-line runner discovers are top-level") {
+    Scenario("Suites the command-line runner discovers are top-level", OutOfProcessTestTag) {
       thisProcess
       TemporaryEventLog.in { eventLogFile =>
         Given("a runpath holding two suites, an AnyFunSuite whose one test succeeds and an AnyPropSpec whose one property succeeds")
@@ -279,17 +278,12 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
 
   Feature("A suite's class name, under discovery") {
 
-    Scenario("A suite's constructor throws under discovery") {
-      Given("a runpath holding one suite class, whose constructor throws")
-      val discovery = driverRunningThroughDiscoverySuite(Set(throwingConstructorSpecClassName))
-
-      When("the command-line runner discovers and runs the runpath's suites without the runner argument, and again with it")
-      val reportedWithoutTheArgument = ReportedEvents.of(discovery.reportedWithoutTheArgument())
-      val lines = discovery.eventLogWithTheArgument()
-
-      Then(ReportersAreTold.inOrderWithoutTheArgument(throwingConstructorSpecDiscovered.reported))
-      reportedWithoutTheArgument shouldBe throwingConstructorSpecDiscovered.reported
-
+    scenarioOfADiscoveryRun(
+      "A suite's constructor throws under discovery",
+      "a runpath holding one suite class, whose constructor throws",
+      throwingConstructorSpecClassName,
+      throwingConstructorSpecDiscovered.reported
+    ) { lines =>
       And("the event log holds a structure holding the suite, every structure holding it giving it the class that failed to construct, and in this order after it the suite's SuiteAborted")
       StatedLines.mismatchWhenHoldsInOrder(lines, throwingConstructorSpecDiscovered.eventLogInFormat) shouldBe None
       EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(throwingConstructorSpecDiscovered.eventLogInNotation)) shouldBe None
@@ -300,7 +294,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
 
   Feature("The run in its test event log") {
 
-    Scenario("A slowpoke alert") {
+    Scenario("A slowpoke alert", Slow) {
       Given("an AnyFunSuite whose one test sleeps 3 seconds, then succeeds")
       When("a build tool runs it with the runner argument and -W 1 1")
       val run = runByScalaTestRunner(List("samples.SlowSuite"), withEventLog = true, slowpokeDetection = Some(SlowpokeConfig(1000L, 1000L)))
@@ -310,7 +304,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
       val eventLog = decoded(lines)
 
       And("the event log holds the test's TestStarting, an AlertProvided assigned to the run, and the test's TestSucceeded, in that order")
-      StatedLines.mismatchWhenHoldsInOrder(lines, slowSuiteAlertedWithAnyMessage) shouldBe None
+      StatedLines.mismatchWhenHoldsInOrder(lines, slowSuiteAlerted.eventLogInFormat) shouldBe None
       EventLogComparison.mismatchWhenHoldsInOrder(eventLog, built(slowSuiteAlerted.eventLogInNotation)) shouldBe None
 
       And("for each AlertProvided the emitter receives before the run ends, the event log holds a run: AlertProvided with that alert's message, in the order the emitter received the alerts")
@@ -413,7 +407,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
 
   Feature("Captured output") {
 
-    Scenario("A test writes to both streams") {
+    Scenario("A test writes to both streams", OutOfProcessTestTag) {
       thisProcess
       Given("an AnyFunSuite whose test writes a line to stdout and a line to stderr, then succeeds")
       TemporaryEventLog.in { eventLogFile =>
@@ -1864,49 +1858,25 @@ private[tools] object TestEventLogNodeEventsSpec {
 
   val slowSuite: NodePath = NodePath.topLevel("samples.SlowSuite")
 
-  def slowSuiteAlertedBy(alert: String): List[String] = {
+  // The alert's message holds how long the test has been running, so its line is stated without a message.
+  val slowSuiteAlerted: StatedRun = {
     val sleeps = slowSuite.test("sleeps")
-    List(
-      TestEventLogLine.structure(TestEventLogLine.topLevelSuite("SlowSuite", "samples.SlowSuite"), TestEventLogLine.test(sleeps, slowSuite, 0, "sleeps", "- sleeps")),
-      nodeEvent(sleeps, List(1, 1), "TestStarting"),
-      alert,
-      nodeEvent(sleeps, List(1, 1), "TestSucceeded")
+    StatedRun(
+      Vector.empty,
+      """
+      structure
+        suite "SlowSuite", class "samples.SlowSuite"
+          test "sleeps", label "- sleeps"
+      test "sleeps": TestStarting
+      run: AlertProvided
+      test "sleeps": TestSucceeded
+      """,
+      List(
+        TestEventLogLine.structure(TestEventLogLine.topLevelSuite("SlowSuite", "samples.SlowSuite"), TestEventLogLine.test(sleeps, slowSuite, 0, "sleeps", "- sleeps")),
+        nodeEvent(sleeps, List(1, 1), "TestStarting"),
+        TestEventLogLine.runEvent("AlertProvided"),
+        nodeEvent(sleeps, List(1, 1), "TestSucceeded")
+      )
     )
-  }
-
-  val slowSuiteAlerted: StatedRun = StatedRun(
-    Vector.empty,
-    """
-    structure
-      suite "SlowSuite", class "samples.SlowSuite"
-        test "sleeps", label "- sleeps"
-    test "sleeps": TestStarting
-    run: AlertProvided
-    test "sleeps": TestSucceeded
-    """,
-    slowSuiteAlertedBy(
-      TestEventLogLine.runEvent("AlertProvided", """"message":"Test still running after 1 second: suite name: SlowSuite, test name: sleeps.",""")
-    )
-  )
-
-  val slowSuiteAlertedWithAnyMessage: List[String] = slowSuiteAlertedBy(TestEventLogLine.runEvent("AlertProvided"))
-}
-
-final class TestEventLogNodeEventsDecoderSpec extends AnyWordSpec with Matchers with TestEventLogRuns {
-
-  import TestEventLogNodeEventsSpec.*
-
-  private val runsAndWhatTheirEventLogsHold = List(
-    ("a run of suites the command-line runner discovers", "each suite's own structure and events, and the discovery suite's events assigned to the run", discoveredWithAddSuiteFirst),
-    ("a run with a slowpoke alert", "the alert assigned to the run, between the test's events", slowSuiteAlerted),
-    ("a run in which a test writes to both streams", "the run's and the suite's events", bothStreamsSuite)
-  )
-
-  runsAndWhatTheirEventLogsHold.foreach { (run, eventLogHolds, stated) =>
-    s"The decoder, given the lines of the event log of $run" should {
-      s"yield $eventLogHolds" in {
-        EventLogComparison.mismatchWhenIs(decoded(stated.eventLogInFormat), built(stated.eventLogInNotation)) shouldBe None
-      }
-    }
   }
 }
