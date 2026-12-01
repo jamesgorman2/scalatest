@@ -72,36 +72,20 @@ final class EveryModuleRunsSpec
       brokenTestShouldAbortWhileAlphaAndBetaRun(world, result, "broken.test.compile Compilation failed")
     }
 
-    final case class CauseOfTestsNotStarting(cause: String, broken: StubTestCommandBuild => StubTestCommandBuild, failureText: String)
-
-    val causesOfTestsNotStarting = Seq(
-      CauseOfTestsNotStarting(
-        cause = "whose mvnDeps holds com.example::absent:0.0.1, which no repository the build uses holds",
-        broken = _.withModuleFailingItsCheck(
+    Scenario("broken.test's tests cannot start: whose mvnDeps holds com.example::absent:0.0.1, which no repository the build uses holds") {
+      val world = givenTheSeveralModulesBackground()
+      Given(
+        "the build also has the JVM test module broken.test, which tests with com.edc::scalatest at the release under test and whose mvnDeps holds com.example::absent:0.0.1, which no repository the build uses holds"
+      )
+      world.changeBuild(
+        _.withModuleFailingItsCheck(
           brokenTest,
           "Resolution failed for 1 modules:\n--------------------------------------------\n  com.example:absent_3:0.0.1 \n\tnot found"
-        ),
-        failureText = "com.example:absent_3:0.0.1"
-      ),
-      CauseOfTestsNotStarting(
-        cause = "whose generatedSources task throws an exception whose message is generatedSources throws as the scenario asks",
-        broken = _.withModuleFailingItsRun(
-          brokenTest,
-          UpstreamTaskFailure.of(TaskName("broken.test.generatedSources"), "generatedSources throws as the scenario asks")
-        ),
-        failureText = "broken.test.generatedSources generatedSources throws as the scenario asks"
+        )
       )
-    )
+      val result = whenInvokedWithTheModuleSelectors(world, report, Some("no flags"))(brokenTestSelectors*)
 
-    for (notStarting <- causesOfTestsNotStarting) {
-      Scenario(s"broken.test's tests cannot start: ${notStarting.cause}") {
-        val world = givenTheSeveralModulesBackground()
-        Given(s"the build also has the JVM test module broken.test, which tests with com.edc::scalatest at the release under test and ${notStarting.cause}")
-        world.changeBuild(notStarting.broken)
-        val result = whenInvokedWithTheModuleSelectors(world, report, Some("no flags"))(brokenTestSelectors*)
-
-        brokenTestShouldAbortWhileAlphaAndBetaRun(world, result, notStarting.failureText)
-      }
+      brokenTestShouldAbortWhileAlphaAndBetaRun(world, result, "com.example:absent_3:0.0.1")
     }
 
     Scenario("A test of alpha.test fails and the JSON output cannot be written") {

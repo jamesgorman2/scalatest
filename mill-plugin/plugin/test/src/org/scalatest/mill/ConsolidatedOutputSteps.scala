@@ -7,11 +7,6 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
 
   private val stackSuiteLines: Seq[String] = Seq("StackSuite:", "- pushes", "- pops *** FAILED ***")
 
-  protected def andAFileWithoutDeletePermissionExistsAt(world: TestCommandWorld, file: String): Unit = {
-    And(s"a file that the test command has no permission to delete exists at $file")
-    world.outputFiles.addFileWithoutDeletePermission(file)
-  }
-
   protected def aFileAnEarlierTestCommandWroteExistsAt(keyword: String => Unit, world: TestCommandWorld, file: String): Unit = {
     keyword(s"a file that an earlier test command wrote exists at $file")
     world.outputFiles.addFile(file)

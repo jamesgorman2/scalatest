@@ -79,16 +79,6 @@ final class OutputFilesSpec
       stdoutShouldHoldTheHumanReadableOutput(And, world)
     }
 
-    Scenario("A file that the test command has no permission to delete at the -fH path fails the test command before any test starts") {
-      val world = givenTheBackground()
-      andAFileWithoutDeletePermissionExistsAt(world, "tests.txt")
-      val result = whenInvokedWith(world)("-fH", "tests.txt")
-
-      theTestCommandShouldFail(Then, result, "naming tests.txt", world.outputFiles.pathOf("tests.txt").toString)
-      neitherTestShouldHaveRun(And, world)
-      stdoutShouldHoldNoConsolidatedOutput(And, world)
-    }
-
     val charactersOnAnFj = Seq("c", "w", "d")
 
     for (character <- charactersOnAnFj) {

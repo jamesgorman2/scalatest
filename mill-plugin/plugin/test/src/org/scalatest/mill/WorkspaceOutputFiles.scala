@@ -7,19 +7,15 @@ import scala.collection.mutable
 /** The build's workspace, in memory, as the test command's output files find it and leave it. */
 private[mill] final class WorkspaceOutputFiles {
 
-  private val filesWithoutDeletePermission = mutable.Set.empty[Path]
   private val filesBeforeTheTestCommand = mutable.Set.empty[Path]
   private val entriesOfFolders = mutable.Map.empty[Path, Set[String]]
 
   private val targets = new RecordingOutputTargets(
     undeletable = entriesOfFolders.contains,
-    withoutDeletePermission = filesWithoutDeletePermission.contains,
     unwritable = path => filesBeforeTheTestCommand.exists(file => path.startsWith(file) && path != file)
   )
 
   def pathOf(file: String): Path = TestCommandUnderTest.workspaceRoot.resolve(file)
-
-  def addFileWithoutDeletePermission(file: String): Unit = filesWithoutDeletePermission += pathOf(file)
 
   /** Adds a file that exists before the test command, which the test command may delete, and inside which no path can be written. */
   def addFile(file: String): Unit = filesBeforeTheTestCommand += pathOf(file)
@@ -38,8 +34,7 @@ private[mill] final class WorkspaceOutputFiles {
   /** Whether a file exists at the path: one the test command wrote, or one that existed before it and that it did not delete. */
   def exists(file: String): Boolean = {
     val path = pathOf(file)
-    val existedBefore = filesBeforeTheTestCommand.contains(path) || filesWithoutDeletePermission.contains(path)
-    targets.written.contains(path) || (existedBefore && !targets.deleted.contains(path))
+    targets.written.contains(path) || (filesBeforeTheTestCommand.contains(path) && !targets.deleted.contains(path))
   }
 
   def folderHolds(folder: String, entry: String): Boolean = {

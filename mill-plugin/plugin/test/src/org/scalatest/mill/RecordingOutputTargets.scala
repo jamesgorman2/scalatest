@@ -1,7 +1,6 @@
 package org.scalatest.mill
 
 import java.io.IOException
-import java.nio.file.AccessDeniedException
 import java.nio.file.Path
 import scala.collection.mutable
 
@@ -10,13 +9,10 @@ import scala.collection.mutable
  * parameter is checked at each delete or write, so it can answer from what the test has set up by then.
  *
  * @param undeletable whether a path's target fails to delete, as a folder at the path does
- * @param withoutDeletePermission whether a path's target fails to delete, as a file the test command has no permission
- *   to delete does
  * @param unwritable whether a path's target fails to write, as a path inside a regular file does
  */
 private[mill] final class RecordingOutputTargets(
     undeletable: Path => Boolean = _ => false,
-    withoutDeletePermission: Path => Boolean = _ => false,
     unwritable: Path => Boolean = _ => false
 ) {
 
@@ -38,8 +34,6 @@ private[mill] final class RecordingOutputTargets(
     def delete(): Either[TestCommandFailure, Unit] =
       if (undeletable(path))
         Left(TestCommandFailure.OutputPathIsFolder(ConsolidatedOutputFile(path, letter)))
-      else if (withoutDeletePermission(path))
-        Left(TestCommandFailure.OutputFileNotDeleted(ConsolidatedOutputFile(path, letter), new AccessDeniedException(path.toString)))
       else {
         deletedPaths += path
         Right(())
