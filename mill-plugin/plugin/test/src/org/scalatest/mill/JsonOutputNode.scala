@@ -17,9 +17,6 @@ private[mill] final class JsonOutputNode(fields: Map[String, JsonValue]) {
 
   def contents: Seq[JsonOutputNode] = fields.get("contents").toSeq.flatMap(itemsOf).map(node => new JsonOutputNode(fieldsOf(node)))
 
-  /** This node and every node below it. */
-  def nodes: Seq[JsonOutputNode] = this +: contents.flatMap(_.nodes)
-
   def holds(key: String): Boolean = fields.contains(key)
 
   private def field(key: String): JsonValue = fields.getOrElse(key, throw new IllegalArgumentException(s"the node has no field $key"))

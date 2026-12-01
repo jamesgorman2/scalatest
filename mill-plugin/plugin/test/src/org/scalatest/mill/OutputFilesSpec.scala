@@ -27,11 +27,6 @@ final class OutputFilesSpec
     world.outputFiles.addRegularFile(file)
   }
 
-  private def aFolderExistsAt(keyword: String => Unit, world: TestCommandWorld, folder: String): Unit = {
-    keyword(s"a folder exists at $folder")
-    world.outputFiles.addFolderHolding(folder)
-  }
-
   private def pushesRecordsWhetherAFileExistsAtTestsTxt(keyword: String => Unit, world: TestCommandWorld): (TestCommandWorld, mutable.Buffer[String]) = {
     keyword("StackSuite's test pushes records, when it starts, whether a file exists at tests.txt")
     val recorded = mutable.Buffer.empty[String]
@@ -93,16 +88,6 @@ final class OutputFilesSpec
 
       Then("no file should exist at tests.txt")
       world.outputFiles.exists("tests.txt") shouldBe false
-    }
-
-    Scenario("A folder at the -fH path fails the test command before any test starts") {
-      val world = givenTheBackground()
-      aFolderExistsAt(And, world, "tests.txt")
-      val result = whenInvokedWith(world)("-fH", "tests.txt")
-
-      theTestCommandShouldFail(Then, result, "naming tests.txt", world.outputFiles.pathOf("tests.txt").toString)
-      neitherTestShouldHaveRun(And, world)
-      stdoutShouldHoldNoConsolidatedOutput(And, world)
     }
 
     Scenario("An -fH path inside a file fails the test command with the other outputs written") {

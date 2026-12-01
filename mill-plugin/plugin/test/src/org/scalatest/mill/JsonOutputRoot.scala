@@ -24,8 +24,6 @@ private[mill] final class JsonOutputRoot private (fields: Map[String, JsonValue]
   def moduleNode(name: String): JsonOutputNode =
     node.contents.find(_.name == name).getOrElse(throw new IllegalArgumentException(s"the root holds no module node $name"))
 
-  def testOutcome(test: String): Option[String] = node.nodes.find(found => found.kind == "test" && found.name == test).flatMap(_.outcome)
-
   private def node: JsonOutputNode = new JsonOutputNode(fields)
 
   private def field(key: String): JsonValue = fields.getOrElse(key, throw new IllegalArgumentException(s"the root has no field $key"))

@@ -103,6 +103,31 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
     And(s"beta.test's compile depends on a task that ends once the file Alpha1.slow.failed exists in <markers>, and fails if that file does not exist within $markerWaitSeconds seconds")
   }
 
+  // The wait is upstream of beta's compile, which beta.test's compile depends on through moduleDeps. The scenario
+  // therefore also fails where the check before any test starts compiles a module that beta.test depends on through
+  // moduleDeps: that check would wait for a test that cannot start until it ends.
+  private def failAlpha1SlowBeforeBetaCompiles(build: FixtureBuild): Unit = {
+    failAlpha1Slow(build)
+    build.replaceInBuild(
+      moduleWithEmptyTestModule("beta"),
+      Seq(
+        "object beta extends SampleModule {",
+        indented(1)(compileAfterMarker("Alpha1.slow.failed")),
+        "",
+        "  object test extends SampleTests",
+        "}"
+      ).mkString("\n")
+    )
+  }
+
+  private def givenAlpha1SlowFailsBeforeBetaCompiles(): Unit = {
+    Given("Alpha1's test slow fails")
+    And(
+      s"beta's compile, which beta.test depends on through moduleDeps, depends on a task that ends once the file Alpha1.slow.failed exists in <markers>, " +
+        s"and fails if that file does not exist within $markerWaitSeconds seconds"
+    )
+  }
+
   private val brokenTestThatDoesNotCompile: String =
     "the build also has the JVM test module broken.test, which tests with com.edc::scalatest at the release under test and whose sources do not compile"
 
@@ -201,8 +226,8 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
     Scenario("A test of alpha.test fails and broken.test does not compile", CoreTag) {
       inSharedBuild(sharedSeveralModulesRestoringTheirSources) { build =>
-        givenAlpha1SlowFailsBeforeBetaTestCompiles()
-        failAlpha1SlowBeforeBetaTestCompiles(build)
+        givenAlpha1SlowFailsBeforeBetaCompiles()
+        failAlpha1SlowBeforeBetaCompiles(build)
         And(brokenTestThatDoesNotCompile)
         addBrokenTestThatDoesNotCompile(build)
         val (result, json) = whenTheTestCommandIsInvokedWithNoFlagsParsingJsonOutput(build)("alpha.test", "broken.test", "beta.test")
