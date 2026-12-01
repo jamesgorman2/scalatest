@@ -791,8 +791,16 @@ object Runner {
    *
    * @return true if all tests were executed and passed.
    */
-  def run(args: Array[String]): Boolean =
-    run(args, TestEventLogEmitter.startedIfGiven(_), Memento.readFromFile)
+  def run(args: Array[String]): Boolean = {
+    // Calls runOptionallyWithPassFailReporter itself, not the overload below: one more frame here
+    // changes the "... N more" count of a trace Runner prints from 3.2.20's.
+    val originalThreadName = Thread.currentThread.getName
+    try {
+      Thread.currentThread.setName("ScalaTest-run")
+      runOptionallyWithPassFailReporter(args, true, TestEventLogEmitter.startedIfGiven(_), Memento.readFromFile)
+    }
+    finally Thread.currentThread.setName(originalThreadName)
+  }
 
   private[scalatest] def run(
     args: Array[String],
