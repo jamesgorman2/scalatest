@@ -84,7 +84,22 @@ final class FixtureBuild(tester: IntegrationTester) {
   def addToTestModule(members: String*): Unit =
     editBuild { build =>
       val coreModuleStart = build.indexOf(coreModuleDefinition)
-      val dependencies = if (coreModuleStart < 0) -1 else build.indexOf(testModuleDependencies, coreModuleStart)
+      // The search stops at the next top-level definition, so it never finds a dependency line of a module defined
+      // before core, such as a shared trait, or of one appended after it.
+      val coreModuleEnd =
+        if (coreModuleStart < 0) -1
+        else
+          Seq("\nobject ", "\ntrait ")
+            .map(build.indexOf(_, coreModuleStart + coreModuleDefinition.length))
+            .filter(_ >= 0)
+            .minOption
+            .getOrElse(build.length)
+      val dependencies =
+        if (coreModuleStart < 0) -1
+        else build.slice(coreModuleStart, coreModuleEnd).indexOf(testModuleDependencies) match {
+          case -1 => -1
+          case offset => coreModuleStart + offset
+        }
       require(dependencies >= 0, s"the build file holds no $coreModule module whose test module's dependency line is $testModuleDependencies:\n$build")
       val afterDependencies = dependencies + testModuleDependencies.length
       build.take(afterDependencies) + members.map("\n    " + _).mkString + build.drop(afterDependencies)
