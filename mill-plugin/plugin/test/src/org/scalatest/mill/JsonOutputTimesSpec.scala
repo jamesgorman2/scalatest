@@ -9,17 +9,18 @@ final class JsonOutputTimesSpec extends AnyFeatureSpec with GivenWhenThen with s
 
   private val report: String = "report.json"
 
+  private val coreTest: ModuleName = ModuleName("core.test")
+
   Feature("The root, the module and the run in the JSON output") {
 
     Scenario("The root's times enclose the module's, and the module's enclose the run's") {
       Given("CalculatorSuite, whose test adds two numbers succeeds")
       val modules = new SampleJvmModules
-      modules.add("core.test", Seq(SampleSuite.calculatorSuite))
-      val outputFiles = new WorkspaceOutputFiles
+      modules.add(coreTest, Seq(SampleSuite.calculatorSuite))
       When("the test command is invoked as mill scalatest/test core.test -fJ <report>")
-      new TestCommandUnderTest(modules.build, outputFiles.targetAt, now = () => modules.now()).execute("core.test", "-fJ", outputFiles.pathOf(report).toString)
-      val json = outputFiles.jsonRoot(report)
-      val module = json.moduleNode(ModuleName("core.test"))
+      modules.testCommand.execute(coreTest.value, "-fJ", modules.outputFiles.pathOf(report).toString)
+      val json = modules.outputFiles.jsonRoot(report)
+      val module = json.moduleNode(coreTest)
       val run = module.runs.head
 
       Then("the root's startedAt is no later than the module's, and the module's is no later than the run's")

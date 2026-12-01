@@ -4,6 +4,7 @@ import java.io.IOException
 import java.io.PrintStream
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
+import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ConsolidationState
@@ -52,7 +53,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
 
   private final case class Launch(kind: LaunchKind, worker: Worker, runnerArguments: Seq[String])
 
-  private final class RecordingLauncher extends WorkerLauncher {
+  private final class RecordingLauncher(onLaunch: () => Unit = () => (), onAwaitEnd: () => Unit = () => ()) extends WorkerLauncher {
 
     private val recorded = mutable.ArrayBuffer.empty[Launch]
 
@@ -64,7 +65,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
 
     def forBatches(layout: WorkerLayout): ForkGroupLauncher = new RecordingForkGroupLauncher(LaunchKind.Batch, layout)
 
-    def awaitEnd(workerEnd: Future[WorkerProcess]): Unit = ()
+    def awaitEnd(workerEnd: Future[WorkerProcess]): Unit = onAwaitEnd()
 
     private final class RecordingForkGroupLauncher(kind: LaunchKind, val layout: WorkerLayout) extends ForkGroupLauncher {
 
@@ -81,9 +82,19 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
           workerStarting: () => Unit
       ): Future[WorkerProcess] = {
         recorded += Launch(kind, worker.id, runnerArguments)
+        onLaunch()
         Future.successful(WorkerProcess.NotStarted)
       }
     }
+  }
+
+  private final class SteppingClock {
+
+    private var millis = 0L
+
+    def now(): Instant = Instant.ofEpochMilli(millis)
+
+    def advance(byMillis: Long): Unit = millis += byMillis
   }
 
   private val moduleFolder: Path = Path.of("out", "modules", "core.test").toAbsolutePath
@@ -134,6 +145,18 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
         moduleRun(JvmTestModuleRun.WorkerSettings(forkGroupPerClass, testBatchFrameworkTasks = false, testParallelism = false, jobs = 1), launcher)
           .execute(new ConsolidationUnderTest().consolidation)
         launcher.launches.map(launch => (launch.kind, launch.worker)) shouldBe Seq(LaunchKind.Queue -> workerOf(0, 0), LaunchKind.Queue -> workerOf(1, 0))
+      }
+    }
+
+    "each worker takes 10 milliseconds to launch and 100 milliseconds to end" should {
+      "time the module from before its first worker launches until after its last worker ends" in {
+        val clock = new SteppingClock
+        val launcher = new RecordingLauncher(onLaunch = () => clock.advance(10), onAwaitEnd = () => clock.advance(100))
+        val consolidationUnderTest = new ConsolidationUnderTest(() => clock.now())
+        moduleRun(JvmTestModuleRun.WorkerSettings(forkGroupPerClass, testBatchFrameworkTasks = false, testParallelism = false, jobs = 1), launcher)
+          .execute(consolidationUnderTest.consolidation)
+        consolidationUnderTest.consolidation.end()
+        consolidationUnderTest.jsonOutput.moduleNode(module).duration shouldBe 220
       }
     }
 

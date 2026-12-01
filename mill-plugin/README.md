@@ -124,7 +124,7 @@ For a change to one of these, run the tags of every suite that uses it, directly
 
 - an integration test helper in `mill-plugin/plugin/integration/src/org/scalatest/mill/`, other than those the list below names. For example:
   - `StackSuiteFixture` and `HumanReadableOutputFile` need `Json` and `HumanReadable`;
-  - `CoreTestCommandStep` needs `Arguments`, `Json`, `HumanReadable` and `Capture`;
+  - `CoreTestCommandStep` needs `Json` and `HumanReadable`;
   - `WorkspaceEntries` needs `Arguments`, `Json` and `HumanReadable`;
 - a fixture build under `mill-plugin/plugin/integration/resources/`, other than those the list below names, except a change to its plugin header. For example, `captured-output` needs `Capture`.
 

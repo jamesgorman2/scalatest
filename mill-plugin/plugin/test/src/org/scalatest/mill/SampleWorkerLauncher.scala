@@ -1,7 +1,6 @@
 package org.scalatest.mill
 
 import java.io.PrintStream
-import java.nio.charset.StandardCharsets
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Path
 import java.time.Instant
@@ -13,27 +12,26 @@ import scala.concurrent.Future
 /**
  * Mill's test discovery and test workers for one module, in memory.
  *
- * Discovery finds each sample suite's class. A worker runs its share of its fork group's classes: under test
- * parallelism, the classes in the positions its index picks among the group's workers. It runs only the tests that the
- * `-z` values of its runner arguments name, as ScalaTest does. It writes each test's stdout lines to its capture, then
- * the run's test event log, timed by the clock, to the file its runner arguments name. Like Mill, it starts no process
- * where it has no class to run and is not its group's first worker, and it cannot start where a `testargs` file is
- * already in its processFolder.
+ * Discovery finds each sample suite's class. A worker runs its fork group's classes as ScalaTest runs them given its
+ * runner arguments: only the suites that their `-s` values name, where any are given, and only the tests that their
+ * `-z` values name. Where they hold an `-o` argument, ScalaTest's standard-output reporter writes each test's line and
+ * the run's `Run completed in` line through Mill's test logger to Mill's console. The worker writes each test's stdout
+ * lines to its capture, then the run's test event log, timed by the clock, to the file its runner arguments name. Like
+ * Mill, it cannot start where a `testargs` file is already in its processFolder.
  */
 private[mill] final class SampleWorkerLauncher(
     suites: Seq[SampleSuite],
     eventLogs: InMemoryEventLogFiles,
     now: () => Instant,
-    moduleFolder: Path
+    moduleFolder: Path,
+    writeToConsole: String => Unit
 ) extends WorkerLauncher {
 
-  private val launchedWorkers = mutable.Buffer.empty[SampleWorkerLauncher.Launch]
+  private val launchedWorkers = mutable.Buffer.empty[PlannedWorker]
   private val foldersHoldingTestargs = mutable.Set.empty[PathUnderModule]
 
-  /** Each worker started, in the order started, with the runner arguments it was given. */
-  def launches: Seq[SampleWorkerLauncher.Launch] = synchronized(launchedWorkers.toSeq)
+  def launches: Seq[PlannedWorker] = synchronized(launchedWorkers.toSeq)
 
-  /** Leaves a `testargs` file in the processFolder, as a test can. */
   def leaveTestargsIn(processFolder: PathUnderModule): Unit = synchronized(foldersHoldingTestargs += processFolder)
 
   def discover(stdout: PrintStream, stderr: PrintStream): Set[TestClassName] = suites.map(_.className).toSet
@@ -44,27 +42,29 @@ private[mill] final class SampleWorkerLauncher(
 
   def awaitEnd(workerEnd: Future[WorkerProcess]): Unit = ()
 
-  private def run(forkGroup: PlannedForkGroup, worker: PlannedWorker, runnerArguments: Seq[String], capture: OutputCapture): WorkerProcess = {
-    val workerCount = forkGroup.workers.size
-    val classes = forkGroup.testClasses.zipWithIndex.collect { case (testClass, position) if position % workerCount == worker.id.index.value => testClass }
-    if (classes.isEmpty && worker.id.index.value > 0)
-      WorkerProcess.NotStarted
-    else {
-      val suitesRun = classes.flatMap(testClass => suites.find(_.className == testClass)).map(keepingTestsNamedBy(runnerArguments))
-      suitesRun.flatMap(_.tests).flatMap(_.stdoutLines).foreach { line =>
-        val bytes = s"$line\n".getBytes(StandardCharsets.UTF_8)
-        capture.stdout(bytes, bytes.length)
-      }
-      eventLogs.append(eventLogFileNamedBy(runnerArguments), SampleSuite.runTimed(suitesRun, now).map(_ + "\n").mkString)
-      WorkerProcess.EndedWithResult
+  private def run(forkGroup: PlannedForkGroup, runnerArguments: Seq[String], capture: OutputCapture): WorkerProcess = {
+    val suitesRun = forkGroup.testClasses
+      .flatMap(testClass => suites.find(_.className == testClass))
+      .filter(isNamedBy(runnerArguments))
+      .map(keepingTestsNamedBy(runnerArguments))
+    suitesRun.flatMap(_.tests).flatMap(_.stdoutLines).foreach(line => OutputCaptureWriter.writeStdout(capture, s"$line\n"))
+    eventLogs.append(eventLogFileNamedBy(runnerArguments), SampleSuite.runTimed(suitesRun, now).map(_ + "\n").mkString)
+    if (runnerArguments.exists(_.startsWith("-o"))) {
+      suitesRun.flatMap(_.tests).foreach(test => writeToConsole(s"- ${test.name}"))
+      writeToConsole("Run completed in 12 milliseconds.")
     }
+    WorkerProcess.EndedWithResult
+  }
+
+  private def isNamedBy(runnerArguments: Seq[String])(suite: SampleSuite): Boolean = {
+    val named = valuesOf("-s", runnerArguments)
+    named.isEmpty || named.contains(suite.className.value)
   }
 
   private def keepingTestsNamedBy(runnerArguments: Seq[String])(suite: SampleSuite): SampleSuite =
-    valuesOf("-z", runnerArguments).foldLeft(suite)((kept, text) => kept.withTestsNamesContaining(text))
+    valuesOf("-z", runnerArguments).foldLeft(suite)((kept, text) => kept.keepingTestsWhoseNamesContain(text))
 
-  private def eventLogFileNamedBy(runnerArguments: Seq[String]): Path =
-    Path.of(TestEventLogArgument.fileAfterFlag(runnerArguments.dropWhile(argument => !TestEventLogArgument.isFlag(argument)).drop(1).iterator))
+  private def eventLogFileNamedBy(runnerArguments: Seq[String]): Path = Path.of(valuesOf(TestEventLogArgument.flag, runnerArguments).head)
 
   private def valuesOf(flag: String, runnerArguments: Seq[String]): Seq[String] =
     runnerArguments.sliding(2).collect { case Seq(`flag`, value) => value }.toSeq
@@ -84,19 +84,14 @@ private[mill] final class SampleWorkerLauncher(
         workerStarting: () => Unit
     ): Future[WorkerProcess] = {
       val testargsLeft = SampleWorkerLauncher.this.synchronized {
-        launchedWorkers += SampleWorkerLauncher.Launch(worker, runnerArguments)
+        launchedWorkers += worker
         foldersHoldingTestargs.contains(worker.processFolder)
       }
       if (testargsLeft) {
         throw new FileAlreadyExistsException(worker.processFolder.under(moduleFolder).resolve("testargs").toString)
       }
       workerStarting()
-      Future.successful(run(forkGroup, worker, runnerArguments, capture))
+      Future.successful(run(forkGroup, runnerArguments, capture))
     }
   }
-}
-
-private[mill] object SampleWorkerLauncher {
-
-  final case class Launch(worker: PlannedWorker, runnerArguments: Seq[String])
 }

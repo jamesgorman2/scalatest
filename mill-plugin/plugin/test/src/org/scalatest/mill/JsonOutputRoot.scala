@@ -33,6 +33,8 @@ private[mill] final class JsonOutputRoot private (node: JsonOutputNode) {
 
   def holds(key: String): Boolean = node.holds(key)
 
+  def keysHeld(keys: String*): Seq[String] = node.keysHeld(keys*)
+
   def moduleNode(name: ModuleName): JsonOutputNode =
     node.contents.find(_.name == name.value).getOrElse(throw new IllegalArgumentException(s"the root holds no module node ${name.value}"))
 }

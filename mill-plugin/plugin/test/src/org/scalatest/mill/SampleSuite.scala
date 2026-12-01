@@ -24,11 +24,10 @@ private[mill] object SampleTest {
 
 private[mill] final case class SampleSuite(name: String, tests: Seq[SampleTest]) {
 
-  /** The suite's class, as a build's test discovery finds it. */
   def className: TestClassName = TestClassName(s"samples.$name")
 
   /** This suite, holding only the tests whose names contain the text, as ScalaTest's `-z` keeps them. */
-  def withTestsNamesContaining(text: String): SampleSuite = copy(tests = tests.filter(_.name.contains(text)))
+  def keepingTestsWhoseNamesContain(text: String): SampleSuite = copy(tests = tests.filter(_.name.contains(text)))
 
   private val id: String = s"""[{"suiteId":"$name","index":0}]"""
 
@@ -63,6 +62,18 @@ private[mill] object SampleSuite {
 
   val calculatorSuite: SampleSuite = SampleSuite("CalculatorSuite", Seq(SampleTest("adds two numbers", stdoutLines = Seq("dividing now"))))
 
+  def holdingOneTest(name: String): SampleSuite = SampleSuite(name, Seq(SampleTest("t")))
+
+  /** A suite whose one test, each time it runs, does what `run` does, and succeeds. */
+  def holdingOneTestThatRuns(name: String)(run: => Unit): SampleSuite =
+    SampleSuite(
+      name,
+      Seq(SampleTest.running("t") {
+        run
+        None
+      })
+    )
+
   private def withFastAndSlowSucceeding(name: String): SampleSuite = SampleSuite(name, Seq(SampleTest("fast"), SampleTest("slow")))
 
   /** alpha.test's suites Alpha1 and Alpha2, and beta.test's suite Beta1. */
@@ -83,10 +94,6 @@ private[mill] object SampleSuite {
     eventLogOf(suites, suites.flatMap(_.run()), () => timeStamps.next().toLong)
   }
 
-  /**
-   * Runs each test of the suites in a run that starts and completes, and gives the run's event log, each event stamped
-   * with the time the clock gives.
-   */
   def runTimed(suites: Seq[SampleSuite], now: () => Instant): Seq[String] = {
     val runStarting = s""""event":"RunStarting","testCount":${suites.map(_.tests.size).sum},"configMap":{}"""
     eventLogOf(suites, (runStarting +: suites.flatMap(_.run())) :+ """"event":"RunCompleted"""", () => now().toEpochMilli)

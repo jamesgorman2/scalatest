@@ -3,7 +3,6 @@ package org.scalatest.mill
 import java.nio.file.Path
 import scala.collection.mutable
 
-/** The event log files of a build's test workers, in memory, by path. */
 private[mill] final class InMemoryEventLogFiles {
 
   private val files = mutable.Map.empty[Path, InMemoryEventLogFile]

@@ -38,8 +38,6 @@ final class EveryModuleRunsSpec
 
   private val brokenTestSelectors: Seq[String] = Seq("alpha.test", brokenTest, "beta.test")
 
-  private def keysOf(holds: String => Boolean, keys: String*): Seq[String] = keys.filter(holds)
-
   private def brokenTestShouldAbortWhileAlphaAndBetaRun(world: TestCommandWorld, result: Either[TestCommandFailure, Unit], failureText: String): Unit = {
     val json = world.outputFiles.jsonRoot(report)
 
@@ -51,19 +49,16 @@ final class EveryModuleRunsSpec
 
     And(s"the module node broken.test holds no run node, its outcome is aborted, and its failures holds exactly one entry, whose message contains $failureText")
     val brokenTestNode = json.moduleNode(ModuleName(brokenTest))
-    brokenTestNode.contents.filter(_.kind == "run") shouldBe empty
-    brokenTestNode.outcome shouldBe Some("aborted")
-    brokenTestNode.failureMessages should have size 1
+    brokenTestNode.runs shouldBe empty
+    shouldBeAbortedWithOneFailure(brokenTestNode)
     brokenTestNode.failureMessages.head should include(failureText)
 
     And("the module nodes alpha.test and beta.test have no outcome and no failures")
-    Seq("alpha.test", "beta.test").flatMap(module => keysOf(json.moduleNode(ModuleName(module)).holds, "outcome", "failures")) shouldBe empty
+    Seq("alpha.test", "beta.test").flatMap(module => json.moduleNode(ModuleName(module)).keysHeld("outcome", "failures")) shouldBe empty
 
-    And("the JSON output's root has no outcome and no failures")
-    keysOf(json.holds, "outcome", "failures") shouldBe empty
+    theJsonOutputsRootHasNoOutcomeAndNoFailures(And, json)
 
-    And("the test command fails")
-    result.isLeft shouldBe true
+    theTestCommandFails(And, result)
   }
 
   Feature("Every selected module runs, whatever happens to the others") {
@@ -112,7 +107,7 @@ final class EveryModuleRunsSpec
     Scenario("Two of beta.test's fork groups each hold only samples.Beta1") {
       givenTheSeveralModulesBackgroundSteps()
       Given("beta.test's testForkGrouping gives two fork groups, each holding only samples.Beta1")
-      val build = new AlphaAndBetaTestModules(forkGroupsOfBetaTest = 2)
+      val build = new AlphaAndBetaTestModules(forkGroupCountOfBetaTest = 2)
       val result = whenInvokedWithTheModuleSelectors(build.testCommand, build.outputFiles, report, Some("no flags"))("alpha.test", "beta.test")
       val json = build.outputFiles.jsonRoot(report)
       val betaTest = json.moduleNode(ModuleName("beta.test"))
@@ -123,24 +118,21 @@ final class EveryModuleRunsSpec
 
       And("the module node beta.test holds no run node, its outcome is aborted, and its failures holds exactly one entry, whose message contains samples.Beta1 and does not contain beta.test")
       betaTest.runs shouldBe empty
-      betaTest.outcome shouldBe Some("aborted")
-      betaTest.failureMessages should have size 1
+      shouldBeAbortedWithOneFailure(betaTest)
       betaTest.failureMessages.head should (include("samples.Beta1") and not include "beta.test")
 
       And("the module node beta.test has no startedAt, endedAt or duration")
-      keysOf(betaTest.holds, "startedAt", "endedAt", "duration") shouldBe empty
+      betaTest.keysHeld("startedAt", "endedAt", "duration") shouldBe empty
 
       And("Mill started no worker in beta.test's module folder")
-      build.launcherOf("beta.test").launches shouldBe empty
+      build.launcherOf(ModuleName("beta.test")).launches shouldBe empty
 
       And("the module node alpha.test has no outcome and no failures")
-      keysOf(json.moduleNode(ModuleName("alpha.test")).holds, "outcome", "failures") shouldBe empty
+      json.moduleNode(ModuleName("alpha.test")).keysHeld("outcome", "failures") shouldBe empty
 
-      And("the JSON output's root has no outcome and no failures")
-      keysOf(json.holds, "outcome", "failures") shouldBe empty
+      theJsonOutputsRootHasNoOutcomeAndNoFailures(And, json)
 
-      And("the test command fails")
-      result.isLeft shouldBe true
+      theTestCommandFails(And, result)
     }
   }
 }

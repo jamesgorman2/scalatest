@@ -5,10 +5,12 @@ import org.scalatest.matchers.should
 
 private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Matchers =>
 
-  protected def whenInvokedWith(world: TestCommandWorld)(arguments: String*): Either[TestCommandFailure, Unit] = {
+  protected def whenInvokedWith(world: TestCommandWorld)(arguments: String*): Either[TestCommandFailure, Unit] = whenInvokedWith(world.testCommand)(arguments*)
+
+  protected def whenInvokedWith(testCommand: TestCommandUnderTest)(arguments: String*): Either[TestCommandFailure, Unit] = {
     val testCommandArguments = "core.test" +: arguments
     When(s"mill scalatest/test ${testCommandArguments.mkString(" ")} is invoked")
-    world.testCommand.execute(testCommandArguments*)
+    testCommand.execute(testCommandArguments*)
   }
 
   /** @param millFlags how the step names Mill's flags, such as `no flags`; the test command never sees them */
@@ -26,8 +28,24 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
   )(selectors: String*): Either[TestCommandFailure, Unit] = {
     val flags = millFlags.fold("")(named => s"$named and ")
     When(s"the test command is invoked with ${flags}the module selector${if (selectors.size == 1) "" else "s"} ${selectors.mkString(" ")}")
-    testCommand.execute((selectors :+ "-fJ" :+ outputFiles.pathOf(report).toString)*)
+    executeWritingJsonOutput(testCommand, outputFiles, report, selectors, Nil)
   }
+
+  protected def whenInvokedWithTheArguments(testCommand: TestCommandUnderTest, outputFiles: WorkspaceOutputFiles, report: String, selectors: Seq[String])(
+      arguments: String*
+  ): Either[TestCommandFailure, Unit] = {
+    When(s"the test command is invoked with ${arguments.mkString(" ")}")
+    executeWritingJsonOutput(testCommand, outputFiles, report, selectors, arguments)
+  }
+
+  private def executeWritingJsonOutput(
+      testCommand: TestCommandUnderTest,
+      outputFiles: WorkspaceOutputFiles,
+      report: String,
+      selectors: Seq[String],
+      arguments: Seq[String]
+  ): Either[TestCommandFailure, Unit] =
+    testCommand.execute(((selectors :+ "-fJ" :+ outputFiles.pathOf(report).toString) ++ arguments)*)
 
   protected def failureMessageOf(result: Either[TestCommandFailure, Unit]): String =
     result match {
@@ -43,6 +61,11 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
   ): Unit = {
     keyword(s"Mill should report that the test command failed, with a message $messageDescription")
     failureMessageShouldInclude(result, messageTexts)
+  }
+
+  protected def theTestCommandFails(keyword: String => Unit, result: Either[TestCommandFailure, Unit]): Unit = {
+    keyword("the test command fails")
+    result.isLeft shouldBe true
   }
 
   protected def millReportsTheTestCommandFailed(

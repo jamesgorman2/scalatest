@@ -1,6 +1,7 @@
 package org.scalatest.mill
 
 import org.scalatest.consolidation.CapturedLine
+import org.scalatest.consolidation.ForkGroup
 import org.scalatest.events.JsonValue
 import org.scalatest.mill.JsonOutputRoot.fieldsOf
 import org.scalatest.mill.JsonOutputRoot.integerOf
@@ -21,7 +22,7 @@ private[mill] final class JsonOutputNode(fields: Map[String, JsonValue]) {
 
   def runs: Seq[JsonOutputNode] = contents.filter(_.kind == "run")
 
-  def forkGroup: Option[Long] = fields.get("forkGroup").map(integerOf)
+  def forkGroup: Option[ForkGroup] = fields.get("forkGroup").map(position => ForkGroup.at(integerOf(position).toInt))
 
   def startedAt: Long = integerOf(field("startedAt"))
 
@@ -29,7 +30,6 @@ private[mill] final class JsonOutputNode(fields: Map[String, JsonValue]) {
 
   def duration: Long = integerOf(field("duration"))
 
-  /** The node's stdio output items, each as the line captured from its stream. */
   def capturedLines: Seq[CapturedLine] =
     fields.get("output").toSeq.flatMap(itemsOf).map(fieldsOf).filter(item => textOf(item("kind")) == "stdio").map { item =>
       textOf(item("stream")) match {
@@ -40,6 +40,8 @@ private[mill] final class JsonOutputNode(fields: Map[String, JsonValue]) {
     }
 
   def holds(key: String): Boolean = fields.contains(key)
+
+  def keysHeld(keys: String*): Seq[String] = keys.filter(holds)
 
   def field(key: String): JsonValue = fields.getOrElse(key, throw new IllegalArgumentException(s"the node has no field $key"))
 }

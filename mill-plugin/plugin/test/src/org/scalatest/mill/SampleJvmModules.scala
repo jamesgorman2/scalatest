@@ -2,7 +2,6 @@ package org.scalatest.mill
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.Path
-import java.time.Instant
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.mill.StubTestCommandBuild.jvmModule
@@ -16,34 +15,60 @@ import scala.concurrent.duration.DurationInt
  */
 private[mill] final class SampleJvmModules {
 
-  private final case class SampleJvmModule(forkGroups: Seq[Seq[SampleSuite]], launcher: SampleWorkerLauncher)
+  private final case class SampleJvmModule(forkGroups: Seq[Seq[SampleSuite]], scalaTestArguments: Seq[String], launcher: SampleWorkerLauncher)
 
   private val clock = new TickingClock
   private val modules = mutable.LinkedHashMap.empty[ModuleName, SampleJvmModule]
+  private val consoleLines = mutable.Buffer.empty[String]
+  private var testCommandMade = false
 
   val eventLogs: InMemoryEventLogFiles = new InMemoryEventLogFiles
 
-  def now(): Instant = clock.now()
+  val outputFiles: WorkspaceOutputFiles = new WorkspaceOutputFiles
 
-  /** Adds a module whose fork groups hold the suites given, which by default are one fork group holding every suite. */
-  def add(module: String, suites: Seq[SampleSuite], forkGroups: Option[Seq[Seq[SampleSuite]]] = None): Unit = {
-    val launcher = new SampleWorkerLauncher(suites, eventLogs, () => clock.now(), folderOf(module))
-    modules(ModuleName(module)) = SampleJvmModule(forkGroups.getOrElse(Seq(suites)), launcher)
+  lazy val testCommand: TestCommandUnderTest = {
+    testCommandMade = true
+    new TestCommandUnderTest(build, outputFiles.targetAt, now = () => clock.now())
   }
 
-  def launcherOf(module: String): SampleWorkerLauncher = sampleModule(ModuleName(module)).launcher
+  /** The lines that Mill's test loggers write to Mill's console, outside the test command's output. */
+  def console: Seq[String] = consoleLines.toSeq
 
-  def folderOf(module: String): Path = TestCommandUnderTest.modulesFolder.resolve(module)
+  /** Adds a module whose one fork group holds every suite. */
+  def add(module: ModuleName, suites: Seq[SampleSuite], scalaTestArguments: Seq[String] = Nil): Unit =
+    addModule(module, Seq(suites), scalaTestArguments)
 
-  /** Runs the module's tests into the consolidation, with no class glob and no ScalaTest argument. */
-  def run(module: String, consolidation: Consolidation): Unit =
-    moduleRun(ModuleName(module), RunArguments.from(Nil, Nil), Nil, folderOf(module)).execute(consolidation)
+  def addInForkGroups(module: ModuleName, forkGroups: Seq[Seq[SampleSuite]]): Unit = addModule(module, forkGroups, Nil)
 
-  /** The build the test command runs in, which selects the modules its selectors name and runs each one's tests. */
-  def build: TestCommandBuild[Unit] =
+  def launcherOf(module: ModuleName): SampleWorkerLauncher = sampleModule(module).launcher
+
+  def folderOf(module: ModuleName): Path = TestCommandUnderTest.modulesFolder.resolve(module.value)
+
+  /** The module's tests run into a consolidation that has then ended, with no class glob and no ScalaTest argument. */
+  def consolidationAfterRunning(module: ModuleName): ConsolidationUnderTest = {
+    val consolidationUnderTest = new ConsolidationUnderTest(() => clock.now())
+    moduleRun(module, RunArguments.from(Nil, Nil), Nil, folderOf(module)).execute(consolidationUnderTest.consolidation)
+    consolidationUnderTest.consolidation.end()
+    consolidationUnderTest
+  }
+
+  private def addModule(module: ModuleName, forkGroups: Seq[Seq[SampleSuite]], scalaTestArguments: Seq[String]): Unit = {
+    require(!testCommandMade, "the build is fixed once the test command is used")
+    val launcher = new SampleWorkerLauncher(forkGroups.flatten.distinctBy(_.className), eventLogs, () => clock.now(), folderOf(module), line => consoleLines += line)
+    modules(module) = SampleJvmModule(forkGroups, scalaTestArguments, launcher)
+  }
+
+  private def sampleModule(module: ModuleName): SampleJvmModule =
+    modules.getOrElse(module, throw new IllegalArgumentException(s"the build has no module ${module.value}"))
+
+  private def build: TestCommandBuild[Unit] =
     new TestCommandBuild[Unit] {
 
-      private val stub = new StubTestCommandBuild(modules.keys.map(module => jvmModule(module.value)).toSeq, selection = StubTestCommandBuild.modulesTheSelectorsName)
+      private val stub = new StubTestCommandBuild(
+        modules.keys.map(module => jvmModule(module.value)).toSeq,
+        checks = modules.view.mapValues(module => StubTestCommandBuild.runnableCheck.copy(testArgsDefault = module.scalaTestArguments)).toMap,
+        selection = StubTestCommandBuild.modulesTheSelectorsName
+      )
 
       def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[Unit]] = stub.select(moduleSelectors)
 
@@ -56,8 +81,6 @@ private[mill] final class SampleJvmModules {
 
       def allowingWritesAnywhere[A](write: => A): A = stub.allowingWritesAnywhere(write)
     }
-
-  private def sampleModule(module: ModuleName): SampleJvmModule = modules.getOrElse(module, throw new IllegalArgumentException(s"the build has no module ${module.value}"))
 
   private def moduleRun(module: ModuleName, runArguments: RunArguments, classGlobs: Seq[ClassGlob], folder: Path): JvmTestModuleRun = {
     val sample = sampleModule(module)

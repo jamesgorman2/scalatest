@@ -65,6 +65,16 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
     root.moduleNodeNames shouldBe Seq("core.test")
   }
 
+  protected def theJsonOutputsRootHasNoOutcomeAndNoFailures(keyword: String => Unit, json: JsonOutputRoot): Unit = {
+    keyword("the JSON output's root has no outcome and no failures")
+    json.keysHeld("outcome", "failures") shouldBe empty
+  }
+
+  protected def shouldBeAbortedWithOneFailure(module: JsonOutputNode): Unit = {
+    module.outcome shouldBe Some("aborted")
+    module.failureMessages should have size 1
+  }
+
   private def shouldBeStackSuitesHumanReadableOutput(lines: Seq[String]): Unit = {
     lines should contain allElementsOf stackSuiteLines
     lines.lastOption.getOrElse("") should startWith("Suites: ")

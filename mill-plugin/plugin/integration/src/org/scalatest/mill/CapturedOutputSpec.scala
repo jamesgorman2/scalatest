@@ -53,7 +53,6 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
         result.colourMarkedTreeLines shouldBe colourMarkedCalculatorSuiteOutput
       }
     }
-
   }
 
   Feature("Human-readable output on stdout is coloured whether or not Mill colours its own console output") {

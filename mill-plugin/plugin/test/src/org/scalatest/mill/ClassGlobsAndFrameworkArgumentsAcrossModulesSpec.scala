@@ -5,7 +5,14 @@ import org.scalatest.consolidation.ModuleName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
-final class ClassGlobsAndFrameworkArgumentsAcrossModulesSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with BuildSteps with SeveralModulesSteps with ConsolidatedOutputSteps {
+final class ClassGlobsAndFrameworkArgumentsAcrossModulesSpec
+    extends AnyFeatureSpec
+    with GivenWhenThen
+    with should.Matchers
+    with BuildSteps
+    with SeveralModulesSteps
+    with TestCommandInvocationSteps
+    with ConsolidatedOutputSteps {
 
   private val report: String = "report.json"
 
@@ -22,26 +29,17 @@ final class ClassGlobsAndFrameworkArgumentsAcrossModulesSpec extends AnyFeatureS
     new AlphaAndBetaTestModules
   }
 
-  private def whenTheTestCommandIsInvokedOnBothModules(build: AlphaAndBetaTestModules, arguments: String*): Either[TestCommandFailure, Unit] = {
-    When(s"the test command is invoked with ${arguments.mkString(" ")}")
-    build.testCommand.execute(Seq("alpha.test", "beta.test", "-fJ", build.outputFiles.pathOf(report).toString) ++ arguments*)
-  }
+  private def whenInvokedOnBothModulesWith(build: AlphaAndBetaTestModules, arguments: String*): Either[TestCommandFailure, Unit] =
+    whenInvokedWithTheArguments(build.testCommand, build.outputFiles, report, Seq("alpha.test", "beta.test"))(arguments*)
 
   private def noTestMatchedMessageNaming(classGlobs: String): String =
     s"Test selector does not match any test: $classGlobs\nRun discoveredTestClasses to see available tests"
-
-  private def keysOf(holds: String => Boolean, keys: String*): Seq[String] = keys.filter(holds)
-
-  private def shouldBeAbortedWithOneFailure(module: JsonOutputNode): Unit = {
-    module.outcome shouldBe Some("aborted")
-    module.failureMessages should have size 1
-  }
 
   Feature("Class globs and framework arguments across modules") {
 
     Scenario("Class globs that match only alpha.test's classes") {
       val build = givenTheClassGlobsBackground()
-      val result = whenTheTestCommandIsInvokedOnBothModules(build, "--", "samples.Alpha*")
+      val result = whenInvokedOnBothModulesWith(build, "--", "samples.Alpha*")
       val json = build.outputFiles.jsonRoot(report)
       val betaTest = json.moduleNode(ModuleName("beta.test"))
 
@@ -56,18 +54,16 @@ final class ClassGlobsAndFrameworkArgumentsAcrossModulesSpec extends AnyFeatureS
       betaTest.failureMessages.head shouldBe noTestMatchedMessageNaming("samples.Alpha*")
 
       And("in the JSON output, the module node alpha.test has no outcome and no failures")
-      keysOf(json.moduleNode(ModuleName("alpha.test")).holds, "outcome", "failures") shouldBe empty
+      json.moduleNode(ModuleName("alpha.test")).keysHeld("outcome", "failures") shouldBe empty
 
-      And("the JSON output's root has no outcome and no failures")
-      keysOf(json.holds, "outcome", "failures") shouldBe empty
+      theJsonOutputsRootHasNoOutcomeAndNoFailures(And, json)
 
-      And("the test command fails")
-      result.isLeft shouldBe true
+      theTestCommandFails(And, result)
     }
 
     Scenario("Framework arguments that exclude every test the class globs keep") {
       val build = givenTheClassGlobsBackground()
-      val result = whenTheTestCommandIsInvokedOnBothModules(build, "--", "*1", "--", "-z", "nothing-matches")
+      val result = whenInvokedOnBothModulesWith(build, "--", "*1", "--", "-z", "nothing-matches")
       val json = build.outputFiles.jsonRoot(report)
       val modules = Seq("alpha.test", "beta.test").map(module => json.moduleNode(ModuleName(module)))
 
@@ -83,11 +79,9 @@ final class ClassGlobsAndFrameworkArgumentsAcrossModulesSpec extends AnyFeatureS
       And("each of those entries' message is Test selector does not match any test: *1 and Run discoveredTestClasses to see available tests, joined by a line feed")
       modules.map(_.failureMessages.head) shouldBe Seq.fill(2)(noTestMatchedMessageNaming("*1"))
 
-      And("the JSON output's root has no outcome and no failures")
-      keysOf(json.holds, "outcome", "failures") shouldBe empty
+      theJsonOutputsRootHasNoOutcomeAndNoFailures(And, json)
 
-      And("the test command fails")
-      result.isLeft shouldBe true
+      theTestCommandFails(And, result)
     }
   }
 }

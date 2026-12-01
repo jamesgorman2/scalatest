@@ -1,11 +1,11 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.ModuleName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
-import scala.collection.mutable
 
-final class FormattingCharactersSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with BuildSteps {
+final class FormattingCharactersSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with BuildSteps with TestCommandInvocationSteps {
 
   private val moduleDescription: String = "the module core.test"
 
@@ -20,25 +20,9 @@ final class FormattingCharactersSpec extends AnyFeatureSpec with GivenWhenThen w
         "an AnyFunSpec whose scope A stack holds the test pushes, which succeeds, and the test pops, which fails"
     )
     val modules = new SampleJvmModules
-    modules.add("core.test", Seq(stackSpec))
+    modules.add(ModuleName("core.test"), Seq(stackSpec))
     andEachArgumentReachesMillAsWritten()
     modules
-  }
-
-  /** The human-readable output that the stdout argument's characters give, of a run of core.test's module. */
-  private def whenInvokedWith(modules: SampleJvmModules, stdoutArgument: String): Seq[String] = {
-    val arguments = Seq("core.test", stdoutArgument)
-    When(s"mill scalatest/test ${arguments.mkString(" ")} is invoked")
-    val stdoutCharacters = TestCommandArguments
-      .parse(arguments, TestCommandUnderTest.workspaceRoot)
-      .getOrElse(fail(s"the test command rejects ${arguments.mkString(" ")}"))
-      .stdoutCharacters
-    val consolidationUnderTest = new ConsolidationUnderTest(() => modules.now())
-    modules.run("core.test", consolidationUnderTest.consolidation)
-    consolidationUnderTest.consolidation.end()
-    val stdout = mutable.Buffer.empty[String]
-    consolidationUnderTest.consolidation.write(Vector(stdoutCharacters.humanReadableWriter(line => stdout += line)))
-    stdout.toSeq
   }
 
   private def withDurationsReplaced(line: String): String = line.replaceAll("""\d+ milliseconds?""", "<duration>")
@@ -47,8 +31,8 @@ final class FormattingCharactersSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario(s"With d, the line for $moduleDescription ends with its duration") {
       val modules = givenTheStackSpecBackground()
-      val stdout = whenInvokedWith(modules, "-oHd")
-      val linesForTheModule = HumanReadableLines.withoutColourOrIndent(stdout).filter(line => line == moduleLine || line.startsWith(s"$moduleLine "))
+      whenInvokedWith(modules.testCommand)("-oHd")
+      val linesForTheModule = modules.testCommand.stdoutWithoutColourOrIndent.filter(line => line == moduleLine || line.startsWith(s"$moduleLine "))
 
       Then(
         s"in the human-readable output on stdout, the line for $moduleDescription should be $moduleLine followed by a space and the duration of " +

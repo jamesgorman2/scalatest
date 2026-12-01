@@ -7,25 +7,19 @@ import org.scalatest.matchers.should
 
 final class OutputOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers {
 
-  private def suiteWithOneTest(name: String): SampleSuite = SampleSuite(name, Seq(SampleTest("t")))
+  private val coreTest: ModuleName = ModuleName("core.test")
 
   Feature("Each worker of a JVM module has its own event log, output and time") {
 
     Scenario("Without test parallelism, the module's time spans its runs, and each fork group's worker writes its event log in the group's processFolder") {
       Given("a module whose first fork group holds suites B1 and B2, and whose second holds A1 and A2")
-      val b1 = suiteWithOneTest("B1")
-      val b2 = suiteWithOneTest("B2")
-      val a1 = suiteWithOneTest("A1")
-      val a2 = suiteWithOneTest("A2")
+      val forkGroups = Seq(Seq("B1", "B2"), Seq("A1", "A2")).map(_.map(SampleSuite.holdingOneTest))
       And("test parallelism is off")
       val modules = new SampleJvmModules
-      modules.add("core.test", Seq(b1, b2, a1, a2), Some(Seq(Seq(b1, b2), Seq(a1, a2))))
+      modules.addInForkGroups(coreTest, forkGroups)
       When("the test command runs the module")
-      val consolidationUnderTest = new ConsolidationUnderTest(() => modules.now())
-      modules.run("core.test", consolidationUnderTest.consolidation)
-      consolidationUnderTest.consolidation.end()
-      val module = consolidationUnderTest.jsonOutput.moduleNode(ModuleName("core.test"))
-      val moduleFolder = modules.folderOf("core.test")
+      val module = modules.consolidationAfterRunning(coreTest).jsonOutput.moduleNode(coreTest)
+      val moduleFolder = modules.folderOf(coreTest)
       val eventLogFolders = modules.eventLogs.written.map(_.getParent)
 
       Then("the module starts no later than its first run, and ends no earlier than its last run")
@@ -36,7 +30,7 @@ final class OutputOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThen wit
       eventLogFolders.map(folder => moduleFolder.relativize(folder).toString) should contain theSameElementsAs Seq("group-0-samples.B1", "group-1-samples.A1")
 
       And("Mill started a worker in each processFolder that holds an event log")
-      val processFoldersOfWorkersStarted = modules.launcherOf("core.test").launches.map(_.worker.processFolder.under(moduleFolder))
+      val processFoldersOfWorkersStarted = modules.launcherOf(coreTest).launches.map(_.processFolder.under(moduleFolder))
       eventLogFolders.filterNot(processFoldersOfWorkersStarted.contains) shouldBe empty
     }
   }
