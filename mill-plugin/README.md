@@ -123,7 +123,8 @@ For a change to an integration spec in `mill-plugin/plugin/integration/src/org/s
 For a change to one of these, run the tags of every suite that uses it, directly or through a helper:
 
 - an integration test helper in `mill-plugin/plugin/integration/src/org/scalatest/mill/`, other than those the list below names. For example:
-  - `StackSuiteFixture`, `CoreTestCommandStep`, `HumanReadableOutputFile` and `HumanReadableOutputPlace` need `Arguments`, `Json`, `HumanReadable` and `Capture`;
+  - `StackSuiteFixture`, `HumanReadableOutputFile` and `HumanReadableOutputPlace` need `Json` and `HumanReadable`;
+  - `CoreTestCommandStep` needs `Arguments`, `Json`, `HumanReadable` and `Capture`;
   - `WorkspaceEntries` needs `Arguments`, `Json` and `HumanReadable`;
 - a fixture build under `mill-plugin/plugin/integration/resources/`, other than those the list below names, except a change to its plugin header. For example, `formatting-characters` needs `HumanReadable`.
 

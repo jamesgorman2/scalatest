@@ -13,12 +13,6 @@ enum HumanReadableOutputPlace {
       case InFile(path) => s"the file $path"
     }
 
-  def location: String =
-    this match {
-      case OnStdout => "on stdout"
-      case InFile(path) => s"in the file $path"
-    }
-
   // The code that writes output files is covered by both the Json and the HumanReadable areas.
   def areaTags: Seq[Tag] =
     this match {
