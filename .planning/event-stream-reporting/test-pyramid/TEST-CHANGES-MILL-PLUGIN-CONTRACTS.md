@@ -74,7 +74,7 @@ Entries MP-027 to MP-043 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 - **Subject** `IT/TestCommandResultSpec.scala`, "A test calling System.exit(0) fails the test command". It covers K:worker-process-result: `processEndedWith` in `S/JvmTestModuleRun.scala` and the production lookup of `S/ProcessExit.scala`.
 - **Problem** None.
-- **End state** Keep out-of-process.
+- **End state** Keep out-of-process. Once MP-067 deletes the scenario of a worker that exits before any run exists, rename the Feature "A worker that dies fails the test command, whether or not a run existed in it" to "A worker that dies fails the test command", because no scenario left in it shows the case with no run. That is an essential error under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5.
 - **Source** First analysis § 5.1 (K:worker-process-result).
 
 ## Stdout writer
