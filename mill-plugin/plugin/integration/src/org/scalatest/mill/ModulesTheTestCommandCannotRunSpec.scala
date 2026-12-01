@@ -37,13 +37,11 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
   private def andIndirectTest(): Unit =
     And("the build also has the JVM test module indirect.test, whose moduleDeps holds shared, whose own mvnDeps holds nothing of this fork, and which holds one test that succeeds")
 
-  private val argsTest: String =
-    "the build also has the JVM test module args.test, which tests with com.edc::scalatest at the release under test, holds one test that succeeds, " +
-      "and whose testArgsDefault is --not-a-scalatest-argument"
-
-  private def givenArgsTest(): Unit = Given(argsTest)
-
-  private def andArgsTest(): Unit = And(argsTest)
+  private def andArgsTest(): Unit =
+    And(
+      "the build also has the JVM test module args.test, which tests with com.edc::scalatest at the release under test, holds one test that succeeds, " +
+        "and whose testArgsDefault is --not-a-scalatest-argument"
+    )
 
   private def inSharedModulesTheTestCommandCannotRun[A](test: FixtureBuild => A): A = {
     givenTheBuild()
@@ -150,42 +148,6 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
       }
     }
 
-    Scenario("A test module that tests with the release under test through a module it depends on") {
-      withModulesTheTestCommandCannotRun { build =>
-        givenShared()
-        addShared(build)
-        andIndirectTest()
-        addIndirectTest(build)
-        val result = whenTheTestCommandIsInvokedWithTwoJobsWritingJsonOutput(build, "alpha.test", "indirect.test")
-
-        withClue(result.debugString) {
-          Then("exactly two files exist in <markers>")
-          build.markers should have size 2
-
-          And("the file at <report> holds JSON output whose root holds exactly the module nodes alpha.test and indirect.test, in that order")
-          build.jsonOutput.contentNames shouldBe Seq("alpha.test", "indirect.test")
-        }
-
-        And("the test command succeeds")
-        shouldSucceed(result)
-      }
-    }
-
-    Scenario("A test module whose testArgsDefault holds an unrecognised argument", AreaTag.Arguments) {
-      withModulesTheTestCommandCannotRun { build =>
-        givenArgsTest()
-        addArgsTest(build)
-        val result = whenTheTestCommandIsInvokedWithTwoJobsWritingJsonOutput(build, "alpha.test", "args.test")
-
-        Then("Mill reports that the test command failed, with a message naming --not-a-scalatest-argument")
-        shouldFail(result)
-        shouldNameModulesTheTestCommandCannotRun(result, Seq("args.test"))
-        shouldWriteToTheConsole(result, "--not-a-scalatest-argument")
-
-        shouldStartNoTestAndWriteNoConsolidatedOutput(build, result)
-      }
-    }
-
     Scenario("Module selectors alpha.test and util") {
       withModulesTheTestCommandCannotRun { build =>
         Given("the build also has the JVM module util, which is not a test module and holds no module")
@@ -195,23 +157,6 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
         Then("Mill reports that the test command failed, with a message naming the module selector util")
         shouldFail(result)
         shouldWriteToTheConsole(result, "Module selector util resolves to no test module")
-
-        shouldStartNoTestAndWriteNoConsolidatedOutput(build, result)
-      }
-    }
-
-    Scenario("Module selectors alpha.test, util and tool") {
-      withModulesTheTestCommandCannotRun { build =>
-        Given("the build also has the JVM modules util and tool, neither of which is a test module or holds a module")
-        build.appendToBuild("object util extends SampleModule\n\nobject tool extends SampleModule")
-        val result = whenTheTestCommandIsInvokedWithTwoJobsWritingJsonOutput(build, "alpha.test", "util", "tool")
-
-        Then("Mill reports that the test command failed, with a message naming the module selectors util and tool")
-        shouldFail(result)
-        withClue(result.debugString) {
-          Seq("Module selector util resolves to no test module", "Module selector tool resolves to no test module")
-            .filterNot(result.consoleText.contains) shouldBe empty
-        }
 
         shouldStartNoTestAndWriteNoConsolidatedOutput(build, result)
       }

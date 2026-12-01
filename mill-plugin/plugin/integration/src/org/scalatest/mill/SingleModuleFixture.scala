@@ -5,15 +5,6 @@ import org.scalatest.matchers.should
 
 trait SingleModuleFixture extends SharedFixtureBuilds { this: Suite & should.Matchers =>
 
-  protected def withSuites[A](moduleArguments: String*)(suites: String*)(test: FixtureBuild => A): A =
-    withFixtureBuild(FixtureName.arguments) { build =>
-      build.addSuites(suites*)
-      if (moduleArguments.nonEmpty) {
-        build.setModuleArguments(moduleArguments)
-      }
-      test(build)
-    }
-
   protected def withMarkingSuites[A](test: FixtureBuild => A): A = withMarkingSuites(daemonMode = false)(test)
 
   protected def withMarkingSuites[A](daemonMode: Boolean)(test: FixtureBuild => A): A =
@@ -46,7 +37,4 @@ trait SingleModuleFixture extends SharedFixtureBuilds { this: Suite & should.Mat
 
   protected def runWritingJsonOutput(build: FixtureBuild, arguments: String*): TestCommandResult =
     build.runTestCommandWritingJsonOutputWith(FixtureBuild.jobsArguments(2))(arguments*)
-
-  protected def runReadingJsonOutput(build: FixtureBuild, arguments: String*): (TestCommandResult, JsonNode) =
-    build.resultAndJsonOutput(runWritingJsonOutput(build, arguments*))
 }

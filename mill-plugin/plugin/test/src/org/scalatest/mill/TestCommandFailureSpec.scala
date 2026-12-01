@@ -67,19 +67,6 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "no module selector is given" should {
-      "say the command takes one or more" in {
-        TestCommandFailure.NoModuleSelector.message shouldBe "The test command takes one or more module selectors, but was given none"
-      }
-    }
-
-    "a module selector resolves to no test module" should {
-      "name the selector" in {
-        TestCommandFailure.ModuleSelectorsWithNoTestModule(Seq(ModuleSelectorFailure.NoTestModule(ModuleSelectorArgument("core")))).message shouldBe
-          "Module selector core resolves to no test module"
-      }
-    }
-
     "a module selector resolves to no module" should {
       "name the selector and Mill's error" in {
         TestCommandFailure

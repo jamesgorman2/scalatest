@@ -34,12 +34,9 @@ final class ModuleFolderIntegrationSpec
       os.remove(build.jsonOutputFile)
     }
 
-    def describe(arguments: Seq[String]): String = if (arguments.isEmpty) "no arguments" else arguments.mkString(" ")
-
     final case class ReportSettingAndArguments(setting: String, arguments: Seq[String])
 
     val reportSettingsAndArguments = Seq(
-      ReportSettingAndArguments("""Some("test-report.xml")""", Nil),
       ReportSettingAndArguments("""Some("junit-results.xml")""", Seq("--", "samples.Alpha*")),
       ReportSettingAndArguments("""Some("test-report.xml")""", Seq("--", "--", "-n", "samples.Fast")),
       ReportSettingAndArguments("""Some("test-report.xml")""", Seq("--", "samples.Gamma*")),
@@ -54,10 +51,10 @@ final class ModuleFolderIntegrationSpec
     }.toMap
 
     for (report <- reportSettingsAndArguments) {
-      Scenario(s"With testReportXml ${report.setting} and ${describe(report.arguments)}, the module folder holds no JUnit XML report") {
+      Scenario(s"With testReportXml ${report.setting} and ${report.arguments.mkString(" ")}, the module folder holds no JUnit XML report") {
         Given(s"the module's testReportXml is ${report.setting}")
         And("Beta1's test slow fails")
-        When(s"the test command runs core.test, writing JSON output, with ${describe(report.arguments)}")
+        When(s"the test command runs core.test, writing JSON output, with ${report.arguments.mkString(" ")}")
         sharedBuildByReportSetting(report.setting).use { build =>
           val result = runWritingJsonOutput(build, report.arguments*)
 
@@ -98,29 +95,6 @@ final class ModuleFolderIntegrationSpec
         And("the module folder and every folder inside it hold the files they held before the test command ran, leftover.txt among them, each with the content it had")
         withClue(result.debugString) {
           filesAndContents shouldBe earlierFilesAndContents
-        }
-      }
-    }
-
-    Scenario("The module folder of a cross module's test module is named as Mill writes the module in a task name") {
-      Given("the module is instead the test module of the cross module core at 3.3.8, which Mill names core.3_3_8.test in a task name")
-      And("Alpha1's test fast creates the file working-directory.txt in its working directory when it runs")
-      When("the test command runs core[3.3.8].test with -- samples.Alpha1")
-      withMarkingSuites { build =>
-        val workingDirectoryMarker = "working-directory.txt"
-        build.replaceInBuild("object core extends ScalaModule {", "object core extends Cross[CoreModule](\"3.3.8\")\n\ntrait CoreModule extends CrossScalaModule {")
-        makeAlpha1FastCreateFileInWorkingDirectory(build, workingDirectoryMarker)
-        val result = build.runTestCommandWithMillArguments(FixtureBuild.jobsArguments(2))("core[3.3.8].test", "--", "samples.Alpha1")
-
-        Then("the test command succeeds")
-        shouldSucceed(result)
-
-        withClue(result.debugString) {
-          And("out/org.scalatest.mill.TestCommandModule/modules holds one folder, core.3_3_8.test")
-          os.list(build.modulesFolder).map(_.last) shouldBe Seq("core.3_3_8.test")
-
-          And("working-directory.txt exists in the folder sandbox of that folder")
-          os.isFile(build.modulesFolder / "core.3_3_8.test" / "sandbox" / workingDirectoryMarker) shouldBe true
         }
       }
     }

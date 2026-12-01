@@ -17,6 +17,16 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
     world.testCommand.stdout shouldBe empty
   }
 
+  protected def shouldStartNoTestAndWriteNoConsolidatedOutput(world: TestCommandWorld, report: String): Unit = {
+    And("no file exists in <markers>")
+    world.build.testsRun shouldBe empty
+
+    And("nothing exists at <report>")
+    world.outputFiles.exists(report) shouldBe false
+
+    stdoutShouldHoldNoConsolidatedOutput(And, world)
+  }
+
   protected def stdoutShouldHoldTheHumanReadableOutput(keyword: String => Unit, world: TestCommandWorld): Unit = {
     keyword("stdout should hold the human-readable output")
     shouldBeStackSuitesHumanReadableOutput(world.testCommand.stdoutWithoutColourOrIndent)

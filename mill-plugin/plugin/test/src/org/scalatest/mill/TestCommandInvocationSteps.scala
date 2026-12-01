@@ -11,6 +11,8 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
     world.testCommand.execute(testCommandArguments*)
   }
 
+  protected def failureMessageOf(result: Either[TestCommandFailure, Unit]): String = result.swap.getOrElse(fail("the test command succeeded")).message
+
   protected def theTestCommandShouldFail(
       keyword: String => Unit,
       result: Either[TestCommandFailure, Unit],

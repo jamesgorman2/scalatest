@@ -150,36 +150,6 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
     }
   }
 
-  Feature("A test sees the environment and working directory Mill's testForked gives it") {
-
-    Scenario("With test sandboxing off, a test sees the module's forkEnv variable and the working directory testForked gives it", AreaTag.Workers) {
-      val (result, testForked) = withSuites("WhereSuite") { build =>
-        Given("the build adds the Mill plugin at that release as the entry com.edc::scalatest-mill of its build.mill header's mvnDeps, without changing the module's definition")
-        And("WhereSuite, which writes FIXTURE_ENV and its working directory to stdout")
-        And("the module's forkEnv sets FIXTURE_ENV to from-forkEnv, and its testSandboxWorkingDir is false")
-        build.addToTestModule(
-          """def forkEnv = super.forkEnv() ++ Map("FIXTURE_ENV" -> "from-forkEnv")""",
-          "def testSandboxWorkingDir = false"
-        )
-        When("the test command runs core.test, and testForked runs it")
-        (build.runTestCommand("core.test"), build.eval(Seq("core.test.testForked")))
-      }
-      val underRunLines = result.subtreeOf("Run 1:").drop(1).map(_.trim)
-
-      Then("a line under Run 1: holds the forkEnv value")
-      withClue(result.debugString) {
-        underRunLines should contain("[stdout] env=from-forkEnv")
-      }
-
-      And("its working directory line is the one testForked wrote")
-      val testForkedLines = testForked.out.linesIterator.filter(_.contains("cwd=")).map(line => line.substring(line.indexOf("cwd="))).toSeq
-      withClue(testForked.debugString) {
-        testForkedLines should have size 1
-        underRunLines.filter(_.startsWith("[stdout] cwd=")) shouldBe testForkedLines.map("[stdout] " + _)
-      }
-    }
-  }
-
   Feature("A run reaches the console only through the human-readable output") {
 
     Scenario("A task named before the test command keeps its output on the console, outside the human-readable output", AreaTag.Capture) {

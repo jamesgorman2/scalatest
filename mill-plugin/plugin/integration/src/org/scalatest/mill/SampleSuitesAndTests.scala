@@ -41,16 +41,3 @@ final case class TestMarker(suite: String, test: String, fileStem: String) {
 object TestMarker {
   def apply(suite: String, test: String): TestMarker = TestMarker(suite, test, test)
 }
-
-final case class SampleMarker(suite: SampleSuite, test: SampleTest) {
-  def toTestMarker: TestMarker = TestMarker(suite.toString, test.name)
-
-  def fileName: String = toTestMarker.fileName
-}
-
-object SampleMarker {
-  val all: Seq[SampleMarker] = for {
-    suite <- SampleSuite.values.toSeq
-    test <- SampleTest.values.toSeq
-  } yield SampleMarker(suite, test)
-}

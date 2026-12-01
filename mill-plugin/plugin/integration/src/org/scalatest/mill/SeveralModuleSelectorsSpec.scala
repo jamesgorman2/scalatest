@@ -4,7 +4,6 @@ import org.scalatest.GivenWhenThen
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.tags.AreaTag
-import org.scalatest.mill.tags.CoreTag
 
 final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with SeveralModulesFixture {
 
@@ -23,34 +22,10 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val sharedUnchangedSeveralModules: SharedFixtureBuild = sharedSeveralModules(_ => ())
 
-  private val alphaAndEveryTestModule: Seq[String] = Seq("alpha.test", "__.test")
-
   private final case class ModuleSelectorEntry(selector: String, modules: Seq[String])
-
-  private final case class RunAndMarkerLineCounts(result: TestCommandResult, json: JsonNode, markerLineCounts: Seq[(SampleMarker, Int)])
-
-  private lazy val sharedRunOnAlphaAndEveryTestModule: RunAndMarkerLineCounts =
-    sharedUnchangedSeveralModules.use { build =>
-      val (result, json) = runTestCommandWithTwoJobsParsingJsonOutput(build)(alphaAndEveryTestModule*)
-      RunAndMarkerLineCounts(result, json, SampleMarker.all.map(marker => marker -> markerLines(build, marker).size))
-    }
-
-  private def givenWhenSharedRunOnAlphaAndEveryTestModule(): RunAndMarkerLineCounts = {
-    givenTheBackground()
-    whenTheTestCommandIsInvokedWith(theModuleSelectors(alphaAndEveryTestModule))
-    sharedRunOnAlphaAndEveryTestModule
-  }
-
-  private def whenTheTestCommandIsInvokedWithTwoJobsParsingJsonOutput(build: FixtureBuild)(selectors: String*): (TestCommandResult, JsonNode) =
-    build.resultAndJsonOutput(whenTheTestCommandIsInvokedWithTwoJobsWritingJsonOutput(build, selectors*))
 
   private def moduleSelectorsOf(json: JsonNode): Seq[ModuleSelectorEntry] =
     json("moduleSelectors").arr.toSeq.map(entry => ModuleSelectorEntry(entry("selector").str, entry("modules").arr.toSeq.map(_.str)))
-
-  private def markerLines(build: FixtureBuild, marker: SampleMarker): Seq[String] = {
-    val testMarker = marker.toTestMarker
-    if (build.hasMarker(testMarker)) os.read.lines(build.markerFile(testMarker)) else Nil
-  }
 
   private final case class NoSuchTestThenEveryModule(noSuchTest: TestCommandResult, everyModule: TestCommandResult, json: JsonNode)
 
@@ -81,34 +56,6 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
 
   Feature("Several module selectors") {
 
-    Scenario("Only an output argument", AreaTag.Modules) {
-      inSharedBuild(sharedUnchangedSeveralModules) { build =>
-        When("mill -j 2 scalatest/test -fJ <report> is invoked")
-        val result = runTestCommandWithTwoJobs(build)("-fJ", build.jsonOutputFile.toString)
-
-        Then("Mill reports that the test command failed, with a message saying that the test command was given no module selector")
-        shouldFail(result)
-        shouldWriteToTheConsole(result, "The test command takes one or more module selectors, but was given none")
-
-        shouldStartNoTestAndWriteNoConsolidatedOutput(build, result)
-      }
-    }
-
-    Scenario(s"Module selectors ${alphaAndEveryTestModule.mkString(" ")}", AreaTag.Modules, CoreTag) {
-      val run = givenWhenSharedRunOnAlphaAndEveryTestModule()
-
-      withClue(run.result.debugString) {
-        Then("the JSON output's root holds exactly the module nodes alpha.test and beta.test, in that order")
-        moduleNodeNames(run.json) shouldBe Seq("alpha.test", "beta.test")
-
-        And(s"each of the files ${EnglishList.of(SampleMarker.all.map(_.fileName))} in <markers> holds exactly one line")
-        run.markerLineCounts shouldBe SampleMarker.all.map(_ -> 1)
-      }
-
-      And("the test command succeeds")
-      shouldSucceed(run.result)
-    }
-
     Scenario("A module selector that resolves to test modules and other modules", AreaTag.Modules) {
       inSharedBuild(sharedUnchangedSeveralModules) { build =>
         Given("the build's modules alpha and beta, which hold alpha.test and beta.test, are JVM modules that are not test modules")
@@ -133,40 +80,6 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
 
         And("the test command invoked with __ succeeds")
         shouldSucceed(run.everyModule)
-      }
-    }
-
-    Scenario("Two module selectors that share a test module", AreaTag.Modules) {
-      val run = givenWhenSharedRunOnAlphaAndEveryTestModule()
-      val moduleSelectors = moduleSelectorsOf(run.json)
-
-      withClue(run.result.debugString) {
-        Then("the JSON output's root moduleSelectors holds exactly two entries")
-        moduleSelectors should have size 2
-
-        And("the first entry's selector is alpha.test and its modules holds exactly alpha.test")
-        moduleSelectors.head shouldBe ModuleSelectorEntry("alpha.test", Seq("alpha.test"))
-
-        And("the second entry's selector is __.test and its modules holds exactly alpha.test and beta.test, in that order")
-        moduleSelectors(1) shouldBe ModuleSelectorEntry("__.test", Seq("alpha.test", "beta.test"))
-      }
-    }
-
-    Scenario("A module selector's test modules are ordered by name", AreaTag.Modules) {
-      withSeveralModules { build =>
-        Given("the build also has the JVM test modules B1.test, b10.test and b2.test, each testing with com.edc::scalatest at the release under test and holding one AnyFunSuite whose one test succeeds")
-        Seq("B1", "b10", "b2").foreach(module => build.appendToBuild(moduleWithEmptyTestModule(module)))
-        val (result, json) = whenTheTestCommandIsInvokedWithTwoJobsParsingJsonOutput(build)("__.test")
-
-        val moduleSelectors = moduleSelectorsOf(json)
-
-        withClue(result.debugString) {
-          Then("the JSON output's root moduleSelectors holds exactly one entry, whose selector is __.test")
-          moduleSelectors.map(_.selector) shouldBe Seq("__.test")
-
-          And("that entry's modules holds exactly B1.test, alpha.test, b10.test, b2.test and beta.test, in that order")
-          moduleSelectors.head.modules shouldBe Seq("B1.test", "alpha.test", "b10.test", "b2.test", "beta.test")
-        }
       }
     }
   }

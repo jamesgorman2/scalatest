@@ -60,6 +60,10 @@ private[mill] final class StubTestCommandBuild(
 
   def testsRun: Seq[String] = ran.flatMap(module => suites.getOrElse(module.name, Nil)).flatMap(_.tests.map(_.name))
 
+  /** Each test run, as `<suite>.<test>`, once for each time it ran. */
+  def suiteTestsRun: Seq[String] =
+    ran.flatMap(module => suites.getOrElse(module.name, Nil)).flatMap(suite => suite.tests.map(test => s"${suite.name}.${test.name}"))
+
   def consolidationModulesRanWith: Consolidation = consolidationsRun.head._1
 
   def consolidationStateWhileModulesRan: ConsolidationState = consolidationsRun.head._2

@@ -166,30 +166,9 @@ final class FixtureBuild(tester: IntegrationTester) {
   ): TestCommandResult =
     runTestCommandWithMillArguments(millArguments, environment)(writingJsonOutput(arguments)*)
 
-  def runTestCommandThroughMillBatWritingJsonOutputWith(millArguments: Seq[String])(arguments: String*): TestCommandResult =
-    TestCommandResult(evalThroughMillBat(millArguments ++ testCommandLine(writingJsonOutput(arguments))))
-
   private def testCommandLine(arguments: Seq[String]): Seq[String] = "scalatest/test" +: arguments
 
   private def writingJsonOutput(arguments: Seq[String]): Seq[String] = "core.test" +: "-fJ" +: jsonOutputFile.toString +: arguments
-
-  private def evalThroughMillBat(arguments: Seq[String]): IntegrationTester.EvalResult = {
-    // `mill.bat` runs the Mill in its download folder named after `MILL_VERSION`, so a copy of the tester's Mill
-    // executable under that name runs without a download.
-    val downloadFolder = workspace / "mill-download"
-    os.copy.over(IntegrationEnvironment.millExecutable, downloadFolder / s"${FixtureBuild.millBatVersion}.bat", createFolders = true)
-    // `mill.bat` is called directly, not through the tester, whose own arguments such as `--ticker false` would
-    // reach `MILL_PARAMS`. `mill.bat` leaves a leading `--no-daemon` out of `MILL_PARAMS`.
-    val daemonArguments = if (tester.daemonMode) Nil else Seq("--no-daemon")
-    val result = os.call(
-      cmd = (IntegrationEnvironment.millBootstrapScript, daemonArguments, arguments),
-      env = tester.millTestSuiteEnv ++ Map("MILL_VERSION" -> FixtureBuild.millBatVersion, "MILL_FINAL_DOWNLOAD_FOLDER" -> downloadFolder.toString),
-      cwd = workspace,
-      stderr = os.Pipe,
-      check = false
-    )
-    IntegrationTester.EvalResult(result)
-  }
 
   def jsonOutput: JsonNode = JsonNode.read(jsonOutputFile)
 
@@ -223,8 +202,6 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   // `resolve _` compiles the build, so a later command's output holds no compile messages.
   def compile(): Unit = requireCompiled(tester.eval(compilingArguments))
-
-  def compileThroughMillBat(): Unit = requireCompiled(evalThroughMillBat(compilingArguments))
 
   private val compilingArguments: Seq[String] = Seq("resolve", "_")
 
@@ -269,7 +246,4 @@ object FixtureBuild {
       os.walk(path).filter(os.isFile).map(file => file.subRelativeTo(path) -> os.read.bytes(file).toSeq).toMap
     else
       Map.empty
-
-  // The `-jvm` suffix has `mill.bat` run a `.bat` file rather than a native executable.
-  private val millBatVersion: String = "1.3.1-jvm"
 }

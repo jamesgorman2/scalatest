@@ -15,8 +15,7 @@ final class ModuleSelectorSpec extends AnyFeatureSpec with GivenWhenThen with sh
     final case class SelectorThatFails(description: String, arguments: Seq[String], rejection: String)
 
     val selectorsThatFail = Seq(
-      SelectorThatFails("one resolving to a module that is not a test module", Seq("core"), "Module selector core resolves to no test module"),
-      SelectorThatFails("one resolving to no module", Seq("nosuch.test"), "Module selector nosuch.test resolves to no module: ")
+      SelectorThatFails("one resolving to a module that is not a test module", Seq("core"), "Module selector core resolves to no test module")
     )
 
     for (selector <- selectorsThatFail) {

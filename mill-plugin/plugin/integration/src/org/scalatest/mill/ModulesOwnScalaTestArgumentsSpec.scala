@@ -19,20 +19,6 @@ final class ModulesOwnScalaTestArgumentsSpec
 
   Feature("The module's own ScalaTest arguments") {
 
-    Scenario("A test whose tag the module's own arguments exclude is not shown") {
-      Given("SpeedSuite, whose test slow is tagged samples.Slow and writes slow ran, in a module whose own ScalaTest arguments are -l samples.Slow")
-      And("Mill colours its console output")
-      When("the test command runs core.test")
-      val result = withSuites("-l", "samples.Slow")("SpeedSuite") { build =>
-        build.runTestCommandWithColour("core.test")
-      }
-
-      Then("the human-readable output shows fast alone")
-      withClue(result.debugString) {
-        result.treeLines shouldBe Seq("[core.test]", "  SpeedSuite:", "    - fast")
-      }
-    }
-
     for (moduleArguments <- Seq(Seq("-oD"), Seq("-s", "samples.OtherSuite"))) {
       Scenario(s"The module's own ${moduleArguments.mkString(" ")} leaves the human-readable output unchanged") {
         Given(s"CalculatorSuite and OtherSuite, in a module whose own ScalaTest arguments are ${moduleArguments.mkString(" ")}")

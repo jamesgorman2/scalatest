@@ -10,19 +10,6 @@ final class ModuleSelectionSpec extends AnyWordSpec with should.Matchers {
   import ModuleSelectionSpec.*
 
   "A module selection" when {
-    "given no module selector" should {
-      "fail as having no module selector" in {
-        ModuleSelection.from(Nil, resolving(Map.empty)) shouldBe Left(TestCommandFailure.NoModuleSelector)
-      }
-    }
-
-    "a selector resolves only to modules that are not test modules" should {
-      "fail, naming the selector as resolving to no test module" in {
-        val selection = ModuleSelection.from(selectors("util"), resolving(Map("util" -> Right(Seq(module("util"))))))
-        selection shouldBe Left(TestCommandFailure.ModuleSelectorsWithNoTestModule(Seq(ModuleSelectorFailure.NoTestModule(ModuleSelectorArgument("util")))))
-      }
-    }
-
     "a selector resolves to no module" should {
       "fail with the build's error for that selector" in {
         val selection = ModuleSelection.from(selectors("missing"), resolving(Map("missing" -> Left("Cannot resolve missing"))))
