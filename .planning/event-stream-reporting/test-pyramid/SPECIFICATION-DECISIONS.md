@@ -82,3 +82,19 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
 **Settled by** [Fix the inverted test pyramid](https://github.com/jamesgorman2/scalatest/issues/298).
 
 ---
+
+## A scenario of a build tool's run whose rule belongs to the emitter is automated at the emitter seam through the Framework mock, and through `Framework#ScalaTestRunner` only where `Framework` reports what the scenario states differently from the Framework mock.
+
+**Alternatives**
+
+- Driving every scenario whose rule belongs to the emitter through the real `Framework#ScalaTestRunner` is wider than the rule needs, and would rework the 55 scenarios already built on the Framework mock (`TEST-CHANGES-EMITTER-SCENARIOS.md` EM-018, EM-019, EM-021, EM-022).
+
+**Reasoning** The Framework mock is `runThroughSuiteRunner` (`TEST-CHANGES-EMITTER-SEAMS.md` EM-003), which stands in for `Framework#ScalaTestRunner` at the emitter seam, the edge where reported events enter `TestEventLogEmitter`. The rule of each scenario that this entry covers is how the emitter writes or assigns the events it is handed, so rule 4 of [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules places the scenario at the emitter seam. The Framework mock hands the emitter the run events that `Framework` sends, in the same order around the suite's events, so each scenario's stated event log holds when the scenario runs through the Framework mock. Where `Framework` reports what a scenario states differently from the Framework mock, as for a top-level suite whose run throws (`TEST-CHANGES-EMITTER-SCENARIOS.md` EM-021, EM-023), only `Framework#ScalaTestRunner` shows what the scenario states.
+
+**Costs** The Framework mock copies part of `Framework#ScalaTestRunner`'s wiring by hand, so it can drift from `Framework` while every scenario on it still passes. The tests that `TEST-CHANGES-EMITTER-SEAMS.md` EM-003 names check each part of that wiring through a real `Framework#ScalaTestRunner`, so they must keep running one.
+
+**Settled by** [Fix the inverted test pyramid](https://github.com/jamesgorman2/scalatest/issues/298).
+
+**See** `TEST-CHANGES-EMITTER-SEAMS.md` EM-003.
+
+---

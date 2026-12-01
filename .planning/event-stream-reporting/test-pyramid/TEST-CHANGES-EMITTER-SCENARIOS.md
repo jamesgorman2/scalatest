@@ -41,7 +41,7 @@ The six BDD specs are `E/TestEventLog{Events,FurtherStructure,NodeEvents,Run,Str
 
 - **Subject:** `E/TestEventLogEventsSpec.scala`: "Text: a text of two lines"; "Text: a text beyond ASCII"; "Text: a text holding a lone surrogate"; "Text: a text holding a tab and a carriage return"; "Text: an empty text"; "A cause chain with a suppressed throwable"; "A property check failure"; "An assertion with analysis".
 - **Problem:** Out of place. Each scenario launches `Framework` with a temporary file, but its rule is what the event log keeps of one value of an event, which the emitter writes. The first analysis § 4.1 calls these scenarios duplicates of `EV/TestEventLogEncoderSpec.scala`. On the code, the encoder spec repeats only part of them: no encoder test writes an empty text, or the frames of a cause and of a suppressed throwable.
-- **End state:** Move to the emitter seam (EM-003). Scenario wording is unchanged. Under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 13, each moved scenario compares the written lines with the stated lines only on the test events and fields that its Then step names. The comparison leaves out each event's `item` and `executions` and each throwable's `id`. The encoder tests that repeat a scenario's rule are deleted or reduced:
+- **End state:** Move to the emitter seam, run through the Framework mock of EM-003. Scenario wording is unchanged. Under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 13, each moved scenario compares the written lines with the stated lines only on the test events and fields that its Then step names. The comparison leaves out each event's `item` and `executions` and each throwable's `id`. The encoder tests that repeat a scenario's rule are deleted or reduced:
   - delete "escape a high surrogate that ends the string", whose rule "Text: a text holding a lone surrogate" states;
   - delete "mark a PropertyCheckFailedException as a property check", whose rule "A property check failure" states;
   - reduce "escape a quotation mark, a backslash and every control character, so that the event stays on one line" by the line feed, carriage return and tab, which "Text: a text of two lines" and "Text: a text holding a tab and a carriage return" state;
@@ -55,7 +55,7 @@ The six BDD specs are `E/TestEventLog{Events,FurtherStructure,NodeEvents,Run,Str
 
 - **Subject:** `E/TestEventLogEventsSpec.scala`: "MessagesSpec, …: a test that …" (×7); "A StackDepth exception"; "A throwable whose message is null".
 - **Problem:** Out of place. Each scenario launches `Framework` with a temporary file, but its rule is how the emitter writes a test's messages or failure.
-- **End state:** Move to the emitter seam (EM-003). Under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 13, each message or failure scenario compares the written lines with the stated lines only on the test events and fields that its Then step names. The comparison leaves out each event's `item` and `executions` and each throwable's `id`. The message call times are recorded around the run in memory, as they are around the launch today.
+- **End state:** Move to the emitter seam, run through the Framework mock of EM-003. Under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 13, each message or failure scenario compares the written lines with the stated lines only on the test events and fields that its Then step names. The comparison leaves out each event's `item` and `executions` and each throwable's `id`. The message call times are recorded around the run in memory, as they are around the launch today.
 - **Depends on:** EM-003
 - **Source:** first analysis § 4.1, S row.
 
@@ -85,15 +85,16 @@ The six BDD specs are `E/TestEventLog{Events,FurtherStructure,NodeEvents,Run,Str
 
 ## Node events
 
-### EM-021 Move the node-event scenarios to the emitter seam, and one to ScalaTestRunner
+### EM-021 Move the node-event scenarios to the emitter seam, and two to ScalaTestRunner
 
 - **Subject:** `E/TestEventLogNodeEventsSpec.scala`: "A suite whose tests run"; "A suite whose beforeAll throws"; "Nested suites sit under the suite that nests them"; "Sibling scopes of one text"; "Sibling scopes of one text in an async suite"; "A path suite whose tests run"; "A suite with no registration tree"; "An async suite whose tests run one after another"; "A suite wraps its reporter in its own"; "A suite runs its tests with the reporter its run was given"; "An async suite runs its tests with the reporter its run was given"; "A suite with a tag excluded and a test ignored"; "The events of tests in random order are assigned to their own nodes"; "A suite that completes"; "A nested suite's beforeAll throws"; "A Suites nests one instance twice"; "A suite runs a failed test again"; "A suite's run runs its tests twice"; "An async suite's run runs its tests twice"; "A DocSpec's markup"; "A suite's own messages"; "An info between two children of a scope".
 - **Problem:** Out of place. Each scenario launches `Framework` with a temporary file, but its rule is how the emitter assigns a suite's events. The first analysis calls two of these scenarios duplicates, and on reading the code neither is one:
   - "Nested suites sit under the suite that nests them" runs the nested suites one after another. Its twin in `E/SuiteRegistrationSitesSpec.scala` runs them through a distributor.
   - "A DocSpec's markup" shows that the log assigns the markup to the suite, between its `SuiteStarting` and `SuiteCompleted`. Its twin, "A DocSpec should hand its markup off as its suite's own when it sends it", checks only that the emitter holds the markup and then releases it.
 - **End state:** Move.
-  - "A suite whose beforeAll throws" moves to `Framework#ScalaTestRunner` (EM-003), the narrowest in-memory location that shows the message its steps state. The scenario's reporter step and its stated event-log line give the `SuiteAborted` message as "database unreachable", the message of the exception that the suite's beforeAll throws. `Framework` reports that exception's message for a top-level suite whose run throws (`J/tools/Framework.scala`, the `catch` around a suite's run). At the emitter seam, `SuiteRunner` (`J/tools/SuiteRunner.scala`, its `RuntimeException` case) reports the `SuiteAborted` message "Exception encountered when invoking run on a nested suite - database unreachable" instead.
-  - Every other scenario moves to the emitter seam (EM-003). `-l samples.Slow` becomes the run's `Filter`.
+  - "A suite whose beforeAll throws" moves to `Framework#ScalaTestRunner` (EM-003), the narrowest in-memory location that shows the message its steps state. The scenario's reporter step and its stated event-log line give the `SuiteAborted` message as "database unreachable", the message of the exception that the suite's beforeAll throws. `Framework` reports that exception's message for a top-level suite whose run throws (`J/tools/Framework.scala`, the `catch` around a suite's run). The Framework mock runs the suite through `SuiteRunner`, whose `RuntimeException` case (`J/tools/SuiteRunner.scala`) reports the `SuiteAborted` message "Exception encountered when invoking run on a nested suite - database unreachable" instead.
+  - "Nested suites sit under the suite that nests them" moves to `Framework#ScalaTestRunner` (EM-003), so that a test checks the `SuiteSortingReporter` wiring that the Framework mock copies from `Framework`. The scenario's reporter step states that the reporters are told each nested suite's events after the `SuiteCompleted` of the suite that nests it, which is the order that the `SuiteSortingReporter` of `Framework` gives the run's suite events. Through the Framework mock, the scenario would still pass if `Framework` stopped reporting through a `SuiteSortingReporter`.
+  - Every other scenario moves to the emitter seam, run through the Framework mock of EM-003. `-l samples.Slow` becomes the run's `Filter`.
 - **Depends on:** EM-003
 - **Source:** first analysis § 4.1, the D and S rows.
 
@@ -103,7 +104,7 @@ The six BDD specs are `E/TestEventLog{Events,FurtherStructure,NodeEvents,Run,Str
 
 - **Subject:** `E/TestEventLogUserCodeRunsSpec.scala`: "A test runs a helper"; "Tests of two nested suites each run a helper"; "Two tests each run a helper"; "A test run twice runs a helper each time"; "An async test runs a helper inside a Future"; "A test runs a helper on a thread of its own"; "A runNestedSuites override sends no SuiteStarting"; "A runNestedSuites override runs one nested suite twice"; "A suite's beforeAll runs a helper"; "A runNestedSuites override runs two suites sharing an ID in reverse order"; "A suite with no registration tree reports a test twice"; "A test reports to its suite's reporter, with no nameInfo"; "A test reports to the reporter its suite keeps, naming its suite"; "A test reports to the reporter the suite nesting it keeps, naming its suite"; "A test reports to the reporter its suite keeps, naming itself"; "A test reports to the reporter the suite nesting it keeps, naming itself"; "The test sends the message the second time it runs"; "The message is sent after the test has closed".
 - **Problem:** Out of place. Each scenario launches `Framework` with a temporary file, but its rule is how the emitter assigns the events of code that a suite or test runs.
-- **End state:** Move to the emitter seam (EM-003).
+- **End state:** Move to the emitter seam, run through the Framework mock of EM-003.
 - **Depends on:** EM-003
 - **Source:** first analysis § 4.1, S row.
 
@@ -114,8 +115,8 @@ The six BDD specs are `E/TestEventLog{Events,FurtherStructure,NodeEvents,Run,Str
 - **Subject:** `E/TestEventLogFurtherStructureSpec.scala`: "What a suite run through ConfigMapWrapperSuite registers depends on its config map"; "A further structure marks an ignored test that only the suite instance that runs registers"; "A scope and a test that both structures of a suite run through ConfigMapWrapperSuite contain"; "A wrapped suite's beforeAll throws"; "A suite with no registration tree runs other tests than its first structure contains"; "A suite that runs its tests itself runs a test the filter drops"; "A nested suite's instance that runs registers a different tree from its first structure"; "An async suite's instance that runs registers a different tree from its first structure"; "Each test runs in an instance of its own, each registering the same tree"; "A later instance of a suite nesting suites registers a different tree from its first structure"; "A tags override drops a test its registered tags keep".
 - **Problem:** Out of place. Each scenario launches with a temporary file, but its rule is when the emitter writes a further structure.
 - **End state:** Move.
-  - "A wrapped suite's beforeAll throws" moves to `Framework#ScalaTestRunner` (EM-003), the narrowest in-memory location that shows the message its steps state. The scenario's reporter step and its stated event-log line give the `SuiteAborted` message as "database unreachable", the message of the exception that the wrapped suite's beforeAll throws. `ConfigMapWrapperSuite.run` and `BeforeAndAfterAll.run` let that exception propagate out of the wrapper's run. `Framework` reports that exception's message for a top-level suite whose run throws (`J/tools/Framework.scala`, the `catch` around a suite's run). At the emitter seam, `SuiteRunner` (`J/tools/SuiteRunner.scala`, its `RuntimeException` case) reports the `SuiteAborted` message "Exception encountered when invoking run on a nested suite - database unreachable" instead.
-  - Every other scenario moves to the emitter seam (EM-003). The test builds a wrapped suite as `new ConfigMapWrapperSuite(classOf[…])`. `-Ddb=on` becomes the run's config map, and `-l samples.Slow` becomes its `Filter`.
+  - "A wrapped suite's beforeAll throws" moves to `Framework#ScalaTestRunner` (EM-003), the narrowest in-memory location that shows the message its steps state. The scenario's reporter step and its stated event-log line give the `SuiteAborted` message as "database unreachable", the message of the exception that the wrapped suite's beforeAll throws. `ConfigMapWrapperSuite.run` and `BeforeAndAfterAll.run` let that exception propagate out of the wrapper's run. `Framework` reports that exception's message for a top-level suite whose run throws (`J/tools/Framework.scala`, the `catch` around a suite's run). The Framework mock runs the suite through `SuiteRunner`, whose `RuntimeException` case (`J/tools/SuiteRunner.scala`) reports the `SuiteAborted` message "Exception encountered when invoking run on a nested suite - database unreachable" instead.
+  - Every other scenario moves to the emitter seam, run through the Framework mock of EM-003. The test builds a wrapped suite as `new ConfigMapWrapperSuite(classOf[…])`. `-Ddb=on` becomes the run's config map, and `-l samples.Slow` becomes its `Filter`.
 - **Depends on:** EM-003
 - **Source:** first analysis § 4.1, S row.
 
@@ -125,7 +126,7 @@ The six BDD specs are `E/TestEventLog{Events,FurtherStructure,NodeEvents,Run,Str
 
 - **Subject:** `E/TestEventLogStructureSpec.scala`: "A suite with a tag excluded and a test ignored"; "Every test of a suite annotated @Ignore"; "A test tagged org.scalatest.Ignore in a suite with no registration tree"; "An ignored test that the filter drops is not in the structure".
 - **Problem:** Out of place. Each scenario launches `Framework` with a temporary file. It checks the structure, and also the `TestIgnored` and `TestStarting` events of the run, so it needs a run but not a launcher.
-- **End state:** Move to the emitter seam (EM-003), with `-l samples.Slow` as the run's `Filter`.
+- **End state:** Move to the emitter seam, run through the Framework mock of EM-003, with `-l samples.Slow` as the run's `Filter`.
 - **Depends on:** EM-003
 - **Source:** first analysis § 4.1, S row.
 
@@ -133,7 +134,7 @@ The six BDD specs are `E/TestEventLog{Events,FurtherStructure,NodeEvents,Run,Str
 
 - **Subject:** `E/TestEventLogStructureSpec.scala` "A suite whose tests run in random order".
 - **Problem:** Out of place, and repeated setup. The scenario launches `Framework` until the tests start out of declared order, up to 30 times, each with a temporary folder. The first analysis would read it at the structure seam with no loop. That location cannot show the scenario's Then "though the tests ran in another" order, which needs a run.
-- **End state:** Move to the emitter seam (EM-003). The loop stays, and each pass runs in memory.
+- **End state:** Move to the emitter seam, run through the Framework mock of EM-003. The loop stays, and each pass runs in memory.
 - **Depends on:** EM-003
 - **Source:** first analysis § 4.1, S row; § 8 item 5.
 

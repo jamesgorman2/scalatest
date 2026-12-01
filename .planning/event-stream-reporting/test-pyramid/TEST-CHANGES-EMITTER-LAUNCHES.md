@@ -149,7 +149,7 @@ This part covers the tests whose rule `Framework`, `Runner` or discovery decides
 ### EM-037 Keep the K:own-JVM-streams test
 
 - **Subject:** `E/TestEventLogNodeEventsSpec.scala` "A test writes to both streams".
-- **Problem:** None. This scenario is the member of the target set for K:own-JVM-streams.
+- **Problem:** None. This scenario is the member of the target set for K:own-JVM-streams. It is also one of the tests that EM-003 names as running a real `Framework#ScalaTestRunner` into a real `TestEventLogEmitter`.
 - **End state:** Keep out-of-process.
 - **Depends on:** none
 - **Source:** first analysis § 5.2, K:own-JVM-streams.
