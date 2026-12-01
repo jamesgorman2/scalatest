@@ -109,15 +109,21 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 ---
 
-## The library's caller gives the root's and each module's start and end times, and no test event log holds them.
+## The library's caller gives the clock and decides when the root and each module start and end, and no test event log holds those times.
 
-**Alternatives** Writing the root's and a module's times into a run's test event log ties them to one run, though a module can have several runs or none, and the root belongs to no run.
+**Alternatives**
 
-**Reasoning** Only the test command sees when the consolidation and each module's tests start and end, and the test command is the library's caller. Passing the times through **Start**, **End** and **Time a module** keeps the test event log a record of one run alone.
+- Writing the root's and a module's times into a run's test event log ties them to one run, though a module can have several runs or none, and the root belongs to no run.
+- The caller passing each time as a value, to **Start**, **End** and an operation that times a module, leaves the library's timing set by whatever the caller passes, so a test cannot drive and check that timing through the library itself.
 
-**Costs** A caller that gives no times, such as one replaying test event logs, gets a root and modules with no times.
+**Reasoning** Only the test command sees when the consolidation and each module's tests start and end, and the test command is the library's caller. The library reads the caller's clock in the operations the caller calls at those moments, so the test event log stays a record of one run alone, and a test drives the library's timing through the clock that the test gives the library.
 
-**Settled by** [Plan: consolidated JSON output](https://github.com/jamesgorman2/scalatest/issues/140).
+**Costs** A caller replaying test event logs gets a root timed by when it replays them, not by when the runs ran, and modules with no times unless it starts or ends them.
+
+**Settled by**
+
+- [Plan: consolidated JSON output](https://github.com/jamesgorman2/scalatest/issues/140).
+- [Fix the inverted test pyramid](https://github.com/jamesgorman2/scalatest/issues/298).
 
 ---
 

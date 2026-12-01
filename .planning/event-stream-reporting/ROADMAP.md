@@ -29,11 +29,11 @@ The filtering characters on a `-fJ` argument omit nodes and messages from the JS
 Enables:
 
 - `SPECIFICATION.md` R-127a and R-127b (on JSON output), R-138 and R-139 (filtering characters on a `-fJ`), R-028 (the tree less what filtering characters omit)
-- `ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library (Start: JSON sinks)
+- `ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library (Write: the JSON writer)
 
 Settles:
 
-- Where a `-fJ`'s filtering characters are applied (`ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library, Start: a JSON sink takes no characters).
+- Where a `-fJ`'s filtering characters are applied (`ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library, Write: the JSON writer takes no characters).
 - Whether the JSON output records which filtering characters were applied, or that a node's `contents` had nodes or messages omitted (`../../mill-plugin/consolidated.schema.json` `$defs/testNode` and `$defs/message` are silent).
 - Where the output captured against an omitted test or scope goes (R-127a and R-127b are silent; R-097b attaches output to the most specific identifiable node).
 - Whether a scope is omitted when its tests and scopes are all omitted but a message remains in its `contents`, or output is captured against it (R-127b speaks of its children).

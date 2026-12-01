@@ -26,7 +26,7 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
 
 **Reasoning** A file is state that the test JVM shares with the operating system and with other runs, so a test that writes one can fail for reasons the code under test does not decide. A read-only checked-in resource has no such state. The real file's behaviour is still shown, once, by the contract tests and the operating-system and JVM file-semantics tests of the target set.
 
-**Costs** Production code that builds its own files needs a new seam before an in-process test can reach it, such as `ConsolidatedOutputFiles` and the launchers' event-log start (R7). Every in-process test of file-writing code trusts its test double, which only the contract tests check.
+**Costs** Production code that builds its own files needs a new seam before an in-process test can reach it, such as `ConsolidatedOutputFiles` and the launchers' event-log start (`../research/integration-test-redundancy.md` § 6, R7). Every in-process test of file-writing code trusts its test double, which only the contract tests check.
 
 **Settled by** [Fix the inverted test pyramid](https://github.com/jamesgorman2/scalatest/issues/298).
 
@@ -50,7 +50,7 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
 
 ---
 
-## An existing BDD scenario keeps its wording unless the wording holds an essential error, and only its automation moves to the narrowest in-memory location.
+## An existing BDD scenario keeps its wording, apart from an essential error, wherever its automation moves.
 
 **Alternatives**
 
@@ -83,13 +83,13 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
 
 ---
 
-## A scenario of a build tool's run whose rule belongs to the emitter is automated at the emitter seam through the Framework mock, and through `Framework#ScalaTestRunner` only where `Framework` reports what the scenario states differently from the Framework mock.
+## A scenario of a build tool's run whose rule belongs to the emitter is automated at the emitter seam through the Framework mock, except where only `Framework#ScalaTestRunner` shows what the scenario states.
 
 **Alternatives**
 
-- Driving every scenario whose rule belongs to the emitter through the real `Framework#ScalaTestRunner` is wider than the rule needs, and would rework the 55 scenarios already built on the Framework mock (`TEST-CHANGES-EMITTER-SCENARIOS.md` EM-018, EM-019, EM-021, EM-022).
+- Driving every scenario whose rule belongs to the emitter through the real `Framework#ScalaTestRunner` is wider than the rule needs, and would rework every scenario that `TEST-CHANGES-EMITTER-SCENARIOS.md` EM-018, EM-019 and EM-021 to EM-025 run through the Framework mock.
 
-**Reasoning** The Framework mock is `runThroughSuiteRunner` (`TEST-CHANGES-EMITTER-SEAMS.md` EM-003), which stands in for `Framework#ScalaTestRunner` at the emitter seam, the edge where reported events enter `TestEventLogEmitter`. The rule of each scenario that this entry covers is how the emitter writes or assigns the events it is handed, so rule 4 of [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules places the scenario at the emitter seam. The Framework mock hands the emitter the run events that `Framework` sends, in the same order around the suite's events, so each scenario's stated event log holds when the scenario runs through the Framework mock. Where `Framework` reports what a scenario states differently from the Framework mock, as for a top-level suite whose run throws (`TEST-CHANGES-EMITTER-SCENARIOS.md` EM-021, EM-023), only `Framework#ScalaTestRunner` shows what the scenario states.
+**Reasoning** The Framework mock is `runThroughSuiteRunner` (`TEST-CHANGES-EMITTER-SEAMS.md` EM-003), which stands in for `Framework#ScalaTestRunner` at the emitter seam, the edge where reported events enter `TestEventLogEmitter`. The rule of each scenario that this entry covers is how the emitter writes or assigns the events it is handed, so rule 4 of [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules places the scenario at the emitter seam. The Framework mock hands the emitter the run events that `Framework` sends, in the same order around the suite's events, so each scenario's stated event log holds when the scenario runs through the Framework mock. Only `Framework#ScalaTestRunner` shows what a scenario states in two cases. One is where `Framework` reports what the scenario states differently from the Framework mock, as for a top-level suite whose run throws (`TEST-CHANGES-EMITTER-SCENARIOS.md` EM-021, EM-023). The other is where the scenario states an order that comes from wiring that the Framework mock copies from `Framework`, as for nested suites (EM-021).
 
 **Costs** The Framework mock copies part of `Framework#ScalaTestRunner`'s wiring by hand, so it can drift from `Framework` while every scenario on it still passes. The tests that `TEST-CHANGES-EMITTER-SEAMS.md` EM-003 names check each part of that wiring through a real `Framework#ScalaTestRunner`, so they must keep running one.
 

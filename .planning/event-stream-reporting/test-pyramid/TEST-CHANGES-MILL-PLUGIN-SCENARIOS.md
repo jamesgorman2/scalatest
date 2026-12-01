@@ -40,7 +40,7 @@ Entries MP-044 to MP-073 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 - **Problem** Out of place. Each starts Mill to check parsing or `ConsolidatedOutputFiles`, and repeats non-BDD unit tests of the plugin.
 - **End state** Move to `TestCommandArguments.parse` and `ConsolidatedOutputFiles` over the MP-001 target. Then each unit case that a moved scenario repeats is deleted or reduced:
   - the bare `-o` scenario: reduce `U/TestCommandArgumentsSpec.scala` "keep the meaning of -oH or a bare -o beside it" to its `-oH` case;
-  - the bare `-o` scenario and "Each of two -fH files …": reduce `U/ConsolidatedOutputFilesSpec.scala` "write to each -fH file the human-readable output its characters give, each line ended by the line separator" to its `-fHw` file. That file is the only check that a file's own characters decide its output, and the only check of the line separator. MP-044 and MP-045 name the reduced test for that rule;
+  - the bare `-o` scenario and "Each of two -fH files …": reduce `U/ConsolidatedOutputFilesSpec.scala` "write to each -fH file the human-readable output its characters give, each line ended by the line separator" to its `-fHw` file. The reduced test's `-fHw` file is the only check that a file's own characters decide its output, and the only check of the line separator. MP-044 and MP-045 name the reduced test for that rule;
   - "An -fH as the last argument …": reduce `U/TestCommandArgumentsSpec.scala` "reject it as missing its path, naming it" by its `-fH` case;
   - "-fJwd writes the JSON output that -fJ writes": delete `U/ConsolidatedOutputFilesSpec.scala` "write the same JSON output to each -fJ file".
 
@@ -58,7 +58,7 @@ Entries MP-044 to MP-073 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 ### MP-069 Delete the scenario that K:build-ctx covers
 
 - **Subject** `IT/JsonOutputArgumentSpec.scala`, "The JSON output at a relative path with a folder in it is written below the workspace root".
-- **Problem** Duplicate.
+- **Problem** Duplicate. MP-036 checks that a relative path whose folder does not exist is written below the workspace root.
 - **End state** Delete; the remaining test is MP-036.
 - **Depends on** MP-036.
 - **Source** First analysis § 5.1 (K:build-ctx).
@@ -86,7 +86,7 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
   - "Under c, the line <[queue.test], Run 1:, QueueSpec:> of a node holding only succeeded tests is kept" (×3): "Under `c`, the line `<line>` of a node holding only a succeeded test is kept".
   - "The summary line under c still counts the succeeded tests": "Under all filtering characters, the summary line counts every suite and test".
   - "c on -oH leaves the file's succeeded tests": "`c` on one of two human-readable outputs applies to that output alone".
-- **Problem** Duplicate. The filtering rule is the library's; the one Mill-bound line is K:stdout-writer.
+- **Problem** Duplicate. The filtering rule is the library's. The only part of each scenario that needs Mill is the human-readable output reaching stdout, which is K:stdout-writer.
 - **End state** Delete; the remaining tests are those named above, with MP-035 for K:stdout-writer.
 - **Depends on** MP-035, MP-048.
 - **Source** First analysis § 1.2, `IT/TestCommandFilteringCharactersSpec.scala` table.
@@ -132,14 +132,14 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
 ### MP-068 Delete the scenarios that K:stdout-writer covers
 
 - **Subject** `IT/TestCommandOutputArgumentsSpec.scala` "With no -o, stdout holds the human-readable output"; `IT/TestCommandOutputFilesSpec.scala` "The file holds the lines that stdout shows, without Mill's prefix".
-- **Problem** Duplicate.
+- **Problem** Duplicate. Each scenario checks the human-readable output reaching stdout through Mill's logger, which MP-035 checks.
 - **End state** Delete; the remaining test is MP-035.
 - **Depends on** MP-035.
 - **Source** First analysis § 5.1 (K:stdout-writer).
 
 ## The consolidation library
 
-### MP-050 Move the scenarios that need a real `Framework` run to the consolidation library
+### MP-050 Move the scenarios that need a real `Framework` run, and the scenario of one tree in both outputs, to the consolidation library
 
 - **Subject**
   - `IT/JsonOutputNodesSpec.scala` "A message sent from another thread records that thread".
@@ -147,10 +147,20 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
   - `IT/JsonOutputTreeSpec.scala` "Both outputs hold the same suites, scopes and tests in the same order".
   - `IT/TestCommandResultSpec.scala` "A test ConfigMapWrapperSuite registers only under an empty config map is shown as not run, and fails the test command".
   - `IT/TestCommandOutputSpec.scala` "A suite whose constructor throws is shown aborted with its exception, and the other suite still runs".
-- **Problem** Out of place. Each needs the fork's real event order, which a `Framework` run in the test JVM gives, and nothing from Mill or a worker JVM. No in-process test covers any of them end to end.
-- **End state** Move to `dotty/consolidation`'s tests, driving `C/EmittedRuns.scala` `eventLogOfFrameworkRun` then `Consolidation` and its writers. The config-map scenario passes the runner arguments `-Ddb=on`. The constructor scenario needs the helper to take two suite classes.
-- **Depends on** CO-029 of [TEST-CHANGES-CONSOLIDATION.md](TEST-CHANGES-CONSOLIDATION.md).
-- **Source** First analysis § 1.3, § 10 ("Unit cases missing").
+- **Problem** Out of place, and duplicate. Each scenario starts Mill and a worker JVM, though its rule needs nothing from either. A `Framework` run in the test JVM gives what four of the scenarios need, and no in-process test covers any of the four end to end:
+  - the thread scenario needs a message sent from a real thread other than its test's;
+  - the encoding scenario needs a message to pass through the emitter, the test event log, the decoder and the JSON writer;
+  - the config-map and constructor scenarios need the fork's real event order.
+
+  The first analysis § 1.3 places "Both outputs hold the same suites, scopes and tests in the same order" on a `Framework` run too. On the code, that scenario compares the two outputs written from one tree, so it needs no event. The encoding scenario's steps also state the rules of three non-BDD tests of core's JSON encoder in `C/JsonEncodingSpec.scala`: "write a lone surrogate as a \\u escape", "write text that encodes to UTF-8" and "write text that decodes to the string it was given".
+- **End state** Move to `dotty/consolidation`'s tests.
+  - The thread, encoding, config-map and constructor scenarios drive `C/EmittedRuns.scala` `eventLogOfFrameworkRun`, then `Consolidation` and its writers. The config-map scenario passes the runner arguments `-Ddb=on`. The constructor scenario needs the helper to take two suite classes.
+  - "Both outputs hold the same suites, scopes and tests in the same order" writes one root, built by CO-001 of [TEST-CHANGES-CONSOLIDATION.md](TEST-CHANGES-CONSOLIDATION.md), with `HumanReadableWriter` and `JsonWriter`. The root holds the nodes that the scenario's Given steps name. The suite wrapped with `ConfigMapWrapperSuite` is built as one suite holding its scope and that scope's tests.
+  - The moved encoding scenario checks the text that `JsonWriter` gives, not a file. Reword its step "the file is valid UTF-8 and holds no JSON null" to "the JSON output's text encodes to valid UTF-8 and holds no JSON null", and its step "the file holds the lone surrogate as an escape" to "the JSON output holds the lone surrogate as an escape". Each old step claims a check of a file that the moved automation does not make, an essential error under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5. `U/ConsolidatedOutputFileSpec.scala` (MP-004) shows that the file is written as UTF-8. Every other step and title is unchanged.
+  - Rule 8 does not convert the encoding scenario. Its steps state what `mill-plugin/JSON.md` promises a reader of the JSON output: a UTF-8 file holding RFC 8259 JSON, from which a message reads back as the test sent it. CO-018 deletes the library's own encoding scenario under rule 8, because the rule of that scenario is how core's JSON encoder writes one string handed to it.
+  - Delete the three `C/JsonEncodingSpec.scala` tests named under Problem, under rule 7. The encoding scenario remains as their one test. "escape a quote and a backslash", "escape control characters" and "write non-ASCII text, a surrogate pair included, verbatim" stay, because no step of the encoding scenario states how the encoder writes those characters.
+- **Depends on** CO-001, CO-018 and CO-029 of [TEST-CHANGES-CONSOLIDATION.md](TEST-CHANGES-CONSOLIDATION.md).
+- **Source** First analysis § 1.3, § 10 ("Unit cases missing"). The code, for the tree scenario and the encoder tests.
 
 ### MP-051 Move the module-name ordering scenario to the JSON writer
 
@@ -212,7 +222,7 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
   - `IT/TestCommandOutputFilesSpec.scala` "A file that the test command has no permission to delete at the -fH path fails the test command before any test starts" (Windows): `IT/JsonOutputArgumentSpec.scala` "A folder at the path fails the test command before any test starts, naming the path, and is kept", which MP-054 moves; `U/ConsolidatedOutputFileSpec.scala` "fail on a file it has no permission to delete, and keep the file", which MP-004 keeps.
 - **Problem** Duplicate. In each pair, the two scenarios differ only in what a unit does that the in-memory test double replaces, so at the MP-014 class they take one path and state one rule.
   - The generatedSources pair: the stub build gives broken.test's run a failure that names one upstream task, and the test command attaches that failure to broken.test whichever task it names. Mill and the MP-018 walk decide which task failed. The compile scenario stays, because its module, cause and failure are those of MP-033's contract scenario. Its `--keep-going` is a condition that the stub build stands in for, as it stands in for `mill -j 2`, and not a check, so its wording stays under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5. The plugin's evaluator runs with `failFast` off with or without that flag (MP-013).
-  - MP-033's scenario also checks that broken.test is aborted with one failure containing `broken.test.compile Compilation failed`. That check is the Mill half that the first analysis § 5.1 gives MP-033: it shows that the real evaluator's failure reaches the module, which no in-memory test can show. It is therefore not a second test of the in-memory scenario's rule.
+  - MP-033's scenario also checks that broken.test's failures hold exactly one entry, whose message contains `broken.test.compile Compilation failed`. That check is the Mill half that the first analysis § 5.1 gives MP-033: it shows that the real evaluator's failure reaches the module, which no in-memory test can show. It is therefore not a second test of the in-memory scenario's rule.
   - The no-permission pair: `ConsolidatedOutputFiles.delete` stops at the first target whose delete fails, and the test command then stops before any test starts, whatever the failure. Only `ConsolidatedOutputFile.delete`, which the MP-001 target replaces, decides whether the path holds a folder or a file without delete permission. The folder scenario stays, because its steps state every check of the other scenario and one more: the folder is kept, which in memory shows that the test command writes nothing to the path after the failure.
 - **End state** Delete; the remaining tests are those named above.
 - **Depends on** MP-004, MP-019, MP-033, MP-054.
@@ -318,7 +328,11 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
   - Retitle the scenario "The root's times enclose the module's, and the module's enclose the run's".
   - No other step changes.
 
-  The deleted step's rule needs no test of its own, because the test event log has no item for a root or a module. `TestEventLogEncoder` (`dotty/core/src/main/scala/org/scalatest/events/TestEventLogEncoder.scala`) writes only `runStarted`, `structure`, `event` and `runEnded` items, and none of its inputs carries a build tool, a module selector or a module. `TestEventLogDecoder` rejects any other item, as `dotty/scalatest-test/src/test/scala/org/scalatest/events/TestEventLogDecoderSpec.scala` "report an unknown item" asserts. The moved automation makes no check in the deleted step's place. `U/JvmTestModuleRunSpec.scala` "give each worker the runner argument that names its event log" asserts the runner arguments each worker receives, so rule 13 removes any such check from the scenario.
+  The deleted step's rule needs no test of its own, because the test event log has no item for a root or a module. `TestEventLogEncoder` (`dotty/core/src/main/scala/org/scalatest/events/TestEventLogEncoder.scala`) writes only `runStarted`, `structure`, `event` and `runEnded` items, and none of its inputs carries a build tool, a module selector or a module. `TestEventLogDecoder` rejects any other item, as `dotty/scalatest-test/src/test/scala/org/scalatest/events/TestEventLogDecoderSpec.scala` "report an unknown item" asserts. The moved automation makes no check in the deleted step's place. `U/JvmTestModuleRunSpec.scala` "give each worker the runner argument that names its event log" asserts the runner arguments each worker receives, so [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 13, removes any check of the runner arguments from the moved scenarios.
+
+  Then delete two `U/JvmTestModuleRunSpec.scala` tests under rule 7, because the moved `IT/OutputOfEachWorkerSpec.scala` scenario states their rules:
+  - "Running a module's workers" "each worker takes 10 milliseconds to launch and 100 milliseconds to end" "time the module from before its first worker launches until after its last worker ends";
+  - "Running a module's workers" "two workers share a fork group under test parallelism" "read each worker's event log from the worker's processFolder".
 - **Depends on** MP-014, MP-024, MP-027.
 - **Source** First analysis § 1.4 (rows marked R5).
 
@@ -345,7 +359,7 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
   - `IT/TestCommandResultSpec.scala` "A failed test is not named outside the human-readable output".
   - `IT/TestCommandOutputSpec.scala` "Neither ScalaTest's end-of-run summary nor Mill's list of failed tests reaches the console".
   - `IT/JsonOutputArgumentSpec.scala` "core.test -o -fJ <report> writes the JSON output, and -o keeps its meaning beside it".
-- **Problem** Duplicate, once MP-027 has its extension. The module-folder location in two of them is R2's.
+- **Problem** Duplicate, once MP-027 has its extension. Two of the scenarios also check the module folder's location, which R2 covers (MP-015).
 - **End state** Delete; the remaining test is MP-027, with MP-015 for the folder location.
 - **Depends on** MP-015, MP-027.
 - **Source** First analysis § 5.1 (K:worker-launch).
@@ -353,7 +367,7 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
 ### MP-067 Delete the scenarios that K:worker-process-result covers
 
 - **Subject** `IT/TestCommandResultSpec.scala` "A worker JVM that exits before any run exists in it fails the test command"; `IT/ClassGlobsSpec.scala` "The JVM running the only matched suite dying before its tests run is not reported as class globs that match no test".
-- **Problem** Duplicate.
+- **Problem** Duplicate. Each scenario's Mill half is a worker JVM that ends early, which MP-034 covers as K:worker-process-result.
 - **End state** Delete; the remaining test is MP-034, with MP-011 for `ProcessExit`.
 - **Depends on** MP-011, MP-034.
 - **Source** First analysis § 5.1 (K:worker-process-result).
@@ -367,12 +381,12 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
   - `IT/HeaderPluginSpec.scala`, Scala 3.9: "has that line, naming the plugin's own version, as its whole header" (the Scala 3.3 test of that name, and MP-041's Scala 3.9 scenario, which runs a Scala 3.9 build that adds the plugin by that line); "loads with the plugin, …" (MP-038); "resolves core.test's scalatest and scalactic from the fork" (MP-041). The Scala 3.9 "has that line" test reads the header of `mill-plugin/plugin/integration/resources/scala-3.9/build.mill`, a fixture that no remaining test runs.
   - `IT/HeaderPluginSpec.scala` "passes core.test.testForked", Scala 3.3 and 3.9 (×2): MP-040's `core.test.testForked` row, and for 3.9 also MP-041's Scala 3.9 scenario.
   - `IT/EverySelectedModuleRunsSpec.scala` "A test of alpha.test fails, flags --keep-going": MP-033 and MP-013. A failing test is not a failed Mill task, and `failFast` is off either way.
-  - `IT/MillOwnTestTasksSpec.scala` "`mill core.test` gives the same result and console output with the plugin as without it": MP-040's `core.test.testForked` row. R-060 does not name the bare `test` command.
+  - `IT/MillOwnTestTasksSpec.scala` "`mill core.test` gives the same result and console output with the plugin as without it": MP-040's `core.test.testForked` row. `../SPECIFICATION.md` R-060 does not name the bare `test` command.
   - `IT/ModuleFolderIntegrationSpec.scala` "With testReportXml <…> and <…>, the module folder holds no JUnit XML report", the four variants after the first (×4): MP-030. The plugin passes a literal `None`.
   - `IT/ModuleSelectorSpec.scala` "The test command given core, one resolving to a module that is not a test module, fails before any test starts": the MP-056 move of "Module selectors alpha.test, util and tool".
   - `IT/ModulesTheTestCommandCannotRunSpec.scala` "Module selectors alpha.test and other.test": MP-031.
   - `IT/ModulesTheTestCommandCannotRunSpec.scala` "Module selectors alpha.test and util": the MP-056 move of "Module selectors alpha.test, util and tool".
-- **Problem** Duplicate.
+- **Problem** Duplicate. Each scenario's rule is asserted by the remaining test named for it above.
 - **End state** Delete; the remaining tests are those named above. Delete the `mill-plugin/plugin/integration/resources/scala-3.9/` fixture with them, because no remaining test reads it.
 - **Depends on** MP-013, MP-030, MP-031, MP-033, MP-037, MP-038, MP-040, MP-041, MP-056.
 - **Source** First analysis § 1.6.

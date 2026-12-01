@@ -22,7 +22,7 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 ### MP-003 Show that a filtering character on `-fJ` leaves the JSON output whole
 
 - **Subject** `U/ConsolidatedOutputFilesSpec.scala`, a new testcase.
-- **Problem** Missing. No test shows that `-fJc` writes every node. "write the same JSON output to each -fJ file" gives its second file only formatting characters, and its consolidation holds no succeeded test. `IT/TestCommandOutputFilesSpec.scala` "An -fJ with the character c writes the JSON output" checks only that the root holds the module `core.test`. The first analysis § 1.2 calls that scenario a duplicate of the unit test; on the code, it is not, and neither test asserts this rule.
+- **Problem** Missing. No test shows that `-fJc` writes every node. "write the same JSON output to each -fJ file" gives its second file only formatting characters, and its consolidation holds no succeeded test. `IT/TestCommandOutputFilesSpec.scala` "An -fJ with the character c writes the JSON output" checks only that the root holds the module `core.test`. The first analysis § 1.2 calls "An -fJ with the character c writes the JSON output" a duplicate of "write the same JSON output to each -fJ file". On the code, neither of the two tests asserts that `-fJc` writes every node.
 - **End state** Add (solitary): over a consolidation holding a succeeded test, an `-fJc` file and an `-fJ` file hold the same JSON output. It is a testcase of its own, because MP-048 deletes "write the same JSON output to each -fJ file".
 - **Depends on** MP-002.
 - **Source** First analysis § 1.2, Other specs, row `…OutputFilesSpec.scala:193 (×3), :203`.
@@ -30,7 +30,7 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 ### MP-004 Keep `ConsolidatedOutputFileSpec` as the file adapter's contract test
 
 - **Subject** `U/ConsolidatedOutputFileSpec.scala`, all 15 testcases.
-- **Problem** None. The spec writes real files, so it is out of process, and the first analysis's kept set does not list it. Its subject is the file system's behaviour under `ConsolidatedOutputFile`: a folder or file at the path, a parent that is a regular file, permissions, `CREATE_NEW` against a planted link, and UTF-8. No test double can stand in for that behaviour, so this entry keeps the spec in the target set under the rule for an out-of-process test that an entry keeps ([SPECIFICATION.md](SPECIFICATION.md) § Test placement rules).
+- **Problem** None. The spec writes real files, so it is out of process, and the first analysis's kept set does not list it. Its subject is the file system's behaviour under `ConsolidatedOutputFile`: a folder or file at the path, a parent that is a regular file, permissions, `CREATE_NEW` against a planted link, and UTF-8. No test double can stand in for that behaviour.
 - **End state** Keep out-of-process, as the contract test of `ConsolidatedOutputFile`. The external surface is the file system through `java.nio.file.Files`. All 15 testcases stay.
 - **Source** Levels analysis § 1.2, § 2.2 (`ConsolidatedOutputFile` row).
 
@@ -38,7 +38,7 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 - **Subject** `S/ConsolidatedOutputFile.scala`, `ConsolidatedOutputFile.deletePartlyWrittenFile`.
 - **Problem** Missing. No test at any level makes this delete fail. Only its message is tested, by `U/TestCommandFailureSpec.scala` "also name the failed delete of the partly written file".
-- **End state** Add, to `U/ConsolidatedOutputFileSpec.scala`: an output that fails part way after the test removes write permission from the file's folder gives an `OutputFileNotWritten` whose `partlyWrittenFileDeleteFailure` holds the cause. The test assumes POSIX permissions, as the spec's folder-permission test does. The external surface is the file system's refusal to delete.
+- **End state** Keep out-of-process (new): one test in `U/ConsolidatedOutputFileSpec.scala`. An output that fails part way after the test removes write permission from the file's folder gives an `OutputFileNotWritten` whose `partlyWrittenFileDeleteFailure` holds the cause. The test assumes POSIX permissions, as the spec's folder-permission test does. The external surface is the file system's refusal to delete. No test double can stand in for that refusal: the test's claim is that the file system refuses the delete, which a double would only assume.
 - **Depends on** MP-004.
 - **Source** Levels analysis § 2.4.
 
@@ -63,7 +63,7 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 - **Subject** `S/EventLogFile.scala`, `EventLogFile.at` and `EventLogFile.StreamInput`.
 - **Problem** Missing. After MP-006 and MP-007, no test reads a real event log file. `EventLogReader` relies on `readAvailable` giving an empty array at end of file, and on a `FileInputStream` giving bytes appended after end of file. Today only `U/EventLogReaderSpec.scala` "keep reading events the run appends until the process exits" shows the second, in passing.
-- **End state** Keep out-of-process (new): one unit-module test over a temp file. It shows that `exists` follows the file, that `readAvailable` gives an empty array at end of file, and that bytes appended after that are read next. The external surface is the file system through `FileInputStream`.
+- **End state** Keep out-of-process (new): one unit-module test over a temp file. It shows that `exists` follows the file, that `readAvailable` gives an empty array at end of file, and that bytes appended after that are read next. The external surface is the file system through `FileInputStream`. No test double can stand in for the file system here: what `FileInputStream` gives at end of file and after an append is the claim, and a double would only restate what `EventLogReader` assumes.
 - **Depends on** MP-006, MP-007.
 - **Source** Levels analysis § 2.2 (`EventLogFile` row), § 3 (`EventLogReader` row).
 
@@ -72,7 +72,7 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 ### MP-009 Keep the filesystem case check's contract tests
 
 - **Subject** `U/JvmTestModuleRunSpec.scala`, "Checking whether the filesystem ignores case when the folder exists should give whether a file is found under its name in upper case, and leave the folder empty" and "… when the folder is missing should give the failure, naming the IOException that caused it".
-- **Problem** None. Both tests write in a temp folder, so they are out of process, and the first analysis's kept set does not list them. Their subject, `JvmTestModuleRun.filesystemIgnoresCase`, is the file system's case sensitivity, which no test double can stand in for, so this entry keeps them in the target set under the rule for an out-of-process test that an entry keeps ([SPECIFICATION.md](SPECIFICATION.md) § Test placement rules). Every other caller already takes the check as a parameter.
+- **Problem** None. Both tests write in a temp folder, so they are out of process, and the first analysis's kept set does not list them. Their subject, `JvmTestModuleRun.filesystemIgnoresCase`, is the file system's case sensitivity, which no test double can stand in for. Every other caller already takes the check as a parameter.
 - **End state** Keep out-of-process, as the contract test of `filesystemIgnoresCase`. The external surface is the file system under the module folder.
 - **Source** Levels analysis § 1.1, § 1.2 (`JvmTestModuleRunSpec` contract row).
 
@@ -147,14 +147,21 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 ### MP-017 Test the test command's own decisions
 
 - **Subject** The R1 class of MP-014.
-- **Problem** Missing. Only integration reaches these decisions today, and no scenario moved by MP-054 to MP-056 states all of them.
-- **End state** Add (solitary, over a stub of the R1 trait and a real `Consolidation`):
-  - the step order: parse, delete the output files, select the modules, check them, clear their folders, run them, end the consolidation, write the outputs;
+- **Problem** Missing. Only integration reaches these decisions today, and no scenario that MP-054 to MP-056 move states them. The scenarios that MP-054 moves state how a failed check, a failed run task and a failed write each reach the test command's result.
+- **End state** Add (solitary, over a recording test double of the R1 trait, the recording test double of the MP-001 target, MP-015's recording clearing operation and a real `Consolidation`):
+  - the step order: parse, delete the output files, select the modules, check them, clear their folders, run them, write the outputs;
+  - only JVM modules are checked;
   - a module that is not a JVM module gives `CannotRunReason.NotJvm`;
   - cannot-run reasons and failed checks are sorted by module name;
-  - a failed check attaches its failure to its own module, and the other modules still run;
-  - a failed run task attaches its failure to its own module only;
-  - a write failure wins over failing modules, and no failure gives success.
+  - a failing module fails the test command once the outputs are written, and no failure gives success.
+
+  Under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 14, these are asserted on the test doubles' records of the calls made to them:
+  - the order of the calls: delete, select, check, clear, run, write. Arguments that do not parse leave no call recorded;
+  - the modules that the check is given;
+  - which deletes, clears and writes run while Mill's filesystem checker is off;
+  - the folder that each module's run is given.
+
+  Every other decision is asserted on what the run returns, or on the JSON output that its real `Consolidation` gives.
 - **Depends on** MP-014, MP-015.
 - **Source** First analysis § 10; levels analysis § 2.1 (`TestCommand` row).
 
@@ -171,7 +178,8 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 - **Subject** The Mill-free walk of MP-018.
 - **Problem** Missing. Only integration reaches the walk.
-- **End state** Add (solitary): a task's own failure is named; a failure upstream is found through `inputs`; a task reached by two paths is visited once; an unnamed failing task gives a failure without a name; a successful task gives its value.
+- **End state** Add (solitary): a task's own failure is named; a failure upstream is found through `inputs`; a failed task reached by two paths is named once; a task reached by two paths is visited once; an unnamed failing task gives a failure without a name; a successful task gives its value.
+  - Under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 14, the visit is asserted on the number of times the walk looks up that task's `inputs`.
 - **Depends on** MP-018.
 - **Source** First analysis § 10; levels analysis § 2.1 (`EvaluatedTasks` row).
 
@@ -213,7 +221,7 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 - **Subject** The R5 class body (MP-022) and the choices of MP-023.
 - **Problem** Missing. Only integration reaches them.
-- **End state** Add (sociable, over a stub launcher and a real `Consolidation`): `testBatchFrameworkTasks` chooses batch or queue; `now()` is taken and `startModule` called before any worker starts, and `endModule` after every worker ends; each worker's event log is in its `processFolder`, and its runner argument names that file. Add (solitary) one test per MP-023 choice.
+- **End state** Add (sociable, over a recording test double of the launcher, the MP-006 event-log test double and a real `Consolidation`): `testBatchFrameworkTasks` chooses batch or queue; each worker's runner argument names the event log file in the worker's `processFolder`. Add (solitary) one test per MP-023 choice. Under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 14, the choice of batch or queue and each worker's runner argument are asserted on the launcher double's record of each launch. The module's times and the reading of each worker's event log from its `processFolder` are the rules of the scenario that MP-057 moves from `IT/OutputOfEachWorkerSpec.scala`.
 - **Depends on** MP-022, MP-023.
 - **Source** First analysis § 10; levels analysis § 2.1 (`JvmTestModuleRun` row).
 

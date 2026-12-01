@@ -2,7 +2,7 @@
 
 Part of [TEST-CHANGES-EMITTER.md](TEST-CHANGES-EMITTER.md). Sources and path prefixes are defined in [TEST-CHANGES-EMITTER.md](TEST-CHANGES-EMITTER.md) § Sources and paths.
 
-This part covers the tests whose rule `Framework`, `Runner` or discovery decides. A rule decided after the emitter exists moves to an existing seam: `Framework#ScalaTestRunner`'s emitter parameter, or `Runner.doRunRunRunDaDoRunRun`'s hand-off and start parameters. A rule that only the launcher's entry point reaches moves to the overloads that R7 and R8 add.
+This part covers the tests whose rule `Framework`, `Runner` or discovery decides. A rule decided after the emitter exists moves to an existing seam: `Framework#ScalaTestRunner`'s emitter parameter, or `Runner.doRunRunRunDaDoRunRun`'s hand-off and start parameters. A rule that only the launcher's entry point reaches moves to the overloads that R7 adds, or to the function that R8 extracts.
 
 ## Framework: ScalaTestRunner and ScalaTestTask
 
@@ -17,7 +17,6 @@ This part covers the tests whose rule `Framework`, `Runner` or discovery decides
 ### EM-028 Move the build-tool run scenarios to ScalaTestRunner
 
 - **Subject:** `E/TestEventLogRunSpec.scala`:
-  - "A run of a suite whose one property succeeds, launched by a build tool, ends completed";
   - "A run of a suite mixing in StopOnFailure whose first test fails, launched by a build tool, ends stopped";
   - "The events of a build tool's run that fall outside every suite are assigned to the run";
   - "A build tool's runner whose done() is interrupted while it waits for a sub-process's events closes its event log";
@@ -44,10 +43,11 @@ This part covers the tests whose rule `Framework`, `Runner` or discovery decides
   - `E/TestEventLogStructureSpec.scala`: "A suite's constructor throws"; "A build tool runs a RefSpec whose scope object throws as it is registered", and its two twins for `PathAnyFunSpec` and `PathAnyFreeSpec`; "A build tool runs a suite nesting …" (×3).
   - `E/TestEventLogUserCodeRunsSpec.scala`: "A custom @WrapWith wrapper runs the class it wraps"; "A suite annotated @WrapWith with a wrapper other than ConfigMapWrapperSuite".
   - The production code: `Framework.ScalaTestTask`'s handling of a `ConfigMapWrapperSuite` and `handOffAbortOfSuiteThatCannotStart`; `ConfigMapWrapperSuite.instanceWithEmptyConfigMap`.
-- **Problem:** Out of place. Each scenario writes a temporary file through `Framework.runner`. `ScalaTestTask` builds the suite instance, or fails to, and reports the failure. `ScalaTestRunner`'s tasks reach that code in memory. These scenarios are the only tests of that code.
-- **End state:** Move to `ScalaTestRunner`'s tasks (EM-003).
+- **Problem:** Out of place, and wrong wording. Each scenario writes a temporary file through `Framework.runner`. `ScalaTestTask` builds the suite instance, or fails to, and reports the failure. `ScalaTestRunner`'s tasks reach that code in memory. These scenarios are the only tests of that code.
+  - In `E/TestEventLogStructureSpec.scala`, "A build tool runs a RefSpec whose scope object throws as it is registered" and its two twins have the step "the suite's task throws what the registration threw, as in ScalaTest 3.2.20". That step claims a comparison with ScalaTest 3.2.20. The step's automation runs no ScalaTest 3.2.20: it compares what the task throws with an exception text that `E/TestEventLogStructureSpec.scala` states by hand. That claim is an essential error under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5.
+- **End state:** Move to `ScalaTestRunner`'s tasks (EM-003). In `E/TestEventLogStructureSpec.scala` "A build tool runs a RefSpec whose scope object throws as it is registered" and its two twins for `PathAnyFunSpec` and `PathAnyFreeSpec`, reword the step "the suite's task throws what the registration threw, as in ScalaTest 3.2.20" to "the suite's task throws what the registration threw".
 - **Depends on:** EM-003
-- **Source:** first analysis § 4.1, S\* row: "instances the launcher builds" and "registrations that throw"; emitter analysis § 2.1, the `ScalaTestTask` and `ConfigMapWrapperSuite.instanceWithEmptyConfigMap` rows.
+- **Source:** first analysis § 4.1, S\* row: "instances the launcher builds" and "registrations that throw"; emitter analysis § 2.1, the `ScalaTestTask` and `ConfigMapWrapperSuite.instanceWithEmptyConfigMap` rows; the code, for the reworded step.
 
 ### EM-030 Move SuiteRegistrationUnderABuildToolSpec to ScalaTestRunner
 
@@ -70,7 +70,7 @@ This part covers the tests whose rule `Framework`, `Runner` or discovery decides
 ### EM-032 Move the command-line runner scenarios to doRunRunRunDaDoRunRun
 
 - **Subject:**
-  - `E/TestEventLogRunSpec.scala`: "A run of …, launched by the command-line runner, ends …" (×3); "The command-line runner, given a suite by name, writes the suite's structure and events between the run's events".
+  - `E/TestEventLogRunSpec.scala`: "A run of a suite mixing in StopOnFailure whose first test fails, launched by the command-line runner, ends stopped"; "A run of a suite whose one property succeeds, launched by the command-line runner, ends completed"; "The command-line runner, given a suite by name, writes the suite's structure and events between the run's events".
   - `E/TestEventLogNodeEventsSpec.scala`: "Tests run in parallel by the command-line runner"; "The suite running one test in parallel throws"; "The command-line runner aborts on an OutOfMemoryError".
   - `E/TestEventLogFurtherStructureSpec.scala`: "A suite run through ConfigMapWrapperSuite, by the command-line runner with -s"; "The command-line runner, given -s, runs a wrapped suite whose constructor throws given an empty config map".
   - `E/TestEventLogStructureSpec.scala`: "The command-line runner runs a RefSpec whose scope object throws as it is registered", and its two path-spec twins; "The command-line runner runs a suite nesting …" (×3).
@@ -116,7 +116,7 @@ This part covers the tests whose rule `Framework`, `Runner` or discovery decides
   - The ProcessHandle scenarios pass `TestEventLogEmitter.startedIfGiven(_, throw …)` with a path in a folder that does not exist. If the start reached the file system, it would throw `NoSuchFileException` in place of the expected message. The scenarios then run on every JDK.
   - A "writes no event log" step asserts that the helper's start function started no log.
   - The "can be moved" step asserts that the log is closed. EM-006 tests moving a real file.
-  - The "file of suites to run again" example passes EM-001's run-again reader a function that throws `FileNotFoundException` for the file's name, as `Memento.readFromFile` does for a missing file. No file is read.
+  - The "file of suites to run again" example passes EM-001's run-again reader a function that throws `FileNotFoundException` for the file's name, as `Memento.readFromFile` does for a missing file. No file is read. EM-040 shows that the reader that `Runner.run` passes fails for a missing file.
   - Then delete the `E/TestEventLogEmitterSpec.scala` ProcessHandle test, as [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 7, states. The two ProcessHandle scenarios, "A build tool's runner given the runner argument fails at construction" and "The command-line runner given the runner argument fails before it runs a suite", still test the deleted test's rule. Each scenario asserts the deleted test's message for a start given the same path and the same throwing ProcessHandle read. Each scenario also asserts that the failure's cause is the exception that the ProcessHandle read throws.
 - **Depends on:** EM-001, EM-003, EM-004, EM-006
 - **Source:** first analysis § 4.1, S\* row, "launcher decisions" and the cancelled rows; emitter analysis § 2.1, the `Framework.runner` and `Runner.run` rows; § 3.
@@ -130,7 +130,8 @@ This part covers the tests whose rule `Framework`, `Runner` or discovery decides
   - The `Given` "a server for the runner's events, as sbt's main runner opens for a sub-process it forks" becomes two steps: `Given` "the runner argument names an event log file", and `And` "the remote arguments are a host and a port, as sbt's main runner gives a sub-process it forks".
   - The `When` "a build tool's runner is constructed with the runner argument and that server as its remote arguments, and is done" becomes "a build tool's runner chooses its event log from those arguments".
   - The `Then` "the event log's folder holds no file" becomes "the runner has no event log to write".
-  - The Feature "A sub-process runner" is unchanged.
+
+  EM-041 shows that `Framework.runner` acts on `Framework.testEventLogFileOfRunner`'s choice when `Framework.runner` is given remote arguments.
 - **Depends on:** EM-002
 - **Source:** first analysis § 4.1, S\* row; § 6, R8.
 
@@ -161,3 +162,39 @@ This part covers the tests whose rule `Framework`, `Runner` or discovery decides
 - **End state:** Keep out-of-process.
 - **Depends on:** none
 - **Source:** first analysis § 5.2, K:runpath-discovery.
+
+### EM-040 Add a contract test that the command-line runner fails a run whose file of suites to run again does not exist
+
+- **Subject:** `J/tools/Runner.scala` `Runner.run`, the public entry point, which passes `Memento.readFromFile` as the reader of a file of suites to run again (`-A`).
+- **Problem:** Missing. EM-034 gives "A run by the command-line runner given a file of suites to run again that does not exist ends aborted" a reader that throws `FileNotFoundException` for the file's name. No test then shows that the reader that `Runner.run` passes fails for a file that does not exist.
+- **End state:** Keep out-of-process (a new member of the target set). Add a test that calls `Runner.run` with `-A` naming a file that does not exist in a temporary folder, and with a reporter argument, so that no graphic reporter starts. The test asserts that `Runner.run` returns that not all tests passed. A reader that read the missing file as a file of no suites would let the run complete with every test passed.
+  - The external surface is the file system. `Memento.readFromFile` opens the named path through `scala.io.Source.fromFile`.
+  - No test double can stand in for the file system here. The test's claim is what the file system and `Source.fromFile` do for a path that names no file. A double gives only what it was written to give, which is the assumption that EM-034's reader already makes.
+- **Depends on:** EM-034
+- **Source:** the code. No analysis lists this seam.
+
+### EM-041 Add a contract test that a build tool's runner given remote arguments writes no event log
+
+- **Subject:** `J/tools/Framework.scala` `Framework.runner`, the public entry point, given the runner argument and remote arguments.
+- **Problem:** Missing. EM-035 moves "A build tool's runner given remote arguments has no event log to write" to `Framework.testEventLogFileOfRunner`, the function that EM-002 extracts. No test then shows that `Framework.runner` starts its event log from that function's choice when it is given remote arguments.
+- **End state:** Keep out-of-process (a new member of the target set). Add a test that opens a `ServerSocket`, as sbt's main runner does for a sub-process it forks. The test constructs a runner through `Framework.runner`, with the runner argument naming a file in a temporary folder and the server's host and port as the remote arguments, and calls the runner's `done()`. The test asserts that the folder holds no file. The runner starts its event log through the real `TestEventLogEmitter.startedIfGiven`, so an empty folder shows that the runner started no event log.
+  - The external surface is a socket that accepts a connection. Given remote arguments, `Framework.runner` builds a socket reporter (`-K`) that connects to the host and port while the runner is constructed.
+  - No test double can stand in for the socket. `Framework.runner` builds the socket reporter itself from the remote arguments, and takes no parameter that could replace it. So no runner can be constructed with remote arguments unless a real server listens at the host and port.
+- **Depends on:** EM-035
+- **Source:** the code. No analysis lists this seam.
+
+## Run endings
+
+### EM-042 Delete the run-ending scenarios whose ending another run scenario's steps state
+
+- **Subject:** `E/TestEventLogRunSpec.scala`:
+  - "A run of a suite whose one property succeeds, launched by a build tool, ends completed";
+  - "A run of a suite whose one test throws OutOfMemoryError, launched by the command-line runner, ends aborted".
+- **Problem:** Duplicate. Each scenario's one step states that the event log's last event is that the run ended with the stated outcome. A step of another run scenario of the same launcher states the same ending. The first analysis § 4.1 lists these scenarios as run endings to move, not as duplicates.
+- **End state:** Delete, under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 6. Each remaining scenario runs at the same launcher seam as the deleted one, and its steps state every check of the deleted one:
+  - For a build tool's run that ends completed, `E/TestEventLogRunSpec.scala` "A build tool's runner relays a sub-process's RunStopped and still ends its event log with its own RunCompleted" (EM-028) remains. Its step "the event log is the run's start, its RunStarting, its RunCompleted and its end, completed" states a whole event log that ends with the line that the run ended completed.
+  - For the command-line runner's run that ends aborted, `E/TestEventLogNodeEventsSpec.scala` "The command-line runner aborts on an OutOfMemoryError" (EM-032) remains. It runs the same suite, and its step states a whole event log that ends with the line that the run ended aborted.
+
+  "A run of a suite whose one property succeeds, launched by the command-line runner, ends completed" stays, and EM-032 moves it. No step of another scenario of the command-line runner states that the run ended completed. "A run of a suite mixing in StopOnFailure whose first test fails, launched by a build tool, ends stopped" (EM-028) and its twin launched by the command-line runner (EM-032) also stay. No other scenario asserts that a run ends stopped.
+- **Depends on:** none
+- **Source:** first analysis § 4.1, S\* row, the run endings; the code.
