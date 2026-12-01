@@ -30,7 +30,7 @@ final class OutputOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThen wit
       eventLogFolders.map(folder => moduleFolder.relativize(folder).toString) should contain theSameElementsAs Seq("group-0-samples.B1", "group-1-samples.A1")
 
       And("Mill started a worker in each processFolder that holds an event log")
-      val processFoldersOfWorkersStarted = modules.launcherOf(coreTest).launches.map(_.processFolder.under(moduleFolder))
+      val processFoldersOfWorkersStarted = modules.launcherOf(coreTest).launchedWorkers.map(_.processFolder.under(moduleFolder))
       eventLogFolders.filterNot(processFoldersOfWorkersStarted.contains) shouldBe empty
     }
   }

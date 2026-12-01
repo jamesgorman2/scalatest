@@ -20,19 +20,22 @@ private[mill] final class SampleJvmModules {
   private val clock = new TickingClock
   private val modules = mutable.LinkedHashMap.empty[ModuleName, SampleJvmModule]
   private val consoleLines = mutable.Buffer.empty[String]
-  private var testCommandMade = false
 
   val eventLogs: InMemoryEventLogFiles = new InMemoryEventLogFiles
 
   val outputFiles: WorkspaceOutputFiles = new WorkspaceOutputFiles
 
-  lazy val testCommand: TestCommandUnderTest = {
-    testCommandMade = true
-    new TestCommandUnderTest(build, outputFiles.targetAt, now = () => clock.now())
-  }
+  val testCommand: TestCommandUnderTest = new TestCommandUnderTest(build, outputFiles.targetAt, now = () => clock.now())
 
   /** The lines that Mill's test loggers write to Mill's console, outside the test command's output. */
   def console: Seq[String] = consoleLines.toSeq
+
+  /** The test command's result and the JSON output it writes, where it is invoked as `mill scalatest/test <module> -fJ <report>`. */
+  def runWithJsonOutput(module: ModuleName): SampleJvmModules.RunWithJsonOutput = {
+    val report = "report.json"
+    val result = testCommand.execute(module.value, "-fJ", outputFiles.pathOf(report).toString)
+    SampleJvmModules.RunWithJsonOutput(result, outputFiles.text(report))
+  }
 
   /** Adds a module whose one fork group holds every suite. */
   def add(module: ModuleName, suites: Seq[SampleSuite], scalaTestArguments: Seq[String] = Nil): Unit =
@@ -53,7 +56,6 @@ private[mill] final class SampleJvmModules {
   }
 
   private def addModule(module: ModuleName, forkGroups: Seq[Seq[SampleSuite]], scalaTestArguments: Seq[String]): Unit = {
-    require(!testCommandMade, "the build is fixed once the test command is used")
     val launcher = new SampleWorkerLauncher(forkGroups.flatten.distinctBy(_.className), eventLogs, () => clock.now(), folderOf(module), line => consoleLines += line)
     modules(module) = SampleJvmModule(forkGroups, scalaTestArguments, launcher)
   }
@@ -64,7 +66,8 @@ private[mill] final class SampleJvmModules {
   private def build: TestCommandBuild[Unit] =
     new TestCommandBuild[Unit] {
 
-      private val stub = new StubTestCommandBuild(
+      /** A stub of the modules added so far. */
+      private def stub: StubTestCommandBuild = new StubTestCommandBuild(
         modules.keys.map(module => jvmModule(module.value)).toSeq,
         checks = modules.view.mapValues(module => StubTestCommandBuild.runnableCheck.copy(testArgsDefault = module.scalaTestArguments)).toMap,
         selection = StubTestCommandBuild.modulesTheSelectorsName
@@ -97,5 +100,13 @@ private[mill] final class SampleJvmModules {
       1.millis,
       _ => Right(false)
     )
+  }
+}
+
+private[mill] object SampleJvmModules {
+
+  final case class RunWithJsonOutput(result: Either[TestCommandFailure, Unit], text: String) {
+
+    lazy val json: JsonOutputRoot = JsonOutputRoot.read(text)
   }
 }

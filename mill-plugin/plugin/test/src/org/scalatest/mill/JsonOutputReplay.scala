@@ -11,8 +11,9 @@ import org.scalatest.consolidation.Worker
 import org.scalatest.consolidation.WorkerIndex
 
 /**
- * The JSON output the library writes, without Mill, from a module's one run, which the test command ran as worker 0 of
- * fork group 0 and wrote as `json`: its event log, the stdio items of its run node, and the times `json` gives.
+ * Feeds a module's one run to the library without Mill and gives the JSON text the library writes. The run is fed as
+ * worker 0 of fork group 0, from its event log and the stdio items of its run node in `json`. The clock gives the times
+ * `json` holds.
  */
 private[mill] object JsonOutputReplay {
 

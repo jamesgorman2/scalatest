@@ -125,7 +125,7 @@ final class EveryModuleRunsSpec
       betaTest.keysHeld("startedAt", "endedAt", "duration") shouldBe empty
 
       And("Mill started no worker in beta.test's module folder")
-      build.launcherOf(ModuleName("beta.test")).launches shouldBe empty
+      build.launcherOf(ModuleName("beta.test")).launchedWorkers shouldBe empty
 
       And("the module node alpha.test has no outcome and no failures")
       json.moduleNode(ModuleName("alpha.test")).keysHeld("outcome", "failures") shouldBe empty

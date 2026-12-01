@@ -27,10 +27,10 @@ private[mill] final class SampleWorkerLauncher(
     writeToConsole: String => Unit
 ) extends WorkerLauncher {
 
-  private val launchedWorkers = mutable.Buffer.empty[PlannedWorker]
+  private val launched = mutable.Buffer.empty[PlannedWorker]
   private val foldersHoldingTestargs = mutable.Set.empty[PathUnderModule]
 
-  def launches: Seq[PlannedWorker] = synchronized(launchedWorkers.toSeq)
+  def launchedWorkers: Seq[PlannedWorker] = synchronized(launched.toSeq)
 
   def leaveTestargsIn(processFolder: PathUnderModule): Unit = synchronized(foldersHoldingTestargs += processFolder)
 
@@ -84,7 +84,7 @@ private[mill] final class SampleWorkerLauncher(
         workerStarting: () => Unit
     ): Future[WorkerProcess] = {
       val testargsLeft = SampleWorkerLauncher.this.synchronized {
-        launchedWorkers += worker
+        launched += worker
         foldersHoldingTestargs.contains(worker.processFolder)
       }
       if (testargsLeft) {

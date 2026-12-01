@@ -7,8 +7,6 @@ import org.scalatest.matchers.should
 
 final class JsonOutputTimesSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers {
 
-  private val report: String = "report.json"
-
   private val coreTest: ModuleName = ModuleName("core.test")
 
   Feature("The root, the module and the run in the JSON output") {
@@ -18,8 +16,7 @@ final class JsonOutputTimesSpec extends AnyFeatureSpec with GivenWhenThen with s
       val modules = new SampleJvmModules
       modules.add(coreTest, Seq(SampleSuite.calculatorSuite))
       When("the test command is invoked as mill scalatest/test core.test -fJ <report>")
-      modules.testCommand.execute(coreTest.value, "-fJ", modules.outputFiles.pathOf(report).toString)
-      val json = modules.outputFiles.jsonRoot(report)
+      val json = modules.runWithJsonOutput(coreTest).json
       val module = json.moduleNode(coreTest)
       val run = module.runs.head
 
