@@ -66,7 +66,7 @@ Entries CO-016 to CO-031, CO-033 and CO-035 of [TEST-CHANGES-CONSOLIDATION.md](T
   - `C/JsonWriterSpec.scala`, "it is pending" "take its end time from its ScopePending and its duration from its times".
   - `C/JsonWriterSpec.scala`, "its run reported discovery starting but not completing" "have no discovery".
 - **Problem** Duplicate. The encoding scenario is also a programmer test as BDD: it asserts an edge case of core's JSON encoder. CO-017 moves the other `JsonWriterSpec` tests onto a built root, and on that root each of the following repeats another test:
-  - The root test's `buildTool`, `startedAt`, `endedAt` and `duration` repeat `C/JsonOutputRunAndRootSpec.scala` "The root always has the caller's build tool and times from the caller's clock". Its `scalaTestVersion` repeats `JsonWriterSpec` "The ScalaTest version the library gives". Its outcome, failures and output repeat `JsonOutputRunAndRootSpec` "Output and failures attached to the root are written on the root". Its `kind` repeats every test that reads `schemaValidRoot`, because `consolidated.schema.json` fixes the root's `kind` as `root`. Its empty `contents` holds no module and checks no rule. No other test checks the order of all the root's keys, or a value of `moduleSelectors` that holds a selector, so those checks stay.
+  - The root test's `buildTool`, `startedAt`, `endedAt` and `duration` repeat `C/JsonOutputRunAndRootSpec.scala` "The root always has the caller's build tool and times from the caller's clock, and a module has times only where the caller starts or ends it", which CO-025 splits. Its `scalaTestVersion` repeats `JsonWriterSpec` "The ScalaTest version the library gives". Its outcome, failures and output repeat `JsonOutputRunAndRootSpec` "Output and failures attached to the root are written on the root". Its `kind` repeats every test that reads `schemaValidRoot`, because `consolidated.schema.json` fixes the root's `kind` as `root`. Its empty `contents` holds no module and checks no rule. No other test checks the order of all the root's keys, or a value of `moduleSelectors` that holds a selector, so those checks stay.
   - `JsonWriterSpec` "given two runs with no worker" checks run numbers that `ConsolidatedModule.of` gives the built module. `C/JsonOutputRunsSpec.scala` "A run given no fork group has no forkGroup, and a module's runs given none are numbered in the order they are given…" makes the same call and checks the same numbers.
   - `JsonWriterSpec` "given a failure but no run" builds its modules already in order by name, so its order check reads back the builder's input. Sorting the modules is `Consolidation.root`'s rule, which the two scenarios that CO-027 names assert.
   - `JsonWriterSpec` "it is a StackDepth exception whose failed code's path is known" checks the whole throwable record of a `StackDepth` throwable whose path is known, as the And step of `C/JsonOutputNodesSpec.scala` "A failed test holds its outcome…" does.
@@ -161,7 +161,7 @@ Entries CO-016 to CO-031, CO-033 and CO-035 of [TEST-CHANGES-CONSOLIDATION.md](T
 - **End state** Delete. The `ModuleEndedAbnormallySpec` scenario remains.
 - **Source** First analysis § 10, Consolidation methods with no unit test.
 
-### CO-025 Delete the programmer tests that consolidation scenarios repeat
+### CO-025 Delete the programmer tests that consolidation scenarios repeat, and split the scenario of the root's and a module's times
 
 - **Subject**
   - `C/ConsolidationSpec.scala`, "be open and failed" under "given a run with a test that failed", "given a run with a test that was cancelled", "given a run with a suite that aborted", "given a process that ended before any run existed in it" and "given a failure attached to a module".
@@ -169,15 +169,25 @@ Entries CO-016 to CO-031, CO-033 and CO-035 of [TEST-CHANGES-CONSOLIDATION.md](T
   - `C/ConsolidationSpec.scala`, "started" "take its start time from its clock" and "ended" "take its end time from its clock".
   - `C/ConsolidationSpec.scala`, "written before it has ended" "be refused, writing nothing".
   - `C/JsonWriterSpec.scala`, "given a run but neither started nor ended" "have no start time, end time or duration".
-- **Problem** Duplicate. Each asserts the rule of one of these scenarios:
+  - `C/JsonOutputRunAndRootSpec.scala`, "The root always has the caller's build tool and times from the caller's clock, and a module has times only where the caller starts or ends it".
+- **Problem** Duplicate, and wrong wording. Each `ConsolidationSpec` and `JsonWriterSpec` test above asserts the rule of one of these scenarios:
   - the state checks of `C/ModulesFailingTheTestCommandSpec.scala` "A run that completed and reports $testEnding…" (×2), "A suite that aborts inside a completed run…", "A process of a module that ended before any run existed in it…" and "A failure attached to a module…";
   - `C/HumanReadableRunSpec.scala` "A run that ends completed leaves the state ended";
-  - `C/JsonOutputRunAndRootSpec.scala` "The root always has the caller's build tool and times from the caller's clock" and "A module has times only where the caller starts or ends it";
+  - `C/JsonOutputRunAndRootSpec.scala` "The root always has the caller's build tool and times from the caller's clock, and a module has times only where the caller starts or ends it";
   - `C/LibraryWithoutMillSpec.scala` "A completed run whose event stream is held open".
 
   The first analysis § 2.2 pairs `HumanReadableRunSpec` "A run whose event stream ends without its runEnded event leaves the state ended and failed" with a `ConsolidationSpec` test. On the code, no `ConsolidationSpec` test asserts that state, so this entry deletes no test for that scenario. CO-035 deletes that `HumanReadableRunSpec` scenario.
-- **End state** Delete. The scenarios named under Problem remain. The first analysis § 1.2 names `ConsolidationSpec` "given a run with a test that failed" and `ModulesFailingTheTestCommandSpec` "A run that completed and reports $testEnding…" as the twins of a Mill scenario; the second stays (CO-023).
-- **Source** First analysis § 2.2, rows `C/HumanReadableRunSpec.scala:551`, `:572`, and § 2.3, S rows (state checks; output before `end()`).
+
+  The `JsonOutputRunAndRootSpec` scenario has three wording errors. Each of the three is an essential error under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5:
+  - The title's clause "a module has times only where the caller starts or ends it" claims that a module the caller starts or ends has times, but no step of the scenario checks such a module.
+  - The scenario states two rules: the root's build tool and times, and a module's lack of times.
+  - The scenario's When step "the consolidation ends when the clock reads 1600 milliseconds after the epoch, and the library writes the JSON output" joins two events.
+- **End state** Delete the `ConsolidationSpec` and `JsonWriterSpec` tests above. The scenarios named under Problem remain, except that the `JsonOutputRunAndRootSpec` scenario is split into these two scenarios:
+  - "The root always has the caller's build tool and times from the caller's clock" keeps the Given "a consolidation started with the build tool Mill 1.3.1, when the caller's clock reads 1000 milliseconds after the epoch". It drops the step "a run fed directly to the library whose events are runStarted, RunStarting, RunCompleted and runEnded marking the run completed". Its When step "the consolidation ends when the clock reads 1600 milliseconds after the epoch, and the library writes the JSON output" becomes "the consolidation ends when the clock reads 1600 milliseconds after the epoch". Its Then step "the root holds the build tool, startedAt 1000, endedAt 1600 and duration 600" becomes "the JSON output's root holds the build tool, startedAt 1000, endedAt 1600 and duration 600".
+  - "A module that the caller neither starts nor ends has no times" has the Given "a run fed directly to the library whose events are runStarted, RunStarting, RunCompleted and runEnded marking the run completed". The old scenario's step "the module, which the caller neither started nor ended, has no startedAt, endedAt or duration key" becomes two steps: the And step "the caller neither started nor ended the run's module" and the Then step "the JSON output's module has no startedAt, endedAt or duration key". The new scenario's When step is "the consolidation ends".
+
+  No other step or name changes. The first analysis § 1.2 names `ConsolidationSpec` "given a run with a test that failed" and `ModulesFailingTheTestCommandSpec` "A run that completed and reports $testEnding…" as the twins of a Mill scenario. The `ModulesFailingTheTestCommandSpec` scenario stays (CO-023).
+- **Source** First analysis § 2.2, rows `C/HumanReadableRunSpec.scala:551`, `:572`, and § 2.3, S rows (state checks; output before `end()`). The code, for the `JsonOutputRunAndRootSpec` scenario's wording.
 
 ### CO-035 Delete the scenarios of a run's ending that narrower scenarios repeat
 

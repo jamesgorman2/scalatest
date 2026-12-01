@@ -17,7 +17,7 @@ The behaviour that `main...HEAD` adds is proved mostly by tests that start Mill,
 - [research/consolidation-test-levels.md](research/consolidation-test-levels.md) - the consolidation library's tests by level, and the library units with no unit test of their own.
 - [research/emitter-test-levels.md](research/emitter-test-levels.md) - the emitter's and the launchers' tests by level, and the units that only launches of `Runner` or `Framework` reach.
 - [TEST-CHANGES.md](TEST-CHANGES.md) - the work list: each test or production unit to change, what is wrong with it, and its end state, in one part per area.
-- [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) - the decisions behind the test-placement rules.
+- [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) - the decisions behind the test-placement rules and behind entries of the work list.
 - [../SPECIFICATION.md](../SPECIFICATION.md) - the epic's specification. Its R-060 names the Mill test tasks that each keep one out-of-process check.
 - [../ARCHITECTURE.md](../ARCHITECTURE.md) - the epic's architecture. Its § APIs § The Mill plugin and the consolidation library states the consolidation library's API after this feature.
 

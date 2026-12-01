@@ -337,10 +337,15 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
 ### MP-058 Move the R6 scenario to the log-level clamp
 
 - **Subject** `IT/CapturedOutputSpec.scala`, "At testLogLevel Debug, the run's line still holds the test's output, and Mill's Running Test Class line is not shown".
-- **Problem** Out of place, and wrong wording. The clamp has no seam until R6. At the MP-025 function the test command writes no console of its own, so the step "no line of the human-readable output or of the console holds Running Test Class" claims a console check that the moved automation cannot make. The old automation of the step "the lines under Run 1: hold the test's line" had CalculatorSuite write only to stdout, so the scenario did not show that CalculatorSuite's stderr reaches the lines under Run 1:, though the title's "the test's output" claims both streams. Each of these two wording errors is an essential error under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5.
-- **End state** Move to the MP-025 function. MP-027 shows that the clamped level reaches Mill's workers, and checks that no console line holds `Running Test Class` in a real run.
+- **Problem** Out of place, and wrong wording. The clamp has no seam until R6. Each of these wording errors is an essential error under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5:
+  - At the MP-025 function the test command writes no console of its own, so the step "no line of the human-readable output or of the console holds Running Test Class" claims a console check that the moved automation cannot make.
+  - The old automation of the Then step "the lines under Run 1: hold the test's line" had CalculatorSuite write only to stdout. The scenario therefore never tested that the test's stderr reaches the lines under Run 1:, though the title's "the test's output" claims both streams.
+  - The Then step "the lines under Run 1: hold the test's line" names the test's own line, `- adds two numbers`. The step's old automation checked only that the lines under Run 1: contain `[stdout] dividing now`. The moved automation asserts the exact lines under Run 1:, so the Then step must state those lines.
+  - No Given step states what the test writes.
+- **End state** Move to the MP-025 function. MP-027 holds the console check.
+  - After the Given step, add the step "And CalculatorSuite's one test, adds two numbers, writes dividing now to stdout and warn: about to divide to stderr".
   - Reword the step "no line of the human-readable output or of the console holds Running Test Class" to "no line of the human-readable output holds Running Test Class".
-  - Reword the Then step "the lines under Run 1: hold the test's line" to "the lines under Run 1: hold the test's stdout line and its stderr line".
+  - Reword the Then step "the lines under Run 1: hold the test's line" to "the lines under Run 1: are exactly CalculatorSuite:, - adds two numbers, [stdout] dividing now and [stderr] warn: about to divide, in that order".
 - **Depends on** MP-026, MP-027.
 - **Source** First analysis § 1.4, `CapturedOutputSpec.scala:111` row.
 

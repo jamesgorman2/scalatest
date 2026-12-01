@@ -61,7 +61,7 @@ This part covers the tests whose rule `Framework`, `Runner` or discovery decides
 
 - **Subject:** `E/TestEventLogNodeEventsSpec.scala` "A slowpoke alert".
 - **Problem:** Out of place. The scenario writes a temporary file through `Framework.runner`. The slowpoke alert comes from the `DispatchReporter` that `ScalaTestRunner` builds from its slowpoke parameters. The first analysis § 8 item 5 would cut the sample's 3 s sleep to just over 1 s. The scenario's Given states 3 seconds and its When states `-W 1 1`, so the sleep stays.
-- **End state:** Move to `ScalaTestRunner` (EM-003), with slowpoke detection on and a delay and period of 1 s.
+- **End state:** Move to `ScalaTestRunner` (EM-003), with slowpoke detection on and a delay and period of 1 s. The scenario is not tagged `Slow`, and no timer seam is added ([SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) § "The slowpoke-alert scenario waits on the real clock …").
 - **Depends on:** EM-003
 - **Source:** first analysis § 4.1, S row; § 8 item 5.
 

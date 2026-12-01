@@ -94,3 +94,21 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
 **See** `TEST-CHANGES-EMITTER-SEAMS.md` EM-003.
 
 ---
+
+## The slowpoke-alert scenario waits on the real clock in every default run of the emitter's tests.
+
+**Alternatives**
+
+- Tagging the scenario `Slow` would drop it from every default run, because `project/BuildCommons.scala` `scalatestTestOptions` excludes `org.scalatest.tags.Slow`, and `-n` cannot override that exclusion.
+- A timer seam in `DispatchReporter`, with `samples.SlowSuite` waiting on the seam's clock in place of `Thread.sleep(3000)`, would make the scenario fast, but would change production code for one test.
+
+**Reasoning** `ScalaTestRunner` already reaches the slowpoke alert in process (`TEST-CHANGES-EMITTER-LAUNCHES.md` EM-031), so the scenario needs no new seam to move. [SPECIFICATION.md](SPECIFICATION.md) § Scope allows no production change whose only purpose is a test's speed. The alert's 1 s delay is 2 s shorter than the sample test's 3 s sleep. That 2 s margin leaves the timer room to fire late on a loaded machine, so a seam would add little determinism.
+
+**Costs** Every default run of the emitter's tests waits about 3 s on this scenario. The scenario fails if a loaded machine delays the slowpoke timer by more than about 2 s.
+
+**Settled by**
+
+- [Fix the inverted test pyramid](https://github.com/jamesgorman2/scalatest/issues/298).
+- The response to the review of the pull request [Fix the inverted test pyramid](https://github.com/jamesgorman2/scalatest/pull/344).
+
+---
