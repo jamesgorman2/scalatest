@@ -42,7 +42,7 @@ final class EveryModuleRunsSpec
     val json = world.outputFiles.jsonRoot(report)
 
     Then("the files Alpha1.fast, Alpha1.slow, Beta1.fast and Beta1.slow exist in <markers>")
-    world.build.suiteTestsRun should contain allOf ("Alpha1.fast", "Alpha1.slow", "Beta1.fast", "Beta1.slow")
+    world.build.testsRun.suiteTests should contain allOf ("Alpha1.fast", "Alpha1.slow", "Beta1.fast", "Beta1.slow")
 
     And("the JSON output's root holds exactly the module nodes alpha.test, beta.test and broken.test, in that order")
     json.moduleNodeNames shouldBe Seq("alpha.test", "beta.test", brokenTest)
@@ -113,8 +113,8 @@ final class EveryModuleRunsSpec
       val betaTest = json.moduleNode(ModuleName("beta.test"))
 
       Then("the files Alpha1.fast and Alpha1.slow exist in <markers>, and neither Beta1.fast nor Beta1.slow does")
-      build.markers should contain allOf ("Alpha1.fast", "Alpha1.slow")
-      build.markers should contain noneOf ("Beta1.fast", "Beta1.slow")
+      build.testsRun.suiteTests should contain allOf ("Alpha1.fast", "Alpha1.slow")
+      build.testsRun.suiteTests should contain noneOf ("Beta1.fast", "Beta1.slow")
 
       And("the module node beta.test holds no run node, its outcome is aborted, and its failures holds exactly one entry, whose message contains samples.Beta1 and does not contain beta.test")
       betaTest.runs shouldBe empty

@@ -1,6 +1,7 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.ModuleName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
@@ -56,14 +57,15 @@ final class OutputFilesSpec
       whenInvokedWith(world)("-fH", "tests.txt")
 
       Then("pushes should have recorded that no file existed at tests.txt")
-      existence.eachStart should contain(false)
+      existence.eachStart shouldBe Seq(false)
     }
 
     Scenario("A test module the test command cannot run leaves no file at the path") {
       val world = givenTheBackground()
       aFileAnEarlierTestCommandWroteExistsAt(And, world, "tests.txt")
       theBuildAlsoHasMunitTest(And, world)
-      whenInvokedWith(world)("munit.test", "-fH", "tests.txt")
+      val result = whenInvokedWith(world)("munit.test", "-fH", "tests.txt")
+      result shouldBe Left(TestCommandFailure.CannotRunModules(Seq(CannotRunReason.WithoutThisRelease(ModuleName("munit.test"))), Nil))
 
       Then("no file should exist at tests.txt")
       world.outputFiles.exists("tests.txt") shouldBe false

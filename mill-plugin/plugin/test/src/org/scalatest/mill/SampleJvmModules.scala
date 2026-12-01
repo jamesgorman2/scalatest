@@ -4,14 +4,15 @@ import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.mill.StubTestCommandBuild.jvmModule
+import org.scalatest.mill.RecordingTestCommandBuild.jvmModule
 import scala.collection.mutable
 import scala.concurrent.duration.DurationInt
 
 /**
  * A build's JVM test modules, each holding sample suites and run as the test command runs one: by a `JvmTestModuleRun`
  * over Mill's test discovery and test workers, in memory. Every module runs without test parallelism, and every time
- * the run and its workers read comes from one clock.
+ * the run and its workers read comes from one clock. Clearing a module's folder deletes the event logs in it. A module
+ * added again replaces the module of that name, for the test command's next run.
  */
 private[mill] final class SampleJvmModules {
 
@@ -25,7 +26,7 @@ private[mill] final class SampleJvmModules {
 
   val outputFiles: WorkspaceOutputFiles = new WorkspaceOutputFiles
 
-  val testCommand: TestCommandUnderTest = new TestCommandUnderTest(build, outputFiles.targetAt, now = () => clock.now())
+  val testCommand: TestCommandUnderTest = new TestCommandUnderTest(build, outputFiles.targetAt, clearedModuleFolder, () => clock.now())
 
   /** The lines that Mill's test loggers write to Mill's console, outside the test command's output. */
   def console: Seq[String] = consoleLines.toSeq
@@ -55,6 +56,11 @@ private[mill] final class SampleJvmModules {
     consolidationUnderTest
   }
 
+  private def clearedModuleFolder(module: ModuleName): Path = {
+    eventLogs.deleteInside(folderOf(module))
+    folderOf(module)
+  }
+
   private def addModule(module: ModuleName, forkGroups: Seq[Seq[SampleSuite]], scalaTestArguments: Seq[String]): Unit = {
     val launcher = new SampleWorkerLauncher(forkGroups.flatten.distinctBy(_.className), eventLogs, () => clock.now(), folderOf(module), line => consoleLines += line)
     modules(module) = SampleJvmModule(forkGroups, scalaTestArguments, launcher)
@@ -63,26 +69,19 @@ private[mill] final class SampleJvmModules {
   private def sampleModule(module: ModuleName): SampleJvmModule =
     modules.getOrElse(module, throw new IllegalArgumentException(s"the build has no module ${module.value}"))
 
+  /** A build that selects and checks the modules added so far, when it is asked to, and runs each by its `JvmTestModuleRun`. */
   private def build: TestCommandBuild[Unit] =
-    new TestCommandBuild[Unit] {
-
-      /** A stub of the modules added so far. */
-      private def stub: StubTestCommandBuild = new StubTestCommandBuild(
+    new ForwardingTestCommandBuild(
+      new RecordingTestCommandBuild(
         modules.keys.map(module => jvmModule(module.value)).toSeq,
-        checks = modules.view.mapValues(module => StubTestCommandBuild.runnableCheck.copy(testArgsDefault = module.scalaTestArguments)).toMap,
-        selection = StubTestCommandBuild.modulesTheSelectorsName
+        checks = modules.view.mapValues(module => RecordingTestCommandBuild.runnableCheck.copy(testArgsDefault = module.scalaTestArguments)).toMap
       )
+    ) {
 
-      def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[Unit]] = stub.select(moduleSelectors)
-
-      def check(modules: Seq[SelectedModule[Unit]]): SelectedModule[Unit] => Either[String, ModuleCheck] = stub.check(modules)
-
-      def run(modules: Seq[RunnableModule[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] = {
+      override def run(modules: Seq[RunnableModule[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] = {
         modules.foreach(module => moduleRun(module.name, module.runArguments, classGlobs, module.folder).execute(consolidation))
         _ => None
       }
-
-      def allowingWritesAnywhere[A](write: => A): A = stub.allowingWritesAnywhere(write)
     }
 
   private def moduleRun(module: ModuleName, runArguments: RunArguments, classGlobs: Seq[ClassGlob], folder: Path): JvmTestModuleRun = {

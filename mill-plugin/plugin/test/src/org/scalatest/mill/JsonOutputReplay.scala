@@ -1,9 +1,7 @@
 package org.scalatest.mill
 
 import java.time.Instant
-import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ForkGroup
-import org.scalatest.consolidation.JsonWriter
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.ModuleSelector
 import org.scalatest.consolidation.RunEvent
@@ -22,16 +20,15 @@ private[mill] object JsonOutputReplay {
     // In the order the test command reads its clock: as the consolidation starts, as the module starts and ends, and
     // as the consolidation ends.
     val times = Iterator(json.startedAt, moduleNode.startedAt, moduleNode.endedAt, json.endedAt).map(Instant.ofEpochMilli)
-    val consolidation = Consolidation.start(Vector(ModuleSelector(module.value, Vector(module))), json.buildTool, () => times.next())
+    val consolidationUnderTest = new ConsolidationUnderTest(() => times.next(), Vector(ModuleSelector(module.value, Vector(module))), json.buildTool)
+    val consolidation = consolidationUnderTest.consolidation
     consolidation.startModule(module)
     consolidation.addRun(module, Some(Worker(ForkGroup.at(0), WorkerIndex(0)))) { feed =>
       eventLog.linesIterator.foreach(line => feed.add(RunEvent.decode(line)))
       moduleNode.runs.head.capturedLines.foreach(line => feed.add(line))
     }
     consolidation.endModule(module)
-    val ended = consolidation.end()
-    val text = new StringBuilder
-    ended.write(Vector(JsonWriter(piece => text.append(piece))))
-    text.toString
+    consolidationUnderTest.end()
+    consolidationUnderTest.jsonText
   }
 }

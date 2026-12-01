@@ -29,7 +29,7 @@ private[mill] trait BuildSteps { this: GivenWhenThen & should.Matchers =>
 
   protected def neitherTestShouldHaveRun(keyword: String => Unit, world: TestCommandWorld): Unit = {
     keyword("neither pushes nor pops should have run")
-    world.build.testsRun should contain noneOf ("pushes", "pops")
+    world.build.testsRun.names should contain noneOf ("pushes", "pops")
   }
 
   protected def theTestShouldHaveRun(keyword: String => Unit, world: TestCommandWorld, test: String): Unit = {
@@ -37,5 +37,5 @@ private[mill] trait BuildSteps { this: GivenWhenThen & should.Matchers =>
     shouldHaveRun(world, test)
   }
 
-  protected def shouldHaveRun(world: TestCommandWorld, test: String): Unit = world.build.testsRun should contain(test)
+  protected def shouldHaveRun(world: TestCommandWorld, test: String): Unit = world.build.testsRun.names should contain(test)
 }

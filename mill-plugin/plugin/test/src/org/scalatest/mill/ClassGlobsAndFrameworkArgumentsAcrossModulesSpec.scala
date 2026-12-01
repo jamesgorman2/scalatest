@@ -44,7 +44,7 @@ final class ClassGlobsAndFrameworkArgumentsAcrossModulesSpec
       val betaTest = json.moduleNode(ModuleName("beta.test"))
 
       Then("the files in <markers> are exactly Alpha1.fast, Alpha1.slow, Alpha2.fast and Alpha2.slow")
-      build.markers shouldBe Seq("Alpha1.fast", "Alpha1.slow", "Alpha2.fast", "Alpha2.slow")
+      build.testsRun.suiteTests should contain theSameElementsAs Seq("Alpha1.fast", "Alpha1.slow", "Alpha2.fast", "Alpha2.slow")
 
       And("in the JSON output, the module node beta.test holds no run node, its outcome is aborted, and its failures holds exactly one entry")
       betaTest.runs shouldBe empty
@@ -68,7 +68,7 @@ final class ClassGlobsAndFrameworkArgumentsAcrossModulesSpec
       val modules = Seq("alpha.test", "beta.test").map(module => json.moduleNode(ModuleName(module)))
 
       Then("no file exists in <markers>")
-      build.markers shouldBe empty
+      build.testsRun.suiteTests shouldBe empty
 
       And("in the JSON output, the module nodes alpha.test and beta.test each hold one or more run nodes, and each has the outcome aborted and a failures that holds exactly one entry")
       modules.foreach { module =>

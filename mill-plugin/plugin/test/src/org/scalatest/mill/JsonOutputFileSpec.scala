@@ -19,7 +19,7 @@ final class JsonOutputFileSpec extends AnyFeatureSpec with GivenWhenThen with sh
 
       Then("the test command fails before any test starts, and its failure names <report>")
       failureMessageOf(result) should include(world.outputFiles.pathOf(report).toString)
-      world.build.testsRun shouldBe empty
+      world.build.testsRun.names shouldBe empty
 
       And("the console holds no line of human-readable output")
       world.testCommand.stdout shouldBe empty

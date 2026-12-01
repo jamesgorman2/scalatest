@@ -3,12 +3,10 @@ package org.scalatest.mill
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.CountDownLatch
 import mill.api.daemon.internal.TestReporter.LogLevel
-import org.scalatest.consolidation.HumanReadableWriter
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.RunEvent
 import org.scalatest.mill.OutputCaptureWriter.writeStderr
 import org.scalatest.mill.OutputCaptureWriter.writeStdout
-import scala.collection.mutable
 
 /**
  * The human-readable output, in colour, of core.test's one run of the suite, whose worker's stdout and stderr the test
@@ -38,18 +36,16 @@ private[mill] final class CapturedWorkerOutput(suite: SampleSuite) {
     }
 
   private def humanReadableOutput(worker: OutputCapture => Unit): Seq[String] = {
-    val consolidation = new ConsolidationUnderTest().consolidation
+    val consolidationUnderTest = new ConsolidationUnderTest
     val capture = new OutputCapture(StandardCharsets.UTF_8)
-    consolidation.addRun(ModuleName("core.test")) { feed =>
+    consolidationUnderTest.consolidation.addRun(ModuleName("core.test")) { feed =>
       capture.addTo(feed.add)
       worker(capture)
       capture.endStreams()
       SampleSuite.run(Seq(suite)).foreach(line => feed.add(RunEvent.decode(line)))
     }
-    val ended = consolidation.end()
-    val lines = mutable.Buffer.empty[String]
-    ended.write(Vector(HumanReadableWriter(line => lines += line)))
-    lines.toSeq
+    consolidationUnderTest.end()
+    consolidationUnderTest.colouredOutput
   }
 
   private def writingLines(write: String => Unit, prefix: String, count: Int, start: CountDownLatch): Thread = {

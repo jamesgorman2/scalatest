@@ -86,7 +86,7 @@ final class ModuleSelectorArgumentsSpec
       world.outputFiles.jsonRoot(report).moduleNodeNames shouldBe Seq("alpha.test", "beta.test")
 
       And(s"each of the files ${EnglishList.of(alphaAndBetaMarkers)} in <markers> holds exactly one line")
-      world.build.timesRun(alphaAndBetaMarkers) shouldBe alphaAndBetaMarkers.map(_ -> 1).toMap
+      world.build.testsRun.timesEachRan(alphaAndBetaMarkers) shouldBe alphaAndBetaMarkers.map(_ -> 1).toMap
 
       And("the test command succeeds")
       result shouldBe Right(())

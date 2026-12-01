@@ -6,16 +6,16 @@ import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
+import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.ConsolidatedOutputFile
 import org.scalatest.mill.OutputFileNotWritten
 import org.scalatest.mill.OutputLetter
 import org.scalatest.mill.TemporaryFolder
 import org.scalatest.mill.TestCommandFailure
-import org.scalatest.wordspec.AnyWordSpec
 
 @FilesystemTest
-final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers {
+final class ConsolidatedOutputFileSpec extends AnyFreeSpec with should.Matchers {
 
   private def withFolder[A](test: Path => A): A = TemporaryFolder.within("consolidated-output-file")(test)
 
@@ -23,9 +23,9 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
 
   private val writtenLetters: Seq[OutputLetter] = Seq(OutputLetter.Json, OutputLetter.HumanReadable)
 
-  "A consolidated output file" when {
-    "deleted" should {
-      "remove a file at its path" in {
+  "A consolidated output file" - {
+    "when deleted" - {
+      "removes a file at its path" in {
         withFolder { folder =>
           val path = Files.writeString(folder.resolve("report.json"), "left over")
           jsonFile(path).delete() shouldBe Right(())
@@ -33,13 +33,13 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
         }
       }
 
-      "succeed where nothing is at its path" in {
+      "succeeds where nothing is at its path" in {
         withFolder { folder =>
           jsonFile(folder.resolve("report.json")).delete() shouldBe Right(())
         }
       }
 
-      "succeed, and keep the file, where a parent is a regular file" in {
+      "succeeds, and keeps the file, where a parent is a regular file" in {
         withFolder { folder =>
           val blocker = Files.writeString(folder.resolve("blocker"), "a file")
           jsonFile(blocker.resolve("report.json")).delete() shouldBe Right(())
@@ -47,7 +47,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
         }
       }
 
-      "fail on a folder at its path, and keep the folder with what it holds" in {
+      "fails on a folder at its path, and keeps the folder with what it holds" in {
         withFolder { folder =>
           val path = Files.createDirectory(folder.resolve("report.json"))
           val kept = Files.writeString(path.resolve("keep.txt"), "kept")
@@ -58,7 +58,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
       }
 
       for (letter <- writtenLetters) {
-        s"fail on an empty folder at its path, and keep the folder, for its ${letter.outputName}" in {
+        s"fails on an empty folder at its path, and keeps the folder, for its ${letter.outputName}" in {
           withFolder { folder =>
             val path = Files.createDirectory(folder.resolve("output"))
             val file = ConsolidatedOutputFile(path, letter)
@@ -68,7 +68,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
         }
       }
 
-      "fail on a file it has no permission to delete, and keep the file" in {
+      "fails on a file it has no permission to delete, and keeps the file" in {
         assume(scala.util.Properties.isWin, "a read-only file can be deleted from a writable folder outside Windows")
         withFolder { folder =>
           val path = Files.writeString(folder.resolve("tests.txt"), "left over")
@@ -84,7 +84,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
         }
       }
 
-      "fail on a file in a folder without write permission, and keep the file" in {
+      "fails on a file in a folder without write permission, and keeps the file" in {
         assume(!scala.util.Properties.isWin, "Windows does not apply POSIX permissions")
         withFolder { folder =>
           val parent = Files.createDirectory(folder.resolve("reports"))
@@ -104,8 +104,8 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
       }
     }
 
-    "written" should {
-      "hold the output in UTF-8" in {
+    "when written" - {
+      "holds the output in UTF-8" in {
         withFolder { folder =>
           val path = folder.resolve("report.json")
           jsonFile(path).write(output => output("""{"name":"café"}""")) shouldBe Right(())
@@ -113,7 +113,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
         }
       }
 
-      "fail with the cause, and keep the file, where a file was put at its path after it was deleted" in {
+      "fails with the cause, and keeps the file, where a file was put at its path after it was deleted" in {
         withFolder { folder =>
           val path = Files.writeString(folder.resolve("report.json"), "put there since")
           jsonFile(path).write(output => output("{}")) should matchPattern {
@@ -123,7 +123,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
         }
       }
 
-      "fail with the cause, and leave the link's target as it was, where a symbolic link was put at its path after it was deleted" in {
+      "fails with the cause, and leaves the link's target as it was, where a symbolic link was put at its path after it was deleted" in {
         withFolder { folder =>
           val target = Files.writeString(folder.resolve("target.txt"), "the link's target")
           val path = folder.resolve("report.json")
@@ -139,7 +139,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
         }
       }
 
-      "create its missing parent folders" in {
+      "creates its missing parent folders" in {
         withFolder { folder =>
           val path = folder.resolve("missing").resolve("nested").resolve("report.json")
           jsonFile(path).write(output => output("{}")) shouldBe Right(())
@@ -148,7 +148,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
       }
 
       for (letter <- writtenLetters) {
-        s"fail with the cause where a parent is a regular file, for its ${letter.outputName}" in {
+        s"fails with the cause where a parent is a regular file, for its ${letter.outputName}" in {
           withFolder { folder =>
             val blocker = Files.writeString(folder.resolve("blocker"), "a file")
             val path = blocker.resolve("output")
@@ -159,7 +159,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
         }
       }
 
-      "fail with the cause, and leave nothing at its path, where the output fails part way through" in {
+      "fails with the cause, and leaves nothing at its path, where the output fails part way through" in {
         withFolder { folder =>
           val path = folder.resolve("report.json")
           val file = jsonFile(path)
@@ -173,7 +173,7 @@ final class ConsolidatedOutputFileSpec extends AnyWordSpec with should.Matchers 
         }
       }
 
-      "fail with the cause, and with why the partly written file was not deleted, where the output fails part way through and its folder has no write permission" in {
+      "fails with the cause, and with why the partly written file was not deleted, where the output fails part way through and its folder has no write permission" in {
         assume(!scala.util.Properties.isWin, "Windows does not apply POSIX permissions")
         withFolder { folder =>
           val parent = Files.createDirectory(folder.resolve("reports"))

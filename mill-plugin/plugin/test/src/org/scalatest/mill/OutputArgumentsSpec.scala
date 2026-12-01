@@ -13,8 +13,6 @@ final class OutputArgumentsSpec
     with TestCommandInvocationSteps
     with ConsolidatedOutputSteps {
 
-  private final case class OutputArgumentNotTaken(arguments: Seq[String], argument: String)
-
   Feature("Output arguments") {
 
     Scenario("With a bare -o, stdout holds no consolidated output") {
@@ -26,21 +24,15 @@ final class OutputArgumentsSpec
       shouldHaveRun(world, "adds two numbers")
     }
 
-    val outputArgumentsNotTaken = Seq(
-      OutputArgumentNotTaken(Seq("-oJ"), "-oJ"),
-      OutputArgumentNotTaken(Seq("-oD"), "-oD"),
-      OutputArgumentNotTaken(Seq("-oHz"), "-oHz"),
-      OutputArgumentNotTaken(Seq("-fJH", "tests.txt"), "-fJH"),
-      OutputArgumentNotTaken(Seq("-fHC", "tests.txt"), "-fHC"),
-      OutputArgumentNotTaken(Seq("-fw", "tests.txt"), "-fw")
-    )
+    val outputArgumentsNotTaken = Seq(Seq("-oJ"), Seq("-oD"), Seq("-oHz"), Seq("-fJH", "tests.txt"), Seq("-fHC", "tests.txt"), Seq("-fw", "tests.txt"))
 
-    for (notTaken <- outputArgumentsNotTaken) {
-      Scenario(s"The output argument ${notTaken.argument} fails the test command before any test starts") {
+    for (arguments <- outputArgumentsNotTaken) {
+      val argument = arguments.head
+      Scenario(s"The output argument $argument fails the test command before any test starts") {
         val world = givenTheBackground()
-        val result = whenInvokedWith(world)(notTaken.arguments*)
+        val result = whenInvokedWith(world)(arguments*)
 
-        theTestCommandShouldFail(Then, result, s"naming ${notTaken.argument}", s"was given: ${notTaken.argument}")
+        theTestCommandShouldFail(Then, result, s"naming $argument", s"was given: $argument")
         neitherTestShouldHaveRun(And, world)
         stdoutShouldHoldNoConsolidatedOutput(And, world)
       }

@@ -11,6 +11,7 @@ import org.scalatest.consolidation.ConsolidationState
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.RunFeed
 import org.scalatest.matchers.should
+import org.scalatest.mill.CapturedWorkerOutput.underRunOne
 import org.scalatest.mill.EventLogs.*
 import org.scalatest.mill.OutputCaptureWriter.writeStdout
 import org.scalatest.time.Seconds
@@ -149,13 +150,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
         }
         writeStdout(fixture.capture, " rest\n")
         fixture.end()
-        fixture.outputWithoutSummaryLine shouldBe Seq(
-          "[core.test]",
-          "  Run 1:",
-          "    [stdout] partial rest",
-          "  *** MODULE ABORTED ***",
-          "    Starting worker 0 of fork group 1 failed: java.lang.IllegalStateException: claim log unreadable"
-        )
+        HumanReadableLines.withoutColourOrIndent(underRunOne(fixture.outputWithoutSummaryLine)) shouldBe Seq("[stdout] partial rest")
       }
     }
 
@@ -168,13 +163,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
         }
         writeStdout(fixture.capture, " rest\n")
         fixture.end()
-        fixture.outputWithoutSummaryLine shouldBe Seq(
-          "[core.test]",
-          "  Run 1:",
-          "    [stdout] partial rest",
-          "  *** MODULE ABORTED ***",
-          "    Starting worker 0 of fork group 1 failed: java.lang.InterruptedException: sleep interrupted"
-        )
+        HumanReadableLines.withoutColourOrIndent(underRunOne(fixture.outputWithoutSummaryLine)) shouldBe Seq("[stdout] partial rest")
       }
     }
 

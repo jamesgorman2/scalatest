@@ -1,24 +1,17 @@
 package org.scalatest.mill
 
-import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ModuleName
 
 /**
- * A build that selects its test modules through module selection, and checks and runs them as the stub build does. It
- * resolves a module selector among the build's modules as Mill resolves a module's name, `__` or `__.test`, and any
+ * A build that selects its test modules through module selection, and checks and runs them as the recording build does.
+ * It resolves a module selector among the build's modules as Mill resolves a module's name, `__` or `__.test`, and any
  * other selector as Mill resolves one that names no module.
  */
-private[mill] final class ResolvingTestCommandBuild(modulesOfTheBuild: Seq[ResolvedModule[Unit]], stub: StubTestCommandBuild) extends TestCommandBuild[Unit] {
+private[mill] final class ResolvingTestCommandBuild(modulesOfTheBuild: Seq[ResolvedModule[Unit]], build: RecordingTestCommandBuild)
+    extends ForwardingTestCommandBuild(build) {
 
-  def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[Unit]] =
+  override def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[Unit]] =
     ModuleSelection.from(moduleSelectors, resolve).map(_.selectedModules)
-
-  def check(modules: Seq[SelectedModule[Unit]]): SelectedModule[Unit] => Either[String, ModuleCheck] = stub.check(modules)
-
-  def run(modules: Seq[RunnableModule[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] =
-    stub.run(modules, classGlobs, consolidation)
-
-  def allowingWritesAnywhere[A](write: => A): A = stub.allowingWritesAnywhere(write)
 
   private def resolve(selector: ModuleSelectorArgument): Either[String, Seq[ResolvedModule[Unit]]] =
     selector.text match {

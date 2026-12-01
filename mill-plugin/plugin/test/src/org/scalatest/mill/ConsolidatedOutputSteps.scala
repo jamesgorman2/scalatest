@@ -30,7 +30,7 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
 
   protected def shouldStartNoTestAndWriteNoConsolidatedOutput(world: TestCommandWorld, report: String): Unit = {
     And("no file exists in <markers>")
-    world.build.testsRun shouldBe empty
+    world.build.testsRun.names shouldBe empty
 
     And("nothing exists at <report>")
     world.outputFiles.exists(report) shouldBe false

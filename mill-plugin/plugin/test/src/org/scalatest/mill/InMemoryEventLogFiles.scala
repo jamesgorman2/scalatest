@@ -6,7 +6,7 @@ import scala.collection.mutable
 private[mill] final class InMemoryEventLogFiles {
 
   private val files = mutable.Map.empty[Path, InMemoryEventLogFile]
-  private val writtenPaths = mutable.Buffer.empty[Path]
+  private val writtenPaths = mutable.ArrayBuffer.empty[Path]
 
   def at(path: Path): EventLogFile = fileAt(path)
 
@@ -23,6 +23,13 @@ private[mill] final class InMemoryEventLogFiles {
   def written: Seq[Path] = synchronized(writtenPaths.toSeq)
 
   def text(path: Path): String = fileAt(path).text
+
+  /** Deletes every file inside the folder, as clearing a module folder deletes the event logs an earlier run left in it. */
+  def deleteInside(folder: Path): Unit =
+    synchronized {
+      files.filterInPlace((path, _) => !path.startsWith(folder))
+      writtenPaths.filterInPlace(!_.startsWith(folder))
+    }
 
   private def fileAt(path: Path): InMemoryEventLogFile = synchronized(files.getOrElseUpdate(path, InMemoryEventLogFile()))
 }

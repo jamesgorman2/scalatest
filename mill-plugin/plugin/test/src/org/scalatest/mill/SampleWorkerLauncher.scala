@@ -48,7 +48,7 @@ private[mill] final class SampleWorkerLauncher(
       .filter(isNamedBy(runnerArguments))
       .map(keepingTestsNamedBy(runnerArguments))
     suitesRun.flatMap(_.tests).flatMap(_.stdoutLines).foreach(line => OutputCaptureWriter.writeStdout(capture, s"$line\n"))
-    eventLogs.append(eventLogFileNamedBy(runnerArguments), SampleSuite.runTimed(suitesRun, now).map(_ + "\n").mkString)
+    eventLogs.append(eventLogFileNamedBy(runnerArguments), SampleSuite.run(suitesRun, now).map(_ + "\n").mkString)
     if (runnerArguments.exists(_.startsWith("-o"))) {
       suitesRun.flatMap(_.tests).foreach(test => writeToConsole(s"- ${test.name}"))
       writeToConsole("Run completed in 12 milliseconds.")

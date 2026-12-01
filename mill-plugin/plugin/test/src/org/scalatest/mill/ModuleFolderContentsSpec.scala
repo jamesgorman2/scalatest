@@ -14,26 +14,20 @@ final class ModuleFolderContentsSpec extends AnyFeatureSpec with GivenWhenThen w
 
   private val report: String = "report.json"
 
-  private def runningCoreTestWritingJsonOutput(world: TestCommandWorld, arguments: String*): Either[TestCommandFailure, Unit] =
-    world.testCommand.execute(Seq(coreTest.value, "-fJ", world.outputFiles.pathOf(report).toString) ++ arguments*)
-
   private def givenAnEarlierTestCommandLeftTheLeftoverInTheModuleFolder(): TestCommandWorld = {
-    val world = TestCommandWorld.withSuites()
+    val world = TestCommandWorld.withSuites(coreTest.value -> Seq(SampleSuite("Alpha1", Seq(SampleTest("fast")))))
     Given(s"Alpha1's test fast creates the file $leftover in its working directory when it runs")
-    world.add(Nil, coreTest.value -> Seq(world.moduleFolders.suiteCreatingInWorkingDirectory(coreTest, "Alpha1", "fast", leftover)))
 
     And(s"the test command has run core.test with no arguments, and $leftover exists in a folder inside the module folder")
-    runningCoreTestWritingJsonOutput(world)
-    world.moduleFolders.fileNames(coreTest) should contain(leftover)
+    world.moduleFolders.write(coreTest, Path.of("sandbox").resolve(leftover), "")
 
     And("the JSON output file has since been deleted")
-    world.outputFiles.delete(report)
     world
   }
 
   private def whenTheTestCommandRunsCoreTestWritingJsonOutput(world: TestCommandWorld, arguments: String*): Either[TestCommandFailure, Unit] = {
     When(s"the test command runs core.test, writing JSON output, with ${arguments.mkString(" ")}")
-    runningCoreTestWritingJsonOutput(world, arguments*)
+    world.testCommand.execute(Seq(coreTest.value, "-fJ", world.outputFiles.pathOf(report).toString) ++ arguments*)
   }
 
   Feature("The module folder") {

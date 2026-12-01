@@ -1,31 +1,31 @@
 package org.scalatest.mill
 
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.mill.StubTestCommandBuild.jvmModule
+import org.scalatest.mill.RecordingTestCommandBuild.jvmModule
 import scala.collection.mutable
 
 private[mill] final class TestCommandWorld private (
-    stubBuildRunning: Seq[(ModuleName, Seq[SampleSuite])] => StubTestCommandBuild,
-    moduleSelection: Option[(StubTestCommandBuild, Seq[ResolvedModule[Unit]]) => TestCommandBuild[Unit]]
+    buildRunning: Seq[(ModuleName, Seq[SampleSuite])] => RecordingTestCommandBuild,
+    moduleSelection: Option[(RecordingTestCommandBuild, Seq[ResolvedModule[Unit]]) => TestCommandBuild[Unit]]
 ) {
 
   private val modulesOfTheBuild = mutable.Buffer.empty[ResolvedModule[Unit]]
   private val suitesOfTheBuild = mutable.Buffer.empty[(ModuleName, Seq[SampleSuite])]
-  private var changesToTheBuild: StubTestCommandBuild => StubTestCommandBuild = identity
+  private var changesToTheBuild: RecordingTestCommandBuild => RecordingTestCommandBuild = identity
   private var buildMade = false
 
   val outputFiles: WorkspaceOutputFiles = new WorkspaceOutputFiles
 
   val moduleFolders: InMemoryModuleFolders = new InMemoryModuleFolders
 
-  lazy val build: StubTestCommandBuild = {
+  lazy val build: RecordingTestCommandBuild = {
     buildMade = true
-    changesToTheBuild(stubBuildRunning(suitesOfTheBuild.toSeq))
+    changesToTheBuild(buildRunning(suitesOfTheBuild.toSeq))
   }
 
   lazy val testCommand: TestCommandUnderTest = {
     val selectingBuild = moduleSelection.fold(build)(selectingAmong => selectingAmong(build, modulesOfTheBuild.toSeq))
-    new TestCommandUnderTest(moduleFolders.readByEachRun(selectingBuild), outputFiles.targetAt, moduleFolders.cleared)
+    new TestCommandUnderTest(selectingBuild, outputFiles.targetAt, moduleFolders.cleared)
   }
 
   /** Adds modules for module selection to select among, which only a world made by `selectingAmong` takes, and suites. */
@@ -40,7 +40,7 @@ private[mill] final class TestCommandWorld private (
   }
 
   /** Changes the build by `change` when it is made. */
-  def changeBuild(change: StubTestCommandBuild => StubTestCommandBuild): Unit = {
+  def changeBuild(change: RecordingTestCommandBuild => RecordingTestCommandBuild): Unit = {
     requireTheBuildNotMade()
     changesToTheBuild = changesToTheBuild.andThen(change)
   }
@@ -53,11 +53,7 @@ private[mill] object TestCommandWorld {
   def withSuites(modules: (String, Seq[SampleSuite])*): TestCommandWorld = {
     val world = new TestCommandWorld(
       suites =>
-        new StubTestCommandBuild(
-          suites.map((module, _) => jvmModule(module.value)),
-          suites = suites.toMap,
-          selection = StubTestCommandBuild.modulesTheSelectorsName
-        ),
+        new RecordingTestCommandBuild(suites.map((module, _) => jvmModule(module.value)), suites = suites.toMap),
       None
     )
     world.add(Nil, modules*)
@@ -66,7 +62,7 @@ private[mill] object TestCommandWorld {
 
   def selectingAmong(modulesToSelectAmong: Seq[ResolvedModule[Unit]], suites: (String, Seq[SampleSuite])*): TestCommandWorld = {
     val world = new TestCommandWorld(
-      suites => new StubTestCommandBuild(Nil, suites = suites.toMap),
+      suites => new RecordingTestCommandBuild(Nil, suites = suites.toMap),
       Some((build, modulesOfTheBuild) => new ResolvingTestCommandBuild(modulesOfTheBuild, build))
     )
     world.add(modulesToSelectAmong, suites*)

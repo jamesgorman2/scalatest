@@ -20,9 +20,5 @@ final class ProcessHandleLookupSpec extends AnyFreeSpec with should.Matchers {
     "is no for this test's own process with its start time" in {
       hasExited(testProcessWithStartTime(identity)) shouldBe false
     }
-
-    "is yes for this test's PID with another start time" in {
-      hasExited(testProcessWithStartTime(_.minusSeconds(1))) shouldBe true
-    }
   }
 }

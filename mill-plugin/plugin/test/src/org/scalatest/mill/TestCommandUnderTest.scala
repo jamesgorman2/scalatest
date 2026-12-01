@@ -15,7 +15,9 @@ private[mill] final class TestCommandUnderTest(
 
   private val stdoutLines = mutable.Buffer.empty[String]
 
-  def execute(arguments: String*): Either[TestCommandFailure, Unit] =
+  /** Runs the test command, whose stdout then holds only the lines this run writes to it. */
+  def execute(arguments: String*): Either[TestCommandFailure, Unit] = {
+    stdoutLines.clear()
     new TestCommandRun(
       build,
       TestCommandUnderTest.workspaceRoot,
@@ -26,6 +28,7 @@ private[mill] final class TestCommandUnderTest(
       TestCommandUnderTest.lineSeparator,
       now
     ).execute(arguments)
+  }
 
   def stdout: Seq[String] = stdoutLines.toSeq
 

@@ -47,21 +47,8 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
     consolidation.end().write(alsoInto ++ into.writers)
   }
 
-  private def addRunWithSucceededTest(consolidation: Consolidation): Unit = {
-    val suite = """[{"suiteId":"samples.Alpha1","index":0}]"""
-    val test = """[{"suiteId":"samples.Alpha1","index":0},{"test":"adds"}]"""
-    val eventLog = Seq(
-      EventLogs.runStarted,
-      s"""{"item":"structure","nodes":[{"id":$suite,"kind":"suite","name":"Alpha1","suiteId":"samples.Alpha1","className":"samples.Alpha1"},""" +
-        s"""{"id":$test,"kind":"test","parent":$suite,"position":0,"name":"adds","label":"- adds"}]}""",
-      s"""{"item":"event","node":$suite,"executions":[1],"event":"SuiteStarting","threadName":"main","timeStamp":1}""",
-      s"""{"item":"event","node":$test,"executions":[1,1],"event":"TestStarting","threadName":"main","timeStamp":2}""",
-      s"""{"item":"event","node":$test,"executions":[1,1],"event":"TestSucceeded","threadName":"main","timeStamp":3}""",
-      s"""{"item":"event","node":$suite,"executions":[1],"event":"SuiteCompleted","threadName":"main","timeStamp":4}""",
-      EventLogs.runEndedCompleted
-    )
-    EventLogs.addRunReading(consolidation, module, eventLog)
-  }
+  private def addRunWithSucceededTest(consolidation: Consolidation): Unit =
+    SampleSuite.addRun(consolidation, module, Seq(SampleSuite("Alpha1", Seq(SampleTest("adds")))))
 
   private def humanReadableLines(formatting: Set[FormattingCharacter]): (HumanReadableWriter, mutable.Buffer[String]) = {
     val lines = mutable.Buffer.empty[String]
@@ -100,7 +87,7 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
     }
 
     "written" should {
-      "write to each -fH file the human-readable output its characters give, each line ended by the line separator" in {
+      "write to an -fH file the human-readable output its characters give, each line ended by the line separator" in {
         val uncoloured = Path.of("uncoloured.txt")
         val targets = new RecordingOutputTargets
         val (uncolouredWriter, uncolouredLines) = humanReadableLines(withoutColour)

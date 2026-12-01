@@ -11,6 +11,17 @@ import org.scalatest.events.TestClassName
 private[mill] final class SampleTest(val name: String, val stdoutLines: Seq[String], failureWhenRun: () => Option[String]) {
 
   def run(): Option[String] = failureWhenRun()
+
+  /** This test, which each time it runs also does what `effect` does, first. */
+  def alsoRunning(effect: => Unit): SampleTest =
+    new SampleTest(
+      name,
+      stdoutLines,
+      () => {
+        effect
+        failureWhenRun()
+      }
+    )
 }
 
 private[mill] object SampleTest {
@@ -18,8 +29,8 @@ private[mill] object SampleTest {
   def apply(name: String, failureMessage: Option[String] = None, stdoutLines: Seq[String] = Nil): SampleTest =
     new SampleTest(name, stdoutLines, () => failureMessage)
 
-  /** A test that, each time it runs, does what `run` does, and fails with the message `run` gives, where it gives one. */
-  def running(name: String)(run: => Option[String]): SampleTest = new SampleTest(name, Nil, () => run)
+  /** A test that succeeds, and each time it runs, does what `run` does. */
+  def running(name: String)(run: => Unit): SampleTest = SampleTest(name).alsoRunning(run)
 }
 
 private[mill] final case class SampleSuite(name: String, tests: Seq[SampleTest]) {
@@ -28,6 +39,9 @@ private[mill] final case class SampleSuite(name: String, tests: Seq[SampleTest])
 
   /** This suite, holding only the tests whose names contain the text, as ScalaTest's `-z` keeps them. */
   def keepingTestsWhoseNamesContain(text: String): SampleSuite = copy(tests = tests.filter(_.name.contains(text)))
+
+  /** This suite, whose every test records in `testsRun` each time it runs. */
+  def recordingRunsIn(testsRun: TestsRun): SampleSuite = copy(tests = tests.map(test => test.alsoRunning(testsRun.record(name, test.name))))
 
   private val id: String = s"""[{"suiteId":"$name","index":0}]"""
 
@@ -42,7 +56,7 @@ private[mill] final case class SampleSuite(name: String, tests: Seq[SampleTest])
   private def testId(test: SampleTest): String = s"""[{"suiteId":"$name","index":0},{"test":"${test.name}"}]"""
 
   private def structureNodes: Seq[String] =
-    s"""{"id":$id,"kind":"suite","name":"$name","suiteId":"$name","className":"$name"}""" +:
+    s"""{"id":$id,"kind":"suite","name":"$name","suiteId":"$name","className":"${className.value}"}""" +:
       tests.zipWithIndex.map { (test, position) =>
         s"""{"id":${testId(test)},"kind":"test","parent":$id,"position":$position,"name":"${test.name}","label":"- ${test.name}"}"""
       }
@@ -65,14 +79,7 @@ private[mill] object SampleSuite {
   def holdingOneTest(name: String): SampleSuite = SampleSuite(name, Seq(SampleTest("t")))
 
   /** A suite whose one test, each time it runs, does what `run` does, and succeeds. */
-  def holdingOneTestThatRuns(name: String)(run: => Unit): SampleSuite =
-    SampleSuite(
-      name,
-      Seq(SampleTest.running("t") {
-        run
-        None
-      })
-    )
+  def holdingOneTestThatRuns(name: String)(run: => Unit): SampleSuite = SampleSuite(name, Seq(SampleTest.running("t")(run)))
 
   private def withFastAndSlowSucceeding(name: String): SampleSuite = SampleSuite(name, Seq(SampleTest("fast"), SampleTest("slow")))
 
@@ -88,20 +95,18 @@ private[mill] object SampleSuite {
       suites.flatMap(_.tests).flatMap(_.stdoutLines).foreach(line => feed.add(CapturedLine.Stdout(line)))
     }
 
-  /** Runs each test of the suites, and gives the run's event log. */
+  /** Runs each test of the suites, and gives the run's event log, its events timed 1, 2, 3 and on, in milliseconds. */
   def run(suites: Seq[SampleSuite]): Seq[String] = {
-    val timeStamps = Iterator.from(1)
-    eventLogOf(suites, suites.flatMap(_.run()), () => timeStamps.next().toLong)
+    val clock = new TickingClock
+    run(suites, () => clock.now())
   }
 
-  def runTimed(suites: Seq[SampleSuite], now: () => Instant): Seq[String] = {
+  /** Runs each test of the suites, and gives the run's event log, each event timed by `now` as it is written. */
+  def run(suites: Seq[SampleSuite], now: () => Instant): Seq[String] = {
     val runStarting = s""""event":"RunStarting","testCount":${suites.map(_.tests.size).sum},"configMap":{}"""
-    eventLogOf(suites, (runStarting +: suites.flatMap(_.run())) :+ """"event":"RunCompleted"""", () => now().toEpochMilli)
-  }
-
-  private def eventLogOf(suites: Seq[SampleSuite], events: Seq[String], timeStamp: () => Long): Seq[String] = {
+    val events = (runStarting +: suites.flatMap(_.run())) :+ """"event":"RunCompleted""""
     val structure = s"""{"item":"structure","nodes":[${suites.flatMap(_.structureNodes).mkString(",")}]}"""
-    val stampedEvents = events.map(event => s"""{"item":"event",$event,"threadName":"main","timeStamp":${timeStamp()}}""")
-    (EventLogs.runStarted +: structure +: stampedEvents) :+ EventLogs.runEndedCompleted
+    val timedEvents = events.map(event => s"""{"item":"event",$event,"threadName":"main","timeStamp":${now().toEpochMilli}}""")
+    (EventLogs.runStarted +: structure +: timedEvents) :+ EventLogs.runEndedCompleted
   }
 }

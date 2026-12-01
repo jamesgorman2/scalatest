@@ -22,8 +22,8 @@ final class WorkerThatCannotStartSpec extends AnyFeatureSpec with GivenWhenThen 
       val a2 = SampleSuite.holdingOneTest("A2")
       modules.addInForkGroups(coreTest, Seq(Seq(b1, b2), Seq(a1), Seq(a2)))
       When("the test command runs the module")
-      val run = modules.runWithJsonOutput(coreTest)
-      val json = run.json
+      val testCommandRun = modules.runWithJsonOutput(coreTest)
+      val json = testCommandRun.json
       val coreTestNode = json.moduleNode(coreTest)
 
       Then("the module node core.test holds exactly one failure, whose message begins Starting worker 0 of fork group 1 failed:")
@@ -37,7 +37,7 @@ final class WorkerThatCannotStartSpec extends AnyFeatureSpec with GivenWhenThen 
       coreTestNode.runs.map(run => (run.forkGroup, run.contents.map(_.name))) shouldBe
         Seq((Some(ForkGroup.at(0)), Seq("B1", "B2")), (Some(ForkGroup.at(2)), Seq("A2")))
 
-      theTestCommandFails(And, run.result)
+      theTestCommandFails(And, testCommandRun.result)
     }
   }
 }

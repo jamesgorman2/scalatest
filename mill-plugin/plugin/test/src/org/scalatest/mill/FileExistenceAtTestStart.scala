@@ -11,10 +11,7 @@ private[mill] final class FileExistenceAtTestStart private (outputFiles: Workspa
   def eachStart: Seq[Boolean] = existedAtEachStart.toSeq
 
   private def recordingTest(name: String): SampleTest =
-    SampleTest.running(name) {
-      existedAtEachStart += outputFiles.exists(file)
-      None
-    }
+    SampleTest.running(name)(existedAtEachStart += outputFiles.exists(file))
 }
 
 private[mill] object FileExistenceAtTestStart {

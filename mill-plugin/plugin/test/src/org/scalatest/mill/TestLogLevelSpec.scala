@@ -17,10 +17,10 @@ final class TestLogLevelSpec extends AnyFeatureSpec with GivenWhenThen with shou
       val humanReadableOutput = new CapturedWorkerOutput(SampleSuite.calculatorSuite).ofWorkerAtLogLevel(WorkerLogLevel.clamped(testLogLevel), "dividing now")
 
       Then("the lines under Run 1: hold the test's line")
-      HumanReadableLines.withoutColourOrIndent(underRunOne(humanReadableOutput)) should contain("[stdout] dividing now")
+      HumanReadableLines.withoutColourOrIndent(underRunOne(humanReadableOutput)) shouldBe Seq("CalculatorSuite:", "- adds two numbers", "[stdout] dividing now")
 
       And("no line of the human-readable output holds Running Test Class")
-      humanReadableOutput.filter(_.contains("Running Test Class")) shouldBe empty
+      HumanReadableLines.withoutColourOrIndent(humanReadableOutput).filter(_.contains("Running Test Class")) shouldBe empty
     }
   }
 }
