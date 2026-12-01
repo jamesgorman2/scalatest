@@ -14,20 +14,28 @@ final class ModuleFolderContentsSpec extends AnyFeatureSpec with GivenWhenThen w
 
   private val report: String = "report.json"
 
+  private val workingDirectory: Path = Path.of("sandbox")
+
+  private def runningCoreTestWritingJsonOutput(world: TestCommandWorld, arguments: String*): Either[TestCommandFailure, Unit] =
+    world.testCommand.execute(Seq(coreTest.value, "-fJ", world.outputFiles.pathOf(report).toString) ++ arguments*)
+
   private def givenAnEarlierTestCommandLeftTheLeftoverInTheModuleFolder(): TestCommandWorld = {
-    val world = TestCommandWorld.withSuites(coreTest.value -> Seq(SampleSuite("Alpha1", Seq(SampleTest("fast")))))
+    val world = TestCommandWorld.withSuites()
     Given(s"Alpha1's test fast creates the file $leftover in its working directory when it runs")
+    val fastCreatingTheLeftover = SampleTest.running("fast")(world.moduleFolders.write(coreTest, workingDirectory.resolve(leftover), ""))
+    world.add(Nil, coreTest.value -> Seq(SampleSuite("Alpha1", Seq(fastCreatingTheLeftover))))
 
     And(s"the test command has run core.test with no arguments, and $leftover exists in a folder inside the module folder")
-    world.moduleFolders.write(coreTest, Path.of("sandbox").resolve(leftover), "")
+    runningCoreTestWritingJsonOutput(world)
 
     And("the JSON output file has since been deleted")
+    world.outputFiles.delete(report)
     world
   }
 
   private def whenTheTestCommandRunsCoreTestWritingJsonOutput(world: TestCommandWorld, arguments: String*): Either[TestCommandFailure, Unit] = {
     When(s"the test command runs core.test, writing JSON output, with ${arguments.mkString(" ")}")
-    world.testCommand.execute(Seq(coreTest.value, "-fJ", world.outputFiles.pathOf(report).toString) ++ arguments*)
+    runningCoreTestWritingJsonOutput(world, arguments*)
   }
 
   Feature("The module folder") {
@@ -50,6 +58,7 @@ final class ModuleFolderContentsSpec extends AnyFeatureSpec with GivenWhenThen w
 
       And(s"the module folder and every folder inside it hold the files they held before the test command ran, $leftover among them, each with the content it had")
       world.moduleFolders.files(coreTest) shouldBe earlierFiles
+      world.moduleFolders.fileNames(coreTest) should contain(leftover)
     }
   }
 }

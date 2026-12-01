@@ -39,17 +39,15 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       Given(
         "the five modules have these test settings:" +
           StepTable.of(
-            Seq("module", "test classes", "fork groups", "test parallelism", "testBatchFrameworkTasks"),
-            Seq(parallelModule.value, "A1, A2, B1, B2", "[B1, B2], [A1, A2]", "on", "off"),
-            Seq(serialModule.value, "A1, A2, B1, B2", "[B1, B2], [A1, A2]", "off", "off"),
-            Seq(batchModule.value, "A1, A2, B1, B2", "[B1, B2], [A1, A2]", "off", "on"),
-            Seq(noClassesModule.value, "none", "Mill's default", "on", "off"),
-            Seq(noGroupsModule.value, "B1", "none", "off", "on")
+            Seq("module", "test classes", "fork groups", "test parallelism", "testBatchFrameworkTasks", "test sandboxing", "testLogLevel"),
+            Seq(parallelModule.value, "A1, A2, B1, B2", "[B1, B2], [A1, A2]", "on", "off", "on", "Debug"),
+            Seq(serialModule.value, "A1, A2, B1, B2", "[B1, B2], [A1, A2]", "off", "off", "on", "Debug"),
+            Seq(batchModule.value, "A1, A2, B1, B2", "[B1, B2], [A1, A2]", "off", "on", "on", "Debug"),
+            Seq(noClassesModule.value, "none", "Mill's default", "on", "off", "on", "Debug"),
+            Seq(noGroupsModule.value, "B1", "none", "off", "on", "on", "Debug")
           )
       )
       And(s"$parallelModule's A1 and A2 tests each wait up to 30 seconds for the other to start")
-      And("every module keeps test sandboxing on, its default")
-      And("every module sets testLogLevel to Debug")
       And("each test writes one line to each of stdout and stderr")
       And("each test sends two info messages: its working directory and the config map's value for launched")
       And(s"$serialModule's B1 test fails after it writes its lines")

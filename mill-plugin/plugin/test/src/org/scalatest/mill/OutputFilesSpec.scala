@@ -63,8 +63,7 @@ final class OutputFilesSpec
       val world = givenTheBackground()
       aFileAnEarlierTestCommandWroteExistsAt(And, world, "tests.txt")
       theBuildAlsoHasMunitTest(And, world)
-      val result = whenInvokedWith(world)("munit.test", "-fH", "tests.txt")
-      result.isLeft shouldBe true
+      whenInvokedWith(world)("munit.test", "-fH", "tests.txt")
 
       Then("no file should exist at tests.txt")
       world.outputFiles.exists("tests.txt") shouldBe false

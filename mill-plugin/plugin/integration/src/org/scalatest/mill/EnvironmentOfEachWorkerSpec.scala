@@ -59,10 +59,8 @@ final class EnvironmentOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThe
           )
       )
       And(s"$secondTestModule holds the same suites as core.test")
-      And(
-        "the environment in which mill starts sets FIXTURE_OUTER and FIXTURE_BOTH to from-outer, " +
-          "under a Mill daemon that an earlier mill command started in an environment setting neither"
-      )
+      And("a Mill daemon runs that an earlier mill command started in an environment setting neither FIXTURE_OUTER nor FIXTURE_BOTH")
+      And("the environment in which mill starts sets FIXTURE_OUTER and FIXTURE_BOTH to from-outer")
       And(
         s"in both modules, Alpha1's test fast sends an info message holding the test's working directory and the environment variables " +
           s"${EnglishList.of(sentVariables)}, each absent where it is not set"
