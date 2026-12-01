@@ -153,6 +153,6 @@ Of the first analysis § 8 items 1 to 4, only the two below leave a test out of 
 
 - **Subject** `IT/ModulesTheTestCommandCannotRunSpec.scala`, `sharedModulesTheTestCommandCannotRun`, through `sharedFixtureBuildWithEarlierReport` and `runTestCommandOnAlpha`.
 - **Problem** Repeated setup. The shared build runs a whole earlier test command only to leave a file, and "A module selector that resolves to every test module" fails before any test starts, so the file's deletion is the plugin's own step.
-- **End state** Share setup: write the earlier report with a plain file write. The modules that MP-031 adds go into this shared build's setup.
+- **End state** Share setup: write the earlier report with a plain file write. The modules that MP-031 adds go into this shared build's setup. In `IT/ModulesTheTestCommandCannotRunSpec.scala`, reword the background step "<report> is an absolute path at which a file exists that an earlier test command wrote" to "<report> is an absolute path at which a file exists", because no earlier test command writes the file any more. That is an essential error under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5. Specs whose scenarios still run an earlier test command keep the step.
 - **Depends on** MP-031.
 - **Source** First analysis § 8, item 3.
