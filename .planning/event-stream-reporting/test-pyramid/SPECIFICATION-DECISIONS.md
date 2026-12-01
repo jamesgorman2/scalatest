@@ -36,9 +36,7 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
 
 ## A contract test runs only against the real implementation, not also against the in-process test doubles.
 
-**Alternatives**
-
-- Running each contract test against both the real implementation and the test double that stands in for it checks the double as well, but needs one test harness that drives real Mill or a real JVM and the in-memory double alike.
+**Alternatives** Running each contract test against both the real implementation and the test double that stands in for it checks the double as well, but needs one test harness that drives real Mill or a real JVM and the in-memory double alike.
 
 **Reasoning** The doubles here are small stubs written for one test or one group of tests, not shared fakes with behaviour of their own, so a second run against them would mostly restate what the stub was written to return. The contract test's job is to show that the real seam behaves as the in-process tests assume.
 
@@ -85,11 +83,9 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
 
 ## A scenario of a build tool's run whose rule belongs to the emitter is automated at the emitter seam through the Framework mock, except where only `Framework#ScalaTestRunner` shows what the scenario states.
 
-**Alternatives**
+**Alternatives** Driving every scenario whose rule belongs to the emitter through the real `Framework#ScalaTestRunner` is wider than the rule needs, and would rework every scenario that `TEST-CHANGES-EMITTER-SCENARIOS.md` EM-018, EM-019 and EM-021 to EM-025 run through the Framework mock.
 
-- Driving every scenario whose rule belongs to the emitter through the real `Framework#ScalaTestRunner` is wider than the rule needs, and would rework every scenario that `TEST-CHANGES-EMITTER-SCENARIOS.md` EM-018, EM-019 and EM-021 to EM-025 run through the Framework mock.
-
-**Reasoning** The Framework mock is `runThroughSuiteRunner` (`TEST-CHANGES-EMITTER-SEAMS.md` EM-003), which stands in for `Framework#ScalaTestRunner` at the emitter seam, the edge where reported events enter `TestEventLogEmitter`. The rule of each scenario that this entry covers is how the emitter writes or assigns the events it is handed, so rule 4 of [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules places the scenario at the emitter seam. The Framework mock hands the emitter the run events that `Framework` sends, in the same order around the suite's events, so each scenario's stated event log holds when the scenario runs through the Framework mock. Only `Framework#ScalaTestRunner` shows what a scenario states in two cases. One is where `Framework` reports what the scenario states differently from the Framework mock, as for a top-level suite whose run throws (`TEST-CHANGES-EMITTER-SCENARIOS.md` EM-021, EM-023). The other is where the scenario states an order that comes from wiring that the Framework mock copies from `Framework`, as for nested suites (EM-021).
+**Reasoning** The rule of each scenario that this entry covers is how the emitter writes or assigns the events it is handed, so rule 4 of [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules places the scenario at the emitter seam. The Framework mock (`TEST-CHANGES-EMITTER-SEAMS.md` EM-003) hands the emitter the run events that `Framework` sends, in the same order around the suite's events, so each scenario's stated event log holds when the scenario runs through the Framework mock. Only `Framework#ScalaTestRunner` shows what a scenario states where `Framework` reports it differently from the Framework mock, as for a top-level suite whose run throws (`TEST-CHANGES-EMITTER-SCENARIOS.md` EM-021, EM-023). It is also the only one that shows it where the order the scenario states comes from wiring that the Framework mock copies from `Framework`, as for nested suites (EM-021).
 
 **Costs** The Framework mock copies part of `Framework#ScalaTestRunner`'s wiring by hand, so it can drift from `Framework` while every scenario on it still passes. The tests that `TEST-CHANGES-EMITTER-SEAMS.md` EM-003 names check each part of that wiring through a real `Framework#ScalaTestRunner`, so they must keep running one.
 

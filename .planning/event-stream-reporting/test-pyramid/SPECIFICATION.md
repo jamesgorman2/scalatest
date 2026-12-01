@@ -27,7 +27,9 @@ This feature changes where and how the behaviour of `main...HEAD` is tested, and
 
 - the Mill plugin: `mill-plugin/plugin/`, with its unit test module `test/` and its integration test module `integration/`;
 - the consolidation library: `dotty/consolidation/`;
-- the emitter and the launchers `Runner` and `Framework`: `jvm/core`, `dotty/core`, `dotty/scalatest-test`, and the other projects that [research/emitter-test-levels.md](research/emitter-test-levels.md) § Sources and path prefixes names, except `dotty/compatibility-test`.
+- the emitter and the launchers `Runner` and `Framework`:
+  - production code: `jvm/core`, the style traits' projects `jvm/*spec`, `dotty/core`, `dotty/scalactic`, `jvm/scalactic-macro`, `js/core` and `native/core`;
+  - tests: `jvm/scalatest-test`, `dotty/scalatest-test`, `dotty/common-test`, `scalatestTestDottyJS` and `scalatestTestDottyNative`.
 
 Production code changes only for two purposes:
 
@@ -39,7 +41,7 @@ The fork and the Mill plugin give the same output at every outside surface after
 ### Out of scope
 
 - `dotty/compatibility-test`: its tests, the refactor R9, and the seams K:recorded-3.2.20-outcomes and K:runner-exit ([../research/integration-test-redundancy.md](../research/integration-test-redundancy.md) § 5.2, § 6).
-- The epic's specification. Its R-060 is unchanged, so dropping the rows of [../research/integration-test-redundancy.md](../research/integration-test-redundancy.md) § 1.6 that check a task R-060 names is out of scope.
+- The epic's specification. Its R-060 is unchanged, so dropping the `testForked`, `testOnly` and `testCached` variants of the `MillOwnTestTasksSpec.scala` row of [../research/integration-test-redundancy.md](../research/integration-test-redundancy.md) § 1.6 is out of scope.
 
 ## Test placement rules
 
@@ -55,7 +57,7 @@ Terms:
   - the kept test of each seam in [../research/integration-test-redundancy.md](../research/integration-test-redundancy.md) § 5.1, with the extension that § 5.1 gives it, less each check whose rule another test asserts;
   - the kept tests of § 5.2 of that document, with their extensions less each check whose rule another test asserts, except K:recorded-3.2.20-outcomes and K:runner-exit;
   - the rows of § 7 of that document, except the rows in `dotty/compatibility-test`;
-  - one check through Mill of each Mill test task that [../SPECIFICATION.md](../SPECIFICATION.md) R-060 names: `testForked`, `testOnly`, `testCached`, `testLocal` and `__.test`;
+  - one check through Mill of each Mill test task that [../SPECIFICATION.md](../SPECIFICATION.md) R-060 names;
   - each out-of-process test that an entry of [TEST-CHANGES.md](TEST-CHANGES.md), or a task that builds an entry, adds or keeps, where the entry or task names the external surface that the test needs and shows that no test double can stand in for that surface.
 
 Rules:

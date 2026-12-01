@@ -4,9 +4,9 @@ Part of [TEST-CHANGES.md](TEST-CHANGES.md).
 
 ## Summary
 
-These entries cover the test event log emitter, `Framework`, `Runner` and the sbt projects that test them. The production code they cover is under `jvm/core`, the style traits' projects `jvm/*spec`, `dotty/core`, `dotty/scalactic`, `jvm/scalactic-macro`, `js/core` and `native/core`. The tests are in `jvm/scalatest-test` and `dotty/scalatest-test`, apart from EM-013's test, which only `scalatestTestDottyJS` and `scalatestTestDottyNative` compile.
+These entries cover the test event log emitter, `Framework`, `Runner` and their tests, in the projects that [SPECIFICATION.md](SPECIFICATION.md) § Scope lists for them.
 
-Nearly every out-of-process test here runs `Runner` or `Framework` inside the sbt test JVM. Such a test leaves the test JVM's memory only because the launcher writes a temporary event-log file, and sometimes because `Runner` reads a runpath. The entries move these tests to in-memory locations. Some locations exist today: an emitter writing to memory, `Framework#ScalaTestRunner`'s emitter parameter, and `Runner.doRunRunRunDaDoRunRun`'s hand-off and start parameters. R7 and R8 add the rest (EM-001, EM-002). 149 decoder scenarios and duplicate tests are deleted. 13 out-of-process tests stay in the target set, and EM-006, EM-040 and EM-041 add three more.
+Nearly every out-of-process test here runs `Runner` or `Framework` inside the sbt test JVM. Such a test leaves the test JVM's memory only because the launcher writes a temporary event-log file, and sometimes because `Runner` reads a runpath. The entries move these tests to in-memory locations. Some locations exist today: an emitter writing to memory, `Framework#ScalaTestRunner`'s emitter parameter, and `Runner.doRunRunRunDaDoRunRun`'s hand-off and start parameters. R7 and R8 add the rest (EM-001, EM-002). EM-015 and EM-016 delete 137 decoder scenarios, and other entries delete duplicate tests. 13 out-of-process tests stay in the target set, and EM-006, EM-040 and EM-041 add three more.
 
 ## Parts
 

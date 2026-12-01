@@ -13,13 +13,13 @@ Entries MP-027 to MP-043 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
   - The test then also asserts that no console line outside the human-readable output holds ScalaTest's end-of-run summary, such as `Run completed in`, `Tests: succeeded` or `*** 1 TEST FAILED ***`.
   - The test also asserts that no console line outside the human-readable output holds Mill's list of failed tests, which contains `tests failed:`.
   - A failed test adds no failure to its module's node, so the check that no module holds a failure stays as it is.
-  - The test command is expected to fail, in place of the check that it succeeds. Reword the step "the test command fails with The tests of serial.test failed", which this feature added, to "the test command fails", and remove the step's check of the console message. MP-033 is the one test of K:command-result, the test command's failure message reaching the console.
+  - The test command is expected to fail, in place of the check that it succeeds. The scenario's step that checks the command's result reads "the test command fails", with no check of the console message. MP-033 is the one test of K:command-result, the test command's failure message reaching the console.
 - **Source** First analysis § 5.1 (K:worker-launch).
 
 ### MP-028 Keep the worker-launch test under Mill's daemon
 
 - **Subject** `IT/CapturedOutputSpec.scala`, "A test's stdout line is shown under Run 1:, with Mill's daemon".
-- **Problem** None. A run without the daemon cannot show the capture bound under Mill's daemon, and this is the run that exercises `OutputCapture`'s pump path that MP-053 assumes.
+- **Problem** None. `OutputCapture` orders each stream's lines on the assumption that os-lib pumps each of a worker's streams on one thread. Only a run under Mill's daemon exercises that pump path, which MP-053 relies on.
 - **End state** Keep out-of-process.
 - **Source** First analysis § 5.1 (K:worker-launch), and "How this was checked", qualification 3.
 
@@ -31,7 +31,7 @@ Entries MP-027 to MP-043 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 - **Problem** Out of place in part: four scenarios check discovery's other inputs (MP-061).
 - **End state** Keep out-of-process, with the extension the first analysis § 5.1 gives for K:discovery. Also add the module gamma.test, whose class globs match only a `Tag` object. The test then takes over the check of `IT/ClassGlobsSpec.scala` "The class glob samples.Fast, which matches no test class, fails the test command", which MP-061 deletes.
   - The test asserts that gamma.test's failures hold exactly one entry, the message for class globs that match no test class. gamma.test's one failure shows that Mill's discovery finds no test class in a `Tag` object.
-  - Delete the step "the module node gamma.test's outcome is aborted", which this feature added, with its check. That a module given a failure and no run is aborted is the consolidation library's rule, which `C/JsonWriterSpec.scala` "given a failure but no run" "be written with no run node, aborted with that failure" (CO-017 of [TEST-CHANGES-CONSOLIDATION.md](TEST-CHANGES-CONSOLIDATION.md)) asserts in process.
+  - The test does not check gamma.test's outcome. That a module given a failure and no run is aborted is the consolidation library's rule, which `C/JsonWriterSpec.scala` "given a failure but no run" "be written with no run node, aborted with that failure" (CO-017 of [TEST-CHANGES-CONSOLIDATION-JSON-AND-STATE.md](TEST-CHANGES-CONSOLIDATION-JSON-AND-STATE.md)) asserts in process.
 - **Source** First analysis § 5.1 (K:discovery).
 
 ## Module inputs
@@ -66,10 +66,9 @@ Entries MP-027 to MP-043 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 ### MP-033 Extend the evaluator contract test
 
 - **Subject** `IT/EverySelectedModuleRunsSpec.scala`, "A test of alpha.test fails and broken.test does not compile". The test covers K:evaluator-execute (`FailFastOffEvaluator.from` and the two `execute` calls in `S/TestCommand.scala`), the `Failure` branch of K:evaluated-task-results, and K:command-result.
-- **Problem** Missing in part, and duplicate in part. Before this feature, the test asserted only the console message, so it did not show that the other modules kept going (first analysis "How this was checked", qualification 2). The extension's check that broken.test is aborted, which this feature added as the step "the module node broken.test's outcome is aborted", asserts the rule of `C/JsonWriterSpec.scala` "given a failure but no run" "be written with no run node, aborted with that failure" (CO-017 of [TEST-CHANGES-CONSOLIDATION.md](TEST-CHANGES-CONSOLIDATION.md)), as MP-029 states.
-- **End state** Keep out-of-process, with the extension the first analysis § 5.1 gives for K:evaluator-execute, less its check that broken.test is aborted. Tag it Core in place of "A test of alpha.test fails, flags none".
+- **Problem** Missing in part. Before this feature, the test asserted only the console message, so it did not show that the other modules kept going (first analysis "How this was checked", qualification 2).
+- **End state** Keep out-of-process, with the extension the first analysis § 5.1 gives for K:evaluator-execute, less its check that broken.test is aborted. That check's rule is asserted by `C/JsonWriterSpec.scala` "given a failure but no run" "be written with no run node, aborted with that failure" (CO-017 of [TEST-CHANGES-CONSOLIDATION-JSON-AND-STATE.md](TEST-CHANGES-CONSOLIDATION-JSON-AND-STATE.md)). Tag the test Core in place of "A test of alpha.test fails, flags none".
   - The test asserts that broken.test's failures hold exactly one entry, whose message contains `broken.test.compile Compilation failed`. broken.test's one failure shows that the real evaluator's failure reaches the module.
-  - Delete the step "the module node broken.test's outcome is aborted", with its check.
   - The extension's wait sits on the compile of `beta`, the module that beta.test depends on through `moduleDeps`, not on beta.test's own compile. The run then also shows that the check before any test starts does not compile a test module's `moduleDeps`, which MP-065's deleted scenario "late.test compiles only after a test of alpha.test has run" showed.
 - **Source** First analysis § 5.1 (K:evaluator-execute, K:evaluated-task-results, K:command-result).
 
@@ -79,7 +78,7 @@ Entries MP-027 to MP-043 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 - **Subject** `IT/TestCommandResultSpec.scala`, "A test calling System.exit(0) fails the test command". The test covers K:worker-process-result: `processEndedWith` in `S/JvmTestModuleRun.scala` and the production lookup of `S/ProcessExit.scala`.
 - **Problem** None.
-- **End state** Keep out-of-process. Once MP-067 deletes the scenario of a worker that exits before any run exists, rename the Feature "A worker that dies fails the test command, whether or not a run existed in it" to "A worker that dies fails the test command". The old name then claims a case with no run that no scenario left in the Feature shows, an essential error under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5.
+- **End state** Keep out-of-process. MP-067 renames the Feature that holds this test.
 - **Source** First analysis § 5.1 (K:worker-process-result).
 
 ## Stdout writer
@@ -149,7 +148,7 @@ Entries MP-027 to MP-043 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 ## Shared setup
 
-Of the first analysis § 8 items 1 to 4, only the two below leave a test out of process once the entries of [TEST-CHANGES-MILL-PLUGIN-SCENARIOS.md](TEST-CHANGES-MILL-PLUGIN-SCENARIOS.md) are done. MP-027 removes the duplicate build of item 4's first bullet, and MP-040 keeps its last bullet.
+Once the entries of [TEST-CHANGES-MILL-PLUGIN-SCENARIOS.md](TEST-CHANGES-MILL-PLUGIN-SCENARIOS.md) are done, the first analysis § 8 item 1 and item 3 are the only items of 1 to 4 that still apply to a test that stays out of process. MP-042 and MP-043 below fix them. MP-027 removes the duplicate build of item 4's first bullet, and MP-040 keeps its last bullet.
 
 ### MP-042 Share one build between the two kept `EverySelectedModuleRunsSpec` scenarios
 
@@ -162,7 +161,7 @@ Of the first analysis § 8 items 1 to 4, only the two below leave a test out of 
 ### MP-043 Leave the earlier report by writing a file
 
 - **Subject** `IT/ModulesTheTestCommandCannotRunSpec.scala`, `sharedModulesTheTestCommandCannotRun`, through `sharedFixtureBuildWithEarlierReport` and `runTestCommandOnAlpha`.
-- **Problem** Repeated setup. The shared build runs a whole earlier test command only to leave a file, and "A module selector that resolves to every test module" fails before any test starts, so the file's deletion is the plugin's own step.
+- **Problem** Repeated setup. The shared build runs a whole earlier test command only to leave a file. "A module selector that resolves to every test module" fails before any test starts, so the file's deletion is the plugin's own step.
 - **End state** Share setup: write the earlier report with a plain file write. The modules that MP-031 adds go into this shared build's setup. In `IT/ModulesTheTestCommandCannotRunSpec.scala`, reword the background step "<report> is an absolute path at which a file exists that an earlier test command wrote" to "<report> is an absolute path at which a file exists". The old step then claims an earlier test command that the shared build no longer runs, an essential error under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5. Specs whose scenarios still run an earlier test command keep the step.
 - **Depends on** MP-031.
 - **Source** First analysis § 8, item 3.

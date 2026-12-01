@@ -22,7 +22,7 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 ### MP-003 Show that a filtering character on `-fJ` leaves the JSON output whole
 
 - **Subject** `U/ConsolidatedOutputFilesSpec.scala`, a new testcase.
-- **Problem** Missing. No test shows that `-fJc` writes every node. "write the same JSON output to each -fJ file" gives its second file only formatting characters, and its consolidation holds no succeeded test. `IT/TestCommandOutputFilesSpec.scala` "An -fJ with the character c writes the JSON output" checks only that the root holds the module `core.test`. The first analysis § 1.2 calls "An -fJ with the character c writes the JSON output" a duplicate of "write the same JSON output to each -fJ file". On the code, neither of the two tests asserts that `-fJc` writes every node.
+- **Problem** Missing. The first analysis § 1.2 calls `IT/TestCommandOutputFilesSpec.scala` "An -fJ with the character c writes the JSON output" a duplicate of "write the same JSON output to each -fJ file". Neither shows that `-fJc` writes every node. The integration test checks only that the root holds the module `core.test`. The unit test gives its second file only formatting characters, over a consolidation that holds no succeeded test.
 - **End state** Add (solitary): over a consolidation holding a succeeded test, an `-fJc` file and an `-fJ` file hold the same JSON output. It is a testcase of its own, because MP-048 deletes "write the same JSON output to each -fJ file".
 - **Depends on** MP-002.
 - **Source** First analysis § 1.2, Other specs, row `…OutputFilesSpec.scala:193 (×3), :203`.
@@ -38,7 +38,7 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 - **Subject** `S/ConsolidatedOutputFile.scala`, `ConsolidatedOutputFile.deletePartlyWrittenFile`.
 - **Problem** Missing. No test at any level makes this delete fail. Only its message is tested, by `U/TestCommandFailureSpec.scala` "also name the failed delete of the partly written file".
-- **End state** Keep out-of-process (new): one test in `U/ConsolidatedOutputFileSpec.scala`. An output that fails part way after the test removes write permission from the file's folder gives an `OutputFileNotWritten` whose `partlyWrittenFileDeleteFailure` holds the cause. The test assumes POSIX permissions, as the spec's folder-permission test does. The external surface is the file system's refusal to delete. No test double can stand in for that refusal: the test's claim is that the file system refuses the delete, which a double would only assume.
+- **End state** Keep out-of-process (new): one test in `U/ConsolidatedOutputFileSpec.scala`. The test removes write permission from the file's folder, and the output then fails part way. The result is an `OutputFileNotWritten` whose `partlyWrittenFileDeleteFailure` holds the cause. The test assumes POSIX permissions, as the spec's folder-permission test does. The external surface is the file system's refusal to delete. No test double can stand in for that refusal: the test's claim is that the file system refuses the delete, which a double would only assume.
 - **Depends on** MP-004.
 - **Source** Levels analysis § 2.4.
 
@@ -88,18 +88,17 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 ### MP-011 Test every branch of `ProcessExit`
 
 - **Subject** `S/ProcessExit.scala`, `ProcessExit.hasExited`.
-- **Problem** Missing. The PID-reuse branch and the empty-start-time branch run in no test at any level. The absent handle runs only in integration.
+- **Problem** Missing. The PID-reuse branch and the empty-start-time branch run in no test at any level. The absent handle runs only in integration. The levels analysis § 3 (`ProcessExit` row) also asks for the test JVM's PID with another start time. After MP-010 the production lookup takes only a PID, so that case would test only the comparison of start times, which the solitary PID-reuse case tests.
 - **End state** Add.
   - Solitary, over a stub lookup:
     - `None` from the lookup gives exited;
     - a dead process gives exited;
     - a live process with another start time (PID reuse) gives exited;
-    - a live process with no start time gives exited;
+    - a live process with no start time gives exited, which pins today's behaviour;
     - a live process with the same start time gives not exited.
-  - Sociable, over the production lookup and `ProcessHandle.current()`: the test JVM's own PID and start time give not exited, and its PID with another start time gives exited.
-  - The empty-start-time case pins today's behaviour: a live process counts as exited, and `EventLogReader` then stops after one more read.
+  - Sociable, over the production lookup and `ProcessHandle.current()`: the test JVM's own PID and start time give not exited.
 - **Depends on** MP-010.
-- **Source** Levels analysis, Short answer finding 4, § 2.4.
+- **Source** Levels analysis, Short answer finding 4, § 2.4, § 3 (`ProcessExit` row).
 
 ## Fail-fast-off evaluator
 
@@ -131,8 +130,8 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 ### MP-015 R2: put clearing a module folder behind the R1 class
 
 - **Subject** `S/TestCommand.scala`, `TestCommand.clearedModuleFolder`.
-- **Problem** No seam. It calls `os.remove.all` and `os.makeDir.all` inside the Mill-typed class.
-- **End state** Refactor, R2, changed so that no in-process test touches a folder: the R1 class takes clearing a module's folder as an injected operation, and in-process tests record which modules are cleared and when. The production operation removes and recreates the folder over `java.nio.file.Path`. As the first analysis § 6 words R2, its unit test would clear a real folder, which is out of process.
+- **Problem** No seam. It calls `os.remove.all` and `os.makeDir.all` inside the Mill-typed class. As the first analysis § 6 words R2, its unit test would clear a real folder, which is out of process.
+- **End state** Refactor, R2, changed so that no in-process test touches a folder: the R1 class takes clearing a module's folder as an injected operation, and in-process tests record which modules are cleared and when. The production operation removes and recreates the folder over `java.nio.file.Path`.
 - **Depends on** MP-014.
 - **Source** First analysis § 6 (R2); levels analysis § 3 (`TestCommand` row).
 
@@ -148,7 +147,7 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 - **Subject** The R1 class of MP-014.
 - **Problem** Missing. Only integration reaches these decisions today, and no scenario that MP-054 to MP-056 move states them. The scenarios that MP-054 moves state how a failed check, a failed run task and a failed write each reach the test command's result.
-- **End state** Add (solitary, over a recording test double of the R1 trait, the recording test double of the MP-001 target, MP-015's recording clearing operation and a real `Consolidation`):
+- **End state** Add (sociable, over a recording test double of the R1 trait, the recording test double of the MP-001 target, MP-015's recording clearing operation and a real `Consolidation`):
   - the step order: parse, delete the output files, select the modules, check them, clear their folders, run them, write the outputs;
   - only JVM modules are checked;
   - a module that is not a JVM module gives `CannotRunReason.NotJvm`;
@@ -178,8 +177,15 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 - **Subject** The Mill-free walk of MP-018.
 - **Problem** Missing. Only integration reaches the walk.
-- **End state** Add (solitary): a task's own failure is named; a failure upstream is found through `inputs`; a failed task reached by two paths is named once; a task reached by two paths is visited once; an unnamed failing task gives a failure without a name; a successful task gives its value.
-  - Under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 14, the visit is asserted on the number of times the walk looks up that task's `inputs`.
+- **End state** Add (solitary):
+  - a task's own failure is named;
+  - a failure upstream is found through `inputs`;
+  - a failed task reached by two paths is named once;
+  - a task reached by two paths is visited once;
+  - an unnamed failing task gives a failure without a name;
+  - a successful task gives its value.
+
+  Under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 14, the visit is asserted on the number of times the walk looks up that task's `inputs`.
 - **Depends on** MP-018.
 - **Source** First analysis § 10; levels analysis § 2.1 (`EvaluatedTasks` row).
 
@@ -196,7 +202,12 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 - **Subject** `ModuleSelection` after MP-020.
 - **Problem** Missing. Only integration reaches selection.
-- **End state** Add (solitary, over a stub `resolve`): no selector gives `NoModuleSelector`; any failing selector fails the whole selection and every failing selector is named; a selector resolving to no test module gives `NoTestModule`; an unresolved selector carries Mill's error; modules are de-duplicated and sorted by name, overall and per selector.
+- **End state** Add (solitary, over a stub `resolve`):
+  - no selector gives `NoModuleSelector`;
+  - any failing selector fails the whole selection, and every failing selector is named;
+  - a selector resolving to no test module gives `NoTestModule`;
+  - an unresolved selector carries Mill's error;
+  - modules are de-duplicated and sorted by name, overall and per selector.
 - **Depends on** MP-020.
 - **Source** Levels analysis § 2.1 (`ModuleSelection` and `ResolvedModuleSelector` rows).
 

@@ -2,16 +2,17 @@
 
 ## Summary
 
-This is the work list of [SPECIFICATION.md](SPECIFICATION.md). Each entry names a test or production unit in scope, what is wrong with it, and its end state under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules. Every in-scope finding of the four analyses that [SPECIFICATION.md](SPECIFICATION.md) § Spec documents lists has an entry.
+This is the work list of [SPECIFICATION.md](SPECIFICATION.md). Each entry names a test or production unit in scope, what is wrong with it, and its end state under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules. Every in-scope finding of the four analyses that [SPECIFICATION.md](SPECIFICATION.md) § Spec documents lists has an entry, or is listed, in the part that covers it, as needing no entry.
 
 ## Parts
 
 Take these steps in this order. An entry's **Depends on** may name an entry in its own part or in an earlier part.
 
-1. Time the full `test-all` run, as [SPECIFICATION.md](SPECIFICATION.md) § Success metrics R-004 and R-005 state, at the commit before the first entry is built.
-2. [TEST-CHANGES-EMITTER.md](TEST-CHANGES-EMITTER.md) - the emitter and the launchers, and their sbt test projects (`jvm/`, `dotty/core`, `dotty/scalatest-test` and the other projects the emitter analysis covers, except `dotty/compatibility-test`). Entry ids `EM-nnn`.
+1. Time the full `test-all` run at the commit before the feature's first change, as [SPECIFICATION.md](SPECIFICATION.md) § Success metrics R-004 states.
+2. [TEST-CHANGES-EMITTER.md](TEST-CHANGES-EMITTER.md) - the emitter and the launchers, in the projects that [SPECIFICATION.md](SPECIFICATION.md) § Scope lists for them. Entry ids `EM-nnn`.
 3. [TEST-CHANGES-CONSOLIDATION.md](TEST-CHANGES-CONSOLIDATION.md) - the consolidation library (`dotty/consolidation/`). Entry ids `CO-nnn`.
 4. [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUGIN.md) - the Mill plugin (`mill-plugin/plugin/`). Entry ids `MP-nnn`.
+5. Time the full `test-all` run at the feature's last change, on the machine that step 1 used. Report both times on the feature issue, each with its commit, as [SPECIFICATION.md](SPECIFICATION.md) § Success metrics R-005 states.
 
 ## Entry format
 
@@ -20,9 +21,9 @@ Each part is a list of entries. An entry comes after every entry it depends on. 
 Each entry is a `###` heading with its id (`EM-nnn`, `CO-nnn` or `MP-nnn`) and a short title, then these fields:
 
 - **Subject** - the test (file, and scenario or test name) or the production unit (path and symbol). A Subject never gives a line number.
-- **Problem** - one of the problems below, then one sentence of specifics. Where an analysis is wrong on reading the code, the entry follows the code and says so here.
+- **Problem** - each of the problems below that applies, then the specifics that show it. Where an analysis is wrong on reading the code, the entry follows the code and says so here.
   - *duplicate* - another test asserts the same rule.
-  - *out of place* - the test is out of process, or is not at its narrowest in-memory location, where it could be in process.
+  - *out of place* - the test is out of process where it could be in process, or is in process but not at its narrowest in-memory location.
   - *missing* - a decision, edge case or branch has no in-process test.
   - *no seam* - an in-process test cannot reach the production code.
   - *repeated setup* - the test repeats setup or a command run that another test already pays for.

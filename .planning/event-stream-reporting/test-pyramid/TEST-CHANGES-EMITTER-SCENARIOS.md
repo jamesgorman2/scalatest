@@ -61,7 +61,7 @@ The six BDD specs are `E/TestEventLog{Events,FurtherStructure,NodeEvents,Run,Str
 
 ## The step every run scenario shares
 
-### EM-020 Run the "without the runner argument" step in memory, and say what it checks
+### EM-020 Run the "without the runner argument" step where its scenario runs, and say what it checks
 
 - **Subject:** In every scenario of the six BDD specs that runs "without the runner argument": that run, and the step after it that checks the run's reporters:
   - "the run's reporters are told the events the stated run lists";
@@ -73,7 +73,7 @@ The six BDD specs are `E/TestEventLog{Events,FurtherStructure,NodeEvents,Run,Str
 - **Problem:** Repeated setup, and wrong wording. Each such scenario launches twice: once without the runner argument, then once with it. Each step claims a comparison with a stated run, but no step of the scenario states that run. Each step also names none of the events it checks. In fact, each step compares the run's reported events with a list that the spec states by hand: a `StatedRun`'s `reported` (`E/StatedRun.scala`), or a `RegistrationThatThrows`'s `reports` (`E/TestEventLogStructureSpec.scala`).
 - **End state:** Move, and reword.
   - The run without the runner argument goes, with no emitter, to the same location as its scenario's run with the argument, in the entry that moves or keeps that scenario.
-  - Each step is reworded to name the events it checks, as the correction of an essential error ([SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5). In each new wording, `<events>` stands for the list that the step compares with. Each entry is written as the list states it, and the entries are joined by "; ".
+  - Each step is reworded to name the events it checks, as the correction of an essential error ([SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5). In each new wording, `<events>` stands for the list that the step compares with. Each item is written as the list states it, and the items are joined by "; ".
   - In the 9 scenarios of `E/TestEventLogStructureSpec.scala` built from `registrationsThatThrow`, "the run's reporters are told the events the stated run lists" becomes "the run's reporters are told, in order and among others: <events>". Each of these steps compares only the run's events of the kinds that the spec's private `reported` keeps: `SuiteStarting`, `SuiteCompleted`, `SuiteAborted`, `TestSucceeded`, `TestFailed`, `RunAborted` and `RunCompleted`.
   - In every other scenario, "the run's reporters are told the events the stated run lists" becomes "the run's reporters are told, in order: <events>".
   - "the run's reporters are told the events the stated run lists, without the argument" becomes "the run's reporters are told, in order, without the argument: <events>".
@@ -133,7 +133,7 @@ The six BDD specs are `E/TestEventLog{Events,FurtherStructure,NodeEvents,Run,Str
 ### EM-025 Move the random-order structure scenario to the emitter seam
 
 - **Subject:** `E/TestEventLogStructureSpec.scala` "A suite whose tests run in random order".
-- **Problem:** Out of place, and repeated setup. The scenario launches `Framework` until the tests start out of declared order, up to 30 times, each with a temporary folder. The first analysis would read the scenario at the structure seam with no loop. The structure seam cannot show the scenario's Then "though the tests ran in another" order, which needs a run.
+- **Problem:** Out of place, and repeated setup. The scenario launches `Framework` until the tests start out of declared order, up to 30 times, each with a temporary folder. The first analysis § 4.1 places the scenario at the structure seam, where it would need no loop. The structure seam cannot show the end of the scenario's Then step, "though the tests ran in another", because only a run shows the order the tests ran in.
 - **End state:** Move to the emitter seam, run through the Framework mock of EM-003. The loop stays, and each pass runs in memory.
 - **Depends on:** EM-003
 - **Source:** first analysis § 4.1, S row; § 8 item 5.
