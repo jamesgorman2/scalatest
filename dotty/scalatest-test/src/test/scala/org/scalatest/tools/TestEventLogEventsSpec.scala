@@ -3,7 +3,6 @@ package org.scalatest.tools
 import java.nio.file.Paths
 import scala.util.Try
 import org.scalatest.GivenWhenThen
-import org.scalatest.Suite
 import org.scalatest.events.AlertProvided
 import org.scalatest.events.DecodedEvent
 import org.scalatest.events.DecodedThrowable
@@ -34,9 +33,6 @@ import samples.ReportsText
 final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen with Matchers with TestEventLogRuns {
 
   import TestEventLogEventsSpec.*
-
-  private def newInstanceOf(suiteClassName: String): Suite =
-    Class.forName(suiteClassName).getDeclaredConstructor().newInstance().asInstanceOf[Suite]
 
   private final case class RunWithEventLog(reported: Vector[Event], linesOfTestEvents: Vector[String], messageCallTimes: Vector[(Long, Long)]) {
 
@@ -108,14 +104,14 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
     Scenario(scenario) {
       Given(suite)
       When("a build tool runs it without the runner argument")
-      val runWithoutEventLog = runThroughSuiteRunner(newInstanceOf(suiteClassName), withEventLog = false)
+      val runWithoutEventLog = runThroughSuiteRunner(newSuiteOf(suiteClassName), withEventLog = false)
 
       Then(ReportersAreTold.inOrder(reported))
       ReportedEvents.of(runWithoutEventLog.reported) shouldBe reported
 
       When("a build tool runs it with the runner argument")
       val (runWithEventLog, messageCallTimes) =
-        MessageCallTimes.recordedIn(runThroughSuiteRunner(newInstanceOf(suiteClassName), withEventLog = true))
+        MessageCallTimes.recordedIn(runThroughSuiteRunner(newSuiteOf(suiteClassName), withEventLog = true))
       val lines = eventLogLinesOf(runWithEventLog)
 
       Then(s"the event log is $eventLogHolds")
@@ -212,7 +208,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
     )
 
     texts.foreach { reportedText =>
-      val text = newInstanceOf(reportedText.suiteClassName).asInstanceOf[ReportsText].text
+      val text = newSuiteOf(reportedText.suiteClassName).asInstanceOf[ReportsText].text
       val suite = SuiteOfOneTest("TextSuite", reportedText.suiteClassName, "reports")
       val messageField = s""""message":"${reportedText.textAsWritten}","""
       eventScenario(

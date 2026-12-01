@@ -1,6 +1,5 @@
 package org.scalatest.tools
 
-import org.scalatest.Filter
 import org.scalatest.GivenWhenThen
 import org.scalatest.Suite
 import org.scalatest.events.Event
@@ -48,21 +47,18 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
   ): Unit =
     structureScenarioOfTheGivenRun(scenario, suite, run.launcher, run.arguments, holds, structure, events)(run.eventLogWithTheArgument())
 
-  // Reads the structure that the emitter writes before the suite runs, so the suite is not run.
   private def structureScenarioOfTheStructureRead(
     scenario: String,
     suite: String,
     newSuite: => Suite,
     holds: String,
     structure: StatedStructure,
-    launch: Launch = Launch.ByFramework,
+    launcher: String = Launch.ByFramework.named,
     excludedTag: Option[String] = None
-  ): Unit = {
-    val arguments = excludedTag.toList.flatMap(tag => List("-l", tag))
-    structureScenarioOfTheGivenRun(scenario, suite, launch.named, arguments, holds, structure, StatedEvents.none) {
-      structureLogOf(newSuite, Filter(None, excludedTag.toSet))
+  ): Unit =
+    structureScenarioOfTheGivenRun(scenario, suite, launcher, argumentsExcluding(excludedTag), holds, structure, StatedEvents.none) {
+      structureLogOf(newSuite, filterExcluding(excludedTag))
     }
-  }
 
   private def structureScenarioOfTheGivenRun(
     scenario: String,
@@ -87,9 +83,6 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
       lines.filter(events.mustNotHold) shouldBe empty
     }
   }
-
-  private def newSuiteOf(className: String): Suite =
-    getClass.getClassLoader.loadClass(className).getDeclaredConstructor().newInstance().asInstanceOf[Suite]
 
   private val startedTest = """"node":\[[^\n]*\{"test":"([^"]*)"\}\],"executions":\[[0-9,]*\],"event":"TestStarting"""".r
 
@@ -541,7 +534,7 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
           )
         }
       ),
-      Launch.ByRunner
+      Launch.ByRunner.named
     )
 
     structureScenarioOfARun(

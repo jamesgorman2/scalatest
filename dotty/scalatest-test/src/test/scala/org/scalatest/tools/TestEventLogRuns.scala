@@ -351,39 +351,38 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
 
   private def argumentsGiving(configMap: ConfigMap): List[String] = configMap.toList.map((key, value) => s"-D$key=$value")
 
+  protected def argumentsExcluding(excludedTag: Option[String]): List[String] = excludedTag.toList.flatMap(tag => List("-l", tag))
+
+  protected def filterExcluding(excludedTag: Option[String]): Filter = Filter(None, excludedTag.toSet)
+
+  protected def newSuiteOf(suiteClassName: String): Suite =
+    getClass.getClassLoader.loadClass(suiteClassName).getDeclaredConstructor().newInstance().asInstanceOf[Suite]
+
+  private def driverOfInMemoryRun(launcher: String, arguments: List[String])(run: Boolean => InMemoryRun): RunDriver =
+    RunDriver(launcher, arguments, () => run(false).reported, () => eventLogLinesOf(run(true)))
+
   protected def driverRunningThroughSuiteRunner(
     newSuite: => Suite,
     excludedTag: Option[String] = None,
     configMap: ConfigMap = ConfigMap.empty
-  ): RunDriver = {
-    val filter = Filter(None, excludedTag.toSet)
-    RunDriver(
-      Launch.ByFramework.named,
-      excludedTag.toList.flatMap(tag => List("-l", tag)) ++ argumentsGiving(configMap),
-      () => runThroughSuiteRunner(newSuite, withEventLog = false, filter, configMap).reported,
-      () => eventLogLinesOf(runThroughSuiteRunner(newSuite, withEventLog = true, filter, configMap))
-    )
-  }
+  ): RunDriver =
+    driverOfInMemoryRun(Launch.ByFramework.named, argumentsExcluding(excludedTag) ++ argumentsGiving(configMap)) { withEventLog =>
+      runThroughSuiteRunner(newSuite, withEventLog, filterExcluding(excludedTag), configMap)
+    }
 
   protected def driverRunningByScalaTestRunner(
     suiteClassName: String,
     configMap: ConfigMap = ConfigMap.empty,
     nestedSuiteIds: Seq[String] = Nil
   ): RunDriver =
-    RunDriver(
-      Launch.ByFramework.named,
-      argumentsGiving(configMap),
-      () => runByScalaTestRunner(List(suiteClassName), withEventLog = false, configMap, nestedSuiteIds = nestedSuiteIds).reported,
-      () => eventLogLinesOf(runByScalaTestRunner(List(suiteClassName), withEventLog = true, configMap, nestedSuiteIds = nestedSuiteIds))
-    )
+    driverOfInMemoryRun(Launch.ByFramework.named, argumentsGiving(configMap)) { withEventLog =>
+      runByScalaTestRunner(List(suiteClassName), withEventLog, configMap, nestedSuiteIds = nestedSuiteIds)
+    }
 
   protected def driverRunningByDoRunRunRunDaDoRunRun(suiteClassName: String, configMap: ConfigMap = ConfigMap.empty): RunDriver =
-    RunDriver(
-      Launch.ByRunner.named,
-      argumentsGiving(configMap),
-      () => runByDoRunRunRunDaDoRunRun(List(suiteClassName), withEventLog = false, configMap).reported,
-      () => eventLogLinesOf(runByDoRunRunRunDaDoRunRun(List(suiteClassName), withEventLog = true, configMap))
-    )
+    driverOfInMemoryRun(Launch.ByRunner.named, argumentsGiving(configMap)) { withEventLog =>
+      runByDoRunRunRunDaDoRunRun(List(suiteClassName), withEventLog, configMap)
+    }
 
   protected def driverOf(launch: Launch, suiteClassName: String): RunDriver = {
     launch match {
