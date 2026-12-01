@@ -8,7 +8,6 @@ import org.scalatest.events.JsonReader
 import org.scalatest.events.JsonValue
 import org.scalatest.events.JsonWriter as JsonText
 import org.scalatest.events.TestEventLogEvent
-import org.scalatest.events.TestRunBuilder
 import org.scalatest.events.TestRunPart
 
 private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =>
@@ -107,9 +106,6 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
   }
 
   def jsonOutputOfRun(events: Vector[RunEvent]): RecordingJsonWriter = jsonOutputAfter(_.addRunOf(events))
-
-  def eventsOf(eventLog: String): Vector[TestEventLogEvent] =
-    TestRunBuilder.build(TestRunPart.Events(eventLog)).events.map(_.event)
 
   def runEvent(event: DecodedEvent): RunEvent = RunEvent.of(TestEventLogEvent.ScalaTestEvent(None, event))
 

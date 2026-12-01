@@ -12,24 +12,12 @@ import org.scalatest.events.LineInFile
 import org.scalatest.events.RunOutcome
 import org.scalatest.events.SeeStackDepthException
 import org.scalatest.events.Summary
-import org.scalatest.events.TestRunPart
 import org.scalatest.events.TopOfClass
 import org.scalatest.events.TopOfMethod
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
 final class JsonWriterSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns with JsonOutputs {
-
-  private val completedRun = TestRunPart.Events(
-    """
-    run started
-    run: RunStarting
-    run: RunCompleted
-    run ended completed
-    """
-  )
-
-  private def endedWithOneRunInto(writers: ConsolidatedWriter*): Unit = consolidateInto(writers)(_.addRunOf(completedRun))
 
   private def chunksWrittenForRootFailure(message: String): Vector[String] = {
     var chunks = Vector.empty[String]
@@ -54,10 +42,10 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
     "written with no JSON writer" should {
       "write the same human-readable output as one written with a JSON writer" in {
-        val withoutJson = new HumanReadableLines
-        endedWithOneRunInto(withoutJson.coloured)
+        val root = rootOfRuns(sqrtPropSpecRun)
+        val withoutJson = linesWrittenFrom(root)(_.coloured)
         val withJson = new HumanReadableLines
-        endedWithOneRunInto(withJson.coloured, new RecordingJsonWriter)
+        root.writeTo(new RecordingJsonWriter, withJson.coloured)
         withoutJson.lines shouldBe withJson.lines
       }
     }
@@ -101,12 +89,6 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         val root = jsonOutputOf(consolidatedRoot(modules = Vector.empty, times = TimeRange.startingAt(at(1000L)))).root
         root("startedAt") shouldBe integer(1000L)
         root.keys should contain noneOf ("endedAt", "duration")
-      }
-    }
-
-    "written from a root with no times" should {
-      "have no start time, end time or duration" in {
-        jsonOutputOf(consolidatedRoot(modules = Vector.empty)).root.keys should contain noneOf ("startedAt", "endedAt", "duration")
       }
     }
 

@@ -16,7 +16,7 @@ import sbt.testing.Task
 import sbt.testing.TaskDef
 import scala.annotation.tailrec
 
-private[consolidation] trait EmittedRuns { this: Assertions & ConsolidatedRuns & JsonOutputs =>
+private[consolidation] trait EmittedRuns { this: Assertions & ConsolidatedRuns =>
 
   private val ignoringEvents: EventHandler = _ => ()
 
@@ -48,6 +48,5 @@ private[consolidation] trait EmittedRuns { this: Assertions & ConsolidatedRuns &
       case Nil => ()
     }
 
-  def colourMarkedTreeLinesFrom(eventLog: Vector[RunEvent]): Vector[String] =
-    colourMarkedOutputAfter(_.addRunOf(eventLog)).treeLines
+  def colourMarkedOutputFrom(eventLog: Vector[RunEvent]): ColourMarkedOutput = colourMarkedOutputAfter(_.addRunOf(eventLog))
 }

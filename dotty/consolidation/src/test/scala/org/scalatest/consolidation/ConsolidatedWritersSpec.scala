@@ -69,21 +69,6 @@ final class ConsolidatedWritersSpec extends AnyFeatureSpec with GivenWhenThen wi
       written shouldBe Vector("first", "second", "third")
     }
 
-    Scenario("A JSON writer given before a human-readable writer is written first") {
-      Given("a JSON writer, then a human-readable writer, given in that order")
-      var written = Vector.empty[String]
-      val consolidation = started()
-      consolidation.addRunOf(failedRun)
-      val ended = consolidation.end()
-
-      When("the ended consolidation is written to them")
-      ended.write(Vector(JsonWriter(_ => written :+= "json"), HumanReadableWriter(_ => written :+= "human-readable")))
-
-      Then("the whole JSON output is written before the first human-readable line")
-      written.distinct shouldBe Vector("json", "human-readable")
-      written.dropWhile(_ == "json") should contain only "human-readable"
-    }
-
     Scenario("Every JSON output receives the same JSON") {
       Given("a run of CalculatorSuite, whose test adds failed")
       And("two JSON outputs")

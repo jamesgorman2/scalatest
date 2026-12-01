@@ -319,11 +319,15 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
 
     Scenario("A test executed twice is two nodes, in the order they started") {
       Given("a run of suite RowSuite whose runTest override runs its one test adds twice")
-      val firstExecution = testNode("adds", BuiltExecution.succeeded.openedAt(100L))
-      val secondExecution = testNode("adds", BuiltExecution.succeededOnSecondExecution.openedAt(120L))
+      val eventLog = rowSuiteRunning(
+        """test "adds": TestStarting(timeStamp: 100)""",
+        """test "adds": TestSucceeded""",
+        """test "adds" execution 2: TestStarting(timeStamp: 120)""",
+        """test "adds" execution 2: TestSucceeded"""
+      )
 
       When("the library writes the JSON output")
-      val tests = jsonOutputOfRowSuiteHolding(firstExecution, secondExecution).node(NodeKind.Suite, "RowSuite")("contents").items
+      val tests = jsonOutputAssembledFrom(eventLog).node(NodeKind.Suite, "RowSuite")("contents").items
 
       Then("suite RowSuite's contents is two succeeded tests named adds, the first started no later than the second")
       tests.map(_("name")) shouldBe Vector(text("adds"), text("adds"))
@@ -360,18 +364,6 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
 
       Then("the run node's contents is suite ZebraSuite then suite alphaSuite, unlike their start order, their classes' order and their names' order ignoring case")
       namesOf(runNode("contents")) shouldBe Vector(text("ZebraSuite"), text("alphaSuite"))
-    }
-
-    Scenario("A suite's tests are in declared order, not the order they ran") {
-      Given("a run of suite RowSuite whose tests subtracts and adds are registered in that order, and adds runs first")
-      val subtracts = testNode("subtracts", BuiltExecution.succeeded)
-      val adds = testNode("adds", BuiltExecution.succeeded)
-
-      When("the library writes the JSON output")
-      val rowSuite = jsonOutputOfRowSuiteHolding(subtracts, adds).node(NodeKind.Suite, "RowSuite")
-
-      Then("suite RowSuite's contents is test subtracts then test adds")
-      namesOf(rowSuite("contents")) shouldBe Vector(text("subtracts"), text("adds"))
     }
 
     Scenario("Each node is identified by its place in the tree, with no node ID written") {

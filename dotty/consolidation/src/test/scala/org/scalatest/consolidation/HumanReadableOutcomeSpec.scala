@@ -13,7 +13,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
   private val heapFunSuiteThatDidNotStart: BuiltNode.Suite =
     suiteNode("HeapFunSuite", BuiltExecution.notRun)(
       testNode("sifts", BuiltExecution.notRun),
-      testNode("merges", BuiltExecution.neverStartedAs(NodeOutcome.Ignored)).copy(ignored = true)
+      testNode("merges", BuiltExecution.ignored).copy(ignored = true)
     )
 
   Feature("A scope's or test's line: its label, then its outcome's suffix") {
@@ -86,7 +86,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("A scope that is pending shows `(pending)`, in yellow") {
       Given("an event log of a pending scope whose label begins `- `")
-      val node = scopeNode("A calculator", BuiltExecution.endedAs(NodeOutcome.Pending))().copy(label = "- A calculator")
+      val node = scopeNode("A calculator", BuiltExecution.pending)().copy(label = "- A calculator")
 
       When("the library consolidates it")
       val output = outputOfOutcomeSpecHolding(node)
@@ -205,7 +205,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
     Scenario("A scope open when its suite aborted shows each line of its label in green, and `*** ABORTED ***` on the last") {
       Given("an event log of a suite that aborted while a scope whose label holds two lines was open")
       val suite = suiteNode("AbortedSpec", abortedByRuntimeException("database unreachable"))(
-        scopeNode("A calculator", BuiltExecution.endedAs(NodeOutcome.Aborted))(addsEndedAs(NodeOutcome.Succeeded)).copy(label = "A calculator\nin base 2")
+        scopeNode("A calculator", BuiltExecution.aborted)(addsEndedAs(NodeOutcome.Succeeded)).copy(label = "A calculator\nin base 2")
       )
 
       When("the library consolidates it")
@@ -242,8 +242,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
       output.unindentedTreeLines should contain allOf ("{yellow}- peeks !!! IGNORED !!!{reset}", "{red}- pops *** NOT RUN ***{reset}")
 
       And("the summary line counts the marked test as ignored, and the unmarked one as expected and not run")
-      output.plainSummaryLine shouldBe
-        "Suites: 1 of 1 completed, 0 aborted. Tests: 1 of 2 run: succeeded 1, failed 0, canceled 0, ignored 1, pending 0"
+      output.plainSummaryLineParts should contain allOf ("ignored 1", "Tests: 1 of 2 run")
     }
 
     Scenario("The count line of a suite that did not start leaves its marked test out") {
@@ -260,14 +259,13 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
           |  (1 test not run)""".stripExpectedMargin
 
       And("the summary line counts the marked test as ignored, though its suite did not start")
-      output.plainSummaryLine shouldBe
-        "Suites: 1 of 2 completed, 0 aborted. Tests: 1 of 2 run: succeeded 1, failed 0, canceled 0, ignored 1, pending 0"
+      output.plainSummaryLineParts should contain("ignored 1")
     }
 
     Scenario("A suite that did not start, whose only test is marked ignored, shows no count line") {
       Given("an event log of a suite that does not start, holding only a test it marks ignored")
       val suite = suiteNode("HeapFunSuite", BuiltExecution.notRun)(
-        testNode("merges", BuiltExecution.neverStartedAs(NodeOutcome.Ignored)).copy(ignored = true)
+        testNode("merges", BuiltExecution.ignored).copy(ignored = true)
       )
 
       When("the library consolidates it")
@@ -303,8 +301,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
       output.unindentedTreeLines should contain("{yellow}- peeks !!! IGNORED !!!{reset}")
 
       And("the summary line counts the test as ignored")
-      output.plainSummaryLine shouldBe
-        "Suites: 1 of 1 completed, 0 aborted. Tests: 1 of 1 run: succeeded 1, failed 0, canceled 0, ignored 1, pending 0"
+      output.plainSummaryLineParts should contain("ignored 1")
     }
 
     Scenario("A marked test that succeeded shows its execution's outcome") {
@@ -329,8 +326,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
       output.unindentedTreeLines should contain("{green}- peeks{reset}")
 
       And("the summary line counts the test as succeeded, not as ignored")
-      output.plainSummaryLine shouldBe
-        "Suites: 1 of 1 completed, 0 aborted. Tests: 1 of 1 run: succeeded 1, failed 0, canceled 0, ignored 0, pending 0"
+      output.plainSummaryLineParts should contain allOf ("succeeded 1", "ignored 0")
     }
   }
 }

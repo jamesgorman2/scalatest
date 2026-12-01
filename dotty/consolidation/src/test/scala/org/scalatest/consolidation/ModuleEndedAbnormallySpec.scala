@@ -117,12 +117,11 @@ final class ModuleEndedAbnormallySpec extends AnyFeatureSpec with GivenWhenThen 
 
     Scenario("A read waits while another thread holds the consolidation's lock, and answers after the consolidation is written") {
       Given("a failure attached to the module")
-      var whileWriting: () => Unit = () => ()
       val consolidation = started()
       consolidation.addModuleFailure(module, "the module's tests did not start")
       val read = Promise[Boolean]()
       val reader = new Thread(() => { read.success(consolidation.hasEndedAbnormally(module)); () })
-      whileWriting = { () =>
+      val whileWriting: () => Unit = { () =>
         When("another thread reads whether the module has ended abnormally while the consolidation writes its output")
         reader.start()
 

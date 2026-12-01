@@ -7,7 +7,7 @@ import org.scalatest.matchers.should
 
 final class ModulesFailingTheTestCommandSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with BuiltTreeRuns {
 
-  private val addsTestNotRun: BuiltNode.Test = testNode("adds", BuiltExecution.endedAs(NodeOutcome.NotRun).copy(index = None))
+  private val addsTestNotRun: BuiltNode.Test = testNode("adds", BuiltExecution.notRun)
 
   private def shouldBeFailedByTheModuleAlone(consolidation: ConsolidationOfBuiltTrees): Unit = {
     Then("the module, and no other, fails the test command")
@@ -67,7 +67,7 @@ final class ModulesFailingTheTestCommandSpec extends AnyFeatureSpec with GivenWh
       shouldBeFailedByTheModuleAlone(consolidation)
     }
 
-    Scenario("A test not run inside a completed run makes its module fail the test command once the run's event stream ends") {
+    Scenario("A test not run inside a completed run makes its module fail the test command") {
       val consolidation = givenAnotherModuleCompleted()
 
       When("the module is given a run that ends completed and holds the test `adds`, which sends no event")

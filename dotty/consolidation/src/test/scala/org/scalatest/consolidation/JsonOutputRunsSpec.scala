@@ -1,7 +1,9 @@
 package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.events.CapturedStream
 import org.scalatest.events.JsonValue
+import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
@@ -9,16 +11,20 @@ final class JsonOutputRunsSpec extends AnyFeatureSpec with GivenWhenThen with sh
 
   private def namesIn(runNode: JsonValue): Vector[JsonValue] = runNode("contents").items.map(_("name"))
 
+  private def runOfSuitesNamed(suites: String*): TestRunPart =
+    TestRunPart.Events(completedRunOf(suites.map(suite => eventLogOfSuite(suite, nodes = ""))*))
+
+  private def runIn(worker: Worker, parts: TestRunPart*): AssembledRun = runAssembledFrom(RunAssembly(module, Some(worker)), parts*)
+
   Feature("Runs in the JSON output") {
 
     Scenario("Every run node is kept, in order of number, with its own suites and its fork group: runs given out of order") {
       Given("run 1, fork group 0, worker index 0, running suites Zeta then Alpha")
-      // A built run holds its top-level suites as the run's assembly orders them: by name, not by the order they ran.
-      val runOne = runHoldingSuitesNamed("Alpha", "Zeta").copy(worker = Some(workerAt(0, 0)))
+      val runOne = runIn(workerAt(0, 0), runOfSuitesNamed("Zeta", "Alpha"))
       And("run 2, fork group 0, worker index 1, running suite Mid and writing `two` to stdout")
-      val runTwo = runHoldingSuitesNamed("Mid").copy(worker = Some(workerAt(0, 1)), output = Vector(stdout("two\n")))
+      val runTwo = runIn(workerAt(0, 1), runOfSuitesNamed("Mid"), TestRunPart.CapturedLine(CapturedStream.Stdout, "two\n"))
       And("run 3, fork group 1, worker index 0, running suites Alpha then Beta")
-      val runThree = runHoldingSuitesNamed("Alpha", "Beta").copy(worker = Some(workerAt(1, 0)))
+      val runThree = runIn(workerAt(1, 0), runOfSuitesNamed("Alpha", "Beta"))
 
       When("the runs are added in the order 3, 2, 1 and the library consolidates them")
       val json = jsonOutputOf(rootOfRuns(runThree, runTwo, runOne))

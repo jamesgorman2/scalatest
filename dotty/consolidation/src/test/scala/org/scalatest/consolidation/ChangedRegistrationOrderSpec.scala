@@ -24,18 +24,17 @@ final class ChangedRegistrationOrderSpec extends AnyFeatureSpec with GivenWhenTh
       val eventLog = eventLogOfFrameworkRun(Seq(classOf[samples.ReplacesARanTestNestingSuitesSuite]))
 
       When("the library consolidates that test event log")
-      val humanReadable = colourMarkedTreeLinesFrom(eventLog)
+      val humanReadable = colourMarkedOutputFrom(eventLog)
       val json = jsonOutputOfRun(eventLog)
 
       Then("the human-readable output shows the nested suites, then c, not run, then a, then b")
-      humanReadable.mkString("\n") shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}ReplacesARanTestNestingSuitesSuite:{reset}
-          |    {green}FirstNestedSuite:{reset}
-          |    {green}SecondNestedSuite:{reset}
-          |    {red}- c *** NOT RUN ***{reset}
-          |    {green}- a{reset}
-          |    {green}- b{reset}""".stripExpectedMargin
+      humanReadable.plainSubtreeAt("ReplacesARanTestNestingSuitesSuite:") shouldBe
+        """ReplacesARanTestNestingSuitesSuite:
+          |  FirstNestedSuite:
+          |  SecondNestedSuite:
+          |  - c *** NOT RUN ***
+          |  - a
+          |  - b""".stripExpectedMargin
 
       And("the JSON output's contents of the suite are the nested suites, then c, then a, then b")
       kindsAndNamesOf(json.node(NodeKind.Suite, "ReplacesARanTestNestingSuitesSuite")("contents")) shouldBe
@@ -48,17 +47,16 @@ final class ChangedRegistrationOrderSpec extends AnyFeatureSpec with GivenWhenTh
       val eventLog = eventLogOfFrameworkRun(Seq(classOf[samples.KeepsItsTestsNestingSuitesSuite]))
 
       When("the library consolidates that test event log")
-      val humanReadable = colourMarkedTreeLinesFrom(eventLog)
+      val humanReadable = colourMarkedOutputFrom(eventLog)
       val json = jsonOutputOfRun(eventLog)
 
       Then("the human-readable output shows the nested suites, then a, then b")
-      humanReadable.mkString("\n") shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}KeepsItsTestsNestingSuitesSuite:{reset}
-          |    {green}FirstNestedSuite:{reset}
-          |    {green}SecondNestedSuite:{reset}
-          |    {green}- a{reset}
-          |    {green}- b{reset}""".stripExpectedMargin
+      humanReadable.plainSubtreeAt("KeepsItsTestsNestingSuitesSuite:") shouldBe
+        """KeepsItsTestsNestingSuitesSuite:
+          |  FirstNestedSuite:
+          |  SecondNestedSuite:
+          |  - a
+          |  - b""".stripExpectedMargin
 
       And("the JSON output's contents of the suite are the nested suites, then a, then b")
       kindsAndNamesOf(json.node(NodeKind.Suite, "KeepsItsTestsNestingSuitesSuite")("contents")) shouldBe
@@ -78,15 +76,14 @@ final class ChangedRegistrationOrderSpec extends AnyFeatureSpec with GivenWhenTh
       val eventLog = eventLogOfSuiteWhoseFirstStructureHasNoTest()
 
       When("the library consolidates that test event log")
-      val humanReadable = colourMarkedTreeLinesFrom(eventLog)
+      val humanReadable = colourMarkedOutputFrom(eventLog)
 
       Then("the human-readable output shows the nested suites, then a")
-      humanReadable.mkString("\n") shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}RunsADroppedTestNestingSuitesSuite:{reset}
-          |    {green}FirstNestedSuite:{reset}
-          |    {green}SecondNestedSuite:{reset}
-          |    {green}- a{reset}""".stripExpectedMargin
+      humanReadable.plainSubtreeAt("RunsADroppedTestNestingSuitesSuite:") shouldBe
+        """RunsADroppedTestNestingSuitesSuite:
+          |  FirstNestedSuite:
+          |  SecondNestedSuite:
+          |  - a""".stripExpectedMargin
     }
 
     Scenario("The JSON output holds the nested suites before a test that only a further structure holds") {

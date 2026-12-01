@@ -5,7 +5,7 @@ import org.scalatest.events.JsonValue
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
-final class JsonOutputTreeSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with JsonOutputs with EmittedRuns {
+final class JsonOutputTreeSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with JsonOutputs {
 
   private val outcomeMarkers: Map[JsonValue, String] =
     Map(
@@ -55,12 +55,27 @@ final class JsonOutputTreeSpec extends AnyFeatureSpec with GivenWhenThen with sh
 
     Scenario("Both outputs hold the same suites, scopes and tests in the same order") {
       Given("suites holding a nested suite, scopes nested in scopes, a pending scope, and tests of every outcome except aborted")
+      val nestingSuite = suiteNode("NestingSuite")(suiteNode("NestedSuite")(testNode("adds", BuiltExecution.succeeded)))
+      val outcomesSpec = suiteNode("OutcomesSpec")(
+        scopeNode("A calculator")(
+          scopeNode("when adding")(
+            testNode("adds", BuiltExecution.succeeded),
+            testNode("fails", endedByFailure("""TestFailed(message: "2 did not equal 3")""")),
+            testNode("cancels", endedByFailure("""TestCanceled(message: "no database")""")),
+            testNode("is ignored", BuiltExecution.ignored).copy(ignored = true),
+            testNode("is pending", BuiltExecution.pending)
+          )
+        ),
+        scopeNode("A queue", BuiltExecution.pending)()
+      )
       And("a suite wrapped with ConfigMapWrapperSuite, holding a scope whose tests two instances of the suite register")
+      val wrappedSpec = suiteNode("WrappedSpec")(
+        scopeNode("A wrapped scope")(testNode("succeeds", BuiltExecution.succeeded), testNode("also succeeds", BuiltExecution.succeeded))
+      )
       When("the test command is invoked as mill scalatest/test core.test -fJ <report>")
-      val eventLog = eventLogOfFrameworkRun(Seq(classOf[samples.NestingSuite], classOf[samples.OutcomesSpec], classOf[samples.WrappedSpec]))
       val humanReadable = new HumanReadableLines
       val json = new RecordingJsonWriter
-      consolidateInto(Vector(humanReadable.uncoloured, json))(_.addRunOf(eventLog))
+      rootOfRuns(runHolding(nestingSuite, outcomesSpec, wrappedSpec)).writeTo(humanReadable.uncoloured, json)
 
       Then("the human-readable output holds a line for each suite, scope and test of the JSON output, in the order of a depth-first walk")
       And("each suite's line is its name followed by a colon, and each scope's and test's starts with its label")

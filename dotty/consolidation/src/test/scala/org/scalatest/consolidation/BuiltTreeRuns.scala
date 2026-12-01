@@ -51,7 +51,7 @@ private[consolidation] trait BuiltTreeRuns extends ConsolidatedRuns { this: Asse
   def calculatorSuiteEndedAs(outcome: NodeOutcome)(nodes: BuiltNode*): Vector[AssembledNode] =
     assembledTopLevelSuites(suiteNode("CalculatorSuite", BuiltExecution.endedAs(outcome))(nodes*))
 
-  val calculatorSuiteWithAddsSucceeded: Vector[AssembledNode] = calculatorSuiteHolding(addsTestEndedAs(NodeOutcome.Succeeded))
+  val calculatorSuiteWithAddsSucceeded: Vector[AssembledNode] = calculatorSuiteHolding(testNode("adds", BuiltExecution.succeeded))
 
   val runWithAddsSucceeded: RunOfBuiltTree = RunOfBuiltTree(runWithSucceededTest, calculatorSuiteWithAddsSucceeded)
 

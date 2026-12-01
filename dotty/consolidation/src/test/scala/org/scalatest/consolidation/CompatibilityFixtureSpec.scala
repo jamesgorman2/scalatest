@@ -7,7 +7,7 @@ import org.scalatest.GivenWhenThen
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
-final class CompatibilityFixtureSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with JsonOutputs with EmittedRuns {
+final class CompatibilityFixtureSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with EmittedRuns {
 
   private val fixtureSuites: Seq[Class[?]] = Seq(
     classOf[AnyFeatureSpecSpec],

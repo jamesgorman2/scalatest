@@ -63,7 +63,7 @@ final class HumanReadableCollapseSpec extends AnyFeatureSpec with GivenWhenThen 
 
     Scenario("A scope open when its suite aborted, with no started children, collapses inside a suite that partly ran") {
       Given("an event log of a suite that aborts after its first test, while a scope is open whose tests never started")
-      val openScope = BuiltExecution.endedAs(NodeOutcome.Aborted).withMessages(providedMessage("""InfoProvided(message: "connecting")"""))
+      val openScope = BuiltExecution.aborted.withMessages(providedMessage("""InfoProvided(message: "connecting")"""))
       val suite = suiteNode("PartlyRunSpec", abortedByRuntimeException("database unreachable"))(
         testNode("ran", BuiltExecution.succeeded),
         scopeNode("A repo", openScope)(labelledTestNode("read", "- should read", BuiltExecution.notRun))
@@ -82,8 +82,8 @@ final class HumanReadableCollapseSpec extends AnyFeatureSpec with GivenWhenThen 
     Scenario("A node that started never collapses into its aborted ancestor") {
       Given("an event log of a suite that aborts while the first of its scope's two tests runs")
       val suite = suiteNode("MidTestSpec", abortedByRuntimeException("database unreachable"))(
-        scopeNode("A repo", BuiltExecution.endedAs(NodeOutcome.Aborted))(
-          labelledTestNode("read", "- should read", BuiltExecution.endedAs(NodeOutcome.Aborted)),
+        scopeNode("A repo", BuiltExecution.aborted)(
+          labelledTestNode("read", "- should read", BuiltExecution.aborted),
           labelledTestNode("write", "- should write", BuiltExecution.notRun)
         )
       )

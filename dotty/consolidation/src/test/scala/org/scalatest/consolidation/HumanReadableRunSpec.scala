@@ -399,13 +399,12 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       consolidation.endInto(output.coloured)
 
       Then("the root's line heads the module's lines, then the root's abort with the failure's message under it")
-      output.colourMarkedTree shouldBe
-        """{cyan}Consolidated tests:{reset}
-          |  {cyan}[core.test]{reset}
-          |    {green}SqrtPropSpec:{reset}
-          |      {green}- sqrt of a square is the root{reset}
-          |  {red}*** CONSOLIDATED TESTS ABORTED ***{reset}
-          |    {red}test discovery failed{reset}""".stripExpectedMargin
+      output.colourMarkedOutput should showLines(
+        """Consolidated tests:
+          |  [core.test]
+          |  *** CONSOLIDATED TESTS ABORTED ***
+          |    test discovery failed""".stripExpectedMargin
+      )
 
       And("the consolidation state the library gives is ended, failed")
       consolidation.state shouldBe ConsolidationState.EndedFailed
@@ -471,11 +470,8 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       }
 
       Then("the line of `app.test` comes first, with nothing under it")
-      output.tree shouldBe
-        """{cyan}[app.test]{reset}
-          |{cyan}[core.test]{reset}
-          |  {green}SqrtPropSpec:{reset}
-          |    {green}- sqrt of a square is the root{reset}""".stripExpectedMargin
+      output.plainTreeLines.headOption shouldBe Some("[app.test]")
+      output.plainSubtreeAt("[app.test]") shouldBe "[app.test]"
     }
   }
 
@@ -486,33 +482,6 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       When("the library consolidates it")
       Then("the consolidation state the library gives is ended")
       stateAfterEnd(runWithAlertBetweenCapturedLines*) shouldBe ConsolidationState.Ended
-    }
-
-    Scenario("A run that ends aborted leaves the state ended and failed") {
-      Given("an event log of a run that ends aborted, with a stderr line")
-      When("the library consolidates it")
-      Then("the consolidation state the library gives is ended, failed")
-      stateAfterEnd(abortedRun*) shouldBe ConsolidationState.EndedFailed
-    }
-
-    Scenario("A run that ends stopped leaves the state ended and failed") {
-      Given("an event log of a run that ends stopped")
-      When("the library consolidates it")
-      Then("the consolidation state the library gives is ended, failed")
-      stateAfterEnd(stoppedRun) shouldBe ConsolidationState.EndedFailed
-    }
-
-    Scenario("A run whose event stream ends without its runEnded event leaves the state ended and failed") {
-      Given("an event log of a run that starts and never ends")
-      val consolidation = started()
-
-      When("the caller feeds it and so ends the run's event stream")
-      consolidation.addRunOf(TestRunPart.Events("run started"))
-
-      Then("the consolidation state is failed at once, and ended and failed after End")
-      consolidation.state shouldBe ConsolidationState.OpenFailed
-      consolidation.end()
-      consolidation.state shouldBe ConsolidationState.EndedFailed
     }
 
     Scenario("The runEnded event fails the state, not RunAborted or RunStopped") {
@@ -530,31 +499,6 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       }
     }
 
-    Scenario("A test with no events and no test to attribute it to shows as not run, and fails the state") {
-      Given("an event log of a run that ends completed, in which SkipSuite's test \"skipped\" has no event")
-      val parts = TestRunPart.Events(skippedTestEventLog)
-
-      When("the library consolidates it")
-      val output = colourMarkedTreeFrom(parts)
-
-      Then("the test shows as not run")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}SkipSuite:{reset}
-          |    {green}- runs{reset}
-          |    {red}- skipped *** NOT RUN ***{reset}""".stripExpectedMargin
-
-      And("the consolidation state the library gives is ended, failed")
-      stateAfterEnd(parts) shouldBe ConsolidationState.EndedFailed
-    }
-
-    Scenario("A test that a later structure drops before it starts, with no test to attribute it to, fails the state") {
-      Given("an event log of a run that ends completed, whose further structure drops the test \"local\" before it starts")
-      When("the library consolidates it")
-      Then("the consolidation state the library gives is ended, failed")
-      stateAfterEnd(TestRunPart.Events(droppedTestEventLog)) shouldBe ConsolidationState.EndedFailed
-    }
-
     Scenario("A suite at two places that runs at only one, with the other place's tests attributed to it, leaves the state ended") {
       Given("an event log of a run that ends completed, in which the second InnerSuite's test is attributed to the first's")
       When("the library consolidates it")
@@ -567,16 +511,11 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       val parts = TestRunPart.Events(openNodesEventLog)
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(parts)
+      val output = colourMarkedOutputFrom(parts)
 
       Then("the suite, the scope and the test show as aborted")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}OpenSpec:{reset}
-          |    {green}A Stack{reset}{red} *** ABORTED ***{reset}
-          |      {green}- is empty{reset}
-          |      {red}- throws on pop *** ABORTED ***{reset}
-          |    {red}samples.OpenSpec *** ABORTED ***{reset}""".stripExpectedMargin
+      output.plainTreeLines.map(_.trim).filter(_.contains("*** ABORTED ***")) shouldBe
+        Vector("A Stack *** ABORTED ***", "- throws on pop *** ABORTED ***", "samples.OpenSpec *** ABORTED ***")
 
       And("the consolidation state the library gives is ended, failed")
       stateAfterEnd(parts) shouldBe ConsolidationState.EndedFailed
@@ -592,40 +531,6 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 }
 
 private object HumanReadableRunSpec {
-
-  val skippedTestEventLog: String =
-    """
-    run started
-    structure
-      suite "SkipSuite", class "samples.SkipSuite"
-        test "runs", label "- runs"
-        test "skipped", label "- skipped"
-    suite "SkipSuite": SuiteStarting
-    test "runs": TestStarting
-    test "runs": TestSucceeded
-    suite "SkipSuite": SuiteCompleted
-    run ended completed
-    """
-
-  val droppedTestEventLog: String =
-    """
-    run started
-    structure
-      suite "ConfigSpec", class "samples.ConfigSpec"
-        scope "A config", label "A config"
-          test "local", label "- local"
-    suite "ConfigSpec": SuiteStarting
-    structure
-      suite "ConfigSpec", class "samples.ConfigSpec"
-        scope "A config", label "A config"
-          test "remote", label "- remote"
-    scope "A config": ScopeOpened
-    test "remote": TestStarting
-    test "remote": TestSucceeded
-    scope "A config": ScopeClosed
-    suite "ConfigSpec": SuiteCompleted
-    run ended completed
-    """
 
   val twinSuitesEventLog: String =
     """

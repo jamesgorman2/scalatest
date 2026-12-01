@@ -73,10 +73,21 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
       root("output") shouldBe arrayOf(objectOf("kind" -> text("stdio"), "stream" -> text("stderr"), "text" -> text("discovering\n")))
     }
 
-    Scenario("The root always has the caller's build tool and times from the caller's clock, and a module has times only where the caller starts or ends it") {
+    Scenario("The root always has the caller's build tool and times from the caller's clock") {
       Given("a consolidation started with the build tool Mill 1.3.1, when the caller's clock reads 1000 milliseconds after the epoch")
       val clock = clockAt(1000L)
-      And("a run fed directly to the library whose events are runStarted, RunStarting, RunCompleted and runEnded marking the run completed")
+
+      When("the consolidation ends when the clock reads 1600 milliseconds after the epoch")
+      val json = jsonOutputAfter(clock)(_ => clock.setTo(1600L))
+
+      Then("the JSON output's root holds the build tool, startedAt 1000, endedAt 1600 and duration 600")
+      val root = json.root
+      (root("buildTool"), root("startedAt"), root("endedAt"), root("duration")) shouldBe
+        ((objectOf("name" -> text("Mill"), "version" -> text("1.3.1")), integer(1000L), integer(1600L), integer(600L)))
+    }
+
+    Scenario("A module has times only where the caller starts or ends it") {
+      Given("a run fed directly to the library whose events are runStarted, RunStarting, RunCompleted and runEnded marking the run completed")
       val eventLog =
         """
         run started
@@ -84,19 +95,12 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
         run: RunCompleted
         run ended completed
         """
+      And("the caller neither started nor ended the run's module")
 
-      When("the consolidation ends when the clock reads 1600 milliseconds after the epoch, and the library writes the JSON output")
-      val json = jsonOutputAfter(clock) { consolidation =>
-        consolidation.addRunOf(TestRunPart.Events(eventLog))
-        clock.setTo(1600L)
-      }
+      When("the consolidation ends")
+      val json = jsonOutputAfter(_.addRunOf(TestRunPart.Events(eventLog)))
 
-      Then("the root holds the build tool, startedAt 1000, endedAt 1600 and duration 600")
-      val root = json.schemaValidRoot
-      (root("buildTool"), root("startedAt"), root("endedAt"), root("duration")) shouldBe
-        ((objectOf("name" -> text("Mill"), "version" -> text("1.3.1")), integer(1000L), integer(1600L), integer(600L)))
-
-      And("the module, which the caller neither started nor ended, has no startedAt, endedAt or duration key")
+      Then("the JSON output's module has no startedAt, endedAt or duration key")
       json.module.keys should contain noneOf ("startedAt", "endedAt", "duration")
     }
   }

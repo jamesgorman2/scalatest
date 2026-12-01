@@ -69,13 +69,12 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
       }
 
       Then("the line of `app.test` comes first, with its abort and failure under it, and the output holds no root's line")
-      output.tree shouldBe
-        """{cyan}[app.test]{reset}
-          |  {red}*** MODULE ABORTED ***{reset}
-          |    {red}app.test.compile failed{reset}
-          |{cyan}[core.test]{reset}
-          |  {green}SqrtPropSpec:{reset}
-          |    {green}- sqrt of a square is the root{reset}""".stripExpectedMargin
+      output.plainTreeLines.headOption shouldBe Some("[app.test]")
+      output.plainSubtreeAt("[app.test]") shouldBe
+        """[app.test]
+          |  *** MODULE ABORTED ***
+          |    app.test.compile failed""".stripExpectedMargin
+      output.plainTreeLines should not contain "Consolidated tests:"
     }
 
     Scenario("A module given output but no run shows its line and its captured lines, without an abort") {

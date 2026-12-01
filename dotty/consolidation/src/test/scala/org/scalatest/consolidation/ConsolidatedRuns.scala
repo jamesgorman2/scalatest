@@ -136,7 +136,10 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   def runEventsOf(parts: TestRunPart*): Vector[RunEvent] = TestRunBuilder.build(parts*).events.map(runEventOf)
 
-  def recordedRunOf(eventLog: String): RecordedRun = recordedRunOf(TestRunBuilder.build(TestRunPart.Events(eventLog)).events.map(_.event))
+  def eventsOf(eventLog: String): Vector[TestEventLogEvent] =
+    TestRunBuilder.build(TestRunPart.Events(eventLog)).events.map(_.event)
+
+  def recordedRunOf(eventLog: String): RecordedRun = recordedRunOf(eventsOf(eventLog))
 
   def recordedRunOf(events: Seq[TestEventLogEvent]): RecordedRun = events.foldLeft(RecordedRun.empty)(_.added(_))
 
@@ -157,8 +160,6 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     def lines: Vector[String] = synchronized(received.toVector)
 
     def linesWithoutSummaryLine: Vector[String] = colourMarkedOutput.treeLines
-
-    def colourMarkedTree: String = colourMarkedOutput.tree
 
     def colourMarkedOutput: ColourMarkedOutput = ColourMarkedOutput(lines.map(ConsolidatedRuns.withColoursMarked))
 
@@ -196,6 +197,9 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     def summaryLine: String = lines.lastOption.getOrElse(fail("the human-readable output has no line"))
 
     def plainSummaryLine: String = ConsolidatedRuns.plain(summaryLine)
+
+    /** The summary line's counts, such as `Tests: 1 of 2 run` and `ignored 1`, without colour markers. */
+    def plainSummaryLineParts: Vector[String] = plainSummaryLine.split("""\. |, |(?<= run): """).toVector
 
     def outlineMismatch(outline: Vector[String]): Option[String] = {
       val named = outline.map(ConsolidatedRuns.unindented).toSet
@@ -296,8 +300,6 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     consolidateInto(Vector(output.coloured))(act)
     output.colourMarkedOutput
   }
-
-  def colourMarkedTreeFrom(parts: TestRunPart*): String = colourMarkedOutputFrom(parts*).tree
 
   def colourMarkedOutputFrom(parts: TestRunPart*): ColourMarkedOutput = colourMarkedOutputAfter(_.addRunOf(parts*))
 

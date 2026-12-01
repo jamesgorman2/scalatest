@@ -98,7 +98,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
 
   private val moduleWithRunAbortedInsideATest: ConsolidatedModule = {
     def abortedByTheConsolidationAfterOpeningAt(millis: Long): BuiltExecution =
-      BuiltExecution.endedAs(NodeOutcome.Aborted).openedAt(millis).copy(abortedAt = Some(Instant.ofEpochMilli(900L)))
+      BuiltExecution.aborted.openedAt(millis).copy(abortedAt = Some(Instant.ofEpochMilli(900L)))
     val calculatorSpec = suiteNode("CalculatorSpec", abortedByTheConsolidationAfterOpeningAt(100L))(
       scopeNode("Calculator", abortedByTheConsolidationAfterOpeningAt(110L))(testNode("adds", abortedByTheConsolidationAfterOpeningAt(120L)))
     )

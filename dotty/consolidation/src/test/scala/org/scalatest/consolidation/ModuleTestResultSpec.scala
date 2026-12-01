@@ -113,7 +113,7 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
       consolidation.addRunOf(
         RunOfBuiltTree(
           TestRunPart.Events(completedRunOf(calculatorSuiteStructure)),
-          assembledTopLevelSuites(suiteNode("CalculatorSuite", BuiltExecution.endedAs(NodeOutcome.NotRun).copy(index = None))())
+          assembledTopLevelSuites(suiteNode("CalculatorSuite", BuiltExecution.notRun)())
         )
       )
 
@@ -133,7 +133,7 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
       consolidation.addRunOf(
         RunOfBuiltTree(
           runOfCalculatorSuiteHolding(s"$addsTest, ignored"),
-          calculatorSuiteHolding(testNode("adds", BuiltExecution.endedAs(NodeOutcome.Ignored).copy(index = None)).copy(ignored = true))
+          calculatorSuiteHolding(testNode("adds", BuiltExecution.ignored).copy(ignored = true))
         )
       )
 

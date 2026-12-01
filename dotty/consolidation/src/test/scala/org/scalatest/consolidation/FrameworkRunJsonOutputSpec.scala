@@ -36,12 +36,12 @@ final class FrameworkRunJsonOutputSpec extends AnyFeatureSpec with GivenWhenThen
       When("the test command is invoked as mill scalatest/test core.test -fJ <report>")
       val json = jsonOutputOfRun(eventLogOfFrameworkRun(Seq(classOf[samples.EscapeSuite])))
 
-      Then("the file is valid UTF-8 and holds no JSON null")
+      Then("the JSON output's text encodes to valid UTF-8 and holds no JSON null")
       encodesAsValidUtf8(json.text) shouldBe true
       // The reader has no null value: it rejects a text that holds one.
       noException should be thrownBy json.root
 
-      And("the file holds the lone surrogate as an escape")
+      And("the JSON output holds the lone surrogate as an escape")
       json.text.toLowerCase should include("\\ud800")
 
       And("the message of the test's one output item, decoded, is the string the test sent")
