@@ -345,7 +345,7 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
 - **End state** Move to the MP-025 function. MP-027 holds the console check.
   - After the Given step, add the step "And CalculatorSuite's one test, adds two numbers, writes dividing now to stdout and warn: about to divide to stderr".
   - Reword the step "no line of the human-readable output or of the console holds Running Test Class" to "no line of the human-readable output holds Running Test Class".
-  - Reword the Then step "the lines under Run 1: hold the test's line" to "the lines under Run 1: are exactly CalculatorSuite:, - adds two numbers, [stdout] dividing now and [stderr] warn: about to divide, in that order".
+  - Reword the Then step "the lines under Run 1: hold the test's line" to "the lines under Run 1: are exactly CalculatorSuite: and - adds two numbers, followed by [stdout] dividing now and [stderr] warn: about to divide in either order". The two streams' lines may interleave in either order, because a worker gives no order between stdout and stderr.
 - **Depends on** MP-026, MP-027.
 - **Source** First analysis § 1.4, `CapturedOutputSpec.scala:111` row.
 
