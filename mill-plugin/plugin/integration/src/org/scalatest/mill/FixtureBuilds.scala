@@ -28,11 +28,11 @@ trait FixtureBuilds { this: should.Matchers =>
       case _ => s"the module selectors ${selectors.mkString(" ")}"
     }
 
-  protected def runTestCommandWithTwoJobs(build: FixtureBuild, millFlags: String*)(arguments: String*): TestCommandResult =
-    build.runTestCommandWithMillArguments(FixtureBuild.jobsArguments(2) ++ millFlags)(arguments*)
+  protected def runTestCommandWithTwoJobs(build: FixtureBuild)(arguments: String*): TestCommandResult =
+    build.runTestCommandWithMillArguments(FixtureBuild.jobsArguments(2))(arguments*)
 
-  protected def runTestCommandWithTwoJobsWritingJsonOutput(build: FixtureBuild, millFlags: String*)(selectors: String*): TestCommandResult =
-    runTestCommandWithTwoJobs(build, millFlags*)((selectors :+ "-fJ" :+ build.jsonOutputFile.toString)*)
+  protected def runTestCommandWithTwoJobsWritingJsonOutput(build: FixtureBuild)(selectors: String*): TestCommandResult =
+    runTestCommandWithTwoJobs(build)((selectors :+ "-fJ" :+ build.jsonOutputFile.toString)*)
 
   protected def moduleWithTestModuleHolding(module: String, members: String*): String = moduleWithTestModule(module, "SampleTests", members)
 
@@ -63,12 +63,6 @@ trait FixtureBuilds { this: should.Matchers =>
   protected def shouldFail(result: TestCommandResult): Unit =
     withClue(result.debugString) {
       result.succeeded shouldBe false
-    }
-
-  protected def shouldFailBeforeAnyTestStarts(build: FixtureBuild, result: TestCommandResult): Unit =
-    withClue(result.debugString) {
-      result.succeeded shouldBe false
-      build.anyTestWorkerStarted shouldBe false
     }
 
   protected def shouldHoldNoConsolidatedOutput(result: TestCommandResult): Unit =

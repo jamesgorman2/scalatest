@@ -42,8 +42,6 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def modulesFolder: os.Path = workspace / "out" / "org.scalatest.mill.TestCommandModule" / "modules"
 
-  def moduleFolder: os.Path = modulesFolder / "core.test"
-
   def buildText: String = FixtureBuild.textOf(buildFile)
 
   def editBuild(edit: String => String): Unit = FixtureBuild.edit(buildFile)(edit)

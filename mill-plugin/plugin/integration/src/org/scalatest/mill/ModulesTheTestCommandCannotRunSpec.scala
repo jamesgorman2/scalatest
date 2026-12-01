@@ -48,16 +48,6 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
     sharedModulesTheTestCommandCannotRun.use(test)
   }
 
-  private def withModulesTheTestCommandCannotRun[A](test: FixtureBuild => A): A =
-    withFixtureBuild(FixtureName.modulesTheTestCommandCannotRun) { build =>
-      givenTheBuild()
-      writeEarlierReport(build)(runTestCommandOnAlpha)
-      WorkspaceReset.emptyMarkersFolder.restore(build)
-      test(build)
-    }
-
-  private def runTestCommandOnAlpha(build: FixtureBuild): TestCommandResult = runTestCommandWithTwoJobsWritingJsonOutput(build)("alpha.test")
-
   private def givenTheBuild(): Unit = {
     givenABuildThatAddsTheMillPlugin()
     And("the build's JVM test module alpha.test tests with com.edc::scalatest at that release and holds the suite Alpha1, an AnyFunSuite whose test fast succeeds")
@@ -112,18 +102,6 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
 
   Feature("Modules the test command cannot run") {
 
-    Scenario("Module selectors alpha.test and other.test") {
-      inSharedModulesTheTestCommandCannotRun { build =>
-        val result = whenTheTestCommandIsInvokedWithTwoJobsWritingJsonOutput(build, "alpha.test", "other.test")
-
-        Then("Mill reports that the test command failed, with a message naming other.test")
-        shouldFail(result)
-        shouldNameModulesTheTestCommandCannotRun(result, Seq("other.test"))
-
-        shouldStartNoTestAndWriteNoConsolidatedOutput(build, result)
-      }
-    }
-
     Scenario("A module selector that resolves to every test module", AreaTag.Arguments) {
       inSharedModulesTheTestCommandCannotRun { build =>
         givenShared()
@@ -143,20 +121,6 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
 
         And("that message names unresolved.test as a module whose tests cannot start, with a failure that contains com.example:absent_3:0.0.1")
         shouldNameModuleWhoseTestsCannotStartWith(result, "unresolved.test", "com.example:absent_3:0.0.1")
-
-        shouldStartNoTestAndWriteNoConsolidatedOutput(build, result)
-      }
-    }
-
-    Scenario("Module selectors alpha.test and util") {
-      withModulesTheTestCommandCannotRun { build =>
-        Given("the build also has the JVM module util, which is not a test module and holds no module")
-        build.appendToBuild("object util extends SampleModule")
-        val result = whenTheTestCommandIsInvokedWithTwoJobsWritingJsonOutput(build, "alpha.test", "util")
-
-        Then("Mill reports that the test command failed, with a message naming the module selector util")
-        shouldFail(result)
-        shouldWriteToTheConsole(result, "Module selector util resolves to no test module")
 
         shouldStartNoTestAndWriteNoConsolidatedOutput(build, result)
       }

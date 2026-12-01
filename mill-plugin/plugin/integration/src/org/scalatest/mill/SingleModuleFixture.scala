@@ -1,22 +1,13 @@
 package org.scalatest.mill
 
-import org.scalatest.Suite
 import org.scalatest.matchers.should
 
-trait SingleModuleFixture extends SharedFixtureBuilds { this: Suite & should.Matchers =>
-
-  protected def withMarkingSuites[A](test: FixtureBuild => A): A = withMarkingSuites(daemonMode = false)(test)
+trait SingleModuleFixture extends FixtureBuilds { this: should.Matchers =>
 
   protected def withMarkingSuites[A](daemonMode: Boolean)(test: FixtureBuild => A): A =
     withFixtureBuild(FixtureName.classGlobsAndFrameworkArguments, daemonMode) { build =>
       os.makeDir.all(build.markersFolder)
       test(build)
-    }
-
-  protected def sharedMarkingSuites(setUp: FixtureBuild => Unit): SharedFixtureBuild =
-    sharedFixtureBuild(FixtureName.classGlobsAndFrameworkArguments, WorkspaceReset.noModuleFolders) { build =>
-      os.makeDir.all(build.markersFolder)
-      setUp(build)
     }
 
   protected def moduleNode(json: JsonNode): JsonNode = json.node(NodeKind.Module, "core.test")
@@ -34,7 +25,4 @@ trait SingleModuleFixture extends SharedFixtureBuilds { this: Suite & should.Mat
          |
          |  ${SampleTest.Fast.source.withEmptyBody}""".stripMargin
     )
-
-  protected def runWritingJsonOutput(build: FixtureBuild, arguments: String*): TestCommandResult =
-    build.runTestCommandWritingJsonOutputWith(FixtureBuild.jobsArguments(2))(arguments*)
 }

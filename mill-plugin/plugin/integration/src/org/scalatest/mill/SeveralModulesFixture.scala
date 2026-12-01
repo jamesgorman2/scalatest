@@ -40,8 +40,8 @@ trait SeveralModulesFixture extends JsonOutputFixture with SharedFixtureBuilds w
   protected def replaceInSuite(build: FixtureBuild, module: String, suite: String)(from: String, to: String): Unit =
     build.replaceInSource(build.samplesOf(module) / s"$suite.scala", from, to)
 
-  protected def runTestCommandWithTwoJobsParsingJsonOutput(build: FixtureBuild, millFlags: String*)(selectors: String*): (TestCommandResult, JsonNode) =
-    build.resultAndJsonOutput(runTestCommandWithTwoJobsWritingJsonOutput(build, millFlags*)(selectors*))
+  protected def runTestCommandWithTwoJobsParsingJsonOutput(build: FixtureBuild)(selectors: String*): (TestCommandResult, JsonNode) =
+    build.resultAndJsonOutput(runTestCommandWithTwoJobsWritingJsonOutput(build)(selectors*))
 
   protected def moduleNode(json: JsonNode, module: String): JsonNode = json.node(NodeKind.Module, module)
 

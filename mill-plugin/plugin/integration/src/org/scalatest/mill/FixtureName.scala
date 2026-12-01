@@ -10,15 +10,13 @@ object FixtureName {
   val jsonOutput: FixtureName = "json-output"
   val libraryWithoutMill: FixtureName = "library-without-mill"
   val millOwnTasks: FixtureName = "mill-own-tasks"
-  val moduleSelectors: FixtureName = "module-selectors"
   val modulesTheTestCommandCannotRun: FixtureName = "modules-the-test-command-cannot-run"
   val result: FixtureName = "result"
   val severalModules: FixtureName = "several-modules"
+  val withoutPluginOnScala39: FixtureName = "without-plugin-scala-3.9"
   val workerLaunch: FixtureName = "worker-launch"
 
   def onScala(scalaVersion: String): FixtureName = s"scala-$scalaVersion"
-
-  def withoutPluginOnScala(scalaVersion: String): FixtureName = s"without-plugin-scala-$scalaVersion"
 
   extension (name: FixtureName) {
     def value: String = name

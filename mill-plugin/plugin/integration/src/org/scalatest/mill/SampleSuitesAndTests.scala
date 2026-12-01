@@ -2,7 +2,6 @@ package org.scalatest.mill
 
 enum SampleSuite {
   case Alpha1
-  case Beta1
 }
 
 enum SampleTag {
