@@ -42,6 +42,10 @@ final class PathUnderModuleSpec extends AnyWordSpec with should.Matchers {
       "be refused" in {
         an[IllegalArgumentException] should be thrownBy PathUnderModule("group-0/worker-0").under(moduleFolder)
       }
+
+      "be refused when the separator ends the segment" in {
+        an[IllegalArgumentException] should be thrownBy PathUnderModule("worker-0/").under(moduleFolder)
+      }
     }
 
     "a segment is an absolute path" should {
