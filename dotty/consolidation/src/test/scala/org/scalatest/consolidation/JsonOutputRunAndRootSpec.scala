@@ -86,7 +86,7 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
         ((objectOf("name" -> text("Mill"), "version" -> text("1.3.1")), integer(1000L), integer(1600L), integer(600L)))
     }
 
-    Scenario("A module has times only where the caller starts or ends it") {
+    Scenario("A module that the caller neither starts nor ends has no times") {
       Given("a run fed directly to the library whose events are runStarted, RunStarting, RunCompleted and runEnded marking the run completed")
       val eventLog =
         """
