@@ -31,7 +31,7 @@ Entries MP-001 to MP-026 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 - **Subject** `U/ConsolidatedOutputFileSpec.scala`, all 15 testcases.
 - **Problem** None. The spec writes real files, so it is out of process, and the first analysis's kept set does not list it. Its subject is the file system's behaviour under `ConsolidatedOutputFile`: a folder or file at the path, a parent that is a regular file, permissions, `CREATE_NEW` against a planted link, and UTF-8. No test double can stand in for that behaviour, so this entry keeps the spec in the target set under the rule for an out-of-process test that an entry keeps ([SPECIFICATION.md](SPECIFICATION.md) § Test placement rules).
-- **End state** Keep out-of-process, as the contract test of `ConsolidatedOutputFile`. The external surface is the file system through `java.nio.file.Files`. All 15 testcases stay. "fail on a file it has no permission to delete, and keep the file" is the file-system half of the Windows scenario that MP-048 moves: once moved, that scenario's target is a stub whose delete fails, so the scenario asserts only the test command's handling of the failure.
+- **End state** Keep out-of-process, as the contract test of `ConsolidatedOutputFile`. The external surface is the file system through `java.nio.file.Files`. All 15 testcases stay.
 - **Source** Levels analysis § 1.2, § 2.2 (`ConsolidatedOutputFile` row).
 
 ### MP-005 Test a failed delete of a partly written output file

@@ -2,9 +2,9 @@
 
 ## Summary
 
-This is the Mill plugin's part of the work list in [TEST-CHANGES.md](TEST-CHANGES.md), which states the entry format. It covers the plugin's production code (`mill-plugin/plugin/src/`), its unit tests (`mill-plugin/plugin/test/src/`) and its integration specs (`mill-plugin/plugin/integration/src/`). It has 72 entries, MP-001 to MP-072, in three parts. The parts are in dependency order, and so are the entries within each part.
+This is the Mill plugin's part of the work list in [TEST-CHANGES.md](TEST-CHANGES.md), which states the entry format. It covers the plugin's production code (`mill-plugin/plugin/src/`), its unit tests (`mill-plugin/plugin/test/src/`) and its integration specs (`mill-plugin/plugin/integration/src/`). It has 73 entries, MP-001 to MP-073, in three parts. The parts are in dependency order, and so are the entries within each part.
 
-Of the 222 integration testcases, 123 are deleted, 66 move in process, 29 stay out of process as the target set, and the 2 in `IT/EveryScenarioHasAnAreaTagSpec.scala` are converted. The two `IT/HeaderPluginSpec.scala` tests "… has that line, naming the plugin's own version, as its whole header" read only a checked-in fixture file, so they are in-process already and have no entry. Of the unit module's 67 temp-file testcases, 52 move in memory, and the 15 of `U/ConsolidatedOutputFileSpec.scala` stay as the file adapter's contract test. MP-047 to MP-049 then delete or reduce the unit testcases that the scenarios they move repeat. The unit module's 2 tests of `filesystemIgnoresCase` also stay out of process.
+Of the 222 integration testcases, 125 are deleted, 64 move in process, 29 stay out of process as the target set, and the 2 in `IT/EveryScenarioHasAnAreaTagSpec.scala` are converted. The two `IT/HeaderPluginSpec.scala` tests "… has that line, naming the plugin's own version, as its whole header" read only a checked-in fixture file, so they are in-process already and have no entry. Of the unit module's 67 temp-file testcases, 52 move in memory, and the 15 of `U/ConsolidatedOutputFileSpec.scala` stay as the file adapter's contract test. MP-047 to MP-049 then delete or reduce the unit testcases that the scenarios they move repeat. The unit module's 2 tests of `filesystemIgnoresCase` also stay out of process.
 
 | End state | Entries |
 |---|---|
@@ -13,14 +13,14 @@ Of the 222 integration testcases, 123 are deleted, 66 move in process, 29 stay o
 | move | 16 |
 | keep out-of-process | 19 |
 | share setup | 2 |
-| delete | 15 |
+| delete | 16 |
 | convert | 1 |
 
 ## Parts
 
 - [TEST-CHANGES-MILL-PLUGIN-SEAMS.md](TEST-CHANGES-MILL-PLUGIN-SEAMS.md) - MP-001 to MP-026: seams that let in-process tests reach the plugin's own decisions, the tests they enable, and the unit module's file-system tests.
 - [TEST-CHANGES-MILL-PLUGIN-CONTRACTS.md](TEST-CHANGES-MILL-PLUGIN-CONTRACTS.md) - MP-027 to MP-043: the integration tests that stay, with their extensions and shared setup.
-- [TEST-CHANGES-MILL-PLUGIN-SCENARIOS.md](TEST-CHANGES-MILL-PLUGIN-SCENARIOS.md) - MP-044 to MP-072: the integration scenarios that are deleted, moved in process or converted, grouped by the production unit or seam that holds each scenario's rule.
+- [TEST-CHANGES-MILL-PLUGIN-SCENARIOS.md](TEST-CHANGES-MILL-PLUGIN-SCENARIOS.md) - MP-044 to MP-073: the integration scenarios that are deleted, moved in process or converted, grouped by the production unit or seam that holds each scenario's rule.
 
 ## Conventions
 

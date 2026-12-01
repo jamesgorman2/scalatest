@@ -1,6 +1,6 @@
 # Mill plugin: integration scenarios that go
 
-Entries MP-044 to MP-072 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUGIN.md), whose § Conventions defines the path prefixes, the seam names, the two analyses cited here, and what a move of a scenario keeps. Each entry deletes, moves or converts integration scenarios of `mill-plugin/plugin/integration/src/`. A scenario named with `<…>` stands for each of its variants. The entries are grouped by the production unit or seam that holds each scenario's rule. The groups are in dependency order, so the ids do not run in sequence.
+Entries MP-044 to MP-073 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUGIN.md), whose § Conventions defines the path prefixes, the seam names, the two analyses cited here, and what a move of a scenario keeps. Each entry deletes, moves or converts integration scenarios of `mill-plugin/plugin/integration/src/`. A scenario named with `<…>` stands for each of its variants. The entries are grouped by the production unit or seam that holds each scenario's rule. The groups are in dependency order, so the ids do not run in sequence.
 
 ## Arguments and output files: `TestCommandArguments` and `ConsolidatedOutputFiles`
 
@@ -31,22 +31,21 @@ Entries MP-044 to MP-072 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 ### MP-048 Move the output-file scenarios to the parser and the output files
 
-- **Subject** `IT/TestCommandOutputFilesSpec.scala`, 8 testcases:
+- **Subject** `IT/TestCommandOutputFilesSpec.scala`, 7 testcases:
   - "Under a bare -o, only the file holds the human-readable output";
   - "Each of two -fH files receives the human-readable output";
   - "An -fH as the last argument fails the test command before any test starts";
-  - "A file that the test command has no permission to delete at the -fH path fails the test command before any test starts" (Windows);
   - "An -fJ with the character <c, w, d> writes the JSON output" (×3);
   - "-fJwd writes the JSON output that -fJ writes".
-- **Problem** Out of place. Each starts Mill to check parsing, `ConsolidatedOutputFiles`, or the test command's handling of a file it cannot delete, and repeats non-BDD unit tests of the plugin.
-- **End state** Move to `TestCommandArguments.parse` and `ConsolidatedOutputFiles` over the MP-001 target. The Windows scenario moves to the MP-014 class with a target whose delete fails with `OutputFileNotDeleted`. Then each unit case that a moved scenario repeats is deleted or reduced:
+- **Problem** Out of place. Each starts Mill to check parsing or `ConsolidatedOutputFiles`, and repeats non-BDD unit tests of the plugin.
+- **End state** Move to `TestCommandArguments.parse` and `ConsolidatedOutputFiles` over the MP-001 target. Then each unit case that a moved scenario repeats is deleted or reduced:
   - the bare `-o` scenario: reduce `U/TestCommandArgumentsSpec.scala` "keep the meaning of -oH or a bare -o beside it" to its `-oH` case;
   - the bare `-o` scenario and "Each of two -fH files …": reduce `U/ConsolidatedOutputFilesSpec.scala` "write to each -fH file the human-readable output its characters give, each line ended by the line separator" to its `-fHw` file. That file is the only check that a file's own characters decide its output, and the only check of the line separator. MP-044 and MP-045 name the reduced test for that rule;
   - "An -fH as the last argument …": reduce `U/TestCommandArgumentsSpec.scala` "reject it as missing its path, naming it" by its `-fH` case;
   - "-fJwd writes the JSON output that -fJ writes": delete `U/ConsolidatedOutputFilesSpec.scala` "write the same JSON output to each -fJ file".
 
-  These stay, because no scenario states their rule: `U/TestCommandFailureSpec.scala` "say the -f takes a path, naming it", whose whole message the scenario checks only in part; `U/TestCommandArgumentsSpec.scala` "hold them on an -f", which checks the characters parsed; MP-003's testcase that `c` on an `-fJ` leaves the JSON output whole, which "An -fJ with the character c …" does not check; and `U/ConsolidatedOutputFileSpec.scala` "fail on a file it has no permission to delete, and keep the file", the file-system half of the Windows scenario, which MP-004 keeps.
-- **Depends on** MP-002, MP-003, MP-004, MP-017.
+  These stay, because no scenario states their rule: `U/TestCommandFailureSpec.scala` "say the -f takes a path, naming it", whose whole message the scenario checks only in part; `U/TestCommandArgumentsSpec.scala` "hold them on an -f", which checks the characters parsed; and MP-003's testcase that `c` on an `-fJ` leaves the JSON output whole, which "An -fJ with the character c …" does not check.
+- **Depends on** MP-002, MP-003, MP-017.
 - **Source** First analysis § 1.2, Other specs, `TestCommandOutputFilesSpec.scala` rows.
 
 ### MP-052 Move the selectors-either-side scenario to the argument parser
@@ -178,11 +177,11 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
 ### MP-054 Move the R1 scenarios to the test command's class
 
 - **Subject**
-  - `IT/EverySelectedModuleRunsSpec.scala`: "broken.test does not compile, flags --keep-going"; "broken.test's tests cannot start: whose mvnDeps holds com.example::absent:0.0.1, …"; "broken.test's tests cannot start: whose generatedSources task throws an exception …"; "A test of alpha.test fails and the JSON output cannot be written".
+  - `IT/EverySelectedModuleRunsSpec.scala`: "broken.test does not compile, flags --keep-going"; "broken.test's tests cannot start: whose mvnDeps holds com.example::absent:0.0.1, …"; "A test of alpha.test fails and the JSON output cannot be written".
   - `IT/TestCommandOutputFilesSpec.scala`: "A file an earlier test command wrote is gone before the first test starts"; "A test module the test command cannot run leaves no file at the path"; "An -fH path inside a file fails the test command with the other outputs written".
   - `IT/JsonOutputArgumentSpec.scala`: "A folder at the path fails the test command before any test starts, naming the path, and is kept".
   - `IT/ModuleFolderIntegrationSpec.scala`: "A test command that fails on a framework argument leaves the file an earlier test command left in the module folder".
-- **Problem** Out of place. Each checks the test command's own step order or per-module failure handling, which has no seam until R1 (and R3 for the two `broken.test` compile and `generatedSources` scenarios).
+- **Problem** Out of place. Each checks the test command's own step order or per-module failure handling, which has no seam until R1 (and R3 for the `broken.test` compile scenario).
 - **End state** Move to the MP-014 class over a stub of its trait, with the MP-001 target for a file failure and the MP-018 walk for an upstream failure. Each scenario's Mill half is the contract test of its seam, named in the first analysis § 1.4.
 - **Depends on** MP-002, MP-014, MP-017, MP-018, MP-031, MP-033.
 - **Source** First analysis § 1.4 (rows marked R1).
@@ -205,6 +204,19 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
 - **End state** Delete; the remaining tests are those named above, as MP-054 moves them.
 - **Depends on** MP-054.
 - **Source** First analysis § 1.4, rows `TestCommandOutputFilesSpec.scala:126`, `:164`, `:178` and `JsonOutputArgumentSpec.scala:54`, `:73`, `:92`.
+
+### MP-073 Delete the R1 scenarios that another moved scenario repeats in memory
+
+- **Subject** Each scenario, then its remaining tests:
+  - `IT/EverySelectedModuleRunsSpec.scala` "broken.test's tests cannot start: whose generatedSources task throws an exception …": "broken.test does not compile, flags --keep-going" of the same spec, which MP-054 moves; MP-019 for finding and naming the failing upstream task; MP-033 for the failure that Mill gives a module's run when a task upstream of it fails.
+  - `IT/TestCommandOutputFilesSpec.scala` "A file that the test command has no permission to delete at the -fH path fails the test command before any test starts" (Windows): `IT/JsonOutputArgumentSpec.scala` "A folder at the path fails the test command before any test starts, naming the path, and is kept", which MP-054 moves; `U/ConsolidatedOutputFileSpec.scala` "fail on a file it has no permission to delete, and keep the file", which MP-004 keeps.
+- **Problem** Duplicate. In each pair, the two scenarios differ only in what a unit does that the in-memory test double replaces, so at the MP-014 class they take one path and state one rule.
+  - The generatedSources pair: the stub build gives broken.test's run a failure that names one upstream task, and the test command attaches that failure to broken.test whichever task it names. Mill and the MP-018 walk decide which task failed. The compile scenario stays, because its module, cause and failure are those of MP-033's contract scenario. Its `--keep-going` is a condition that the stub build stands in for, as it stands in for `mill -j 2`, and not a check, so its wording stays under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5. The plugin's evaluator runs with `failFast` off with or without that flag (MP-013).
+  - MP-033's scenario also checks that broken.test is aborted with one failure containing `broken.test.compile Compilation failed`. That check is the Mill half that the first analysis § 5.1 gives MP-033: it shows that the real evaluator's failure reaches the module, which no in-memory test can show. It is therefore not a second test of the in-memory scenario's rule.
+  - The no-permission pair: `ConsolidatedOutputFiles.delete` stops at the first target whose delete fails, and the test command then stops before any test starts, whatever the failure. Only `ConsolidatedOutputFile.delete`, which the MP-001 target replaces, decides whether the path holds a folder or a file without delete permission. The folder scenario stays, because its steps state every check of the other scenario and one more: the folder is kept, which in memory shows that the test command writes nothing to the path after the failure.
+- **End state** Delete; the remaining tests are those named above.
+- **Depends on** MP-004, MP-019, MP-033, MP-054.
+- **Source** First analysis § 1.2, Other specs, row `…OutputFilesSpec.scala:164` (no delete permission, Windows), and § 1.4, rows `EverySelectedModuleRunsSpec.scala:179` and `:203` (generatedSources throws).
 
 ### MP-065 Delete the scenarios that K:evaluator-execute covers
 
