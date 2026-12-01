@@ -20,7 +20,6 @@ import org.scalatest.events.TestIgnored
 import org.scalatest.events.TestStarting
 import org.scalatest.events.TestSucceeded
 import org.scalatest.featurespec.AnyFeatureSpec
-import org.scalatest.tagobjects.Slow
 import org.scalatest.tools.TestEventLogLine.nodeEvent
 
 final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogRunScenarios {
@@ -294,7 +293,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
 
   Feature("The run in its test event log") {
 
-    Scenario("A slowpoke alert", Slow) {
+    Scenario("A slowpoke alert") {
       Given("an AnyFunSuite whose one test sleeps 3 seconds, then succeeds")
       When("a build tool runs it with the runner argument and -W 1 1")
       val run = runByScalaTestRunner(List("samples.SlowSuite"), withEventLog = true, slowpokeDetection = Some(SlowpokeConfig(1000L, 1000L)))
