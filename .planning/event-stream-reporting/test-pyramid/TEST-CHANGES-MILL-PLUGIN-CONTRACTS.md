@@ -65,7 +65,7 @@ Entries MP-027 to MP-043 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 
 - **Subject** `IT/EverySelectedModuleRunsSpec.scala`, "A test of alpha.test fails and broken.test does not compile". It covers K:evaluator-execute (`FailFastOffEvaluator.from` and the two `execute` calls in `S/TestCommand.scala`), the `Failure` branch of K:evaluated-task-results, and K:command-result.
 - **Problem** Out of place in part: today it asserts only the console message, so it does not show that the other modules kept going (first analysis "How this was checked", qualification 2).
-- **End state** Keep out-of-process, with the extension the first analysis § 5.1 gives for K:evaluator-execute. Tag it Core in place of "A test of alpha.test fails, flags none".
+- **End state** Keep out-of-process, with the extension the first analysis § 5.1 gives for K:evaluator-execute. Tag it Core in place of "A test of alpha.test fails, flags none". The extension's wait sits on the compile of `beta`, the module that beta.test depends on through `moduleDeps`, not on beta.test's own compile. That way the run also shows that the check before any test starts does not compile a test module's `moduleDeps`, which MP-065's deleted scenario "late.test compiles only after a test of alpha.test has run" showed.
 - **Source** First analysis § 5.1 (K:evaluator-execute, K:evaluated-task-results, K:command-result).
 
 ## Worker process result

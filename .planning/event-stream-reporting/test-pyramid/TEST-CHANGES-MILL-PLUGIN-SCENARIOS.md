@@ -1,6 +1,6 @@
 # Mill plugin: integration scenarios that go
 
-Entries MP-044 to MP-071 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUGIN.md), whose § Conventions defines the path prefixes, the seam names, the two analyses cited here, and what a move of a scenario keeps. Each entry deletes, moves or converts integration scenarios of `mill-plugin/plugin/integration/src/`. A scenario named with `<…>` stands for each of its variants. The entries are grouped by the production unit or seam that holds each scenario's rule. The groups are in dependency order, so the ids do not run in sequence.
+Entries MP-044 to MP-072 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUGIN.md), whose § Conventions defines the path prefixes, the seam names, the two analyses cited here, and what a move of a scenario keeps. Each entry deletes, moves or converts integration scenarios of `mill-plugin/plugin/integration/src/`. A scenario named with `<…>` stands for each of its variants. The entries are grouped by the production unit or seam that holds each scenario's rule. The groups are in dependency order, so the ids do not run in sequence.
 
 ## Arguments and output files: `TestCommandArguments` and `ConsolidatedOutputFiles`
 
@@ -94,7 +94,7 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
 
 ### MP-045 Delete the formatting-character scenarios that repeat the library
 
-- **Subject** `IT/TestCommandFormattingCharactersSpec.scala`, 17 of its 19 testcases. Each scenario, then its remaining test in `C/HumanReadableFormattingSpec.scala` unless another file is named:
+- **Subject** `IT/TestCommandFormattingCharactersSpec.scala`, 18 of its 19 testcases. Each scenario, then its remaining test in `C/HumanReadableFormattingSpec.scala` unless another file is named:
   - "Human-readable output <on stdout, in tests.txt> without w is in colour" (×2): "An output without `w` is in colour".
   - "Human-readable output <on stdout, in tests.txt> with w has no colour" (×2): "An output with `w` has no colour".
   - "With d, the line for <the test pushes, the scope A stack, the suite StackSpec> ends with its duration" (×3): "With `d`, the line of each test, scope, suite and module with a duration ends with that duration".
@@ -103,11 +103,12 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
   - "With d, a stopped run's line ends with the run's duration": "With `d`, <ended>'s line ends with the duration its <closing event> carries".
   - "With d, the line of <a run that completed, the root, which has no error or output attached> stays hidden" (×2): "With `d`, a completed run with no output shows no line", "With `d`, a root with nothing attached shows no line".
   - "With d, the line for the test peeks, which has no duration, is unchanged": "With `d`, the line of an ignored test carries no duration".
+  - "With d, the line for the module core.test, which has no duration, is unchanged", where core.test fails to compile: "With `d`, the line of a module whose tests did not start carries no duration"; MP-033 for Mill not running the tests of a module whose compile failed.
   - "w on -oH leaves the file's colour": `C/ConsolidatedWritersSpec.scala` "`w` on one output leaves another output in colour".
-- **Problem** Duplicate. Colour through Mill's console is K:stdout-writer.
-- **End state** Delete; the remaining tests are those named above, with MP-035. MP-054 and MP-057 move the other two testcases.
-- **Depends on** MP-035, MP-048.
-- **Source** First analysis § 1.2, Other specs, `TestCommandFormattingCharactersSpec.scala` rows.
+- **Problem** Duplicate. Colour through Mill's console is K:stdout-writer. The first analysis § 1.4 places the module scenario under R1, but on the code `TestCommandRun` gives no module a time, so an in-memory test of that scenario cannot fail on the test command's own handling.
+- **End state** Delete; the remaining tests are those named above, with MP-035. MP-057 moves the other testcase.
+- **Depends on** MP-033, MP-035, MP-048.
+- **Source** First analysis § 1.2, Other specs, `TestCommandFormattingCharactersSpec.scala` rows, and § 1.4, row `TestCommandFormattingCharactersSpec.scala:218`.
 
 ### MP-046 Delete the other scenarios that repeat the library
 
@@ -178,9 +179,8 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
 
 - **Subject**
   - `IT/EverySelectedModuleRunsSpec.scala`: "broken.test does not compile, flags --keep-going"; "broken.test's tests cannot start: whose mvnDeps holds com.example::absent:0.0.1, …"; "broken.test's tests cannot start: whose generatedSources task throws an exception …"; "A test of alpha.test fails and the JSON output cannot be written".
-  - `IT/TestCommandOutputFilesSpec.scala`: "A file an earlier test command wrote is gone before the first test starts"; "A test module the test command cannot run leaves no file at the path"; "A folder at the -fH path fails the test command before any test starts"; "An -fH path inside a file fails the test command with the other outputs written".
-  - `IT/JsonOutputArgumentSpec.scala`: "No file is at the path while the run executes"; "A folder at the path fails the test command before any test starts, naming the path, and is kept"; "A path inside a regular file fails the test command after the runs end, naming the path, and the human-readable output is still written".
-  - `IT/TestCommandFormattingCharactersSpec.scala`: "With d, the line for the module core.test, which has no duration, is unchanged", where core.test fails to compile.
+  - `IT/TestCommandOutputFilesSpec.scala`: "A file an earlier test command wrote is gone before the first test starts"; "A test module the test command cannot run leaves no file at the path"; "An -fH path inside a file fails the test command with the other outputs written".
+  - `IT/JsonOutputArgumentSpec.scala`: "A folder at the path fails the test command before any test starts, naming the path, and is kept".
   - `IT/ModuleFolderIntegrationSpec.scala`: "A test command that fails on a framework argument leaves the file an earlier test command left in the module folder".
 - **Problem** Out of place. Each checks the test command's own step order or per-module failure handling, which has no seam until R1 (and R3 for the two `broken.test` compile and `generatedSources` scenarios).
 - **End state** Move to the MP-014 class over a stub of its trait, with the MP-001 target for a file failure and the MP-018 walk for an upstream failure. Each scenario's Mill half is the contract test of its seam, named in the first analysis § 1.4.
@@ -194,6 +194,17 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
 - **End state** Move to the MP-014 class, recording the clearing operation of MP-015. MP-016 shows the real operation empties a folder.
 - **Depends on** MP-015, MP-016.
 - **Source** First analysis § 1.4 (rows marked R2).
+
+### MP-072 Delete the output-file scenarios that a moved R1 scenario repeats
+
+- **Subject** Each scenario, then the scenario that MP-054 moves and that is its remaining test:
+  - `IT/JsonOutputArgumentSpec.scala` "No file is at the path while the run executes": `IT/TestCommandOutputFilesSpec.scala` "A file an earlier test command wrote is gone before the first test starts".
+  - `IT/TestCommandOutputFilesSpec.scala` "A folder at the -fH path fails the test command before any test starts": `IT/JsonOutputArgumentSpec.scala` "A folder at the path fails the test command before any test starts, naming the path, and is kept".
+  - `IT/JsonOutputArgumentSpec.scala` "A path inside a regular file fails the test command after the runs end, naming the path, and the human-readable output is still written": `IT/TestCommandOutputFilesSpec.scala` "An -fH path inside a file fails the test command with the other outputs written".
+- **Problem** Duplicate. The first analysis § 1.4 gives each scenario its own row, but on the code `ConsolidatedOutputFiles` deletes and writes an `-fH` file and an `-fJ` file through one path, with no branch on the output's letter. Each pair therefore states one rule at the MP-014 class. In the second and third pairs, the remaining scenario's steps state every check of the deleted one and one more: that the folder is kept, and that another output file is still written. In the first pair, neither scenario states more, and the remaining one is in the feature that covers both kinds of `-f` file.
+- **End state** Delete; the remaining tests are those named above, as MP-054 moves them.
+- **Depends on** MP-054.
+- **Source** First analysis § 1.4, rows `TestCommandOutputFilesSpec.scala:126`, `:164`, `:178` and `JsonOutputArgumentSpec.scala:54`, `:73`, `:92`.
 
 ### MP-065 Delete the scenarios that K:evaluator-execute covers
 
