@@ -11,22 +11,32 @@ private[mill] final class TestCommandWorld private (
 
   private val modulesOfTheBuild = mutable.Buffer.empty[ResolvedModule[Unit]]
   private val suitesOfTheBuild = mutable.Buffer.empty[(ModuleName, Seq[SampleSuite])]
+  private var changesToTheBuild: StubTestCommandBuild => StubTestCommandBuild = identity
   private var buildMade = false
 
   val outputFiles: WorkspaceOutputFiles = new WorkspaceOutputFiles
 
   lazy val build: StubTestCommandBuild = {
     buildMade = true
-    stubBuildRunning(suitesOfTheBuild.toSeq)
+    changesToTheBuild(stubBuildRunning(suitesOfTheBuild.toSeq))
   }
 
   lazy val testCommand: TestCommandUnderTest = new TestCommandUnderTest(buildTheTestCommandRunsIn(build, modulesOfTheBuild.toSeq), outputFiles.targetAt)
 
   def adding(modulesToSelectAmong: Seq[ResolvedModule[Unit]], suites: (String, Seq[SampleSuite])*): Unit = {
-    require(!buildMade, "the build's modules are fixed once the test command or its build is used")
+    requireTheBuildNotMade()
     modulesOfTheBuild ++= modulesToSelectAmong
     suitesOfTheBuild ++= suites.map((module, moduleSuites) => ModuleName(module) -> moduleSuites)
   }
+
+  /** This world, whose build is changed by `change` when it is made, and whose workspace is as it is. */
+  def withBuild(change: StubTestCommandBuild => StubTestCommandBuild): TestCommandWorld = {
+    requireTheBuildNotMade()
+    changesToTheBuild = changesToTheBuild.andThen(change)
+    this
+  }
+
+  private def requireTheBuildNotMade(): Unit = require(!buildMade, "the build is fixed once the test command or its build is used")
 }
 
 private[mill] object TestCommandWorld {

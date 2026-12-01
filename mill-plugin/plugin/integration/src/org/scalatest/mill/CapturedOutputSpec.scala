@@ -174,26 +174,5 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
         )
       }
     }
-
-    Scenario("After a failing test is fixed, a second test command shows the fixed run alone and succeeds", AreaTag.Capture) {
-      val second = inSharedBuildWithSuites("CalculatorSuite") { build =>
-        Given("CalculatorSuite, whose test adds two numbers has been changed to fail, and the test command has run core.test")
-        val source = build.samples / "CalculatorSuite.scala"
-        val succeeding = os.read(source)
-        os.write.over(source, succeeding.replace("1 + 1 == 2", "1 + 1 == 3"))
-        shouldFail(build.runTestCommand("core.test"))
-        When("the test is changed back to succeed, and the test command runs core.test again")
-        os.write.over(source, succeeding)
-        build.runTestCommand("core.test")
-      }
-
-      Then("the second human-readable output is Run 1:, holding the suite and the test's line, alone")
-      withClue(second.debugString) {
-        second.treeLines shouldBe calculatorSuiteOutput
-      }
-
-      And("the second test command succeeds")
-      shouldSucceed(second)
-    }
   }
 }

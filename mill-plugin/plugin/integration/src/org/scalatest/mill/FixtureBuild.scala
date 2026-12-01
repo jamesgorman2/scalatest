@@ -40,12 +40,6 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def markers: Seq[String] = os.list(markersFolder).map(_.last).sorted
 
-  def markerFile(marker: TestMarker): os.Path = markersFolder / marker.fileName
-
-  // Unlike `markers`, this does not fail where the markers folder does not exist, e.g. where no test ran and no set-up
-  // created it.
-  def hasMarker(marker: TestMarker): Boolean = os.exists(markerFile(marker))
-
   def modulesFolder: os.Path = workspace / "out" / "org.scalatest.mill.TestCommandModule" / "modules"
 
   def moduleFolder: os.Path = modulesFolder / "core.test"
@@ -107,19 +101,6 @@ final class FixtureBuild(tester: IntegrationTester) {
     addToTestModule(moduleArguments.map(argument => s"\"$argument\"").mkString("def testArgsDefault = Seq(", ", ", ")"))
 
   def appendToBuild(definition: String): Unit = editBuild(build => s"$build\n$definition\n")
-
-  def addMunitTestModule(): Unit =
-    appendToBuild(
-      Seq(
-        "object munit extends ScalaModule {",
-        s"  def scalaVersion = \"$scalaVersion\"",
-        "",
-        "  object test extends ScalaTests, TestModule.Munit {",
-        "    def mvnDeps = Seq(mvn\"org.scalameta::munit::1.2.4\")",
-        "  }",
-        "}"
-      ).mkString("\n")
-    )
 
   def addScalaTestModule(module: String, testModuleMembers: String*): Unit =
     appendToBuild(

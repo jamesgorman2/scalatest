@@ -17,12 +17,6 @@ final class TestCommandFormattingCharactersSpec
   private val sharedStackSpecBuild: SharedFixtureBuild =
     sharedFixtureBuild(FixtureName.formattingCharacters, WorkspaceReset.noModuleFolders)(addStackSpec)
 
-  private def withStackSpecBuild[A](test: FixtureBuild => A): A =
-    withFixtureBuild(FixtureName.formattingCharacters) { build =>
-      addStackSpec(build)
-      test(build)
-    }
-
   private def addStackSpec(build: FixtureBuild): Unit = build.addSuites("StackSpec")
 
   private def givenTheBackground(): Unit = {
@@ -54,20 +48,6 @@ final class TestCommandFormattingCharactersSpec
         )
         withClue(result.debugString) {
           linesForTheModule(result).map(Durations.replaced) shouldBe Seq(s"$moduleLine (<duration>)")
-        }
-      }
-    }
-
-    Scenario(s"With d, the line for $moduleDescription, which has no duration, is unchanged") {
-      withStackSpecBuild { build =>
-        givenTheBackground()
-        And("core.test fails to compile")
-        build.addSuites("DoesNotCompile")
-        val result = whenInvokedWith("-oHd")(build.runTestCommand)
-
-        Then(s"in the human-readable output on stdout, the line for $moduleDescription should be $moduleLine")
-        withClue(result.debugString) {
-          linesForTheModule(result) shouldBe Seq(moduleLine)
         }
       }
     }

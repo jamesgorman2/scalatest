@@ -105,8 +105,6 @@ final class JsonNode(val raw: ujson.Value) extends JsonWrapper {
       case found => throw new NoSuchElementException(s"The JSON output holds ${found.size} nodes of kind ${kind.json} named $name: $raw")
     }
 
-  def testOutcome(name: String): Option[String] = nodes.find(found => found.kind == NodeKind.Test && found.name == name).flatMap(_.outcome)
-
   def output: Seq[OutputItem] = field("output").toSeq.flatMap(_.arr).map(new OutputItem(_))
 
   def infoMessagesInSubtree: Seq[String] = nodes.flatMap(_.output).filter(_.kind == OutputItemKind.Info).map(_.message)

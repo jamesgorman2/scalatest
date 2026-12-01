@@ -30,12 +30,8 @@ private[mill] final class TestCommandUnderTest(
 
   def stdoutWithoutColourOrIndent: Seq[String] = HumanReadableLines.withoutColourOrIndent(stdout)
 
-  /** The human-readable output written to stdout, without colour, given `-oHw`, without its summary line. */
+  /** The human-readable output written to stdout, without its summary line. */
   def stdoutWithoutSummaryLine: Seq[String] = stdoutLines.toSeq.dropRight(1)
-
-  /** The lines under the module's line in the human-readable output written to stdout, given `-oHw`. */
-  def stdoutUnderModule(module: String): Seq[String] =
-    stdoutLines.toSeq.dropWhile(_ != s"[$module]").drop(1).takeWhile(_.startsWith(" "))
 }
 
 private[mill] object TestCommandUnderTest {

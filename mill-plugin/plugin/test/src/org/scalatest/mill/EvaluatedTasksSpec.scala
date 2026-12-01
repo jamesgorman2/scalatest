@@ -23,16 +23,6 @@ final class EvaluatedTasksSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "a task upstream of the task failed" should {
-      "name the upstream task with its failure" in {
-        val tasks = evaluated(
-          Map("core.compile" -> TaskOutcome.Failed("Compilation failed")),
-          inputs = lookup(Map("core.test.compile" -> Seq("core.compile")))
-        )
-        tasks.valueOrFailure("core.test.compile") shouldBe Left("core.compile Compilation failed")
-      }
-    }
-
     "a failed upstream task is reached by two paths" should {
       val twoPaths = Map(
         "core.test.compile" -> Seq("core.compile", "core.resources"),

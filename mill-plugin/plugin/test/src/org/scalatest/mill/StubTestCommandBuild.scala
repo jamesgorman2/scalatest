@@ -97,6 +97,14 @@ private[mill] final class StubTestCommandBuild(
 
   def allowingWritesAnywhere[A](write: => A): A = steps.allowingWritesAnywhere(write)
 
+  /** This build, also holding the module, which its check gives `check`. */
+  def withModule(module: SelectedModule[Unit], check: ModuleCheck): StubTestCommandBuild =
+    new StubTestCommandBuild(modules :+ module, suites, checkFailures, checks.updated(module.name, check), runFailures, steps, selection)
+
+  /** This build, with the module holding `moduleSuites` in place of its own. */
+  def withSuites(module: ModuleName, moduleSuites: Seq[SampleSuite]): StubTestCommandBuild =
+    new StubTestCommandBuild(modules, suites.updated(module, moduleSuites), checkFailures, checks, runFailures, steps, selection)
+
   private def suitesRun: Seq[SampleSuite] = ran.flatMap(module => suites.getOrElse(module.name, Nil))
 
   private def suiteTestsRun: Seq[String] = suitesRun.flatMap(suite => suite.tests.map(test => s"${suite.name}.${test.name}"))

@@ -17,9 +17,6 @@ final case class SampleTestSource(name: String, tag: Option[SampleTag]) {
 
   def withBody(body: String): String = declaration + s"{ $body }"
 
-  def creatingFileInWorkingDirectory(fileName: String): String =
-    withBody(s"""java.nio.file.Files.write(java.nio.file.Paths.get("$fileName"), Array.emptyByteArray)""")
-
   def failing: String = withBody("""fail("fails as the scenario asks")""")
 
   // The several-modules fixture's suites tag none of their tests.
@@ -29,12 +26,4 @@ final case class SampleTestSource(name: String, tag: Option[SampleTag]) {
 enum SampleTest(val source: SampleTestSource) {
   case Fast extends SampleTest(SampleTestSource("fast", Some(SampleTag.Fast)))
   case Slow extends SampleTest(SampleTestSource("slow", None))
-}
-
-final case class TestMarker(suite: String, test: String, fileStem: String) {
-  def fileName: String = s"$suite.$fileStem"
-}
-
-object TestMarker {
-  def apply(suite: String, test: String): TestMarker = TestMarker(suite, test, test)
 }

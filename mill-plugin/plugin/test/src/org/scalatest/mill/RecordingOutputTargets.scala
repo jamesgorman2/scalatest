@@ -6,16 +6,18 @@ import java.nio.file.Path
 import scala.collection.mutable
 
 /**
- * Builds in-memory consolidated output targets, and records each delete and each output written through them.
+ * Builds in-memory consolidated output targets, and records each delete and each output written through them. Each
+ * parameter is checked at each delete or write, so it can answer from what the test has set up by then.
  *
- * @param undeletable the paths whose target fails to delete, as a folder at the path does
+ * @param undeletable whether a path's target fails to delete, as a folder at the path does
  * @param withoutDeletePermission whether a path's target fails to delete, as a file the test command has no permission
- *   to delete does, checked at each delete
+ *   to delete does
+ * @param unwritable whether a path's target fails to write, as a path inside a regular file does
  */
 private[mill] final class RecordingOutputTargets(
-    undeletable: Set[Path] = Set.empty,
+    undeletable: Path => Boolean = _ => false,
     withoutDeletePermission: Path => Boolean = _ => false,
-    unwritable: Set[Path] = Set.empty
+    unwritable: Path => Boolean = _ => false
 ) {
 
   private val deletedPaths: mutable.Buffer[Path] = mutable.Buffer.empty
@@ -31,7 +33,7 @@ private[mill] final class RecordingOutputTargets(
   private final class Target(path: Path, letter: OutputLetter) extends ConsolidatedOutputTarget {
 
     def delete(): Either[TestCommandFailure, Unit] =
-      if (undeletable.contains(path))
+      if (undeletable(path))
         Left(TestCommandFailure.OutputPathIsFolder(ConsolidatedOutputFile(path, letter)))
       else if (withoutDeletePermission(path))
         Left(TestCommandFailure.OutputFileNotDeleted(ConsolidatedOutputFile(path, letter), new AccessDeniedException(path.toString)))
@@ -41,7 +43,7 @@ private[mill] final class RecordingOutputTargets(
       }
 
     def write(writeOutput: (String => Unit) => Unit): Either[OutputFileNotWritten, Unit] =
-      if (unwritable.contains(path))
+      if (unwritable(path))
         Left(OutputFileNotWritten(ConsolidatedOutputFile(path, letter), new IOException(s"$path cannot be written"), None))
       else {
         val output = new StringBuilder

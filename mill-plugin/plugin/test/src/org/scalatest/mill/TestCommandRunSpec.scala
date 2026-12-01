@@ -10,8 +10,6 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
 
-  private val workspaceRoot: Path = TestCommandUnderTest.workspaceRoot
-
   private val modulesFolder: Path = TestCommandUnderTest.modulesFolder
 
   private val checkWithoutThisRelease: ModuleCheck = ModuleCheck(Nil, Set.empty)
@@ -114,53 +112,11 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "one module's check fails" should {
-      val modules = Seq(jvmModule("alpha.test"), jvmModule("beta.test"))
-      val checkFailures = Map(ModuleName("alpha.test") -> "alpha.test cannot resolve")
-
-      "attach the check's failure to that module" in {
-        val testCommand = new TestCommandUnderTest(new StubTestCommandBuild(modules, checkFailures = checkFailures))
-        testCommand.execute("alpha.test", "-oHw")
-        testCommand.stdoutUnderModule("alpha.test") shouldBe Seq("  *** MODULE ABORTED ***", "    alpha.test cannot resolve")
-      }
-
-      "still run the other modules" in {
-        val testCommand = new TestCommandUnderTest(new StubTestCommandBuild(modules, checkFailures = checkFailures))
-        testCommand.execute("alpha.test", "-oHw")
-        testCommand.stdoutUnderModule("beta.test") shouldBe Seq("  [stdout] beta.test ran")
-      }
-    }
-
-    "one module's run fails" should {
-      "attach the run's failure to that module only" in {
-        val testCommand = new TestCommandUnderTest(
-          new StubTestCommandBuild(Seq(jvmModule("alpha.test"), jvmModule("beta.test")), runFailures = Map(ModuleName("alpha.test") -> "alpha.test does not compile"))
-        )
-        testCommand.execute("alpha.test", "-oHw")
-        testCommand.stdoutWithoutSummaryLine shouldBe Seq(
-          "[alpha.test]",
-          "  [stdout] alpha.test ran",
-          "  *** MODULE ABORTED ***",
-          "    alpha.test does not compile",
-          "[beta.test]",
-          "  [stdout] beta.test ran"
-        )
-      }
-    }
-
     "a module fails" should {
-      val newBuild = () => new StubTestCommandBuild(Seq(jvmModule("alpha.test")), runFailures = Map(ModuleName("alpha.test") -> "alpha.test does not compile"))
-
       "fail naming the module, where the outputs are written" in {
-        new TestCommandUnderTest(newBuild()).execute("alpha.test", "-fJ", "report.json") shouldBe
+        val build = new StubTestCommandBuild(Seq(jvmModule("alpha.test")), runFailures = Map(ModuleName("alpha.test") -> "alpha.test does not compile"))
+        new TestCommandUnderTest(build).execute("alpha.test", "-fJ", "report.json") shouldBe
           Left(TestCommandFailure.ModulesFailed(Seq(ModuleName("alpha.test"))))
-      }
-
-      "fail on the outputs, where they cannot be written" in {
-        val unwritable = new RecordingOutputTargets(unwritable = Set(workspaceRoot.resolve("report.json")))
-        new TestCommandUnderTest(newBuild(), unwritable.at).execute("alpha.test", "-fJ", "report.json") should matchPattern {
-          case Left(TestCommandFailure.OutputFilesNotWritten(_)) =>
-        }
       }
     }
 

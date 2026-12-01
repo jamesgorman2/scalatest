@@ -5,7 +5,20 @@ import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.RunEvent
 
-private[mill] final case class SampleTest(name: String, failureMessage: Option[String] = None, stdoutLines: Seq[String] = Nil)
+/** @param failureWhenRun runs the test, and gives the message it fails with, or none where it succeeds */
+private[mill] final class SampleTest(val name: String, val stdoutLines: Seq[String], failureWhenRun: () => Option[String]) {
+
+  def run(): Option[String] = failureWhenRun()
+}
+
+private[mill] object SampleTest {
+
+  def apply(name: String, failureMessage: Option[String] = None, stdoutLines: Seq[String] = Nil): SampleTest =
+    new SampleTest(name, stdoutLines, () => failureMessage)
+
+  /** A test that, each time it runs, does what `run` does, and fails with the message `run` gives, where it gives one. */
+  def running(name: String)(run: => Option[String]): SampleTest = new SampleTest(name, Nil, () => run)
+}
 
 private[mill] final case class SampleSuite(name: String, tests: Seq[SampleTest]) {
 
@@ -21,7 +34,7 @@ private[mill] final case class SampleSuite(name: String, tests: Seq[SampleTest])
 
   private def events: Seq[String] = {
     val testEvents = tests.flatMap { test =>
-      val ended = test.failureMessage.fold(""""event":"TestSucceeded"""")(message => s""""event":"TestFailed","message":"$message"""")
+      val ended = test.run().fold(""""event":"TestSucceeded"""")(message => s""""event":"TestFailed","message":"$message"""")
       Seq(s""""node":${testId(test)},"executions":[1,1],"event":"TestStarting"""", s""""node":${testId(test)},"executions":[1,1],$ended""")
     }
     (s""""node":$id,"executions":[1],"event":"SuiteStarting"""" +: testEvents) :+ s""""node":$id,"executions":[1],"event":"SuiteCompleted""""
@@ -42,7 +55,7 @@ private[mill] object SampleSuite {
       suites.flatMap(_.tests).flatMap(_.stdoutLines).foreach(line => feed.add(CapturedLine.Stdout(line)))
     }
 
-  private def eventLog(suites: Seq[SampleSuite]): Seq[String] = {
+  def eventLog(suites: Seq[SampleSuite]): Seq[String] = {
     val structure = s"""{"item":"structure","nodes":[${suites.flatMap(_.structureNodes).mkString(",")}]}"""
     val events = suites.flatMap(_.events).zipWithIndex.map { (event, index) =>
       s"""{"item":"event",$event,"threadName":"main","timeStamp":${index + 1}}"""

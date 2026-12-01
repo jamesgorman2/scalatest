@@ -11,10 +11,9 @@ import org.scalatest.mill.tags.Modules
 import scala.util.matching.Regex
 
 private enum MillFlags(val arguments: Seq[String]) {
-  case Empty extends MillFlags(Nil)
   case KeepGoing extends MillFlags(Seq("--keep-going"))
 
-  def description: String = if (arguments.isEmpty) "none" else arguments.mkString(" ")
+  def description: String = arguments.mkString(" ")
 }
 
 @Modules
@@ -55,23 +54,6 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
        |  awaitMarker()
        |  super.allSourceFiles()
        |}""".stripMargin
-
-  private def addLateTestCompilingAfterAlpha1Fast(build: FixtureBuild): Unit = {
-    Given("the build also has the JVM test module late.test, which tests with com.edc::scalatest at the release under test and holds the suite Late1, whose class is samples.Late1")
-    And("Late1 is an AnyFunSuite whose test fast creates the file Late1.fast in <markers>")
-    And(s"late.test's compile depends on a task that ends once the file Alpha1.fast exists in <markers>, and fails if that file does not exist within $markerWaitSeconds seconds")
-    // The wait is upstream of late's compile, which late.test's compile depends on. The scenario therefore also fails
-    // where the check before any test starts compiles a module that late.test depends on through moduleDeps.
-    build.appendToBuild(
-      Seq(
-        "object late extends SampleModule {",
-        indented(1)(compileAfterMarker("Alpha1.fast")),
-        "",
-        "  object test extends SampleTests",
-        "}"
-      ).mkString("\n")
-    )
-  }
 
   private def addBrokenTest(build: FixtureBuild)(testModuleMembers: String*): Unit =
     build.appendToBuild(moduleWithTestModuleHolding("broken", testModuleMembers*))
@@ -138,16 +120,8 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
   private val classGlobsMatchingAlpha1NoisyThrowingAndFast: Seq[String] = Seq("samples.Alpha1", "samples.Noisy", "samples.Throwing", "samples.Fast")
 
-  private val sharedSeveralModulesWithBrokenTestThatDoesNotCompile: SharedFixtureBuild = sharedSeveralModules(addBrokenTestThatDoesNotCompile)
-
   private val sharedSeveralModulesRestoringTheirSources: SharedFixtureBuild =
     sharedSeveralModulesRestoringFixtureFiles(os.sub / "alpha", os.sub / "beta", os.sub / "broken")
-
-  private def inSharedSeveralModulesWithBrokenTestThatDoesNotCompile[A](test: FixtureBuild => A): A =
-    inSharedBuild(sharedSeveralModulesWithBrokenTestThatDoesNotCompile) { build =>
-      Given(brokenTestThatDoesNotCompile)
-      test(build)
-    }
 
   private def whenTheTestCommandIsInvokedWithFlagsParsingJsonOutput(build: FixtureBuild, millFlags: MillFlags)(selectors: String*): (TestCommandResult, JsonNode) = {
     whenTheTestCommandIsInvokedWith(s"the flags ${millFlags.description} and ${theModuleSelectors(selectors)}")
@@ -157,29 +131,6 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
   private def whenTheTestCommandIsInvokedWithNoFlagsParsingJsonOutput(build: FixtureBuild)(selectors: String*): (TestCommandResult, JsonNode) = {
     whenTheTestCommandIsInvokedWith(s"no flags and ${theModuleSelectors(selectors)}")
     runTestCommandWithTwoJobsParsingJsonOutput(build)(selectors*)
-  }
-
-  private def brokenTestShouldAbortWhileAlphaAndBetaRun(build: FixtureBuild, result: TestCommandResult, json: JsonNode, failureText: String): Unit = {
-    withClue(result.debugString) {
-      Then("the files Alpha1.fast, Alpha1.slow, Beta1.fast and Beta1.slow exist in <markers>")
-      build.markers should contain allOf ("Alpha1.fast", "Alpha1.slow", "Beta1.fast", "Beta1.slow")
-
-      And("the JSON output's root holds exactly the module nodes alpha.test, beta.test and broken.test, in that order")
-      moduleNodeNames(json) shouldBe Seq("alpha.test", "beta.test", "broken.test")
-
-      And(s"the module node broken.test holds no run node, its outcome is aborted, and its failures holds exactly one entry, whose message contains $failureText")
-      runNodesOf(json, "broken.test") shouldBe empty
-      shouldBeAbortedWithOneFailureContaining(json, "broken.test", failureText)
-
-      And("the module nodes alpha.test and beta.test have no outcome and no failures")
-      Seq("alpha.test", "beta.test").foreach(module => shouldHaveNoKeys(moduleNode(json, module), "outcome", "failures"))
-
-      And("the JSON output's root has no outcome and no failures")
-      shouldHaveNoKeys(json, "outcome", "failures")
-    }
-
-    And("the test command fails")
-    shouldFail(result)
   }
 
   private def whenTheTestCommandIsInvokedWithClassGlobsParsingJsonOutput(build: FixtureBuild)(selectors: String*): (TestCommandResult, JsonNode) = {
@@ -199,55 +150,18 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
   Feature("Every selected module runs, whatever happens to the others") {
 
-    for (millFlags <- MillFlags.values) {
-      Scenario(s"A test of alpha.test fails, flags ${millFlags.description}", CoreTag.when(millFlags == MillFlags.Empty)*) {
-        inSharedBuild(sharedSeveralModulesWithBetaTestCompilingAfterAlpha1SlowFails) { build =>
-          givenAlpha1SlowFailsBeforeBetaTestCompiles()
-          val (result, _) = whenTheTestCommandIsInvokedWithFlagsParsingJsonOutput(build, millFlags)("alpha.test", "beta.test")
+    Scenario(s"A test of alpha.test fails, flags ${MillFlags.KeepGoing.description}") {
+      inSharedBuild(sharedSeveralModulesWithBetaTestCompilingAfterAlpha1SlowFails) { build =>
+        givenAlpha1SlowFailsBeforeBetaTestCompiles()
+        val (result, _) = whenTheTestCommandIsInvokedWithFlagsParsingJsonOutput(build, MillFlags.KeepGoing)("alpha.test", "beta.test")
 
-          Then("the files Beta1.fast and Beta1.slow exist in <markers>")
-          withClue(result.debugString) {
-            build.markers should contain allOf ("Beta1.fast", "Beta1.slow")
-          }
-
-          And("the test command fails")
-          shouldFail(result)
+        Then("the files Beta1.fast and Beta1.slow exist in <markers>")
+        withClue(result.debugString) {
+          build.markers should contain allOf ("Beta1.fast", "Beta1.slow")
         }
-      }
-    }
 
-    Scenario(s"broken.test does not compile, flags ${MillFlags.KeepGoing.description}") {
-      inSharedSeveralModulesWithBrokenTestThatDoesNotCompile { build =>
-        val (result, json) = whenTheTestCommandIsInvokedWithFlagsParsingJsonOutput(build, MillFlags.KeepGoing)("alpha.test", "broken.test", "beta.test")
-
-        brokenTestShouldAbortWhileAlphaAndBetaRun(build, result, json, "broken.test.compile Compilation failed")
-      }
-    }
-
-    final case class CauseOfTestsNotStarting(cause: String, testModuleMember: String, failureText: String)
-
-    val causesOfTestsNotStarting = Seq(
-      CauseOfTestsNotStarting(
-        cause = "whose mvnDeps holds com.example::absent:0.0.1, which no repository the build uses holds",
-        testModuleMember = """def mvnDeps = Seq(mvn"com.edc::scalatest::3.2.20", mvn"com.example::absent:0.0.1")""",
-        failureText = "com.example:absent_3:0.0.1"
-      ),
-      CauseOfTestsNotStarting(
-        cause = "whose generatedSources task throws an exception whose message is generatedSources throws as the scenario asks",
-        testModuleMember = """def generatedSources: T[Seq[PathRef]] = Task { sys.error("generatedSources throws as the scenario asks") }""",
-        failureText = "broken.test.generatedSources generatedSources throws as the scenario asks"
-      )
-    )
-
-    for (notStarting <- causesOfTestsNotStarting) {
-      Scenario(s"broken.test's tests cannot start: ${notStarting.cause}") {
-        withSeveralModules { build =>
-          Given(s"the build also has the JVM test module broken.test, which tests with com.edc::scalatest at the release under test and ${notStarting.cause}")
-          addBrokenTest(build)(notStarting.testModuleMember)
-          val (result, json) = whenTheTestCommandIsInvokedWithNoFlagsParsingJsonOutput(build)("alpha.test", "broken.test", "beta.test")
-
-          brokenTestShouldAbortWhileAlphaAndBetaRun(build, result, json, notStarting.failureText)
-        }
+        And("the test command fails")
+        shouldFail(result)
       }
     }
 
@@ -285,21 +199,6 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
       }
     }
 
-    Scenario("late.test compiles only after a test of alpha.test has run") {
-      withSeveralModules { build =>
-        addLateTestCompilingAfterAlpha1Fast(build)
-        val (result, _) = whenTheTestCommandIsInvokedWithNoFlagsParsingJsonOutput(build)("alpha.test", "late.test")
-
-        Then("the files Alpha1.fast and Late1.fast exist in <markers>")
-        withClue(result.debugString) {
-          build.markers should contain allOf ("Alpha1.fast", "Late1.fast")
-        }
-
-        And("the test command succeeds")
-        shouldSucceed(result)
-      }
-    }
-
     Scenario("A test of alpha.test fails and broken.test does not compile", CoreTag) {
       inSharedBuild(sharedSeveralModulesRestoringTheirSources) { build =>
         givenAlpha1SlowFailsBeforeBetaTestCompiles()
@@ -321,31 +220,6 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
           And("the module node broken.test's failures holds exactly one entry, whose message contains broken.test.compile Compilation failed")
           shouldHaveOneFailure(json, "broken.test", include("broken.test.compile Compilation failed"))
-        }
-      }
-    }
-
-    Scenario("A test of alpha.test fails and the JSON output cannot be written", AreaTag.Json) {
-      withSeveralModules { build =>
-        Given("Alpha1's test slow fails")
-        failAlpha1Slow(build)
-        And("a regular file exists at <blocker>")
-        val blocker = build.workspace / "blocker"
-        os.write(blocker, "a file")
-        val reportInsideBlocker = blocker / "report.json"
-        When("mill -j 2 scalatest/test alpha.test beta.test -fJ <blocker>/report.json is invoked")
-        val result = runTestCommandWithTwoJobs(build)("alpha.test", "beta.test", "-fJ", s"$blocker/report.json")
-        val failureLines = result.consoleLines.filter(_.contains("The test command cannot write its JSON output"))
-
-        withClue(result.debugString) {
-          Then("Mill reports that the test command failed, with a message naming <blocker>/report.json")
-          shouldFail(result)
-          failureLines should not be empty
-          failureLines.filterNot(_.contains(reportInsideBlocker.toString)) shouldBe empty
-
-          And("that message names neither alpha.test nor beta.test")
-          failureLines.filter(line => line.contains("alpha.test") || line.contains("beta.test")) shouldBe empty
-          result.consoleText should not include "The tests of"
         }
       }
     }

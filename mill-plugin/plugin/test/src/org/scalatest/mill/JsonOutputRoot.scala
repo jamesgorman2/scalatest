@@ -19,6 +19,15 @@ private[mill] final class JsonOutputRoot private (fields: Map[String, JsonValue]
       )
     }
 
+  def holds(key: String): Boolean = node.holds(key)
+
+  def moduleNode(name: String): JsonOutputNode =
+    node.contents.find(_.name == name).getOrElse(throw new IllegalArgumentException(s"the root holds no module node $name"))
+
+  def testOutcome(test: String): Option[String] = node.nodes.find(found => found.kind == "test" && found.name == test).flatMap(_.outcome)
+
+  private def node: JsonOutputNode = new JsonOutputNode(fields)
+
   private def field(key: String): JsonValue = fields.getOrElse(key, throw new IllegalArgumentException(s"the root has no field $key"))
 }
 
@@ -26,19 +35,19 @@ private[mill] object JsonOutputRoot {
 
   def read(text: String): JsonOutputRoot = new JsonOutputRoot(fieldsOf(JsonReader.read(text)))
 
-  private def fieldsOf(value: JsonValue): Map[String, JsonValue] =
+  def fieldsOf(value: JsonValue): Map[String, JsonValue] =
     value match {
       case JsonValue.Object(fields) => fields.toMap
       case other => throw new IllegalArgumentException(s"$other is not a JSON object")
     }
 
-  private def itemsOf(value: JsonValue): Seq[JsonValue] =
+  def itemsOf(value: JsonValue): Seq[JsonValue] =
     value match {
       case JsonValue.Array(items) => items
       case other => throw new IllegalArgumentException(s"$other is not a JSON array")
     }
 
-  private def textOf(value: JsonValue): String =
+  def textOf(value: JsonValue): String =
     value match {
       case JsonValue.Text(text) => text
       case other => throw new IllegalArgumentException(s"$other is not a JSON string")
