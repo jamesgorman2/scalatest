@@ -50,8 +50,15 @@ final class EnvironmentOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("With propagateEnv true, a worker receives FIXTURE_OUTER from the environment in which mill started, under a Mill daemon started in another environment") {
       val secondModule = "other"
       val secondTestModule = s"$secondModule.test"
-      Given(s"core.test, whose propagateEnv is true, and a second module, $secondTestModule, whose propagateEnv is false and whose test sandboxing is off, hold the same suites")
-      And("both modules' forkEnv sets FIXTURE_FORK and FIXTURE_BOTH to from-forkEnv, and both set testReportXml to test-report.xml")
+      Given(
+        s"core.test and $secondTestModule have these test settings:" +
+          StepTable.of(
+            Seq("module", "propagateEnv", "test sandboxing", "forkEnv", "testReportXml"),
+            Seq("core.test", "true", "on", "FIXTURE_FORK=from-forkEnv, FIXTURE_BOTH=from-forkEnv", "test-report.xml"),
+            Seq(secondTestModule, "false", "off", "FIXTURE_FORK=from-forkEnv, FIXTURE_BOTH=from-forkEnv", "test-report.xml")
+          )
+      )
+      And(s"$secondTestModule holds the same suites as core.test")
       And(
         "the environment in which mill starts sets FIXTURE_OUTER and FIXTURE_BOTH to from-outer, " +
           "under a Mill daemon that an earlier mill command started in an environment setting neither"

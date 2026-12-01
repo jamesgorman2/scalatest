@@ -37,13 +37,21 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
 
     Scenario("Under test parallelism, each fork group runs its suites in one or two workers of its own", CoreTag) {
       Given(
-        s"$parallelModule, $serialModule and $batchModule each hold suites B1 and B2 in a first fork group and A1 and A2 in a second, " +
-          "with test parallelism on, with it off, and with it off under testBatchFrameworkTasks"
+        "the five modules have these test settings:" +
+          StepTable.of(
+            Seq("module", "test classes", "fork groups", "test parallelism", "testBatchFrameworkTasks"),
+            Seq(parallelModule.value, "A1, A2, B1, B2", "[B1, B2], [A1, A2]", "on", "off"),
+            Seq(serialModule.value, "A1, A2, B1, B2", "[B1, B2], [A1, A2]", "off", "off"),
+            Seq(batchModule.value, "A1, A2, B1, B2", "[B1, B2], [A1, A2]", "off", "on"),
+            Seq(noClassesModule.value, "none", "Mill's default", "on", "off"),
+            Seq(noGroupsModule.value, "B1", "none", "off", "on")
+          )
       )
       And(s"$parallelModule's A1 and A2 tests each wait up to 30 seconds for the other to start")
-      And(s"$noClassesModule has test parallelism on and no test class, and $noGroupsModule holds B1 under testBatchFrameworkTasks with no fork group")
-      And("every module keeps test sandboxing on, its default, and sets testLogLevel to Debug")
-      And("each test writes a line to stdout and a line to stderr, and sends its working directory and the config map's value for launched as info messages")
+      And("every module keeps test sandboxing on, its default")
+      And("every module sets testLogLevel to Debug")
+      And("each test writes one line to each of stdout and stderr")
+      And("each test sends two info messages: its working directory and the config map's value for launched")
       And(s"$serialModule's B1 test fails after it writes its lines")
       When("the test command runs the five modules with four jobs, Mill's ticker on and the framework argument -Dlaunched=yes")
       val launch = workerLaunch

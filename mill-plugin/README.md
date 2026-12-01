@@ -136,9 +136,9 @@ For a change to one of these, run the tags of every suite that uses it, directly
 |---|---|
 | `BspClientSession`, `BuildComparison`, `Durations`, `MillConsole` | `MillCoexistence` |
 | `CoreTestCommandStep`, `HumanReadableOutputFile`, `StackSuiteFixture` | `Json`, `HumanReadable` |
-| `EveryWorkerFixture`, `JUnitXmlReports`, `SingleModuleFixture`, `WorkerLaunchRun` | `Workers` |
+| `EveryWorkerFixture`, `JUnitXmlReports`, `SingleModuleFixture`, `StepTable`, `WorkerLaunchRun` | `Workers` |
 | `SeveralModulesFixture` | `Arguments`, `Modules`, `Capture` |
-| `SampleSuitesAndTests` | `Arguments`, `Modules`, `Workers`, `Capture` |
+| `SampleTests` | `Arguments`, `Modules`, `Workers`, `Capture` |
 | `JsonOutputFixture` | `Arguments`, `Modules`, `Capture`, `Json` |
 | `JsonNode` | `Arguments`, `Modules`, `Workers`, `Capture`, `Json` |
 | the sources `compatibilityRecorders` adds | `HumanReadable` |
