@@ -140,7 +140,7 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
     suitesWhoseRegistrationThrows.map { (suite, sampleName, thrown) =>
       RegistrationThatThrows(
         suite,
-        driverLaunching(Launch.ByRunner, "samples." + sampleName),
+        driverRunningByDoRunRunRunDaDoRunRun("samples." + sampleName),
         Vector(s"RunAborted, thrown $thrown"),
         "run started\nrun: RunAborted\nrun ended aborted"
       )
@@ -432,42 +432,34 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
       }
     }
 
-    List("sequentially" -> Nil, "in parallel" -> List("-P2")).foreach { (how, parallelArguments) =>
+    List("sequentially" -> None, "in parallel" -> Some(2)).foreach { (how, parallelThreadCount) =>
       Scenario(s"A suite the command-line runner discovers and runs $how is a top-level suite") {
-        thisProcess
-        TemporaryEventLog.in { eventLogFile =>
-          Given("a runpath holding one suite, whose one test succeeds")
-          withRunpathOfOneSuite(eventLogFile.resolveSibling("runpath")) { runpath =>
-            When(s"the command-line runner discovers and runs the runpath's suites $how, with the runner argument")
-            runnerRun(List("-R", runpath) ++ parallelArguments ++ runnerArgument(eventLogFile))
+        Given("a runpath holding one suite, whose one test succeeds")
+        val suitesOnTheRunpath = Set("samples.OneTestSpec")
 
-            Then("the event log's one structure is the discovered suite's, with no parent, after the discovery suite's SuiteStarting")
-            And("no structure holds the discovery suite, whose events are assigned to the run")
-            And("the discovered suite's events follow its structure")
-            EventLogComparison.mismatchWhenIs(
-              eventLogOf(eventLogFile),
-              built(
-                """
-                run started
-                run: DiscoveryStarting
-                run: DiscoveryCompleted
-                run: RunStarting(testCount: 1)
-                run: SuiteStarting
-                structure
-                  suite "OneTestSpec", class "samples.discovered.OneTestSpec"
-                    test "succeeds", label "- succeeds"
-                suite "OneTestSpec": SuiteStarting
-                test "succeeds": TestStarting
-                test "succeeds": TestSucceeded
-                suite "OneTestSpec": SuiteCompleted
-                run: SuiteCompleted
-                run: RunCompleted
-                run ended completed
-                """
-              )
-            ) shouldBe None
-          }
-        }
+        When(s"the command-line runner discovers and runs the runpath's suites $how, with the runner argument")
+        val lines = eventLogLinesOf(runThroughDiscoverySuite(suitesOnTheRunpath, withEventLog = true, parallelThreadCount))
+
+        Then("the event log's one structure is the discovered suite's, with no parent, after the discovery suite's SuiteStarting")
+        And("no structure holds the discovery suite, whose events are assigned to the run")
+        And("the discovered suite's events follow its structure")
+        structureLinesOf(lines) should have size 1
+        EventLogComparison.mismatchWhenHoldsInOrder(
+          decoded(lines),
+          built(
+            """
+            run: SuiteStarting
+            structure
+              suite "OneTestSpec", class "samples.OneTestSpec"
+                test "succeeds", label "- succeeds"
+            suite "OneTestSpec": SuiteStarting
+            test "succeeds": TestStarting
+            test "succeeds": TestSucceeded
+            suite "OneTestSpec": SuiteCompleted
+            run: SuiteCompleted
+            """
+          )
+        ) shouldBe None
       }
     }
 

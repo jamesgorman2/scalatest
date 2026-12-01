@@ -10,6 +10,7 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import java.time.Instant
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
@@ -20,12 +21,17 @@ import org.scalatest.DispatchReporter
 import org.scalatest.Filter
 import org.scalatest.GivenWhenThen
 import org.scalatest.Reporter
+import org.scalatest.Resources
 import org.scalatest.ScalaTestStatefulStatus
 import org.scalatest.Stopper
 import org.scalatest.Suite
 import org.scalatest.Tracker
 import org.scalatest.events.Event
 import org.scalatest.events.BuiltEvent
+import org.scalatest.events.DiscoveryCompleted
+import org.scalatest.events.DiscoveryStarting
+import org.scalatest.events.Ordinal
+import org.scalatest.events.RunAborted
 import org.scalatest.events.RunCompleted
 import org.scalatest.events.RunStarting
 import org.scalatest.events.RunStopped
@@ -200,31 +206,24 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
 
   protected def runnerArgument(eventLogFile: Path): List[String] = TestEventLogArgument.forFile(eventLogFile.toString)
 
-  protected def runnerRun(arguments: Seq[String], threadGroupName: Option[String] = None): Boolean =
-    onThreadOfRun(threadGroupName)(Runner.run(arguments.toArray))
+  protected def runnerRun(arguments: Seq[String]): Boolean =
+    onThreadOfRun(Runner.run(arguments.toArray))
 
   protected def runnerRunStartingEventLogWith(
     arguments: Seq[String],
     startEventLogIfGiven: Option[String] => Option[TestEventLogEmitter],
     readRunAgainFile: String => List[Memento] = noRunAgainFileToRead
   ): Boolean =
-    onThreadOfRun(None)(Runner.run(arguments.toArray, startEventLogIfGiven, readRunAgainFile))
+    onThreadOfRun(Runner.run(arguments.toArray, startEventLogIfGiven, readRunAgainFile))
 
   protected val noEventLogToStart: Option[String] => Option[TestEventLogEmitter] = _ => None
 
   protected val noRunAgainFileToRead: String => List[Memento] =
     fileName => fail(s"the run was given no file of suites to run again, yet read $fileName")
 
-  private def onThreadOfRun(threadGroupName: Option[String])(runOfRunner: => Boolean): Boolean = {
+  private def onThreadOfRun(runOfRunner: => Boolean): Boolean = {
     val outcome = new AtomicReference[Option[Either[Throwable, Boolean]]](None)
-    // Runner.run renames its thread, so a sample that must tell that thread apart reads the name of its thread group.
-    val threadGroup = threadGroupName.map { name =>
-      val group = new ThreadGroup(name)
-      group.setDaemon(true)
-      group
-    }
     val run = new Thread(
-      threadGroup.orNull,
       () => {
         outcome.set(Some(try Right(runOfRunner) catch { case thrown: Throwable => Left(thrown) }))
       },
@@ -306,6 +305,17 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     DispatchReporterRun(eventLog.map(_.lines), reporter.events)
   }
 
+  // Sends a run event as Runner.doRunRunRunDaDoRunRun and Framework#ScalaTestRunner do. Framework counts the run's summary
+  // itself; here, as in Runner, the DispatchReporter adds it to the run's last event before handing that event to the event log.
+  private def sendRunEvent(dispatch: DispatchReporter, handOffToTestEventLog: Event => Unit)(event: Event): Unit = {
+    if (TestEventLogHandOff.isHandedOffByDispatchReporter(event)) {
+      dispatch.reportAndHandOff(event)
+    } else {
+      handOffToTestEventLog(event)
+      dispatch(event)
+    }
+  }
+
   protected def runThroughSuiteRunner(
     suite: Suite,
     withEventLog: Boolean,
@@ -313,16 +323,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     configMap: ConfigMap = ConfigMap.empty
   ): DispatchReporterRun = {
     inMemoryRunThroughDispatchReporter(withEventLog) { (dispatch, handOffToTestEventLog, emitter) =>
-      // Sends a run event as Framework#ScalaTestRunner does. Framework counts the run's summary
-      // itself; here the DispatchReporter adds it to the run's last event before handing that event to the event log.
-      def sendRunEvent(event: Event): Unit = {
-        if (TestEventLogHandOff.isHandedOffByDispatchReporter(event)) {
-          dispatch.reportAndHandOff(event)
-        } else {
-          handOffToTestEventLog(event)
-          dispatch(event)
-        }
-      }
+      val sendRunEvent = this.sendRunEvent(dispatch, handOffToTestEventLog)
       val tracker = new Tracker
       // Framework shares one Stopper between a run's suites only when it has an emitter.
       val runStopper = emitter.map(_ => Stopper.default)
@@ -379,31 +380,21 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
       runByScalaTestRunner(List(suiteClassName), withEventLog, configMap, nestedSuiteIds = nestedSuiteIds)
     }
 
-  protected def driverRunningByDoRunRunRunDaDoRunRun(suiteClassName: String, configMap: ConfigMap = ConfigMap.empty): RunDriver =
-    driverOfInMemoryRun(Launch.ByRunner.named, argumentsGiving(configMap)) { withEventLog =>
-      runByDoRunRunRunDaDoRunRun(List(suiteClassName), withEventLog, configMap)
+  protected def driverRunningByDoRunRunRunDaDoRunRun(
+    suiteClassName: String,
+    configMap: ConfigMap = ConfigMap.empty,
+    parallelThreadCount: Option[Int] = None
+  ): RunDriver =
+    driverOfInMemoryRun(Launch.ByRunner.named, argumentsGiving(configMap) ++ parallelThreadCount.map(threads => s"-P$threads")) { withEventLog =>
+      runByDoRunRunRunDaDoRunRun(List(suiteClassName), withEventLog, configMap, parallelThreadCount = parallelThreadCount)
     }
 
   protected def driverOf(launch: Launch, suiteClassName: String): RunDriver = {
     launch match {
       case Launch.ByFramework => driverRunningByScalaTestRunner(suiteClassName)
-      case Launch.ByRunner => driverLaunching(launch, suiteClassName)
+      case Launch.ByRunner => driverRunningByDoRunRunRunDaDoRunRun(suiteClassName)
     }
   }
-
-  protected def driverLaunching(launch: Launch, suiteClassName: String, arguments: List[String] = Nil): RunDriver =
-    RunDriver(
-      launch.named,
-      arguments,
-      () => eventsReportedWhenLaunched(launch, suiteClassName, arguments),
-      () => {
-        thisProcess
-        TemporaryEventLog.in { eventLogFile =>
-          eventsReportedWhenLaunched(launch, suiteClassName, arguments ++ runnerArgument(eventLogFile))
-          TemporaryEventLog.lines(eventLogFile)
-        }
-      }
-    )
 
   protected def eventsReportedByScalaTestRunnerAlongside[A](
     emitter: Option[TestEventLogEmitter],
@@ -514,6 +505,56 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     }
   }
 
+  // Runs the suites through one DiscoverySuite built from their class names, as Runner.doRunRunRunDaDoRunRun runs what it
+  // discovers on a runpath when given no suite by name. The wiring is copied from doRunRunRunDaDoRunRun by hand, without
+  // its stop handling, so only a Runner.run that discovers a real runpath shows that doRunRunRunDaDoRunRun still wires a
+  // DiscoverySuite this way.
+  protected def runThroughDiscoverySuite(
+    suiteClassNames: Set[String],
+    withEventLog: Boolean,
+    parallelThreadCount: Option[Int] = None
+  ): DispatchReporterRun = {
+    inMemoryRunThroughDispatchReporter(withEventLog) { (dispatch, handOffToTestEventLog, emitter) =>
+      val sendRunEvent = this.sendRunEvent(dispatch, handOffToTestEventLog)
+      val tracker = new Tracker(new Ordinal(1))
+      val stopper = Stopper.default
+      // Runner adds no tag to the run's -l tags, so its filter does not exclude org.scalatest.Ignore as Filter.default does.
+      val filter = Filter(None, Set.empty)
+      val configMap = ConfigMap.empty
+      val runStartTime = System.currentTimeMillis
+      try {
+        val discoveryStartTime = System.currentTimeMillis
+        sendRunEvent(DiscoveryStarting(tracker.nextOrdinal(), configMap))
+        val discoverySuite = new DiscoverySuite("", suiteClassNames, true, getClass.getClassLoader, TestEventLogEmitter.startOfTopLevelSuiteFor(emitter))
+        sendRunEvent(DiscoveryCompleted(tracker.nextOrdinal(), Some(System.currentTimeMillis - discoveryStartTime)))
+        sendRunEvent(RunStarting(tracker.nextOrdinal(), discoverySuite.expectedTestCount(filter), configMap))
+        parallelThreadCount match {
+          case None =>
+            val status = new ScalaTestStatefulStatus
+            new SuiteRunner(discoverySuite, Args(dispatch, stopper, filter, configMap, tracker = tracker), status, handOffToTestEventLog, TestEventLogHandOff.startWithoutEventLog).run()
+            status.waitUntilCompleted()
+          case Some(threads) =>
+            val pool = Executors.newFixedThreadPool(threads)
+            try {
+              val distributor = new ConcurrentDistributor(Args(dispatch, stopper, filter, configMap, tracker = tracker), pool)
+              val runArgs = Args(dispatch, stopper, filter, configMap, Some(distributor), tracker.nextTracker())
+              val status = distributor.apply(discoverySuite, runArgs, handOffToTestEventLog, TestEventLogHandOff.startWithoutEventLog)
+              distributor.waitUntilDone()
+              status.waitUntilCompleted()
+            } finally {
+              pool.shutdown()
+            }
+        }
+        sendRunEvent(RunCompleted(tracker.nextOrdinal(), Some(System.currentTimeMillis - runStartTime)))
+      } catch {
+        case thrown: Throwable =>
+          sendRunEvent(RunAborted(tracker.nextOrdinal(), Resources.bigProblems(thrown), Some(thrown), Some(System.currentTimeMillis - runStartTime)))
+      } finally {
+        dispatch.dispatchDisposeAndWaitUntilDone()
+      }
+    }
+  }
+
   // Writes only the suite's structure, so the log holds the run's start and that structure alone.
   protected def structureLogOf(suite: Suite, filter: Filter = Filter.default): Vector[String] = {
     val eventLog = new InMemoryEventLog
@@ -567,9 +608,6 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     }
     JvmOutput(linesOf(stdout), linesOf(stderr))
   }
-
-  protected def withRunpathOfOneSuite[A](folder: Path)(body: String => A): A =
-    withRunpathOf(folder, List("samples/discovered/OneTestSpec.class"))(body)
 
   protected def withRunpathOf[A](folder: Path, classFiles: Seq[String])(body: String => A): A = {
     // Discovery reads every class of a runpath, so the runpath holds nothing but the given class files.

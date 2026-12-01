@@ -227,7 +227,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
     scenarioWhereTheEventLogIsInOneOrder(
       "Tests run in parallel by the command-line runner",
       "an AnyFunSuite mixing in ParallelTestExecution, whose tests a and b succeed",
-      driverLaunching(Launch.ByRunner, "samples.ParFunSuite", List("-P2")),
+      driverRunningByDoRunRunRunDaDoRunRun("samples.ParFunSuite", parallelThreadCount = Some(2)),
       "one structure holding the suite and no structure holding a DistributedTestRunnerSuite, then the suite's events, " +
         "with one TestStarting and one TestSucceeded assigned to each of a and b",
       parFunSuiteRuns
@@ -244,7 +244,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
     scenarioWhereTheEventLogIs(
       "The suite running one test in parallel throws",
       "an AnyFunSuite mixing in ParallelTestExecution, whose one test is a, and whose run throws when given a test name",
-      driverLaunching(Launch.ByRunner, "samples.ParAbortSuite", List("-P2")),
+      driverRunningByDoRunRunRunDaDoRunRun("samples.ParAbortSuite", parallelThreadCount = Some(2)),
       "the suite's structure and events, with the SuiteAborted of the suite that ran a assigned to a",
       parAbortSuite
     )
@@ -280,26 +280,20 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
   Feature("A suite's class name, under discovery") {
 
     Scenario("A suite's constructor throws under discovery") {
-      thisProcess
-      TemporaryEventLog.in { eventLogFile =>
-        Given("a runpath holding one suite class, whose constructor throws")
-        withRunpathOf(eventLogFile.resolveSibling("runpath"), classFilesOf("ThrowingConstructorSpec", "ThrowingConstructorSpec$")) { runpath =>
-          When("the command-line runner discovers and runs the runpath's suites without the runner argument, and again with it")
-          val arguments = List("-R", runpath, "-C", classOf[RunRecordingReporter].getName)
-          val whereTheConstructorThrows = Some(samples.discovered.ThrowingConstructorSpec.threadGroupItsConstructorThrowsIn)
-          val reportedWithoutTheArgument =
-            ReportedEvents.of(RunRecordingReporter.eventsReportedIn(runnerRun(arguments, whereTheConstructorThrows)))
-          RunRecordingReporter.eventsReportedIn(runnerRun(arguments ++ runnerArgument(eventLogFile), whereTheConstructorThrows))
-          val lines = TemporaryEventLog.lines(eventLogFile)
+      Given("a runpath holding one suite class, whose constructor throws")
+      val suitesOnTheRunpath = Set(throwingConstructorSpecClassName)
 
-          Then(ReportersAreTold.inOrderWithoutTheArgument(throwingConstructorSpecDiscovered.reported))
-          reportedWithoutTheArgument shouldBe throwingConstructorSpecDiscovered.reported
+      When("the command-line runner discovers and runs the runpath's suites without the runner argument, and again with it")
+      val reportedWithoutTheArgument = ReportedEvents.of(runThroughDiscoverySuite(suitesOnTheRunpath, withEventLog = false).reported)
+      val lines = eventLogLinesOf(runThroughDiscoverySuite(suitesOnTheRunpath, withEventLog = true))
 
-          And("the event log holds a structure holding the suite, every structure holding it giving it the class that failed to construct, and in this order after it the suite's SuiteAborted")
-          StatedLines.mismatchWhenIs(lines, throwingConstructorSpecDiscovered.eventLogInFormat) shouldBe None
-          EventLogComparison.mismatchWhenIs(decoded(lines), built(throwingConstructorSpecDiscovered.eventLogInNotation)) shouldBe None
-        }
-      }
+      Then(ReportersAreTold.inOrderWithoutTheArgument(throwingConstructorSpecDiscovered.reported))
+      reportedWithoutTheArgument shouldBe throwingConstructorSpecDiscovered.reported
+
+      And("the event log holds a structure holding the suite, every structure holding it giving it the class that failed to construct, and in this order after it the suite's SuiteAborted")
+      StatedLines.mismatchWhenHoldsInOrder(lines, throwingConstructorSpecDiscoveredStructureThenAborted.eventLogInFormat) shouldBe None
+      EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(throwingConstructorSpecDiscoveredStructureThenAborted.eventLogInNotation)) shouldBe None
+      classNamesGivenTo("ThrowingConstructorSpec", decoded(lines)).distinct shouldBe Vector(throwingConstructorSpecClassName)
     }
 
   }
@@ -342,7 +336,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
     scenarioWhereTheEventLogIs(
       "The command-line runner aborts on an OutOfMemoryError",
       "an AnyFunSuite whose one test throws OutOfMemoryError",
-      driverLaunching(Launch.ByRunner, "samples.AbortSuite"),
+      driverRunningByDoRunRunRunDaDoRunRun("samples.AbortSuite"),
       "the test's TestStarting assigned to the test, then the RunAborted assigned to the run and that the run ended aborted, " +
         "with no SuiteAborted and no closing event of the test",
       abortSuite
@@ -1687,11 +1681,26 @@ private[tools] object TestEventLogNodeEventsSpec {
 
   val runsOfDiscoveredSuites: List[StatedRun] = List(discoveredWithAddSuiteFirst, discoveredWithSqrtPropSpecFirst)
 
+  val throwingConstructorSpecClassName: String = "samples.ThrowingConstructorSpec"
+
   val cannotLoadThrowingConstructorSpec: String =
-    "Unable to load a Suite class samples.discovered.ThrowingConstructorSpec that was discovered in the runpath: no config"
+    s"Unable to load a Suite class $throwingConstructorSpecClassName that was discovered in the runpath: no config"
+
+  val throwingConstructorSpecDiscoveredStructureThenAborted: StatedRun = StatedRun(
+    Vector.empty,
+    s"""
+    structure
+      suite "ThrowingConstructorSpec", class "$throwingConstructorSpecClassName"
+    suite "ThrowingConstructorSpec": SuiteAborted
+    """,
+    List(
+      TestEventLogLine.structure(TestEventLogLine.topLevelSuite("ThrowingConstructorSpec", throwingConstructorSpecClassName)),
+      nodeEvent(NodePath.topLevel(throwingConstructorSpecClassName), List(1), "SuiteAborted")
+    )
+  )
 
   val throwingConstructorSpecDiscovered: StatedRun = {
-    val top = NodePath.topLevel("samples.discovered.ThrowingConstructorSpec")
+    val top = NodePath.topLevel(throwingConstructorSpecClassName)
     StatedRun(
       Vector(
         "DiscoveryStarting",
@@ -1703,14 +1712,14 @@ private[tools] object TestEventLogNodeEventsSpec {
         "SuiteCompleted DiscoverySuite",
         "RunCompleted"
       ),
-      """
+      s"""
       run started
       run: DiscoveryStarting
       run: DiscoveryCompleted
       run: RunStarting(testCount: 0)
       run: SuiteStarting
       structure
-        suite "ThrowingConstructorSpec", class "samples.discovered.ThrowingConstructorSpec"
+        suite "ThrowingConstructorSpec", class "$throwingConstructorSpecClassName"
       suite "ThrowingConstructorSpec": SuiteStarting
       suite "ThrowingConstructorSpec": SuiteAborted(throwable: java.lang.RuntimeException caused by java.lang.IllegalStateException "no config")
       run: SuiteCompleted
@@ -1723,7 +1732,7 @@ private[tools] object TestEventLogNodeEventsSpec {
         TestEventLogLine.runEvent("DiscoveryCompleted"),
         TestEventLogLine.runEvent("RunStarting", """"testCount":0,"configMap":{},"""),
         TestEventLogLine.runEvent("SuiteStarting"),
-        TestEventLogLine.structure(TestEventLogLine.topLevelSuite("ThrowingConstructorSpec", "samples.discovered.ThrowingConstructorSpec")),
+        TestEventLogLine.structure(TestEventLogLine.topLevelSuite("ThrowingConstructorSpec", throwingConstructorSpecClassName)),
         suiteStarting(top),
         nodeEvent(
           top,

@@ -72,8 +72,6 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
 
   private val dbOn = ConfigMap("db" -> "on")
 
-  private def classFilesOf(simpleNames: String*): List[String] = simpleNames.toList.map(name => s"samples/discovered/$name.class")
-
   Feature("A suite run through ConfigMapWrapperSuite") {
 
     scenarioOfTheGivenRun(
@@ -89,7 +87,7 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
     scenarioOfTheGivenRun(
       "A suite run through ConfigMapWrapperSuite, by the command-line runner with -s",
       "a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), declaring scope 'A config' holding test 'reads'",
-      driverLaunching(Launch.ByRunner, "samples.ConfigSpec"),
+      driverRunningByDoRunRunRunDaDoRunRun("samples.ConfigSpec"),
       "the structure of the wrapped class, then the suite's events, and no other structure",
       configSpec,
       eventLogIsOnlyTheStated = false,
@@ -97,25 +95,20 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
     )
 
     Scenario("A suite run through ConfigMapWrapperSuite, discovered by the command-line runner with -R and no -s") {
-      thisProcess
-      TemporaryEventLog.in { eventLogFile =>
-        Given("a runpath holding one suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), declaring scope 'A config' holding test 'reads'")
-        withRunpathOf(eventLogFile.resolveSibling("runpath"), classFilesOf("ConfigSpec")) { runpath =>
-          When("the command-line runner discovers and runs the runpath's suites without the runner argument, and again with it")
-          val arguments = List("-R", runpath, "-C", classOf[RunRecordingReporter].getName)
-          val reportedWithoutTheArgument = ReportedEvents.of(RunRecordingReporter.eventsReportedIn(runnerRun(arguments)))
-          RunRecordingReporter.eventsReportedIn(runnerRun(arguments ++ runnerArgument(eventLogFile)))
-          val lines = TemporaryEventLog.lines(eventLogFile)
+      Given("a runpath holding one suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), declaring scope 'A config' holding test 'reads'")
+      val suitesOnTheRunpath = Set("samples.ConfigSpec")
 
-          Then(ReportersAreTold.inOrderWithoutTheArgument(configSpecDiscovered.reported))
-          reportedWithoutTheArgument shouldBe configSpecDiscovered.reported
+      When("the command-line runner discovers and runs the runpath's suites without the runner argument, and again with it")
+      val reportedWithoutTheArgument = ReportedEvents.of(runThroughDiscoverySuite(suitesOnTheRunpath, withEventLog = false).reported)
+      val lines = eventLogLinesOf(runThroughDiscoverySuite(suitesOnTheRunpath, withEventLog = true))
 
-          And("the event log holds, in order, the structure of the wrapped class, then the suite's events, and no other structure")
-          StatedLines.mismatchWhenHoldsInOrder(lines, configSpecDiscovered.eventLogInFormat) shouldBe None
-          EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(configSpecDiscovered.eventLogInNotation)) shouldBe None
-          structuresIn(lines) shouldBe 1
-        }
-      }
+      Then(ReportersAreTold.inOrderWithoutTheArgument(configSpecDiscovered.reported))
+      reportedWithoutTheArgument shouldBe configSpecDiscovered.reported
+
+      And("the event log holds, in order, the structure of the wrapped class, then the suite's events, and no other structure")
+      StatedLines.mismatchWhenHoldsInOrder(lines, configSpecDiscovered.eventLogInFormat) shouldBe None
+      EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(configSpecDiscovered.eventLogInNotation)) shouldBe None
+      structuresIn(lines) shouldBe 1
     }
 
     scenarioOfTheGivenRun(
@@ -177,51 +170,39 @@ final class TestEventLogFurtherStructureSpec extends AnyFeatureSpec with GivenWh
     }
 
     Scenario("The command-line runner, given -s, runs a wrapped suite whose constructor throws given an empty config map") {
-      thisProcess
       Given("a suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), whose constructor throws IllegalStateException(\"no db\") where its config map lacks db")
       When("the command-line runner runs it without the runner argument")
-      val reportedWithoutTheArgument = ReportedEvents.of(eventsReportedWhenLaunched(Launch.ByRunner, "samples.ConfigWithoutDbFailsSpec", Nil))
+      val reportedWithoutTheArgument = ReportedEvents.of(runByDoRunRunRunDaDoRunRun(List("samples.ConfigWithoutDbFailsSpec"), withEventLog = false).reported)
 
       Then(ReportersAreTold.inOrder(configWithoutDbFailsBySuite.reported))
       reportedWithoutTheArgument shouldBe configWithoutDbFailsBySuite.reported
 
-      TemporaryEventLog.in { eventLogFile =>
-        When("the command-line runner runs it with the runner argument")
-        eventsReportedWhenLaunched(Launch.ByRunner, "samples.ConfigWithoutDbFailsSpec", runnerArgument(eventLogFile))
-        val lines = TemporaryEventLog.lines(eventLogFile)
+      When("the command-line runner runs it with the runner argument")
+      val lines = eventLogLinesOf(runByDoRunRunRunDaDoRunRun(List("samples.ConfigWithoutDbFailsSpec"), withEventLog = true))
 
-        Then("the event log holds, in order, the run's RunAborted and its end, and no structure or SuiteAborted")
-        StatedLines.mismatchWhenHoldsInOrder(lines, configWithoutDbFailsBySuite.eventLogInFormat) shouldBe None
-        EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(configWithoutDbFailsBySuite.eventLogInNotation)) shouldBe None
-        structuresIn(lines) shouldBe 0
-        lines.exists(_.contains(""""event":"SuiteAborted"""")) shouldBe false
-      }
+      Then("the event log holds, in order, the run's RunAborted and its end, and no structure or SuiteAborted")
+      StatedLines.mismatchWhenHoldsInOrder(lines, configWithoutDbFailsBySuite.eventLogInFormat) shouldBe None
+      EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(configWithoutDbFailsBySuite.eventLogInNotation)) shouldBe None
+      structuresIn(lines) shouldBe 0
+      lines.exists(_.contains(""""event":"SuiteAborted"""")) shouldBe false
     }
 
     Scenario("The command-line runner discovers with -R, without -s, a wrapped suite whose constructor throws given an empty config map") {
-      thisProcess
-      TemporaryEventLog.in { eventLogFile =>
-        Given("a runpath holding one suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), whose constructor throws where its config map lacks db")
-        val runpathClasses = classFilesOf("ConfigWithoutDbFailsSpec", "ThrowingConstructorSpec", "ThrowingConstructorSpec$")
-        withRunpathOf(eventLogFile.resolveSibling("runpath"), runpathClasses) { runpath =>
-          When("the command-line runner discovers and runs the runpath's suites without the runner argument, and again with it")
-          val arguments = List("-R", runpath, "-C", classOf[RunRecordingReporter].getName)
-          val whereTheConstructorThrows = Some(samples.discovered.ThrowingConstructorSpec.threadGroupItsConstructorThrowsIn)
-          val reportedWithoutTheArgument =
-            ReportedEvents.of(RunRecordingReporter.eventsReportedIn(runnerRun(arguments, whereTheConstructorThrows)))
-          RunRecordingReporter.eventsReportedIn(runnerRun(arguments ++ runnerArgument(eventLogFile), whereTheConstructorThrows))
-          val lines = TemporaryEventLog.lines(eventLogFile)
+      Given("a runpath holding one suite annotated @WrapWith(classOf[ConfigMapWrapperSuite]), whose constructor throws where its config map lacks db")
+      val suitesOnTheRunpath = Set("samples.ConfigWithoutDbFailsSpec")
 
-          Then(ReportersAreTold.inOrderWithoutTheArgument(configWithoutDbFailsDiscovered.reported))
-          reportedWithoutTheArgument shouldBe configWithoutDbFailsDiscovered.reported
+      When("the command-line runner discovers and runs the runpath's suites without the runner argument, and again with it")
+      val reportedWithoutTheArgument = ReportedEvents.of(runThroughDiscoverySuite(suitesOnTheRunpath, withEventLog = false).reported)
+      val lines = eventLogLinesOf(runThroughDiscoverySuite(suitesOnTheRunpath, withEventLog = true))
 
-          And("the event log holds, in order, the run's RunAborted and its end, and no structure or SuiteAborted")
-          StatedLines.mismatchWhenHoldsInOrder(lines, configWithoutDbFailsDiscovered.eventLogInFormat) shouldBe None
-          EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(configWithoutDbFailsDiscovered.eventLogInNotation)) shouldBe None
-          structuresIn(lines) shouldBe 0
-          lines.exists(_.contains(""""event":"SuiteAborted"""")) shouldBe false
-        }
-      }
+      Then(ReportersAreTold.inOrderWithoutTheArgument(configWithoutDbFailsDiscovered.reported))
+      reportedWithoutTheArgument shouldBe configWithoutDbFailsDiscovered.reported
+
+      And("the event log holds, in order, the run's RunAborted and its end, and no structure or SuiteAborted")
+      StatedLines.mismatchWhenHoldsInOrder(lines, configWithoutDbFailsDiscovered.eventLogInFormat) shouldBe None
+      EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(configWithoutDbFailsDiscovered.eventLogInNotation)) shouldBe None
+      structuresIn(lines) shouldBe 0
+      lines.exists(_.contains(""""event":"SuiteAborted"""")) shouldBe false
     }
 
   }
@@ -355,7 +336,8 @@ private[tools] object TestEventLogFurtherStructureSpec {
     "SuiteCompleted ConfigSpec"
   )
 
-  def configSpecHolds(className: String): StatedRun = {
+  val configSpec: StatedRun = {
+    val className = "samples.ConfigSpec"
     val top = NodePath.topLevel(className)
     val aConfig = top.scope("A config")
     val reads = top.test("A config reads")
@@ -383,15 +365,11 @@ private[tools] object TestEventLogFurtherStructureSpec {
     )
   }
 
-  val configSpec: StatedRun = configSpecHolds("samples.ConfigSpec")
-
-  val configSpecDiscovered: StatedRun = {
-    val stated = configSpecHolds("samples.discovered.ConfigSpec")
-    stated.copy(
+  val configSpecDiscovered: StatedRun =
+    configSpec.copy(
       reported = Vector("DiscoveryStarting", "DiscoveryCompleted", "RunStarting", "SuiteStarting DiscoverySuite") ++
         reportedOfConfigSpec ++ Vector("SuiteCompleted DiscoverySuite", "RunCompleted")
     )
-  }
 
   def configDependent(suite: String): StatedRun = {
     val top = NodePath.topLevel(s"samples.$suite")

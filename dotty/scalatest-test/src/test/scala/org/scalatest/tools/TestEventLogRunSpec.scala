@@ -115,61 +115,55 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
     }
 
     Scenario("The command-line runner, given a suite by name, writes the suite's structure and events between the run's events") {
-      thisProcess
       Given("a suite whose one property succeeds")
-      TemporaryEventLog.in { eventLogFile =>
-        When("the command-line runner runs it by name with the runner argument")
-        launched(Launch.ByRunner, "samples.SqrtPropSpec", runnerArgument(eventLogFile))
+      When("the command-line runner runs it by name with the runner argument")
+      val lines = eventLogLinesOf(runByDoRunRunRunDaDoRunRun(List("samples.SqrtPropSpec"), withEventLog = true))
 
-        Then("the event log is the run's start, its run events assigned to the run with the suite's structure and events between them, and its end")
-        EventLogComparison.mismatchWhenIs(
-          eventLogOf(eventLogFile),
+      Then("the event log is the run's start, its run events assigned to the run with the suite's structure and events between them, and its end")
+      EventLogComparison.mismatchWhenIs(
+        decoded(lines),
+        built(
+          """
+          run started
+          run: RunStarting(testCount: 1)
+          structure
+            suite "SqrtPropSpec", class "samples.SqrtPropSpec"
+              test "sqrt of a square is the root", label "- sqrt of a square is the root"
+          suite "SqrtPropSpec": SuiteStarting
+          test "sqrt of a square is the root": TestStarting
+          test "sqrt of a square is the root": TestSucceeded
+          suite "SqrtPropSpec": SuiteCompleted
+          run: RunCompleted
+          run ended completed
+          """
+        )
+      ) shouldBe None
+    }
+
+    List("sequentially" -> None, "in parallel" -> Some(2)).foreach { (how, parallelThreadCount) =>
+      Scenario(s"The events outside every suite are assigned to the run when the command-line runner discovers its suites and runs them $how") {
+        Given("a runpath holding one suite, whose one test succeeds")
+        val suitesOnTheRunpath = Set("samples.OneTestSpec")
+
+        When(s"the command-line runner discovers and runs the runpath's suites $how, with the runner argument")
+        val lines = eventLogLinesOf(runThroughDiscoverySuite(suitesOnTheRunpath, withEventLog = true, parallelThreadCount))
+
+        Then("the event log holds the run's start, discovery's events, the run events and the discovery suite's own, and the run's end")
+        EventLogComparison.mismatchWhenHoldsInOrder(
+          decoded(lines),
           built(
             """
             run started
+            run: DiscoveryStarting
+            run: DiscoveryCompleted
             run: RunStarting(testCount: 1)
-            structure
-              suite "SqrtPropSpec", class "samples.SqrtPropSpec"
-                test "sqrt of a square is the root", label "- sqrt of a square is the root"
-            suite "SqrtPropSpec": SuiteStarting
-            test "sqrt of a square is the root": TestStarting
-            test "sqrt of a square is the root": TestSucceeded
-            suite "SqrtPropSpec": SuiteCompleted
+            run: SuiteStarting
+            run: SuiteCompleted
             run: RunCompleted
             run ended completed
             """
           )
         ) shouldBe None
-      }
-    }
-
-    List("sequentially" -> Nil, "in parallel" -> List("-P2")).foreach { (how, parallelArguments) =>
-      Scenario(s"The events outside every suite are assigned to the run when the command-line runner discovers its suites and runs them $how") {
-        thisProcess
-        TemporaryEventLog.in { eventLogFile =>
-          Given("a runpath holding one suite, whose one test succeeds")
-          withRunpathOfOneSuite(eventLogFile.resolveSibling("runpath")) { runpath =>
-            When(s"the command-line runner discovers and runs the runpath's suites $how, with the runner argument")
-            runnerRun(List("-R", runpath) ++ parallelArguments ++ runnerArgument(eventLogFile))
-
-            Then("the event log holds the run's start, discovery's events, the run events and the discovery suite's own, and the run's end")
-            EventLogComparison.mismatchWhenHoldsInOrder(
-              eventLogOf(eventLogFile),
-              built(
-                """
-                run started
-                run: DiscoveryStarting
-                run: DiscoveryCompleted
-                run: RunStarting(testCount: 1)
-                run: SuiteStarting
-                run: SuiteCompleted
-                run: RunCompleted
-                run ended completed
-                """
-              )
-            ) shouldBe None
-          }
-        }
       }
     }
   }

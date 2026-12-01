@@ -27,3 +27,11 @@ class AbortSuite extends AnyFunSuite {
     throw new OutOfMemoryError("Java heap space")
   }
 }
+
+@DoNotDiscover
+class OneTestSpec extends AnyFunSuite {
+
+  test("succeeds") {
+    succeed
+  }
+}
