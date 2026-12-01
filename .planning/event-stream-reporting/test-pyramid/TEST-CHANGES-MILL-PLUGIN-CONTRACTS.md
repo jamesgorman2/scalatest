@@ -7,8 +7,13 @@ Entries MP-027 to MP-043 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 ### MP-027 Rebuild the worker-launch contract test
 
 - **Subject** `IT/EveryWorkerSpec.scala`, "Under test parallelism, each fork group runs its suites in one or two workers of its own". It covers K:worker-launch: `S/JvmTestModuleRun.scala` (the queue and batch launchers), `S/WorkerTaskCtx.scala`, `S/ModuleFolderTaskCtx.scala`, `S/WorkerLayout.scala` and the log-level clamp's Mill half.
-- **Problem** Out of place in part: it checks one module shape, so 24 scenarios check the others (MP-060).
+- **Problem** Out of place in part: it checks one module shape and no failing test, so 24 scenarios check the other module shapes and the console of a run with a failing test (MP-060).
 - **End state** Keep out-of-process, rebuilt as one lazily shared `-j 4` run over five test modules, with the assertions the first analysis § 5.1 gives for K:worker-launch. Every module has `testLogLevel` Debug, so the run also shows that no `Running Test Class` line reaches the console.
+  - Also make the test of `serial.test`'s `B1` fail after it writes its stdout and stderr lines. `IT/TestCommandOutputSpec.scala` "Neither ScalaTest's end-of-run summary nor Mill's list of failed tests reaches the console" needs this failing test before MP-060 deletes that scenario.
+  - The test then also asserts that no console line outside the human-readable output holds ScalaTest's end-of-run summary, such as `Run completed in`, `Tests: succeeded` or `*** 1 TEST FAILED ***`.
+  - The test also asserts that no console line outside the human-readable output holds Mill's list of failed tests, which contains `tests failed:`.
+  - A failed test adds no failure to its module's node, so the check that no module holds a failure stays as it is.
+  - The test command is expected to fail, with `The tests of serial.test failed`, in place of the check that it succeeds.
 - **Source** First analysis § 5.1 (K:worker-launch).
 
 ### MP-028 Keep the worker-launch test under Mill's daemon
