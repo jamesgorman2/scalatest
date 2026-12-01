@@ -1,6 +1,7 @@
 package org.scalatest.tools
 
 import org.scalatest.events.AlertProvided
+import org.scalatest.events.BuiltEvent
 import org.scalatest.events.DecodedEvent
 import org.scalatest.events.Event
 import org.scalatest.events.EventLogComparison
@@ -17,6 +18,8 @@ import org.scalatest.events.SuiteStarting
 import org.scalatest.events.TestEventLogEvent
 import org.scalatest.events.TestFailed
 import org.scalatest.events.TestIgnored
+import org.scalatest.events.TestRunBuilder
+import org.scalatest.events.TestRunPart
 import org.scalatest.events.TestStarting
 import org.scalatest.events.TestSucceeded
 import org.scalatest.featurespec.AnyFeatureSpec
@@ -38,6 +41,10 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
     StatedLines.mismatchWhenIs(lines, stated.eventLogInFormat) shouldBe None
     EventLogComparison.mismatchWhenIs(decoded(lines), built(stated.eventLogInNotation)) shouldBe None
   }
+
+  // The notation names a node, and the comparison matches it to a logged node, only through a structure holding it.
+  private def builtAfter(structure: String, notation: String): Vector[BuiltEvent] =
+    TestRunBuilder.build(TestRunPart.Events(structure), TestRunPart.Events(notation)).events
 
   private def classFilesOf(simpleNames: String*): List[String] = simpleNames.toList.map(name => s"samples/discovered/$name.class")
 
@@ -304,7 +311,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
 
       And("the event log holds the test's TestStarting, an AlertProvided assigned to the run, and the test's TestSucceeded, in that order")
       StatedLines.mismatchWhenHoldsInOrder(lines, slowSuiteAlerted.eventLogInFormat) shouldBe None
-      EventLogComparison.mismatchWhenHoldsInOrder(eventLog, built(slowSuiteAlerted.eventLogInNotation)) shouldBe None
+      EventLogComparison.mismatchWhenHoldsInOrder(eventLog, builtAfter(slowSuiteStructure, slowSuiteAlerted.eventLogInNotation)) shouldBe None
 
       And("for each AlertProvided the emitter receives before the run ends, the event log holds a run: AlertProvided with that alert's message, in the order the emitter received the alerts")
       // The slowpoke timer hands each alert to the emitter and then to the reporters, on its one thread, and no reporter
@@ -1857,21 +1864,24 @@ private[tools] object TestEventLogNodeEventsSpec {
 
   val slowSuite: NodePath = NodePath.topLevel("samples.SlowSuite")
 
+  val slowSuiteStructure: String =
+    """
+    structure
+      suite "SlowSuite", class "samples.SlowSuite"
+        test "sleeps", label "- sleeps"
+    """
+
   // The alert's message holds how long the test has been running, so its line is stated without a message.
   val slowSuiteAlerted: StatedRun = {
     val sleeps = slowSuite.test("sleeps")
     StatedRun(
       Vector.empty,
       """
-      structure
-        suite "SlowSuite", class "samples.SlowSuite"
-          test "sleeps", label "- sleeps"
       test "sleeps": TestStarting
       run: AlertProvided
       test "sleeps": TestSucceeded
       """,
       List(
-        TestEventLogLine.structure(TestEventLogLine.topLevelSuite("SlowSuite", "samples.SlowSuite"), TestEventLogLine.test(sleeps, slowSuite, 0, "sleeps", "- sleeps")),
         nodeEvent(sleeps, List(1, 1), "TestStarting"),
         TestEventLogLine.runEvent("AlertProvided"),
         nodeEvent(sleeps, List(1, 1), "TestSucceeded")
