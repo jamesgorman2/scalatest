@@ -42,6 +42,7 @@ import org.scalatest.time.Seconds
 import org.scalatest.time.Span
 import sbt.testing.EventHandler
 import sbt.testing.Logger
+import sbt.testing.NestedSuiteSelector
 import sbt.testing.Runner as SbtRunner
 import sbt.testing.Selector
 import sbt.testing.SubclassFingerprint
@@ -266,9 +267,11 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     }
   }
 
-  protected def executeInOrder(runner: SbtRunner, suiteClassNames: Seq[String]): Unit = {
+  protected def executeInOrder(runner: SbtRunner, suiteClassNames: Seq[String], nestedSuiteIds: Seq[String] = Nil): Unit = {
+    // Framework, given a suite by name, runs none of the tests of the suites it nests unless the task also selects their suite IDs.
+    val selectors = Array[Selector](new SuiteSelector) ++ nestedSuiteIds.map(suiteId => new NestedSuiteSelector(suiteId))
     // All of the run's tasks are created before any executes, as sbt creates them.
-    val tasks = runner.tasks(suiteClassNames.map(suiteClassName => new TaskDef(suiteClassName, subclassFingerprint, true, Array[Selector](new SuiteSelector))).toArray)
+    val tasks = runner.tasks(suiteClassNames.map(suiteClassName => new TaskDef(suiteClassName, subclassFingerprint, true, selectors)).toArray)
     tasks.foreach(_.execute(_ => (), Array(new RecordingLogger)))
   }
 
@@ -346,22 +349,40 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
 
   protected def eventLogLinesOf(run: InMemoryRun): Vector[String] = run.eventLogLines.getOrElse(fail("the run kept no event log"))
 
-  protected def driverRunningThroughSuiteRunner(newSuite: => Suite, excludedTag: Option[String] = None): RunDriver = {
+  private def argumentsGiving(configMap: ConfigMap): List[String] = configMap.toList.map((key, value) => s"-D$key=$value")
+
+  protected def driverRunningThroughSuiteRunner(
+    newSuite: => Suite,
+    excludedTag: Option[String] = None,
+    configMap: ConfigMap = ConfigMap.empty
+  ): RunDriver = {
     val filter = Filter(None, excludedTag.toSet)
     RunDriver(
       Launch.ByFramework.named,
-      excludedTag.toList.flatMap(tag => List("-l", tag)),
-      () => runThroughSuiteRunner(newSuite, withEventLog = false, filter).reported,
-      () => eventLogLinesOf(runThroughSuiteRunner(newSuite, withEventLog = true, filter))
+      excludedTag.toList.flatMap(tag => List("-l", tag)) ++ argumentsGiving(configMap),
+      () => runThroughSuiteRunner(newSuite, withEventLog = false, filter, configMap).reported,
+      () => eventLogLinesOf(runThroughSuiteRunner(newSuite, withEventLog = true, filter, configMap))
     )
   }
 
-  protected def driverRunningByScalaTestRunner(suiteClassName: String, configMap: ConfigMap = ConfigMap.empty): RunDriver =
+  protected def driverRunningByScalaTestRunner(
+    suiteClassName: String,
+    configMap: ConfigMap = ConfigMap.empty,
+    nestedSuiteIds: Seq[String] = Nil
+  ): RunDriver =
     RunDriver(
       Launch.ByFramework.named,
-      configMap.toList.map((key, value) => s"-D$key=$value"),
-      () => runByScalaTestRunner(List(suiteClassName), withEventLog = false, configMap = configMap).reported,
-      () => eventLogLinesOf(runByScalaTestRunner(List(suiteClassName), withEventLog = true, configMap = configMap))
+      argumentsGiving(configMap),
+      () => runByScalaTestRunner(List(suiteClassName), withEventLog = false, configMap, nestedSuiteIds = nestedSuiteIds).reported,
+      () => eventLogLinesOf(runByScalaTestRunner(List(suiteClassName), withEventLog = true, configMap, nestedSuiteIds = nestedSuiteIds))
+    )
+
+  protected def driverRunningByDoRunRunRunDaDoRunRun(suiteClassName: String, configMap: ConfigMap = ConfigMap.empty): RunDriver =
+    RunDriver(
+      Launch.ByRunner.named,
+      argumentsGiving(configMap),
+      () => runByDoRunRunRunDaDoRunRun(List(suiteClassName), withEventLog = false, configMap).reported,
+      () => eventLogLinesOf(runByDoRunRunRunDaDoRunRun(List(suiteClassName), withEventLog = true, configMap))
     )
 
   protected def driverOf(launch: Launch, suiteClassName: String): RunDriver = {
@@ -432,12 +453,13 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     withEventLog: Boolean,
     configMap: ConfigMap = ConfigMap.empty,
     tagsToExclude: Set[String] = Set.empty,
-    slowpokeDetection: Option[SlowpokeConfig] = None
+    slowpokeDetection: Option[SlowpokeConfig] = None,
+    nestedSuiteIds: Seq[String] = Nil
   ): ScalaTestRunnerRun = {
     val eventLog = Option.when(withEventLog)(new InMemoryEventLog)
     val (reported, summary) =
       eventsReportedByScalaTestRunnerAlongside(eventLog.map(_.emitter), configMap, tagsToExclude, slowpokeDetection) { runner =>
-        summaryAfterExecuting(runner)(executeInOrder(_, suiteClassNames))
+        summaryAfterExecuting(runner)(executeInOrder(_, suiteClassNames, nestedSuiteIds))
       }
     ScalaTestRunnerRun(eventLog.map(_.lines), reported, summary)
   }

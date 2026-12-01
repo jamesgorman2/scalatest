@@ -1,6 +1,8 @@
 package org.scalatest.tools
 
+import org.scalatest.Filter
 import org.scalatest.GivenWhenThen
+import org.scalatest.Suite
 import org.scalatest.events.Event
 import org.scalatest.events.EventLogComparison
 import org.scalatest.events.RunAborted
@@ -25,8 +27,8 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
     val none: StatedEvents = StatedEvents("", Nil, _ => false)
   }
 
-  private def runHolding(structure: StatedStructure, events: StatedEvents): String =
-    (List("run started", "run: RunStarting", structure.inNotation) ++ events.holdsInOrder ++ List("run: RunCompleted", "run ended completed")).mkString("\n")
+  private def structureThenEvents(structure: StatedStructure, events: StatedEvents): String =
+    (structure.inNotation :: events.holdsInOrder).mkString("\n")
 
   private def structureLinesOf(lines: Seq[String]): Vector[String] =
     lines.toVector.filter(_.contains(""""item":"structure""""))
@@ -36,21 +38,29 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
   private def isEventOfTest(eventName: String, testName: String)(line: String): Boolean =
     isEvent(eventName)(line) && line.contains(s"""{"test":"$testName"}""")
 
-  private def structureScenarioWithAnEventLogFile(
+  private def structureScenarioOfARun(
     scenario: String,
     suite: String,
-    arguments: List[String],
+    run: RunDriver,
+    holds: String,
+    structure: StatedStructure,
+    events: StatedEvents = StatedEvents.none
+  ): Unit =
+    structureScenarioOfTheGivenRun(scenario, suite, run.launcher, run.arguments, holds, structure, events)(run.eventLogWithTheArgument())
+
+  // Reads the structure that the emitter writes before the suite runs, so the suite is not run.
+  private def structureScenarioOfTheStructureRead(
+    scenario: String,
+    suite: String,
+    newSuite: => Suite,
     holds: String,
     structure: StatedStructure,
     launch: Launch = Launch.ByFramework,
-    events: StatedEvents = StatedEvents.none
+    excludedTag: Option[String] = None
   ): Unit = {
-    structureScenarioOfTheGivenRun(scenario, suite, launch.named, arguments, holds, structure, events) {
-      thisProcess
-      TemporaryEventLog.in { eventLogFile =>
-        launched(launch, structure.suiteClassName, arguments ++ runnerArgument(eventLogFile))
-        TemporaryEventLog.lines(eventLogFile)
-      }
+    val arguments = excludedTag.toList.flatMap(tag => List("-l", tag))
+    structureScenarioOfTheGivenRun(scenario, suite, launch.named, arguments, holds, structure, StatedEvents.none) {
+      structureLogOf(newSuite, Filter(None, excludedTag.toSet))
     }
   }
 
@@ -73,10 +83,13 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
         And(events.description)
       }
       structureLinesOf(lines) shouldBe Vector(structure.line)
-      EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(runHolding(structure, events))) shouldBe None
+      EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(structureThenEvents(structure, events))) shouldBe None
       lines.filter(events.mustNotHold) shouldBe empty
     }
   }
+
+  private def newSuiteOf(className: String): Suite =
+    getClass.getClassLoader.loadClass(className).getDeclaredConstructor().newInstance().asInstanceOf[Suite]
 
   private val startedTest = """"node":\[[^\n]*\{"test":"([^"]*)"\}\],"executions":\[[0-9,]*\],"event":"TestStarting"""".r
 
@@ -86,12 +99,9 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
   // A run starts the three tests in declared order with a chance of 1 in 6, so every one of these runs does with a chance below 1 in 10^23.
   private val runsToStartTheTestsOutOfDeclaredOrder = 30
 
-  private def linesOfARunOutOfDeclaredOrder(structure: StatedStructure, declared: Vector[String]): Vector[String] = {
+  private def linesOfARunOutOfDeclaredOrder(newSuite: => Suite, declared: Vector[String]): Vector[String] = {
     Iterator
-      .continually(TemporaryEventLog.in { eventLogFile =>
-        launched(Launch.ByFramework, structure.suiteClassName, runnerArgument(eventLogFile))
-        TemporaryEventLog.lines(eventLogFile)
-      })
+      .continually(eventLogLinesOf(runThroughSuiteRunner(newSuite, withEventLog = true)))
       .take(runsToStartTheTestsOutOfDeclaredOrder)
       .find(lines => testsInTheOrderTheyStarted(lines) != declared)
       .getOrElse(fail(s"each of $runsToStartTheTestsOutOfDeclaredOrder runs started the tests in declared order"))
@@ -508,10 +518,10 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
       }
     }
 
-    structureScenarioWithAnEventLogFile(
+    structureScenarioOfTheStructureRead(
       "A suite that nests suites",
       "a suite with no tests that nests two suites, each with one test",
-      Nil,
+      new samples.OuterSuites,
       "the suite, and under it each nested suite in the order nested, holding its test",
       StatedStructure(
         "OuterSuites",
@@ -531,15 +541,13 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
           )
         }
       ),
-      // Runner, because Framework, given a suite by name, runs none of the tests of the suites it nests
-      // unless the task also selects their suite IDs.
       Launch.ByRunner
     )
 
-    structureScenarioWithAnEventLogFile(
+    structureScenarioOfARun(
       "A suite with a tag excluded and a test ignored",
       "a suite declaring tests fast, slow and later, of which slow is tagged samples.Slow and later is ignored",
-      List("-l", "samples.Slow"),
+      driverRunningThroughSuiteRunner(new samples.FilteredSuite, excludedTag = Some("samples.Slow")),
       "fast, and later marked ignored, and not slow",
       StatedStructure(
         "FilteredSuite",
@@ -552,37 +560,37 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
     )
 
     Scenario("A suite whose tests run in random order") {
-      thisProcess
       Given("a suite mixing in RandomTestOrder that registers tests a, b and c in that order")
       When("a build tool runs it with the runner argument, and again until its tests start in another order")
-      val lines = linesOfARunOutOfDeclaredOrder(shuffledSuite, Vector("a", "b", "c"))
+      val lines = linesOfARunOutOfDeclaredOrder(new samples.ShuffledSuite, Vector("a", "b", "c"))
 
       Then("the event log's one structure holds a, b and c in that order, though the tests ran in another")
       testsInTheOrderTheyStarted(lines).sorted shouldBe Vector("a", "b", "c")
       structureLinesOf(lines) shouldBe Vector(shuffledSuite.line)
-      EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(runHolding(shuffledSuite, StatedEvents.none))) shouldBe None
+      EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(structureThenEvents(shuffledSuite, StatedEvents.none))) shouldBe None
     }
 
-    structureScenarioWithAnEventLogFile(
+    structureScenarioOfTheStructureRead(
       "A suite with no registration tree",
       "a Suite that overrides testNames as b, a and c, tags c with samples.Slow, and overrides runTest",
-      List("-l", "samples.Slow"),
+      new samples.PlainSuite,
       "b, then a, each labelled with its name after '- ', and not c",
       StatedStructure(
         "PlainSuite",
         "samples.PlainSuite",
         "test \"b\", label \"- b\"\ntest \"a\", label \"- a\"",
         suite => List(TestEventLogLine.test(suite.test("b"), suite, 0, "b", "- b"), TestEventLogLine.test(suite.test("a"), suite, 1, "a", "- a"))
-      )
+      ),
+      excludedTag = Some("samples.Slow")
     )
   }
 
   Feature("Tests marked ignored") {
 
-    structureScenarioWithAnEventLogFile(
+    structureScenarioOfARun(
       "Every test of a suite annotated @Ignore",
       "an AnyFunSuite annotated @Ignore, declaring tests a and b",
-      Nil,
+      driverRunningThroughSuiteRunner(new samples.ShelvedSuite),
       "a and b, each marked ignored",
       StatedStructure(
         "ShelvedSuite",
@@ -597,10 +605,10 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
       )
     )
 
-    structureScenarioWithAnEventLogFile(
+    structureScenarioOfARun(
       "A test tagged org.scalatest.Ignore in a suite with no registration tree",
       "a Suite that overrides testNames as b, a and c, tags a with org.scalatest.Ignore, and overrides runTest",
-      Nil,
+      driverRunningThroughSuiteRunner(new samples.IgnoringPlainSuite),
       "b, then a marked ignored, then c",
       StatedStructure(
         "IgnoringPlainSuite",
@@ -616,10 +624,10 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
       events = StatedEvents("the event log holds the TestIgnored of a, and no TestStarting of a", List("test \"a\": TestIgnored"), isEventOfTest("TestStarting", "a"))
     )
 
-    structureScenarioWithAnEventLogFile(
+    structureScenarioOfARun(
       "An ignored test that the filter drops is not in the structure",
       "an AnyFunSuite declaring tests fast and later, of which later is declared with ignore and tagged samples.Slow",
-      List("-l", "samples.Slow"),
+      driverRunningThroughSuiteRunner(new samples.IgnoredAndExcludedSuite, excludedTag = Some("samples.Slow")),
       "fast alone",
       StatedStructure(
         "IgnoredAndExcludedSuite",
@@ -634,14 +642,15 @@ final class TestEventLogStructureSpec extends AnyFeatureSpec with GivenWhenThen 
   Feature("Labels") {
 
     for (declared <- labelledDeclarations; style <- declared.styles) {
-      structureScenarioWithAnEventLogFile(
+      val sampleClassName = "samples.labels." + style + declared.sampleNamedAfter
+      structureScenarioOfTheStructureRead(
         s"${style} declaring ${declared.declaration}",
         s"a suite of ${style}, declaring ${declared.declaration}",
-        Nil,
+        newSuiteOf(sampleClassName),
         s"below the suite, ${declared.holds}",
         StatedStructure(
           style + declared.sampleNamedAfter,
-          "samples.labels." + style + declared.sampleNamedAfter,
+          sampleClassName,
           declared.nodesInNotation,
           declared.nodesInFormat
         )

@@ -146,7 +146,8 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
     scenarioWhereTheEventLogIs(
       "Nested suites sit under the suite that nests them",
       "a suite with no tests that nests two suites, each with one test that succeeds",
-      driverRunningThroughSuiteRunner(new samples.OuterSuites),
+      // Framework itself, not runThroughSuiteRunner's copy of its wiring, so that Framework's own SuiteSortingReporter gives the stated order.
+      driverRunningByScalaTestRunner("samples.OuterSuites", nestedSuiteIds = List("samples.Inner1Suite", "samples.Inner2Suite")),
       "one structure holding all three suites, then each suite's events assigned to that suite and each test's to that test",
       outerSuites
     )
