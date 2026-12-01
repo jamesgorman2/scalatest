@@ -22,7 +22,7 @@ final class SelectedModulesTheTestCommandCannotRunSpec
     Scenario("Module selectors alpha.test, util and tool") {
       val world = givenTheBuildOfAlphaTestAndOtherTestModules()
       Given("the build also has the JVM modules util and tool, neither of which is a test module or holds a module")
-      world.adding(Seq("util", "tool").map(notATestModule))
+      world.add(Seq("util", "tool").map(notATestModule))
       val result = whenInvokedWithTheModuleSelectors(world, report)("alpha.test", "util", "tool")
 
       millReportsTheTestCommandFailed(

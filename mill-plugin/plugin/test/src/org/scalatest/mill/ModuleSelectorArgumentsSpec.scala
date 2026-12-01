@@ -118,7 +118,7 @@ final class ModuleSelectorArgumentsSpec
         "the build also has the JVM test modules B1.test, b10.test and b2.test, each testing with com.edc::scalatest at the release under test and holding one AnyFunSuite whose one test succeeds"
       )
       val furtherTestModules = Seq("B1", "b10", "b2").map(module => s"$module.test" -> Seq(SampleSuite(s"${module}Suite", Seq(SampleTest("succeeds")))))
-      world.adding(withOuterModules(furtherTestModules), furtherTestModules*)
+      world.add(withOuterModules(furtherTestModules), furtherTestModules*)
       whenInvokedWithTheModuleSelectors(world, report)("__.test")
       val moduleSelectors = world.outputFiles.jsonRoot(report).moduleSelectors
 

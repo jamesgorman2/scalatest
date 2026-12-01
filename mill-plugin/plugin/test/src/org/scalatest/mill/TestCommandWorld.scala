@@ -6,7 +6,7 @@ import scala.collection.mutable
 
 private[mill] final class TestCommandWorld private (
     stubBuildRunning: Seq[(ModuleName, Seq[SampleSuite])] => StubTestCommandBuild,
-    buildTheTestCommandRunsIn: (StubTestCommandBuild, Seq[ResolvedModule[Unit]]) => TestCommandBuild[Unit]
+    moduleSelection: Option[(StubTestCommandBuild, Seq[ResolvedModule[Unit]]) => TestCommandBuild[Unit]]
 ) {
 
   private val modulesOfTheBuild = mutable.Buffer.empty[ResolvedModule[Unit]]
@@ -21,10 +21,16 @@ private[mill] final class TestCommandWorld private (
     changesToTheBuild(stubBuildRunning(suitesOfTheBuild.toSeq))
   }
 
-  lazy val testCommand: TestCommandUnderTest = new TestCommandUnderTest(buildTheTestCommandRunsIn(build, modulesOfTheBuild.toSeq), outputFiles.targetAt)
+  lazy val testCommand: TestCommandUnderTest =
+    new TestCommandUnderTest(moduleSelection.fold(build)(selectingAmong => selectingAmong(build, modulesOfTheBuild.toSeq)), outputFiles.targetAt)
 
-  def adding(modulesToSelectAmong: Seq[ResolvedModule[Unit]], suites: (String, Seq[SampleSuite])*): Unit = {
+  /** Adds modules for module selection to select among, which only a world made by `selectingAmong` takes, and suites. */
+  def add(modulesToSelectAmong: Seq[ResolvedModule[Unit]], suites: (String, Seq[SampleSuite])*): Unit = {
     requireTheBuildNotMade()
+    require(
+      modulesToSelectAmong.isEmpty || moduleSelection.isDefined,
+      "a world made by withSuites selects among the modules of its suites, and takes no other modules"
+    )
     modulesOfTheBuild ++= modulesToSelectAmong
     suitesOfTheBuild ++= suites.map((module, moduleSuites) => ModuleName(module) -> moduleSuites)
   }
@@ -49,18 +55,18 @@ private[mill] object TestCommandWorld {
           suites = suites.toMap,
           selection = StubTestCommandBuild.modulesTheSelectorsName
         ),
-      (build, _) => build
+      None
     )
-    world.adding(Nil, modules*)
+    world.add(Nil, modules*)
     world
   }
 
   def selectingAmong(modulesToSelectAmong: Seq[ResolvedModule[Unit]], suites: (String, Seq[SampleSuite])*): TestCommandWorld = {
     val world = new TestCommandWorld(
       suites => new StubTestCommandBuild(Nil, suites = suites.toMap),
-      (build, modulesOfTheBuild) => new ResolvingTestCommandBuild(modulesOfTheBuild, build)
+      Some((build, modulesOfTheBuild) => new ResolvingTestCommandBuild(modulesOfTheBuild, build))
     )
-    world.adding(modulesToSelectAmong, suites*)
+    world.add(modulesToSelectAmong, suites*)
     world
   }
 }
