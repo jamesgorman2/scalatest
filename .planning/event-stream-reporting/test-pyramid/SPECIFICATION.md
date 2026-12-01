@@ -81,6 +81,8 @@ Rules:
      - a When step that states context, so that no step states the event whose outcome the Then step checks (§ Given, When and Then);
      - one scenario that states two rules (§ One Rule per Scenario);
      - setup that takes a scenario past the limit of five steps, where a table in one step's text could hold that setup (§ Five Steps or Fewer).
+
+   A member of the target set that an entry extends also gains a step for each check the extension adds, and changes each step the extension makes false.
 6. Where two BDD scenarios state the same rule, one stays and the other is deleted. The scenario at the narrower location stays. Where both are at the same location, the scenario whose steps state every check of the other stays, and where neither does, either may stay.
 7. Where a BDD scenario and a non-BDD test assert the same rule, the BDD scenario stays and the non-BDD test is deleted.
 8. A BDD scenario that asserts internals no reader of its feature cares about becomes a non-BDD unit test. This rule applies before rules 6 and 7, which then treat the converted test as a non-BDD test. Where another non-BDD test asserts the converted test's rule, the converted test is deleted.
