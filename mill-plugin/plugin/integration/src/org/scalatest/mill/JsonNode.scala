@@ -67,8 +67,6 @@ final class JsonNode(val raw: ujson.Value) extends JsonWrapper {
 
   def outcome: Option[String] = field("outcome").map(_.str)
 
-  def number: Int = raw("number").num.toInt
-
   def forkGroup: Option[Int] = field("forkGroup").map(_.num.toInt)
 
   def failureMessages: Seq[String] = field("failures").toSeq.flatMap(_.arr).map(_("message").str)
@@ -77,19 +75,11 @@ final class JsonNode(val raw: ujson.Value) extends JsonWrapper {
 
   def field(key: String): Option[ujson.Value] = raw.obj.get(key)
 
-  def holds(key: String): Boolean = raw.obj.contains(key)
-
   def contents: Seq[JsonNode] = raw("contents").arr.toSeq.map(new JsonNode(_))
 
   def contentNames: Seq[String] = contents.map(_.name)
 
   def nodes: Seq[JsonNode] = this +: field("contents").toSeq.flatMap(_.arr).flatMap(new JsonNode(_).nodes)
-
-  def node(kind: NodeKind): JsonNode =
-    nodes.filter(_.kind == kind) match {
-      case Seq(found) => found
-      case found => throw new NoSuchElementException(s"The JSON output holds ${found.size} nodes of kind ${kind.json}: $raw")
-    }
 
   def node(kind: NodeKind, name: String): JsonNode =
     nodes.filter(found => found.kind == kind && found.field("name").contains(ujson.Str(name))) match {

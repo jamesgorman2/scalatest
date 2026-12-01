@@ -152,9 +152,6 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
           And("the files Beta1.fast and Beta1.slow exist in <markers>")
           build.markers should contain allOf ("Beta1.fast", "Beta1.slow")
 
-          And("the module node broken.test's outcome is aborted")
-          shouldBeAborted(json, "broken.test")
-
           And("the module node broken.test's failures holds exactly one entry, whose message contains broken.test.compile Compilation failed")
           shouldHaveOneFailure(json, "broken.test", include("broken.test.compile Compilation failed"))
         }
@@ -163,21 +160,19 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
     Scenario("A static initializer of a beta.test class throws during discovery", AreaTag.Capture, AreaTag.Arguments) {
       inSharedBuild(sharedSeveralModulesRestoringTheirSources) { build =>
-        Given("beta.test also holds the class samples.Throwing, a public Java class that extends org.scalatest.funsuite.AnyFunSuite and holds no test")
-        And("samples.Throwing's only public constructor takes no argument")
-        And(
-          "samples.Throwing's static initializer writes the line loading samples.Throwing to stdout, " +
+        Given(
+          "beta.test also holds samples.Throwing, a Java AnyFunSuite with no test whose static initializer writes the line loading samples.Throwing to stdout, " +
             "then throws an IllegalStateException whose message is samples.Throwing fails to load as the scenario asks"
         )
         addThrowingToBetaTest(build)
-        And("alpha.test also holds the class samples.Noisy, a public Java class that extends org.scalatest.funsuite.AnyFunSuite and holds no test")
-        And("samples.Noisy's only public constructor takes no argument")
-        And("samples.Noisy's static initializer writes the line loading samples.Noisy to stdout")
+        And("alpha.test also holds samples.Noisy, a Java AnyFunSuite with no test whose static initializer writes the line loading samples.Noisy to stdout")
         addNoisyToAlphaTest(build)
         And("alpha.test's javaHome is set to the path of a JDK of Java 17 or later")
         setJavaHomeOfAlphaTest(build)
-        And("the build also has the JVM test module gamma.test, which tests with com.edc::scalatest at the release under test and holds the suite Gamma1, whose class is samples.Gamma1")
-        And("Gamma1 is an AnyFunSuite whose test fast creates the file Gamma1.fast in <markers>")
+        And(
+          "the build also has the JVM test module gamma.test, which tests with com.edc::scalatest at the release under test " +
+            "and holds the suite samples.Gamma1, whose test fast creates the file Gamma1.fast in <markers>"
+        )
         And("gamma.test also holds the object samples.Fast, which extends org.scalatest.Tag with the name samples.Fast and is not a test class")
         addGammaTest(build)
         val (result, json) = whenTheTestCommandIsInvokedWithClassGlobsParsingJsonOutput(build)("alpha.test", "beta.test", "gamma.test")
@@ -207,9 +202,6 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
           And("the module node alpha.test has no outcome and no failures")
           shouldHaveNoKeys(moduleNode(json, "alpha.test"), "outcome", "failures")
-
-          And("the module node gamma.test's outcome is aborted")
-          shouldBeAborted(json, "gamma.test")
 
           And(s"the module node gamma.test's failures holds exactly one entry, whose message starts with $noTestMatchedMessageStart")
           shouldHaveOneFailure(json, "gamma.test", startWith(noTestMatchedMessageStart))

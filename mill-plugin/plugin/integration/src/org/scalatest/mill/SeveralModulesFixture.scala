@@ -11,8 +11,8 @@ trait SeveralModulesFixture extends JsonOutputFixture with SharedFixtureBuilds w
 
   private val severalModulesReset: WorkspaceReset = WorkspaceReset.emptyMarkersFolder.and(WorkspaceReset.noJsonOutputFile)
 
-  protected def sharedSeveralModules(setUp: FixtureBuild => Unit): SharedFixtureBuild =
-    sharedFixtureBuild(FixtureName.severalModules, severalModulesReset)(setUp)
+  protected def sharedSeveralModules(): SharedFixtureBuild =
+    sharedFixtureBuild(FixtureName.severalModules, severalModulesReset)(_ => ())
 
   protected def sharedSeveralModulesRestoringFixtureFiles(paths: os.SubPath*): SharedFixtureBuild =
     sharedFixtureBuild(FixtureName.severalModules, severalModulesReset.and(WorkspaceReset.fixtureFiles(paths*)))(_ => ())

@@ -13,8 +13,8 @@ trait SharedFixtureBuilds extends FixtureBuilds with BeforeAndAfterAll { this: S
 
   private val savedEarlierReport: os.SubPath = os.sub / "earlier-report.json"
 
-  // A shared build runs Mill without a daemon. A daemon would carry its environment and caches from one
-  // scenario to the next, and some scenarios check how a run differs with and without one.
+  // A shared build runs Mill without a daemon, which would carry its environment and caches from one scenario to the
+  // next.
   protected final class SharedFixtureBuild(fixture: FixtureName, reset: WorkspaceReset, setUp: FixtureBuild => Unit) {
 
     private lazy val build: FixtureBuild = {

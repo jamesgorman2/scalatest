@@ -50,20 +50,19 @@ final class EnvironmentOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("With propagateEnv true, a worker receives FIXTURE_OUTER from the environment in which mill started, under a Mill daemon started in another environment") {
       val secondModule = "other"
       val secondTestModule = s"$secondModule.test"
-      Given("the module's propagateEnv is true")
-      And("the module's forkEnv sets FIXTURE_FORK to from-forkEnv and FIXTURE_BOTH to from-forkEnv")
-      And(s"a second module, $secondTestModule, holds the same suites as core.test")
-      And(s"$secondTestModule's forkEnv is the same as core.test's")
-      And(s"$secondTestModule's propagateEnv is false")
-      And(s"test sandboxing is off in $secondTestModule")
-      And("both modules set testReportXml to test-report.xml")
-      And("a Mill daemon that an earlier mill command started in an environment setting neither FIXTURE_OUTER nor FIXTURE_BOTH")
-      And("the environment in which mill starts sets FIXTURE_OUTER to from-outer and FIXTURE_BOTH to from-outer")
-      And(s"Alpha1's test fast sends an info message holding the environment variables ${EnglishList.of(sentVariables)}, each absent where it is not set")
-      And("in both modules, Alpha1's info message also holds the test's working directory")
+      Given(s"core.test, whose propagateEnv is true, and a second module, $secondTestModule, whose propagateEnv is false and whose test sandboxing is off, hold the same suites")
+      And("both modules' forkEnv sets FIXTURE_FORK and FIXTURE_BOTH to from-forkEnv, and both set testReportXml to test-report.xml")
+      And(
+        "the environment in which mill starts sets FIXTURE_OUTER and FIXTURE_BOTH to from-outer, " +
+          "under a Mill daemon that an earlier mill command started in an environment setting neither"
+      )
+      And(
+        s"in both modules, Alpha1's test fast sends an info message holding the test's working directory and the environment variables " +
+          s"${EnglishList.of(sentVariables)}, each absent where it is not set"
+      )
       And(s"testForked has run $secondTestModule")
       When(s"the test command runs core.test and $secondTestModule, writing JSON output, with -- samples.Alpha1")
-      withMarkingSuites(daemonMode = true) { build =>
+      withOneMarkingSuiteUnderMillsDaemon { build =>
         build.addToTestModule("def propagateEnv = true", forkEnvMember, testReportXmlMember)
         build.addScalaTestModule(
           secondModule,

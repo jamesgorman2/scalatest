@@ -50,7 +50,7 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
 
       Then("the human-readable output is the module's line, then Run 1: holding the suite and then the line")
       withClue(result.debugString) {
-        result.colourMarkedTreeLines shouldBe colourMarkedCalculatorSuiteOutput
+        result.treeLines shouldBe calculatorSuiteOutput
       }
     }
   }

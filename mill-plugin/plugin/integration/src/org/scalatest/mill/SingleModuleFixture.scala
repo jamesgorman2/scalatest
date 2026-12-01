@@ -4,8 +4,8 @@ import org.scalatest.matchers.should
 
 trait SingleModuleFixture extends FixtureBuilds { this: should.Matchers =>
 
-  protected def withMarkingSuites[A](daemonMode: Boolean)(test: FixtureBuild => A): A =
-    withFixtureBuild(FixtureName.classGlobsAndFrameworkArguments, daemonMode) { build =>
+  protected def withOneMarkingSuiteUnderMillsDaemon[A](test: FixtureBuild => A): A =
+    withFixtureBuild(FixtureName.oneMarkingSuite, daemonMode = true) { build =>
       os.makeDir.all(build.markersFolder)
       test(build)
     }
@@ -16,7 +16,7 @@ trait SingleModuleFixture extends FixtureBuilds { this: should.Matchers =>
 
   protected def makeAlpha1FastSendInfo(build: FixtureBuild, messageExpression: String): Unit =
     build.replaceInSample(
-      s"${SampleSuite.Alpha1}.scala",
+      "Alpha1.scala",
       SampleTest.Fast.source.withEmptyBody,
       s"""override def withFixture(test: NoArgTest): org.scalatest.Outcome = {
          |    if (test.name == "fast") info($messageExpression)

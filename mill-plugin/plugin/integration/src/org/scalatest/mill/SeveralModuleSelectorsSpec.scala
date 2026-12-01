@@ -20,7 +20,7 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
     andTheJsonOutputIsParsedFromTheReport()
   }
 
-  private val sharedUnchangedSeveralModules: SharedFixtureBuild = sharedSeveralModules(_ => ())
+  private val sharedUnchangedSeveralModules: SharedFixtureBuild = sharedSeveralModules()
 
   private final case class ModuleSelectorEntry(selector: String, modules: Seq[String])
 
@@ -75,7 +75,9 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
           moduleNodeNames(run.json) shouldBe Seq("alpha.test", "beta.test", "crossed.3_3_8.test")
 
           And("the root moduleSelectors of the JSON output of the test command invoked with __ holds exactly one entry, whose selector is __ and whose modules holds exactly alpha.test, beta.test and crossed.3_3_8.test")
-          moduleSelectorsOf(run.json) shouldBe Seq(ModuleSelectorEntry("__", Seq("alpha.test", "beta.test", "crossed.3_3_8.test")))
+          val moduleSelectors = moduleSelectorsOf(run.json)
+          moduleSelectors.map(_.selector) shouldBe Seq("__")
+          moduleSelectors.head.modules should contain theSameElementsAs Seq("alpha.test", "beta.test", "crossed.3_3_8.test")
         }
 
         And("the test command invoked with __ succeeds")

@@ -10,11 +10,6 @@ trait JsonOutputFixture extends FixtureBuilds { this: should.Matchers =>
       test(build)
     }
 
-  protected def shouldMatch(actual: JsonNode, pattern: String): Unit =
-    withClue(s"in ${ujson.write(actual.raw, indent = 2)}\n") {
-      JsonPattern.parse(pattern).mismatches(actual.raw) shouldBe empty
-    }
-
   protected def shouldHaveNoKeys(actual: ujson.Value, keys: String*): Unit =
     withClue(s"in ${ujson.write(actual, indent = 2)}\n") {
       keys.filter(actual.obj.contains) shouldBe empty

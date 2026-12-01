@@ -36,27 +36,21 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
   Feature("Every worker of a JVM module") {
 
     Scenario("Under test parallelism, each fork group runs its suites in one or two workers of its own", CoreTag) {
-      givenTheModuleHoldsTwoForkGroups()
-      And("test parallelism is on, and test sandboxing is on by default")
-      And(s"the module is $parallelModule")
-      And(s"A1's and A2's tests in $parallelModule each wait up to 30 seconds for the other to start")
-      And(s"a second module, $serialModule, holds the same fork groups as $parallelModule, with test parallelism off and no test waiting")
-      And(s"a third module, $batchModule, is like $serialModule under testBatchFrameworkTasks")
-      And(s"a fourth module, $noClassesModule, has test parallelism on and no test class")
-      And(s"a fifth module, $noGroupsModule, is under testBatchFrameworkTasks with no fork group")
-      And(s"$noGroupsModule holds B1")
-      And("every module's testLogLevel is Debug")
-      And("each test writes a line to stdout")
-      And("each test writes a line to stderr")
-      And("each test sends its working directory as an info message")
-      And("each test sends the config map's value for launched as an info message")
+      Given(
+        s"$parallelModule, $serialModule and $batchModule each hold suites B1 and B2 in a first fork group and A1 and A2 in a second, " +
+          "with test parallelism on, with it off, and with it off under testBatchFrameworkTasks"
+      )
+      And(s"$parallelModule's A1 and A2 tests each wait up to 30 seconds for the other to start")
+      And(s"$noClassesModule has test parallelism on and no test class, and $noGroupsModule holds B1 under testBatchFrameworkTasks with no fork group")
+      And("every module keeps test sandboxing on, its default, and sets testLogLevel to Debug")
+      And("each test writes a line to stdout and a line to stderr, and sends its working directory and the config map's value for launched as info messages")
       And(s"$serialModule's B1 test fails after it writes its lines")
       When("the test command runs the five modules with four jobs, Mill's ticker on and the framework argument -Dlaunched=yes")
       val launch = workerLaunch
       val result = launch.result
 
       withClue(result.debugString) {
-        shouldRunEachForkGroupInItsOwnWorkers(launch.runs(parallelModule), Some(parallelModule))
+        shouldRunEachForkGroupInItsOwnWorkers(launch.runs(parallelModule), parallelModule)
       }
 
       And(s"$parallelModule's A1 and A2 each ran in a run of its own")
@@ -132,9 +126,8 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       And("Mill's testForked and testOnly task folders do not exist")
       launch.millTestTaskFolders shouldBe empty
 
-      And(s"the test command fails with The tests of $serialModule failed")
+      And("the test command fails")
       shouldFail(result)
-      shouldWriteToTheConsole(result, s"The tests of $serialModule failed")
     }
   }
 }

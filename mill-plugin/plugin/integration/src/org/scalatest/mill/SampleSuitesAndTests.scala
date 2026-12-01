@@ -1,9 +1,5 @@
 package org.scalatest.mill
 
-enum SampleSuite {
-  case Alpha1
-}
-
 enum SampleTag {
   case Fast
 }

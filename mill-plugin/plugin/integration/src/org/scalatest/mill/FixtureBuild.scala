@@ -14,8 +14,6 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def workspace: os.Path = tester.workspacePath
 
-  def workspaceEntries: WorkspaceEntries = new WorkspaceEntries(workspace)
-
   def fixtureSource: os.Path = tester.workspaceSourcePath
 
   def filesDifferingFromTheFixture(path: os.SubPath): Seq[os.SubPath] = {
@@ -108,15 +106,9 @@ final class FixtureBuild(tester: IntegrationTester) {
       ) ++ testModuleMembers.map("    " + _) ++ Seq("  }", "}")).mkString("\n")
     )
 
-  def addSuites(suites: String*): Unit = addSuitesTo(coreModule, suites*)
+  def addSuites(suites: String*): Unit = suites.foreach(suite => addSuiteFileTo(coreModule, workspace / "suites" / s"$suite.scala"))
 
-  def addSuiteFile(source: os.Path, fileName: String): Unit = copySuiteFile(coreModule, source, fileName)
-
-  def addSuitesTo(module: String, suites: String*): Unit = suites.foreach(suite => addSuiteFileTo(module, workspace / "suites" / s"$suite.scala"))
-
-  def addSuiteFileTo(module: String, source: os.Path): Unit = copySuiteFile(module, source, source.last)
-
-  private def copySuiteFile(module: String, source: os.Path, fileName: String): Unit = os.copy(source, samplesOf(module) / fileName, createFolders = true)
+  def addSuiteFileTo(module: String, source: os.Path): Unit = os.copy(source, samplesOf(module) / source.last, createFolders = true)
 
   def humanReadableOutputFile(file: os.SubPath): HumanReadableOutputFile = new HumanReadableOutputFile(workspace / file)
 
@@ -135,16 +127,7 @@ final class FixtureBuild(tester: IntegrationTester) {
   ): TestCommandResult =
     TestCommandResult(tester.eval(millArguments ++ testCommandLine(arguments), env = environment))
 
-  def runTestCommandWritingJsonOutput(millArguments: Seq[String] = Nil): TestCommandResult = runTestCommandWritingJsonOutputWith(millArguments)()
-
-  def runTestCommandWritingJsonOutputWith(millArguments: Seq[String], environment: Map[String, String] = Map.empty)(
-      arguments: String*
-  ): TestCommandResult =
-    runTestCommandWithMillArguments(millArguments, environment)(writingJsonOutput(arguments)*)
-
   private def testCommandLine(arguments: Seq[String]): Seq[String] = "scalatest/test" +: arguments
-
-  private def writingJsonOutput(arguments: Seq[String]): Seq[String] = "core.test" +: "-fJ" +: jsonOutputFile.toString +: arguments
 
   def jsonOutput: JsonNode = JsonNode.read(jsonOutputFile)
 
@@ -155,13 +138,9 @@ final class FixtureBuild(tester: IntegrationTester) {
     (result, jsonOutput)
   }
 
-  def resultAndJsonOutputOfTestCommand(millArguments: Seq[String] = Nil): (TestCommandResult, JsonNode) = {
-    os.remove(jsonOutputFile)
-    resultAndJsonOutput(runTestCommandWritingJsonOutput(millArguments))
-  }
-
   def jsonOutputOfTestCommand(): JsonNode = {
-    val (_, json) = resultAndJsonOutputOfTestCommand()
+    os.remove(jsonOutputFile)
+    val (_, json) = resultAndJsonOutput(runTestCommand("core.test", "-fJ", jsonOutputFile.toString))
     json
   }
 

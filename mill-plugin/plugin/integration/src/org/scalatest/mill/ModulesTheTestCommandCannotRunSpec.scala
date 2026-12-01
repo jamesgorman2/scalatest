@@ -20,10 +20,10 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
     build.appendToBuild("object shared extends SampleModule {\n  def mvnDeps = Seq(mvn\"com.edc::scalatest::3.2.20\")\n}")
 
   private def addIndirectTest(build: FixtureBuild): Unit =
-    addScalaTestModule(build, "indirect", "def moduleDeps = super.moduleDeps ++ Seq(shared)")
+    addSampleScalaTestModule(build, "indirect", "def moduleDeps = super.moduleDeps ++ Seq(shared)")
 
   private def addArgsTest(build: FixtureBuild): Unit =
-    addScalaTestModule(build, "args", "def mvnDeps = Seq(mvn\"com.edc::scalatest::3.2.20\")", "def testArgsDefault = Seq(\"--not-a-scalatest-argument\")")
+    addSampleScalaTestModule(build, "args", "def mvnDeps = Seq(mvn\"com.edc::scalatest::3.2.20\")", "def testArgsDefault = Seq(\"--not-a-scalatest-argument\")")
 
   private def addSharedIndirectTestAndArgsTest(build: FixtureBuild): Unit = {
     addShared(build)
@@ -69,7 +69,7 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
     And("the test command is invoked as mill -j 2 scalatest/test <selectors> -fJ <report>, each argument reaching mill exactly as written, with no shell expansion")
   }
 
-  private def addScalaTestModule(build: FixtureBuild, module: String, members: String*): Unit =
+  private def addSampleScalaTestModule(build: FixtureBuild, module: String, members: String*): Unit =
     build.appendToBuild(moduleWithTestModule(module, "SampleTests, TestModule.ScalaTest", members))
 
   private def consoleLinesFrom(result: TestCommandResult, header: String): Seq[String] =

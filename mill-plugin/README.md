@@ -135,22 +135,23 @@ For a change to one of these, run the tags of every suite that uses it, directly
 | Helper | Tags |
 |---|---|
 | `BspClientSession`, `BuildComparison`, `Durations`, `MillConsole` | `MillCoexistence` |
-| `CoreTestCommandStep`, `HumanReadableOutputFile`, `StackSuiteFixture`, `WorkspaceEntries` | `Json`, `HumanReadable` |
+| `CoreTestCommandStep`, `HumanReadableOutputFile`, `StackSuiteFixture` | `Json`, `HumanReadable` |
 | `EveryWorkerFixture`, `JUnitXmlReports`, `SingleModuleFixture`, `WorkerLaunchRun` | `Workers` |
 | `SeveralModulesFixture` | `Arguments`, `Modules`, `Capture` |
 | `SampleSuitesAndTests` | `Arguments`, `Modules`, `Workers`, `Capture` |
-| `JsonNode`, `JsonOutputFixture`, `JsonPattern` | `Arguments`, `Modules`, `Workers`, `Capture`, `Json` |
+| `JsonOutputFixture` | `Arguments`, `Modules`, `Capture`, `Json` |
+| `JsonNode` | `Arguments`, `Modules`, `Workers`, `Capture`, `Json` |
 | the sources `compatibilityRecorders` adds | `HumanReadable` |
 
 | Fixture build | Tags |
 |---|---|
 | `arguments` | `Json`, `HumanReadable` |
 | `captured-output` | `Capture` |
-| `class-globs-and-framework-arguments`, `worker-launch` | `Workers` |
 | `json-output` | `Json` |
 | `library-without-mill` | `HumanReadable` |
 | `mill-own-tasks`, `scala-3.3`, `without-plugin-scala-3.9` | `MillCoexistence` |
 | `modules-the-test-command-cannot-run` | `Arguments`, `Modules` |
+| `one-marking-suite`, `worker-launch` | `Workers` |
 | `result` | `Workers`, `HumanReadable` |
 | `several-modules` | `Arguments`, `Modules`, `Capture` |
 

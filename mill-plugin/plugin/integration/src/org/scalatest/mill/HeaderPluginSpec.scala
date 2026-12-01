@@ -31,7 +31,7 @@ final class HeaderPluginSpec extends AnyFreeSpec with should.Matchers with Share
 
   "A build whose header adds the plugin by one line" - {
     "with a test module on Scala 3.3" - {
-      val fixture = FixtureName.onScala("3.3")
+      val fixture = FixtureName.onScala33
       val sharedBuild = sharedFixtureBuild(fixture, WorkspaceReset.fixtureFiles(os.sub / "core"))(_ => ())
 
       hasThePluginLineAsItsWholeHeader(fixture)

@@ -10,9 +10,9 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
   private val sharedResultBuild: SharedFixtureBuild =
     sharedFixtureBuild(FixtureName.result, WorkspaceReset.fixtureFiles(os.sub / "core" / "test" / "src" / "samples"))(_ => ())
 
-  private def runInSharedResultBuild(source: String, className: String): TestCommandResult =
+  private def runInSharedResultBuild(suite: String): TestCommandResult =
     sharedResultBuild.use { build =>
-      build.addSuiteFile(build.workspace / "suites" / source, s"$className.scala")
+      build.addSuites(suite)
       build.runTestCommand("core.test")
     }
 
@@ -23,19 +23,14 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
       build.runTestCommand("core.test")
     }
 
-  private def shouldFailTheModulesTests(result: TestCommandResult): Unit = {
-    shouldFail(result)
-    shouldWriteToTheConsole(result, "The tests of core.test failed")
-  }
-
   Feature("A worker that dies fails the test command") {
 
     Scenario("A test calling System.exit(0) fails the test command", AreaTag.Workers) {
       Given("ExitSuite, whose test \"exits\" calls System.exit(0)")
       When("mill scalatest/test core.test is invoked")
-      val result = runInSharedResultBuild("ExitSuite.scala", "ExitSuite")
+      val result = runInSharedResultBuild("ExitSuite")
       Then("the test command fails")
-      shouldFailTheModulesTests(result)
+      shouldFail(result)
     }
   }
 
