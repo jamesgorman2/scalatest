@@ -7,13 +7,14 @@ Entries MP-027 to MP-043 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 ### MP-027 Rebuild the worker-launch contract test
 
 - **Subject** `IT/EveryWorkerSpec.scala`, "Under test parallelism, each fork group runs its suites in one or two workers of its own". The test covers K:worker-launch: `S/JvmTestModuleRun.scala` (the queue and batch launchers), `S/WorkerTaskCtx.scala`, `S/ModuleFolderTaskCtx.scala`, `S/WorkerLayout.scala` and the log-level clamp's Mill half.
-- **Problem** Out of place in part: it checks one module shape and no failing test, so 24 scenarios check the other module shapes and the console of a run with a failing test (MP-060).
+- **Problem** Out of place in part: it checks one module shape and no failing test, so 24 scenarios check the other module shapes and the console of a run with a failing test (MP-060). Wrong wording: the steps "every module keeps test sandboxing on, its default" and "every module sets testLogLevel to Debug" each state one per-module setting as a step of its own, beside the Given step's table of per-module settings. The scenario has 25 steps, over the limit of five that `edc-bestpractice/bdd/gherkin.md` § Five Steps or Fewer sets for a scenario. That section's first remedy for a longer scenario is to replace a run of mechanical steps with one step. Moving the two settings into the table removes two steps, which leaves the scenario with 23 steps. The two steps are an essential error under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5.
 - **End state** Keep out-of-process, rebuilt as one lazily shared `-j 4` run over five test modules, with the assertions the first analysis § 5.1 gives for K:worker-launch. Every module has `testLogLevel` Debug, so the run also shows that no `Running Test Class` line reaches the console.
   - Also make the test of `serial.test`'s `B1` fail after it writes its stdout and stderr lines. This takes over the console check of `IT/TestCommandOutputSpec.scala` "Neither ScalaTest's end-of-run summary nor Mill's list of failed tests reaches the console" and `IT/CapturedOutputSpec.scala` "A failing test that writes to both streams reaches the console only through the human-readable output", which MP-060 deletes.
   - The test then also asserts that no console line outside the human-readable output holds ScalaTest's end-of-run summary, such as `Run completed in`, `Tests: succeeded` or `*** 1 TEST FAILED ***`.
   - The test also asserts that no console line outside the human-readable output holds Mill's list of failed tests, which contains `tests failed:`.
   - A failed test adds no failure to its module's node, so the check that no module holds a failure stays as it is.
   - The test command is expected to fail, in place of the check that it succeeds. The scenario's step that checks the command's result reads "the test command fails", with no check of the console message. MP-033 is the one test of K:command-result, the test command's failure message reaching the console.
+  - The Given step's table of the five modules' test settings gains the column `test sandboxing`, `on` in every row, and the column `testLogLevel`, `Debug` in every row. Delete the steps "every module keeps test sandboxing on, its default" and "every module sets testLogLevel to Debug".
 - **Source** First analysis § 5.1 (K:worker-launch).
 
 ### MP-028 Keep the worker-launch test under Mill's daemon
@@ -39,8 +40,12 @@ Entries MP-027 to MP-043 of [TEST-CHANGES-MILL-PLUGIN.md](TEST-CHANGES-MILL-PLUG
 ### MP-030 Extend the module-inputs contract test
 
 - **Subject** `IT/EnvironmentOfEachWorkerSpec.scala`, "With propagateEnv true, a worker receives FIXTURE_OUTER from the environment in which mill started, under a Mill daemon started in another environment". The test covers K:module-inputs: `JvmTestModuleInputs.task` and `testModuleUtil` in `S/JvmTestModuleInputs.scala`.
-- **Problem** Out of place in part: five scenarios check other module settings (MP-062).
+- **Problem** Out of place in part: five scenarios check other module settings (MP-062). Wrong wording: the step "the environment in which mill starts sets FIXTURE_OUTER and FIXTURE_BOTH to from-outer, under a Mill daemon that an earlier mill command started in an environment setting neither" joins two facts in one step (`edc-bestpractice/bdd/gherkin.md` § Given, When and Then). Splitting the step raises the scenario's steps from 11 to 12, over the limit of five that the same document's § Five Steps or Fewer sets. That section forbids reaching the limit by joining steps with "and". The joined step is an essential error under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5.
 - **End state** Keep out-of-process, with the extension the first analysis § 5.1 gives for K:module-inputs. The test already asserts that `FIXTURE_FORK`, which the module's `forkEnv` sets, reaches the worker, through `JvmTestModuleInputs.task`'s read of `allForkEnv`. So the `forkEnv` half of `IT/CapturedOutputSpec.scala` "With test sandboxing off, a test sees the module's forkEnv variable …", which MP-062 deletes, needs no new assertion, and the extension's working-directory assertion covers its other half.
+
+  Split the step that joins two facts into these two steps:
+  - "a Mill daemon runs that an earlier mill command started in an environment setting neither FIXTURE_OUTER nor FIXTURE_BOTH";
+  - "the environment in which mill starts sets FIXTURE_OUTER and FIXTURE_BOTH to from-outer".
 - **Source** First analysis § 5.1 (K:module-inputs).
 
 ## Module check

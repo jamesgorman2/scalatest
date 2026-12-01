@@ -29,9 +29,10 @@ Each entry is a `###` heading with its id (`EM-nnn`, `CO-nnn` or `MP-nnn`) and a
   - *repeated setup* - the test repeats setup or a command run that another test already pays for.
   - *programmer test as BDD* - a BDD scenario asserts internals that no reader of its feature cares about.
   - *wrong wording* - a BDD scenario's title or step claims a check that the scenario does not make.
+  - *rule held by the types* - the test asserts a rule through code that no caller outside the unit can call, and the production code's public types already enforce that rule.
   - *none* - the test is a member of the target set as it stands.
 - **End state** - one of the end states below, with its details.
-  - *delete* - names the remaining test that asserts the rule.
+  - *delete* - names the remaining test that asserts the rule, or, for a rule held by the types, the type that holds it.
   - *move* - names the in-memory location: the class or seam that the automation drives. A BDD scenario's wording is unchanged.
   - *add* - a solitary or sociable unit test, and the decisions, edge cases or branches it covers.
   - *refactor* - the seam to create, citing R1-R10 of `../research/integration-test-redundancy.md` § 6 where one applies.

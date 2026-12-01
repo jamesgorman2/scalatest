@@ -1,14 +1,14 @@
 # Consolidation library: JSON output, consolidation state and Framework runs
 
-Entries CO-016 to CO-031, CO-033 and CO-035 of [TEST-CHANGES-CONSOLIDATION.md](TEST-CHANGES-CONSOLIDATION.md), whose § Conventions defines the path prefixes, the sources and the terms used here.
+Entries CO-016 to CO-027, CO-029 to CO-031, CO-033, CO-035 and CO-036 of [TEST-CHANGES-CONSOLIDATION.md](TEST-CHANGES-CONSOLIDATION.md), whose § Conventions defines the path prefixes, the sources and the terms used here.
 
 ## JsonOutput
 
-### CO-016 Move the JSON scenarios off `Consolidation`, and delete the scenario of a test that succeeded, then was aborted
+### CO-016 Move the JSON scenarios off `Consolidation`, and delete the scenarios of a suite's tests in declared order and of a test that succeeded, then was aborted
 
 - **Subject** `C/JsonOutputNodesSpec.scala`, every scenario; `C/JsonOutputRunsSpec.scala`, both scenarios; `C/JsonOutputRunAndRootSpec.scala`, "A run node records how the run ended" (×3), "A test open when its suite aborts is aborted, ended by the suite's abort, with no message of its own" and "Output and failures attached to the root are written on the root: discovery fails".
-- **Problem** Out of place, and duplicate. Each feeds events through `Consolidation` and `JsonWriter` to reach `JsonOutput`, and many repeat a tree rule that a human-readable scenario states (levels analysis § 2.2, `TreeAssembler`). `JsonOutputNodesSpec` "A test that succeeded, then was aborted by its DistributedTestRunnerSuite, …" and "A test that failed, then was aborted by its DistributedTestRunnerSuite, …" each assert that a `SuiteAborted` that follows a test's own closing event gives the test its end time and duration (`RecordedExecution.closingEvent`). No human-readable scenario shows that end time or duration, and the two scenarios check them alike. `C/HumanReadableFailureSpec.scala` "A test that failed, then was aborted by its DistributedTestRunnerSuite, shows its abort line in place of its failure", which CO-006 moves, asserts the outcome and the failure that the `SuiteAborted` gives the test.
-- **End state** Move to `JsonOutput.rootNode` over a CO-001 root. Wording is unchanged. Each of six scenarios of `JsonOutputNodesSpec` states a rule of the run's assembly that no CO-006 scenario, CO-003 test or CO-005 test asserts. These six scenarios use CO-006's helper, but render with `JsonOutput.rootNode` in place of `HumanReadableOutput`:
+- **Problem** Out of place, and duplicate. Each feeds events through `Consolidation` and `JsonWriter` to reach `JsonOutput`, and many repeat a tree rule that a human-readable scenario states (levels analysis § 2.2, `TreeAssembler`). `JsonOutputNodesSpec` "A test that succeeded, then was aborted by its DistributedTestRunnerSuite, …" and "A test that failed, then was aborted by its DistributedTestRunnerSuite, …" each assert that a `SuiteAborted` that follows a test's own closing event gives the test its end time and duration (`RecordedExecution.closingEvent`). No human-readable scenario shows that end time or duration, and the two scenarios check them alike. `C/HumanReadableFailureSpec.scala` "A test that failed, then was aborted by its DistributedTestRunnerSuite, shows its abort line in place of its failure", which CO-006 moves, asserts the outcome and the failure that the `SuiteAborted` gives the test. `JsonOutputNodesSpec` "A suite's tests are in declared order, not the order they ran" states the rule of `C/HumanReadableTreeSpec.scala` "Below a top-level suite, a node's children appear in declared order, whatever their names and the order they ran in", which CO-006 moves.
+- **End state** Move to `JsonOutput.rootNode` over a CO-001 root. Wording is unchanged. Eight of the moved scenarios run on CO-006's helper in place of a built tree, and render with `JsonOutput.rootNode` in place of `HumanReadableOutput`. Six of them are scenarios of `JsonOutputNodesSpec` that each state a rule of the run's assembly that no CO-006 scenario, CO-003 test or CO-005 test asserts:
   - "A run's top-level suites are ordered by their names' code units, so an uppercase name sorts before a lowercase one";
   - "A suite's start and completion assigned to the run, as a DiscoverySuite's are, contribute to no node";
   - "A canceled test holds its outcome, its closing event's message and its TestCanceledException": a `TestCanceled` gives its test the outcome canceled;
@@ -16,7 +16,15 @@ Entries CO-016 to CO-031, CO-033 and CO-035 of [TEST-CHANGES-CONSOLIDATION.md](T
   - "A pending scope holds the outcome pending": a `ScopePending` gives its scope the outcome pending;
   - "A test that failed, then was aborted by its DistributedTestRunnerSuite, is aborted with that SuiteAborted's message, end time and duration": a `SuiteAborted` that follows a test's own closing event gives the test its end time and duration.
 
+  The other two each have a step that checks an order that the run's assembly gives:
+  - `JsonOutputNodesSpec` "A test executed twice is two nodes, in the order they started": the order of the test's two executions;
+  - `JsonOutputRunsSpec` "Every run node is kept, in order of number, …": the order of run 1's suites by name, Alpha then Zeta, which differs from the order run 1 ran them in. The order of a run's top-level suites by name is also the rule of the code-unit scenario of `JsonOutputNodesSpec`, so two scenarios assert that rule. This scenario gives each run's `RunAssembly` the run's worker.
+
+  On a built tree, the builder's input, not the run's assembly, would give each of these orders, so each of these steps would check nothing.
+
   Delete "A test that succeeded, then was aborted by its DistributedTestRunnerSuite, …". The failed scenario remains.
+
+  Delete "A suite's tests are in declared order, not the order they ran", under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 6. The `HumanReadableTreeSpec` scenario remains: both scenarios reach the rule through the run's assembly, and the `HumanReadableTreeSpec` scenario's steps state every check of the deleted scenario.
 
   These stay as the twins that the first analysis § 1.2 names for Mill scenarios:
   - `JsonOutputNodesSpec` "A failed test holds its outcome…";
@@ -167,14 +175,16 @@ Entries CO-016 to CO-031, CO-033 and CO-035 of [TEST-CHANGES-CONSOLIDATION.md](T
   - `C/ConsolidationSpec.scala`, "be open and failed" under "given a run with a test that failed", "given a run with a test that was cancelled", "given a run with a suite that aborted", "given a process that ended before any run existed in it" and "given a failure attached to a module".
   - `C/ConsolidationSpec.scala`, "ended with nothing failed" "be ended".
   - `C/ConsolidationSpec.scala`, "started" "take its start time from its clock" and "ended" "take its end time from its clock".
-  - `C/ConsolidationSpec.scala`, "written before it has ended" "be refused, writing nothing".
+  - `C/ConsolidationSpec.scala`, "ended while a run's event stream is being fed" "be refused, staying open": its checks of the refusal, of the refusal's message and of a later end.
   - `C/JsonWriterSpec.scala`, "given a run but neither started nor ended" "have no start time, end time or duration".
   - `C/JsonOutputRunAndRootSpec.scala`, "The root always has the caller's build tool and times from the caller's clock, and a module has times only where the caller starts or ends it".
-- **Problem** Duplicate, and wrong wording. Each `ConsolidationSpec` and `JsonWriterSpec` test above asserts the rule of one of these scenarios:
+- **Problem** Duplicate, and wrong wording. Each `ConsolidationSpec` and `JsonWriterSpec` test that this entry deletes asserts the rule of one of these scenarios:
   - the state checks of `C/ModulesFailingTheTestCommandSpec.scala` "A run that completed and reports $testEnding…" (×2), "A suite that aborts inside a completed run…", "A process of a module that ended before any run existed in it…" and "A failure attached to a module…";
   - `C/HumanReadableRunSpec.scala` "A run that ends completed leaves the state ended";
   - `C/JsonOutputRunAndRootSpec.scala` "The root always has the caller's build tool and times from the caller's clock, and a module has times only where the caller starts or ends it";
-  - `C/LibraryWithoutMillSpec.scala` "A completed run whose event stream is held open".
+  - `C/LibraryWithoutMillSpec.scala` "A completed run whose event stream is held open", whose Then step "the library refuses to end the consolidation" states the refusal of an end while a run's event stream is held open.
+
+  This entry deletes three checks of `ConsolidationSpec` "ended while a run's event stream is being fed". Its refusal check asserts the `LibraryWithoutMillSpec` scenario's rule. Its check of a later end asserts the rule of `HumanReadableRunSpec` "A run that ends completed leaves the state ended". Its check of the refusal's message is deleted with the refusal check. The `LibraryWithoutMillSpec` scenario's automation checks only that ending throws an `IllegalStateException`, so no test asserts the message.
 
   The first analysis § 2.2 pairs `HumanReadableRunSpec` "A run whose event stream ends without its runEnded event leaves the state ended and failed" with a `ConsolidationSpec` test. On the code, no `ConsolidationSpec` test asserts that state, so this entry deletes no test for that scenario. CO-035 deletes that `HumanReadableRunSpec` scenario.
 
@@ -182,12 +192,21 @@ Entries CO-016 to CO-031, CO-033 and CO-035 of [TEST-CHANGES-CONSOLIDATION.md](T
   - The title's clause "a module has times only where the caller starts or ends it" claims that a module the caller starts or ends has times, but no step of the scenario checks such a module.
   - The scenario states two rules: the root's build tool and times, and a module's lack of times.
   - The scenario's When step "the consolidation ends when the clock reads 1600 milliseconds after the epoch, and the library writes the JSON output" joins two events.
-- **End state** Delete the `ConsolidationSpec` and `JsonWriterSpec` tests above. The scenarios named under Problem remain, except that the `JsonOutputRunAndRootSpec` scenario is split into these two scenarios:
+- **End state** Delete the `ConsolidationSpec` and `JsonWriterSpec` tests above, except "ended while a run's event stream is being fed". Cut that test to its check that the state stays open, and rename the test "stay open". No other test asserts that a refused end leaves the state open. The scenarios named under Problem remain, except that the `JsonOutputRunAndRootSpec` scenario is split into these two scenarios:
   - "The root always has the caller's build tool and times from the caller's clock" keeps the Given "a consolidation started with the build tool Mill 1.3.1, when the caller's clock reads 1000 milliseconds after the epoch". It drops the step "a run fed directly to the library whose events are runStarted, RunStarting, RunCompleted and runEnded marking the run completed". Its When step "the consolidation ends when the clock reads 1600 milliseconds after the epoch, and the library writes the JSON output" becomes "the consolidation ends when the clock reads 1600 milliseconds after the epoch". Its Then step "the root holds the build tool, startedAt 1000, endedAt 1600 and duration 600" becomes "the JSON output's root holds the build tool, startedAt 1000, endedAt 1600 and duration 600".
   - "A module that the caller neither starts nor ends has no times" has the Given "a run fed directly to the library whose events are runStarted, RunStarting, RunCompleted and runEnded marking the run completed". The old scenario's step "the module, which the caller neither started nor ended, has no startedAt, endedAt or duration key" becomes two steps: the And step "the caller neither started nor ended the run's module" and the Then step "the JSON output's module has no startedAt, endedAt or duration key". The new scenario's When step is "the consolidation ends".
 
   No other step or name changes. The first analysis § 1.2 names `ConsolidationSpec` "given a run with a test that failed" and `ModulesFailingTheTestCommandSpec` "A run that completed and reports $testEnding…" as the twins of a Mill scenario. The `ModulesFailingTheTestCommandSpec` scenario stays (CO-023).
-- **Source** First analysis § 2.2, rows `C/HumanReadableRunSpec.scala:551`, `:572`, and § 2.3, S rows (state checks; output before `end()`). The code, for the `JsonOutputRunAndRootSpec` scenario's wording.
+- **Source** First analysis § 2.2, rows `C/HumanReadableRunSpec.scala:551`, `:572`, and § 2.3, S rows (state checks). The code, for the `JsonOutputRunAndRootSpec` scenario's wording and for the checks of "ended while a run's event stream is being fed".
+
+### CO-036 Delete the tests of writing a consolidation before it has ended
+
+- **Subject**
+  - `C/LibraryWithoutMillSpec.scala`, "A completed run whose event stream is held open": the And step "refuses to write the human-readable output", and its checks that writing throws and writes no line.
+  - `C/ConsolidationSpec.scala`, "written before it has ended" "be refused, writing nothing".
+- **Problem** Rule held by the types. The And step and the `ConsolidationSpec` test each call `Consolidation.write` on a consolidation that has not ended, and assert that the write is refused and writes nothing. The change of the library's API in [SPECIFICATION.md](SPECIFICATION.md) § Scope makes `Consolidation.write` package-private, so only code in the library's package can call it. The And step states that the library refuses a write that the library's public API no longer lets a caller ask for. That step is an essential error under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5.
+- **End state** Delete the And step with its checks, and delete the `ConsolidationSpec` test. No other step or name of the `LibraryWithoutMillSpec` scenario changes. `EndedConsolidation` holds the rule.
+- **Source** First analysis § 2.3, S rows (output before `end()`). The code, for the change of `Consolidation.write`.
 
 ### CO-035 Delete the scenarios of a run's ending that narrower scenarios repeat
 

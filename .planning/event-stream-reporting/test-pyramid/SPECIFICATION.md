@@ -19,7 +19,7 @@ The behaviour that `main...HEAD` adds is proved mostly by tests that start Mill,
 - [TEST-CHANGES.md](TEST-CHANGES.md) - the work list: each test or production unit to change, what is wrong with it, and its end state, in one part per area.
 - [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) - the decisions behind the test-placement rules and behind entries of the work list.
 - [../SPECIFICATION.md](../SPECIFICATION.md) - the epic's specification. Its R-060 names the Mill test tasks that each keep one out-of-process check.
-- [../ARCHITECTURE.md](../ARCHITECTURE.md) - the epic's architecture. Its § APIs § The Mill plugin and the consolidation library states the consolidation library's API after this feature.
+- [../ARCHITECTURE.md](../ARCHITECTURE.md) - the epic's architecture. Its § APIs § The Mill plugin and the consolidation library states the consolidation library's API.
 
 ## Scope
 
@@ -28,19 +28,27 @@ This feature changes where and how the behaviour of `main...HEAD` is tested, and
 - the Mill plugin: `mill-plugin/plugin/`, with its unit test module `test/` and its integration test module `integration/`;
 - the consolidation library: `dotty/consolidation/`;
 - the emitter and the launchers `Runner` and `Framework`:
-  - production code: `jvm/core`, the style traits' projects `jvm/*spec`, `dotty/core`, `dotty/scalactic`, `jvm/scalactic-macro`, `js/core` and `native/core`;
-  - tests: `jvm/scalatest-test`, `dotty/scalatest-test`, `dotty/common-test`, `scalatestTestDottyJS` and `scalatestTestDottyNative`.
+  - production code: `jvm/core`, the style traits' projects `jvm/*spec` and `jvm/funsuite`, `dotty/core`, `dotty/scalactic`, `jvm/scalactic`, `jvm/scalactic-macro`, `dotty/matchers-core`, `js/core` and `native/core`;
+  - tests: `jvm/scalatest-test`, `jvm/scalactic-test`, `dotty/scalatest-test`, `dotty/common-test`, `scalatestTestDottyJS` and `scalatestTestDottyNative`.
 
 Production code changes only for two purposes:
 
 - to give an in-process test a seam;
-- to change the consolidation library's public API to the one that [../ARCHITECTURE.md](../ARCHITECTURE.md) § APIs § The Mill plugin and the consolidation library states, which `dotty/consolidation/src/main/scala/org/scalatest/consolidation/Consolidation.scala` already builds.
+- to change the consolidation library's public API, in `dotty/consolidation/src/main/scala/org/scalatest/consolidation/Consolidation.scala`, in these ways, each as [../ARCHITECTURE.md](../ARCHITECTURE.md) § APIs § The Mill plugin and the consolidation library states it:
+  - the library reads the caller's clock for the root's times and each module's times, in place of times that the caller gives;
+  - **Start** requires the build tool;
+  - **Start a module** and **End a module** replace the one call that gave a module's times;
+  - **End** returns the ended consolidation, the only value that offers **Write**;
+  - **Write** takes the writers, which **Start** took before.
+
+`Consolidation.scala` already makes all five changes that the list above names.
 
 The fork and the Mill plugin give the same output at every outside surface after this feature as before it. The one outside surface that changes is `mill-plugin/consolidated.schema.json`, which now requires the root's `buildTool`, `startedAt`, `endedAt` and `duration`. The Mill plugin's JSON output already holds all four.
 
 ### Out of scope
 
 - `dotty/compatibility-test`: its tests, the refactor R9, and the seams K:recorded-3.2.20-outcomes and K:runner-exit ([../research/integration-test-redundancy.md](../research/integration-test-redundancy.md) § 5.2, § 6).
+- The parts of the consolidation library's API in [../ARCHITECTURE.md](../ARCHITECTURE.md) § APIs § The Mill plugin and the consolidation library that § Scope does not list.
 - The epic's specification. Its R-060 is unchanged, so dropping the `testForked`, `testOnly` and `testCached` variants of the `MillOwnTestTasksSpec.scala` row of [../research/integration-test-redundancy.md](../research/integration-test-redundancy.md) § 1.6 is out of scope.
 
 ## Test placement rules
