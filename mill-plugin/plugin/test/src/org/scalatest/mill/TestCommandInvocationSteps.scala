@@ -11,7 +11,16 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
     world.testCommand.execute(testCommandArguments*)
   }
 
-  protected def failureMessageOf(result: Either[TestCommandFailure, Unit]): String = result.swap.getOrElse(fail("the test command succeeded")).message
+  protected def whenInvokedWithTheModuleSelectors(world: TestCommandWorld, report: String)(selectors: String*): Either[TestCommandFailure, Unit] = {
+    When(s"the test command is invoked with the module selector${if (selectors.size == 1) "" else "s"} ${selectors.mkString(" ")}")
+    world.testCommand.execute((selectors :+ "-fJ" :+ world.outputFiles.pathOf(report).toString)*)
+  }
+
+  protected def failureMessageOf(result: Either[TestCommandFailure, Unit]): String =
+    result match {
+      case Left(failure) => failure.message
+      case Right(()) => fail("the test command succeeded")
+    }
 
   protected def theTestCommandShouldFail(
       keyword: String => Unit,
@@ -20,7 +29,21 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
       messageTexts: String*
   ): Unit = {
     keyword(s"Mill should report that the test command failed, with a message $messageDescription")
-    val message = result.swap.getOrElse(fail("the test command succeeded")).message
-    messageTexts.foreach(text => message should include(text))
+    failureMessageShouldInclude(result, messageTexts)
+  }
+
+  protected def millReportsTheTestCommandFailed(
+      keyword: String => Unit,
+      result: Either[TestCommandFailure, Unit],
+      messageDescription: String,
+      messageTexts: String*
+  ): Unit = {
+    keyword(s"Mill reports that the test command failed, with a message $messageDescription")
+    failureMessageShouldInclude(result, messageTexts)
+  }
+
+  private def failureMessageShouldInclude(result: Either[TestCommandFailure, Unit], texts: Seq[String]): Unit = {
+    val message = failureMessageOf(result)
+    texts.foreach(text => message should include(text))
   }
 }

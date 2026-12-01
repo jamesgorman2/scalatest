@@ -58,11 +58,10 @@ private[mill] final class StubTestCommandBuild(
 
   def ran: Seq[RunnableModule[Unit]] = ranModules.toSeq
 
-  def testsRun: Seq[String] = ran.flatMap(module => suites.getOrElse(module.name, Nil)).flatMap(_.tests.map(_.name))
+  def testsRun: Seq[String] = suitesRun.flatMap(_.tests.map(_.name))
 
-  /** Each test run, as `<suite>.<test>`, once for each time it ran. */
-  def suiteTestsRun: Seq[String] =
-    ran.flatMap(module => suites.getOrElse(module.name, Nil)).flatMap(suite => suite.tests.map(test => s"${suite.name}.${test.name}"))
+  /** How many times each of the tests, given as `<suite>.<test>`, ran. */
+  def timesRun(suiteTests: Seq[String]): Map[String, Int] = suiteTests.map(suiteTest => suiteTest -> suiteTestsRun.count(_ == suiteTest)).toMap
 
   def consolidationModulesRanWith: Consolidation = consolidationsRun.head._1
 
@@ -97,6 +96,10 @@ private[mill] final class StubTestCommandBuild(
   }
 
   def allowingWritesAnywhere[A](write: => A): A = steps.allowingWritesAnywhere(write)
+
+  private def suitesRun: Seq[SampleSuite] = ran.flatMap(module => suites.getOrElse(module.name, Nil))
+
+  private def suiteTestsRun: Seq[String] = suitesRun.flatMap(suite => suite.tests.map(test => s"${suite.name}.${test.name}"))
 }
 
 private[mill] object StubTestCommandBuild {

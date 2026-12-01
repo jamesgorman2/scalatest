@@ -51,10 +51,11 @@ final class ModuleFolderIntegrationSpec
     }.toMap
 
     for (report <- reportSettingsAndArguments) {
-      Scenario(s"With testReportXml ${report.setting} and ${report.arguments.mkString(" ")}, the module folder holds no JUnit XML report") {
+      val writtenArguments = report.arguments.mkString(" ")
+      Scenario(s"With testReportXml ${report.setting} and $writtenArguments, the module folder holds no JUnit XML report") {
         Given(s"the module's testReportXml is ${report.setting}")
         And("Beta1's test slow fails")
-        When(s"the test command runs core.test, writing JSON output, with ${report.arguments.mkString(" ")}")
+        When(s"the test command runs core.test, writing JSON output, with $writtenArguments")
         sharedBuildByReportSetting(report.setting).use { build =>
           val result = runWritingJsonOutput(build, report.arguments*)
 

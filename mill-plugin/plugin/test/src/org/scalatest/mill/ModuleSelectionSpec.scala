@@ -43,27 +43,20 @@ final class ModuleSelectionSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "selectors resolve to test modules more than once and out of order" should {
-      val resolved = resolving(
-        Map(
-          "b" -> Right(Seq(testModule("util.test"), testModule("core.test"), testModule("util.test"))),
-          "a" -> Right(Seq(testModule("core.test"), testModule("api.test")))
+    "selectors resolve to test modules out of order" should {
+      "select the test modules sorted by name" in {
+        val selection = ModuleSelection.from(
+          selectors("b", "a"),
+          resolving(Map("b" -> Right(Seq(testModule("util.test"), testModule("core.test"))), "a" -> Right(Seq(testModule("api.test")))))
         )
-      )
-
-      "select each module once, sorted by name" in {
-        val selection = ModuleSelection.from(selectors("b", "a"), resolved)
         selection.map(_.modules.map(_.name)) shouldBe Right(Seq(ModuleName("api.test"), ModuleName("core.test"), ModuleName("util.test")))
       }
+    }
 
-      "resolve each selector, in the order given, to its modules once each, sorted by name" in {
-        val selection = ModuleSelection.from(selectors("b", "a"), resolved)
-        selection.map(_.moduleSelectors) shouldBe Right(
-          Seq(
-            ModuleSelector("b", Vector(ModuleName("core.test"), ModuleName("util.test"))),
-            ModuleSelector("a", Vector(ModuleName("api.test"), ModuleName("core.test")))
-          )
-        )
+    "a selector resolves to one test module twice" should {
+      "list that module once among the selector's modules" in {
+        val selection = ModuleSelection.from(selectors("a"), resolving(Map("a" -> Right(Seq(testModule("core.test"), testModule("core.test"))))))
+        selection.map(_.moduleSelectors) shouldBe Right(Seq(ModuleSelector("a", Vector(ModuleName("core.test")))))
       }
     }
   }

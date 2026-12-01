@@ -1,9 +1,10 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.ModuleSelector
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
-import org.scalatest.mill.JsonOutputRoot.ModuleSelectorEntry
 import org.scalatest.mill.ResolvingTestCommandBuild.notATestModule
 import org.scalatest.mill.ResolvingTestCommandBuild.testModule
 import org.scalatest.mill.SampleSuite.withFastAndSlowSucceeding
@@ -28,12 +29,11 @@ final class ModuleSelectorArgumentsSpec
   private def givenTheSeveralModuleSelectorsBackground(): TestCommandWorld =
     givenTheSeveralModuleSelectorsBackgroundIn(TestCommandWorld.withSuites(alphaAndBetaSuites*))
 
-  /** The background, in a build whose test command selects among alpha, beta, their test modules and the further test modules given. */
-  private def givenTheSeveralModuleSelectorsBackgroundSelectingAmong(furtherTestModules: (String, Seq[SampleSuite])*): TestCommandWorld = {
-    val testModules = alphaAndBetaSuites ++ furtherTestModules
-    val modules = testModules.flatMap((name, _) => Seq(notATestModule(name.stripSuffix(".test")), testModule(name)))
-    givenTheSeveralModuleSelectorsBackgroundIn(TestCommandWorld.selectingAmong(modules, testModules*))
-  }
+  private def givenTheSeveralModuleSelectorsBackgroundSelectingThroughModuleSelection(): TestCommandWorld =
+    givenTheSeveralModuleSelectorsBackgroundIn(TestCommandWorld.selectingAmong(withOuterModules(alphaAndBetaSuites), alphaAndBetaSuites*))
+
+  private def withOuterModules(testModules: Seq[(String, Seq[SampleSuite])]): Seq[ResolvedModule[Unit]] =
+    testModules.flatMap((name, _) => Seq(notATestModule(name.stripSuffix(".test")), testModule(name)))
 
   private def givenTheSeveralModuleSelectorsBackgroundIn(world: TestCommandWorld): TestCommandWorld = {
     givenABuildThatAddsThePlugin()
@@ -49,10 +49,7 @@ final class ModuleSelectorArgumentsSpec
     world
   }
 
-  private def whenTheTestCommandIsInvokedWithTheModuleSelectors(world: TestCommandWorld, selectors: String*): Either[TestCommandFailure, Unit] = {
-    When(s"the test command is invoked with the module selector${if (selectors.size == 1) "" else "s"} ${selectors.mkString(" ")}")
-    world.testCommand.execute((selectors :+ "-fJ" :+ world.outputFiles.pathOf(report).toString)*)
-  }
+  private def selector(text: String, modules: String*): ModuleSelector = ModuleSelector(text, modules.map(ModuleName(_)).toVector)
 
   Feature("Several module selectors") {
 
@@ -65,66 +62,71 @@ final class ModuleSelectorArgumentsSpec
       world.outputFiles.jsonRoot(report).moduleNodeNames shouldBe Seq("alpha.test", "beta.test")
 
       And("the JSON output's root moduleSelectors holds exactly two entries, whose selector values are alpha.test and beta.test, in that order")
-      world.outputFiles.jsonRoot(report).moduleSelectorValues shouldBe Seq("alpha.test", "beta.test")
+      world.outputFiles.jsonRoot(report).moduleSelectors.map(_.text) shouldBe Seq("alpha.test", "beta.test")
 
       And("the test command succeeds")
       result shouldBe Right(())
     }
 
     Scenario("Only an output argument") {
-      val world = givenTheSeveralModuleSelectorsBackgroundSelectingAmong()
+      val world = givenTheSeveralModuleSelectorsBackgroundSelectingThroughModuleSelection()
       When("mill -j 2 scalatest/test -fJ <report> is invoked")
       val result = world.testCommand.execute("-fJ", world.outputFiles.pathOf(report).toString)
 
-      Then("Mill reports that the test command failed, with a message saying that the test command was given no module selector")
-      failureMessageOf(result) should include("The test command takes one or more module selectors, but was given none")
+      millReportsTheTestCommandFailed(
+        Then,
+        result,
+        "saying that the test command was given no module selector",
+        "The test command takes one or more module selectors, but was given none"
+      )
 
       shouldStartNoTestAndWriteNoConsolidatedOutput(world, report)
     }
 
     Scenario("Module selectors alpha.test __.test") {
-      val world = givenTheSeveralModuleSelectorsBackgroundSelectingAmong()
-      val result = whenTheTestCommandIsInvokedWithTheModuleSelectors(world, "alpha.test", "__.test")
+      val world = givenTheSeveralModuleSelectorsBackgroundSelectingThroughModuleSelection()
+      val result = whenInvokedWithTheModuleSelectors(world, report)("alpha.test", "__.test")
 
       Then("the JSON output's root holds exactly the module nodes alpha.test and beta.test, in that order")
       world.outputFiles.jsonRoot(report).moduleNodeNames shouldBe Seq("alpha.test", "beta.test")
 
       And(s"each of the files ${EnglishList.of(alphaAndBetaMarkers)} in <markers> holds exactly one line")
-      alphaAndBetaMarkers.map(marker => marker -> world.build.suiteTestsRun.count(_ == marker)) shouldBe alphaAndBetaMarkers.map(_ -> 1)
+      world.build.timesRun(alphaAndBetaMarkers) shouldBe alphaAndBetaMarkers.map(_ -> 1).toMap
 
       And("the test command succeeds")
       result shouldBe Right(())
     }
 
     Scenario("Two module selectors that share a test module") {
-      val world = givenTheSeveralModuleSelectorsBackgroundSelectingAmong()
-      whenTheTestCommandIsInvokedWithTheModuleSelectors(world, "alpha.test", "__.test")
+      val world = givenTheSeveralModuleSelectorsBackgroundSelectingThroughModuleSelection()
+      whenInvokedWithTheModuleSelectors(world, report)("alpha.test", "__.test")
       val moduleSelectors = world.outputFiles.jsonRoot(report).moduleSelectors
 
       Then("the JSON output's root moduleSelectors holds exactly two entries")
       moduleSelectors should have size 2
 
       And("the first entry's selector is alpha.test and its modules holds exactly alpha.test")
-      moduleSelectors.head shouldBe ModuleSelectorEntry("alpha.test", Seq("alpha.test"))
+      moduleSelectors.head shouldBe selector("alpha.test", "alpha.test")
 
       And("the second entry's selector is __.test and its modules holds exactly alpha.test and beta.test, in that order")
-      moduleSelectors(1) shouldBe ModuleSelectorEntry("__.test", Seq("alpha.test", "beta.test"))
+      moduleSelectors(1) shouldBe selector("__.test", "alpha.test", "beta.test")
     }
 
     Scenario("A module selector's test modules are ordered by name") {
-      val furtherTestModules = Seq("B1", "b10", "b2").map(module => s"$module.test" -> Seq(SampleSuite(s"${module}Suite", Seq(SampleTest("succeeds")))))
-      val world = givenTheSeveralModuleSelectorsBackgroundSelectingAmong(furtherTestModules*)
+      val world = givenTheSeveralModuleSelectorsBackgroundSelectingThroughModuleSelection()
       Given(
         "the build also has the JVM test modules B1.test, b10.test and b2.test, each testing with com.edc::scalatest at the release under test and holding one AnyFunSuite whose one test succeeds"
       )
-      whenTheTestCommandIsInvokedWithTheModuleSelectors(world, "__.test")
+      val furtherTestModules = Seq("B1", "b10", "b2").map(module => s"$module.test" -> Seq(SampleSuite(s"${module}Suite", Seq(SampleTest("succeeds")))))
+      world.adding(withOuterModules(furtherTestModules), furtherTestModules*)
+      whenInvokedWithTheModuleSelectors(world, report)("__.test")
       val moduleSelectors = world.outputFiles.jsonRoot(report).moduleSelectors
 
       Then("the JSON output's root moduleSelectors holds exactly one entry, whose selector is __.test")
-      moduleSelectors.map(_.selector) shouldBe Seq("__.test")
+      moduleSelectors.map(_.text) shouldBe Seq("__.test")
 
       And("that entry's modules holds exactly B1.test, alpha.test, b10.test, b2.test and beta.test, in that order")
-      moduleSelectors.head.modules shouldBe Seq("B1.test", "alpha.test", "b10.test", "b2.test", "beta.test")
+      moduleSelectors.head.modules shouldBe Vector("B1.test", "alpha.test", "b10.test", "b2.test", "beta.test").map(ModuleName(_))
     }
   }
 }

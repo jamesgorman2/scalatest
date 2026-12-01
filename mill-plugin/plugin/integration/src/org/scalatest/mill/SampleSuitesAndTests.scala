@@ -2,7 +2,6 @@ package org.scalatest.mill
 
 enum SampleSuite {
   case Alpha1
-  case Alpha2
   case Beta1
 }
 
@@ -30,8 +29,6 @@ final case class SampleTestSource(name: String, tag: Option[SampleTag]) {
 enum SampleTest(val source: SampleTestSource) {
   case Fast extends SampleTest(SampleTestSource("fast", Some(SampleTag.Fast)))
   case Slow extends SampleTest(SampleTestSource("slow", None))
-
-  def name: String = source.name
 }
 
 final case class TestMarker(suite: String, test: String, fileStem: String) {

@@ -2,29 +2,55 @@ package org.scalatest.mill
 
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.mill.StubTestCommandBuild.jvmModule
+import scala.collection.mutable
 
-/** @param resolvingBuild the build the test command runs in, where it selects modules through module selection */
-private[mill] final class TestCommandWorld(val build: StubTestCommandBuild, resolvingBuild: Option[ResolvingTestCommandBuild] = None) {
+private[mill] final class TestCommandWorld private (
+    stubBuildRunning: Seq[(ModuleName, Seq[SampleSuite])] => StubTestCommandBuild,
+    buildTheTestCommandRunsIn: (StubTestCommandBuild, Seq[ResolvedModule[Unit]]) => TestCommandBuild[Unit]
+) {
+
+  private val modulesOfTheBuild = mutable.Buffer.empty[ResolvedModule[Unit]]
+  private val suitesOfTheBuild = mutable.Buffer.empty[(ModuleName, Seq[SampleSuite])]
+  private var buildMade = false
 
   val outputFiles: WorkspaceOutputFiles = new WorkspaceOutputFiles
 
-  lazy val testCommand: TestCommandUnderTest = new TestCommandUnderTest(resolvingBuild.getOrElse(build), outputFiles.targetAt)
+  lazy val build: StubTestCommandBuild = {
+    buildMade = true
+    stubBuildRunning(suitesOfTheBuild.toSeq)
+  }
+
+  lazy val testCommand: TestCommandUnderTest = new TestCommandUnderTest(buildTheTestCommandRunsIn(build, modulesOfTheBuild.toSeq), outputFiles.targetAt)
+
+  def adding(modulesToSelectAmong: Seq[ResolvedModule[Unit]], suites: (String, Seq[SampleSuite])*): Unit = {
+    require(!buildMade, "the build's modules are fixed once the test command or its build is used")
+    modulesOfTheBuild ++= modulesToSelectAmong
+    suitesOfTheBuild ++= suites.map((module, moduleSuites) => ModuleName(module) -> moduleSuites)
+  }
 }
 
 private[mill] object TestCommandWorld {
 
-  def withSuites(modules: (String, Seq[SampleSuite])*): TestCommandWorld =
-    new TestCommandWorld(
-      new StubTestCommandBuild(
-        modules.map((module, _) => jvmModule(module)),
-        suites = modules.map((module, suites) => ModuleName(module) -> suites).toMap,
-        selection = StubTestCommandBuild.modulesTheSelectorsName
-      )
+  def withSuites(modules: (String, Seq[SampleSuite])*): TestCommandWorld = {
+    val world = new TestCommandWorld(
+      suites =>
+        new StubTestCommandBuild(
+          suites.map((module, _) => jvmModule(module.value)),
+          suites = suites.toMap,
+          selection = StubTestCommandBuild.modulesTheSelectorsName
+        ),
+      (build, _) => build
     )
+    world.adding(Nil, modules*)
+    world
+  }
 
-  /** A world whose test command selects among the build's modules through module selection, and runs each test module's suites. */
-  def selectingAmong(modules: Seq[ResolvedModule[Unit]], suites: (String, Seq[SampleSuite])*): TestCommandWorld = {
-    val build = new StubTestCommandBuild(Nil, suites = suites.map((module, moduleSuites) => ModuleName(module) -> moduleSuites).toMap)
-    new TestCommandWorld(build, Some(new ResolvingTestCommandBuild(modules, build)))
+  def selectingAmong(modulesToSelectAmong: Seq[ResolvedModule[Unit]], suites: (String, Seq[SampleSuite])*): TestCommandWorld = {
+    val world = new TestCommandWorld(
+      suites => new StubTestCommandBuild(Nil, suites = suites.toMap),
+      (build, modulesOfTheBuild) => new ResolvingTestCommandBuild(modulesOfTheBuild, build)
+    )
+    world.adding(modulesToSelectAmong, suites*)
+    world
   }
 }

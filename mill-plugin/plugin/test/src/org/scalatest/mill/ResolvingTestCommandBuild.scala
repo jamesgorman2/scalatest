@@ -24,7 +24,12 @@ private[mill] final class ResolvingTestCommandBuild(modulesOfTheBuild: Seq[Resol
     selector.text match {
       case "__" => Right(modulesOfTheBuild)
       case "__.test" => Right(modulesOfTheBuild.filter(_.name.value.endsWith(".test")))
-      case name => Some(modulesOfTheBuild.filter(_.name.value == name)).filter(_.nonEmpty).toRight(s"Cannot resolve $name.")
+      case name =>
+        val named = modulesOfTheBuild.filter(_.name.value == name)
+        if (named.isEmpty)
+          Left(s"Cannot resolve $name.")
+        else
+          Right(named)
     }
 }
 
