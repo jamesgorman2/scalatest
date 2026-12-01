@@ -8,6 +8,8 @@ import org.scalatest.mill.tags.AreaTag
 import org.scalatest.mill.tags.CoreTag
 import org.scalatest.mill.tags.Modules
 
+import scala.util.matching.Regex
+
 private enum MillFlags(val arguments: Seq[String]) {
   case Empty extends MillFlags(Nil)
   case KeepGoing extends MillFlags(Seq("--keep-going"))
@@ -115,7 +117,21 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
       addToTestModule(build, "beta", compileAfterMarker("Alpha1.slow.failed"))
     }
 
+  private def addNoisyToAlphaTest(build: FixtureBuild): Unit =
+    build.addSuiteFileTo("alpha", build.workspace / "noisy" / "Noisy.java")
+
+  private def setJavaHomeOfAlphaTest(build: FixtureBuild): Unit =
+    addToTestModule(build, "alpha", s"def javaHome = Task { Some(PathRef(os.Path(\"\"\"${sys.props("java.home")}\"\"\"))) }")
+
+  private def addGammaTest(build: FixtureBuild): Unit =
+    build.appendToBuild(moduleWithEmptyTestModule("gamma"))
+
+  private val classGlobsMatchingAlpha1NoisyThrowingAndFast: Seq[String] = Seq("samples.Alpha1", "samples.Noisy", "samples.Throwing", "samples.Fast")
+
   private val sharedSeveralModulesWithBrokenTestThatDoesNotCompile: SharedFixtureBuild = sharedSeveralModules(addBrokenTestThatDoesNotCompile)
+
+  private val sharedSeveralModulesRestoringTheirSources: SharedFixtureBuild =
+    sharedSeveralModulesRestoringFixtureFiles(os.sub / "alpha", os.sub / "beta", os.sub / "broken")
 
   private def inSharedSeveralModulesWithBrokenTestThatDoesNotCompile[A](test: FixtureBuild => A): A =
     inSharedBuild(sharedSeveralModulesWithBrokenTestThatDoesNotCompile) { build =>
@@ -154,6 +170,15 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
     And("the test command fails")
     shouldFail(result)
+  }
+
+  private def moduleOutputShouldBeOneStdoutLine(json: JsonNode, module: String, line: String): Unit = {
+    val output = moduleNode(json, module).output
+    output.map(_.kind) shouldBe Seq(OutputItemKind.Stdio)
+    output.head.capturedLine match {
+      case CapturedLine.Stdout(text) => text should fullyMatch regex s"""${Regex.quote(line)}(\\r\\n|\\n|\\r)"""
+      case capturedLine => fail(s"$capturedLine is not on stdout")
+    }
   }
 
   Feature("Every selected module runs, whatever happens to the others") {
@@ -260,17 +285,27 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
       }
     }
 
-    Scenario("A test of alpha.test fails and broken.test does not compile") {
-      withSeveralModules { build =>
+    Scenario("A test of alpha.test fails and broken.test does not compile", CoreTag) {
+      inSharedBuild(sharedSeveralModulesRestoringTheirSources) { build =>
         Given("Alpha1's test slow fails")
         failAlpha1Slow(build)
         And("the build also has the JVM test module broken.test, which tests with com.edc::scalatest at the release under test and whose sources do not compile")
         addBrokenTestThatDoesNotCompile(build)
-        val (result, _) = whenTheTestCommandIsInvokedWithNoFlagsParsingJsonOutput(build)("alpha.test", "broken.test", "beta.test")
+        And(s"beta.test's compile depends on a task that ends once the file Alpha1.slow.failed exists in <markers>, and fails if that file does not exist within $markerWaitSeconds seconds")
+        addToTestModule(build, "beta", compileAfterMarker("Alpha1.slow.failed"))
+        val (result, json) = whenTheTestCommandIsInvokedWithNoFlagsParsingJsonOutput(build)("alpha.test", "broken.test", "beta.test")
 
         Then("Mill reports that the test command failed, with the message The tests of alpha.test and broken.test failed")
         shouldFail(result)
         shouldWriteToTheConsole(result, "The tests of alpha.test and broken.test failed")
+
+        withClue(result.debugString) {
+          And("the files Beta1.fast and Beta1.slow exist in <markers>")
+          build.markers should contain allOf ("Beta1.fast", "Beta1.slow")
+
+          And("the module node broken.test's outcome is aborted, and its failures holds exactly one entry, whose message contains broken.test.compile Compilation failed")
+          shouldBeAbortedWithOneFailureContaining(json, "broken.test", "broken.test.compile Compilation failed")
+        }
       }
     }
 
@@ -299,8 +334,8 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
       }
     }
 
-    Scenario("A static initializer of a beta.test class throws during discovery", AreaTag.Capture) {
-      withSeveralModules { build =>
+    Scenario("A static initializer of a beta.test class throws during discovery", AreaTag.Capture, AreaTag.Arguments) {
+      inSharedBuild(sharedSeveralModulesRestoringTheirSources) { build =>
         Given("beta.test also holds the class samples.Throwing, a public Java class that extends org.scalatest.funsuite.AnyFunSuite and holds no test")
         And("samples.Throwing's only public constructor takes no argument")
         And(
@@ -308,11 +343,27 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
             "then throws an IllegalStateException whose message is samples.Throwing fails to load as the scenario asks"
         )
         addThrowingToBetaTest(build)
-        val (result, json) = whenTheTestCommandIsInvokedWithNoFlagsParsingJsonOutput(build)("alpha.test", "beta.test")
+        And("alpha.test also holds the class samples.Noisy, a public Java class that extends org.scalatest.funsuite.AnyFunSuite and holds no test")
+        And("samples.Noisy's only public constructor takes no argument")
+        And("samples.Noisy's static initializer writes the line loading samples.Noisy to stdout")
+        addNoisyToAlphaTest(build)
+        And("alpha.test's javaHome is set to the path of a JDK of Java 17 or later")
+        setJavaHomeOfAlphaTest(build)
+        And(
+          "the build also has the JVM test module gamma.test, which tests with com.edc::scalatest at the release under test, " +
+            "and holds the suite Gamma1, whose class is samples.Gamma1, and the object samples.Fast, which extends org.scalatest.Tag with the name samples.Fast and is not a test class"
+        )
+        And("Gamma1 is an AnyFunSuite whose test fast creates the file Gamma1.fast in <markers>")
+        addGammaTest(build)
+        val classGlobs = classGlobsMatchingAlpha1NoisyThrowingAndFast.mkString(" ")
+        When(s"mill -j 2 scalatest/test alpha.test beta.test gamma.test -fJ <report> -- $classGlobs is invoked")
+        val (result, json) = build.resultAndJsonOutput(
+          runTestCommandWithTwoJobs(build)((Seq("alpha.test", "beta.test", "gamma.test", "-fJ", build.jsonOutputFile.toString, "--") ++ classGlobsMatchingAlpha1NoisyThrowingAndFast)*)
+        )
 
         withClue(result.debugString) {
-          Then("the files Alpha1.fast, Alpha1.slow, Alpha2.fast and Alpha2.slow exist in <markers>")
-          build.markers should contain allOf ("Alpha1.fast", "Alpha1.slow", "Alpha2.fast", "Alpha2.slow")
+          Then("the files in <markers> are exactly Alpha1.fast and Alpha1.slow")
+          build.markers shouldBe Seq("Alpha1.fast", "Alpha1.slow")
 
           And(
             "the module node beta.test holds no run node, its outcome is aborted, and its failures holds exactly one entry, " +
@@ -325,15 +376,23 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
             "the module node beta.test has an output that holds exactly one item, a stdio item whose stream is stdout " +
               "and whose text is loading samples.Throwing followed by a line terminator"
           )
-          val betaOutput = moduleNode(json, "beta.test").output
-          betaOutput.map(_.kind) shouldBe Seq(OutputItemKind.Stdio)
-          betaOutput.head.capturedLine match {
-            case CapturedLine.Stdout(text) => text should fullyMatch regex """loading samples\.Throwing(\r\n|\n|\r)"""
-            case line => fail(s"$line is not on stdout")
-          }
+          moduleOutputShouldBeOneStdoutLine(json, "beta.test", "loading samples.Throwing")
+
+          And(
+            "the module node alpha.test has an output that holds exactly one item, a stdio item whose stream is stdout " +
+              "and whose text is loading samples.Noisy followed by a line terminator"
+          )
+          moduleOutputShouldBeOneStdoutLine(json, "alpha.test", "loading samples.Noisy")
 
           And("the module node alpha.test has no outcome and no failures")
           shouldHaveNoKeys(moduleNode(json, "alpha.test"), "outcome", "failures")
+
+          And(
+            "the module node gamma.test's outcome is aborted, and its failures holds exactly one entry, whose message is " +
+              s"Test selector does not match any test: $classGlobs and Run discoveredTestClasses to see available tests, joined by a line feed"
+          )
+          shouldBeAbortedWithOneFailure(json, "gamma.test")
+          moduleNode(json, "gamma.test").failureMessages.head shouldBe noTestMatchedMessageNaming(classGlobs)
         }
 
         And("the test command fails")

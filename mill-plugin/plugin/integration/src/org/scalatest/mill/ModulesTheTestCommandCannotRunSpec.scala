@@ -14,7 +14,34 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
   private val modulesWhoseTestsCannotStartHeader: String = "The tests of these selected test modules cannot start:"
 
   private val sharedModulesTheTestCommandCannotRun: SharedFixtureBuild =
-    sharedFixtureBuildWithEarlierReport(FixtureName.modulesTheTestCommandCannotRun, _ => ())(runTestCommandOnAlpha)
+    sharedFixtureBuildWithWrittenReport(FixtureName.modulesTheTestCommandCannotRun, addSharedIndirectTestAndArgsTest)
+
+  private def addShared(build: FixtureBuild): Unit =
+    build.appendToBuild("object shared extends SampleModule {\n  def mvnDeps = Seq(mvn\"com.edc::scalatest::3.2.20\")\n}")
+
+  private def addIndirectTest(build: FixtureBuild): Unit =
+    addScalaTestModule(build, "indirect", "def moduleDeps = super.moduleDeps ++ Seq(shared)")
+
+  private def addArgsTest(build: FixtureBuild): Unit =
+    addScalaTestModule(build, "args", "def mvnDeps = Seq(mvn\"com.edc::scalatest::3.2.20\")", "def testArgsDefault = Seq(\"--not-a-scalatest-argument\")")
+
+  private def addSharedIndirectTestAndArgsTest(build: FixtureBuild): Unit = {
+    addShared(build)
+    addIndirectTest(build)
+    addArgsTest(build)
+  }
+
+  private def givenShared(): Unit =
+    Given("the build also has the JVM module shared, which is not a test module and whose mvnDeps holds com.edc::scalatest at the release under test")
+
+  private def andIndirectTest(): Unit =
+    And("the build also has the JVM test module indirect.test, whose moduleDeps holds shared, whose own mvnDeps holds nothing of this fork, and which holds one test that succeeds")
+
+  private def givenArgsTest(keyword: String => Unit): Unit =
+    keyword(
+      "the build also has the JVM test module args.test, which tests with com.edc::scalatest at the release under test, holds one test that succeeds, " +
+        "and whose testArgsDefault is --not-a-scalatest-argument"
+    )
 
   private def inSharedModulesTheTestCommandCannotRun[A](test: FixtureBuild => A): A = {
     givenTheBuild()
@@ -77,11 +104,24 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
 
     Scenario("A module selector that resolves to every test module") {
       inSharedModulesTheTestCommandCannotRun { build =>
+        givenShared()
+        andIndirectTest()
+        givenArgsTest(And)
         val result = whenTheTestCommandIsInvokedWithTwoJobsWritingJsonOutput(build, "__.test")
 
         Then("Mill reports that the test command failed, with a message naming each of munit.test, utest.test, upstream.test, other.test, js.test and native.test")
         shouldFail(result)
         shouldNameModulesTheTestCommandCannotRun(result, Seq("munit.test", "utest.test", "upstream.test", "other.test", "js.test", "native.test"))
+
+        withClue(result.debugString) {
+          val linesFromCannotRunHeader = result.consoleLines.dropWhile(line => !line.contains(cannotRunModulesHeader))
+
+          And("that message names args.test with --not-a-scalatest-argument")
+          linesFromCannotRunHeader.filter(line => line.contains("  args.test's ") && line.contains("--not-a-scalatest-argument")) should not be empty
+
+          And("that message does not name indirect.test")
+          linesFromCannotRunHeader.filter(_.contains("indirect.test")) shouldBe empty
+        }
 
         And("that message names unresolved.test as a module whose tests cannot start, with a failure that contains com.example:absent_3:0.0.1")
         withClue(result.debugString) {
@@ -95,10 +135,10 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
 
     Scenario("A test module that tests with the release under test through a module it depends on") {
       withModulesTheTestCommandCannotRun { build =>
-        Given("the build also has the JVM module shared, which is not a test module and whose mvnDeps holds com.edc::scalatest at the release under test")
-        build.appendToBuild("object shared extends SampleModule {\n  def mvnDeps = Seq(mvn\"com.edc::scalatest::3.2.20\")\n}")
-        And("the build also has the JVM test module indirect.test, whose moduleDeps holds shared, whose own mvnDeps holds nothing of this fork, and which holds one test that succeeds")
-        addScalaTestModule(build, "indirect", "def moduleDeps = super.moduleDeps ++ Seq(shared)")
+        givenShared()
+        addShared(build)
+        andIndirectTest()
+        addIndirectTest(build)
         val result = whenTheTestCommandIsInvokedWithTwoJobsWritingJsonOutput(build, "alpha.test", "indirect.test")
 
         withClue(result.debugString) {
@@ -116,11 +156,8 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
 
     Scenario("A test module whose testArgsDefault holds an unrecognised argument", AreaTag.Arguments) {
       withModulesTheTestCommandCannotRun { build =>
-        Given(
-          "the build also has the JVM test module args.test, which tests with com.edc::scalatest at the release under test, holds one test that succeeds, " +
-            "and whose testArgsDefault is --not-a-scalatest-argument"
-        )
-        addScalaTestModule(build, "args", "def mvnDeps = Seq(mvn\"com.edc::scalatest::3.2.20\")", "def testArgsDefault = Seq(\"--not-a-scalatest-argument\")")
+        givenArgsTest(Given)
+        addArgsTest(build)
         val result = whenTheTestCommandIsInvokedWithTwoJobsWritingJsonOutput(build, "alpha.test", "args.test")
 
         Then("Mill reports that the test command failed, with a message naming --not-a-scalatest-argument")
