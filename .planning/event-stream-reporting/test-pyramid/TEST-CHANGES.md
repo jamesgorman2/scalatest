@@ -28,7 +28,7 @@ Each entry is a `###` heading with its id (`EM-nnn`, `CO-nnn` or `MP-nnn`) and a
   - *no seam* - an in-process test cannot reach the production code.
   - *repeated setup* - the test repeats setup or a command run that another test already pays for.
   - *programmer test as BDD* - a BDD scenario asserts internals that no reader of its feature cares about.
-  - *wrong wording* - a BDD scenario's title or step claims a check that the scenario does not make.
+  - *wrong wording* - a BDD scenario or its Feature holds an essential error, as [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5, defines it.
   - *rule held by the types* - the test asserts a rule through code that no caller outside the unit can call, and the production code's public types already enforce that rule.
   - *none* - the test is a member of the target set as it stands.
 - **End state** - one of the end states below, with its details.
@@ -37,7 +37,7 @@ Each entry is a `###` heading with its id (`EM-nnn`, `CO-nnn` or `MP-nnn`) and a
   - *add* - a solitary or sociable unit test, and the decisions, edge cases or branches it covers.
   - *refactor* - the seam to create, citing R1-R10 of `../research/integration-test-redundancy.md` § 6 where one applies.
   - *convert* - a BDD scenario becomes a non-BDD unit test.
-  - *reword* - the new wording of a title or step, stating what the scenario checks. Only an essential error is reworded, as [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5, states.
+  - *reword* - the new wording of a Feature name, scenario title or step, or of each scenario that a scenario stating two rules splits into. The new wording states what each scenario checks. Only an essential error is reworded, as [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5, states.
   - *share setup* - the shared build or lazily shared result the test uses.
   - *keep out-of-process* - the test is a member of the target set, with any extension that `../research/integration-test-redundancy.md` § 5 gives it, less each check whose rule another test asserts. Where the entry leaves out a check of the extension, it names the test that asserts that check's rule.
 - **Depends on** - entry ids, where the entry has any.

@@ -53,16 +53,31 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
 **Alternatives**
 
 - Converting the BDD scenarios to non-BDD tests such as `AnyWordSpec` would remove the earlier features' acceptance criteria, and would move no test to a narrower location, because style is not level (`research/consolidation-test-levels.md` § Short answer, finding 1).
-- Rewording each scenario to fit its new location would change acceptance criteria that earlier features' specifications state, without a change to those features.
+- Rewording each scenario to fit its new location would change acceptance criteria that hold no error, only because their automation moved.
 - Deleting a BDD scenario that a non-BDD test duplicates would leave that rule with no check in its feature's own words.
 
-**Reasoning** Each existing BDD scenario is an acceptance criterion of an earlier feature, and a scenario's wording is the same at every level, with only its automation differing (`edc-bestpractice/bdd/automation.md` § Lowest Possible Level). Only a duplicate of another scenario, or a scenario that asserts internals, leaves the BDD set. Agreed wording changes only for a changed requirement or an essential error (`edc-bestpractice/bdd/bdd.md` § Agreed Wording Stays Unchanged), and a step that claims a check it does not make, such as a comparison with ScalaTest 3.2.20 against a hand-written list, is such an error.
+**Reasoning** Each existing BDD scenario is an acceptance criterion of an earlier feature, and a scenario's wording is the same at every level, with only its automation differing (`edc-bestpractice/bdd/automation.md` § Lowest Possible Level). Only a duplicate of another scenario, or a scenario that asserts internals, leaves the BDD set. Agreed wording changes only for a changed requirement or an essential error (`edc-bestpractice/bdd/bdd.md` § Agreed Wording Stays Unchanged). A title or step that claims a check the scenario does not make is such an error, such as a step that claims a comparison with ScalaTest 3.2.20 where the automation compares against a hand-written list.
 
 **Costs** Where a BDD scenario and a non-BDD test assert the same rule, the non-BDD test is the one deleted. A scenario whose automation moves in memory must build its `Given` state in code, which needs test-data builders that some areas lack, such as an `AssembledNode` tree builder in the consolidation library.
 
 **Settled by** [Fix the inverted test pyramid](https://github.com/jamesgorman2/scalatest/issues/298).
 
 **See** `research/consolidation-test-levels.md` § 3.
+
+---
+
+## A break of a rule of `edc-bestpractice/bdd/gherkin.md` is an essential error that allows rewording an agreed scenario.
+
+**Alternatives**
+
+- Counting only a title or step that claims a check the scenario does not make as an essential error would keep scenarios that break `edc-bestpractice/bdd/gherkin.md`, such as a scenario that states two rules and so fails when either rule changes (§ One Rule per Scenario).
+- A closed list of the breaks that allow a reword would keep a scenario that breaks a rule the list leaves out, such as a step that relies on context that no step of its scenario states (`edc-bestpractice/bdd/gherkin.md` § Independent Scenarios).
+
+**Reasoning** `edc-bestpractice/bdd/bdd.md` § Agreed Wording Stays Unchanged allows agreed wording to change for an essential error, and does not say what an essential error is. A scenario that breaks a rule of `edc-bestpractice/bdd/gherkin.md` does not state its acceptance criterion in the form that document sets, so the break is an essential error. The breaks that [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5, lists are examples, and a break of any other rule of `edc-bestpractice/bdd/gherkin.md` is also an essential error.
+
+**Costs** Each reword changes an acceptance criterion that an earlier feature agreed. Rule 5 allows a reword of a break and does not require one, so a break that no entry of the work list rewords stays in its scenario.
+
+**Settled by** [Fix the inverted test pyramid](https://github.com/jamesgorman2/scalatest/issues/298).
 
 ---
 
@@ -106,9 +121,6 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
 
 **Costs** Every default run of the emitter's tests waits about 3 s on this scenario. The scenario fails if a loaded machine delays the slowpoke timer by more than about 2 s.
 
-**Settled by**
-
-- [Fix the inverted test pyramid](https://github.com/jamesgorman2/scalatest/issues/298).
-- The response to the review of the pull request [Fix the inverted test pyramid](https://github.com/jamesgorman2/scalatest/pull/344).
+**Settled by** [Fix the inverted test pyramid](https://github.com/jamesgorman2/scalatest/issues/298).
 
 ---

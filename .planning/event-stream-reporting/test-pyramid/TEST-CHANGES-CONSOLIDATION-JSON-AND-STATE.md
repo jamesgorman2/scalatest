@@ -199,14 +199,24 @@ Entries CO-016 to CO-027, CO-029 to CO-031, CO-033, CO-035 and CO-036 of [TEST-C
   No other step or name changes. The first analysis § 1.2 names `ConsolidationSpec` "given a run with a test that failed" and `ModulesFailingTheTestCommandSpec` "A run that completed and reports $testEnding…" as the twins of a Mill scenario. The `ModulesFailingTheTestCommandSpec` scenario stays (CO-023).
 - **Source** First analysis § 2.2, rows `C/HumanReadableRunSpec.scala:551`, `:572`, and § 2.3, S rows (state checks). The code, for the `JsonOutputRunAndRootSpec` scenario's wording and for the checks of "ended while a run's event stream is being fed".
 
-### CO-036 Delete the tests of writing a consolidation before it has ended
+### CO-036 Delete the tests of writing a consolidation before it has ended, and reword the `LibraryWithoutMillSpec` steps of ending and writing
 
 - **Subject**
-  - `C/LibraryWithoutMillSpec.scala`, "A completed run whose event stream is held open": the And step "refuses to write the human-readable output", and its checks that writing throws and writes no line.
+  - `C/LibraryWithoutMillSpec.scala`, "A completed run whose event stream is held open": the And step "refuses to write the human-readable output", with its checks that writing throws and writes no line, and the scenario's When step.
+  - `C/LibraryWithoutMillSpec.scala`, "A completed run whose event stream has ended": the When step.
   - `C/ConsolidationSpec.scala`, "written before it has ended" "be refused, writing nothing".
-- **Problem** Rule held by the types. The And step and the `ConsolidationSpec` test each call `Consolidation.write` on a consolidation that has not ended, and assert that the write is refused and writes nothing. The change of the library's API in [SPECIFICATION.md](SPECIFICATION.md) § Scope makes `Consolidation.write` package-private, so only code in the library's package can call it. The And step states that the library refuses a write that the library's public API no longer lets a caller ask for. That step is an essential error under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5.
-- **End state** Delete the And step with its checks, and delete the `ConsolidationSpec` test. No other step or name of the `LibraryWithoutMillSpec` scenario changes. `EndedConsolidation` holds the rule.
-- **Source** First analysis § 2.3, S rows (output before `end()`). The code, for the change of `Consolidation.write`.
+- **Problem** Rule held by the types, and wrong wording.
+  - The held-open scenario states two rules. Its Then step "the library refuses to end the consolidation" states that the library refuses an end while a run's event stream is held open. Its And step "refuses to write the human-readable output" states that the library refuses a write before the consolidation has ended. The held-open scenario's And step and the `ConsolidationSpec` test each call `Consolidation.write` on a consolidation that has not ended, and assert that the write is refused and writes nothing. The change of the library's API in [SPECIFICATION.md](SPECIFICATION.md) § Scope makes `Consolidation.write` package-private, so only code in the library's package can call it. The library's public types therefore hold the rule of the refused write, and that rule needs no scenario of its own.
+  - In the held-open scenario, the When step "every event has been fed and the event stream is held open" states context, not an event. No step of the held-open scenario states the end whose refusal the Then step "the library refuses to end the consolidation" checks.
+  - In the ended scenario, the When step "the caller ends the consolidation and writes it" joins two actions.
+
+  Each of the three wording errors above is an essential error under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 5.
+- **End state** Delete the held-open scenario's And step "refuses to write the human-readable output" with its checks, and delete the `ConsolidationSpec` test. `EndedConsolidation` holds the rule that only an ended consolidation can be written. Reword the two scenarios as follows, keeping each scenario's rule:
+  - In the held-open scenario, the When step "every event has been fed and the event stream is held open" becomes an And step with the same words, after the Given step "an event log of a completed run". Add the When step "the caller ends the consolidation" after that And step. The Then step "the library refuses to end the consolidation" checks that the caller's end throws an `IllegalStateException`.
+  - In the ended scenario, the When step "the caller ends the consolidation and writes it" becomes two steps: the And step "the caller has ended the consolidation" and the When step "the caller writes the consolidation".
+
+  No other step or name of either scenario changes.
+- **Source** First analysis § 2.3, S rows (output before `end()`). The code, for the change of `Consolidation.write` and for the two scenarios' wording.
 
 ### CO-035 Delete the scenarios of a run's ending that narrower scenarios repeat
 

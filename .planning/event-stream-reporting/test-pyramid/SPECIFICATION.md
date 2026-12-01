@@ -74,7 +74,13 @@ Rules:
 2. A test is in process unless it is a member of the target set.
 3. An in-process test reaches production code that writes or reads a file through a test double.
 4. A BDD scenario is automated at the narrowest in-memory location that reaches its rule: the class or seam that its automation drives.
-5. An existing BDD scenario keeps its wording, whether or not its automation moves. Its wording changes only to correct an essential error, such as a step that claims a check the step does not make (`edc-bestpractice/bdd/bdd.md` § Agreed Wording Stays Unchanged).
+5. An existing BDD scenario keeps its wording, whether or not its automation moves. Its wording changes only to correct an essential error (`edc-bestpractice/bdd/bdd.md` § Agreed Wording Stays Unchanged). A scenario that holds an essential error may keep its wording. Essential errors include:
+   - a Feature name, scenario title or step that claims a check that the scenario does not make;
+   - every break of a rule of `edc-bestpractice/bdd/gherkin.md`, such as:
+     - a step that joins two facts, or two actions or events (§ Given, When and Then);
+     - a When step that states context, so that no step states the event whose outcome the Then step checks (§ Given, When and Then);
+     - one scenario that states two rules (§ One Rule per Scenario);
+     - setup that takes a scenario past the limit of five steps, where a table in one step's text could hold that setup (§ Five Steps or Fewer).
 6. Where two BDD scenarios state the same rule, one stays and the other is deleted. The scenario at the narrower location stays. Where both are at the same location, the scenario whose steps state every check of the other stays, and where neither does, either may stay.
 7. Where a BDD scenario and a non-BDD test assert the same rule, the BDD scenario stays and the non-BDD test is deleted.
 8. A BDD scenario that asserts internals no reader of its feature cares about becomes a non-BDD unit test. This rule applies before rules 6 and 7, which then treat the converted test as a non-BDD test. Where another non-BDD test asserts the converted test's rule, the converted test is deleted.
