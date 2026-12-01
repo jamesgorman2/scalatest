@@ -57,7 +57,13 @@ This should be run in the foreground.
 
 For a change to one area of the Mill plugin, run `plugin.test`, the core set and that area's tag instead. Some changes need every plugin test.
 
-A change to any source the fork or the library is built from also needs the fork and the library republished first. A change under `dotty/consolidation/`, or to the compatibility fixture's suites, `mill-plugin/consolidated.schema.json`, `mill-plugin/JSON.md` or `mill-plugin/README.md`, needs the library's tests: `sbt scalatestConsolidation/test`.
+Before any plugin test, republish the fork and the library if you changed `build.sbt` or anything under `dotty/`, `jvm/`, `project/` or `scalatest-doc/`.
+
+Run the library's tests, `sbt scalatestConsolidation/test`, for a change to any of:
+
+- `dotty/consolidation/`
+- the compatibility fixture's suites, `dotty/compatibility-test/src/fixture/`
+- `mill-plugin/consolidated.schema.json`, `mill-plugin/JSON.md` or `mill-plugin/README.md`
 
 See `mill-plugin/README.md` § Testing the plugin and § Running one area's integration tests.
 
