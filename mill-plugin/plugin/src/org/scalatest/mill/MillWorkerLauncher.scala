@@ -1,7 +1,6 @@
 package org.scalatest.mill
 
 import java.io.PrintStream
-import java.nio.file.Path
 import mill.api.Logger
 import mill.api.Result
 import mill.api.SystemStreams
@@ -118,7 +117,7 @@ private[mill] final class MillWorkerLauncher(
         val queue = inputs.testModuleUtil(runArguments.commandLine, ctx).prepareTestClassesFolder(Nil, groupFolder)
         val claimFolder = groupFolder / "claim"
         os.makeDir.all(claimFolder)
-        MillWorkerLauncher.BatchSelector.EmptyQueue(queue.toNIO, claimFolder.toNIO)
+        MillWorkerLauncher.BatchSelector.EmptyQueue(queue, claimFolder)
       } else {
         MillWorkerLauncher.BatchSelector.ClassList(forkGroup.testClasses)
       }
@@ -147,12 +146,12 @@ private[mill] object MillWorkerLauncher {
 
   enum BatchSelector {
     case ClassList(testClasses: Seq[TestClassName])
-    case EmptyQueue(queue: Path, claimFolder: Path)
+    case EmptyQueue(queue: os.Path, claimFolder: os.Path)
 
     def toMill: Either[Seq[String], (Option[String], os.Path, os.Path)] =
       this match {
         case ClassList(testClasses) => Left(testClasses.map(_.value))
-        case EmptyQueue(queue, claimFolder) => Right((None, os.Path(queue), os.Path(claimFolder)))
+        case EmptyQueue(queue, claimFolder) => Right((None, queue, claimFolder))
       }
   }
 }

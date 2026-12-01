@@ -42,7 +42,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
   private def consolidationEndedAfter(consolidate: Consolidation => Unit): ConsolidationUnderTest = {
     val consolidationUnderTest = new ConsolidationUnderTest
     consolidate(consolidationUnderTest.consolidation)
-    consolidationUnderTest.consolidation.end()
+    consolidationUnderTest.end()
     consolidationUnderTest
   }
 
@@ -155,7 +155,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
         val consolidationUnderTest = new ConsolidationUnderTest(() => clock.now())
         moduleRun(JvmTestModuleRun.WorkerSettings(forkGroupPerClass, testBatchFrameworkTasks = false, testParallelism = false, jobs = 1), launcher)
           .execute(consolidationUnderTest.consolidation)
-        consolidationUnderTest.consolidation.end()
+        consolidationUnderTest.end()
         consolidationUnderTest.jsonOutput.moduleNode(module).duration shouldBe 220
       }
     }
@@ -367,7 +367,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
             throw new ExceptionInInitializerError("samples.Noisy failed to initialize")
           }
         }
-        consolidation.end()
+        consolidationUnderTest.end()
         (thrown.getMessage, consolidationUnderTest.outputWithoutSummaryLine) shouldBe
           (("samples.Noisy failed to initialize", Seq("[core.test]", "  [stdout] loading samples.Noisy")))
       }
@@ -390,7 +390,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
         }
         discoveryReturned.countDown()
         lateWriter.join()
-        consolidation.end()
+        consolidationUnderTest.end()
         consolidationUnderTest.outputWithoutSummaryLine shouldBe Seq("[core.test]", "  [stdout] during discovery")
       }
     }
@@ -402,7 +402,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
         val consolidationUnderTest = new ConsolidationUnderTest
         val consolidation = consolidationUnderTest.consolidation
         JvmTestModuleRun.layOutForkGroups(consolidation, module, Seq(forkGroupAt(0), forkGroupAt(1)))(layOutAllButTheFirst)
-        consolidation.end()
+        consolidationUnderTest.end()
         consolidationUnderTest.outputWithoutSummaryLine shouldBe Seq(
           "[core.test]",
           "  *** MODULE ABORTED ***",

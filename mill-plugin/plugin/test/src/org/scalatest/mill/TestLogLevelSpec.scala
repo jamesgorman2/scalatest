@@ -14,7 +14,7 @@ final class TestLogLevelSpec extends AnyFeatureSpec with GivenWhenThen with shou
       Given("CalculatorSuite, in a module whose testLogLevel is Debug, at which Mill prints Running Test Class")
       val testLogLevel = LogLevel.Debug
       When("the test command runs core.test")
-      val humanReadableOutput = new CapturedWorkerOutput(SampleSuite.calculatorSuite).ofWorkerAtTestLogLevel(testLogLevel, "dividing now")
+      val humanReadableOutput = new CapturedWorkerOutput(SampleSuite.calculatorSuite).ofWorkerAtLogLevel(WorkerLogLevel.clamped(testLogLevel), "dividing now")
 
       Then("the lines under Run 1: hold the test's line")
       HumanReadableLines.withoutColourOrIndent(underRunOne(humanReadableOutput)) should contain("[stdout] dividing now")

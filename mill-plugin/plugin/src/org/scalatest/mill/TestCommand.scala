@@ -1,83 +1,12 @@
 package org.scalatest.mill
 
-import java.nio.charset.Charset
 import java.time.Instant
 import mill.api.BuildCtx
 import mill.api.BuildInfo
 import mill.api.Evaluator
 import mill.api.Result
-import mill.api.Task
 import mill.api.TaskCtx
 import org.scalatest.consolidation.BuildTool
-import org.scalatest.consolidation.Consolidation
-import scala.concurrent.duration.DurationInt
-
-/** The Mill build that the test command runs in. */
-private[mill] final class MillTestCommandBuild(evaluator: Evaluator, ctx: TaskCtx, systemProperty: String => Option[String])
-    extends TestCommandBuild[MillTestModule] {
-
-  // Fail-fast off lets every module's tests run, whatever happens to the others' tasks.
-  private lazy val failFastOffEvaluator: Evaluator = FailFastOffEvaluator.from(evaluator)
-
-  def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[MillTestModule]] =
-    MillModuleSelection.select(evaluator, moduleSelectors)
-
-  def check(modules: Seq[SelectedModule[MillTestModule]]): SelectedModule[MillTestModule] => Either[String, ModuleCheck] =
-    resultsOf(modules)(module => ModuleCheckTask.of(module.handle))
-
-  def run(
-      modules: Seq[RunnableModule[MillTestModule]],
-      classGlobs: Seq[ClassGlob],
-      consolidation: Consolidation
-  ): RunnableModule[MillTestModule] => Option[String] = {
-    val workerCharset = OutputCapture.workerCharset(systemProperty)
-    val runResults = resultsOf(modules)(module => moduleRunTask(module, classGlobs, consolidation, workerCharset))
-    module => runResults(module).left.toOption
-  }
-
-  // Mill's filesystem checker refuses writes outside this task's `dest`, such as to the files the -f arguments name.
-  def allowingWritesAnywhere[A](write: => A): A = BuildCtx.withFilesystemCheckerDisabled(write)
-
-  private def resultsOf[M, V](modules: Seq[M])(taskOf: M => Task[V]): M => Either[String, V] = {
-    val tasks = modules.map(module => module -> taskOf(module)).toMap
-    val results = MillEvaluatedTasks.of(failFastOffEvaluator.execute(modules.map(tasks), logger = ctx.log))
-    module => results.valueOrFailure(tasks(module))
-  }
-
-  // Each module's tests run in this task's body, downstream of only that module's inputs, so they start once that
-  // module's inputs are evaluated.
-  private def moduleRunTask(
-      runnable: RunnableModule[MillTestModule],
-      classGlobs: Seq[ClassGlob],
-      consolidation: Consolidation,
-      workerCharset: Charset
-  ): Task[Unit] = {
-    val inputsTask = JvmTestModuleInputs.task(runnable.handle)
-    val moduleFolder = os.Path(runnable.folder)
-    Task.Anon {
-      val inputs = inputsTask()
-      val taskCtx = Task.ctx()
-      val moduleRun = new JvmTestModuleRun(
-        runnable.name,
-        inputs.workerSettings(taskCtx.jobs),
-        runnable.runArguments,
-        classGlobs,
-        runnable.folder,
-        new MillWorkerLauncher(inputs, runnable.runArguments, classGlobs, moduleFolder, taskCtx, ctx.log),
-        workerCharset,
-        EventLogFile.at,
-        ProcessExit.hasExited(ProcessExit.processHandleLookup),
-        10.millis,
-        JvmTestModuleRun.filesystemIgnoresCase
-      )
-      // Mill's filesystem checker refuses this task's writes to the module folder, as an anonymous task has no `dest`.
-      // Workers forked inside the block run with the checker off too.
-      BuildCtx.withFilesystemCheckerDisabled {
-        moduleRun.execute(consolidation)
-      }
-    }
-  }
-}
 
 private[mill] object TestCommand {
 

@@ -163,6 +163,8 @@ private[consolidation] trait BuiltTrees {
 
   def at(millis: Long): Instant = Instant.ofEpochMilli(millis)
 
+  def timesBetween(startedAt: Instant, endedAt: Instant): TimeRange = TimeRange(Some(startedAt), Some(endedAt))
+
   def suiteNode(name: String, execution: BuiltExecution = BuiltExecution())(children: BuiltNode*): BuiltNode.Suite =
     BuiltNode.Suite(name, TestClassName(s"samples.$name"), execution, children.toVector)
 

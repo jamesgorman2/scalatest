@@ -39,7 +39,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
   private val moduleWithStackSpecRun: ConsolidatedModule = moduleWithRunOf(stackSpecEventStream)
 
   private val timedModuleWithStackSpecRun: ConsolidatedModule =
-    moduleWithStackSpecRun.copy(times = TimeRange.of(Instant.ofEpochMilli(2000L), Instant.ofEpochMilli(2750L)))
+    moduleWithStackSpecRun.copy(times = timesBetween(Instant.ofEpochMilli(2000L), Instant.ofEpochMilli(2750L)))
 
   private def stackSpecRunWrittenWith(formattingCharacters: FormattingCharacter*): HumanReadableLines =
     linesWrittenFrom(consolidatedRoot(Vector(moduleWithStackSpecRun)))(_.withFormatting(formattingCharacters*))
@@ -208,7 +208,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
       And("a failure attached to the root")
       val root = consolidatedRoot(
         modules = Vector.empty,
-        times = TimeRange.of(Instant.ofEpochMilli(1000L), Instant.ofEpochMilli(4500L)),
+        times = timesBetween(Instant.ofEpochMilli(1000L), Instant.ofEpochMilli(4500L)),
         attachments = Attachments(Vector("discovery failed"), Vector.empty)
       )
 
@@ -233,7 +233,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("With `d`, a root with nothing attached shows no line") {
       Given("a consolidation started at 1000 milliseconds after the epoch")
       And("a run of StackSpec, with no failure or output attached to the root")
-      val rootTimes = TimeRange.of(Instant.ofEpochMilli(1000L), Instant.ofEpochMilli(4500L))
+      val rootTimes = timesBetween(Instant.ofEpochMilli(1000L), Instant.ofEpochMilli(4500L))
 
       When("the consolidation ends at 4500 milliseconds after the epoch, into an output with `d`")
       val lines = outputOfModule(moduleWithStackSpecRun, rootTimes = rootTimes, showsDurations = true).plainTreeLines.map(_.trim)

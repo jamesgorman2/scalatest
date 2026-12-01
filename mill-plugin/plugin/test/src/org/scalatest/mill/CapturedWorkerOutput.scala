@@ -27,11 +27,11 @@ private[mill] final class CapturedWorkerOutput(suite: SampleSuite) {
       writers.foreach(_.join())
     }
 
-  /** The worker runs at the level the test command gives it for the module's `testLogLevel`, then writes the lines to stdout. */
-  def ofWorkerAtTestLogLevel(testLogLevel: LogLevel, stdoutLines: String*): Seq[String] =
+  /** The worker runs at `workerLogLevel`, then writes the lines to stdout. */
+  def ofWorkerAtLogLevel(workerLogLevel: LogLevel, stdoutLines: String*): Seq[String] =
     humanReadableOutput { capture =>
       // Below Info, Mill's test reporter writes the line to the worker's stderr before the test class runs.
-      if (WorkerLogLevel.clamped(testLogLevel.level) < LogLevel.Info.level) {
+      if (workerLogLevel.level < LogLevel.Info.level) {
         writeStderr(capture, s"Running Test Class ${suite.className.value}\n")
       }
       stdoutLines.foreach(line => writeStdout(capture, s"$line\n"))
@@ -46,9 +46,9 @@ private[mill] final class CapturedWorkerOutput(suite: SampleSuite) {
       capture.endStreams()
       SampleSuite.run(Seq(suite)).foreach(line => feed.add(RunEvent.decode(line)))
     }
-    consolidation.end()
+    val ended = consolidation.end()
     val lines = mutable.Buffer.empty[String]
-    consolidation.write(Vector(HumanReadableWriter(line => lines += line)))
+    ended.write(Vector(HumanReadableWriter(line => lines += line)))
     lines.toSeq
   }
 

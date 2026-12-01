@@ -29,9 +29,9 @@ private[mill] object JsonOutputReplay {
       moduleNode.runs.head.capturedLines.foreach(line => feed.add(line))
     }
     consolidation.endModule(module)
-    consolidation.end()
+    val ended = consolidation.end()
     val text = new StringBuilder
-    consolidation.write(Vector(JsonWriter(piece => text.append(piece))))
+    ended.write(Vector(JsonWriter(piece => text.append(piece))))
     text.toString
   }
 }

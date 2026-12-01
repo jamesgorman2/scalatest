@@ -92,7 +92,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
       "be ended and failed" in {
         val consolidation = started()
         consolidation.addModuleFailure(module, "the module's tests did not start")
-        consolidation.end() shouldBe ConsolidationState.EndedFailed
+        consolidation.end().state shouldBe ConsolidationState.EndedFailed
       }
     }
 
@@ -122,7 +122,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
       "give that state as it ends" in {
         val consolidation = started()
         consolidation.addProcessEndedBeforeAnyRun(module)
-        consolidation.end() shouldBe ConsolidationState.EndedFailed
+        consolidation.end().state shouldBe ConsolidationState.EndedFailed
       }
     }
 
@@ -142,7 +142,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
           (the[IllegalStateException] thrownBy consolidation.end()).getMessage shouldBe "the event stream of a run under core.test has not ended"
           consolidation.state shouldBe ConsolidationState.Open
         }
-        consolidation.end() shouldBe ConsolidationState.Ended
+        consolidation.end().state shouldBe ConsolidationState.Ended
       }
     }
 
@@ -152,8 +152,9 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
         val second = new HumanReadableLines
         val consolidation = started()
         consolidation.addRunOf(runWithSucceededTest)
-        consolidation.endInto(first.coloured)
-        consolidation.write(Vector(second.coloured))
+        val ended = consolidation.end()
+        ended.write(Vector(first.coloured))
+        ended.write(Vector(second.coloured))
         second.lines shouldBe first.lines
       }
     }
@@ -191,7 +192,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
           clock.setTo(2750L)
           consolidation.endModule(module)
         }
-        moduleTimes shouldBe TimeRange.of(at(2000L), at(2750L))
+        moduleTimes shouldBe timesBetween(at(2000L), at(2750L))
       }
     }
 
@@ -252,7 +253,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
           clock.setTo(3000L)
           consolidation.endModule(module)
         }
-        moduleTimes shouldBe TimeRange.of(at(1000L), at(3000L))
+        moduleTimes shouldBe timesBetween(at(1000L), at(3000L))
       }
     }
 

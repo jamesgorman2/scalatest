@@ -44,8 +44,7 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
   private def consolidateAfter(add: Consolidation => Unit, into: ConsolidatedOutputFiles, alsoInto: Seq[ConsolidatedWriter] = Seq.empty): Unit = {
     val consolidation = new ConsolidationUnderTest().consolidation
     add(consolidation)
-    consolidation.end()
-    consolidation.write(alsoInto ++ into.writers)
+    consolidation.end().write(alsoInto ++ into.writers)
   }
 
   private def addRunWithSucceededTest(consolidation: Consolidation): Unit = {

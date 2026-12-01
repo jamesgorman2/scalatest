@@ -44,7 +44,7 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers {
     def stateAfterEnd(workerProcess: WorkerProcess = WorkerProcess.EndedWithResult): ConsolidationState = {
       reader.workerHasEnded(workerProcess)
       reader.awaitStreamEnd()
-      consolidation.end()
+      consolidationUnderTest.end()
     }
   }
 

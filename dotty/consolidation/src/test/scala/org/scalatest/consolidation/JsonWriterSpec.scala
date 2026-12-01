@@ -39,7 +39,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
   // The schema requires a root's times, which the consolidation always gives its root.
   private def jsonOutputOfTimedRoot(modules: ConsolidatedModule*): JsonOutputRoot =
-    jsonOutputOf(consolidatedRoot(modules, times = TimeRange.of(at(0L), at(0L))))
+    jsonOutputOf(consolidatedRoot(modules, times = timesBetween(at(0L), at(0L))))
 
   private def moduleNodeOf(module: ConsolidatedModule): JsonValue = jsonOutputOf(consolidatedRoot(Vector(module))).module
 
@@ -82,7 +82,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         val root = jsonOutputOf(
           consolidatedRoot(
             modules = Vector.empty,
-            times = TimeRange.of(at(1000L), at(1600L)),
+            times = timesBetween(at(1000L), at(1600L)),
             attachments = Attachments.none.withOutput(CapturedLine.Stderr("discovering\n")).withFailure("discovery failed"),
             moduleSelectors = Vector(ModuleSelector("__.test", Vector(ModuleName("app.test"), module)), moduleSelectedAsItself)
           )
@@ -149,7 +149,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
     }
   }
 
-  private val startedAndEnded: TimeRange = TimeRange.of(at(2000L), at(2750L))
+  private val startedAndEnded: TimeRange = timesBetween(at(2000L), at(2750L))
 
   "A module of the JSON output" when {
 

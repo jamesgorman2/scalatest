@@ -18,9 +18,9 @@ final class Consolidation private[consolidation](
 ) {
 
   @volatile private var currentState: ConsolidationState = ConsolidationState.Open
-  private var rootDuration: TimeRange = TimeRange.startingAt(now())
+  private var rootTimes: TimeRange = TimeRange.startingAt(now())
   private val runs = mutable.ArrayBuffer.empty[RunFeed]
-  private val moduleDurations = mutable.Map.empty[ModuleName, TimeRange]
+  private val moduleTimes = mutable.Map.empty[ModuleName, TimeRange]
   private var rootAttachments = Attachments.none
   private val moduleAttachments = mutable.Map.empty[ModuleName, Attachments]
   private val modulesWithTestResult = mutable.Set.empty[ModuleName]
@@ -159,45 +159,50 @@ final class Consolidation private[consolidation](
       fail()
     }
 
+  /**
+   * Records the module's start time, read from the consolidation's clock. A module started again takes the later start
+   * time and loses any end time it had. A module that is timed but has no run still appears in the human-readable and
+   * JSON outputs.
+   *
+   * @throws java.lang.IllegalStateException if the consolidation has ended
+   */
   def startModule(module: ModuleName): Unit =
     synchronized {
       requireOpen()
-      moduleDurations(module) = TimeRange.startingAt(now())
+      moduleTimes(module) = TimeRange.startingAt(now())
     }
 
+  /**
+   * Records the module's end time, read from the consolidation's clock. A module ended again takes the later end time.
+   * A module ended without being started has an end time but no start time. A module that is timed but has no run
+   * still appears in the human-readable and JSON outputs.
+   *
+   * @throws java.lang.IllegalStateException if the consolidation has ended
+   */
   def endModule(module: ModuleName): Unit =
     synchronized {
       requireOpen()
-      moduleDurations(module) = moduleDurations.getOrElse(module, TimeRange.unmeasured).end(now())
+      moduleTimes(module) = moduleTimes.getOrElse(module, TimeRange.unmeasured).end(now())
     }
 
   /**
-   * Ends the consolidation. Once it has ended, nothing more can be added to it, and
-   * [[write]] can write it.
+   * Ends the consolidation. Once it has ended, nothing more can be added to it.
    *
-   * @return the consolidation's final state
+   * @return the ended consolidation, which holds its final state and writes its outputs
    * @throws java.lang.IllegalStateException if the consolidation has ended, or if a run's event stream has not ended, as
    *                                         happens when this is called from within [[addRun]]'s `feedEventStream`
    */
-  def end(): ConsolidationState =
+  def end(): EndedConsolidation =
     synchronized {
       requireOpen()
       runs.foreach(_.requireEventStreamEnded())
-      rootDuration = rootDuration.end(now())
+      rootTimes = rootTimes.end(now())
       currentState = currentState.withEnd
-      currentState
+      new EndedConsolidation(this, currentState)
     }
 
-  /**
-   * Writes the ended consolidation to each writer. Blocks all methods except [[state]].
-   *
-   * @throws java.lang.IllegalStateException if the consolidation has not ended
-   */
-  def write(writers: Seq[ConsolidatedWriter]): Unit =
+  private[consolidation] def write(writers: Seq[ConsolidatedWriter]): Unit =
     synchronized {
-      if (!currentState.ended) {
-        throw new IllegalStateException("the consolidation has not ended")
-      }
       val consolidated = root
       writers.foreach(_(consolidated))
     }
@@ -205,17 +210,17 @@ final class Consolidation private[consolidation](
   private[consolidation] def root: ConsolidatedRoot =
     synchronized {
       val runsByModule = runs.toVector.map(_.assembled).groupBy(_.module)
-      val modules = (runsByModule.keySet ++ moduleDurations.keySet ++ moduleAttachments.keySet).toVector
+      val modules = (runsByModule.keySet ++ moduleTimes.keySet ++ moduleAttachments.keySet).toVector
         .sortBy(_.value)
         .map { module =>
           ConsolidatedModule.of(
             module,
-            moduleDurations.getOrElse(module, TimeRange.unmeasured),
+            moduleTimes.getOrElse(module, TimeRange.unmeasured),
             runsByModule.getOrElse(module, Vector.empty),
             moduleAttachments.getOrElse(module, Attachments.none)
           )
         }
-      ConsolidatedRoot(buildTool, moduleSelectors, rootDuration, modules, rootAttachments)
+      ConsolidatedRoot(buildTool, moduleSelectors, rootTimes, modules, rootAttachments)
     }
 
   private def attachToModule(module: ModuleName, attach: Attachments => Attachments): Unit =
@@ -349,6 +354,17 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
 
   private def eventStreamNotEnded: IllegalStateException =
     new IllegalStateException(s"the event stream of a run under ${ run.get.module.value } has not ended")
+}
+
+/**
+ * A consolidation that has ended.
+ *
+ * @param state the consolidation's final state
+ */
+final class EndedConsolidation private[consolidation](consolidation: Consolidation, val state: ConsolidationState) {
+
+  /** Writes the consolidation to each writer, in the order given. Blocks every method of the consolidation except its `state`. */
+  def write(writers: Seq[ConsolidatedWriter]): Unit = consolidation.write(writers)
 }
 
 /** A run whose event stream has ended. */

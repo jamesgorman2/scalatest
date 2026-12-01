@@ -25,7 +25,6 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
 
     Scenario("A completed run whose event stream is held open") {
       Given("an event log of a completed run")
-      val output = new HumanReadableLines
       val consolidation = started()
 
       When("every event has been fed and the event stream is held open")
@@ -34,10 +33,6 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
 
         Then("the library refuses to end the consolidation")
         an[IllegalStateException] should be thrownBy consolidation.end()
-
-        And("refuses to write the human-readable output")
-        an[IllegalStateException] should be thrownBy consolidation.write(Vector(output.coloured))
-        output.lines shouldBe empty
       }
     }
 

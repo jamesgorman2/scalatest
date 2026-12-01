@@ -60,10 +60,10 @@ final class ConsolidatedWritersSpec extends AnyFeatureSpec with GivenWhenThen wi
       var written = Vector.empty[String]
       val consolidation = started()
       consolidation.addRunOf(failedRun)
-      consolidation.end()
+      val ended = consolidation.end()
 
       When("the ended consolidation is written to them")
-      consolidation.write(Vector(_ => written :+= "first", _ => written :+= "second", _ => written :+= "third"))
+      ended.write(Vector(_ => written :+= "first", _ => written :+= "second", _ => written :+= "third"))
 
       Then("each writer is called once: first, then second, then third")
       written shouldBe Vector("first", "second", "third")
@@ -74,10 +74,10 @@ final class ConsolidatedWritersSpec extends AnyFeatureSpec with GivenWhenThen wi
       var written = Vector.empty[String]
       val consolidation = started()
       consolidation.addRunOf(failedRun)
-      consolidation.end()
+      val ended = consolidation.end()
 
       When("the ended consolidation is written to them")
-      consolidation.write(Vector(JsonWriter(_ => written :+= "json"), HumanReadableWriter(_ => written :+= "human-readable")))
+      ended.write(Vector(JsonWriter(_ => written :+= "json"), HumanReadableWriter(_ => written :+= "human-readable")))
 
       Then("the whole JSON output is written before the first human-readable line")
       written.distinct shouldBe Vector("json", "human-readable")

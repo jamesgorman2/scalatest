@@ -108,6 +108,7 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 | `Json`, `HumanReadable` | `ConsolidatedOutputFile`, `ConsolidatedOutputFiles`, `ConsolidatedOutputTarget`; `ConsolidatedWriter` in the library |
 | `MillCoexistence` | `TestCommandModule`, other than the `test` command's name and parameters; the `plugin` module's dependencies and publishing settings in `mill-plugin/build.mill`; the plugin header of each fixture build |
 | `Arguments`, `Capture`, `Modules`, `Workers` | `TestCommandFailure` |
+| `Capture`, `HumanReadable`, `Json`, `Modules`, `Workers` | `MillTestCommandBuild` |
 
 No integration scenario reads `mill-plugin/consolidated.schema.json`, `mill-plugin/JSON.md` or this README. For a change to one of them, run the library's tests, which check them: `sbt scalatestConsolidation/test`.
 
@@ -116,11 +117,6 @@ No integration scenario reads `mill-plugin/consolidated.schema.json`, `mill-plug
 | File | Member | Tags |
 |---|---|---|
 | `TestCommand.scala` | `TestCommand.run` | `Arguments`, `Modules`, `Json`, `HumanReadable`, `Workers` |
-| | `MillTestCommandBuild`'s `select`, `check` | `Modules` |
-| | `MillTestCommandBuild`'s `run` | `Modules`, `Capture` |
-| | `MillTestCommandBuild`'s `resultsOf` | `Modules`, `Capture` |
-| | `MillTestCommandBuild`'s `moduleRunTask` | `Workers` |
-| | `MillTestCommandBuild`'s `allowingWritesAnywhere` | `Json`, `HumanReadable`, `Workers` |
 | `TestCommandRun.scala` | `execute` | `Arguments`, `Modules`, `Json` |
 | | `checkAndRunTests`, `CheckedModule`, `ModuleWithRunArguments` | `Modules` |
 | | `runTests` | `Modules`, `Json`, `HumanReadable`, `Workers` |

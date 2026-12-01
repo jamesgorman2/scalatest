@@ -55,8 +55,8 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
     def endInto(writers: ConsolidatedWriter*): ConsolidationState = {
       val ended = consolidation.end()
-      consolidation.write(writers)
-      ended
+      ended.write(writers)
+      ended.state
     }
   }
 

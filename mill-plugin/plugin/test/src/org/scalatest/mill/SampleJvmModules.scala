@@ -51,7 +51,7 @@ private[mill] final class SampleJvmModules {
   def consolidationAfterRunning(module: ModuleName): ConsolidationUnderTest = {
     val consolidationUnderTest = new ConsolidationUnderTest(() => clock.now())
     moduleRun(module, RunArguments.from(Nil, Nil), Nil, folderOf(module)).execute(consolidationUnderTest.consolidation)
-    consolidationUnderTest.consolidation.end()
+    consolidationUnderTest.end()
     consolidationUnderTest
   }
 

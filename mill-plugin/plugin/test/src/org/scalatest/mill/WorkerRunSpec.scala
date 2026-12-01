@@ -41,8 +41,10 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
 
     def runAndEndConsolidation(startWorker: => Future[WorkerProcess]): Unit = {
       run(startWorker)
-      consolidation.end()
+      end()
     }
+
+    def end(): ConsolidationState = consolidationUnderTest.end()
 
     def run(startWorker: => Future[WorkerProcess]): Unit = {
       start(startWorker)
@@ -146,7 +148,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
           throw new IllegalStateException("claim log unreadable")
         }
         writeStdout(fixture.capture, " rest\n")
-        fixture.consolidation.end()
+        fixture.end()
         fixture.outputWithoutSummaryLine shouldBe Seq(
           "[core.test]",
           "  Run 1:",
@@ -165,7 +167,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
           Future.failed(new InterruptedException("sleep interrupted"))
         }
         writeStdout(fixture.capture, " rest\n")
-        fixture.consolidation.end()
+        fixture.end()
         fixture.outputWithoutSummaryLine shouldBe Seq(
           "[core.test]",
           "  Run 1:",
@@ -236,7 +238,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
         fixture.eventLogFile.append(completedRun)
         workerEnd.success(WorkerProcess.EndedWithResult)
         fixture.endWorker()
-        fixture.consolidation.end()
+        fixture.end()
         fixture.outputWithoutSummaryLine shouldBe Seq("[core.test]")
         fixture.counting.processesEndedBeforeAnyRun shouldBe 0
         fixture.consolidation.state shouldBe ConsolidationState.Ended
@@ -248,7 +250,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
         val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRun))
         fixture.startWithoutMillStartingIt(processEndedWithResult)
         fixture.endWorker()
-        fixture.consolidation.end()
+        fixture.end()
         fixture.counting.runsAdded shouldBe 1
         fixture.outputWithoutSummaryLine shouldBe Seq(
           "[core.test]",
@@ -406,7 +408,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
         fixture.start(Future.failed(new InterruptedException("sleep interrupted")))
         fixture.awaitWorkerEnd()
         WorkerRun.endEach(Seq(fixture.workerRun))(_ => ())
-        fixture.consolidation.end()
+        fixture.end()
         noException should be thrownBy writeStdout(fixture.capture, "late\n")
       }
     }

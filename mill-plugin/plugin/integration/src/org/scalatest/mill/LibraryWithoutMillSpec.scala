@@ -71,8 +71,7 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
       run.stdoutLines.foreach(line => feed.add(CapturedLine.Stdout(line)))
       run.stderrLines.foreach(line => feed.add(CapturedLine.Stderr(line)))
     }
-    consolidation.end()
-    consolidation.write(Vector(HumanReadableWriter(line => output += line)))
+    consolidation.end().write(Vector(HumanReadableWriter(line => output += line)))
     output.toVector
   }
 

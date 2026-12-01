@@ -21,8 +21,8 @@ private[mill] final class ConsolidatedOutputFiles(
   private val outputs: Seq[ConsolidatedOutputFiles.TargetAndCharacters] =
     outputFiles.flatMap(ConsolidatedOutputFiles.TargetAndCharacters.from(_, targetAt))
 
-  // Needs no lock of its own: the consolidation calls every writer within one call to its `end`, which holds the
-  // consolidation's lock.
+  // Needs no lock of its own: the ended consolidation calls every writer within one call to its `write`, which holds
+  // the consolidation's lock.
   private val writeFailures: mutable.Map[ConsolidatedOutputTarget, OutputFileNotWritten] = mutable.Map.empty
 
   def delete(): Either[TestCommandFailure, Unit] =

@@ -66,10 +66,10 @@ private[mill] final class TestCommandRun[M](
     // Where a module's run fails, or the build skips it because something upstream of it failed, the run attaches no
     // failure to its module, so the test command attaches it here.
     runnableModules.foreach(module => runFailures(module).foreach(failure => consolidation.addModuleFailure(module.name, failure)))
-    val endedState = consolidation.end()
-    consolidation.write(stdoutWriter.toVector ++ outputFiles.writers)
+    val ended = consolidation.end()
+    ended.write(stdoutWriter.toVector ++ outputFiles.writers)
     outputFiles.writeFailure.toLeft(()).flatMap { _ =>
-      if (endedState.failed)
+      if (ended.state.failed)
         Left(TestCommandFailure.ModulesFailed(consolidation.modulesFailingTheTestCommand))
       else
         Right(())

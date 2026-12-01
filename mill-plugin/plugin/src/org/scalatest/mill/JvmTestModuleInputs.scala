@@ -54,7 +54,7 @@ private[mill] final case class JvmTestModuleInputs(
       None,
       javaHome,
       testParallelism,
-      TestReporter.LogLevel.values.find(_.level == WorkerLogLevel.clamped(testLogLevel.level)).get,
+      WorkerLogLevel.clamped(testLogLevel),
       propagateEnv,
       jvmWorker,
       discoveredClasses,
