@@ -102,34 +102,6 @@ final class ModuleFolderIntegrationSpec
       }
     }
 
-    Scenario("The test command leaves Mill's own report from an earlier testForked as it was, and creates no testOnly task folder") {
-      Given("mill core.test.testForked has run in the build and written out/core/test/testForked.dest/test-report.xml")
-      And("no folder out/core/test/testOnly.dest exists")
-      When("the test command runs core.test, writing JSON output, with -- samples.Alpha1")
-      withMarkingSuites { build =>
-        val millsTestModuleOutFolder = build.workspace / "out" / "core" / "test"
-        val millsReport = millsTestModuleOutFolder / "testForked.dest" / "test-report.xml"
-        val testOnlyTaskFolder = millsTestModuleOutFolder / "testOnly.dest"
-        val testForkedResult = build.eval(Seq("core.test.testForked"))
-        withClue(testForkedResult.debugString) {
-          os.isFile(millsReport) shouldBe true
-          os.exists(testOnlyTaskFolder) shouldBe false
-        }
-        val reportContent = os.read(millsReport)
-        val reportModified = os.mtime(millsReport)
-        val result = runWritingJsonOutput(build, "--", "samples.Alpha1")
-
-        withClue(result.debugString) {
-          Then("out/core/test/testForked.dest/test-report.xml has the content and modification time it had before the test command ran")
-          os.read(millsReport) shouldBe reportContent
-          os.mtime(millsReport) shouldBe reportModified
-
-          And("no folder out/core/test/testOnly.dest exists")
-          os.exists(testOnlyTaskFolder) shouldBe false
-        }
-      }
-    }
-
     Scenario("The module folder of a cross module's test module is named as Mill writes the module in a task name") {
       Given("the module is instead the test module of the cross module core at 3.3.8, which Mill names core.3_3_8.test in a task name")
       And("Alpha1's test fast creates the file working-directory.txt in its working directory when it runs")

@@ -71,11 +71,6 @@ trait FixtureBuilds { this: should.Matchers =>
       build.anyTestWorkerStarted shouldBe false
     }
 
-  protected def shouldHaveRun(build: FixtureBuild, result: TestCommandResult, marker: TestMarker): Unit =
-    withClue(result.debugString) {
-      build.hasMarker(marker) shouldBe true
-    }
-
   protected def shouldHoldNoConsolidatedOutput(result: TestCommandResult): Unit =
     withClue(result.debugString) {
       result.treeLines shouldBe empty

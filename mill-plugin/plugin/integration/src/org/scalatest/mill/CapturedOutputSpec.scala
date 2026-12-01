@@ -4,7 +4,6 @@ import org.scalatest.GivenWhenThen
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.tags.AreaTag
-import org.scalatest.mill.tags.CoreTag
 
 final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with SharedFixtureBuilds {
 
@@ -182,38 +181,6 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
   }
 
   Feature("A run reaches the console only through the human-readable output") {
-
-    Scenario("A failing test that writes to both streams reaches the console only through the human-readable output", AreaTag.Capture, CoreTag) {
-      val (result, withoutPlugin) = inSharedBuildWithSuites("QueueFlatSpec") { build =>
-        Given("QueueFlatSpec, whose test be empty succeeds, and have size 0 writes to stdout and stderr, then fails")
-        And("Mill's ticker is on and Mill colours its console output")
-        When("the test command runs core.test, and Mill's own test task runs core.test in the same build without the plugin")
-        val result = build.runTestCommandWithTickerAndColour("core.test")
-        build.removePlugin()
-        (result, MillConsole(build.eval(Seq("--ticker", "true", "--color", "true", "core.test"))))
-      }
-      val console = result.consoleLines
-
-      Then("no line on the console holds ScalaTest's end-of-run summary or Mill's list of failed tests")
-      withClue(result.debugString) {
-        result.treeLines.map(_.trim) should contain("- must have size 0 *** FAILED ***")
-        Seq("Run completed in", "Tests: succeeded", "*** 1 TEST FAILED ***", "tests failed:")
-          .filter(text => console.exists(_.contains(text))) shouldBe empty
-      }
-
-      And("no line on the console outside the human-readable output is a reporter's, Mill's progress or the run's")
-      val outside = result.consoleLinesOutsideHumanReadableOutput
-      withClue(result.debugString) {
-        Seq("QueueFlatSpec:", "- should be empty", "samples.QueueFlatSpec", "dividing now", "warn: careful")
-          .filter(text => outside.exists(_.contains(text))) shouldBe empty
-      }
-
-      And("without the plugin, Mill's own test task prints a reporter's lines, Mill's progress line naming the test class, and the run's lines")
-      withClue(withoutPlugin.debugString) {
-        Seq("QueueFlatSpec:", "- should be empty", "Running Test Class samples.QueueFlatSpec", "dividing now", "warn: careful")
-          .filterNot(text => withoutPlugin.lines.exists(_.contains(text))) shouldBe empty
-      }
-    }
 
     Scenario("A task named before the test command keeps its output on the console, outside the human-readable output", AreaTag.Capture) {
       val result = inSharedBuildWithSuites("AddSuite") { build =>

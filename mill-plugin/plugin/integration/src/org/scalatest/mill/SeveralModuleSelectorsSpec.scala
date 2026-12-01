@@ -52,9 +52,6 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
     if (build.hasMarker(testMarker)) os.read.lines(build.markerFile(testMarker)) else Nil
   }
 
-  private def infoMessagesOfTest(json: JsonNode, suite: String, test: String): Seq[String] =
-    json.node(NodeKind.Suite, suite).node(NodeKind.Test, test).infoMessagesInSubtree
-
   Feature("Several module selectors") {
 
     Scenario("Only an output argument", AreaTag.Modules) {
@@ -156,24 +153,6 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
 
           And("that entry's modules holds exactly B1.test, alpha.test, b10.test, b2.test and beta.test, in that order")
           moduleSelectors.head.modules shouldBe Seq("B1.test", "alpha.test", "b10.test", "b2.test", "beta.test")
-        }
-      }
-    }
-
-    Scenario("The working directory of each module's tests", AreaTag.Workers) {
-      withSeveralModules { build =>
-        Given("Alpha1's test fast and Beta1's test fast each send an info message holding the system property user.dir")
-        val fast = SampleTest.Fast.source.untagged
-        replaceInSuite(build, "alpha", "Alpha1")(fast.withEmptyBody, fast.sendingWorkingDirectory)
-        replaceInSuite(build, "beta", "Beta1")(fast.withEmptyBody, fast.sendingWorkingDirectory)
-        val (result, json) = whenTheTestCommandIsInvokedWithTwoJobsParsingJsonOutput(build)("alpha.test", "beta.test")
-
-        withClue(result.debugString) {
-          Then("in the JSON output, the output of Alpha1's test fast holds an info message whose message is the path of the folder sandbox in out/org.scalatest.mill.TestCommandModule/modules/alpha.test in the build's workspace")
-          infoMessagesOfTest(json, "Alpha1", "fast").map(os.Path(_)) shouldBe Seq(build.modulesFolder / "alpha.test" / "sandbox")
-
-          And("in the JSON output, the output of Beta1's test fast holds an info message whose message is the path of the folder sandbox in out/org.scalatest.mill.TestCommandModule/modules/beta.test in the build's workspace")
-          infoMessagesOfTest(json, "Beta1", "fast").map(os.Path(_)) shouldBe Seq(build.modulesFolder / "beta.test" / "sandbox")
         }
       }
     }

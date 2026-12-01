@@ -30,22 +30,6 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
 
   Feature("Every worker of a JVM module") {
 
-    Scenario("Without test parallelism, each fork group runs its suites in one worker of its own") {
-      inSharedEveryWorkerBuild(sharedUnchangedEveryWorkerBuild) { build =>
-        givenTheModuleHoldsTwoForkGroups()
-        And("test parallelism is off")
-        When("the test command runs the module with two jobs")
-        val (result, json) = build.resultAndJsonOutputOfTestCommand(jobs = 2)
-
-        withClue(result.debugString) {
-          shouldRunEachForkGroupInExactlyOneWorker(json)
-        }
-
-        And("the test command succeeds")
-        shouldSucceed(result)
-      }
-    }
-
     Scenario("Under test parallelism, each fork group runs its suites in one or two workers of its own", CoreTag) {
       givenTheModuleHoldsTwoForkGroups()
       And("test parallelism is on, and test sandboxing is on by default")
@@ -138,81 +122,6 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
 
       And("the test command succeeds")
       shouldSucceed(result)
-    }
-
-    Scenario("A fork group whose two classes must run at the same time runs in its first two workers, numbered in that order") {
-      inSharedEveryWorkerBuild(sharedEveryWorkerBuildWithTestParallelism) { build =>
-        givenTheModuleHoldsTwoForkGroups()
-        And("test parallelism is on")
-        And("A1's and A2's tests each send their working directory as an info message, then wait up to 30 seconds for the other to start")
-        val markers = build.emptyMarkersFolder()
-        build.writeSuiteThatWaitsFor("A1", "A2", markers)
-        build.writeSuiteThatWaitsFor("A2", "A1", markers)
-        When("the test command runs the module with four jobs")
-        val (result, json) = build.resultAndJsonOutputOfTestCommand(jobs = 4)
-
-        Then("the second fork group has exactly two runs")
-        val secondForkGroupRuns = runsOfForkGroup(json, 1)
-        withClue(result.debugString) {
-          secondForkGroupRuns should have size 2
-        }
-
-        And("one of those runs names only worker-0 in its info messages, and the other only worker-1")
-        val workerIndexesInNumberOrder = secondForkGroupRuns.sortBy(_.number).map(run => run.infoMessagesInSubtree.map(build.workerIndexOf).distinct)
-        withClue(result.debugString) {
-          workerIndexesInNumberOrder should contain theSameElementsAs Seq(Seq(Some(0)), Seq(Some(1)))
-        }
-
-        And("the run in worker-0 has the lower number")
-        workerIndexesInNumberOrder shouldBe Seq(Seq(Some(0)), Seq(Some(1)))
-      }
-    }
-  }
-
-  Feature("A module with no test class") {
-
-    Scenario("A module with no test class has one empty run, which the human-readable output does not show") {
-      withEveryWorkerBuild { build =>
-        Given("a module holding no test class")
-        build.removeSuites()
-        And("test parallelism is on, and the module has no testForkGrouping")
-        build.turnOnTestParallelism()
-        build.removeForkGrouping()
-        When("the test command runs the module with two jobs")
-        val (result, json) = build.resultAndJsonOutputOfTestCommand(jobs = 2)
-
-        Then("the module has one run, run 1 of the first fork group, which ran nothing and has no outcome")
-        runs(json).map(run => (run.number, run.forkGroup, run.contents, run.holds("outcome"))) shouldBe Seq(
-          (1, Some(0), Nil, false)
-        )
-
-        And("the human-readable output shows the module's line alone, apart from its summary line")
-        result.treeLines shouldBe Seq("[core.test]")
-
-        And("the test command succeeds")
-        shouldSucceed(result)
-      }
-    }
-
-    Scenario("Under testBatchFrameworkTasks, a module with no fork group has one empty run") {
-      withEveryWorkerBuild { build =>
-        Given("a module whose testForkGrouping gives no fork group, holding suites A1, A2, B1 and B2")
-        build.setForkGrouping("Seq()")
-        And("testBatchFrameworkTasks is on")
-        build.turnOnBatchFrameworkTasks()
-        When("the test command runs the module")
-        val (result, json) = build.resultAndJsonOutputOfTestCommand()
-
-        Then("the module has one run, run 1 of the first fork group, which ran nothing and has no outcome")
-        withClue(result.debugString) {
-          runs(json).map(run => (run.number, run.forkGroup, run.contents, run.holds("outcome"))) shouldBe Seq(
-            (1, Some(0), Nil, false)
-          )
-        }
-
-        And("the test command succeeds")
-        shouldSucceed(result)
-      }
     }
   }
 

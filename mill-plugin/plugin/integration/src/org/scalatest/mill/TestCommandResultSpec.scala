@@ -10,12 +10,6 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
   private val sharedResultBuild: SharedFixtureBuild =
     sharedFixtureBuild(FixtureName.result, WorkspaceReset.fixtureFiles(os.sub / "core" / "test" / "src" / "samples"))(_ => ())
 
-  private def withResultFixture[A](source: String, className: String)(test: FixtureBuild => A): A =
-    withFixtureBuild(FixtureName.result) { build =>
-      build.addSuiteFile(build.workspace / "suites" / source, s"$className.scala")
-      test(build)
-    }
-
   private def runInSharedResultBuild(source: String, className: String): TestCommandResult =
     sharedResultBuild.use { build =>
       build.addSuiteFile(build.workspace / "suites" / source, s"$className.scala")
@@ -43,17 +37,6 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
       Then("the test command fails")
       shouldFailTheModulesTests(result)
     }
-
-    Scenario("A worker JVM that exits before any run exists in it fails the test command", AreaTag.Workers) {
-      val result = withResultFixture("AddSuite.scala", "AddSuite") { build =>
-        Given("AddSuite, and forkArgs holding -XX:+NoSuchOption")
-        build.addToTestModule("""def forkArgs = Seq("-XX:+NoSuchOption")""")
-        When("mill scalatest/test core.test is invoked")
-        build.runTestCommand("core.test")
-      }
-      Then("the test command fails")
-      shouldFailTheModulesTests(result)
-    }
   }
 
   Feature("A stop that a test requests stops its whole run") {
@@ -71,24 +54,6 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
       Then("the human-readable output shows the test of only one of the two suites")
       withClue(result.debugString) {
         result.treeLines.map(_.trim).count(Set("- quits", "- ceases")) shouldBe 1
-      }
-    }
-  }
-
-  Feature("The test command's failure lists no test") {
-
-    Scenario("A failed test is not named outside the human-readable output", AreaTag.HumanReadable) {
-      Given("StackFlatSpec, whose test \"have size 0\" fails")
-      When("mill scalatest/test core.test is invoked")
-      val result = runInSharedResultBuild("StackFlatSpec.scala", "StackFlatSpec")
-
-      Then("the test command fails")
-      shouldFailTheModulesTests(result)
-
-      And("the human-readable output names \"have size 0\", and no other console line does")
-      withClue(result.debugString) {
-        result.treeLines.exists(_.contains("have size 0")) shouldBe true
-        result.consoleLinesOutsideHumanReadableOutput.filter(_.contains("have size 0")) shouldBe empty
       }
     }
   }

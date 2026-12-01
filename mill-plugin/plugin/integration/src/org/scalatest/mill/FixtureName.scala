@@ -5,7 +5,6 @@ opaque type FixtureName = String
 object FixtureName {
 
   val arguments: FixtureName = "arguments"
-  val brokenConstructor: FixtureName = "broken-constructor"
   val capturedOutput: FixtureName = "captured-output"
   val classGlobsAcrossModules: FixtureName = "class-globs-across-modules"
   val classGlobsAndFrameworkArguments: FixtureName = "class-globs-and-framework-arguments"

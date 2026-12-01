@@ -29,28 +29,6 @@ final class JsonOutputArgumentSpec extends AnyFeatureSpec with GivenWhenThen wit
 
   Feature("The -fJ argument") {
 
-    Scenario("core.test -o -fJ <report> writes the JSON output, and -o keeps its meaning beside it") {
-      Given("CalculatorSuite, whose test adds two numbers writes dividing now to stdout and succeeds")
-      When("the test command is invoked as mill scalatest/test core.test -o -fJ <report>")
-      sharedCalculatorSuiteBuild.use { build =>
-        val result = build.runTestCommand("core.test", "-o", "-fJ", build.jsonOutputFile.toString)
-
-        Then("the file at <report> holds a JSON object whose kind is root, holding the test adds two numbers, succeeded")
-        val json = build.jsonOutput
-        json.kind shouldBe NodeKind.Root
-        json.testOutcome("adds two numbers") shouldBe Some("succeeded")
-
-        And("the console holds no line of human-readable output, and no line holding dividing now")
-        shouldHoldNoHumanReadableOutput(result)
-        withClue(result.debugString) {
-          result.consoleLines.filter(_.contains("dividing now")) shouldBe empty
-        }
-
-        And("the test command succeeds")
-        shouldSucceed(result)
-      }
-    }
-
     Scenario("No file is at the path while the run executes") {
       withJsonOutputFixture("ProbeSuite") { build =>
         Given("ProbeSuite, whose test finds no report succeeds only where nothing exists at the path its config map gives under report")

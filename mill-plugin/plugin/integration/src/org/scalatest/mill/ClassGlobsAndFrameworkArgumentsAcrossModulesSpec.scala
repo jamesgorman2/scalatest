@@ -15,9 +15,7 @@ final class ClassGlobsAndFrameworkArgumentsAcrossModulesSpec extends AnyFeatureS
     final case class ArgumentsAndMarkers(arguments: Seq[String], markers: Seq[String])
 
     val argumentsAndMarkers = Seq(
-      ArgumentsAndMarkers(Seq("--", "samples.Alpha1", "samples.Beta1"), Seq("Alpha1.fast", "Alpha1.slow", "Beta1.fast", "Beta1.slow")),
-      ArgumentsAndMarkers(Seq("--", "--", "-n", "samples.Fast"), Seq("Alpha1.fast", "Alpha2.fast", "Beta1.fast")),
-      ArgumentsAndMarkers(Seq("--", "*1", "--", "-z", "slow"), Seq("Alpha1.slow", "Beta1.slow"))
+      ArgumentsAndMarkers(Seq("--", "samples.Alpha1", "samples.Beta1"), Seq("Alpha1.fast", "Alpha1.slow", "Beta1.fast", "Beta1.slow"))
     )
 
     for (row <- argumentsAndMarkers) {

@@ -18,8 +18,6 @@ final case class SampleTestSource(name: String, tag: Option[SampleTag]) {
 
   def withBody(body: String): String = declaration + s"{ $body }"
 
-  def sendingWorkingDirectory: String = withBody(SampleTest.bodySendingWorkingDirectory)
-
   def creatingFileInWorkingDirectory(fileName: String): String =
     withBody(s"""java.nio.file.Files.write(java.nio.file.Paths.get("$fileName"), Array.emptyByteArray)""")
 
@@ -34,11 +32,6 @@ enum SampleTest(val source: SampleTestSource) {
   case Slow extends SampleTest(SampleTestSource("slow", None))
 
   def name: String = source.name
-}
-
-object SampleTest {
-
-  val bodySendingWorkingDirectory: String = """info(System.getProperty("user.dir"))"""
 }
 
 final case class TestMarker(suite: String, test: String, fileStem: String) {

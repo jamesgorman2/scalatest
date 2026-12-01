@@ -77,8 +77,6 @@ final class FixtureBuild(tester: IntegrationTester) {
       s"${IntegrationEnvironment.pluginHeaderLine}\n$build"
     }
 
-  def removePlugin(): Unit = removeBuildLines("header line //| mvnDeps:")(isHeaderMvnDepsLine)
-
   private def isHeaderMvnDepsLine(line: String): Boolean = line.startsWith("//| mvnDeps:")
 
   def addToTestModule(members: String*): Unit =
@@ -105,18 +103,8 @@ final class FixtureBuild(tester: IntegrationTester) {
       build.take(afterDependencies) + members.map("\n    " + _).mkString + build.drop(afterDependencies)
     }
 
-  def turnOnTestParallelism(): Unit = replaceInBuild("def testParallelism = false", "def testParallelism = true")
-
   def setModuleArguments(moduleArguments: Seq[String]): Unit =
     addToTestModule(moduleArguments.map(argument => s"\"$argument\"").mkString("def testArgsDefault = Seq(", ", ", ")"))
-
-  private def removeBuildLines(description: String)(matches: String => Boolean): Unit =
-    editBuild { build =>
-      withClue(s"the build file holds no $description:\n$build\n") {
-        build.linesIterator.exists(matches) shouldBe true
-      }
-      build.linesIterator.filterNot(matches).mkString("\n")
-    }
 
   def appendToBuild(definition: String): Unit = editBuild(build => s"$build\n$definition\n")
 
@@ -165,9 +153,6 @@ final class FixtureBuild(tester: IntegrationTester) {
   def runTestCommandWithTicker(arguments: String*): TestCommandResult =
     // The tester turns Mill's ticker off, and with it the prefix Mill puts on each line a task writes.
     runTestCommandWithMillArguments(Seq("--ticker", "true"))(arguments*)
-
-  def runTestCommandWithTickerAndColour(arguments: String*): TestCommandResult =
-    runTestCommandWithMillArguments(Seq("--ticker", "true", "--color", "true"))(arguments*)
 
   def runTestCommandWithMillArguments(millArguments: Seq[String], environment: Map[String, String] = Map.empty)(
       arguments: String*
