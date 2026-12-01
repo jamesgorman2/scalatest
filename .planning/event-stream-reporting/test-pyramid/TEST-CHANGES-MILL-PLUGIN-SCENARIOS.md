@@ -362,9 +362,9 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
 
 ### MP-070 Delete the scenarios that repeat another integration scenario
 
-- **Subject** 14 testcases. Each scenario, then its remaining test:
+- **Subject** 15 testcases. Each scenario, then its remaining test:
   - `IT/AddingThePluginSpec.scala` "Adding the plugin's header line alone lets the test command run a module built with Scala 3.3" (Core): MP-037, whose 3.3 fixture build adds the plugin by its header line alone.
-  - `IT/HeaderPluginSpec.scala`, Scala 3.9: "loads with the plugin, …" (MP-038); "resolves core.test's scalatest and scalactic from the fork" (MP-041).
+  - `IT/HeaderPluginSpec.scala`, Scala 3.9: "has that line, naming the plugin's own version, as its whole header" (the Scala 3.3 test of that name, and MP-041's Scala 3.9 scenario, which runs a Scala 3.9 build that adds the plugin by that line); "loads with the plugin, …" (MP-038); "resolves core.test's scalatest and scalactic from the fork" (MP-041). The Scala 3.9 "has that line" test reads the header of `mill-plugin/plugin/integration/resources/scala-3.9/build.mill`, a fixture that no remaining test runs.
   - `IT/HeaderPluginSpec.scala` "passes core.test.testForked", Scala 3.3 and 3.9 (×2): MP-040's `core.test.testForked` row, and for 3.9 also MP-041's Scala 3.9 scenario.
   - `IT/EverySelectedModuleRunsSpec.scala` "A test of alpha.test fails, flags --keep-going": MP-033 and MP-013. A failing test is not a failed Mill task, and `failFast` is off either way.
   - `IT/MillOwnTestTasksSpec.scala` "`mill core.test` gives the same result and console output with the plugin as without it": MP-040's `core.test.testForked` row. R-060 does not name the bare `test` command.
@@ -373,7 +373,7 @@ MP-044 to MP-046 delete scenarios that repeat a BDD scenario of `dotty/consolida
   - `IT/ModulesTheTestCommandCannotRunSpec.scala` "Module selectors alpha.test and other.test": MP-031.
   - `IT/ModulesTheTestCommandCannotRunSpec.scala` "Module selectors alpha.test and util": the MP-056 move of "Module selectors alpha.test, util and tool".
 - **Problem** Duplicate.
-- **End state** Delete; the remaining tests are those named above.
+- **End state** Delete; the remaining tests are those named above. Delete the `mill-plugin/plugin/integration/resources/scala-3.9/` fixture with them, because no remaining test reads it.
 - **Depends on** MP-013, MP-030, MP-031, MP-033, MP-037, MP-038, MP-040, MP-041, MP-056.
 - **Source** First analysis § 1.6.
 
