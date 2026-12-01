@@ -25,14 +25,16 @@ private[mill] final class CapturedWorkerOutput(suite: SampleSuite) {
       writers.foreach(_.join())
     }
 
-  /** The worker runs at `workerLogLevel`, then writes the lines to stdout. */
-  def ofWorkerAtLogLevel(workerLogLevel: LogLevel, stdoutLines: String*): Seq[String] =
+  /** The worker runs at `workerLogLevel`, then the test writes `stdoutLine` to stdout and `stderrLine` to stderr. */
+  def ofWorkerAtLogLevel(workerLogLevel: LogLevel, stdoutLine: String, stderrLine: String): Seq[String] =
     humanReadableOutput { capture =>
       // Below Info, Mill's test reporter writes the line to the worker's stderr before the test class runs.
       if (workerLogLevel.level < LogLevel.Info.level) {
         writeStderr(capture, s"Running Test Class ${suite.className.value}\n")
       }
-      stdoutLines.foreach(line => writeStdout(capture, s"$line\n"))
+      // At every level, the worker passes on the test's own stdout and stderr.
+      writeStdout(capture, s"$stdoutLine\n")
+      writeStderr(capture, s"$stderrLine\n")
     }
 
   private def humanReadableOutput(worker: OutputCapture => Unit): Seq[String] = {

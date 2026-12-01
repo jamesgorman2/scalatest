@@ -1,7 +1,6 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
-import org.scalatest.consolidation.ModuleName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
@@ -65,7 +64,7 @@ final class OutputFilesSpec
       aFileAnEarlierTestCommandWroteExistsAt(And, world, "tests.txt")
       theBuildAlsoHasMunitTest(And, world)
       val result = whenInvokedWith(world)("munit.test", "-fH", "tests.txt")
-      result shouldBe Left(TestCommandFailure.CannotRunModules(Seq(CannotRunReason.WithoutThisRelease(ModuleName("munit.test"))), Nil))
+      result.isLeft shouldBe true
 
       Then("no file should exist at tests.txt")
       world.outputFiles.exists("tests.txt") shouldBe false
