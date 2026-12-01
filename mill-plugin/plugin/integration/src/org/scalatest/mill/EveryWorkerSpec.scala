@@ -28,6 +28,11 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
 
   private def listed(modules: Seq[ModuleName]): String = EnglishList.of(modules.map(_.value))
 
+  private val scalaTestEndOfRunSummaryParts: Seq[String] = Seq("Run completed in", "Tests: succeeded", "*** 1 TEST FAILED ***")
+
+  // Mill 1.3.1 begins its list of failed tests with `<count> tests failed: `.
+  private val millFailedTestListPart: String = "tests failed:"
+
   Feature("Every worker of a JVM module") {
 
     Scenario("Under test parallelism, each fork group runs its suites in one or two workers of its own", CoreTag) {
@@ -45,6 +50,7 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       And("each test writes a line to stderr")
       And("each test sends its working directory as an info message")
       And("each test sends the config map's value for launched as an info message")
+      And(s"$serialModule's B1 test fails after it writes its lines")
       When("the test command runs the five modules with four jobs, Mill's ticker on and the framework argument -Dlaunched=yes")
       val launch = workerLaunch
       val result = launch.result
@@ -111,6 +117,12 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       And("no console line outside the human-readable output holds a line a test wrote")
       result.consoleLinesOutsideHumanReadableOutput.filter(line => Seq("stdout of ", "stderr of ").exists(line.contains)) shouldBe empty
 
+      And("no console line outside the human-readable output holds ScalaTest's end-of-run summary")
+      result.consoleLinesOutsideHumanReadableOutput.filter(line => scalaTestEndOfRunSummaryParts.exists(line.contains)) shouldBe empty
+
+      And("no console line outside the human-readable output holds Mill's list of failed tests")
+      result.consoleLinesOutsideHumanReadableOutput.filter(_.contains(millFailedTestListPart)) shouldBe empty
+
       And("no console line holds Running Test Class")
       result.consoleLines.filter(_.contains("Running Test Class")) shouldBe empty
 
@@ -120,8 +132,9 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       And("Mill's testForked and testOnly task folders do not exist")
       launch.millTestTaskFolders shouldBe empty
 
-      And("the test command succeeds")
-      shouldSucceed(result)
+      And(s"the test command fails with The tests of $serialModule failed")
+      shouldFail(result)
+      shouldWriteToTheConsole(result, s"The tests of $serialModule failed")
     }
   }
 

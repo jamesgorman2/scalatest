@@ -6,7 +6,7 @@ import java.nio.file.Paths
 import org.scalatest.Outcome
 import org.scalatest.funsuite.AnyFunSuite
 
-abstract class LaunchedSuite(module: String, waitsFor: Option[String] = None) extends AnyFunSuite {
+abstract class LaunchedSuite(module: String, waitsFor: Option[String] = None, fails: Boolean = false) extends AnyFunSuite {
 
   override def withFixture(test: NoArgTest): Outcome = {
     info(s"user.dir=${System.getProperty("user.dir")}")
@@ -18,6 +18,7 @@ abstract class LaunchedSuite(module: String, waitsFor: Option[String] = None) ex
     println(s"stdout of $module $suiteName")
     System.err.println(s"stderr of $module $suiteName")
     waitsFor.foreach(waitForSuite)
+    if (fails) fail(s"$module $suiteName fails")
   }
 
   private def marker(suite: String): Path = Paths.get(sys.props("markers")).resolve(s"$module.$suite")

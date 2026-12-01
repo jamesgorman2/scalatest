@@ -28,7 +28,7 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
     shouldWriteToTheConsole(result, "The tests of core.test failed")
   }
 
-  Feature("A worker that dies fails the test command, whether or not a run existed in it") {
+  Feature("A worker that dies fails the test command") {
 
     Scenario("A test calling System.exit(0) fails the test command", AreaTag.Workers) {
       Given("ExitSuite, whose test \"exits\" calls System.exit(0)")

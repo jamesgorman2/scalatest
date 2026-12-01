@@ -131,6 +131,15 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
           .execute(new ConsolidationUnderTest().consolidation)
         launcher.launches.map(launch => (launch.kind, launch.worker)) shouldBe Seq(LaunchKind.Batch -> workerOf(0, 0), LaunchKind.Batch -> workerOf(1, 0))
       }
+
+      "launch one batch worker per fork group under test parallelism with four jobs" in {
+        val launcher = new RecordingLauncher
+        val twoClassesPerForkGroup =
+          Seq(Seq(TestClassName("samples.A1"), TestClassName("samples.A2")), Seq(TestClassName("samples.B1"), TestClassName("samples.B2")))
+        moduleRun(JvmTestModuleRun.WorkerSettings(twoClassesPerForkGroup, testBatchFrameworkTasks = true, testParallelism = true, jobs = 4), launcher)
+          .execute(new ConsolidationUnderTest().consolidation)
+        launcher.launches.map(launch => (launch.kind, launch.worker)) shouldBe Seq(LaunchKind.Batch -> workerOf(0, 0), LaunchKind.Batch -> workerOf(1, 0))
+      }
     }
 
     "the module does not set testBatchFrameworkTasks" should {

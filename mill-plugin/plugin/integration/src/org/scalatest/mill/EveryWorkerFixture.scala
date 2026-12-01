@@ -10,15 +10,13 @@ trait EveryWorkerFixture extends JsonOutputFixture with SharedFixtureBuilds { th
   protected def withEveryWorkerBuild[A](test: EveryWorkerBuild => A): A =
     withFixtureBuild(FixtureName.everyWorker)(build => test(new EveryWorkerBuild(build)))
 
-  private def sharedEveryWorkerBuild(setUp: EveryWorkerBuild => Unit): SharedFixtureBuild =
+  private val sharedEveryWorkerBuild: SharedFixtureBuild =
     sharedFixtureBuild(
       FixtureName.everyWorker,
       WorkspaceReset.fixtureFiles(os.sub / "core" / "test" / "src" / "samples").and(WorkspaceReset.noModuleFolders)
-    )(build => setUp(new EveryWorkerBuild(build)))
+    )(_ => ())
 
-  protected val sharedUnchangedEveryWorkerBuild: SharedFixtureBuild = sharedEveryWorkerBuild(_ => ())
-
-  protected def inSharedEveryWorkerBuild[A](sharedBuild: SharedFixtureBuild)(test: EveryWorkerBuild => A): A = sharedBuild.use(build => test(new EveryWorkerBuild(build)))
+  protected def inSharedEveryWorkerBuild[A](test: EveryWorkerBuild => A): A = sharedEveryWorkerBuild.use(build => test(new EveryWorkerBuild(build)))
 
   protected def runs(json: JsonNode): Seq[JsonNode] = json.node(NodeKind.Module, "core.test").contents
 
