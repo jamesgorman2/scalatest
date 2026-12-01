@@ -1,5 +1,6 @@
 package org.scalatest.mill
 
+import org.scalatest.consolidation.BuildTool
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.ModuleSelector
 import org.scalatest.events.JsonReader
@@ -18,6 +19,17 @@ private[mill] final class JsonOutputRoot private (node: JsonOutputNode) {
         JsonOutputRoot.itemsOf(JsonOutputRoot.fieldOf(entry, "modules")).map(module => ModuleName(JsonOutputRoot.textOf(module))).toVector
       )
     }
+
+  def buildTool: BuildTool = {
+    val buildTool = node.field("buildTool")
+    BuildTool(JsonOutputRoot.textField(buildTool, "name"), JsonOutputRoot.textField(buildTool, "version"))
+  }
+
+  def startedAt: Long = node.startedAt
+
+  def endedAt: Long = node.endedAt
+
+  def duration: Long = node.duration
 
   def holds(key: String): Boolean = node.holds(key)
 
@@ -45,6 +57,12 @@ private[mill] object JsonOutputRoot {
     value match {
       case JsonValue.Text(text) => text
       case other => throw new IllegalArgumentException(s"$other is not a JSON string")
+    }
+
+  def integerOf(value: JsonValue): Long =
+    value match {
+      case JsonValue.Integer(number) => number
+      case other => throw new IllegalArgumentException(s"$other is not a JSON integer")
     }
 
   private def textField(value: JsonValue, key: String): String = textOf(fieldOf(value, key))

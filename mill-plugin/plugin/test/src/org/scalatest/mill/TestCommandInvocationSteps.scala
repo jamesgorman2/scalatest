@@ -14,10 +14,19 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
   /** @param millFlags how the step names Mill's flags, such as `no flags`; the test command never sees them */
   protected def whenInvokedWithTheModuleSelectors(world: TestCommandWorld, report: String, millFlags: Option[String] = None)(
       selectors: String*
-  ): Either[TestCommandFailure, Unit] = {
+  ): Either[TestCommandFailure, Unit] =
+    whenInvokedWithTheModuleSelectors(world.testCommand, world.outputFiles, report, millFlags)(selectors*)
+
+  /** @param millFlags how the step names Mill's flags, such as `no flags`; the test command never sees them */
+  protected def whenInvokedWithTheModuleSelectors(
+      testCommand: TestCommandUnderTest,
+      outputFiles: WorkspaceOutputFiles,
+      report: String,
+      millFlags: Option[String]
+  )(selectors: String*): Either[TestCommandFailure, Unit] = {
     val flags = millFlags.fold("")(named => s"$named and ")
     When(s"the test command is invoked with ${flags}the module selector${if (selectors.size == 1) "" else "s"} ${selectors.mkString(" ")}")
-    world.testCommand.execute((selectors :+ "-fJ" :+ world.outputFiles.pathOf(report).toString)*)
+    testCommand.execute((selectors :+ "-fJ" :+ outputFiles.pathOf(report).toString)*)
   }
 
   protected def failureMessageOf(result: Either[TestCommandFailure, Unit]): String =

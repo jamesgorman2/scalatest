@@ -67,12 +67,6 @@ final class JsonNode(val raw: ujson.Value) extends JsonWrapper {
 
   def outcome: Option[String] = field("outcome").map(_.str)
 
-  def startedAt: Long = raw("startedAt").num.toLong
-
-  def endedAt: Long = raw("endedAt").num.toLong
-
-  def duration: Long = raw("duration").num.toLong
-
   def number: Int = raw("number").num.toInt
 
   def forkGroup: Option[Int] = field("forkGroup").map(_.num.toInt)

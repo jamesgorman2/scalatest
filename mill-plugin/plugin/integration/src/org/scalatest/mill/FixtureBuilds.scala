@@ -83,9 +83,6 @@ trait FixtureBuilds { this: should.Matchers =>
     }
 
   protected val noTestMatchedMessageStart: String = "Test selector does not match any test"
-
-  protected def noTestMatchedMessageNaming(classGlobs: String): String =
-    s"$noTestMatchedMessageStart: $classGlobs\nRun discoveredTestClasses to see available tests"
 }
 
 trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhenThen =>

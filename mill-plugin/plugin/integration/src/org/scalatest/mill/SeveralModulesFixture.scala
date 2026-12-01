@@ -9,13 +9,6 @@ trait SeveralModulesFixture extends JsonOutputFixture with SharedFixtureBuilds w
 
   protected def givenTheBackground(): Unit
 
-  protected def withSeveralModules[A](test: FixtureBuild => A): A =
-    withFixtureBuild(FixtureName.severalModules) { build =>
-      givenTheBackground()
-      os.makeDir.all(build.markersFolder)
-      test(build)
-    }
-
   private val severalModulesReset: WorkspaceReset = WorkspaceReset.emptyMarkersFolder.and(WorkspaceReset.noJsonOutputFile)
 
   protected def sharedSeveralModules(setUp: FixtureBuild => Unit): SharedFixtureBuild =
@@ -65,11 +58,6 @@ trait SeveralModulesFixture extends JsonOutputFixture with SharedFixtureBuilds w
   protected def shouldHaveOneFailure(json: JsonNode, module: String, messageMatcher: Matcher[String]): Unit = {
     shouldHaveOneFailure(json, module)
     moduleNode(json, module).failureMessages.head should messageMatcher
-  }
-
-  protected def shouldBeAbortedWithOneFailure(json: JsonNode, module: String): Unit = {
-    shouldBeAborted(json, module)
-    shouldHaveOneFailure(json, module)
   }
 
   protected def shouldBeAbortedWithOneFailureContaining(json: JsonNode, module: String, text: String): Unit = {

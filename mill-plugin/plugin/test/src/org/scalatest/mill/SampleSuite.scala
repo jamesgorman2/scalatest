@@ -1,9 +1,11 @@
 package org.scalatest.mill
 
+import java.time.Instant
 import org.scalatest.consolidation.CapturedLine
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.RunEvent
+import org.scalatest.events.TestClassName
 
 /** @param failureWhenRun runs the test, and gives the message it fails with, or none where it succeeds */
 private[mill] final class SampleTest(val name: String, val stdoutLines: Seq[String], failureWhenRun: () => Option[String]) {
@@ -21,6 +23,12 @@ private[mill] object SampleTest {
 }
 
 private[mill] final case class SampleSuite(name: String, tests: Seq[SampleTest]) {
+
+  /** The suite's class, as a build's test discovery finds it. */
+  def className: TestClassName = TestClassName(s"samples.$name")
+
+  /** This suite, holding only the tests whose names contain the text, as ScalaTest's `-z` keeps them. */
+  def withTestsNamesContaining(text: String): SampleSuite = copy(tests = tests.filter(_.name.contains(text)))
 
   private val id: String = s"""[{"suiteId":"$name","index":0}]"""
 
@@ -68,10 +76,22 @@ private[mill] object SampleSuite {
 
   /** Runs each test of the suites, and gives the run's event log. */
   def run(suites: Seq[SampleSuite]): Seq[String] = {
+    val timeStamps = Iterator.from(1)
+    eventLogOf(suites, suites.flatMap(_.run()), () => timeStamps.next().toLong)
+  }
+
+  /**
+   * Runs each test of the suites in a run that starts and completes, and gives the run's event log, each event stamped
+   * with the time the clock gives.
+   */
+  def runTimed(suites: Seq[SampleSuite], now: () => Instant): Seq[String] = {
+    val runStarting = s""""event":"RunStarting","testCount":${suites.map(_.tests.size).sum},"configMap":{}"""
+    eventLogOf(suites, (runStarting +: suites.flatMap(_.run())) :+ """"event":"RunCompleted"""", () => now().toEpochMilli)
+  }
+
+  private def eventLogOf(suites: Seq[SampleSuite], events: Seq[String], timeStamp: () => Long): Seq[String] = {
     val structure = s"""{"item":"structure","nodes":[${suites.flatMap(_.structureNodes).mkString(",")}]}"""
-    val events = suites.flatMap(_.run()).zipWithIndex.map { (event, index) =>
-      s"""{"item":"event",$event,"threadName":"main","timeStamp":${index + 1}}"""
-    }
-    (EventLogs.runStarted +: structure +: events) :+ EventLogs.runEndedCompleted
+    val stampedEvents = events.map(event => s"""{"item":"event",$event,"threadName":"main","timeStamp":${timeStamp()}}""")
+    (EventLogs.runStarted +: structure +: stampedEvents) :+ EventLogs.runEndedCompleted
   }
 }

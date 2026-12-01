@@ -9,7 +9,8 @@ import scala.collection.mutable
 private[mill] final class TestCommandUnderTest(
     build: TestCommandBuild[Unit],
     outputTargetAt: (Path, OutputLetter) => ConsolidatedOutputTarget = new RecordingOutputTargets().at,
-    clearedModuleFolder: ModuleName => Path = module => TestCommandUnderTest.modulesFolder.resolve(module.value)
+    clearedModuleFolder: ModuleName => Path = module => TestCommandUnderTest.modulesFolder.resolve(module.value),
+    now: () => Instant = () => Instant.EPOCH
 ) {
 
   private val stdoutLines = mutable.Buffer.empty[String]
@@ -23,7 +24,7 @@ private[mill] final class TestCommandUnderTest(
       line => stdoutLines += line,
       BuildTool("Mill", "1.3.1"),
       TestCommandUnderTest.lineSeparator,
-      () => Instant.EPOCH
+      now
     ).execute(arguments)
 
   def stdout: Seq[String] = stdoutLines.toSeq

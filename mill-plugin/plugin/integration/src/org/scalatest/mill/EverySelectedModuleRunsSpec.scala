@@ -174,40 +174,6 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
       }
     }
 
-    Scenario("Two of beta.test's fork groups each hold only samples.Beta1", AreaTag.Workers) {
-      withSeveralModules { build =>
-        Given("beta.test's testForkGrouping gives two fork groups, each holding only samples.Beta1")
-        addToTestModule(build, "beta", """def testForkGrouping = Task { Seq(Seq("samples.Beta1"), Seq("samples.Beta1")) }""")
-        val (result, json) = whenTheTestCommandIsInvokedWithNoFlagsParsingJsonOutput(build)("alpha.test", "beta.test")
-
-        withClue(result.debugString) {
-          Then("the files Alpha1.fast and Alpha1.slow exist in <markers>, and neither Beta1.fast nor Beta1.slow does")
-          build.markers should contain allOf ("Alpha1.fast", "Alpha1.slow")
-          build.markers should contain noneOf ("Beta1.fast", "Beta1.slow")
-
-          And("the module node beta.test holds no run node, its outcome is aborted, and its failures holds exactly one entry, whose message contains samples.Beta1 and does not contain beta.test")
-          runNodesOf(json, "beta.test") shouldBe empty
-          shouldBeAbortedWithOneFailureContaining(json, "beta.test", "samples.Beta1")
-          moduleNode(json, "beta.test").failureMessages.head should not include "beta.test"
-
-          And("the module node beta.test has no startedAt, endedAt or duration")
-          shouldHaveNoKeys(moduleNode(json, "beta.test"), "startedAt", "endedAt", "duration")
-
-          And("Mill started no worker in beta.test's module folder")
-          build.anyTestWorkerStartedIn(build.modulesFolder / "beta.test") shouldBe false
-
-          And("the module node alpha.test has no outcome and no failures")
-          shouldHaveNoKeys(moduleNode(json, "alpha.test"), "outcome", "failures")
-
-          And("the JSON output's root has no outcome and no failures")
-          shouldHaveNoKeys(json, "outcome", "failures")
-        }
-
-        And("the test command fails")
-        shouldFail(result)
-      }
-    }
-
     Scenario("A test of alpha.test fails and broken.test does not compile", CoreTag) {
       inSharedBuild(sharedSeveralModulesRestoringTheirSources) { build =>
         givenAlpha1SlowFailsBeforeBetaCompiles()

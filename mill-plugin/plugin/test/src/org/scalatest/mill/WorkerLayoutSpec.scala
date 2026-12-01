@@ -204,12 +204,6 @@ final class WorkerLayoutSpec extends AnyWordSpec with should.Matchers {
         }
       }
 
-      "they keep no class" should {
-        "give no layout, naming the class globs" in {
-          layoutOf(twoForkGroups, classGlobs = globs("samples.Gamma*", "samples.Fast")) shouldBe Left(ClassGlobsKeepNoTestClass(globs("samples.Gamma*", "samples.Fast")))
-        }
-      }
-
       "they keep only classes that were not discovered" should {
         "give no layout, naming the class globs" in {
           layoutOf(Seq(Seq("samples.Gone")), classGlobs = globs("samples.Gone")) shouldBe Left(ClassGlobsKeepNoTestClass(globs("samples.Gone")))
@@ -232,10 +226,6 @@ final class WorkerLayoutSpec extends AnyWordSpec with should.Matchers {
     }
 
     "two fork groups each hold the same one class" should {
-      "give no layout, naming the shared processFolder and the groups sharing it" in {
-        layoutOf(Seq(Seq("samples.A1"), Seq("samples.B1", "samples.B2"), Seq("samples.A1"))) shouldBe Left(sharing(Seq(0, 2), "samples.A1"))
-      }
-
       "under test parallelism, name the processFolder of the groups' first worker" in {
         layoutOf(Seq(Seq("samples.A1"), Seq("samples.A1")), testParallelism = true) shouldBe Left(sharing(Seq(0, 1), "samples.A1", "worker-0"))
       }

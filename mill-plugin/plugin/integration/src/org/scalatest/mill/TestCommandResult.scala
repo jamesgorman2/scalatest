@@ -58,17 +58,6 @@ final case class TestCommandResult(eval: IntegrationTester.EvalResult) {
       .map(line => TestCommandResult.colourMarked(TestCommandResult.withoutColouredMillPrefix(line)))
   }
 
-  def subtreeOf(nodeLine: String): Seq[String] = {
-    val start = treeLines.indexWhere(_.trim == nodeLine)
-    if (start < 0) {
-      Nil
-    } else {
-      val indentation = TestCommandResult.indentationOf(treeLines(start))
-      val underCount = treeLines.drop(start + 1).takeWhile(line => TestCommandResult.indentationOf(line) > indentation).size
-      treeLines.slice(start, start + 1 + underCount).map(_.drop(indentation))
-    }
-  }
-
   def debugString: String = eval.debugString
 }
 
@@ -97,8 +86,6 @@ object TestCommandResult {
     // Mill drops each reset directly followed by a colour when it re-renders a line to add its prefix; the line's
     // characters keep their colours.
     marked.replaceAll("""\{reset\}(?=\{(?!reset\}))""", "")
-
-  private def indentationOf(line: String): Int = line.takeWhile(_ == ' ').length
 
   private def withoutMillPrefix(line: String): String = millPrefix.replaceFirstIn(line, "")
 

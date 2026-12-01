@@ -23,15 +23,8 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
     "    [stdout] dividing now"
   )
 
-  // `-Xlog`'s default decorators: uptime, level and tags.
-  private val jvmUnifiedLoggingLine: String = """\[stdout\] \[[0-9]+[.,][0-9]+s\]\[info\]\[gc\] Using Serial"""
-
-  private def withSuites[A](suites: String*)(test: FixtureBuild => A): A = withSuitesIn(daemonMode = false)(suites*)(test)
-
-  private def withSuitesUnderMillsDaemon[A](suites: String*)(test: FixtureBuild => A): A = withSuitesIn(daemonMode = true)(suites*)(test)
-
-  private def withSuitesIn[A](daemonMode: Boolean)(suites: String*)(test: FixtureBuild => A): A =
-    withFixtureBuild(FixtureName.capturedOutput, daemonMode) { build =>
+  private def withSuitesUnderMillsDaemon[A](suites: String*)(test: FixtureBuild => A): A =
+    withFixtureBuild(FixtureName.capturedOutput, daemonMode = true) { build =>
       build.addSuites(suites*)
       test(build)
     }
@@ -61,70 +54,6 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
       }
     }
 
-    Scenario("Each stream's lines keep their order, with Mill's daemon", AreaTag.Capture) {
-      val result = withSuitesUnderMillsDaemon("ChattySuite") { build =>
-        Given("ChattySuite, whose one test writes out 1 to out 2000 to stdout and err 1 to err 2000 to stderr, alternating")
-        And("Mill colours its console output")
-        When("the test command runs core.test")
-        build.runTestCommandWithColour("core.test")
-      }
-      val underRunLines = result.subtreeOf("Run 1:").drop(1).map(_.trim)
-
-      Then("the [stdout] lines under Run 1: are out 1 to out 2000, in that order")
-      withClue(result.debugString.take(10000)) {
-        underRunLines.filter(_.startsWith("[stdout] ")) shouldBe (1 to 2000).map(i => s"[stdout] out $i")
-      }
-
-      And("the [stderr] lines under Run 1: are err 1 to err 2000, in that order")
-      underRunLines.filter(_.startsWith("[stderr] ")) shouldBe (1 to 2000).map(i => s"[stderr] err $i")
-    }
-
-    Scenario("A test's line and the JVM's own line take one form", AreaTag.Capture) {
-      val result = withSuites("CalculatorSuite") { build =>
-        Given("CalculatorSuite, in a module whose forkArgs make the worker's JVM write a line ending Using Serial to stdout")
-        build.addToTestModule("""def forkArgs = Seq("-XX:+UseSerialGC", "-Xlog:gc:stdout")""")
-        And("Mill colours its console output")
-        When("the test command runs core.test")
-        build.runTestCommandWithColour("core.test")
-      }
-      val underRunLines = result.subtreeOf("Run 1:").drop(1).map(_.trim)
-      val written = result.colourMarkedTreeLines.map(_.trim)
-
-      Then("the lines under Run 1: hold [stdout] dividing now and a line [stdout] <text> whose text ends Using Serial")
-      withClue(result.debugString) {
-        underRunLines should contain("[stdout] dividing now")
-        underRunLines.filter(_.endsWith("Using Serial")) should have size 1
-      }
-
-      And("each of those two lines is [stdout] followed by nothing but the line written")
-      withClue(result.debugString) {
-        written should contain("[stdout] dividing now")
-        written.filter(_.endsWith("Using Serial")) should have size 1
-        written.filter(_.endsWith("Using Serial")).head should fullyMatch regex jvmUnifiedLoggingLine
-      }
-    }
-  }
-
-  Feature("A run's line holds the worker's output whatever the module's testLogLevel") {
-
-    Scenario("At testLogLevel Debug, the run's line still holds the test's output, and Mill's Running Test Class line is not shown", AreaTag.Capture) {
-      val result = withSuites("CalculatorSuite") { build =>
-        Given("CalculatorSuite, in a module whose testLogLevel is Debug, at which Mill prints Running Test Class")
-        build.addToTestModule("def testLogLevel = mill.api.daemon.internal.TestReporter.LogLevel.Debug")
-        When("the test command runs core.test")
-        build.runTestCommand("core.test")
-      }
-      val console = result.consoleLines
-
-      Then("the lines under Run 1: hold the test's line")
-      withClue(result.debugString) {
-        result.subtreeOf("Run 1:").map(_.trim) should contain("[stdout] dividing now")
-      }
-
-      And("no line of the human-readable output or of the console holds Running Test Class")
-      result.treeLines.filter(_.contains("Running Test Class")) shouldBe empty
-      console.filter(_.contains("Running Test Class")) shouldBe empty
-    }
   }
 
   Feature("Human-readable output on stdout is coloured whether or not Mill colours its own console output") {

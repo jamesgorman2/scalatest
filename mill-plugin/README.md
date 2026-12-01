@@ -126,7 +126,7 @@ For a change to one of these, run the tags of every suite that uses it, directly
   - `StackSuiteFixture` and `HumanReadableOutputFile` need `Json` and `HumanReadable`;
   - `CoreTestCommandStep` needs `Arguments`, `Json`, `HumanReadable` and `Capture`;
   - `WorkspaceEntries` needs `Arguments`, `Json` and `HumanReadable`;
-- a fixture build under `mill-plugin/plugin/integration/resources/`, other than those the list below names, except a change to its plugin header. For example, `formatting-characters` needs `HumanReadable`.
+- a fixture build under `mill-plugin/plugin/integration/resources/`, other than those the list below names, except a change to its plugin header. For example, `captured-output` needs `Capture`.
 
 Run every test (`plugin.test.testForked + plugin.integration.testForked`) when any of these change:
 

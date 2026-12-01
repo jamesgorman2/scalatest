@@ -16,6 +16,8 @@ private[mill] final class InMemoryEventLogFile private (opensThatFail: Int) exte
 
   def exists: Boolean = synchronized(written)
 
+  def text: String = synchronized(content.toString(StandardCharsets.UTF_8))
+
   def append(text: String): Unit =
     synchronized {
       content.write(text.getBytes(StandardCharsets.UTF_8))

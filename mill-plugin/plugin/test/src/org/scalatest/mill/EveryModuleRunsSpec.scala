@@ -14,6 +14,11 @@ final class EveryModuleRunsSpec
     with TestCommandInvocationSteps {
 
   private def givenTheSeveralModulesBackground(): TestCommandWorld = {
+    givenTheSeveralModulesBackgroundSteps()
+    TestCommandWorld.withSuites(SampleSuite.ofAlphaTestAndBetaTest*)
+  }
+
+  private def givenTheSeveralModulesBackgroundSteps(): Unit = {
     givenABuildThatAddsThePlugin()
     andAlphaTestAndBetaTestUseThatRelease()
     andAlphaTestHoldsAlpha1AndAlpha2AndBetaTestHoldsBeta1()
@@ -24,7 +29,6 @@ final class EveryModuleRunsSpec
     andEachArgumentReachesMillAsWritten()
     andNothingExistsAtTheReport()
     andTheJsonOutputIsParsedFromTheReport()
-    TestCommandWorld.withSuites(SampleSuite.ofAlphaTestAndBetaTest*)
   }
 
   private val report: String = "report.json"
@@ -102,6 +106,40 @@ final class EveryModuleRunsSpec
 
       And("that message names neither alpha.test nor beta.test")
       failureMessageOf(result) should (not include "alpha.test" and not include "beta.test")
+    }
+
+    Scenario("Two of beta.test's fork groups each hold only samples.Beta1") {
+      givenTheSeveralModulesBackgroundSteps()
+      Given("beta.test's testForkGrouping gives two fork groups, each holding only samples.Beta1")
+      val build = new AlphaAndBetaTestModules(forkGroupsOfBetaTest = 2)
+      val result = whenInvokedWithTheModuleSelectors(build.testCommand, build.outputFiles, report, Some("no flags"))("alpha.test", "beta.test")
+      val json = build.outputFiles.jsonRoot(report)
+      val betaTest = json.moduleNode(ModuleName("beta.test"))
+
+      Then("the files Alpha1.fast and Alpha1.slow exist in <markers>, and neither Beta1.fast nor Beta1.slow does")
+      build.markers should contain allOf ("Alpha1.fast", "Alpha1.slow")
+      build.markers should contain noneOf ("Beta1.fast", "Beta1.slow")
+
+      And("the module node beta.test holds no run node, its outcome is aborted, and its failures holds exactly one entry, whose message contains samples.Beta1 and does not contain beta.test")
+      betaTest.runs shouldBe empty
+      betaTest.outcome shouldBe Some("aborted")
+      betaTest.failureMessages should have size 1
+      betaTest.failureMessages.head should (include("samples.Beta1") and not include "beta.test")
+
+      And("the module node beta.test has no startedAt, endedAt or duration")
+      keysOf(betaTest.holds, "startedAt", "endedAt", "duration") shouldBe empty
+
+      And("Mill started no worker in beta.test's module folder")
+      build.launcherOf("beta.test").launches shouldBe empty
+
+      And("the module node alpha.test has no outcome and no failures")
+      keysOf(json.moduleNode(ModuleName("alpha.test")).holds, "outcome", "failures") shouldBe empty
+
+      And("the JSON output's root has no outcome and no failures")
+      keysOf(json.holds, "outcome", "failures") shouldBe empty
+
+      And("the test command fails")
+      result.isLeft shouldBe true
     }
   }
 }

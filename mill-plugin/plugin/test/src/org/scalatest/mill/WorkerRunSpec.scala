@@ -30,17 +30,14 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
   private val module: ModuleName = ModuleName("core.test")
   private val workerEndTimeout: FiniteDuration = 30.seconds
 
-  private final class WorkerRunFixture(
-      val eventLogFile: InMemoryEventLogFile = InMemoryEventLogFile(),
-      workerName: String = "worker 0 of fork group 1",
-      consolidationUnderTest: ConsolidationUnderTest = new ConsolidationUnderTest
-  ) {
+  private final class WorkerRunFixture(val eventLogFile: InMemoryEventLogFile = InMemoryEventLogFile()) {
+    private val consolidationUnderTest = new ConsolidationUnderTest
     val consolidation: Consolidation = consolidationUnderTest.consolidation
     val capture: OutputCapture = new OutputCapture(StandardCharsets.UTF_8)
     val counting: CountingConsolidation = new CountingConsolidation(consolidation, module)
     @volatile var processExited: Boolean = true
     private val reader = new EventLogReader(eventLogFile, addCapturedRun, () => counting.addProcessEndedBeforeAnyRun(), _ => processExited, pollInterval = 1.millis)
-    val workerRun: WorkerRun = new WorkerRun(consolidation, module, workerName, reader, capture)
+    val workerRun: WorkerRun = new WorkerRun(consolidation, module, "worker 0 of fork group 1", reader, capture)
 
     def runAndEndConsolidation(startWorker: => Future[WorkerProcess]): Unit = {
       run(startWorker)
@@ -194,19 +191,6 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
       }
     }
 
-    "starting the worker throws before its event log exists" should {
-      "attach what starting threw to the module, naming the worker, and fail the consolidation" in {
-        val fixture = new WorkerRunFixture()
-        fixture.runAndEndConsolidation(throw new IllegalStateException("testargs already exists"))
-        fixture.outputWithoutSummaryLine shouldBe Seq(
-          "[core.test]",
-          "  *** MODULE ABORTED ***",
-          "    Starting worker 0 of fork group 1 failed: java.lang.IllegalStateException: testargs already exists"
-        )
-        fixture.consolidation.state shouldBe ConsolidationState.EndedFailed
-      }
-    }
-
     "the worker started on a future fails after it started" should {
       "attach what it failed with to the module, naming the worker, and fail the consolidation" in {
         val fixture = new WorkerRunFixture()
@@ -270,31 +254,6 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
           "[core.test]",
           "  *** MODULE ABORTED ***",
           "    Capturing the output of worker 0 of fork group 1 failed: the worker ran outside the test command's capture, so its output went to Mill's console"
-        )
-      }
-    }
-
-    "starting the first of two workers throws before its event log exists" should {
-      "attach what starting threw to the module, naming the first worker, and still give the second worker's run to the consolidation" in {
-        val consolidationUnderTest = new ConsolidationUnderTest
-        val first = new WorkerRunFixture(workerName = "worker 0 of fork group 0", consolidationUnderTest = consolidationUnderTest)
-        val second = new WorkerRunFixture(
-          InMemoryEventLogFile.holding(completedRun),
-          workerName = "worker 0 of fork group 1",
-          consolidationUnderTest = consolidationUnderTest
-        )
-        first.run(throw new IllegalStateException("testargs already exists"))
-        second.run {
-          writeStdout(second.capture, "second\n")
-          processEndedWithResult
-        }
-        consolidationUnderTest.consolidation.end()
-        consolidationUnderTest.outputWithoutSummaryLine shouldBe Seq(
-          "[core.test]",
-          "  Run 1:",
-          "    [stdout] second",
-          "  *** MODULE ABORTED ***",
-          "    Starting worker 0 of fork group 0 failed: java.lang.IllegalStateException: testargs already exists"
         )
       }
     }

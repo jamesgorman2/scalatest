@@ -97,9 +97,6 @@ final class FixtureBuild(tester: IntegrationTester) {
       build.take(afterDependencies) + members.map("\n    " + _).mkString + build.drop(afterDependencies)
     }
 
-  def setModuleArguments(moduleArguments: Seq[String]): Unit =
-    addToTestModule(moduleArguments.map(argument => s"\"$argument\"").mkString("def testArgsDefault = Seq(", ", ", ")"))
-
   def appendToBuild(definition: String): Unit = editBuild(build => s"$build\n$definition\n")
 
   def addScalaTestModule(module: String, testModuleMembers: String*): Unit =
@@ -170,11 +167,11 @@ final class FixtureBuild(tester: IntegrationTester) {
     json
   }
 
-  def anyTestWorkerStarted: Boolean = anyTestWorkerStartedIn(workspace / "out")
-
-  def anyTestWorkerStartedIn(folder: os.Path): Boolean =
+  def anyTestWorkerStarted: Boolean = {
+    val out = workspace / "out"
     // Mill writes a `testargs` file for each worker it starts.
-    os.exists(folder) && os.walk(folder).exists(_.last == "testargs")
+    os.exists(out) && os.walk(out).exists(_.last == "testargs")
+  }
 
   def eventLogFiles: Seq[os.Path] = {
     val out = workspace / "out"

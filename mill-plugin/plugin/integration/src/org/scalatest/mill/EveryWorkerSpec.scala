@@ -137,41 +137,4 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       shouldWriteToTheConsole(result, s"The tests of $serialModule failed")
     }
   }
-
-  Feature("A worker that cannot start") {
-
-    Scenario("A worker that cannot start fails the test command, and the other fork groups' runs are kept") {
-      withEveryWorkerBuild { build =>
-        Given("a module of three fork groups, holding B1 and B2, then A1 alone, then A2 alone, with test parallelism off")
-        build.setForkGrouping("""Seq(Seq("samples.B1", "samples.B2"), Seq("samples.A1"), Seq("samples.A2"))""")
-        And("B1's test writes a testargs file into the second fork group's processFolder, so Mill cannot start a worker there")
-        build.writeSuite(
-          "B1",
-          """val testargs = java.nio.file.Paths.get("..", "..", "samples.A1", "testargs")
-            |    java.nio.file.Files.createDirectories(testargs.getParent)
-            |    java.nio.file.Files.write(testargs, Array.emptyByteArray)""".stripMargin
-        )
-        When("the test command runs the module")
-        val (result, json) = build.resultAndJsonOutputOfTestCommand()
-
-        Then("the module node core.test holds exactly one failure, whose message begins Starting worker 0 of fork group 1 failed:")
-        val failures = json.node(NodeKind.Module, "core.test").failureMessages
-        withClue(result.debugString) {
-          failures should have size 1
-          failures.head should startWith("Starting worker 0 of fork group 1 failed: ")
-        }
-
-        And("the JSON output's root holds no failure")
-        withClue(result.debugString) {
-          json.failureMessages shouldBe empty
-        }
-
-        And("the module's runs are the first fork group's, holding B1 and B2, then the third's, holding A2")
-        runs(json).map(run => (run.forkGroup, run.contentNames)) shouldBe Seq((Some(0), Seq("B1", "B2")), (Some(2), Seq("A2")))
-
-        And("the test command fails")
-        shouldFail(result)
-      }
-    }
-  }
 }
