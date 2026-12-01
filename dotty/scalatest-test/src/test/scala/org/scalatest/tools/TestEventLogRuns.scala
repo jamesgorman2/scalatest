@@ -523,7 +523,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
       val sendRunEvent = this.sendRunEvent(dispatch, handOffToTestEventLog)
       val tracker = new Tracker(new Ordinal(1))
       val stopper = Stopper.default
-      // Runner adds no tag to the run's -l tags, so its filter does not exclude org.scalatest.Ignore as Filter.default does.
+      // The filter Runner builds when it is given no -l.
       val filter = Filter(None, Set.empty)
       val configMap = ConfigMap.empty
       val runStartTime = System.currentTimeMillis
