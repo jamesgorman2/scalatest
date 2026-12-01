@@ -70,7 +70,7 @@ The core set holds every test tagged `Core`:
 
 `test-all.sh`, `test-all.ps1` and CI run every scenario.
 
-For a change to one area, run the unit tests, the core set and that area's tag. Each `-n` adds a tag's scenarios to the run:
+For a change to one area, run `plugin.test`, the core set and that area's tag. Each `-n` adds a tag's scenarios to the run:
 
 ```
 ./mill --no-daemon plugin.test.testForked + plugin.integration.testForked -n org.scalatest.mill.tags.Core -n org.scalatest.mill.tags.Workers
@@ -107,7 +107,7 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 | `Json` | `JsonOutput`, `JsonWriter`, `JsonValues` and `AppendableChunkedWriter` in the library |
 | `Json`, `HumanReadable` | `ConsolidatedOutputFile`, `ConsolidatedOutputFiles`, `ConsolidatedOutputTarget`; `ConsolidatedWriter` in the library |
 | `MillCoexistence` | `TestCommandModule`, other than the `test` command's name and parameters; the `plugin` module's dependencies and publishing settings in `mill-plugin/build.mill`; the plugin header of each fixture build |
-| `Arguments`, `Modules` | `TestCommandFailure` |
+| `Arguments`, `Capture`, `Modules`, `Workers` | `TestCommandFailure` |
 
 No integration scenario reads `mill-plugin/consolidated.schema.json`, `mill-plugin/JSON.md` or this README. For a change to one of them, run the library's tests, which check them: `sbt scalatestConsolidation/test`.
 

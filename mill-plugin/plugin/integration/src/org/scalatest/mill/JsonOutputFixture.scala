@@ -15,13 +15,6 @@ trait JsonOutputFixture extends FixtureBuilds { this: should.Matchers =>
       JsonPattern.parse(pattern).mismatches(actual.raw) shouldBe empty
     }
 
-  protected def shouldHold(actual: ujson.Value, pattern: String): Unit =
-    withClue(s"in ${ujson.write(actual, indent = 2)}\n") {
-      JsonPattern.parse(pattern).mismatchesHeldBy(actual) shouldBe empty
-    }
-
-  protected def shouldHold(actual: JsonWrapper, pattern: String): Unit = shouldHold(actual.raw, pattern)
-
   protected def shouldHaveNoKeys(actual: ujson.Value, keys: String*): Unit =
     withClue(s"in ${ujson.write(actual, indent = 2)}\n") {
       keys.filter(actual.obj.contains) shouldBe empty

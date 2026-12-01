@@ -3,20 +3,6 @@ package org.scalatest.mill
 final class JsonPattern private (pattern: ujson.Value) {
 
   def mismatches(actual: ujson.Value): Seq[String] = JsonPattern.mismatches("$", pattern, actual)
-
-  def mismatchesHeldBy(actual: ujson.Value): Seq[String] = {
-    val keys = pattern.obj.keys.toSeq
-    actual.objOpt match {
-      case None => Seq(s"$$: expected an object holding ${keys.mkString(", ")}, found $actual")
-      case Some(fields) => {
-        val missing = keys.filterNot(fields.contains).map(key => s"$$: no key $key in $actual")
-        val heldInOrder = fields.keys.toSeq.filter(keys.contains)
-        val order = if (missing.isEmpty && heldInOrder != keys) Seq(s"$$: keys ${heldInOrder.mkString(", ")} are not in the order ${keys.mkString(", ")}") else Nil
-        val values = keys.filter(fields.contains).flatMap(key => JsonPattern.mismatches(s"$$.$key", pattern(key), fields(key)))
-        missing ++ order ++ values
-      }
-    }
-  }
 }
 
 object JsonPattern {
