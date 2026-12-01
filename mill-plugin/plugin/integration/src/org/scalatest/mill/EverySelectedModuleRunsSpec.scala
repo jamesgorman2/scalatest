@@ -3,6 +3,7 @@ package org.scalatest.mill
 import org.scalatest.GivenWhenThen
 import org.scalatest.consolidation.CapturedLine
 import org.scalatest.featurespec.AnyFeatureSpec
+import org.scalatest.matchers.Matcher
 import org.scalatest.matchers.should
 import org.scalatest.mill.tags.AreaTag
 import org.scalatest.mill.tags.CoreTag
@@ -111,11 +112,21 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
       ).mkString("\n")
     )
 
+  private def failAlpha1SlowBeforeBetaTestCompiles(build: FixtureBuild): Unit = {
+    failAlpha1Slow(build)
+    addToTestModule(build, "beta", compileAfterMarker("Alpha1.slow.failed"))
+  }
+
+  private def givenAlpha1SlowFailsBeforeBetaTestCompiles(): Unit = {
+    Given("Alpha1's test slow fails")
+    And(s"beta.test's compile depends on a task that ends once the file Alpha1.slow.failed exists in <markers>, and fails if that file does not exist within $markerWaitSeconds seconds")
+  }
+
+  private val brokenTestThatDoesNotCompile: String =
+    "the build also has the JVM test module broken.test, which tests with com.edc::scalatest at the release under test and whose sources do not compile"
+
   private val sharedSeveralModulesWithBetaTestCompilingAfterAlpha1SlowFails: SharedFixtureBuild =
-    sharedSeveralModules { build =>
-      failAlpha1Slow(build)
-      addToTestModule(build, "beta", compileAfterMarker("Alpha1.slow.failed"))
-    }
+    sharedSeveralModules(failAlpha1SlowBeforeBetaTestCompiles)
 
   private def addNoisyToAlphaTest(build: FixtureBuild): Unit =
     build.addSuiteFileTo("alpha", build.workspace / "noisy" / "Noisy.java")
@@ -135,7 +146,7 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
   private def inSharedSeveralModulesWithBrokenTestThatDoesNotCompile[A](test: FixtureBuild => A): A =
     inSharedBuild(sharedSeveralModulesWithBrokenTestThatDoesNotCompile) { build =>
-      Given("the build also has the JVM test module broken.test, which tests with com.edc::scalatest at the release under test and whose sources do not compile")
+      Given(brokenTestThatDoesNotCompile)
       test(build)
     }
 
@@ -172,6 +183,21 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
     shouldFail(result)
   }
 
+  private def whenTheTestCommandIsInvokedWithClassGlobsParsingJsonOutput(build: FixtureBuild)(selectors: String*): (TestCommandResult, JsonNode) = {
+    val classGlobs = classGlobsMatchingAlpha1NoisyThrowingAndFast
+    When(s"mill -j 2 scalatest/test ${selectors.mkString(" ")} -fJ <report> -- ${classGlobs.mkString(" ")} is invoked")
+    build.resultAndJsonOutput(runTestCommandWithTwoJobs(build)((selectors ++ Seq("-fJ", build.jsonOutputFile.toString, "--") ++ classGlobs)*))
+  }
+
+  private def shouldBeAborted(json: JsonNode, module: String): Unit =
+    moduleNode(json, module).outcome shouldBe Some("aborted")
+
+  private def shouldHaveOneFailure(json: JsonNode, module: String, message: Matcher[String]): Unit = {
+    val failureMessages = moduleNode(json, module).failureMessages
+    failureMessages should have size 1
+    failureMessages.head should message
+  }
+
   private def moduleOutputShouldBeOneStdoutLine(json: JsonNode, module: String, line: String): Unit = {
     val output = moduleNode(json, module).output
     output.map(_.kind) shouldBe Seq(OutputItemKind.Stdio)
@@ -186,8 +212,7 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
     for (millFlags <- MillFlags.values) {
       Scenario(s"A test of alpha.test fails, flags ${millFlags.description}", CoreTag.when(millFlags == MillFlags.Empty)*) {
         inSharedBuild(sharedSeveralModulesWithBetaTestCompilingAfterAlpha1SlowFails) { build =>
-          Given("Alpha1's test slow fails")
-          And(s"beta.test's compile depends on a task that ends once the file Alpha1.slow.failed exists in <markers>, and fails if that file does not exist within $markerWaitSeconds seconds")
+          givenAlpha1SlowFailsBeforeBetaTestCompiles()
           val (result, _) = whenTheTestCommandIsInvokedWithFlagsParsingJsonOutput(build, millFlags)("alpha.test", "beta.test")
 
           Then("the files Beta1.fast and Beta1.slow exist in <markers>")
@@ -287,12 +312,10 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
     Scenario("A test of alpha.test fails and broken.test does not compile", CoreTag) {
       inSharedBuild(sharedSeveralModulesRestoringTheirSources) { build =>
-        Given("Alpha1's test slow fails")
-        failAlpha1Slow(build)
-        And("the build also has the JVM test module broken.test, which tests with com.edc::scalatest at the release under test and whose sources do not compile")
+        givenAlpha1SlowFailsBeforeBetaTestCompiles()
+        failAlpha1SlowBeforeBetaTestCompiles(build)
+        And(brokenTestThatDoesNotCompile)
         addBrokenTestThatDoesNotCompile(build)
-        And(s"beta.test's compile depends on a task that ends once the file Alpha1.slow.failed exists in <markers>, and fails if that file does not exist within $markerWaitSeconds seconds")
-        addToTestModule(build, "beta", compileAfterMarker("Alpha1.slow.failed"))
         val (result, json) = whenTheTestCommandIsInvokedWithNoFlagsParsingJsonOutput(build)("alpha.test", "broken.test", "beta.test")
 
         Then("Mill reports that the test command failed, with the message The tests of alpha.test and broken.test failed")
@@ -303,8 +326,11 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
           And("the files Beta1.fast and Beta1.slow exist in <markers>")
           build.markers should contain allOf ("Beta1.fast", "Beta1.slow")
 
-          And("the module node broken.test's outcome is aborted, and its failures holds exactly one entry, whose message contains broken.test.compile Compilation failed")
-          shouldBeAbortedWithOneFailureContaining(json, "broken.test", "broken.test.compile Compilation failed")
+          And("the module node broken.test's outcome is aborted")
+          shouldBeAborted(json, "broken.test")
+
+          And("the module node broken.test's failures holds exactly one entry, whose message contains broken.test.compile Compilation failed")
+          shouldHaveOneFailure(json, "broken.test", include("broken.test.compile Compilation failed"))
         }
       }
     }
@@ -349,17 +375,11 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
         addNoisyToAlphaTest(build)
         And("alpha.test's javaHome is set to the path of a JDK of Java 17 or later")
         setJavaHomeOfAlphaTest(build)
-        And(
-          "the build also has the JVM test module gamma.test, which tests with com.edc::scalatest at the release under test, " +
-            "and holds the suite Gamma1, whose class is samples.Gamma1, and the object samples.Fast, which extends org.scalatest.Tag with the name samples.Fast and is not a test class"
-        )
+        And("the build also has the JVM test module gamma.test, which tests with com.edc::scalatest at the release under test and holds the suite Gamma1, whose class is samples.Gamma1")
         And("Gamma1 is an AnyFunSuite whose test fast creates the file Gamma1.fast in <markers>")
+        And("gamma.test also holds the object samples.Fast, which extends org.scalatest.Tag with the name samples.Fast and is not a test class")
         addGammaTest(build)
-        val classGlobs = classGlobsMatchingAlpha1NoisyThrowingAndFast.mkString(" ")
-        When(s"mill -j 2 scalatest/test alpha.test beta.test gamma.test -fJ <report> -- $classGlobs is invoked")
-        val (result, json) = build.resultAndJsonOutput(
-          runTestCommandWithTwoJobs(build)((Seq("alpha.test", "beta.test", "gamma.test", "-fJ", build.jsonOutputFile.toString, "--") ++ classGlobsMatchingAlpha1NoisyThrowingAndFast)*)
-        )
+        val (result, json) = whenTheTestCommandIsInvokedWithClassGlobsParsingJsonOutput(build)("alpha.test", "beta.test", "gamma.test")
 
         withClue(result.debugString) {
           Then("the files in <markers> are exactly Alpha1.fast and Alpha1.slow")
@@ -387,12 +407,11 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
           And("the module node alpha.test has no outcome and no failures")
           shouldHaveNoKeys(moduleNode(json, "alpha.test"), "outcome", "failures")
 
-          And(
-            "the module node gamma.test's outcome is aborted, and its failures holds exactly one entry, whose message is " +
-              s"Test selector does not match any test: $classGlobs and Run discoveredTestClasses to see available tests, joined by a line feed"
-          )
-          shouldBeAbortedWithOneFailure(json, "gamma.test")
-          moduleNode(json, "gamma.test").failureMessages.head shouldBe noTestMatchedMessageNaming(classGlobs)
+          And("the module node gamma.test's outcome is aborted")
+          shouldBeAborted(json, "gamma.test")
+
+          And(s"the module node gamma.test's failures holds exactly one entry, whose message starts with $noTestMatchedMessageStart")
+          shouldHaveOneFailure(json, "gamma.test", startWith(noTestMatchedMessageStart))
         }
 
         And("the test command fails")

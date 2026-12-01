@@ -52,6 +52,33 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
     if (build.hasMarker(testMarker)) os.read.lines(build.markerFile(testMarker)) else Nil
   }
 
+  private final case class NoSuchTestThenEveryModule(noSuchTest: TestCommandResult, everyModule: TestCommandResult, json: JsonNode)
+
+  private def addCrossedTest(build: FixtureBuild): Unit =
+    build.appendToBuild(
+      Seq(
+        "object crossed extends Cross[CrossedModule](\"3.3.8\")",
+        "",
+        "trait CrossedModule extends SampleModule, Cross.Module[String] {",
+        "  object test extends SampleTests",
+        "}"
+      ).mkString("\n")
+    )
+
+  // nosuch.test runs first, so that the file at <report> once both have ended is the one __'s invocation wrote.
+  private def whenTheTestCommandIsInvokedWithNoSuchTestThenEveryModule(build: FixtureBuild): NoSuchTestThenEveryModule = {
+    whenTheTestCommandIsInvokedWith(s"${theModuleSelectors(Seq("nosuch.test"))}, then with ${theModuleSelectors(Seq("__"))}")
+    val noSuchTest = runTestCommandWithTwoJobsWritingJsonOutput(build)("nosuch.test")
+    val (everyModule, json) = runTestCommandWithTwoJobsParsingJsonOutput(build)("__")
+    NoSuchTestThenEveryModule(noSuchTest, everyModule, json)
+  }
+
+  private def reasonsAfter(result: TestCommandResult, rejection: String): Seq[String] =
+    result.consoleLines
+      .filter(_.contains(rejection))
+      .map(line => line.drop(line.indexOf(rejection) + rejection.length).trim)
+      .filter(_.nonEmpty)
+
   Feature("Several module selectors") {
 
     Scenario("Only an output argument", AreaTag.Modules) {
@@ -85,41 +112,27 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("A module selector that resolves to test modules and other modules", AreaTag.Modules) {
       inSharedBuild(sharedUnchangedSeveralModules) { build =>
         Given("the build's modules alpha and beta, which hold alpha.test and beta.test, are JVM modules that are not test modules")
-        And("the build also has the cross module crossed at 3.3.8, whose JVM test module tests with com.edc::scalatest at the release under test, and which Mill names crossed.3_3_8.test in a task name")
-        build.appendToBuild(
-          Seq(
-            "object crossed extends Cross[CrossedModule](\"3.3.8\")",
-            "",
-            "trait CrossedModule extends SampleModule, Cross.Module[String] {",
-            "  object test extends SampleTests",
-            "}"
-          ).mkString("\n")
-        )
-        val (result, json) = whenTheTestCommandIsInvokedWithTwoJobsParsingJsonOutput(build)("__")
+        And("the build also has the cross module crossed at 3.3.8, whose JVM test module tests with com.edc::scalatest at the release under test")
+        And("Mill names that test module crossed.3_3_8.test in a task name")
+        addCrossedTest(build)
+        val run = whenTheTestCommandIsInvokedWithNoSuchTestThenEveryModule(build)
 
-        withClue(result.debugString) {
-          Then("the JSON output's root holds exactly the module nodes alpha.test, beta.test and crossed.3_3_8.test, in that order")
-          moduleNodeNames(json) shouldBe Seq("alpha.test", "beta.test", "crossed.3_3_8.test")
+        Then("Mill reports that the test command invoked with nosuch.test failed, with a message that holds Module selector nosuch.test resolves to no module: followed by the reason Mill gives")
+        shouldFail(run.noSuchTest)
+        withClue(run.noSuchTest.debugString) {
+          reasonsAfter(run.noSuchTest, "Module selector nosuch.test resolves to no module: ") should not be empty
+        }
+
+        withClue(run.everyModule.debugString) {
+          And("the JSON output's root holds exactly the module nodes alpha.test, beta.test and crossed.3_3_8.test, in that order")
+          moduleNodeNames(run.json) shouldBe Seq("alpha.test", "beta.test", "crossed.3_3_8.test")
 
           And("the JSON output's root moduleSelectors holds exactly one entry, whose selector is __ and whose modules holds exactly alpha.test, beta.test and crossed.3_3_8.test")
-          moduleSelectorsOf(json) shouldBe Seq(ModuleSelectorEntry("__", Seq("alpha.test", "beta.test", "crossed.3_3_8.test")))
+          moduleSelectorsOf(run.json) shouldBe Seq(ModuleSelectorEntry("__", Seq("alpha.test", "beta.test", "crossed.3_3_8.test")))
         }
 
-        And("the test command succeeds")
-        shouldSucceed(result)
-      }
-    }
-
-    Scenario("A module selector that resolves to no module", AreaTag.Modules) {
-      inSharedBuild(sharedUnchangedSeveralModules) { build =>
-        val result = whenTheTestCommandIsInvokedWithTwoJobsWritingJsonOutput(build, "nosuch.test")
-
-        Then("Mill reports that the test command failed, with a message that holds Module selector nosuch.test resolves to no module: followed by the reason Mill gives")
-        shouldFail(result)
-        withClue(result.debugString) {
-          val rejection = "Module selector nosuch.test resolves to no module: "
-          result.consoleLines.filter(_.contains(rejection)).map(line => line.drop(line.indexOf(rejection) + rejection.length).trim).filter(_.nonEmpty) should not be empty
-        }
+        And("the test command invoked with __ succeeds")
+        shouldSucceed(run.everyModule)
       }
     }
 

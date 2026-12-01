@@ -47,7 +47,7 @@ trait SharedFixtureBuilds extends FixtureBuilds with BeforeAndAfterAll { this: S
 
   // For a build whose scenarios all fail before any test starts: the test command deletes the file whatever it holds,
   // so no earlier test command need run to leave it.
-  protected def sharedFixtureBuildWithWrittenReport(fixture: FixtureName, setUp: FixtureBuild => Unit): SharedFixtureBuild =
+  protected def sharedFixtureBuildWithAFileAtTheReport(fixture: FixtureName, setUp: FixtureBuild => Unit): SharedFixtureBuild =
     sharedFixtureBuildLeavingAFileAtTheReport(fixture) { build =>
       setUp(build)
       os.write(build.jsonOutputFile, "a file at the report's path before the test command runs\n")
