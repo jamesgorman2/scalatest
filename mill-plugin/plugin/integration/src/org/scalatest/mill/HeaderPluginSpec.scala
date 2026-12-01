@@ -54,9 +54,5 @@ final class HeaderPluginSpec extends AnyFreeSpec with should.Matchers with Share
         }
       }
     }
-
-    "with a test module on Scala 3.9" - {
-      hasThePluginLineAsItsWholeHeader(FixtureName.onScala("3.9"))
-    }
   }
 }

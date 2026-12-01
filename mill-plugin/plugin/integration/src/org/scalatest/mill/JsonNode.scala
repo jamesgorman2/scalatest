@@ -83,8 +83,6 @@ final class JsonNode(val raw: ujson.Value) extends JsonWrapper {
 
   def contentNames: Seq[String] = contents.map(_.name)
 
-  def kindsAndNamesOfContents: Seq[(NodeKind, String)] = contents.map(node => (node.kind, node.name))
-
   def nodes: Seq[JsonNode] = this +: field("contents").toSeq.flatMap(_.arr).flatMap(new JsonNode(_).nodes)
 
   def node(kind: NodeKind): JsonNode =
