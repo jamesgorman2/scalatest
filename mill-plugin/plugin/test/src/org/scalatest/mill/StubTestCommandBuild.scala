@@ -4,6 +4,7 @@ import org.scalatest.consolidation.CapturedLine
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ConsolidationState
 import org.scalatest.consolidation.ModuleName
+import org.scalatest.events.TestClassName
 import scala.collection.mutable
 
 private[mill] final class TestCommandSteps {
@@ -40,8 +41,8 @@ private[mill] final class TestCommandSteps {
 /**
  * A build that selects, from the modules it is given, those its selection picks (every one by default), and resolves
  * each module selector to the module it names. It checks each module as runnable unless told otherwise. It runs a
- * module that holds sample suites by adding their run to the consolidation, and any other module by writing one line of
- * its stdout to the consolidation.
+ * module that holds sample suites by adding to the consolidation the run of those suites its class globs keep, and any
+ * other module by writing one line of its stdout to the consolidation.
  */
 private[mill] final class StubTestCommandBuild(
     modules: Seq[SelectedModule[Unit]],
@@ -54,11 +55,15 @@ private[mill] final class StubTestCommandBuild(
 ) extends TestCommandBuild[Unit] {
 
   private val ranModules = mutable.Buffer.empty[RunnableModule[Unit]]
+  private val ranSuites = mutable.Buffer.empty[SampleSuite]
   private val consolidationsRun = mutable.Buffer.empty[(Consolidation, ConsolidationState)]
 
   def ran: Seq[RunnableModule[Unit]] = ranModules.toSeq
 
-  def testsRun: Seq[String] = suitesRun.flatMap(_.tests.map(_.name))
+  def testsRun: Seq[String] = ranSuites.toSeq.flatMap(_.tests.map(_.name))
+
+  /** Each test that ran, as `<suite>.<test>`. */
+  def suiteTestsRun: Seq[String] = ranSuites.toSeq.flatMap(suite => suite.tests.map(test => s"${suite.name}.${test.name}"))
 
   /** How many times each of the tests, given as `<suite>.<test>`, ran. */
   def timesRun(suiteTests: Seq[String]): Map[String, Int] = suiteTests.map(suiteTest => suiteTest -> suiteTestsRun.count(_ == suiteTest)).toMap
@@ -86,7 +91,10 @@ private[mill] final class StubTestCommandBuild(
     modules.foreach { module =>
       steps.take(s"run ${module.name.value}")
       suites.get(module.name) match {
-        case Some(moduleSuites) => SampleSuite.addRun(consolidation, module.name, moduleSuites)
+        case Some(moduleSuites) =>
+          val keptSuites = moduleSuites.filter(suite => ClassGlob.keeping(classGlobs)(TestClassName(suite.name)))
+          SampleSuite.addRun(consolidation, module.name, keptSuites)
+          ranSuites ++= keptSuites
         case None => consolidation.addModuleOutput(module.name, CapturedLine.Stdout(s"${module.name.value} ran"))
       }
     }
@@ -101,13 +109,31 @@ private[mill] final class StubTestCommandBuild(
   def withModule(module: SelectedModule[Unit], check: ModuleCheck): StubTestCommandBuild =
     new StubTestCommandBuild(modules :+ module, suites, checkFailures, checks.updated(module.name, check), runFailures, steps, selection)
 
+  /** This build, also holding the JVM module `name`, whose check finds no ScalaTest among its dependencies. */
+  def withModuleNotTestingWithScalaTest(name: String): StubTestCommandBuild = withModule(StubTestCommandBuild.jvmModule(name), ModuleCheck(Nil, Set.empty))
+
+  /** This build, also holding the JVM module `name`, whose check fails with `message`. */
+  def withModuleFailingItsCheck(name: String, message: String): StubTestCommandBuild = {
+    val module = StubTestCommandBuild.jvmModule(name)
+    new StubTestCommandBuild(modules :+ module, suites, checkFailures.updated(module.name, message), checks, runFailures, steps, selection)
+  }
+
+  /** This build, also holding the JVM module `name`, whose run fails with `failure`. */
+  def withModuleFailingItsRun(name: String, failure: String): StubTestCommandBuild = {
+    val module = StubTestCommandBuild.jvmModule(name)
+    new StubTestCommandBuild(modules :+ module, suites, checkFailures, checks, runFailures.updated(module.name, failure), steps, selection)
+  }
+
   /** This build, with the module holding `moduleSuites` in place of its own. */
   def withSuites(module: ModuleName, moduleSuites: Seq[SampleSuite]): StubTestCommandBuild =
     new StubTestCommandBuild(modules, suites.updated(module, moduleSuites), checkFailures, checks, runFailures, steps, selection)
 
-  private def suitesRun: Seq[SampleSuite] = ran.flatMap(module => suites.getOrElse(module.name, Nil))
-
-  private def suiteTestsRun: Seq[String] = suitesRun.flatMap(suite => suite.tests.map(test => s"${suite.name}.${test.name}"))
+  /** This build, in which the test `test` of the suite `suite` fails. */
+  def withTestFailing(suite: String, test: String): StubTestCommandBuild = {
+    def failingIn(moduleSuites: Seq[SampleSuite]): Seq[SampleSuite] =
+      moduleSuites.map(sample => if (sample.name == suite) sample.withTestFailing(test) else sample)
+    new StubTestCommandBuild(modules, suites.view.mapValues(failingIn).toMap, checkFailures, checks, runFailures, steps, selection)
+  }
 }
 
 private[mill] object StubTestCommandBuild {

@@ -9,26 +9,29 @@ private[mill] final class WorkspaceOutputFiles {
 
   private val filesWithoutDeletePermission = mutable.Set.empty[Path]
   private val filesBeforeTheTestCommand = mutable.Set.empty[Path]
-  private val regularFiles = mutable.Set.empty[Path]
   private val entriesOfFolders = mutable.Map.empty[Path, Set[String]]
 
   private val targets = new RecordingOutputTargets(
     undeletable = entriesOfFolders.contains,
     withoutDeletePermission = filesWithoutDeletePermission.contains,
-    unwritable = path => regularFiles.exists(file => path.startsWith(file) && path != file)
+    unwritable = path => filesBeforeTheTestCommand.exists(file => path.startsWith(file) && path != file)
   )
 
   def pathOf(file: String): Path = TestCommandUnderTest.workspaceRoot.resolve(file)
 
   def addFileWithoutDeletePermission(file: String): Unit = filesWithoutDeletePermission += pathOf(file)
 
-  /** Adds a file that exists before the test command and that it may delete, such as one an earlier test command wrote. */
+  /** Adds a file that exists before the test command, which the test command may delete, and inside which no path can be written. */
   def addFile(file: String): Unit = filesBeforeTheTestCommand += pathOf(file)
 
-  /** Adds a file that no test command wrote, inside which no path can be written. */
-  def addRegularFile(file: String): Unit = regularFiles += pathOf(file)
-
   def addFolderHolding(folder: String, entries: String*): Unit = entriesOfFolders(pathOf(folder)) = entries.toSet
+
+  /** Deletes the file, as something other than the test command does. */
+  def delete(file: String): Unit = {
+    val path = pathOf(file)
+    filesBeforeTheTestCommand -= path
+    targets.removeWritten(path)
+  }
 
   def targetAt(path: Path, letter: OutputLetter): ConsolidatedOutputTarget = targets.at(path, letter)
 

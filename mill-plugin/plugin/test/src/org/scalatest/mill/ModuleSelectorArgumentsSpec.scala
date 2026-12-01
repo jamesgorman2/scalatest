@@ -7,45 +7,40 @@ import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.ResolvingTestCommandBuild.notATestModule
 import org.scalatest.mill.ResolvingTestCommandBuild.testModule
-import org.scalatest.mill.SampleSuite.withFastAndSlowSucceeding
 
 final class ModuleSelectorArgumentsSpec
     extends AnyFeatureSpec
     with GivenWhenThen
     with should.Matchers
     with BuildSteps
+    with SeveralModulesSteps
     with TestCommandInvocationSteps
     with ConsolidatedOutputSteps {
 
   private val report: String = "report.json"
 
-  private val alphaAndBetaSuites: Seq[(String, Seq[SampleSuite])] = Seq(
-    "alpha.test" -> Seq(withFastAndSlowSucceeding("Alpha1"), withFastAndSlowSucceeding("Alpha2")),
-    "beta.test" -> Seq(withFastAndSlowSucceeding("Beta1"))
-  )
-
   private val alphaAndBetaMarkers: Seq[String] = Seq("Alpha1.fast", "Alpha1.slow", "Alpha2.fast", "Alpha2.slow", "Beta1.fast", "Beta1.slow")
 
   private def givenTheSeveralModuleSelectorsBackground(): TestCommandWorld =
-    givenTheSeveralModuleSelectorsBackgroundIn(TestCommandWorld.withSuites(alphaAndBetaSuites*))
+    givenTheSeveralModuleSelectorsBackgroundIn(TestCommandWorld.withSuites(SampleSuite.ofAlphaTestAndBetaTest*))
 
   private def givenTheSeveralModuleSelectorsBackgroundSelectingThroughModuleSelection(): TestCommandWorld =
-    givenTheSeveralModuleSelectorsBackgroundIn(TestCommandWorld.selectingAmong(withOuterModules(alphaAndBetaSuites), alphaAndBetaSuites*))
+    givenTheSeveralModuleSelectorsBackgroundIn(TestCommandWorld.selectingAmong(withOuterModules(SampleSuite.ofAlphaTestAndBetaTest), SampleSuite.ofAlphaTestAndBetaTest*))
 
   private def withOuterModules(testModules: Seq[(String, Seq[SampleSuite])]): Seq[ResolvedModule[Unit]] =
     testModules.flatMap((name, _) => Seq(notATestModule(name.stripSuffix(".test")), testModule(name)))
 
   private def givenTheSeveralModuleSelectorsBackgroundIn(world: TestCommandWorld): TestCommandWorld = {
     givenABuildThatAddsThePlugin()
-    And("the build's JVM test modules alpha.test and beta.test each test with com.edc::scalatest at that release, and their definitions name nothing of the plugin")
+    andAlphaTestAndBetaTestUseThatRelease()
     And("each of those modules has testParallelism off and testSandboxWorkingDir on, and leaves testForkGrouping, testBatchFrameworkTasks, testArgsDefault and testReportXml unset")
-    And("alpha.test holds the suites Alpha1 and Alpha2, whose classes are samples.Alpha1 and samples.Alpha2, and beta.test holds the suite Beta1, whose class is samples.Beta1")
+    andAlphaTestHoldsAlpha1AndAlpha2AndBetaTestHoldsBeta1()
     And("each of those suites is an AnyFunSuite with two tests, fast and slow, both of which succeed")
     And("<markers> is an absolute path at which an empty folder exists, and each test, when it runs, appends one line to the file <suite>.<test> in <markers>")
     And("the test command is invoked as mill -j 2 scalatest/test <selectors> -fJ <report> unless the scenario states its own mill command line")
     andEachArgumentReachesMillAsWritten()
-    And("<report> is an absolute path at which nothing exists")
-    And("the JSON output is the JSON value parsed from the file at <report> once the test command has ended")
+    andNothingExistsAtTheReport()
+    andTheJsonOutputIsParsedFromTheReport()
     world
   }
 

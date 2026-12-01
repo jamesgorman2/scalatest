@@ -24,6 +24,11 @@ private[mill] final case class SampleSuite(name: String, tests: Seq[SampleTest])
 
   private val id: String = s"""[{"suiteId":"$name","index":0}]"""
 
+  /** This suite, with `test` in place of its test of the same name. */
+  def withTest(test: SampleTest): SampleSuite = copy(tests = tests.map(existing => if (existing.name == test.name) test else existing))
+
+  def withTestFailing(test: String): SampleSuite = withTest(SampleTest(test, failureMessage = Some(s"$name.$test fails as the scenario asks")))
+
   private def testId(test: SampleTest): String = s"""[{"suiteId":"$name","index":0},{"test":"${test.name}"}]"""
 
   private def structureNodes: Seq[String] =
@@ -32,7 +37,7 @@ private[mill] final case class SampleSuite(name: String, tests: Seq[SampleTest])
         s"""{"id":${testId(test)},"kind":"test","parent":$id,"position":$position,"name":"${test.name}","label":"- ${test.name}"}"""
       }
 
-  private def events: Seq[String] = {
+  private def run(): Seq[String] = {
     val testEvents = tests.flatMap { test =>
       val ended = test.run().fold(""""event":"TestSucceeded"""")(message => s""""event":"TestFailed","message":"$message"""")
       Seq(s""""node":${testId(test)},"executions":[1,1],"event":"TestStarting"""", s""""node":${testId(test)},"executions":[1,1],$ended""")
@@ -47,17 +52,24 @@ private[mill] object SampleSuite {
 
   val calculatorSuite: SampleSuite = SampleSuite("CalculatorSuite", Seq(SampleTest("adds two numbers", stdoutLines = Seq("dividing now"))))
 
-  def withFastAndSlowSucceeding(name: String): SampleSuite = SampleSuite(name, Seq(SampleTest("fast"), SampleTest("slow")))
+  private def withFastAndSlowSucceeding(name: String): SampleSuite = SampleSuite(name, Seq(SampleTest("fast"), SampleTest("slow")))
+
+  /** alpha.test's suites Alpha1 and Alpha2, and beta.test's suite Beta1. */
+  val ofAlphaTestAndBetaTest: Seq[(String, Seq[SampleSuite])] = Seq(
+    "alpha.test" -> Seq(withFastAndSlowSucceeding("Alpha1"), withFastAndSlowSucceeding("Alpha2")),
+    "beta.test" -> Seq(withFastAndSlowSucceeding("Beta1"))
+  )
 
   def addRun(consolidation: Consolidation, module: ModuleName, suites: Seq[SampleSuite]): Unit =
     consolidation.addRun(module) { feed =>
-      eventLog(suites).foreach(line => feed.add(RunEvent.decode(line)))
+      run(suites).foreach(line => feed.add(RunEvent.decode(line)))
       suites.flatMap(_.tests).flatMap(_.stdoutLines).foreach(line => feed.add(CapturedLine.Stdout(line)))
     }
 
-  def eventLog(suites: Seq[SampleSuite]): Seq[String] = {
+  /** Runs each test of the suites, and gives the run's event log. */
+  def run(suites: Seq[SampleSuite]): Seq[String] = {
     val structure = s"""{"item":"structure","nodes":[${suites.flatMap(_.structureNodes).mkString(",")}]}"""
-    val events = suites.flatMap(_.events).zipWithIndex.map { (event, index) =>
+    val events = suites.flatMap(_.run()).zipWithIndex.map { (event, index) =>
       s"""{"item":"event",$event,"threadName":"main","timeStamp":${index + 1}}"""
     }
     (EventLogs.runStarted +: structure +: events) :+ EventLogs.runEndedCompleted

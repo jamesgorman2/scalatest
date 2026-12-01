@@ -14,7 +14,6 @@ trait StackSuiteFixture extends SharedFixtureBuilds with FixtureBuildSteps with 
     sharedFixtureBuild(
       FixtureName.arguments,
       WorkspaceReset.noModuleFolders
-        .and(WorkspaceReset.noMarkersFolder)
         .and(WorkspaceReset.nothingAt(reports))
     )(_.addSuites("StackSuite"))
 

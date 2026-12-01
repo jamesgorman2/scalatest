@@ -5,14 +5,14 @@ import org.scalatest.consolidation.ModuleSelector
 import org.scalatest.events.JsonReader
 import org.scalatest.events.JsonValue
 
-private[mill] final class JsonOutputRoot private (fields: Map[String, JsonValue]) {
+private[mill] final class JsonOutputRoot private (node: JsonOutputNode) {
 
-  def kind: String = JsonOutputRoot.textOf(field("kind"))
+  def kind: String = node.kind
 
-  def moduleNodeNames: Seq[String] = JsonOutputRoot.itemsOf(field("contents")).map(node => JsonOutputRoot.textField(node, "name"))
+  def moduleNodeNames: Seq[String] = node.contents.map(_.name)
 
   def moduleSelectors: Seq[ModuleSelector] =
-    JsonOutputRoot.itemsOf(field("moduleSelectors")).map { entry =>
+    JsonOutputRoot.itemsOf(node.field("moduleSelectors")).map { entry =>
       ModuleSelector(
         JsonOutputRoot.textField(entry, "selector"),
         JsonOutputRoot.itemsOf(JsonOutputRoot.fieldOf(entry, "modules")).map(module => ModuleName(JsonOutputRoot.textOf(module))).toVector
@@ -21,17 +21,13 @@ private[mill] final class JsonOutputRoot private (fields: Map[String, JsonValue]
 
   def holds(key: String): Boolean = node.holds(key)
 
-  def moduleNode(name: String): JsonOutputNode =
-    node.contents.find(_.name == name).getOrElse(throw new IllegalArgumentException(s"the root holds no module node $name"))
-
-  private def node: JsonOutputNode = new JsonOutputNode(fields)
-
-  private def field(key: String): JsonValue = fields.getOrElse(key, throw new IllegalArgumentException(s"the root has no field $key"))
+  def moduleNode(name: ModuleName): JsonOutputNode =
+    node.contents.find(_.name == name.value).getOrElse(throw new IllegalArgumentException(s"the root holds no module node ${name.value}"))
 }
 
 private[mill] object JsonOutputRoot {
 
-  def read(text: String): JsonOutputRoot = new JsonOutputRoot(fieldsOf(JsonReader.read(text)))
+  def read(text: String): JsonOutputRoot = new JsonOutputRoot(new JsonOutputNode(fieldsOf(JsonReader.read(text))))
 
   def fieldsOf(value: JsonValue): Map[String, JsonValue] =
     value match {

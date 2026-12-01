@@ -12,6 +12,16 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
     world.outputFiles.addFileWithoutDeletePermission(file)
   }
 
+  protected def aFileAnEarlierTestCommandWroteExistsAt(keyword: String => Unit, world: TestCommandWorld, file: String): Unit = {
+    keyword(s"a file that an earlier test command wrote exists at $file")
+    world.outputFiles.addFile(file)
+  }
+
+  protected def aFileExistsAt(keyword: String => Unit, world: TestCommandWorld, file: String): Unit = {
+    keyword(s"a file exists at $file")
+    world.outputFiles.addFile(file)
+  }
+
   protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, world: TestCommandWorld): Unit = {
     keyword("stdout should hold no consolidated output")
     world.testCommand.stdout shouldBe empty

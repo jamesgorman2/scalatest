@@ -19,5 +19,5 @@ private[mill] final class JsonOutputNode(fields: Map[String, JsonValue]) {
 
   def holds(key: String): Boolean = fields.contains(key)
 
-  private def field(key: String): JsonValue = fields.getOrElse(key, throw new IllegalArgumentException(s"the node has no field $key"))
+  def field(key: String): JsonValue = fields.getOrElse(key, throw new IllegalArgumentException(s"the node has no field $key"))
 }

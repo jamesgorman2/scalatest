@@ -30,7 +30,6 @@ private[mill] final class TestCommandUnderTest(
 
   def stdoutWithoutColourOrIndent: Seq[String] = HumanReadableLines.withoutColourOrIndent(stdout)
 
-  /** The human-readable output written to stdout, without its summary line. */
   def stdoutWithoutSummaryLine: Seq[String] = stdoutLines.toSeq.dropRight(1)
 }
 

@@ -159,6 +159,21 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
         files.writeFailure shouldBe None
       }
 
+      "name only the file that cannot be written, not one that is written" in {
+        val files = filesOf(
+          new RecordingOutputTargets(unwritable = Set(tests)),
+          outputFile("-fH", Set(HumanReadable), tests),
+          outputFile("-fJ", Set(Json), report)
+        )
+
+        consolidate(into = files)
+
+        files.writeFailure.toSeq.flatMap {
+          case TestCommandFailure.OutputFilesNotWritten(failures) => failures.map(_.file)
+          case other => fail(s"expected the files not written, but got $other")
+        } shouldBe Seq(ConsolidatedOutputFile(tests, HumanReadable))
+      }
+
       "name each file that cannot be written, in the order given" in {
         val files = filesOf(
           new RecordingOutputTargets(unwritable = Set(report, tests)),

@@ -1,11 +1,8 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
-import org.scalatest.consolidation.ModuleName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
-import org.scalatest.mill.StubTestCommandBuild.jvmModule
-import scala.collection.mutable
 
 final class OutputFilesSpec
     extends AnyFeatureSpec
@@ -15,32 +12,14 @@ final class OutputFilesSpec
     with TestCommandInvocationSteps
     with ConsolidatedOutputSteps {
 
-  private val noFileExistedAtTestsTxt: String = "no file existed at tests.txt"
-
-  private def aFileAnEarlierTestCommandWroteExistsAt(keyword: String => Unit, world: TestCommandWorld, file: String): Unit = {
-    keyword(s"a file that an earlier test command wrote exists at $file")
-    world.outputFiles.addFile(file)
-  }
-
-  private def aFileExistsAt(keyword: String => Unit, world: TestCommandWorld, file: String): Unit = {
-    keyword(s"a file exists at $file")
-    world.outputFiles.addRegularFile(file)
-  }
-
-  private def pushesRecordsWhetherAFileExistsAtTestsTxt(keyword: String => Unit, world: TestCommandWorld): (TestCommandWorld, mutable.Buffer[String]) = {
+  private def pushesRecordsWhetherAFileExistsAtTestsTxt(keyword: String => Unit, world: TestCommandWorld): FileExistenceAtTestStart = {
     keyword("StackSuite's test pushes records, when it starts, whether a file exists at tests.txt")
-    val recorded = mutable.Buffer.empty[String]
-    val recordingPushes = SampleTest.running("pushes") {
-      recorded += (if (world.outputFiles.exists("tests.txt")) "a file existed at tests.txt" else noFileExistedAtTestsTxt)
-      None
-    }
-    val stackSuite = SampleSuite.stackSuite.copy(tests = SampleSuite.stackSuite.tests.map(test => if (test.name == "pushes") recordingPushes else test))
-    (world.withBuild(_.withSuites(ModuleName("core.test"), Seq(stackSuite))), recorded)
+    FileExistenceAtTestStart.recordedByPushes(world, "tests.txt")
   }
 
-  private def theBuildAlsoHasMunitTest(keyword: String => Unit, world: TestCommandWorld): TestCommandWorld = {
+  private def theBuildAlsoHasMunitTest(keyword: String => Unit, world: TestCommandWorld): Unit = {
     keyword("the build also has the JVM test module munit.test, which tests with MUnit")
-    world.withBuild(_.withModule(jvmModule("munit.test"), ModuleCheck(Nil, Set.empty)))
+    world.changeBuild(_.withModuleNotTestingWithScalaTest("munit.test"))
   }
 
   Feature("Output files") {
@@ -71,19 +50,19 @@ final class OutputFilesSpec
     }
 
     Scenario("A file an earlier test command wrote is gone before the first test starts") {
-      val background = givenTheBackground()
-      aFileAnEarlierTestCommandWroteExistsAt(And, background, "tests.txt")
-      val (world, recorded) = pushesRecordsWhetherAFileExistsAtTestsTxt(And, background)
+      val world = givenTheBackground()
+      aFileAnEarlierTestCommandWroteExistsAt(And, world, "tests.txt")
+      val existence = pushesRecordsWhetherAFileExistsAtTestsTxt(And, world)
       whenInvokedWith(world)("-fH", "tests.txt")
 
-      Then(s"pushes should have recorded that $noFileExistedAtTestsTxt")
-      recorded should contain(noFileExistedAtTestsTxt)
+      Then("pushes should have recorded that no file existed at tests.txt")
+      existence.eachStart should contain(false)
     }
 
     Scenario("A test module the test command cannot run leaves no file at the path") {
-      val background = givenTheBackground()
-      aFileAnEarlierTestCommandWroteExistsAt(And, background, "tests.txt")
-      val world = theBuildAlsoHasMunitTest(And, background)
+      val world = givenTheBackground()
+      aFileAnEarlierTestCommandWroteExistsAt(And, world, "tests.txt")
+      theBuildAlsoHasMunitTest(And, world)
       whenInvokedWith(world)("munit.test", "-fH", "tests.txt")
 
       Then("no file should exist at tests.txt")
