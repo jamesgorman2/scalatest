@@ -4,20 +4,16 @@ import org.scalatest.GivenWhenThen
 import org.scalatest.TestSuite
 import org.scalatest.matchers.should
 
-trait StackSuiteFixture
-    extends SharedFixtureBuilds
-    with FixtureBuildSteps
-    with CoreTestCommandStep
-    with HumanReadableOutputSteps { this: TestSuite & GivenWhenThen & should.Matchers =>
+trait StackSuiteFixture extends SharedFixtureBuilds with FixtureBuildSteps with CoreTestCommandStep { this: TestSuite & GivenWhenThen & should.Matchers =>
+
+  private val failedPopsLine: String = "- pops *** FAILED ***"
 
   protected val sharedStackSuiteBuild: SharedFixtureBuild =
     sharedFixtureBuild(
       FixtureName.arguments,
       WorkspaceReset.noModuleFolders
         .and(WorkspaceReset.noMarkersFolder)
-        .and(
-          WorkspaceReset.nothingAt(HumanReadableOutputFile.testsTxt, os.sub / "other.txt", os.sub / "report.json", os.sub / "other.json", os.sub / "reports")
-        )
+        .and(WorkspaceReset.nothingAt(HumanReadableOutputFile.testsTxt, os.sub / "report.json", os.sub / "reports"))
     )(addStackSuite)
 
   protected def withStackSuiteBuild[A](test: FixtureBuild => A): A =

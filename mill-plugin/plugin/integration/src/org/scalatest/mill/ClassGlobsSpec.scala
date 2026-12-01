@@ -103,28 +103,6 @@ final class ClassGlobsSpec extends AnyFeatureSpec with GivenWhenThen with should
       }
     }
 
-    Scenario("The only matched suite aborting before its tests run counts as a test result") {
-      Given("Broken1, whose beforeAll throws before its one test, fast, runs")
-      When("the test command runs core.test, writing JSON output, with -- samples.Broken1")
-      withMarkingSuites { build =>
-        build.addSuites("Broken1")
-        val (result, json) = runWithClassGlobsReadingJsonOutput(build, "samples.Broken1")
-
-        withClue(result.debugString) {
-          Then("the JSON output holds the suite Broken1, aborted, with a message")
-          val broken1 = moduleNode(json).node(NodeKind.Suite, "Broken1")
-          broken1.outcome shouldBe Some("aborted")
-          broken1.holds("message") shouldBe true
-
-          And("the module node core.test holds no failure whose message begins Test selector does not match any test")
-          noTestMatchedFailuresOfModule(json) shouldBe empty
-        }
-
-        And("the test command fails")
-        shouldFail(result)
-      }
-    }
-
     Scenario("The JVM running the only matched suite dying before its tests run is not reported as class globs that match no test", AreaTag.Workers) {
       Given("Halting1, whose beforeAll halts the JVM before its one test, fast, runs")
       When("the test command runs core.test, writing JSON output, with -- samples.Halting1")

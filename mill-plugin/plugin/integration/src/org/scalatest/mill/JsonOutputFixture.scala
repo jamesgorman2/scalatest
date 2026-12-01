@@ -5,14 +5,8 @@ import org.scalatest.matchers.should
 trait JsonOutputFixture extends FixtureBuilds { this: should.Matchers =>
 
   protected def withJsonOutputFixture[A](suites: String*)(test: FixtureBuild => A): A =
-    withSuiteFiles(build => build.addSuites(suites*))(test)
-
-  protected def withJsonOutputRow[A](row: String)(test: FixtureBuild => A): A =
-    withSuiteFiles(build => build.addSuiteFiles(os.list(build.workspace / "rows" / row)))(test)
-
-  private def withSuiteFiles[A](addSuites: FixtureBuild => Unit)(test: FixtureBuild => A): A =
     withFixtureBuild(FixtureName.jsonOutput) { build =>
-      addSuites(build)
+      build.addSuites(suites*)
       test(build)
     }
 

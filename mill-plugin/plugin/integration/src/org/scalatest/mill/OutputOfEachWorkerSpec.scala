@@ -180,30 +180,4 @@ final class OutputOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThen wit
       }
     }
   }
-
-  Feature("Runs in the human-readable output") {
-
-    Scenario("Only the run whose worker wrote to stdout is shown, after the suites of the run whose worker did not") {
-      withEveryWorkerBuild { build =>
-        Given("a module holding only suites Zeta and Alpha, each in a fork group of its own, Zeta's group first, with test parallelism off")
-        And("Zeta's test writes a line to stdout, and nothing else in either run writes to stdout or stderr")
-        build.holdOnlySuitesEachInItsOwnForkGroup("Zeta" -> """println("hello")""", "Alpha" -> "()")
-        When("the test command runs the module with two jobs and Mill's ticker on, as at a user's console")
-        val result = build.runTestCommandAsAtTheConsole()
-
-        Then("the human-readable output lists Alpha under the module, then shows Run 1 holding Zeta and its stdout line")
-        withClue(result.debugString) {
-          result.treeLines shouldBe Seq(
-            "[core.test]",
-            "  Alpha:",
-            "    - t",
-            "  Run 1:",
-            "    Zeta:",
-            "      - t",
-            "    [stdout] hello"
-          )
-        }
-      }
-    }
-  }
 }

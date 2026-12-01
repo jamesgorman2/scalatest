@@ -146,8 +146,6 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def addSuites(suites: String*): Unit = addSuitesTo(coreModule, suites*)
 
-  def addSuiteFiles(sources: Seq[os.Path]): Unit = sources.foreach(addSuiteFileTo(coreModule, _))
-
   def addSuiteFile(source: os.Path, fileName: String): Unit = copySuiteFile(coreModule, source, fileName)
 
   def addSuitesTo(module: String, suites: String*): Unit = suites.foreach(suite => addSuiteFileTo(module, workspace / "suites" / s"$suite.scala"))

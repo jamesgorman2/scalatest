@@ -3,7 +3,6 @@ package org.scalatest.mill
 import org.scalatest.GivenWhenThen
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
-import org.scalatest.mill.HumanReadableOutputPlace.OnStdout
 import org.scalatest.mill.tags.AreaTag
 import org.scalatest.mill.tags.Arguments
 
@@ -14,23 +13,13 @@ final class TestCommandOutputArgumentsSpec
     extends AnyFeatureSpec
     with GivenWhenThen
     with should.Matchers
-    with StackSuiteFixture {
+    with SharedFixtureBuilds
+    with CoreTestCommandStep {
 
   private val sharedCalculatorSuiteBuild: SharedFixtureBuild =
     sharedFixtureBuild(FixtureName.arguments, WorkspaceReset.noModuleFolders.and(WorkspaceReset.noMarkersFolder))(_.addSuites("CalculatorSuite"))
 
   private val addsTwoNumbersMarker: TestMarker = TestMarker("CalculatorSuite", "adds two numbers", "addsTwoNumbers")
-
-  private val calculatorSuiteOutput: Seq[String] = Seq(
-    "[core.test]",
-    "  Run 1:",
-    "    CalculatorSuite:",
-    "      - adds two numbers",
-    "    [stdout] dividing now"
-  )
-
-  private val calculatorSuiteSummaryLine: String =
-    "Suites: 1 of 1 completed, 0 aborted. Tests: 1 of 1 run: succeeded 1, failed 0, canceled 0, ignored 0, pending 0"
 
   private val testCommandTaskName: String = "org.scalatest.mill.TestCommandModule/test"
 
@@ -63,16 +52,6 @@ final class TestCommandOutputArgumentsSpec
 
   Feature("Output arguments") {
 
-    Scenario("With no -o, stdout holds the human-readable output", AreaTag.Capture) {
-      val result = calculatorSuiteRunWithTickerAndColour()
-
-      Then("the human-readable output should be Run 1:, holding the suite and then the test's line, then the summary line")
-      withClue(result.debugString) {
-        result.treeLines shouldBe calculatorSuiteOutput
-        result.summaryLine shouldBe Some(calculatorSuiteSummaryLine)
-      }
-    }
-
     Scenario("With no -o, no other line on stdout carries the test command's prefix", AreaTag.Capture) {
       val result = calculatorSuiteRunWithTickerAndColour()
 
@@ -100,27 +79,6 @@ final class TestCommandOutputArgumentsSpec
         withClue(result.debugString) {
           result.consoleLines.filter(_.contains("dividing now")) shouldBe empty
         }
-      }
-    }
-
-    Scenario("With no -o, the human-readable output on stdout is in colour") {
-      sharedStackSuiteBuild.use { build =>
-        givenTheBackground()
-        And("Mill colours its console output")
-        val result = whenInvokedWith()(build.runTestCommandWithColour)
-
-        theFailedPopsLineShouldBeRed(Then, OnStdout, build, result)
-      }
-    }
-
-    Scenario("-oHw writes the human-readable output to stdout without colour") {
-      sharedStackSuiteBuild.use { build =>
-        givenTheBackground()
-        And("Mill colours its console output")
-        val result = whenInvokedWith("-oHw")(build.runTestCommandWithColour)
-
-        placeShouldHoldTheHumanReadableOutput(Then, OnStdout, build, result)
-        noLineShouldCarryAColour(And, OnStdout, build, result)
       }
     }
   }

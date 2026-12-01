@@ -328,10 +328,7 @@ A `Task.Input` with no upstream task starts as soon as the build starts evaluati
 <learning>
 date: 2026-12-01
 ---
-This repository's full plugin run, `mill.bat --no-daemon plugin.test.testForked + plugin.integration.testForked` in `mill-plugin/` (about 25 minutes, integration suites in parallel), has two integration scenarios that fail intermittently on changes that do not touch them, and pass when re-run alone:
+This repository's full plugin run, `mill.bat --no-daemon plugin.test.testForked + plugin.integration.testForked` in `mill-plugin/` (about 25 minutes, integration suites in parallel), has an integration scenario that fails intermittently on changes that do not touch it, and passes when re-run alone: `MillBspServerSpec` "The server gives core.test's JVM test environment the same with the plugin as without it". Mill 1.3.1's BSP server answers `buildTarget/jvmTestEnvironment` with `java.nio.channels.OverlappingFileLockException`.
 
-- `MillBspServerSpec` "The server gives core.test's JVM test environment the same with the plugin as without it": Mill 1.3.1's BSP server answers `buildTarget/jvmTestEnvironment` with `java.nio.channels.OverlappingFileLockException`.
-- `EveryWorkerSpec` "Runs are numbered by fork group even when the first fork group's run ends last": `1796077039110 was not greater than 1796077039949 (EveryWorkerSpec.scala:110)`. The scenario needs one fork group's run to end after the other's, which a loaded run does not guarantee.
-
-When a full run fails only in one of these, re-run that spec alone, as `mill.bat --no-daemon plugin.integration.testOnly org.scalatest.mill.<spec>`, before treating the change as broken, and report both runs as test evidence. Any other failure, in these specs or elsewhere, is not covered.
+When a full run fails only in this scenario, re-run that spec alone, as `mill.bat --no-daemon plugin.integration.testOnly org.scalatest.mill.MillBspServerSpec`, before treating the change as broken, and report both runs as test evidence. Any other failure, in this spec or elsewhere, is not covered.
 </learning>

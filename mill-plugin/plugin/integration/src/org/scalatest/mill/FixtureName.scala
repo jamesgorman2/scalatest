@@ -10,7 +10,6 @@ object FixtureName {
   val classGlobsAcrossModules: FixtureName = "class-globs-across-modules"
   val classGlobsAndFrameworkArguments: FixtureName = "class-globs-and-framework-arguments"
   val everyWorker: FixtureName = "every-worker"
-  val filtering: FixtureName = "filtering"
   val formattingCharacters: FixtureName = "formatting-characters"
   val jsonOutput: FixtureName = "json-output"
   val libraryWithoutMill: FixtureName = "library-without-mill"

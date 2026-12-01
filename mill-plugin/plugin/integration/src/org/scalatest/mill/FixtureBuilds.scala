@@ -52,11 +52,6 @@ trait FixtureBuilds { this: should.Matchers =>
       "}"
     ).mkString("\n")
 
-  protected def addModuleWhoseTestModuleHolds(build: FixtureBuild, module: String, suites: String*): Unit = {
-    build.appendToBuild(moduleWithEmptyTestModule(module))
-    build.addSuitesTo(module, suites*)
-  }
-
   protected def indented(levels: Int)(code: String): String =
     code.linesIterator.map(line => if (line.isEmpty) line else "  " * levels + line).mkString("\n")
 

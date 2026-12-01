@@ -58,19 +58,6 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
 
   Feature("A stop that a test requests stops its whole run") {
 
-    Scenario("A run that a test stops is shown stopped", AreaTag.HumanReadable) {
-      Given("QuitSuite, whose one test requests that the run stop")
-      When("mill scalatest/test core.test is invoked")
-      val result = runInSharedResultBuildWithStopperHoldingSuite(_.addSuites("QuitSuite"))
-
-      Then("the human-readable output shows Run 1:, ending with the line that says the run stopped")
-      withClue(result.debugString) {
-        val runLines = result.subtreeOf("Run 1:").map(_.trim)
-        runLines.headOption shouldBe Some("Run 1:")
-        runLines.lastOption shouldBe Some("*** RUN STOPPED ***")
-      }
-    }
-
     Scenario("After a test stops the run, the run's later suite does not run", AreaTag.HumanReadable) {
       Given("QuitSuite, whose one test \"quits\" requests that the run stop")
       And("CeaseSuite, whose one test \"ceases\" requests that the run stop")

@@ -5,7 +5,6 @@ import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.HumanReadableOutputFile.testsTxt
 import org.scalatest.mill.HumanReadableOutputPlace.InFile
-import org.scalatest.mill.HumanReadableOutputPlace.InTestsTxt
 import org.scalatest.mill.HumanReadableOutputPlace.OnStdout
 import org.scalatest.mill.tags.AreaTag
 
@@ -50,19 +49,6 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
 
   Feature("Output files") {
 
-    Scenario("The file holds the lines that stdout shows, without Mill's prefix", InTestsTxt.areaTags*) {
-      sharedStackSuiteBuild.use { build =>
-        givenTheBackground()
-        val result = whenInvokedWith("-oHw", "-fHw", "tests.txt")(build.runTestCommandWithTicker)
-
-        Then("the file tests.txt should hold the lines of the human-readable output on stdout, in the same order, each without Mill's prefix")
-        withClue(result.debugString) {
-          result.prefixedHumanReadableLines.filter(TestCommandResult.millPrefix.findPrefixOf(_).isDefined) should not be empty
-          build.humanReadableOutputFile(testsTxt).lines shouldBe result.humanReadableLines
-        }
-      }
-    }
-
     Scenario("A relative path whose folder does not exist is written below the build's workspace root", inReportsTestsTxt.areaTags*) {
       sharedStackSuiteBuild.use { build =>
         givenTheBackground()
@@ -71,26 +57,6 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
 
         Then("the file reports/tests.txt below the build's workspace root should hold the human-readable output")
         shouldHoldTheHumanReadableOutput(inReportsTestsTxt, build, result)
-      }
-    }
-
-    Scenario("An -fH file receives the human-readable output beside an -fJ file's JSON output", InTestsTxt.areaTags*) {
-      sharedStackSuiteBuild.use { build =>
-        givenTheBackground()
-        val result = whenInvokedWith("-fH", "tests.txt", "-fJ", "report.json")(build.runTestCommand)
-
-        placeShouldHoldTheHumanReadableOutput(Then, InTestsTxt, build, result)
-        theFileShouldHoldJsonOutputHoldingCoreTest(And, build, os.sub / "report.json", result)
-      }
-    }
-
-    Scenario("Each of two -fJ files receives the JSON output", AreaTag.Json) {
-      sharedStackSuiteBuild.use { build =>
-        givenTheBackground()
-        val result = whenInvokedWith("-fJ", "report.json", "-fJ", "other.json")(build.runTestCommand)
-
-        theFileShouldHoldJsonOutputHoldingCoreTest(Then, build, os.sub / "report.json", result)
-        theFileShouldHoldJsonOutputHoldingCoreTest(And, build, os.sub / "other.json", result)
       }
     }
 

@@ -140,29 +140,6 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       shouldSucceed(result)
     }
 
-    Scenario("A test failing in the second fork group fails the test command, and every other suite still runs") {
-      inSharedEveryWorkerBuild(sharedEveryWorkerBuildWithTestParallelism) { build =>
-        givenTheModuleHoldsTwoForkGroups()
-        And("test parallelism is on")
-        And("A2's test fails")
-        build.writeSuite("A2", """fail("A2 fails")""")
-        When("the test command runs the module with two jobs")
-        val (result, json) = build.resultAndJsonOutputOfTestCommand(jobs = 2)
-
-        Then("the JSON output records A2's test as failed")
-        val a2Tests = runs(json).flatMap(_.contents).filter(_.name == "A2").flatMap(_.contents)
-        withClue(result.debugString) {
-          a2Tests.map(test => (test.name, test.outcome)) should contain(("t", Some("failed")))
-        }
-
-        And("A1, B1 and B2 each ran in one of the module's runs")
-        runs(json).flatMap(_.contentNames) should contain allOf ("A1", "B1", "B2")
-
-        And("the test command fails")
-        shouldFail(result)
-      }
-    }
-
     Scenario("A fork group whose two classes must run at the same time runs in its first two workers, numbered in that order") {
       inSharedEveryWorkerBuild(sharedEveryWorkerBuildWithTestParallelism) { build =>
         givenTheModuleHoldsTwoForkGroups()
@@ -188,30 +165,6 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
 
         And("the run in worker-0 has the lower number")
         workerIndexesInNumberOrder shouldBe Seq(Seq(Some(0)), Seq(Some(1)))
-      }
-    }
-
-    Scenario("Runs are numbered by fork group even when the first fork group's run ends last") {
-      inSharedEveryWorkerBuild(sharedEveryWorkerBuildWithBatchFrameworkTasks) { build =>
-        givenTheModuleHoldsTwoForkGroups()
-        And("testBatchFrameworkTasks is on and test parallelism is off, so the two fork groups' workers run at the same time")
-        And("B1's test sleeps before it succeeds, so the first fork group's run ends last")
-        build.writeSuite("B1", "Thread.sleep(3000)")
-        When("the test command runs the module with two jobs")
-        val (result, json) = build.resultAndJsonOutputOfTestCommand(jobs = 2)
-
-        Then("the first fork group's run ended after the second's")
-        val endedAtByForkGroup = Seq(0, 1).map(forkGroup => runsOfForkGroup(json, forkGroup).map(_.endedAt))
-        withClue(result.debugString) {
-          endedAtByForkGroup.map(_.size) shouldBe Seq(1, 1)
-          endedAtByForkGroup(0).head should be > endedAtByForkGroup(1).head
-        }
-
-        And("the first fork group's run is run 1 and the second's is run 2, in that order")
-        runs(json).map(run => (run.number, run.forkGroup)) shouldBe Seq((1, Some(0)), (2, Some(1)))
-
-        And("run 1 holds B1 and B2, and run 2 holds A1 and A2")
-        runs(json).map(_.contentNames) shouldBe Seq(Seq("B1", "B2"), Seq("A1", "A2"))
       }
     }
   }

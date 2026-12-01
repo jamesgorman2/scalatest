@@ -26,22 +26,9 @@ enum HumanReadableOutputPlace {
       case InFile(_) => Seq(AreaTag.Json, AreaTag.HumanReadable)
     }
 
-  def areaTagsBeyond(suiteTag: AreaTag): Seq[Tag] = areaTags.filterNot(_ == suiteTag)
-
   def trimmedUncolouredLines(build: FixtureBuild, result: TestCommandResult): Seq[String] =
     this match {
       case OnStdout => result.trimmedHumanReadableLines
       case InFile(path) => build.humanReadableOutputFile(path).trimmedUncolouredLines
     }
-
-  def colourMarkedLines(build: FixtureBuild, result: TestCommandResult): Seq[String] =
-    this match {
-      case OnStdout => result.colourMarkedHumanReadableLines
-      case InFile(path) => build.humanReadableOutputFile(path).colourMarkedLines
-    }
-}
-
-object HumanReadableOutputPlace {
-
-  val InTestsTxt: HumanReadableOutputPlace = InFile(HumanReadableOutputFile.testsTxt)
 }

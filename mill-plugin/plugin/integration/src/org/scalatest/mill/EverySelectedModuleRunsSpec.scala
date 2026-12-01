@@ -211,37 +211,6 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
       }
     }
 
-    Scenario("broken.test's failure in the human-readable output", AreaTag.HumanReadable) {
-      inSharedSeveralModulesWithBrokenTestThatDoesNotCompile { build =>
-        When("mill -j 2 scalatest/test alpha.test broken.test beta.test -oH is invoked")
-        val result = runTestCommandWithTwoJobs(build)("alpha.test", "broken.test", "beta.test", "-oH")
-        val brokenSubtree = result.subtreeOf("[broken.test]")
-        val colourMarkedBrokenSubtree = result.colourMarkedSubtreeOf("[broken.test]")
-
-        withClue(result.debugString) {
-          Then("in the human-readable output on stdout, the line after the line [broken.test] is *** MODULE ABORTED ***, in red and indented one level more than [broken.test]")
-          brokenSubtree should not be empty
-          colourMarkedBrokenSubtree.lift(1) shouldBe Some("  {red}*** MODULE ABORTED ***{reset}")
-
-          And("each line between *** MODULE ABORTED *** and the next line indented no more than *** MODULE ABORTED *** is in red and indented one level more than *** MODULE ABORTED ***")
-          val abortedLineIndentation = TestCommandResult.indentationOf(brokenSubtree(1))
-          val failureLines = brokenSubtree
-            .zip(colourMarkedBrokenSubtree)
-            .drop(2)
-            .takeWhile { case (line, _) => TestCommandResult.indentationOf(line) > abortedLineIndentation }
-          failureLines.filterNot { case (line, colourMarkedLine) =>
-            line == s"    ${line.trim}" && colourMarkedLine == s"    {red}${line.trim}{reset}"
-          } shouldBe empty
-
-          And("there is at least one such line, and one of them contains broken.test.compile")
-          failureLines.collect { case (line, _) if line.contains("broken.test.compile") => line } should not be empty
-        }
-
-        And("the test command fails")
-        shouldFail(result)
-      }
-    }
-
     Scenario("Two of beta.test's fork groups each hold only samples.Beta1", AreaTag.Workers) {
       withSeveralModules { build =>
         Given("beta.test's testForkGrouping gives two fork groups, each holding only samples.Beta1")

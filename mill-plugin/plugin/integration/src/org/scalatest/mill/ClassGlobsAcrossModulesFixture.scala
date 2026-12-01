@@ -24,7 +24,7 @@ trait ClassGlobsAcrossModulesFixture extends SeveralModulesFixture { this: Suite
   protected def whenTheTestCommandIsInvokedOnBothModulesParsingJsonOutput(build: FixtureBuild, arguments: String*): (TestCommandResult, JsonNode) =
     build.resultAndJsonOutput(whenTheTestCommandIsInvokedOnBothModulesWritingJsonOutput(build, arguments*))
 
-  protected def whenTheTestCommandIsInvokedOnBothModulesWritingJsonOutput(build: FixtureBuild, arguments: String*): TestCommandResult = {
+  private def whenTheTestCommandIsInvokedOnBothModulesWritingJsonOutput(build: FixtureBuild, arguments: String*): TestCommandResult = {
     whenTheTestCommandIsInvokedWith(arguments.mkString(" "))
     runTestCommandWithTwoJobs(build)((Seq("alpha.test", "beta.test", "-fJ", build.jsonOutputFile.toString) ++ arguments)*)
   }
