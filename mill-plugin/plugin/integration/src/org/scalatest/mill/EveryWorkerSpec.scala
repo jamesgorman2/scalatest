@@ -51,10 +51,11 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       And("test parallelism is on, and test sandboxing is on by default")
       And(s"the module is $parallelModule")
       And(s"A1's and A2's tests in $parallelModule each wait up to 30 seconds for the other to start")
-      And(s"a second module, $serialModule, is like $parallelModule with test parallelism off")
+      And(s"a second module, $serialModule, holds the same fork groups as $parallelModule, with test parallelism off and no test waiting")
       And(s"a third module, $batchModule, is like $serialModule under testBatchFrameworkTasks")
       And(s"a fourth module, $noClassesModule, has test parallelism on and no test class")
       And(s"a fifth module, $noGroupsModule, is under testBatchFrameworkTasks with no fork group")
+      And(s"$noGroupsModule holds B1")
       And("every module's testLogLevel is Debug")
       And("each test writes a line to stdout")
       And("each test writes a line to stderr")
@@ -65,7 +66,7 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       val result = launch.result
 
       withClue(result.debugString) {
-        shouldRunEachForkGroupInItsOwnWorkers(launch.runs(parallelModule))
+        shouldRunEachForkGroupInItsOwnWorkers(launch.runs(parallelModule), Some(parallelModule))
       }
 
       And(s"$parallelModule's A1 and A2 each ran in a run of its own")

@@ -117,7 +117,7 @@ final class EnvironmentOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThe
         )
         val secondModuleVariables = json.node(NodeKind.Module, secondTestModule).infoMessagesInSubtree.map(variablesIn)
 
-        Then("the info message holds FIXTURE_OUTER from-outer, FIXTURE_FORK and FIXTURE_BOTH from-forkEnv, and MILL_WORKSPACE_ROOT the absolute path of the build's workspace")
+        Then("core.test's info message holds FIXTURE_OUTER from-outer, FIXTURE_FORK and FIXTURE_BOTH from-forkEnv, and MILL_WORKSPACE_ROOT the absolute path of the build's workspace")
         withClue(result.debugString) {
           variablesShouldBe(infoMessages(json).map(variablesIn), "from-outer", build)
         }

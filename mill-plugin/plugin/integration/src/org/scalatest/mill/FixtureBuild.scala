@@ -26,6 +26,8 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   private val coreModule: String = "core"
 
+  private val coreModuleDefinition: String = s"object $coreModule extends "
+
   def samples: os.Path = samplesOf(coreModule)
 
   def samplesOf(module: String): os.Path = testSourcesOf(module) / "samples"
@@ -80,7 +82,13 @@ final class FixtureBuild(tester: IntegrationTester) {
   private def isHeaderMvnDepsLine(line: String): Boolean = line.startsWith("//| mvnDeps:")
 
   def addToTestModule(members: String*): Unit =
-    replaceInBuild(testModuleDependencies, (testModuleDependencies +: members.map("    " + _)).mkString("\n"))
+    editBuild { build =>
+      val coreModuleStart = build.indexOf(coreModuleDefinition)
+      val dependencies = if (coreModuleStart < 0) -1 else build.indexOf(testModuleDependencies, coreModuleStart)
+      require(dependencies >= 0, s"the build file holds no $coreModule module whose test module's dependency line is $testModuleDependencies:\n$build")
+      val afterDependencies = dependencies + testModuleDependencies.length
+      build.take(afterDependencies) + members.map("\n    " + _).mkString + build.drop(afterDependencies)
+    }
 
   def turnOnTestParallelism(): Unit = replaceInBuild("def testParallelism = false", "def testParallelism = true")
 
@@ -110,7 +118,6 @@ final class FixtureBuild(tester: IntegrationTester) {
       ).mkString("\n")
     )
 
-  // `addToTestModule` matches this test module's dependency line too, so call it before this.
   def addScalaTestModule(module: String, testModuleMembers: String*): Unit =
     appendToBuild(
       (Seq(
