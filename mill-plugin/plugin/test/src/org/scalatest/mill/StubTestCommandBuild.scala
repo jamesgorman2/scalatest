@@ -4,7 +4,6 @@ import org.scalatest.consolidation.CapturedLine
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ConsolidationState
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.events.TestClassName
 import scala.collection.mutable
 
 private[mill] final class TestCommandSteps {
@@ -92,7 +91,7 @@ private[mill] final class StubTestCommandBuild(
       steps.take(s"run ${module.name.value}")
       suites.get(module.name) match {
         case Some(moduleSuites) =>
-          val keptSuites = moduleSuites.filter(suite => ClassGlob.keeping(classGlobs)(TestClassName(suite.name)))
+          val keptSuites = moduleSuites.filter(suite => ClassGlob.keeping(classGlobs)(suite.className))
           SampleSuite.addRun(consolidation, module.name, keptSuites)
           ranSuites ++= keptSuites
         case None => consolidation.addModuleOutput(module.name, CapturedLine.Stdout(s"${module.name.value} ran"))
@@ -105,9 +104,18 @@ private[mill] final class StubTestCommandBuild(
 
   def allowingWritesAnywhere[A](write: => A): A = steps.allowingWritesAnywhere(write)
 
+  private def copy(
+      modules: Seq[SelectedModule[Unit]] = this.modules,
+      suites: Map[ModuleName, Seq[SampleSuite]] = this.suites,
+      checkFailures: Map[ModuleName, String] = this.checkFailures,
+      checks: Map[ModuleName, ModuleCheck] = this.checks,
+      runFailures: Map[ModuleName, String] = this.runFailures
+  ): StubTestCommandBuild =
+    new StubTestCommandBuild(modules, suites, checkFailures, checks, runFailures, steps, selection)
+
   /** This build, also holding the module, which its check gives `check`. */
   def withModule(module: SelectedModule[Unit], check: ModuleCheck): StubTestCommandBuild =
-    new StubTestCommandBuild(modules :+ module, suites, checkFailures, checks.updated(module.name, check), runFailures, steps, selection)
+    copy(modules = modules :+ module, checks = checks.updated(module.name, check))
 
   /** This build, also holding the JVM module `name`, whose check finds no ScalaTest among its dependencies. */
   def withModuleNotTestingWithScalaTest(name: String): StubTestCommandBuild = withModule(StubTestCommandBuild.jvmModule(name), ModuleCheck(Nil, Set.empty))
@@ -115,24 +123,25 @@ private[mill] final class StubTestCommandBuild(
   /** This build, also holding the JVM module `name`, whose check fails with `message`. */
   def withModuleFailingItsCheck(name: String, message: String): StubTestCommandBuild = {
     val module = StubTestCommandBuild.jvmModule(name)
-    new StubTestCommandBuild(modules :+ module, suites, checkFailures.updated(module.name, message), checks, runFailures, steps, selection)
+    copy(modules = modules :+ module, checkFailures = checkFailures.updated(module.name, message))
   }
 
   /** This build, also holding the JVM module `name`, whose run fails with `failure`. */
   def withModuleFailingItsRun(name: String, failure: String): StubTestCommandBuild = {
     val module = StubTestCommandBuild.jvmModule(name)
-    new StubTestCommandBuild(modules :+ module, suites, checkFailures, checks, runFailures.updated(module.name, failure), steps, selection)
+    copy(modules = modules :+ module, runFailures = runFailures.updated(module.name, failure))
   }
 
   /** This build, with the module holding `moduleSuites` in place of its own. */
   def withSuites(module: ModuleName, moduleSuites: Seq[SampleSuite]): StubTestCommandBuild =
-    new StubTestCommandBuild(modules, suites.updated(module, moduleSuites), checkFailures, checks, runFailures, steps, selection)
+    copy(suites = suites.updated(module, moduleSuites))
 
   /** This build, in which the test `test` of the suite `suite` fails. */
   def withTestFailing(suite: String, test: String): StubTestCommandBuild = {
+    require(suites.values.flatten.exists(_.name == suite), s"the build holds no suite $suite")
     def failingIn(moduleSuites: Seq[SampleSuite]): Seq[SampleSuite] =
       moduleSuites.map(sample => if (sample.name == suite) sample.withTestFailing(test) else sample)
-    new StubTestCommandBuild(modules, suites.view.mapValues(failingIn).toMap, checkFailures, checks, runFailures, steps, selection)
+    copy(suites = suites.view.mapValues(failingIn).toMap)
   }
 }
 

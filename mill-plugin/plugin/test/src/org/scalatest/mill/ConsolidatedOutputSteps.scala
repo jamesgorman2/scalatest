@@ -7,6 +7,12 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
 
   private val stackSuiteLines: Seq[String] = Seq("StackSuite:", "- pushes", "- pops *** FAILED ***")
 
+  protected def andNothingExistsAtTheReport(): Unit =
+    And("<report> is an absolute path at which nothing exists")
+
+  protected def andTheJsonOutputIsParsedFromTheReport(): Unit =
+    And("the JSON output is the JSON value parsed from the file at <report> once the test command has ended")
+
   protected def aFileAnEarlierTestCommandWroteExistsAt(keyword: String => Unit, world: TestCommandWorld, file: String): Unit = {
     keyword(s"a file that an earlier test command wrote exists at $file")
     world.outputFiles.addFile(file)

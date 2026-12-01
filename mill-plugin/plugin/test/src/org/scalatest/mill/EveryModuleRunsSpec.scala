@@ -11,7 +11,8 @@ final class EveryModuleRunsSpec
     with should.Matchers
     with BuildSteps
     with SeveralModulesSteps
-    with TestCommandInvocationSteps {
+    with TestCommandInvocationSteps
+    with ConsolidatedOutputSteps {
 
   private def givenTheSeveralModulesBackground(): TestCommandWorld = {
     givenTheSeveralModulesBackgroundSteps()

@@ -5,7 +5,7 @@ import org.scalatest.consolidation.ModuleName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
-final class ClassGlobsAndFrameworkArgumentsAcrossModulesSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with BuildSteps with SeveralModulesSteps {
+final class ClassGlobsAndFrameworkArgumentsAcrossModulesSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with BuildSteps with SeveralModulesSteps with ConsolidatedOutputSteps {
 
   private val report: String = "report.json"
 

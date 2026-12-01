@@ -33,7 +33,10 @@ private[mill] final case class SampleSuite(name: String, tests: Seq[SampleTest])
   private val id: String = s"""[{"suiteId":"$name","index":0}]"""
 
   /** This suite, with `test` in place of its test of the same name. */
-  def withTest(test: SampleTest): SampleSuite = copy(tests = tests.map(existing => if (existing.name == test.name) test else existing))
+  def withTest(test: SampleTest): SampleSuite = {
+    require(tests.exists(_.name == test.name), s"the suite $name holds no test ${test.name}")
+    copy(tests = tests.map(existing => if (existing.name == test.name) test else existing))
+  }
 
   def withTestFailing(test: String): SampleSuite = withTest(SampleTest(test, failureMessage = Some(s"$name.$test fails as the scenario asks")))
 
