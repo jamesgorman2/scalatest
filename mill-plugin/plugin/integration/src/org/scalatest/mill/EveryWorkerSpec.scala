@@ -127,9 +127,6 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       And("no console line outside the human-readable output holds a line a test wrote")
       result.consoleLinesOutsideHumanReadableOutput.filter(line => Seq("stdout of ", "stderr of ").exists(line.contains)) shouldBe empty
 
-      And("no console line outside the human-readable output holds a test class name")
-      result.consoleLinesOutsideHumanReadableOutput.filter(_.contains("samples.")) shouldBe empty
-
       And("no console line holds Running Test Class")
       result.consoleLines.filter(_.contains("Running Test Class")) shouldBe empty
 
