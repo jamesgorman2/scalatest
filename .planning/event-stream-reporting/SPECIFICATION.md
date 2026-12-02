@@ -94,7 +94,7 @@ A throwable is compared on its class, its message and its chain of causes, and, 
   - suite
   - scope
   - test
-- R-135 a non-forked run is reported as part of its module
+- R-135 Every run is a run node under its module.
 - R-130c The node tree contains each node that was registered and/or executed.
 - R-130d The node tree is organised by the registration and execution hierarchy.
 - R-130e A suite, scope or test that is executed more than once appears once for each execution, in the structure of that execution.
