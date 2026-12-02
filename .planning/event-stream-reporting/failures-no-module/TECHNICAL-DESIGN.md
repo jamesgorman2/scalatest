@@ -15,11 +15,14 @@ Neither `TestCommandRun`, a module run nor the gate names a Mill or os-lib type,
 Each rule of `SPECIFICATION.md` § Acceptance criteria and § Constraints, with the unit whose logic decides it:
 
 - "A failure that belongs to no module is attached to the root": `TestCommandRun`, by its catch.
+- "The root has an outcome only when a failure is attached to it": `TestCommandRun`, which attaches to the root only the failures that its catch catches.
+- "The human-readable output shows the root as aborted when a failure is attached to the root": `TestCommandRun`, by writing the ended consolidation after its catch through the same code as after a module's failure.
 - "A module whose tests started keeps every test's result after a failure that belongs to no module": `TestCommandRun`, by its wait.
 - "A module whose tests started keeps every failure attached to it after a failure that belongs to no module": `TestCommandRun`, by its wait.
 - "The root ends once the tests of every module whose tests started have ended": `TestCommandRun`, by calling `Consolidation.end` only after its wait.
 - "No module's tests start after a failure that belongs to no module": the gate.
 - "After a failure that belongs to no module, a selected test module holds a failure saying that its tests did not run only when its dependencies resolved and its tests never started": `TestCommandRun`, from the gate's record of which module runs started.
+- "A module whose tests did not run after a failure that belongs to no module has the outcome aborted": `TestCommandRun`, from the gate's record of which module runs started.
 - "When Mill's evaluation of the selected modules' tests throws, a module holds no failure of its compile or of any other task that its tests depend on", and R-001: `MillTestCommandBuild.run`, the seam to Mill. It lets the throw of `mill.api.Evaluator.execute` propagate, and so gives no task's failure. `TestCommandRun` reads the failure of a task that a module's tests depend on only from the function that a returning `TestCommandBuild.run` gives. No in-process test reaches `MillTestCommandBuild`.
 - "Mill's report that the test command failed names the root only when a failure is attached to it": `TestCommandRun`, by its choice of `TestCommandFailure`.
 
@@ -58,7 +61,11 @@ Step translations:
 
 - A step saying that the build has a JVM test module makes that module one whose tests are to run: a selected test module whose dependencies resolved.
 - A module's stub body adds a run that reports the suites and tests that the steps name, with the outcomes they name, built with `SampleSuite.addRun` and `SampleSuite.run`.
-- Priya running the tests of some modules calls `TestCommandRun.execute` with those modules as module selectors. Where a step reads the JSON output, the arguments also hold an `-fJ` to an in-memory target from `RecordingOutputTargets`. The runner writes the human-readable output to the `stdout` function it is given, which records each line as `TestCommandUnderTest` does.
+- Priya running the tests of some modules calls `TestCommandRun.execute` with those modules as module selectors. Where a step reads the JSON output, the arguments also hold an `-fJ` to an in-memory target from `RecordingOutputTargets`.
+- A step that reads the human-readable output reads the lines that the runner writes to the `stdout` function it is given, which records each line in memory as `TestCommandUnderTest` does.
+- A step that reads the outcome of the root or of a module reads the consolidation's state in memory, not an output. The test keeps the `Consolidation` that the runner gives the stub `TestCommandBuild.run`, and reads it once `TestCommandRun.execute` has returned.
+  - A module whose tests did not run has the outcome aborted where `Consolidation.hasEndedAbnormally` is true for that module.
+  - The root has the outcome aborted where a failure is attached to the root, and no outcome otherwise. `Consolidation.state` cannot give this, because a failure attached to a module also makes the state failed.
 - Mill's report that the test command failed is the message of the `TestCommandFailure` that the runner returns.
 
 ### Making a failure that belongs to no module occur

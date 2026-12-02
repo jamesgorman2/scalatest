@@ -70,6 +70,25 @@ Feature: Failures attached to the root
       When Priya runs the tests of `core.test`
       Then the root of the JSON output should hold a failure that shows `evaluator lost`
 
+  Rule: The root has an outcome only when a failure is attached to it
+
+    Scenario: AC-002 A failure that belongs to no module aborts the root
+      Given Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
+      When Priya runs the tests of `core.test`
+      Then the root should have the outcome aborted
+
+    Scenario: AC-003 A failure of one module's compile leaves the root without an outcome
+      Given `core.test` fails to compile
+      When Priya runs the tests of `core.test`
+      Then the root should have no outcome
+
+  Rule: The human-readable output shows the root as aborted when a failure is attached to the root
+
+    Scenario: AC-004 The human-readable output shows the root aborted by a failure that belongs to no module
+      Given Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
+      When Priya runs the tests of `core.test`
+      Then the human-readable output should show the root as aborted
+
   Rule: A module whose tests started keeps every test's result after a failure that belongs to no module
     The module keeps every test's result whether its tests ended before the failure or were still running when the failure occurred.
 
@@ -118,6 +137,14 @@ Feature: Failures attached to the root
       When Priya runs the tests of `core.test`
       Then the module `core.test` of the JSON output should hold no failure saying that its tests did not run
 
+  Rule: A module whose tests did not run after a failure that belongs to no module has the outcome aborted
+
+    Scenario: AC-015 A module whose tests never started has the outcome aborted
+      Given the build has the JVM test module `api.test`
+      And Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost` before the tests of `api.test` start
+      When Priya runs the tests of `core.test` and `api.test`
+      Then the module `api.test` should have the outcome aborted
+
   Rule: When Mill's evaluation of the selected modules' tests throws, a module holds no failure of its compile or of any other task that its tests depend on
 
     Scenario: AC-013 A module whose compile failed before Mill's evaluation threw holds no failure of its compile
@@ -153,7 +180,7 @@ Each epic requirement this feature addresses, with the criteria that address it:
 |------------------------------|------------------------|
 | `../SPECIFICATION.md` R-072b | AC-001, AC-007, AC-017 |
 | `../SPECIFICATION.md` R-098a | AC-005                 |
-| `../SPECIFICATION.md` R-098e | AC-007                 |
-| `../SPECIFICATION.md` R-098f | AC-001                 |
+| `../SPECIFICATION.md` R-098e | AC-015                 |
+| `../SPECIFICATION.md` R-098f | AC-002, AC-003         |
 | `../SPECIFICATION.md` R-137  | AC-008                 |
-| `../SPECIFICATION.md` R-143  | AC-001                 |
+| `../SPECIFICATION.md` R-143  | AC-004                 |

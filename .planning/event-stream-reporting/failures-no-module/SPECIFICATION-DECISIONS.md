@@ -15,32 +15,23 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
 
 ---
 
-## The outcomes of the root and of a module whose tests did not run, the root's human-readable output, the report of an unwritable output file, and the failures of a module whose compile failed without a failure that belongs to no module rest on existing tests, not on this feature's acceptance criteria.
+## A behaviour rests on existing tests instead of an acceptance criterion only where existing tests prove all of it and no epic requirement that this feature addresses depends on its criterion alone.
 
 **Alternatives**
 
-- Keeping an acceptance criterion for each of these behaviours cannot work, as `build-loop` requires each criterion to keep its own acceptance test and forbids proving again what an existing test proves.
-- Rewording each such criterion to the part only this feature delivers leaves the criteria for the root's outcome and for the outcome of a module whose tests did not run restating the criteria that attach their failures, and leaves the other criteria with no part of their own.
+- Leaving to existing tests every behaviour whose library part a library test proves leaves the epic requirements on the outcomes of the root and of a module, and on the root's human-readable output, with no criterion of this feature, as a criterion that states only that a failure is attached does not address them.
+- Stating the outcomes of the root and of a module through the JSON output proves the library's writing of the outcome, which library tests already prove, instead of the consolidation's state that the epic requirements govern.
+- Keeping a criterion for every behaviour cannot work, as `build-loop` requires each criterion to keep its own acceptance test and forbids proving again what an existing test proves.
 
-**Reasoning** A failure attached to the root or to a module gives that node its outcome and its human-readable lines through library code that existing tests prove. The runner writes every output, and reports an output file it cannot write, through plugin code whose existing tests run against the changed `TestCommandRun`. What this feature adds is attaching the failures, which AC-001 and AC-007 state.
+**Reasoning** The criteria for the outcome of the root, the outcome of a module whose tests did not run, and the root in the human-readable output are this feature's only criteria for the epic requirements they address, so they stay although a library test proves the library's part. No existing test proves that the test command leaves the root or such a module with that outcome after a failure that belongs to no module. The epic requirements on outcomes govern the consolidation's state, so the criteria for the outcomes are proved against the consolidation's state in memory. Existing plugin tests that run the changed `TestCommandRun` prove all of two behaviours, and another criterion addresses each epic requirement those behaviours bear on: Mill's report naming an output file that cannot be written after a failure that belongs to no module, and a module whose compile failed holding no failure saying that its tests did not run when no failure belongs to no module.
 
-**Costs** These behaviours rest on existing tests and on `TestCommandRun` writing the consolidated output after a failure attached to the root through the same code as after a module's failure. A `TestCommandRun` that wrote the consolidated output on a path of its own after a failure attached to the root could break these behaviours unnoticed.
+**Costs** The criteria for the outcomes and the human-readable output pass through library code that library tests already prove. Mill's report of an unwritable output file after a failure that belongs to no module rests on `TestCommandRun` writing the consolidated output, and choosing its failure, through the same code as after a module's failure, so a `TestCommandRun` with a path of its own for the root's failure could break that report unnoticed.
 
 **Settled by** [Which acceptance criteria that existing tests already prove does the spec keep?](https://github.com/jamesgorman2/scalatest/issues/356)
 
 **See**
 
-- The root with a failure is aborted: `dotty/consolidation/src/test/scala/org/scalatest/consolidation/JsonOutputRunAndRootSpec.scala`, "Output and failures attached to the root are written on the root: discovery fails".
-- The root has no outcome after a module's compile fails:
-  - `mill-plugin/plugin/test/src/org/scalatest/mill/EveryModuleRunsSpec.scala`, "broken.test does not compile, flags --keep-going";
-  - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/JsonWriterSpec.scala`, "The JSON output's root when given no failure or output, though a module was given both".
-- The human-readable output on stdout and in an `-fH` file shows the root as aborted:
-  - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/HumanReadableOutputSpec.scala`, "The root's failures should show the root's abort and each failure in red";
-  - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/HumanReadableRunSpec.scala`, "A failure of a runner that is not a run fails the consolidation, and sits under the root's abort line";
-  - `mill-plugin/plugin/test/src/org/scalatest/mill/OutputFilesSpec.scala`, "An -fH path inside a file fails the test command with the other outputs written".
-- A module whose tests never started is aborted:
-  - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/JsonWriterSpec.scala`, "A module of the JSON output when given a failure but no run";
-  - `mill-plugin/plugin/test/src/org/scalatest/mill/EveryModuleRunsSpec.scala`, "broken.test does not compile, flags --keep-going".
+- The epic coverage table: [SPECIFICATION.md](SPECIFICATION.md) § Acceptance criteria.
 - Mill's report names an output file that cannot be written:
   - `mill-plugin/plugin/test/src/org/scalatest/mill/EveryModuleRunsSpec.scala`, "A test of alpha.test fails and the JSON output cannot be written";
   - `mill-plugin/plugin/test/src/org/scalatest/mill/OutputFilesSpec.scala`, "An -fH path inside a file fails the test command with the other outputs written";
