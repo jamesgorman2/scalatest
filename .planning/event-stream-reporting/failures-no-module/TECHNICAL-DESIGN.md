@@ -23,7 +23,7 @@ Each rule of `SPECIFICATION.md` § Acceptance criteria, with the unit whose logi
 - "No module's tests start after a root failure": the gate.
 - "After a root failure, each module holds its own failure where the test command can read it": `TestCommandRun`, step 6.
 - "After a root failure, a selected test module holds a failure saying that its tests did not run only when its tests never started and its own failure cannot be read": `TestCommandRun`, step 6.
-- "After a root failure, a module whose tests never started has the outcome aborted": `TestCommandRun`, step 6.
+- "After a root failure, a module whose tests never started has the outcome aborted": `Consolidation.root`, which gives a module with a failure attached and no run the outcome aborted.
 - "Mill's report that the test command failed names the root only when a failure is attached to it": `TestCommandRun`, by the failure it returns after step 8.
 
 `TestCommandRun`'s ports are `TestCommandBuild`, through which it reaches Mill; `clearedModuleFolder`, through which it reaches the filesystem; `now`, the clock it gives `Consolidation.start`; and the output targets and the `stdout` function that it writes the consolidated output to. `Consolidation.root` has no port. `HumanReadableOutput` has no port. The gate has no port.
@@ -100,12 +100,17 @@ This feature adds `Stopped` to `NodeOutcome`. `ConsolidatedRun` carries the run'
 
 ## Testing
 
-The tests run `TestCommandRun` against a stub `TestCommandBuild`, through the existing plugin test harness. That harness already selects modules, runs sample suites, runs the test command, reads its outputs, and gives a module whose dependencies fail to resolve (`RecordingTestCommandBuild.withModuleFailingItsCheck`) or whose compile fails (`RecordingTestCommandBuild.withModuleFailingUpstreamOfItsTests`).
+AC-002, AC-003 and AC-015 test rules that `Consolidation.root` owns, so each of these tests reads the root that `Consolidation.root` builds. Each test sets up its `Given` as the result that the test command leaves in a `Consolidation`, ends the consolidation, and reads the outcome of the root or of the module that the step names:
 
-Step translations that this feature adds:
+- AC-002: a failure attached to the root;
+- AC-003: a failure attached to `core.test`, and none attached to the root;
+- AC-015: a failure attached to `api.test`, which has no run.
 
-- A step that reads the outcome of the root or of a module reads `Consolidation.root`, not an output. The test keeps the `Consolidation` that `TestCommandRun` gives the stub `TestCommandBuild.run`, and reads its root once `TestCommandRun.execute` has returned. The step reads the outcome that the root, or the module that the step names, carries.
-- Mill's report that the test command failed is the message of the `TestCommandFailure` that `TestCommandRun` returns.
+AC-004 tests a rule that `HumanReadableOutput` owns, so the test of AC-004 runs `HumanReadableWriter` on the root of a consolidation that has a failure attached to the root. The test gives `HumanReadableWriter` a `write` function that appends to a string buffer, not one that writes to a file.
+
+None of these four tests runs `TestCommandRun`. AC-001 proves that `TestCommandRun` attaches a root failure to the root. The tests of the Rule "After a root failure, a selected test module holds a failure saying that its tests did not run only when its tests never started and its own failure cannot be read" prove that `TestCommandRun` attaches the failure that AC-015 sets up.
+
+Every other test runs `TestCommandRun` against a stub `TestCommandBuild`, through the existing plugin test harness. That harness already selects modules, runs sample suites, runs the test command, reads its outputs, and gives a module whose dependencies fail to resolve (`RecordingTestCommandBuild.withModuleFailingItsCheck`) or whose compile fails (`RecordingTestCommandBuild.withModuleFailingUpstreamOfItsTests`). In these tests, Mill's report that the test command failed is the message of the `TestCommandFailure` that `TestCommandRun` returns.
 
 The existing tests of `JsonOutput` and `HumanReadableOutput` prove that each run's outcome is written unchanged.
 
