@@ -1,5 +1,6 @@
 package org.scalatest.mill
 
+import java.nio.file.Path
 import org.scalatest.consolidation.ConsolidatedWriter
 import org.scalatest.consolidation.JsonWriter
 import scala.collection.mutable
@@ -7,48 +8,56 @@ import scala.collection.mutable
 /**
  * The files that the `-fH` and `-fJ` among `outputFiles` name, which the test command deletes before any test starts
  * and writes once every run has ended.
+ *
+ * @param targetAt builds the target of a file from its path and the letter of the output it holds
  */
-private[mill] final class ConsolidatedOutputFiles(outputFiles: Seq[OutputFile], lineSeparator: String, aroundEachWrite: (=> Unit) => Unit) {
+private[mill] final class ConsolidatedOutputFiles(
+    outputFiles: Seq[OutputFile],
+    targetAt: (Path, OutputLetter) => ConsolidatedOutputTarget,
+    lineSeparator: String,
+    aroundEachWrite: (=> Unit) => Unit
+) {
 
-  private val files: Seq[ConsolidatedOutputFiles.FileAndCharacters] = outputFiles.flatMap(ConsolidatedOutputFiles.FileAndCharacters.from)
+  private val outputs: Seq[ConsolidatedOutputFiles.TargetAndCharacters] =
+    outputFiles.flatMap(ConsolidatedOutputFiles.TargetAndCharacters.from(_, targetAt))
 
-  // Needs no lock of its own: the consolidation calls every writer within one call to its `end`, which holds the
-  // consolidation's lock.
-  private val writeFailures: mutable.Map[ConsolidatedOutputFile, OutputFileNotWritten] = mutable.Map.empty
+  // Needs no lock of its own: the ended consolidation calls every writer within one call to its `write`, which holds
+  // the consolidation's lock.
+  private val writeFailures: mutable.Map[ConsolidatedOutputTarget, OutputFileNotWritten] = mutable.Map.empty
 
   def delete(): Either[TestCommandFailure, Unit] =
-    files.iterator.map(_.file.delete()).collectFirst { case Left(failure) => failure }.toLeft(())
+    outputs.iterator.map(_.target.delete()).collectFirst { case Left(failure) => failure }.toLeft(())
 
   def writers: Seq[ConsolidatedWriter] =
-    filesOf(OutputLetter.HumanReadable).map(humanReadableWriter) ++ filesOf(OutputLetter.Json).map(jsonWriter)
+    outputsOf(OutputLetter.HumanReadable).map(humanReadableWriter) ++ outputsOf(OutputLetter.Json).map(jsonWriter)
 
-  private def humanReadableWriter(humanReadable: ConsolidatedOutputFiles.FileAndCharacters): ConsolidatedWriter =
-    root => writeRecordingFailure(humanReadable.file, writeText => humanReadable.characters.humanReadableWriter(line => writeText(line + lineSeparator))(root))
+  private def humanReadableWriter(humanReadable: ConsolidatedOutputFiles.TargetAndCharacters): ConsolidatedWriter =
+    root => writeRecordingFailure(humanReadable.target, writeText => humanReadable.characters.humanReadableWriter(line => writeText(line + lineSeparator))(root))
 
-  private def jsonWriter(json: ConsolidatedOutputFiles.FileAndCharacters): ConsolidatedWriter =
-    root => writeRecordingFailure(json.file, writeText => JsonWriter(writeText)(root))
+  private def jsonWriter(json: ConsolidatedOutputFiles.TargetAndCharacters): ConsolidatedWriter =
+    root => writeRecordingFailure(json.target, writeText => JsonWriter(writeText)(root))
 
-  private def filesOf(letter: OutputLetter): Seq[ConsolidatedOutputFiles.FileAndCharacters] = files.filter(_.file.letter == letter)
+  private def outputsOf(letter: OutputLetter): Seq[ConsolidatedOutputFiles.TargetAndCharacters] = outputs.filter(_.letter == letter)
 
-  private def writeRecordingFailure(file: ConsolidatedOutputFile, writeOutput: (String => Unit) => Unit): Unit =
+  private def writeRecordingFailure(target: ConsolidatedOutputTarget, writeOutput: (String => Unit) => Unit): Unit =
     aroundEachWrite {
-      file.write(writeOutput).left.foreach(failure => writeFailures(file) = failure)
+      target.write(writeOutput).left.foreach(failure => writeFailures(target) = failure)
     }
 
   def writeFailure: Option[TestCommandFailure] = {
-    val failures = files.map(_.file).flatMap(writeFailures.get)
+    val failures = outputs.map(_.target).flatMap(writeFailures.get)
     Option.when(failures.nonEmpty)(TestCommandFailure.OutputFilesNotWritten(failures))
   }
 }
 
 private[mill] object ConsolidatedOutputFiles {
 
-  private final case class FileAndCharacters(file: ConsolidatedOutputFile, characters: OutputCharacters)
+  private final case class TargetAndCharacters(target: ConsolidatedOutputTarget, letter: OutputLetter, characters: OutputCharacters)
 
-  private object FileAndCharacters {
+  private object TargetAndCharacters {
 
-    def from(outputFile: OutputFile): Option[FileAndCharacters] =
-      writtenLetter(outputFile.characters).map(letter => FileAndCharacters(ConsolidatedOutputFile(outputFile.path, letter), outputFile.characters))
+    def from(outputFile: OutputFile, targetAt: (Path, OutputLetter) => ConsolidatedOutputTarget): Option[TargetAndCharacters] =
+      writtenLetter(outputFile.characters).map(letter => TargetAndCharacters(targetAt(outputFile.path, letter), letter, outputFile.characters))
 
     private def writtenLetter(characters: OutputCharacters): Option[OutputLetter] =
       if (characters.writesJsonOutput)

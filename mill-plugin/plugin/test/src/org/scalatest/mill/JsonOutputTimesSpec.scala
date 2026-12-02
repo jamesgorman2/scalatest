@@ -1,0 +1,36 @@
+package org.scalatest.mill
+
+import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.ModuleName
+import org.scalatest.featurespec.AnyFeatureSpec
+import org.scalatest.matchers.should
+
+final class JsonOutputTimesSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers {
+
+  private val coreTest: ModuleName = ModuleName("core.test")
+
+  Feature("The root, the module and the run in the JSON output") {
+
+    Scenario("The root's times enclose the module's, and the module's enclose the run's") {
+      Given("CalculatorSuite, whose test adds two numbers succeeds")
+      val modules = new SampleJvmModules
+      modules.add(coreTest, Seq(SampleSuite.calculatorSuite))
+      When("the test command is invoked as mill scalatest/test core.test -fJ <report>")
+      val json = modules.runWithJsonOutput(coreTest).json
+      val module = json.moduleNode(coreTest)
+      val run = module.runs.head
+
+      Then("the root's startedAt is no later than the module's, and the module's is no later than the run's")
+      json.startedAt should be <= module.startedAt
+      module.startedAt should be <= run.startedAt
+
+      And("the run's endedAt is no later than the module's, and the module's is no later than the root's")
+      run.endedAt should be <= module.endedAt
+      module.endedAt should be <= json.endedAt
+
+      And("the root's duration is its endedAt less its startedAt, and so is the module's")
+      json.duration shouldBe json.endedAt - json.startedAt
+      module.duration shouldBe module.endedAt - module.startedAt
+    }
+  }
+}

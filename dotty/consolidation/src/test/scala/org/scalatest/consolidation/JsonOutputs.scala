@@ -1,12 +1,13 @@
 package org.scalatest.consolidation
 
+import java.time.Instant
 import scala.collection.mutable
 import org.scalatest.Assertions
 import org.scalatest.events.DecodedEvent
 import org.scalatest.events.JsonReader
 import org.scalatest.events.JsonValue
+import org.scalatest.events.JsonWriter as JsonText
 import org.scalatest.events.TestEventLogEvent
-import org.scalatest.events.TestRunBuilder
 import org.scalatest.events.TestRunPart
 
 private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =>
@@ -35,17 +36,33 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
 
     /** The root, failing where the JSON output does not validate against the Mill plugin's JSON schema. */
     def schemaValidRoot: JsonValue = {
-      val violations = MillPluginDocuments.schemaViolationsOf(text)
-      if (violations.nonEmpty) {
-        fail(s"the JSON output does not validate against consolidated.schema.json: ${violations.mkString("; ")}\n$text")
-      }
+      failUnlessValidAgainstTheSchema(text)
       root
     }
 
-    def module: JsonValue = root("contents").only
+    def module: JsonValue = written.module
+
+    def node(kind: NodeKind, name: String): JsonValue = written.node(kind, name)
+
+    def nodes(kind: NodeKind, name: String): Vector[JsonValue] = written.nodes(kind, name)
+
+    def allNodes: Vector[JsonValue] = written.allNodes
+
+    private def written: JsonOutputRoot = JsonOutputRoot(root)
+  }
+
+  final case class JsonOutputRoot(root: JsonValue) {
+
+    /** The root, failing where its JSON text does not validate against the Mill plugin's JSON schema. */
+    def schemaValidRoot: JsonValue = {
+      failUnlessValidAgainstTheSchema(JsonText.write(root))
+      root
+    }
 
     def schemaValidModule(name: ModuleName): JsonValue =
       schemaValidRoot("contents").items.find(_("name") == JsonValue.Text(name.value)).getOrElse(fail(s"expected the module ${name.value}"))
+
+    def module: JsonValue = root("contents").only
 
     def runNode: JsonValue = module("contents").only
 
@@ -55,31 +72,40 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
         case other => fail(s"expected one ${kind.word} named $name, but found ${other.size}")
       }
 
+    /** Every node below the root, in the order of a depth-first walk. */
+    def allNodes: Vector[JsonValue] = allNodesUnder(root)
+
     def nodes(kind: NodeKind, name: String): Vector[JsonValue] =
-      allNodesUnder(root).filter(found => found.get("kind").contains(JsonValue.Text(kind.word)) && found.get("name").contains(JsonValue.Text(name)))
+      allNodes.filter(found => found.get("kind").contains(JsonValue.Text(kind.word)) && found.get("name").contains(JsonValue.Text(name)))
 
     private def allNodesUnder(parent: JsonValue): Vector[JsonValue] =
       parent.get("contents").fold(Vector.empty[JsonValue])(_.items.flatMap(child => child +: allNodesUnder(child)))
   }
 
-  def startedWithoutMill(writers: ConsolidatedWriter*): Consolidation =
-    Consolidation.start(writers, moduleSelectors = Vector(moduleSelectedAsItself))
+  private def failUnlessValidAgainstTheSchema(text: String): Unit = {
+    val violations = MillPluginDocuments.schemaViolationsOf(text)
+    if (violations.nonEmpty) {
+      fail(s"the JSON output does not validate against consolidated.schema.json: ${violations.mkString("; ")}\n$text")
+    }
+  }
 
-  def consolidateWithoutMillInto(writers: ConsolidatedWriter*)(act: Consolidation => Unit): Unit =
-    endAfter(startedWithoutMill(writers*))(act)
+  def jsonOutputOf(root: ConsolidatedRoot): JsonOutputRoot = JsonOutputRoot(JsonOutput.rootNode(root))
 
-  def jsonOutputAfter(act: Consolidation => Unit): RecordingJsonWriter = {
+  def jsonOutputOfRunHolding(topLevelSuites: BuiltNode.Suite*): JsonOutputRoot = jsonOutputOf(rootOfRuns(runHolding(topLevelSuites*)))
+
+  def jsonOutputAssembledFrom(eventLog: String): JsonOutputRoot = jsonOutputOf(rootAssembledFrom(TestRunPart.Events(eventLog)))
+
+  def startedWithModuleSelected(clock: () => Instant = clockAt(0L)): Consolidation = started(clock, Vector(moduleSelectedAsItself))
+
+  def jsonOutputAfter(act: Consolidation => Unit): RecordingJsonWriter = jsonOutputAfter(clockAt(0L))(act)
+
+  def jsonOutputAfter(clock: () => Instant)(act: Consolidation => Unit): RecordingJsonWriter = {
     val json = new RecordingJsonWriter
-    consolidateWithoutMillInto(json)(act)
+    endAfter(startedWithModuleSelected(clock), Vector(json))(act)
     json
   }
 
-  def jsonOutputOfRun(parts: TestRunPart*): RecordingJsonWriter = jsonOutputAfter(_.addRunOf(parts*))
-
   def jsonOutputOfRun(events: Vector[RunEvent]): RecordingJsonWriter = jsonOutputAfter(_.addRunOf(events))
-
-  def eventsOf(eventLog: String): Vector[TestEventLogEvent] =
-    TestRunBuilder.build(TestRunPart.Events(eventLog)).events.map(_.event)
 
   def runEvent(event: DecodedEvent): RunEvent = RunEvent.of(TestEventLogEvent.ScalaTestEvent(None, event))
 

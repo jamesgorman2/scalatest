@@ -50,12 +50,6 @@ final class DispatchReporterHandOffSpec extends AnyWordSpec with Matchers with E
     }
   }
 
-  private final class RecordingReporter extends Reporter {
-    private val events = new ConcurrentLinkedQueue[Event]
-    def apply(event: Event): Unit = events.add(event)
-    def received: Vector[Event] = events.asScala.toVector
-  }
-
   private def disposedWithinTimeLimit(dispatch: DispatchReporter): Unit = {
     val disposing = new Thread(() => dispatch.dispatchDisposeAndWaitUntilDone(), "disposes a DispatchReporter")
     disposing.setDaemon(true)
@@ -80,7 +74,7 @@ final class DispatchReporterHandOffSpec extends AnyWordSpec with Matchers with E
       } finally {
         disposedWithinTimeLimit(dispatch)
       }
-      val receivedRunCompleted = reporter.received.collect { case completed: RunCompleted => completed }
+      val receivedRunCompleted = reporter.events.collect { case completed: RunCompleted => completed }
       receivedRunCompleted.map(_.summary) shouldBe Vector(Some(Summary(1, 0, 0, 0, 0, 0, 0, 0)))
       handedOff.asScala.toVector shouldBe receivedRunCompleted
     }
@@ -98,7 +92,7 @@ final class DispatchReporterHandOffSpec extends AnyWordSpec with Matchers with E
       } finally {
         disposedWithinTimeLimit(dispatch)
       }
-      reporter.received shouldBe Vector(relayed, ownRunCompleted)
+      reporter.events shouldBe Vector(relayed, ownRunCompleted)
       handedOff.asScala.toVector shouldBe Vector(ownRunCompleted)
     }
 
@@ -112,7 +106,7 @@ final class DispatchReporterHandOffSpec extends AnyWordSpec with Matchers with E
       } finally {
         disposedWithinTimeLimit(dispatch)
       }
-      reporter.received shouldBe Vector(runCompleted)
+      reporter.events shouldBe Vector(runCompleted)
     }
 
     "report the events after a closing run event whose hand-off leaves the dispatcher's thread interrupted, and still dispose" in {
@@ -128,7 +122,7 @@ final class DispatchReporterHandOffSpec extends AnyWordSpec with Matchers with E
       } finally {
         disposedWithinTimeLimit(dispatch)
       }
-      reporter.received shouldBe Vector(runCompleted, later)
+      reporter.events shouldBe Vector(runCompleted, later)
     }
   }
 }

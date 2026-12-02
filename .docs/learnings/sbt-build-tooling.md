@@ -85,7 +85,7 @@ sbt's slash syntax addresses a configuration by its capitalised name, not by the
 </learning>
 
 <learning>
-date: 2026-11-14
+date: 2026-11-30
 ---
 sbt-mima-plugin 1.1.4 does not report a change to a package-qualified private class or member, such as `private[scalatest]`, of a Scala 3 artifact, though each is public in bytecode. A `private[scalatest]` class whose only constructor gained a parameter passed `mimaReportBinaryIssues` with no filter.
 
@@ -94,6 +94,8 @@ A passing check therefore does not show that a jar of another artifact in the sa
 Where a caller outside the artifact may exist, keep the earlier signature beside the new one, as an overload or an auxiliary constructor.
 
 It does report a change to an unqualified `private` class nested in a public class, which no other artifact can call: a `private class` inside a public class whose constructor gained a parameter failed with `DirectMissingMethodProblem` on `<Outer>#<Inner>.this`. Where no problem filter may be added, keep that class's earlier constructor as an auxiliary constructor too.
+
+It also reports removing a package-qualified private method of a top-level `object`, such as `private[tools] def` in `object Runner`. Scala emits a public static forwarder for it on the companion class, and MiMa checks that forwarder: removing the method failed with `static method <name>(…) in class <Object> does not have a correspondent in current version`. Keep the earlier signature as an overload unless a problem filter may be added.
 </learning>
 
 <learning>

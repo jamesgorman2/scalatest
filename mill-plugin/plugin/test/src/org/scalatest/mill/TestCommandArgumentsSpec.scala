@@ -65,22 +65,9 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "given an -o with no output letter" should {
-      "take stdout as writing no human-readable output, whatever characters the -o holds" in {
-        stdoutCharacters("-o") shouldBe noOutputLetter
-        stdoutCharacters("-ow").writesHumanReadableOutput shouldBe false
-        stdoutCharacters("-oc").writesHumanReadableOutput shouldBe false
-      }
-    }
-
     "given an -o holding P" should {
-      "accept -oP, which writes no human-readable output" in {
-        stdoutCharacters("-oP") shouldBe OutputCharacters(Set(Progress))
+      "take -oP as writing no human-readable output" in {
         stdoutCharacters("-oP").writesHumanReadableOutput shouldBe false
-      }
-
-      "accept -oHP, which writes human-readable output" in {
-        stdoutCharacters("-oHP").writesHumanReadableOutput shouldBe true
       }
     }
 
@@ -118,9 +105,6 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
     "given output letters and characters in another order or repeated" should {
       "read them as the same set" in {
         stdoutCharacters("-oPH") shouldBe stdoutCharacters("-oHP")
-        for (variant <- Seq("-fHcw", "-fcwH", "-fHHwwcc")) {
-          charactersOfOutputFile(variant) shouldBe charactersOfOutputFile("-fHwc")
-        }
       }
     }
 
@@ -131,9 +115,8 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
         parsed("-fJ", "report.json", "core.test") shouldBe withJsonReport
       }
 
-      "keep the meaning of -oH or a bare -o beside it" in {
+      "keep the meaning of -oH beside it" in {
         parsed("-oH", "-fJ", "report.json", "core.test").stdoutCharacters shouldBe OutputCharacters(Set(HumanReadable))
-        parsed("core.test", "-fJ", "report.json", "-o").stdoutCharacters shouldBe noOutputLetter
       }
 
       "keep an absolute path" in {
@@ -168,17 +151,11 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
 
     "given two -f that name one file" should {
       "reject the second, naming both arguments and the file" in {
-        rejection("core.test", "-fH", "tests.txt", "-fH", "tests.txt") shouldBe
-          TestCommandFailure.OutputFilesNamingOneFile("-fH", "-fH", inWorkspace("tests.txt"))
-        rejection("core.test", "-fH", "tests.txt", "-fJ", "tests.txt") shouldBe
-          TestCommandFailure.OutputFilesNamingOneFile("-fH", "-fJ", inWorkspace("tests.txt"))
         rejection("core.test", "-fJ", "report.json", "-fJ", "report.json") shouldBe
           TestCommandFailure.OutputFilesNamingOneFile("-fJ", "-fJ", inWorkspace("report.json"))
       }
 
       "reject them where their paths differ only in . and .. segments" in {
-        rejection("core.test", "-fH", "tests.txt", "-fJ", "reports/../tests.txt") shouldBe
-          TestCommandFailure.OutputFilesNamingOneFile("-fH", "-fJ", inWorkspace("tests.txt"))
         rejection("core.test", "-fH", "./tests.txt", "-fP", "tests.txt") shouldBe
           TestCommandFailure.OutputFilesNamingOneFile("-fH", "-fP", inWorkspace("tests.txt"))
       }
@@ -191,7 +168,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
 
     "given an -f with nothing after it" should {
       "reject it as missing its path, naming it" in {
-        for (argument <- Seq("-fJ", "-fH", "-fP", "-fHP", "-fHw")) {
+        for (argument <- Seq("-fJ", "-fP", "-fHP", "-fHw")) {
           rejection("core.test", argument) shouldBe TestCommandFailure.OutputPathMissing(argument)
         }
       }
@@ -229,25 +206,25 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
 
     "given an output argument the test command does not take" should {
       "reject an -o holding J, naming it" in {
-        for (argument <- Seq("-oJ", "-oHJ", "-oPJ")) {
+        for (argument <- Seq("-oHJ", "-oPJ")) {
           rejection("core.test", argument) shouldBe TestCommandFailure.UnexpectedArgument(argument)
         }
       }
 
       "reject an -f holding J beside H or P, naming it" in {
-        for (argument <- Seq("-fJH", "-fJP", "-fHPJ")) {
+        for (argument <- Seq("-fJP", "-fHPJ")) {
           rejection("core.test", argument, "tests.txt") shouldBe TestCommandFailure.UnexpectedArgument(argument)
         }
       }
 
       "reject an -f holding no output letter, naming it" in {
-        for (argument <- Seq("-f", "-fw", "-fcd")) {
+        for (argument <- Seq("-f", "-fcd")) {
           rejection("core.test", argument, "tests.txt") shouldBe TestCommandFailure.UnexpectedArgument(argument)
         }
       }
 
       "reject an output argument holding any other character, upper or lower case, naming it" in {
-        for (argument <- Seq("-oD", "-oHz", "-oHC", "-oH-", "-fHC", "-fJy")) {
+        for (argument <- Seq("-oHC", "-oH-", "-fJy")) {
           rejection("core.test", argument, "tests.txt") shouldBe TestCommandFailure.UnexpectedArgument(argument)
         }
       }

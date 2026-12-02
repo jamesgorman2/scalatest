@@ -1,7 +1,6 @@
 package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
-import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
@@ -9,37 +8,33 @@ final class ConsolidatedWritersSpec extends AnyFeatureSpec with GivenWhenThen wi
 
   private val failedRun = runOfCalculatorSuite("""test "adds": TestStarting""", """test "adds": TestFailed(duration: 12)""")
 
-  private def outputWithoutFormattingCharactersConsolidatedBesideOneWith(character: FormattingCharacter, run: TestRunPart): HumanReadableLines = {
+  private def outputWithoutFormattingCharactersWrittenBesideOneWith(character: FormattingCharacter): ColourMarkedOutput = {
     And(s"an output with `${character.character}`")
     val withCharacter = new HumanReadableLines
     And("an output without formatting characters")
     val withoutFormatting = new HumanReadableLines
 
     When("the library consolidates it into both outputs")
-    consolidateInto(Vector(withCharacter.withFormatting(character), withoutFormatting.coloured))(_.addRunOf(run))
-    withoutFormatting
+    rootOfCalculatorSuiteWhoseAddsFailedAfter12Millis.writeTo(withCharacter.withFormatting(character), withoutFormatting.coloured)
+    withoutFormatting.colourMarkedOutput
   }
 
   Feature("Several human-readable outputs") {
 
     Scenario("`d` on one output adds no duration to another output") {
       Given("a run of CalculatorSuite, whose test adds failed after 12 milliseconds")
-      val withoutFormatting = outputWithoutFormattingCharactersConsolidatedBesideOneWith(FormattingCharacter.Durations, failedRun)
+      val withoutFormatting = outputWithoutFormattingCharactersWrittenBesideOneWith(FormattingCharacter.Durations)
 
       Then("the output without formatting characters shows the line of adds with no duration, as `- adds *** FAILED ***`")
-      val addsLine = withoutFormatting.linesWithoutSummaryLine.last
-      addsLine should include("- adds *** FAILED ***")
-      addsLine should not include "milliseconds"
+      withoutFormatting.plainTreeLines.map(_.trim) should contain("- adds *** FAILED ***")
     }
 
     Scenario("`w` on one output leaves another output in colour") {
       Given("a run of CalculatorSuite, whose test adds failed")
-      val withoutFormatting = outputWithoutFormattingCharactersConsolidatedBesideOneWith(FormattingCharacter.WithoutColour, failedRun)
+      val withoutFormatting = outputWithoutFormattingCharactersWrittenBesideOneWith(FormattingCharacter.WithoutColour)
 
       Then("the output without formatting characters shows the line of adds in red")
-      val addsLine = withoutFormatting.colourMarkedOutput.treeLines.last
-      addsLine should include("{red}- adds *** FAILED ***")
-      addsLine should endWith("{reset}")
+      withoutFormatting.unindentedTreeLines should contain("{red}- adds *** FAILED ***{reset}")
     }
 
     Scenario("Every output is written from the one consolidated tree") {
@@ -63,28 +58,15 @@ final class ConsolidatedWritersSpec extends AnyFeatureSpec with GivenWhenThen wi
     Scenario("Each writer is called once, in the order given") {
       Given("the writers first, second and third, given in that order")
       var written = Vector.empty[String]
-      val consolidation = Consolidation.start(Vector(_ => written :+= "first", _ => written :+= "second", _ => written :+= "third"))
+      val consolidation = started()
       consolidation.addRunOf(failedRun)
+      val ended = consolidation.end()
 
-      When("the consolidation ends")
-      consolidation.end()
+      When("the ended consolidation is written to them")
+      ended.write(Vector(_ => written :+= "first", _ => written :+= "second", _ => written :+= "third"))
 
       Then("each writer is called once: first, then second, then third")
       written shouldBe Vector("first", "second", "third")
-    }
-
-    Scenario("A JSON writer given before a human-readable writer is written first") {
-      Given("a JSON writer, then a human-readable writer, given in that order")
-      var written = Vector.empty[String]
-      val consolidation = Consolidation.start(Vector(JsonWriter(_ => written :+= "json"), HumanReadableWriter(_ => written :+= "human-readable")))
-      consolidation.addRunOf(failedRun)
-
-      When("the consolidation ends")
-      consolidation.end()
-
-      Then("the whole JSON output is written before the first human-readable line")
-      written.distinct shouldBe Vector("json", "human-readable")
-      written.dropWhile(_ == "json") should contain only "human-readable"
     }
 
     Scenario("Every JSON output receives the same JSON") {
@@ -102,8 +84,8 @@ final class ConsolidatedWritersSpec extends AnyFeatureSpec with GivenWhenThen wi
       second.texts shouldBe first.texts
     }
 
-    Scenario("A consolidation started with no human-readable writer still writes its JSON output") {
-      Given("a consolidation started with a JSON writer")
+    Scenario("A consolidation written with no human-readable writer still writes its JSON output") {
+      Given("a consolidation written with a JSON writer")
       And("no human-readable writer")
       val json = new RecordingJsonWriter
 

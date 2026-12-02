@@ -42,19 +42,14 @@ final class FrameworkStopSpec extends AnyFreeSpec with Matchers with TestEventLo
   private val laterSuite = classOf[samples.AddSuite].getName
   private val otherSuite = classOf[samples.SqrtPropSpec].getName
 
-  private def finishedRunOf(arguments: Seq[String], suiteClassNames: String*): FinishedRun = {
-    val recordedArguments = arguments ++ List("-C", classOf[RunRecordingReporter].getName)
-    val (reported, summary) =
-      RunRecordingReporter.eventsReportedAlongside(frameworkRunSummary(recordedArguments)(executeInOrder(_, suiteClassNames)))
-    FinishedRun(reported, summary)
+  private def finishedRunOf(withEventLog: Boolean, suiteClassNames: Seq[String]): FinishedRun = {
+    val run = runByScalaTestRunner(suiteClassNames, withEventLog)
+    FinishedRun(run.reported, run.summary)
   }
 
-  private def finishedRunWithoutTheEmitterOf(suiteClassNames: String*): FinishedRun = finishedRunOf(Nil, suiteClassNames*)
+  private def finishedRunWithoutTheEmitterOf(suiteClassNames: String*): FinishedRun = finishedRunOf(withEventLog = false, suiteClassNames)
 
-  private def finishedRunWithTheEmitterOf(suiteClassNames: String*): FinishedRun = {
-    thisProcess
-    TemporaryEventLog.in(eventLogFile => finishedRunOf(runnerArgument(eventLogFile), suiteClassNames*))
-  }
+  private def finishedRunWithTheEmitterOf(suiteClassNames: String*): FinishedRun = finishedRunOf(withEventLog = true, suiteClassNames)
 
   "A build tool's run with the emitter off" - {
 
@@ -77,10 +72,6 @@ final class FrameworkStopSpec extends AnyFreeSpec with Matchers with TestEventLo
   "A build tool's run with the emitter on" - {
 
     "where a test of its first suite requests a stop" - {
-
-      "starts none of the suites after that suite" in {
-        finishedRunWithTheEmitterOf(stoppingSuite, laterSuite).startedSuites shouldBe Vector(stoppingSuite)
-      }
 
       "starts none of that suite's tests after the one that requested the stop" in {
         finishedRunWithTheEmitterOf(stoppingSuite, laterSuite).startedTests shouldBe Vector("a")

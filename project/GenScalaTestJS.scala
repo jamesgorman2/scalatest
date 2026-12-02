@@ -352,6 +352,7 @@ object GenScalaTestJS {
         "HtmlReporterSpec.scala",
         "JUnitXmlReporterSuite.scala",
         "MemoryReporterSuite.scala",
+        "ReporterFactorySpec.scala",
         "RunnerSpec.scala",
         "SbtCommandParserSpec.scala",
         "ScalaTestAntTaskSpec.scala",

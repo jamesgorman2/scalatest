@@ -40,7 +40,13 @@ the repo, are not visible to the user, and accumulate as garbage.
 
 Always run in the foreground to avoid idle/timeout issues.
 
-## Testing everything
+## Testing
+
+### Running tests in a task
+
+The full integration tests take a long time. Only run the tests required to prove your task is successful. 
+
+### Testing everything
 
 - Powershell - `test-all.ps1`
 - Bash - `test-all.sh`
@@ -49,8 +55,18 @@ Pass `--compat` to either script to also run the Dotty compatibility test suites
 
 This should be run in the foreground.
 
-For a change to one area of the Mill plugin, run the plugin's unit tests, that area's integration tests and the core set instead. A change under `dotty/` also needs the fork and the library republished first, and a change to the consolidation library also needs the library's tests. See `mill-plugin/README.md` § Running one area's integration tests.
+For a change to one area of the Mill plugin, run `plugin.test`, the core set and that area's tag instead. Some changes need every plugin test.
 
-## BDD Gherkins
+Before any plugin test, republish the fork and the library if you changed `build.sbt` or anything under `dotty/`, `jvm/`, `project/` or `scalatest-doc/`.
+
+Run the library's tests, `sbt scalatestConsolidation/test`, for a change to any of:
+
+- `dotty/consolidation/`
+- the compatibility fixture's suites, `dotty/compatibility-test/src/fixture/`
+- `mill-plugin/consolidated.schema.json`, `mill-plugin/JSON.md` or `mill-plugin/README.md`
+
+See `mill-plugin/README.md` § Testing the plugin and § Running one area's integration tests.
+
+### BDD Gherkins
 
 `GherkinSpec` is not currently available for this repo, so use `AnyFeatureSpec` with `GivenWhenThen` instead.

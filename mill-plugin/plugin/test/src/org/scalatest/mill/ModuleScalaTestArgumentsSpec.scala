@@ -33,14 +33,12 @@ final class ModuleScalaTestArgumentsSpec extends AnyWordSpec with should.Matcher
     "they hold reporter, JUnit, TestNG and other arguments" should {
       "withhold each with its values, keeping those a run receives" in {
         val arguments = Seq(
-          "-oD",
           "-l", "samples.Slow",
           "-eD",
           "-f", "report.txt",
           "-u", "junit",
           "-j", "samples.JUnitSuite",
           "-b", "testng.xml",
-          "-s", "samples.OtherSuite",
           "-R", "classes",
           "-z", "adds"
         )

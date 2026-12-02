@@ -57,7 +57,7 @@ Every artifact the fork's sbt build publishes, scalactic and the style artifacts
 
 ### Consolidation library
 
-`scalatest-consolidation`, published as `scalatest-consolidation_3`: JVM and Scala 3 only, as its one caller, the Mill plugin, runs on Scala 3. It is in package `org.scalatest`, depends on scalatest-core and meets `SPECIFICATION.md` R-023. It takes each event stream in the form core's decoder yields it. It sits in core's package because it reuses `private[scalatest]` parts of core:
+`scalatest-consolidation`, published as `scalatest-consolidation_3`: JVM and Scala 3 only, as its one caller, the Mill plugin, runs on Scala 3. It is in package `org.scalatest.consolidation`, depends on scalatest-core and meets `SPECIFICATION.md` R-023. It takes each event stream in the form core's decoder yields it. It sits inside core's package `org.scalatest` because it reuses `private[scalatest]` parts of core:
 
 - its formatting of human-readable output;
 - its decoder;
@@ -80,7 +80,7 @@ Its own components are:
   - A run is one execution of `Runner`, so each module whose tests start has at least one run (`.docs/ubiquitous-language.md` **Run**).
   - A run in a forked JVM is a run node under its module, and the run's top-level suites sit under that run node. Any other run has no run node: its top-level suites sit directly under its module (`SPECIFICATION.md` R-135).
   - A run's own state and the output captured against the run are held on the run's run node, or on the run's module where the run has no run node.
-- **Writers** — write the progress, human-readable and JSON output (`SPECIFICATION.md` R-090c, R-027). The human-readable and JSON writers run at **End** (§ APIs § The Mill plugin and the consolidation library).
+- **Writers** — write the progress, human-readable and JSON output (`SPECIFICATION.md` R-090c, R-027). The human-readable and JSON writers run at **Write** (§ APIs § The Mill plugin and the consolidation library).
   - The human-readable output ends with a summary line. Once every event stream has ended, progress output's summary equals that line, whether or not progress output is on (`SPECIFICATION.md` R-141).
 - **Consolidation state** — records whether the consolidation has ended, whether anything has failed the test command, whether any test result has reached each module, and whether each module has ended abnormally (§ APIs § The Mill plugin and the consolidation library, **Read the consolidation state**, **Read whether a module has a test result**, **Read whether a module has ended abnormally**).
 
@@ -221,17 +221,10 @@ The Mill plugin is the library's only caller (`decisions/event-log-contract.md` 
 - **Decode a line of a run's test event log**: given one whole line without its `\n`, and under `JsDom` without its frame, returns the event the line encodes, from core's decoder (§ Modules § ScalaTest core, Codec), which the plugin, outside core's package, cannot call. Where the line cannot be decoded, it throws an exception naming the line and why. Event log reading calls it for each line, then adds each event to the run's event stream (**Add a run**).
   - The plugin sees an event only as a handle exposing the `runStarted` event's PID and start time, which it watches the run's process by (§ APIs § The emitter and the Mill plugin, "The end of a run's event stream").
 - **Start** a consolidation, given:
-  - the sinks of the outputs on stdout and in each file (`SPECIFICATION.md` R-048, R-049a, R-049b):
-    - progress output: any number of sinks, each with the formatting characters of the `-o` or `-f` that names its output (R-138, R-139). The library hands each sink the progress summary as events arrive (R-090a–R-090e). The caller redraws the summary on stdout in place on Mill's prompt where it can (R-089, R-091);
-    - human-readable output: any number of sinks, each with the formatting and filtering characters of the `-o` or `-f` that names its output;
-    - JSON output: any number of streaming sinks. A JSON sink takes no characters. The JSON output gives each sink its text piece by piece, so the consolidation never holds the whole text in memory.
-
-    The Mill plugin gives one sink for each output that R-048 and R-049a configure on stdout and in each file. The progress sink and the human-readable sink of one `-fHP` write to the one file that `-fHP` names.
-
-    A sink that cannot write its output handles that failure itself and returns, so the library still hands every other sink its output. The Mill plugin's sinks record each file they could not write, and the test command reads that record after **End** (**Read the consolidation state**);
   - each module selector, with the test modules it resolved to;
-  - where the caller gives them, the name and version of the build tool that started the runs, whether that version is supported, and a warning to show;
-  - where the caller gives it, the root's start time: the time, by the caller's clock, at which the consolidation starts.
+  - the name and version of the build tool that started the runs and, where the caller gives them, whether that version is supported and a warning to show;
+  - the caller's clock, which the library reads for the root's start time as **Start** runs. No test event log holds the root's or a module's times;
+  - the sinks of progress output on stdout and in each file (`SPECIFICATION.md` R-048, R-049a, R-049b): any number of sinks, each with the formatting characters of the `-o` or `-f` that names its output (R-138, R-139). The library hands each sink the progress summary as events arrive (R-090a–R-090e). The caller redraws the summary on stdout in place on Mill's prompt where it can (R-089, R-091). The Mill plugin gives one sink for each progress output that R-048 and R-049a configure.
 - **Add a run** under the module the caller names for it (§ Modules § Consolidation library, Consolidation), with its event stream, fed live as the test event log is decoded, and the output captured from the stdout and stderr of the run's processes (`SPECIFICATION.md` R-097a). The caller adds that output as one sequence of lines in the order the caller read them. Each line is tagged with its stream and keeps its line terminator where it has one.
   - The caller splits each stream into lines and decodes them to text before adding them, since a stream reaches it in chunks that can split a line or a character (`research/mill-worker-channels.md` § 1.3).
   - The caller adds a stream's unterminated last line once that stream ends, so a process that dies keeps its last line (R-097a).
@@ -240,10 +233,9 @@ The Mill plugin is the library's only caller (`decisions/event-log-contract.md` 
   - The Mill plugin takes the position from its own enumeration of the module's `testForkGrouping`. It takes the worker index from the index under which it starts the worker, which Mill's folder name `worker-<i>` carries; a fork group's only worker has index 0.
 
   Once the run's process has ended, the caller adds the test classes that process was assigned, from the module's test manifest (§ Modules § Mill plugin).
-- **Time a module**: the caller gives a start time and an end time for each module whose tests it starts, each by the caller's own clock.
-  - A module's start time is the time at which the caller starts the module's tests.
-  - A module's end time is the time at which the last of the module's test processes has ended.
-  - These times, with the root's start and end times, supply the times of the root and the modules in the JSON output (`../../mill-plugin/consolidated.schema.json` `$defs/root` and `$defs/module`, `startedAt` and `endedAt`). No test event log holds these times.
+- **Start a module** and **End a module**: given a module, each reads the clock for that module's start or end time. The human-readable output's durations (`d`) and the JSON output (`../../mill-plugin/consolidated.schema.json` `$defs/module`, `startedAt` and `endedAt`) show those times.
+  - The test command starts a module just before it starts the module's test processes, and ends the module once the last of those processes has ended. The test command neither starts nor ends a module whose tests did not start, so that module has no times.
+  - A module that has been started or ended appears in every output, even where it has no run.
 - **Add a process that ended before any run existed in it** (`SPECIFICATION.md` R-076), with its module, the test classes it was assigned, and the output captured from its stdout and stderr, in the form **Add a run** takes it. The library attaches that output to the module, the most specific node the process identifies, as **Attach output or a failure to a module** does.
 - **Add a module whose tests did not start** (R-098e), naming the module and, where a failure stopped the module's tests, that failure. The library attaches that failure to the module as **Attach output or a failure to a module** does.
 - **Add a test class** left in a fork group's queue when the group's last worker ended, with its module. The library adds the class as a suite node aborted with reason *not run* (R-095a).
@@ -252,17 +244,23 @@ The Mill plugin is the library's only caller (`decisions/event-log-contract.md` 
   - The caller attaches the output of a runner that is not a run, such as Mill's discovery runner, to the module the runner ran for. Such a runner adds no node (R-072a).
 - **Attach output or a failure to the root**: given output or a failure that the caller cannot attribute to one selected module, attaches it to the root (R-072b, R-098f). Output is in the form **Add a run** takes it.
   - The test command attaches to the root each failure after **Start** that does not come from any one selected module's task, such as the test command's second nested evaluation (§ Data flow) failing as a whole.
-- **End**, which the caller calls once every run's event stream has ended. Where the caller gives it, **End** takes the root's end time: the time, by the caller's clock, at which every run has ended.
-  - **End** hands each progress sink its last progress output, then each human-readable sink its own human-readable output once, then each JSON sink the JSON output once. A file that takes both progress and human-readable output therefore holds them in the order `SPECIFICATION.md` R-140 requires.
-  - **End** holds the consolidation's lock while the sinks write. The consolidation state is ended once **End** returns, after that output is written.
+- **End**, which the caller calls once every run's event stream has ended. **End** reads the clock for the root's end time, hands each progress sink its last progress output, and writes no other output. **End** returns the ended consolidation, the only value that offers **Write**, so nothing is written before **End**. The consolidation state is ended once **End** returns.
+  - **End** fails where the consolidation has already ended, or where a run's event stream has not ended.
+  - Once the consolidation has ended, every operation that adds to it, or starts or ends a module, fails.
+- **Write**: given any number of writers, writes the ended consolidation to each writer once. **Write** holds the consolidation's lock while the writers write.
+  - The caller builds each writer from one of the library's writers and a sink that takes the writer's text:
+    - the human-readable writer, with the formatting and filtering characters of the `-o` or `-f` that names its output. It hands its sink one line per call, without a line terminator;
+    - the JSON writer, which takes no characters. It hands its sink the text in pieces of bounded length, so the consolidation never holds the whole text in memory. A piece can end anywhere in a line, but never inside a surrogate pair.
+  - The Mill plugin gives one writer for each human-readable or JSON output that `SPECIFICATION.md` R-048 and R-049a configure on stdout and in each file. The progress sink and the human-readable writer of one `-fHP` write to the one file that `-fHP` names. That file receives its human-readable output only after **End** has handed the file its last progress output, so the file holds them in the order `SPECIFICATION.md` R-140 requires.
+  - The library's writers pass on an exception that their sink throws, and **Write** stops at the first writer that throws. Each sink the caller gives therefore catches its own failure to write, so that every other output is still written. Each progress sink does the same, so that the library still hands every other progress sink its output. The Mill plugin's sinks record each file they could not write.
 - **Read the consolidation state**: returns, at once and at any time from **Start**, one of *open*, *open, failed*, *ended* and *ended, failed* (`decisions/architecture-library-and-modules.md` "The consolidation library, not the Mill plugin, decides whether the test command has failed." and "The library gives the consolidation state as a synchronous read of four states…").
   - The state becomes failed, and stays failed, when (`SPECIFICATION.md` R-046a, R-046b, R-046c, R-137):
     - an event reporting a failure is added to a run's event stream;
     - the library gives a run an outcome other than completed, whether from the run's `runEnded` event or by aborting the run with reason *process failed* (`SPECIFICATION.md` R-102), as when the caller ends the run's event stream without the `runEnded` event (**Add a run**);
     - the caller adds a process that ended before any run existed in it, or adds a module whose tests did not start;
     - the caller attaches a failure to a module or to the root.
-  - The test command reads the state after **End**. The test command fails where the state is *ended, failed* (`SPECIFICATION.md` R-137), or where its sinks recorded a file they could not write (R-146).
-    - The test command's failure names every file its sinks recorded or, where they recorded none, the modules that **Read the modules that failed the test command** returns.
+  - The test command reads the state after **Write**. The test command fails where the state is *ended, failed* (`SPECIFICATION.md` R-137), or where its sinks recorded a file they could not write (R-146).
+    - The test command's failure names every file its sinks recorded or, where they recorded none, the root where the test command attached a failure to it, and the modules that **Read the modules that failed the test command** returns.
     - The result of Mill's test-runner subprocess call plays no part in whether the test command fails.
 - **Read whether a module has a test result**: given a module, returns, at any time from **Start** and under the consolidation's lock, whether an event reporting a test as succeeded, failed, ignored, pending or canceled, or a suite as aborted, has been added to the event stream of any of the module's runs. The library's own aborting of a suite, such as with reason *not run* (`SPECIFICATION.md` R-095a), does not count. The test command reads it once every test process of the module has ended and before **End** (§ Modules § Mill plugin, Test command).
 - **Read whether a module has ended abnormally**: given a module, returns, at any time from **Start** and under the consolidation's lock, whether:
@@ -364,7 +362,7 @@ flowchart LR
   PROC -- "stdout and stderr (JVM), less output captured against a node" --> CAP
   DEC -- "event stream, live" --> LIB
   CAP -- "output captured against the run" --> LIB
-  CMD -- "each run's module, selectors, test classes each process was assigned, modules not started, test classes left in a queue, processes with no run, output and failures for each module, Mill version, start and end times of the root and each module" --> LIB
+  CMD -- "each run's module, selectors, test classes each process was assigned, modules not started, test classes left in a queue, processes with no run, output and failures for each module, Mill's name and version, a clock, when each module starts and ends" --> LIB
   LIB -- "ScalaTest arguments grouped by flag; runner argument; consolidation state; whether a module has a test result; whether a module has ended abnormally; the modules that failed the test command; the version the library was built at" --> CMD
   LIB -- "on stdout: progress summary, redrawn as events arrive; human-readable, once every stream has ended" --> LOG --> CON[Console]
   LIB -- "each output a -f names: progress as events arrive; human-readable and JSON once every stream has ended" --> OUT["Files the test command's arguments name"]

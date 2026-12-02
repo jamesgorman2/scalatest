@@ -615,7 +615,7 @@ final class SuiteRegistrationSitesSpec extends AnyWordSpec with Matchers with Te
   }
 
   "The emitter, handing off an event of a suite instance at a place no structure holds" should {
-    "read the instance's suite name once where its run has read none, and add a node table of that name under the suite it started in" in {
+    "read the instance's suite name once where its run has read none, and add a node table of that name" in {
       val anEmitter = emitter
       val started = new StartedTopLevelSuite(anEmitter, new Probe)
       val suite = new CountingSuiteNameReads()
@@ -624,8 +624,7 @@ final class SuiteRegistrationSitesSpec extends AnyWordSpec with Matchers with Te
         val wrapper = registration.reporterOfSuite(passingNoEventOn)
         wrapper(anAlert)
         wrapper(anAlert)
-        val table = anEmitter.synchronized(registration.table.map(table => (table.name, table.parent)))
-        (suite.reads.get, table) shouldBe ((1, Some(("counted", anEmitter.synchronized(registrationOf(started).table.map(_.node))))))
+        (suite.reads.get, anEmitter.synchronized(registration.table.map(_.name))) shouldBe ((1, Some("counted")))
       } finally {
         started.complete()
       }
@@ -768,19 +767,22 @@ final class SuiteRegistrationSitesSpec extends AnyWordSpec with Matchers with Te
 
 final class SuiteRegistrationUnderABuildToolSpec extends AnyFreeSpec with Matchers with TestEventLogRuns {
 
-  "A suite run by a build tool" - {
-    "runs its test in the context of its registration, when given the runner argument" in {
-      thisProcess
-      TemporaryEventLog.in { eventLogFile =>
-        val ran = RegistrationProbeSuite.instancesRunIn {
-          launched(Launch.ByFramework, classOf[RegistrationProbeSuite].getName, runnerArgument(eventLogFile))
-        }
-        ran.map((_, registrationAsItRan) => registrationAsItRan ne SuiteRegistration.none) shouldBe Vector(true)
-      }
+  private def instancesRunByScalaTestRunner(withEventLog: Boolean): Vector[(Suite, SuiteRegistration)] =
+    RegistrationProbeSuite.instancesRunIn {
+      runByScalaTestRunner(List(classOf[RegistrationProbeSuite].getName), withEventLog)
+      ()
     }
 
-    "finds no registration while it runs without the runner argument" in {
-      val ran = RegistrationProbeSuite.instancesRunIn(launched(Launch.ByFramework, classOf[RegistrationProbeSuite].getName, Nil))
+  "A suite run by a build tool with the emitter on" - {
+    "runs its test in the context of its registration" in {
+      val ran = instancesRunByScalaTestRunner(withEventLog = true)
+      ran.map((_, registrationAsItRan) => registrationAsItRan ne SuiteRegistration.none) shouldBe Vector(true)
+    }
+  }
+
+  "A suite run by a build tool with the emitter off" - {
+    "finds no registration while it runs" in {
+      val ran = instancesRunByScalaTestRunner(withEventLog = false)
       ran.map((_, registrationAsItRan) => registrationAsItRan) shouldBe Vector(SuiteRegistration.none)
     }
   }

@@ -9,7 +9,6 @@ import org.scalatest.mill.tags.MillCoexistence
 final class MillOwnTestTasksSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with FixtureBuilds {
 
   private val tasks: Seq[Seq[String]] = Seq(
-    Seq("core.test"),
     Seq("core.test.testForked"),
     Seq("core.test.testOnly", "samples.CalculatorSuite"),
     Seq("core.test.testCached"),

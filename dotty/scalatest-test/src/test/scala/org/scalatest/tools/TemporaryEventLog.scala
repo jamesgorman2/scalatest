@@ -20,11 +20,7 @@ private[tools] object TemporaryEventLog {
     }
   }
 
-  def lines(eventLogFile: Path): Vector[String] = {
-    val text = new String(Files.readAllBytes(eventLogFile), StandardCharsets.UTF_8)
-    require(text.endsWith("\n"), s"the event log's last line is not ended: $text")
-    text.split('\n').toVector
-  }
+  def lines(eventLogFile: Path): Vector[String] = EventLogLines.of(new String(Files.readAllBytes(eventLogFile), StandardCharsets.UTF_8))
 
   def decoded(eventLogFile: Path): Vector[TestEventLogEvent] =
     lines(eventLogFile).map(TestEventLogDecoder.decode)

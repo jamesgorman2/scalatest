@@ -425,6 +425,15 @@ trait DottyBuild { this: BuildCommons =>
       libraryDependencies += "org.scala-sbt" % "test-interface" % "1.0" % Test,
       // The tests validate the JSON output against the Mill plugin's JSON schema, of draft 2020-12.
       libraryDependencies += "com.networknt" % "json-schema-validator" % "3.0.0" % Test,
+      // The tests run the compatibility fixture's suites through `Framework`, as a build tool runs them.
+      Test / unmanagedSourceDirectories ++= {
+        val fixture = (ThisBuild / baseDirectory).value / "dotty" / "compatibility-test" / "src" / "fixture"
+        Seq(fixture / "scala" / "compatibility" / "fixture", fixture / "scala-jvm" / "compatibility" / "fixture")
+      },
+      // The fixture's sources are not changed to clear its warnings: the tests' expected output holds their line numbers.
+      Test / scalacOptions += "-Wconf:src=.*compatibility-test.src.fixture.*:s",
+      // The sample suites and the fixture's suites hold failing tests, and run only inside the tests' own `Framework` runs.
+      Test / testOptions += Tests.Filter(name => !name.startsWith("samples.") && !name.startsWith("compatibility.fixture.")),
       // The tests check the Mill plugin's documents against the JSON output, wherever sbt runs them from.
       Test / resourceGenerators += Def.task {
         val directories = new java.util.Properties

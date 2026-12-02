@@ -1,6 +1,6 @@
 ---
 kind: mill-build-tooling
-description: How Mill 1.x, its bootstrap scripts, testkit, test runners, BSP server and plugin API misbehave or constrain a build. Read before running Mill from GitBash on Windows, writing a Mill plugin or its integration tests, tuning a parallel test run, driving Mill's BSP server, or inspecting a meta-build's classpath.
+description: How Mill 1.x, its bootstrap scripts, testkit, test runners, BSP server and plugin API misbehave or constrain a build. Read before running Mill from GitBash on Windows, writing a Mill plugin or its integration tests, tuning a parallel test run or trusting its failures, driving Mill's BSP server, or inspecting a meta-build's classpath.
 ---
 
 <learning>
@@ -323,4 +323,20 @@ To make a build's work start only after a condition, such as a marker file anoth
 Declare the wait as a `Task.Input`. Mill evaluates an input on every run, so the wait still happens where the downstream task is cached, such as on a test fixture build that several scenarios reuse.
 
 A `Task.Input` with no upstream task starts as soon as the build starts evaluating tasks, not when the task that depends on it is reached. A timeout inside the wait therefore also covers every other module's dependency resolution and cold compile running at the same time. In a full parallel integration run (16 workers on 8 cores), these took about 140 s, and a 120 s wait timed out before the waited-for test had started. Size the timeout for a cold build under a full parallel run, or start the clock from a later condition.
+</learning>
+
+<learning>
+date: 2026-12-01
+---
+This repository's full plugin run, `mill.bat --no-daemon plugin.test.testForked + plugin.integration.testForked` in `mill-plugin/`, takes about 25 minutes with integration suites in parallel. In it, `MillBspServerSpec` "The server gives core.test's JVM test environment the same with the plugin as without it" fails intermittently on changes that do not touch it, and passes when re-run alone. Mill 1.3.1's BSP server answers `buildTarget/jvmTestEnvironment` with `java.nio.channels.OverlappingFileLockException`.
+
+When a full run fails only in this scenario, re-run that spec alone, as `mill.bat --no-daemon plugin.integration.testOnly org.scalatest.mill.MillBspServerSpec`, before treating the change as broken, and report both runs as test evidence. Any other failure, in this spec or elsewhere, is not covered.
+</learning>
+
+<learning>
+date: 2026-12-02
+---
+In Mill 1.3.1 a task cannot detect a failed write to its console. `Task.log.streams.out` is a `PrintStream` over a `LineBufferingOutputStream`, which hands each line to the prompt logger. The prompt logger writes it to a second, inner `PrintStream` that a separate pumper thread drains to the real console (`mill/internal/PrefixLogger.scala`, `mill/internal/PromptLogger.scala`, `mill/internal/BspLogger.scala`). An I/O failure stops at the inner stream: the task's stream neither throws nor sets `checkError()`.
+
+So do not design error handling for a failed console write in a plugin; an exception from code that writes to the task's stdout is a defect. Put anything that must survive such a defect, such as report files, before the console write. A unit test that puts a `PrintStream` over a failing `OutputStream` does not model Mill's stream.
 </learning>

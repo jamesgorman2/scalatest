@@ -1,6 +1,6 @@
 ---
 kind: jvm-platform
-description: How JDK APIs, Scala source text and checked-out files behave differently by operating system, especially on Windows. Read before sharing a file or stream between processes, creating a symbolic link in a test, or comparing, searching or editing multi-line text.
+description: How JDK APIs, Scala source text, checked-out files and files other processes hold open behave differently by operating system, especially on Windows. Read before sharing a file or stream between processes, creating a symbolic link in a test, comparing, searching or editing multi-line text, or reading a run's log files.
 ---
 
 <learning>
@@ -33,4 +33,13 @@ Comparing, searching or replacing text from one source within text from another 
 - Build multi-line text in code from lines joined with `"\n"`, never from a literal.
 - Before comparing or searching text read from a checked-out file, replace each `\r\n` in it with `\n`, or compare `linesIterator` on both sides.
 - When writing an edited file back, write it with the line ending it was read with, so that a byte comparison with the checked-out original still holds.
+</learning>
+
+<learning>
+date: 2026-11-30
+---
+On Windows, `test-all.ps1` cannot write `test-all-logs/summary.txt` while another process, such as an IDE with the file open, holds it. Each `Set-Content` and `Add-Content` to it fails with "The process cannot access the file ... because it is being used by another process.", but the run carries on. The file then keeps an earlier run's exit codes, and the script's closing `Get-Content` prints those stale codes, which can show a failed stage when every stage passed.
+
+- Before a run whose result matters, close `test-all-logs/summary.txt` in any editor or IDE.
+- If the write errors appear, take each stage's exit code from the `EXIT` lines the script printed during the run and from the fresh per-stage logs in `test-all-logs/`, not from `summary.txt`.
 </learning>

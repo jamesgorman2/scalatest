@@ -3,10 +3,10 @@ package org.scalatest.consolidation
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
-final class GuardedByConsolidationSpec extends AnyWordSpec with should.Matchers {
+final class GuardedByConsolidationSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns {
 
   private def guarded(): (Consolidation, GuardedByConsolidation[Int]) = {
-    val consolidation = Consolidation.start()
+    val consolidation = started()
     (consolidation, new GuardedByConsolidation(consolidation, 1))
   }
 

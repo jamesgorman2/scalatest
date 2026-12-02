@@ -5,25 +5,17 @@ opaque type FixtureName = String
 object FixtureName {
 
   val arguments: FixtureName = "arguments"
-  val brokenConstructor: FixtureName = "broken-constructor"
   val capturedOutput: FixtureName = "captured-output"
-  val classGlobsAcrossModules: FixtureName = "class-globs-across-modules"
-  val classGlobsAndFrameworkArguments: FixtureName = "class-globs-and-framework-arguments"
-  val compatibilityFixture: FixtureName = "compatibility-fixture"
-  val everyWorker: FixtureName = "every-worker"
-  val filtering: FixtureName = "filtering"
-  val formattingCharacters: FixtureName = "formatting-characters"
   val jsonOutput: FixtureName = "json-output"
   val libraryWithoutMill: FixtureName = "library-without-mill"
   val millOwnTasks: FixtureName = "mill-own-tasks"
-  val moduleSelectors: FixtureName = "module-selectors"
   val modulesTheTestCommandCannotRun: FixtureName = "modules-the-test-command-cannot-run"
+  val oneMarkingSuite: FixtureName = "one-marking-suite"
+  val onScala33: FixtureName = "scala-3.3"
   val result: FixtureName = "result"
   val severalModules: FixtureName = "several-modules"
-
-  def onScala(scalaVersion: String): FixtureName = s"scala-$scalaVersion"
-
-  def withoutPluginOnScala(scalaVersion: String): FixtureName = s"without-plugin-scala-$scalaVersion"
+  val withoutPluginOnScala39: FixtureName = "without-plugin-scala-3.9"
+  val workerLaunch: FixtureName = "worker-launch"
 
   extension (name: FixtureName) {
     def value: String = name

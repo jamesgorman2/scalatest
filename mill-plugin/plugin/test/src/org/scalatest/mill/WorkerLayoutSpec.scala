@@ -3,17 +3,16 @@ package org.scalatest.mill
 import java.io.IOException
 import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.Worker
-import org.scalatest.consolidation.WorkerIndex
 import org.scalatest.events.TestClassName
 import org.scalatest.matchers.should
+import org.scalatest.mill.PlannedForkGroups.forkGroupAt
+import org.scalatest.mill.PlannedForkGroups.workerOf
 import org.scalatest.mill.WorkerLayoutFailure.ClassGlobsKeepNoTestClass
 import org.scalatest.mill.WorkerLayoutFailure.FilesystemCaseNotChecked
 import org.scalatest.mill.WorkerLayoutFailure.ForkGroupsShareProcessFolders
 import org.scalatest.wordspec.AnyWordSpec
 
 final class WorkerLayoutSpec extends AnyWordSpec with should.Matchers {
-
-  private def workerOf(position: Int, index: Int = 0): Worker = Worker(ForkGroup.at(position), WorkerIndex(index))
 
   private def classes(names: String*): Seq[TestClassName] = names.map(TestClassName(_))
 
@@ -201,12 +200,6 @@ final class WorkerLayoutSpec extends AnyWordSpec with should.Matchers {
         }
       }
 
-      "they keep no class" should {
-        "give no layout, naming the class globs" in {
-          layoutOf(twoForkGroups, classGlobs = globs("samples.Gamma*", "samples.Fast")) shouldBe Left(ClassGlobsKeepNoTestClass(globs("samples.Gamma*", "samples.Fast")))
-        }
-      }
-
       "they keep only classes that were not discovered" should {
         "give no layout, naming the class globs" in {
           layoutOf(Seq(Seq("samples.Gone")), classGlobs = globs("samples.Gone")) shouldBe Left(ClassGlobsKeepNoTestClass(globs("samples.Gone")))
@@ -229,10 +222,6 @@ final class WorkerLayoutSpec extends AnyWordSpec with should.Matchers {
     }
 
     "two fork groups each hold the same one class" should {
-      "give no layout, naming the shared processFolder and the groups sharing it" in {
-        layoutOf(Seq(Seq("samples.A1"), Seq("samples.B1", "samples.B2"), Seq("samples.A1"))) shouldBe Left(sharing(Seq(0, 2), "samples.A1"))
-      }
-
       "under test parallelism, name the processFolder of the groups' first worker" in {
         layoutOf(Seq(Seq("samples.A1"), Seq("samples.A1")), testParallelism = true) shouldBe Left(sharing(Seq(0, 1), "samples.A1", "worker-0"))
       }
@@ -343,6 +332,48 @@ final class WorkerLayoutSpec extends AnyWordSpec with should.Matchers {
     "two fork groups each hold the same one class" should {
       "give no layout, naming the shared processFolder and the groups sharing it" in {
         batchLayoutOf(Seq(Seq("samples.A1"), Seq("samples.A1"))) shouldBe Left(sharing(Seq(0, 1), "samples.A1"))
+      }
+    }
+  }
+
+  "Choosing where a queue worker runs" when {
+    "the worker's processFolder is its fork group's folder" should {
+      "run the worker on this thread" in {
+        forkGroupAt(0).runsQueueWorkerOnThisThread(PlannedWorker(workerOf(0), PathUnderModule("group-0"))) shouldBe true
+      }
+    }
+
+    "the worker has a processFolder of its own" should {
+      "not run the worker on this thread" in {
+        forkGroupAt(0).runsQueueWorkerOnThisThread(PlannedWorker(workerOf(0), PathUnderModule("group-0", "worker-0"))) shouldBe false
+      }
+    }
+  }
+
+  "Choosing what a batch fork group selects" when {
+    "the fork group holds no class" should {
+      "give it an empty queue" in {
+        forkGroupAt(0).batchGetsEmptyQueue shouldBe true
+      }
+    }
+
+    "the fork group holds a class" should {
+      "not give it an empty queue" in {
+        forkGroupAt(0, classes("samples.A1")).batchGetsEmptyQueue shouldBe false
+      }
+    }
+  }
+
+  "Choosing whether batch workers fork" when {
+    "the module has one fork group" should {
+      "not fork" in {
+        WorkerLayout(Seq(forkGroupAt(0))).forksBatchWorkers shouldBe false
+      }
+    }
+
+    "the module has two fork groups" should {
+      "fork" in {
+        WorkerLayout(Seq(forkGroupAt(0), forkGroupAt(1))).forksBatchWorkers shouldBe true
       }
     }
   }

@@ -70,12 +70,6 @@ private[tools] trait EventLogRecording { this: Matchers =>
     def complete(): Unit = runOfSuite.setCompleted()
   }
 
-  protected final class RecordingReporter extends Reporter {
-    private var received = Vector.empty[Event]
-    def events: Vector[Event] = synchronized(received)
-    def apply(event: Event): Unit = synchronized { received :+= event }
-  }
-
   protected def joined(thread: Thread): Boolean = {
     thread.join(TimeUnit.SECONDS.toMillis(waitLimitSeconds))
     !thread.isAlive
@@ -100,6 +94,12 @@ private[tools] trait EventLogRecording { this: Matchers =>
     writes.filterNot(write => write.indexOf('\n') == write.length - 1) shouldBe Vector.empty
     writes.map(write => TestEventLogDecoder.decode(write.stripSuffix("\n")))
   }
+}
+
+private[tools] final class RecordingReporter extends Reporter {
+  private val received = new ConcurrentLinkedQueue[Event]
+  def events: Vector[Event] = received.asScala.toVector
+  def apply(event: Event): Unit = received.add(event)
 }
 
 private[tools] object EventLogRecording {

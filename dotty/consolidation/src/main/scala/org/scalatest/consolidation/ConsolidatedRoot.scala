@@ -3,29 +3,29 @@ package org.scalatest.consolidation
 private[consolidation] final case class ConsolidatedRun(number: RunNumber, assembled: AssembledRun)
 
 private[consolidation] final case class ConsolidatedModule(
-  name: ModuleName,
-  times: MeasuredTimes,
-  runs: Vector[ConsolidatedRun],
+  name:        ModuleName,
+  times:       TimeRange,
+  runs:        Vector[ConsolidatedRun],
   attachments: Attachments
 )
 
 private[consolidation] object ConsolidatedModule {
 
-  def of(name: ModuleName, times: MeasuredTimes, runs: Vector[AssembledRun], attachments: Attachments): ConsolidatedModule = {
-    val numbered = runs
+  def of(name: ModuleName, times: TimeRange, runs: Seq[AssembledRun], attachments: Attachments): ConsolidatedModule = {
+    val numberedRuns = runs.toVector
       .sortBy(_.worker)(AssembledRun.numberingOrder)
       .zipWithIndex
       .map((run, index) => ConsolidatedRun(RunNumber(index + 1), run))
-    ConsolidatedModule(name, times, numbered, attachments)
+    ConsolidatedModule(name, times, numberedRuns, attachments)
   }
 }
 
 private[consolidation] final case class ConsolidatedRoot(
-  buildTool: Option[BuildTool],
+  buildTool:       BuildTool,
   moduleSelectors: Seq[ModuleSelector],
-  times: MeasuredTimes,
-  modules: Vector[ConsolidatedModule],
-  attachments: Attachments
+  times:           TimeRange,
+  modules:         Vector[ConsolidatedModule],
+  attachments:     Attachments
 ) {
 
   def runs: Vector[AssembledRun] = modules.flatMap(_.runs.map(_.assembled))

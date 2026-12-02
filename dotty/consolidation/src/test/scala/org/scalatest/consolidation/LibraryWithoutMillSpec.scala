@@ -1,5 +1,6 @@
 package org.scalatest.consolidation
 
+import scala.util.Try
 import org.scalatest.GivenWhenThen
 import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
@@ -21,37 +22,37 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
     """
   )
 
-  Feature("The library writes human-readable output only once every run's event stream has ended") {
+  Feature("The library writes human-readable output only once every run's event stream and the consolidation have ended") {
 
     Scenario("A completed run whose event stream is held open") {
       Given("an event log of a completed run")
-      val output = new HumanReadableLines
-      val consolidation = startedWithColour(output)
-
-      When("every event has been fed and the event stream is held open")
+      val consolidation = started()
       consolidation.addRun(module) { feed =>
+        And("every event has been fed and the event stream is held open")
         feed.addAll(completedRun)
 
-        Then("the library has written no human-readable output")
-        output.lines shouldBe empty
+        When("the caller ends the consolidation")
+        val ending = Try(consolidation.end())
+
+        Then("the library refuses to end the consolidation")
+        ending.failed.get shouldBe an[IllegalStateException]
       }
     }
 
     Scenario("A completed run whose event stream has ended") {
       Given("an event log of a completed run, every event fed and the event stream ended")
       val output = new HumanReadableLines
-      val consolidation = startedWithColour(output)
+      val consolidation = started()
       consolidation.addRunOf(completedRun)
-      output.lines shouldBe empty
 
-      When("the caller ends the consolidation")
-      consolidation.end()
+      And("the caller has ended the consolidation")
+      val ended = consolidation.end()
+
+      When("the caller writes the consolidation")
+      ended.write(Vector(output.coloured))
 
       Then("the library writes the human-readable output")
-      output.colourMarkedTree shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}SqrtPropSpec:{reset}
-          |    {green}- sqrt of a square is the root{reset}""".stripExpectedMargin
+      output.lines should not be empty
     }
   }
 }

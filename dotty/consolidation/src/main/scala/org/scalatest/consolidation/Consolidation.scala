@@ -6,21 +6,21 @@ import org.scalatest.ScalaTestVersions
 import org.scalatest.events.TestClassName
 
 /**
- * Consolidates the runs of one test command into each human-readable output and each JSON output given.
+ * Records the runs of one test command into one consolidated tree.
  *
  * Every method is thread-safe.
  */
-final class Consolidation private[consolidation] (
-  writers: Seq[ConsolidatedWriter],
+final class Consolidation private[consolidation](
   moduleSelectors: Seq[ModuleSelector],
-  buildTool: Option[BuildTool],
-  startedAt: Option[Instant],
-  newRun: (ModuleName, Option[Worker]) => RunAssembly
+  buildTool:       BuildTool,
+  now:             () => Instant,
+  newRun:          (ModuleName, Option[Worker]) => RunAssembly
 ) {
 
   @volatile private var currentState: ConsolidationState = ConsolidationState.Open
+  private var rootTimes: TimeRange = TimeRange.startingAt(now())
   private val runs = mutable.ArrayBuffer.empty[RunFeed]
-  private val moduleTimes = mutable.Map.empty[ModuleName, MeasuredTimes]
+  private val moduleTimes = mutable.Map.empty[ModuleName, TimeRange]
   private var rootAttachments = Attachments.none
   private val moduleAttachments = mutable.Map.empty[ModuleName, Attachments]
   private val modulesWithTestResult = mutable.Set.empty[ModuleName]
@@ -77,7 +77,7 @@ final class Consolidation private[consolidation] (
    * @param module the run's module. The run appears under this module's line in the human-readable output.
    * @param worker the worker the run ran in. The run node in the JSON output records the worker's fork group but not its index.
    * @return the run, whose event stream has ended
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   def addRun(module: ModuleName, worker: Option[Worker] = None)(feedEventStream: RunFeed => Unit): EndedRun = {
     val feed = synchronized {
@@ -98,7 +98,7 @@ final class Consolidation private[consolidation] (
    * Records that a process of the module ended before any run existed in it. This fails the test command and ends the
    * module abnormally.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   def addProcessEndedBeforeAnyRun(module: ModuleName): Unit =
     synchronized {
@@ -111,7 +111,7 @@ final class Consolidation private[consolidation] (
    * A module with output but no run still appears in the human-readable and JSON outputs. The module's captured lines
    * follow the lines for its runs, in the order in which they were attached.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   def addModuleOutput(module: ModuleName, line: CapturedLine): Unit =
     synchronized {
@@ -125,7 +125,7 @@ final class Consolidation private[consolidation] (
    * the human-readable and JSON outputs. The module's failures follow its captured lines, in the order in which they
    * were attached.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   def addModuleFailure(module: ModuleName, message: String): Unit =
     synchronized {
@@ -138,7 +138,7 @@ final class Consolidation private[consolidation] (
    * Attaches to the root a line captured from a runner that is not a run, such as a build tool's discovery runner.
    * The root's captured lines follow the lines for every module, in the order in which they were attached.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   def addRootOutput(line: CapturedLine): Unit =
     synchronized {
@@ -150,7 +150,7 @@ final class Consolidation private[consolidation] (
    * Attaches to the root the message of a failure of a runner that is not a run. This fails the test command.
    * The root's failures follow its captured lines, in the order in which they were attached.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   def addRootFailure(message: String): Unit =
     synchronized {
@@ -160,50 +160,71 @@ final class Consolidation private[consolidation] (
     }
 
   /**
-   * Sets a module's start and end times, measured by the caller's clock. These replace any times set by an earlier
-   * call. A module with times but no run still appears in the human-readable and JSON outputs.
+   * Records the module's start time, read from the consolidation's clock. A module started again takes the later start
+   * time and loses any end time it had. A module that is timed but has no run still appears in the human-readable and
+   * JSON outputs.
    *
-   * @param startedAt when the caller started the module's tests
-   * @param endedAt when the last of the module's test processes ended
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
-  def timeModule(module: ModuleName, startedAt: Option[Instant], endedAt: Option[Instant]): Unit =
+  def startModule(module: ModuleName): Unit =
     synchronized {
       requireOpen()
-      moduleTimes(module) = MeasuredTimes(startedAt, endedAt)
+      moduleTimes(module) = TimeRange.startingAt(now())
     }
 
   /**
-   * Ends the consolidation and writes each human-readable output, then each JSON output, each kind in the order its
-   * sinks were given. Every output is written from one consolidated tree. The last line of each
-   * human-readable output is the summary line. No output is written before this call.
+   * Records the module's end time, read from the consolidation's clock. A module ended again takes the later end time.
+   * A module ended without being started has an end time but no start time. A module that is timed but has no run
+   * still appears in the human-readable and JSON outputs.
    *
-   * @param endedAt the time at which every run had ended, measured by the caller's clock
-   * @return the consolidation's final state
-   * @throws java.lang.IllegalStateException if the consolidation has ended, or if a run's event stream has not ended, as
-   *                               happens when this is called from within [[addRun]]'s `feedEventStream`
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
-  def end(endedAt: Option[Instant] = None): ConsolidationState =
+  def endModule(module: ModuleName): Unit =
     synchronized {
       requireOpen()
-      val consolidated = root(endedAt, runs.toVector.map(_.assembled))
-      writers.foreach(_(consolidated))
-      currentState = currentState.withEnd
-      currentState
+      moduleTimes(module) = moduleTimes.getOrElse(module, TimeRange.unmeasured).end(now())
     }
 
-  private def root(endedAt: Option[Instant], assembledRuns: Vector[AssembledRun]): ConsolidatedRoot = {
-    val runsByModule = assembledRuns.groupBy(_.module)
-    val modules = (runsByModule.keySet ++ moduleTimes.keySet ++ moduleAttachments.keySet).toVector.sortBy(_.value).map { module =>
-      ConsolidatedModule.of(
-        module,
-        moduleTimes.getOrElse(module, MeasuredTimes.unmeasured),
-        runsByModule.getOrElse(module, Vector.empty),
-        moduleAttachments.getOrElse(module, Attachments.none)
-      )
+  /**
+   * Ends the consolidation. Once it has ended, nothing more can be added to it.
+   *
+   * @return the ended consolidation, which holds its final state and writes its outputs
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`.
+   *                                         Also if a run's event stream has not ended, as happens when this is called
+   *                                         from within [[addRun]]'s `feedEventStream`. The message then names the
+   *                                         run's module, such as `the event stream of a run under core.test has not
+   *                                         ended`.
+   */
+  def end(): EndedConsolidation =
+    synchronized {
+      requireOpen()
+      runs.foreach(_.requireEventStreamEnded())
+      rootTimes = rootTimes.end(now())
+      currentState = currentState.withEnd
+      new EndedConsolidation(this, currentState)
     }
-    ConsolidatedRoot(buildTool, moduleSelectors, MeasuredTimes(startedAt, endedAt), modules, rootAttachments)
-  }
+
+  private[consolidation] def write(writers: Seq[ConsolidatedWriter]): Unit =
+    synchronized {
+      val consolidated = root
+      writers.foreach(_(consolidated))
+    }
+
+  private[consolidation] def root: ConsolidatedRoot =
+    synchronized {
+      val runsByModule = runs.toVector.map(_.assembled).groupBy(_.module)
+      val modules = (runsByModule.keySet ++ moduleTimes.keySet ++ moduleAttachments.keySet).toVector
+        .sortBy(_.value)
+        .map { module =>
+          ConsolidatedModule.of(
+            module,
+            moduleTimes.getOrElse(module, TimeRange.unmeasured),
+            runsByModule.getOrElse(module, Vector.empty),
+            moduleAttachments.getOrElse(module, Attachments.none)
+          )
+        }
+      ConsolidatedRoot(buildTool, moduleSelectors, rootTimes, modules, rootAttachments)
+    }
 
   private def attachToModule(module: ModuleName, attach: Attachments => Attachments): Unit =
     moduleAttachments(module) = attach(moduleAttachments.getOrElse(module, Attachments.none))
@@ -247,33 +268,27 @@ object Consolidation {
   val scalaTestVersion: String = ScalaTestVersions.ScalaTestVersion
 
   /**
-   * Starts a consolidation.
+   * Starts a consolidation, whose start time is `now`.
    *
-   * Every sink is called only from [[Consolidation#end]], once. Until they return, every other method except
-   * [[Consolidation#state]] waits.
-   *
-   * @param writers all consolidated writers.
    * @param moduleSelectors the module selectors, in the order given, each with the test modules it resolved to
-   * @param buildTool the build tool that started the runs
-   * @param startedAt the time at which the consolidation started, measured by the caller's clock
+   * @param buildTool       the build tool that started the runs
+   * @param now             get the current Instant
    */
   def start(
-    writers: Seq[ConsolidatedWriter] = Vector.empty,
-    moduleSelectors: Seq[ModuleSelector] = Vector.empty,
-    buildTool: Option[BuildTool] = None,
-    startedAt: Option[Instant] = None
+    moduleSelectors: Seq[ModuleSelector],
+    buildTool:       BuildTool,
+    now:             () => Instant
   ): Consolidation =
     new Consolidation(
-      writers,
       moduleSelectors,
       buildTool,
-      startedAt,
+      now,
       RunAssembly.apply
     )
 }
 
 /** Receives one run's event stream and captured lines, in the order in which they were read. */
-final class RunFeed private[consolidation] (consolidation: Consolidation, newRun: RunAssembly) {
+final class RunFeed private[consolidation](consolidation: Consolidation, newRun: RunAssembly) {
 
   private val run = new GuardedByConsolidation(consolidation, newRun)
   private val endedEventStream = new GuardedByConsolidation(consolidation, Option.empty[AssembledEventStream])
@@ -281,13 +296,15 @@ final class RunFeed private[consolidation] (consolidation: Consolidation, newRun
   /**
    * Adds the next event of the run's event stream.
    *
-   * @throws java.lang.IllegalStateException if the run's event stream or the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`.
+   *                                         Also if the run's event stream has ended. The message then names the run's
+   *                                         module, such as `the event stream of a run under core.test has ended`.
    */
   def add(event: RunEvent): Unit =
     consolidation.feed {
       val module = run.get.module
       if (endedEventStream.get.nonEmpty) {
-        throw new IllegalStateException(s"the event stream of a run under ${module.value} has ended")
+        throw new IllegalStateException(s"the event stream of a run under ${ module.value } has ended")
       }
       val decoded = event.decoded
       run.set(run.get.added(decoded))
@@ -306,7 +323,7 @@ final class RunFeed private[consolidation] (consolidation: Consolidation, newRun
    * Adds the next line captured from the run's processes. Lines can still be added after the run's event stream has
    * ended.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   def add(line: CapturedLine): Unit =
     consolidation.feed {
@@ -333,20 +350,36 @@ final class RunFeed private[consolidation] (consolidation: Consolidation, newRun
       run.set(run.get.withAssigned(classes))
     }
 
-  private[consolidation] def assembled: AssembledRun =
-    run.get.assembled(
-      endedEventStream.get.getOrElse(throw new IllegalStateException(s"the event stream of a run under ${run.get.module.value} has not ended"))
-    )
+  private[consolidation] def requireEventStreamEnded(): Unit =
+    if (endedEventStream.get.isEmpty) {
+      throw eventStreamNotEnded
+    }
+
+  private[consolidation] def assembled: AssembledRun = run.get.assembled(endedEventStream.get.getOrElse(throw eventStreamNotEnded))
+
+  private def eventStreamNotEnded: IllegalStateException =
+    new IllegalStateException(s"the event stream of a run under ${ run.get.module.value } has not ended")
+}
+
+/**
+ * A consolidation that has ended.
+ *
+ * @param state the consolidation's final state
+ */
+final class EndedConsolidation private[consolidation](consolidation: Consolidation, val state: ConsolidationState) {
+
+  /** Writes the consolidation to each writer, in the order given. Blocks every method of the consolidation except its `state`. */
+  def write(writers: Seq[ConsolidatedWriter]): Unit = consolidation.write(writers)
 }
 
 /** A run whose event stream has ended. */
-final class EndedRun private[consolidation] (feed: RunFeed) {
+final class EndedRun private[consolidation](feed: RunFeed) {
 
   /**
    * Records the test classes that were assigned to the run. A run that was assigned test classes but ran none of them
    * still has a line in the human-readable output.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   private[scalatest] def addAssignedTestClasses(classes: Iterable[TestClassName]): Unit = feed.addAssigned(classes)
 }

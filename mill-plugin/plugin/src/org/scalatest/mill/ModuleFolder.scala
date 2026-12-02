@@ -1,5 +1,7 @@
 package org.scalatest.mill
 
+import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import org.scalatest.consolidation.ModuleName
 
@@ -13,5 +15,14 @@ private[mill] object ModuleFolder {
       s"The module folder of ${module.value} must be a subfolder of $normalisedModulesFolder, but is $moduleFolder"
     )
     moduleFolder
+  }
+
+  /** Removes the module's folder inside `modulesFolder`, with all it holds, and creates it again, empty. */
+  def cleared(modulesFolder: Path, module: ModuleName): Path = {
+    val moduleFolder = inside(modulesFolder, module)
+    if (Files.exists(moduleFolder, LinkOption.NOFOLLOW_LINKS)) {
+      Folder.delete(moduleFolder)
+    }
+    Files.createDirectories(moduleFolder)
   }
 }
