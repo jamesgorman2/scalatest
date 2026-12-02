@@ -8,23 +8,24 @@ import org.scalatest.consolidation.ModuleName
  * A build that selects, from the modules it is given, those the module selectors name, and resolves each module
  * selector to the module it names. It checks each module as runnable unless told otherwise. Inside a module's run, it
  * runs a module that holds sample suites by adding to the consolidation the run of those suites its class globs keep,
- * and any other module by writing one line of its stdout to the consolidation. It records each step it takes, each
- * module it runs and each test that runs.
+ * and any other module by writing one line of its stdout to the consolidation. It never enters the run of a module
+ * upstream of whose tests a task fails. It records each step it takes, each module it is asked to run and each test
+ * that runs.
  */
 private[mill] final class RecordingTestCommandBuild(
     modules: Seq[SelectedModule[Unit]],
     suites: Map[ModuleName, Seq[SampleSuite]] = Map.empty,
     checkFailures: Map[ModuleName, String] = Map.empty,
     checks: Map[ModuleName, ModuleCheck] = Map.empty,
-    runFailures: Map[ModuleName, String] = Map.empty,
+    upstreamFailures: Map[ModuleName, String] = Map.empty,
     steps: RecordedSteps = new RecordedSteps
 ) extends TestCommandBuild[Unit] {
 
-  private var ranModules = Seq.empty[RunnableModule[Unit]]
+  private var modulesAskedToRun = Seq.empty[RunnableModule[Unit]]
 
   val testsRun: TestsRun = new TestsRun
 
-  def ran: Seq[RunnableModule[Unit]] = ranModules
+  def askedToRun: Seq[RunnableModule[Unit]] = modulesAskedToRun
 
   def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[Unit]] = {
     steps.take("select the modules")
@@ -45,12 +46,12 @@ private[mill] final class RecordingTestCommandBuild(
     moduleRuns.foreach { moduleRun =>
       val module = moduleRun.module
       steps.take(s"run ${module.name.value}")
-      // A failing run stands for a task upstream of the module's tests failing, so the module's run is never entered.
-      if (!runFailures.contains(module.name))
+      // Mill skips every task downstream of a failed one.
+      if (!upstreamFailures.contains(module.name))
         moduleRun.enter(addRunOrOutput(module, classGlobs, consolidation))
     }
-    ranModules = ranModules ++ moduleRuns.map(_.module)
-    module => runFailures.get(module.name)
+    modulesAskedToRun = modulesAskedToRun ++ moduleRuns.map(_.module)
+    module => upstreamFailures.get(module.name)
   }
 
   private def addRunOrOutput(module: RunnableModule[Unit], classGlobs: Seq[ClassGlob], consolidation: Consolidation): Unit =
@@ -68,9 +69,9 @@ private[mill] final class RecordingTestCommandBuild(
       suites: Map[ModuleName, Seq[SampleSuite]] = this.suites,
       checkFailures: Map[ModuleName, String] = this.checkFailures,
       checks: Map[ModuleName, ModuleCheck] = this.checks,
-      runFailures: Map[ModuleName, String] = this.runFailures
+      upstreamFailures: Map[ModuleName, String] = this.upstreamFailures
   ): RecordingTestCommandBuild =
-    new RecordingTestCommandBuild(modules, suites, checkFailures, checks, runFailures, steps)
+    new RecordingTestCommandBuild(modules, suites, checkFailures, checks, upstreamFailures, steps)
 
   /** This build, also holding the module, which its check gives `check`. */
   def withModule(module: SelectedModule[Unit], check: ModuleCheck): RecordingTestCommandBuild =
@@ -86,10 +87,10 @@ private[mill] final class RecordingTestCommandBuild(
     copy(modules = modules :+ module, checkFailures = checkFailures.updated(module.name, message))
   }
 
-  /** This build, also holding the JVM module `name`, whose run fails with `failure` without entering the module's run. */
-  def withModuleFailingItsRun(name: String, failure: String): RecordingTestCommandBuild = {
+  /** This build, also holding the JVM module `name`, in which a task upstream of the module's tests fails with `failure`. */
+  def withModuleFailingUpstreamOfItsTests(name: String, failure: String): RecordingTestCommandBuild = {
     val module = RecordingTestCommandBuild.jvmModule(name)
-    copy(modules = modules :+ module, runFailures = runFailures.updated(module.name, failure))
+    copy(modules = modules :+ module, upstreamFailures = upstreamFailures.updated(module.name, failure))
   }
 
   /** This build, with the module holding `moduleSuites` in place of its own. */

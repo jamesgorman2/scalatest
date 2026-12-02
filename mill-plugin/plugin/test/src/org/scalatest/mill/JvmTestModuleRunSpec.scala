@@ -85,7 +85,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
 
   private val forkGroupPerClass: Seq[Seq[TestClassName]] = Seq(Seq(TestClassName("samples.A1")), Seq(TestClassName("samples.B1")))
 
-  private def moduleRun(settings: JvmTestModuleRun.WorkerSettings, launcher: WorkerLauncher): JvmTestModuleRun =
+  private def jvmTestModuleRun(settings: JvmTestModuleRun.WorkerSettings, launcher: WorkerLauncher): JvmTestModuleRun =
     new JvmTestModuleRun(
       module,
       settings,
@@ -104,7 +104,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
     "the module sets testBatchFrameworkTasks" should {
       "launch every worker as a batch" in {
         val launcher = new RecordingLauncher
-        moduleRun(JvmTestModuleRun.WorkerSettings(forkGroupPerClass, testBatchFrameworkTasks = true, testParallelism = false, jobs = 1), launcher)
+        jvmTestModuleRun(JvmTestModuleRun.WorkerSettings(forkGroupPerClass, testBatchFrameworkTasks = true, testParallelism = false, jobs = 1), launcher)
           .execute(new ConsolidationUnderTest().consolidation)
         launcher.launches.map(launch => (launch.kind, launch.worker)) shouldBe Seq(LaunchKind.Batch -> workerOf(0, 0), LaunchKind.Batch -> workerOf(1, 0))
       }
@@ -113,7 +113,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
         val launcher = new RecordingLauncher
         val twoClassesPerForkGroup =
           Seq(Seq(TestClassName("samples.A1"), TestClassName("samples.A2")), Seq(TestClassName("samples.B1"), TestClassName("samples.B2")))
-        moduleRun(JvmTestModuleRun.WorkerSettings(twoClassesPerForkGroup, testBatchFrameworkTasks = true, testParallelism = true, jobs = 4), launcher)
+        jvmTestModuleRun(JvmTestModuleRun.WorkerSettings(twoClassesPerForkGroup, testBatchFrameworkTasks = true, testParallelism = true, jobs = 4), launcher)
           .execute(new ConsolidationUnderTest().consolidation)
         launcher.launches.map(launch => (launch.kind, launch.worker)) shouldBe Seq(LaunchKind.Batch -> workerOf(0, 0), LaunchKind.Batch -> workerOf(1, 0))
       }
@@ -122,7 +122,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
     "the module does not set testBatchFrameworkTasks" should {
       "launch every worker from Mill's test queue" in {
         val launcher = new RecordingLauncher
-        moduleRun(JvmTestModuleRun.WorkerSettings(forkGroupPerClass, testBatchFrameworkTasks = false, testParallelism = false, jobs = 1), launcher)
+        jvmTestModuleRun(JvmTestModuleRun.WorkerSettings(forkGroupPerClass, testBatchFrameworkTasks = false, testParallelism = false, jobs = 1), launcher)
           .execute(new ConsolidationUnderTest().consolidation)
         launcher.launches.map(launch => (launch.kind, launch.worker)) shouldBe Seq(LaunchKind.Queue -> workerOf(0, 0), LaunchKind.Queue -> workerOf(1, 0))
       }
@@ -135,7 +135,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
 
       "give each worker the runner argument that names its event log" in {
         val launcher = new RecordingLauncher
-        moduleRun(settings, launcher).execute(new ConsolidationUnderTest().consolidation)
+        jvmTestModuleRun(settings, launcher).execute(new ConsolidationUnderTest().consolidation)
         launcher.launches.map(launch => (launch.worker, launch.runnerArguments)) shouldBe Seq(
           workerOf(0, 0) -> RunnerArgument.forEventLogFile(firstWorkersEventLog),
           workerOf(0, 1) -> RunnerArgument.forEventLogFile(secondWorkersEventLog)

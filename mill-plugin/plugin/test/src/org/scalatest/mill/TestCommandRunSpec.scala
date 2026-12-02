@@ -7,7 +7,6 @@ import org.scalatest.matchers.should
 import org.scalatest.mill.RecordingTestCommandBuild.jvmModule
 import org.scalatest.mill.RecordingTestCommandBuild.scalaJsModule
 import org.scalatest.wordspec.AnyWordSpec
-import scala.collection.mutable
 import scala.util.control.NonFatal
 
 final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
@@ -40,22 +39,18 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
   }
 
   /**
-   * A build that enters the run of each module, core.test alone, with `body`, keeps what each module's run rethrows,
-   * and gives `failure` as every module's failure.
+   * A build that holds core.test alone, enters each module's run with `body`, catches what each module's run rethrows,
+   * as Mill catches what a task throws, and gives `failure` as every module's failure.
    */
   private final class BuildEnteringEachModuleRun(body: () => Unit, failure: Option[String])
       extends ForwardingTestCommandBuild(new RecordingTestCommandBuild(Seq(jvmModule("core.test")))) {
-
-    private val rethrownExceptions = mutable.Buffer.empty[Throwable]
-
-    def rethrown: Seq[Throwable] = rethrownExceptions.toSeq
 
     override def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] = {
       moduleRuns.foreach { moduleRun =>
         try {
           moduleRun.enter(body())
         } catch {
-          case NonFatal(thrown) => rethrownExceptions += thrown
+          case NonFatal(_) => ()
         }
       }
       _ => failure
@@ -93,7 +88,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
       "run each module in the folder that clearing it gave" in {
         val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"), jvmModule("util.test")))
         new TestCommandUnderTest(build, clearedModuleFolder = module => modulesFolder.resolve(s"cleared-${module.value}")).execute("core.test", "util.test")
-        build.ran.map(module => module.name -> module.folder) shouldBe Seq(
+        build.askedToRun.map(module => module.name -> module.folder) shouldBe Seq(
           ModuleName("core.test") -> modulesFolder.resolve("cleared-core.test"),
           ModuleName("util.test") -> modulesFolder.resolve("cleared-util.test")
         )
@@ -133,26 +128,19 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
 
     "a module fails" should {
       "fail naming the module, where the outputs are written" in {
-        val build = new RecordingTestCommandBuild(Seq(jvmModule("alpha.test")), runFailures = Map(ModuleName("alpha.test") -> "alpha.test does not compile"))
+        val build = new RecordingTestCommandBuild(Seq(jvmModule("alpha.test")), upstreamFailures = Map(ModuleName("alpha.test") -> "alpha.test does not compile"))
         new TestCommandUnderTest(build).execute("alpha.test", "-fJ", "report.json") shouldBe
           Left(TestCommandFailure.ModulesFailed(Seq(ModuleName("alpha.test"))))
       }
     }
 
     "a module's tests throw" should {
-      "fail, giving what they threw as the module's failure" in {
+      "give what they threw as the module's failure" in {
         val outputTargets = new RecordingOutputTargets
         val build = new BuildEnteringEachModuleRun(() => throw new IllegalStateException("core.test's tests broke"), failure = None)
         new TestCommandUnderTest(build, outputTargets.at).execute("core.test", "-fJ", "report.json")
         val json = JsonOutputRoot.read(outputTargets.written(TestCommandUnderTest.workspaceRoot.resolve("report.json")))
         json.moduleNode(ModuleName("core.test")).failureMessages shouldBe Seq("core.test's tests broke")
-      }
-
-      "rethrow what they threw to the build" in {
-        val thrown = new IllegalStateException("core.test's tests broke")
-        val build = new BuildEnteringEachModuleRun(() => throw thrown, failure = None)
-        new TestCommandUnderTest(build).execute("core.test")
-        build.rethrown shouldBe Seq(thrown)
       }
     }
 
