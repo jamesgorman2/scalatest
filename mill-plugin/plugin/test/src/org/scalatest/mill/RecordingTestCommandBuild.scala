@@ -6,10 +6,10 @@ import org.scalatest.consolidation.ModuleName
 
 /**
  * A build that selects, from the modules it is given, those the module selectors name, and resolves each module
- * selector to the module it names. It checks each module as runnable unless told otherwise. It runs a module that holds
- * sample suites by adding to the consolidation the run of those suites its class globs keep, and any other module by
- * writing one line of its stdout to the consolidation. It records each step it takes, each module it runs and each test
- * that runs.
+ * selector to the module it names. It checks each module as runnable unless told otherwise. Inside a module's run, it
+ * runs a module that holds sample suites by adding to the consolidation the run of those suites its class globs keep,
+ * and any other module by writing one line of its stdout to the consolidation. It records each step it takes, each
+ * module it runs and each test that runs.
  */
 private[mill] final class RecordingTestCommandBuild(
     modules: Seq[SelectedModule[Unit]],
@@ -41,19 +41,25 @@ private[mill] final class RecordingTestCommandBuild(
     module => checkFailures.get(module.name).toLeft(checks.getOrElse(module.name, RecordingTestCommandBuild.runnableCheck))
   }
 
-  def run(modules: Seq[RunnableModule[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] = {
-    modules.foreach { module =>
+  def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] = {
+    moduleRuns.foreach { moduleRun =>
+      val module = moduleRun.module
       steps.take(s"run ${module.name.value}")
-      suites.get(module.name) match {
-        case Some(moduleSuites) =>
-          val keptSuites = moduleSuites.filter(suite => ClassGlob.keeping(classGlobs)(suite.className))
-          SampleSuite.addRun(consolidation, module.name, keptSuites.map(_.recordingRunsIn(testsRun)))
-        case None => consolidation.addModuleOutput(module.name, CapturedLine.Stdout(s"${module.name.value} ran"))
-      }
+      // A failing run stands for a task upstream of the module's tests failing, so the module's run is never entered.
+      if (!runFailures.contains(module.name))
+        moduleRun.enter(addRunOrOutput(module, classGlobs, consolidation))
     }
-    ranModules = ranModules ++ modules
+    ranModules = ranModules ++ moduleRuns.map(_.module)
     module => runFailures.get(module.name)
   }
+
+  private def addRunOrOutput(module: RunnableModule[Unit], classGlobs: Seq[ClassGlob], consolidation: Consolidation): Unit =
+    suites.get(module.name) match {
+      case Some(moduleSuites) =>
+        val keptSuites = moduleSuites.filter(suite => ClassGlob.keeping(classGlobs)(suite.className))
+        SampleSuite.addRun(consolidation, module.name, keptSuites.map(_.recordingRunsIn(testsRun)))
+      case None => consolidation.addModuleOutput(module.name, CapturedLine.Stdout(s"${module.name.value} ran"))
+    }
 
   def allowingWritesAnywhere[A](write: => A): A = steps.allowingWritesAnywhere(write)
 
@@ -80,7 +86,7 @@ private[mill] final class RecordingTestCommandBuild(
     copy(modules = modules :+ module, checkFailures = checkFailures.updated(module.name, message))
   }
 
-  /** This build, also holding the JVM module `name`, whose run fails with `failure`. */
+  /** This build, also holding the JVM module `name`, whose run fails with `failure` without entering the module's run. */
   def withModuleFailingItsRun(name: String, failure: String): RecordingTestCommandBuild = {
     val module = RecordingTestCommandBuild.jvmModule(name)
     copy(modules = modules :+ module, runFailures = runFailures.updated(module.name, failure))

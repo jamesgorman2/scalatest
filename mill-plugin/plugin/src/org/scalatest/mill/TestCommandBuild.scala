@@ -18,8 +18,11 @@ private[mill] trait TestCommandBuild[M] {
   /** Checks every module together, and gives each one's check, or the message of its failure. */
   def check(modules: Seq[SelectedModule[M]]): SelectedModule[M] => Either[String, ModuleCheck]
 
-  /** Runs every module's tests together, and gives the message of each one's failure, where it failed. */
-  def run(modules: Seq[RunnableModule[M]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[M] => Option[String]
+  /**
+   * Runs every module's tests together, each in its module's run, and gives the message of each one's failure, where it
+   * failed.
+   */
+  def run(moduleRuns: Seq[ModuleRun[M]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[M] => Option[String]
 
   def allowingWritesAnywhere[A](write: => A): A
 }

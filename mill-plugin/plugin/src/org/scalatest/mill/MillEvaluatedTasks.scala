@@ -34,12 +34,9 @@ private[mill] object MillEvaluatedTasks {
       case _ => None
     }
 
-  private def errorOf(failing: ExecResult.Failing[?]): String = {
-    val error = failing match {
-      case failure: ExecResult.Failure[?] => failure.msg
-      case exception: ExecResult.Exception => ThrownException.from(exception.throwable).error
+  private def errorOf(failing: ExecResult.Failing[?]): String =
+    failing match {
+      case failure: ExecResult.Failure[?] => failure.msg.strip
+      case exception: ExecResult.Exception => ThrownException.errorOf(exception.throwable)
     }
-    // A failed Coursier resolution reaches a task as an exception whose message begins and ends with a line break.
-    error.strip
-  }
 }
