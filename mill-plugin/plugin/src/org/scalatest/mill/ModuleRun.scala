@@ -3,7 +3,7 @@ package org.scalatest.mill
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * One module's run of its tests, which the build enters once, from any thread, with the body that runs those tests.
+ * One module's run of its tests. The build calls `enter` once, from any thread, with the body that runs the tests.
  *
  * @param module the module whose tests the body runs
  */

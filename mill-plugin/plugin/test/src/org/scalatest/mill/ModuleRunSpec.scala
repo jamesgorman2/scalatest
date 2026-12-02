@@ -18,7 +18,7 @@ final class ModuleRunSpec extends AnyWordSpec with should.Matchers {
     }
 
     "entered a second time" should {
-      "refuse, without running the body" in {
+      "throw without running the body" in {
         val moduleRun = moduleRunOfCoreTest
         moduleRun.enter(())
         var ranAgain = false

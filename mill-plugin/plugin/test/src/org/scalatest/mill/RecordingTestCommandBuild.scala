@@ -5,12 +5,14 @@ import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ModuleName
 
 /**
- * A build that selects, from the modules it is given, those the module selectors name, and resolves each module
- * selector to the module it names. It checks each module as runnable unless told otherwise. Inside a module's run, it
- * runs a module that holds sample suites by adding to the consolidation the run of those suites its class globs keep,
- * and any other module by writing one line of its stdout to the consolidation. It never enters the run of a module
- * upstream of whose tests a task fails. It records each step it takes, each module it is asked to run and each test
- * that runs.
+ * A build that:
+ *
+ *  - selects the given modules the module selectors name, and resolves each selector to its module;
+ *  - checks each module as runnable unless told otherwise;
+ *  - inside each module's `ModuleRun`, adds to the consolidation the run of the module's sample suites that the class
+ *    globs keep or, for a module without sample suites, one line of its stdout;
+ *  - never enters the `ModuleRun` of a module whose tests depend on a failed task;
+ *  - records each step it takes, each module it is asked to run and each test that runs.
  */
 private[mill] final class RecordingTestCommandBuild(
     modules: Seq[SelectedModule[Unit]],
@@ -87,7 +89,7 @@ private[mill] final class RecordingTestCommandBuild(
     copy(modules = modules :+ module, checkFailures = checkFailures.updated(module.name, message))
   }
 
-  /** This build, also holding the JVM module `name`, in which a task upstream of the module's tests fails with `failure`. */
+  /** This build, also holding the JVM module `name`, whose tests depend on a task that fails with `failure`. */
   def withModuleFailingUpstreamOfItsTests(name: String, failure: String): RecordingTestCommandBuild = {
     val module = RecordingTestCommandBuild.jvmModule(name)
     copy(modules = modules :+ module, upstreamFailures = upstreamFailures.updated(module.name, failure))

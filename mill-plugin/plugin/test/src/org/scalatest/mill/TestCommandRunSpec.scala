@@ -39,8 +39,8 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
   }
 
   /**
-   * A build that holds core.test alone, enters each module's run with `body`, catches what each module's run rethrows,
-   * as Mill catches what a task throws, and gives `failure` as every module's failure.
+   * A build that holds only core.test. It calls `enter` on each `ModuleRun` with `body` and catches what that rethrows,
+   * as Mill catches a task's exception. It gives `failure` as every module's failure.
    */
   private final class BuildEnteringEachModuleRun(body: () => Unit, failure: Option[String])
       extends ForwardingTestCommandBuild(new RecordingTestCommandBuild(Seq(jvmModule("core.test")))) {
@@ -144,8 +144,8 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "a module's tests ran, and the build gives a failure for the module" should {
-      "not give the module that failure" in {
+    "a module's tests ran but the build reports a failure for it" should {
+      "ignore the build's failure" in {
         val build = new BuildEnteringEachModuleRun(() => (), failure = Some("core.test.compile Compilation failed"))
         new TestCommandUnderTest(build).execute("core.test") shouldBe Right(())
       }
