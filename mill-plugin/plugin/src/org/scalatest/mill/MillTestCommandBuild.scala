@@ -22,13 +22,14 @@ private[mill] final class MillTestCommandBuild(evaluator: Evaluator, ctx: TaskCt
     resultsOf(modules)(module => ModuleCheckTask.of(module.handle))
 
   def run(
-      modules: Seq[RunnableModule[MillTestModule]],
+      moduleRuns: Seq[ModuleRun[MillTestModule]],
       classGlobs: Seq[ClassGlob],
       consolidation: Consolidation
   ): RunnableModule[MillTestModule] => Option[String] = {
     val workerCharset = OutputCapture.workerCharset(systemProperty)
-    val runResults = resultsOf(modules)(module => moduleRunTask(module, classGlobs, consolidation, workerCharset))
-    module => runResults(module).left.toOption
+    val moduleRunOf = moduleRuns.map(moduleRun => moduleRun.module -> moduleRun).toMap
+    val runResults = resultsOf(moduleRuns)(moduleRun => moduleRunTask(moduleRun, classGlobs, consolidation, workerCharset))
+    module => runResults(moduleRunOf(module)).left.toOption
   }
 
   // Mill's filesystem checker refuses writes outside this task's `dest`, such as to the files the -f arguments name.
@@ -43,33 +44,36 @@ private[mill] final class MillTestCommandBuild(evaluator: Evaluator, ctx: TaskCt
   // Each module's tests run in this task's body, downstream of only that module's inputs, so they start once that
   // module's inputs are evaluated.
   private def moduleRunTask(
-      runnable: RunnableModule[MillTestModule],
+      moduleRun: ModuleRun[MillTestModule],
       classGlobs: Seq[ClassGlob],
       consolidation: Consolidation,
       workerCharset: Charset
   ): Task[Unit] = {
+    val runnable = moduleRun.module
     val inputsTask = JvmTestModuleInputs.task(runnable.handle)
     val moduleFolder = os.Path(runnable.folder)
     Task.Anon {
       val inputs = inputsTask()
       val taskCtx = Task.ctx()
-      val moduleRun = new JvmTestModuleRun(
-        runnable.name,
-        inputs.workerSettings(taskCtx.jobs),
-        runnable.runArguments,
-        classGlobs,
-        runnable.folder,
-        new MillWorkerLauncher(inputs, runnable.runArguments, classGlobs, moduleFolder, taskCtx, ctx.log),
-        workerCharset,
-        EventLogFile.at,
-        ProcessExit.hasExited(ProcessExit.processHandleLookup),
-        10.millis,
-        JvmTestModuleRun.filesystemIgnoresCase
-      )
-      // Mill's filesystem checker refuses this task's writes to the module folder, as an anonymous task has no `dest`.
-      // Workers forked inside the block run with the checker off too.
-      BuildCtx.withFilesystemCheckerDisabled {
-        moduleRun.execute(consolidation)
+      moduleRun.enter {
+        val jvmTestModuleRun = new JvmTestModuleRun(
+          runnable.name,
+          inputs.workerSettings(taskCtx.jobs),
+          runnable.runArguments,
+          classGlobs,
+          runnable.folder,
+          new MillWorkerLauncher(inputs, runnable.runArguments, classGlobs, moduleFolder, taskCtx, ctx.log),
+          workerCharset,
+          EventLogFile.at,
+          ProcessExit.hasExited(ProcessExit.processHandleLookup),
+          10.millis,
+          JvmTestModuleRun.filesystemIgnoresCase
+        )
+        // Mill's filesystem checker refuses this task's writes to the module folder, as an anonymous task has no `dest`.
+        // Workers forked inside the block run with the checker off too.
+        BuildCtx.withFilesystemCheckerDisabled {
+          jvmTestModuleRun.execute(consolidation)
+        }
       }
     }
   }

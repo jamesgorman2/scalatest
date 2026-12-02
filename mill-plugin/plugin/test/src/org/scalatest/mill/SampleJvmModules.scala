@@ -51,7 +51,7 @@ private[mill] final class SampleJvmModules {
   /** The module's tests run into a consolidation that has then ended, with no class glob and no ScalaTest argument. */
   def consolidationAfterRunning(module: ModuleName): ConsolidationUnderTest = {
     val consolidationUnderTest = new ConsolidationUnderTest(() => clock.now())
-    moduleRun(module, RunArguments.from(Nil, Nil), Nil, folderOf(module)).execute(consolidationUnderTest.consolidation)
+    jvmTestModuleRun(module, RunArguments.from(Nil, Nil), Nil, folderOf(module)).execute(consolidationUnderTest.consolidation)
     consolidationUnderTest.end()
     consolidationUnderTest
   }
@@ -69,7 +69,7 @@ private[mill] final class SampleJvmModules {
   private def sampleModule(module: ModuleName): SampleJvmModule =
     modules.getOrElse(module, throw new IllegalArgumentException(s"the build has no module ${module.value}"))
 
-  /** A build that selects and checks the modules added so far, when it is asked to, and runs each by its `JvmTestModuleRun`. */
+  /** A build that selects and checks the modules added so far, when it is asked to, and runs each by its `JvmTestModuleRun`, inside the module's run. */
   private def build: TestCommandBuild[Unit] =
     new ForwardingTestCommandBuild(
       new RecordingTestCommandBuild(
@@ -78,13 +78,16 @@ private[mill] final class SampleJvmModules {
       )
     ) {
 
-      override def run(modules: Seq[RunnableModule[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] = {
-        modules.foreach(module => moduleRun(module.name, module.runArguments, classGlobs, module.folder).execute(consolidation))
+      override def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] = {
+        moduleRuns.foreach { moduleRun =>
+          val module = moduleRun.module
+          moduleRun.enter(jvmTestModuleRun(module.name, module.runArguments, classGlobs, module.folder).execute(consolidation))
+        }
         _ => None
       }
     }
 
-  private def moduleRun(module: ModuleName, runArguments: RunArguments, classGlobs: Seq[ClassGlob], folder: Path): JvmTestModuleRun = {
+  private def jvmTestModuleRun(module: ModuleName, runArguments: RunArguments, classGlobs: Seq[ClassGlob], folder: Path): JvmTestModuleRun = {
     val sample = sampleModule(module)
     new JvmTestModuleRun(
       module,
