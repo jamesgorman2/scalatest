@@ -332,3 +332,11 @@ This repository's full plugin run, `mill.bat --no-daemon plugin.test.testForked 
 
 When a full run fails only in this scenario, re-run that spec alone, as `mill.bat --no-daemon plugin.integration.testOnly org.scalatest.mill.MillBspServerSpec`, before treating the change as broken, and report both runs as test evidence. Any other failure, in this spec or elsewhere, is not covered.
 </learning>
+
+<learning>
+date: 2026-12-02
+---
+In Mill 1.3.1 a task cannot detect a failed write to its console. `Task.log.streams.out` is a `PrintStream` over a `LineBufferingOutputStream`, which hands each line to the prompt logger. The prompt logger writes it to a second, inner `PrintStream` that a separate pumper thread drains to the real console (`mill/internal/PrefixLogger.scala`, `mill/internal/PromptLogger.scala`, `mill/internal/BspLogger.scala`). An I/O failure stops at the inner stream: the task's stream neither throws nor sets `checkError()`.
+
+So do not design error handling for a failed console write in a plugin; an exception from code that writes to the task's stdout is a defect. Put anything that must survive such a defect, such as report files, before the console write. A unit test that puts a `PrintStream` over a failing `OutputStream` does not model Mill's stream.
+</learning>
