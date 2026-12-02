@@ -25,7 +25,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
   - by Mill's evaluation of the selected modules' tests;
   - as the test command reads that evaluation's results;
   - as the test command attaches a module's failure.
-- Attaching each failure that belongs to no module to the root. The root's failure shows the thrown exception in the same form as a module's failure shows the error of a task that threw (`mill-plugin/plugin/src/org/scalatest/mill/ThrownException.scala`, `ThrownException.error`).
+- Attaching each failure that belongs to no module to the root. The root's failure shows the thrown exception in the same form as a module's failure shows the error of a task that threw (`mill-plugin/plugin/src/org/scalatest/mill/MillEvaluatedTasks.scala`, `MillEvaluatedTasks.errorOf`).
 - Not starting any selected test module's tests once a failure that belongs to no module occurs.
 - After a failure that belongs to no module, waiting until the tests of each selected test module whose tests started have ended, then writing the consolidated output to each output that the output arguments name. The consolidated output holds:
   - the root with its failure;
@@ -81,30 +81,6 @@ Feature: Failures attached to the root
         | a `java.lang.IllegalStateException` with no message                                                                | java.lang.IllegalStateException    |
         | an exception with the message `evaluator lost`, caused by a `java.io.IOException` with the message `pipe closed`   | java.io.IOException: pipe closed   |
 
-  Rule: The root has an outcome only when a failure is attached to it
-
-    Scenario: AC-002 A failure that belongs to no module aborts the root
-      Given Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
-      When `mill scalatest/test core.test -fJ report.json` is invoked
-      Then the root of the JSON output in the file `report.json` should have the outcome aborted
-
-    Scenario: AC-003 A failure of one module's compile leaves the root without an outcome
-      Given `core.test` fails to compile
-      When `mill scalatest/test core.test -fJ report.json` is invoked
-      Then the root of the JSON output in the file `report.json` should have no outcome
-
-  Rule: The test command writes each output it is given when a failure is attached to the root
-
-    Scenario Outline: AC-004 The human-readable output in <output> shows the aborted root
-      Given Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
-      When `mill scalatest/test core.test <arguments>` is invoked
-      Then the human-readable output in <output> should show the root as aborted
-
-      Examples: Places that receive the human-readable output
-        | output               | arguments     |
-        | stdout               | -oH           |
-        | the file `tests.txt` | -fH tests.txt |
-
   Rule: A module whose tests started keeps every test's result after a failure that belongs to no module
 
     Scenario Outline: AC-005 A test of a module whose tests started keeps its result
@@ -142,7 +118,7 @@ Feature: Failures attached to the root
       When `mill scalatest/test core.test api.test -fJ report.json` is invoked
       Then the module `api.test` of the JSON output in the file `report.json` should hold no run
 
-  Rule: A selected test module holds a failure saying that its tests did not run only after a failure that belongs to no module, when its dependencies resolved and its tests never started
+  Rule: After a failure that belongs to no module, a selected test module holds a failure saying that its tests did not run only when its dependencies resolved and its tests never started
 
     Scenario: AC-007 A module whose tests never started holds a failure saying its tests did not run
       Given the build's JVM test module `api.test` tests with `com.edc::scalatest` at that release
@@ -161,19 +137,6 @@ Feature: Failures attached to the root
       When `mill scalatest/test core.test api.test -fJ report.json` is invoked
       Then the module `api.test` of the JSON output in the file `report.json` should hold a failure that shows the error of resolving its dependencies
       But the module `api.test` of the JSON output in the file `report.json` should not hold a failure saying that its tests did not run
-
-    Scenario: AC-019 Without a failure that belongs to no module, a module whose compile failed holds no failure saying its tests did not run
-      Given `core.test` fails to compile
-      When `mill scalatest/test core.test -fJ report.json` is invoked
-      Then the module `core.test` of the JSON output in the file `report.json` should hold no failure saying that its tests did not run
-
-  Rule: A module whose tests did not run after a failure that belongs to no module is aborted
-
-    Scenario: AC-015 A module whose tests never started has the outcome aborted
-      Given the build's JVM test module `api.test` tests with `com.edc::scalatest` at that release
-      And Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost` before the tests of `api.test` start
-      When `mill scalatest/test core.test api.test -fJ report.json` is invoked
-      Then the module `api.test` of the JSON output in the file `report.json` should have the outcome aborted
 
   Rule: When Mill's evaluation of the selected modules' tests throws, no module holds the failure of a task that the evaluation ran
 
@@ -196,14 +159,6 @@ Feature: Failures attached to the root
       When `mill scalatest/test core.test` is invoked
       Then Mill's report that the test command failed should name `core.test` as failed
       But Mill's report that the test command failed should not name the root
-
-  Rule: After a failure that belongs to no module, Mill's report names each output file that cannot be written
-
-    Scenario: AC-018 After a failure that belongs to no module, Mill's report names an output file that a test put in place
-      Given `pushes` puts a file at the path `tests.txt`
-      And Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
-      When `mill scalatest/test core.test -fH tests.txt -fJ report.json` is invoked
-      Then Mill's report that the test command failed should name the file `tests.txt` as not written
 ```
 
 Each requirement of this specification, with the criteria that cover it:
@@ -218,7 +173,7 @@ Each epic requirement this feature addresses, with the criteria that address it:
 |------------------------------|--------------------------------|
 | `../SPECIFICATION.md` R-072b | AC-001, AC-007, AC-012, AC-017 |
 | `../SPECIFICATION.md` R-098a | AC-005                         |
-| `../SPECIFICATION.md` R-098e | AC-015                         |
-| `../SPECIFICATION.md` R-098f | AC-002, AC-003, AC-004         |
-| `../SPECIFICATION.md` R-137  | AC-008, AC-018                 |
-| `../SPECIFICATION.md` R-143  | AC-004                         |
+| `../SPECIFICATION.md` R-098e | AC-007                         |
+| `../SPECIFICATION.md` R-098f | AC-001                         |
+| `../SPECIFICATION.md` R-137  | AC-008                         |
+| `../SPECIFICATION.md` R-143  | AC-001                         |

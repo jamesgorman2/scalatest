@@ -12,7 +12,7 @@ An exception that `TestCommandBuild.run` throws, such as the one Mill's evaluati
 
 Neither `TestCommandRun` nor a module run names a Mill or os-lib type, and nothing that `plugin.test` loads builds a task, so `plugin.test` can load both (`.docs/learnings/mill-build-tooling.md`, 2026-11-27). `TestCommandRun` owns the consolidation from `Consolidation.start` until it writes the ended consolidation with `EndedConsolidation.write`, and returns either the `TestCommandFailure` the test command fails with or success.
 
-The runner has one catch, over everything from `Consolidation.start` up to `Consolidation.end`. Each non-fatal throw it catches is a failure that belongs to no module, and the runner attaches it to the root with `ThrownException.error`. After a caught throw, the runner still waits for the body of each module whose tests started, then ends the consolidation and writes it.
+The runner has one catch, over everything from the `TestCommandBuild.run` call up to `Consolidation.end`. Each non-fatal throw it catches is a failure that belongs to no module, and the runner attaches it to the root in the form that `MillEvaluatedTasks.errorOf` gives the error of a task that threw. After a caught throw, the runner still waits for the body of each module whose tests started, then ends the consolidation and writes it. The runner writes it, and chooses the `TestCommandFailure` it returns, through the same code as after a module's failure, so the existing tests of unwritable output files and of writing every output also cover a failure attached to the root.
 
 Two of the runner's dependencies shape this feature's tests:
 
@@ -30,7 +30,7 @@ What a caller or stub may rely on:
 - The runner calls the module-run dependency once, on the runner's own thread, after it attaches each failed check.
 - Each module run may be entered once, from any thread.
 - A module run runs its body only if it is entered before the module-run dependency returns or throws. A module run that is entered after the module-run dependency returns or throws does not run the body: it returns at once, and its module is one whose tests never started. The runner checks whether the dependency has returned or thrown, and records that a module's tests started, in one step under the runner's lock. No module's tests therefore start after the dependency returns or throws.
-- A module run that runs its body records the body's end and anything the body throws, then rethrows what the body threw. Because of the rethrow, Mill records the module's task as failed when the body throws, as Mill does today. The runner attaches what the body threw as the module's failure, in the text `EvaluatedTasks` gives for a task that threw.
+- A module run that runs its body records the body's end and anything the body throws, then rethrows what the body threw. Because of the rethrow, Mill records the module's task as failed when the body throws, as Mill does today. The runner attaches what the body threw as the module's failure, in the form `MillEvaluatedTasks.errorOf` gives the error of a task that threw.
 - The runner attaches a failure that belongs to no module to the root before it waits for any body to end. A body held open can therefore see the root's failure through `Consolidation.state`, which takes no lock.
 - The runner waits for the bodies on the runner's own thread, parked, so that the thread's state is `WAITING` or `TIMED_WAITING` while it waits.
 - After a failure that belongs to no module, the runner attaches a failure to each module whose tests are to run and whose module run did not run its body. That failure says that the module's tests did not run.
@@ -42,13 +42,13 @@ Every acceptance criterion in `SPECIFICATION.md` § Acceptance criteria is verif
 These translations hold in every scenario:
 
 - The Background's step that names a Mill 1.3.1 build needs no set-up. Each step saying that a JVM test module tests with `com.edc::scalatest` at that release makes that module one whose tests are to run: a selected test module whose dependencies resolved.
-- `core.test`'s stub body adds a run that reports `StackSuite` and `pushes` as succeeded, in the event-log lines that the existing unit tests write (`EventLogs`), except where a set-up below gives it another body.
+- `core.test`'s stub body adds a run that reports `StackSuite` and `pushes` as succeeded, built with `SampleSuite.addRun` and `SampleSuite.run`, except where a set-up below gives it another body.
 - The step that invokes `mill scalatest/test <arguments>` calls `TestCommandRun.execute` with those arguments. The runner writes each `-f` output to an in-memory target from `RecordingOutputTargets`, and each line of stdout to the `stdout` function it is given, which records the line as `TestCommandUnderTest` does.
 - In a step, `Mill's report that the test command failed` is the message of the `TestCommandFailure` the runner returns.
 
 ### Making a failure that belongs to no module occur
 
-The stub module-run dependency throws the exception the scenario names, after entering the module runs of the modules whose tests the scenario says have started. No test makes a failure that belongs to no module occur anywhere else, so a runner whose catch covers less than the span from `Consolidation.start` to `Consolidation.end` would pass every test.
+The stub module-run dependency throws the exception the scenario names, after entering the module runs of the modules whose tests the scenario says have started. An in-process test also makes a failure that belongs to no module occur at each other source that `SPECIFICATION.md` § Scope lists, so a runner whose catch covers less than the span from the `TestCommandBuild.run` call to `Consolidation.end` fails a test.
 
 ### Holding a started module open, and a module that had not started
 
@@ -56,12 +56,8 @@ The stub module-run dependency throws the exception the scenario names, after en
 - **The root's end time (AC-016)**: the runner, the stub body and the test share a stub `now` that moves forward on each read, such as `TickingClock`'s. Once released, the body stamps the event that ends `pushes` from that `now`. `Consolidation.end` reads the root's end time from the same `now`, so the root's end time is later than the end of `pushes` only where the runner calls `Consolidation.end` after its wait.
 - **A module that had not started (AC-014)**: the stub dependency starts a thread that, once `Consolidation.state` is failed, enters `api.test`'s module run, as would a task that Mill's executor starts after the evaluation has thrown. The stub dependency then throws. `core.test` is still running at the failure, and its body, once released, also waits until the `api.test` thread has returned from entering `api.test`'s module run. `api.test`'s stub body adds a run that reports `QueueSuite` and `enqueues` as succeeded. The runner cannot end the consolidation before `core.test`'s body ends, so an `api.test` body that wrongly ran would have added its run to the JSON output.
 
-### A file that a test put in place (AC-018)
-
-`core.test`'s stub body makes the `-fH` path's target unwritable through `RecordingOutputTargets`' `unwritable`. The runner's write of `tests.txt` then fails. Under Mill, the write fails the same way once `pushes` puts a file at that path, because `ConsolidatedOutputFile.write` opens its file with `CREATE_NEW`.
-
 ### Module failures without Mill
 
-- **Compile failure (AC-003, AC-009, AC-013, AC-019)**: the stub dependency never enters the module's run, as Mill skips a task downstream of a failed compile. Where the stub returns, the function it returns gives the module's failure as `EvaluatedTasks` writes a failed task: the compile task's name and its error. For AC-013 the stub throws instead of returning, so no compile failure reaches the runner.
+- **Compile failure (AC-009, AC-013)**: the stub dependency never enters the module's run, as Mill skips a task downstream of a failed compile. Where the stub returns, the function it returns gives the module's failure as `EvaluatedTasks` writes a failed task: the compile task's name and its error. For AC-013 the stub throws instead of returning, so no compile failure reaches the runner.
 - **Dependency-resolution failure (AC-012)**: the stub build's check of `api.test` fails.
 - **Discovery failure (AC-017)**: the stub dependency enters `core.test`'s module run on a new thread, as in the still-running set-up, and throws once the body has started. The body starts no test. Once released, the body throws an exception with the message `discovery broke`, as `JvmTestModuleRun`'s discovery throws inside the module's body.
