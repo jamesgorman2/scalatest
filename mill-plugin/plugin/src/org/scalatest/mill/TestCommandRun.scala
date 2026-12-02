@@ -84,8 +84,6 @@ private[mill] final class TestCommandRun[M](
 
 private[mill] object TestCommandRun {
 
-  // The runner takes the build's failure for a module only where the module's run did not run its body: where the body
-  // ran, what it threw, if anything, is the module's failure.
   private def failureOf[M](moduleRun: ModuleRun[M], runFailures: RunnableModule[M] => Option[String]): Option[String] =
     moduleRun.state match {
       case ModuleRun.State.NotEntered => runFailures(moduleRun.module)
