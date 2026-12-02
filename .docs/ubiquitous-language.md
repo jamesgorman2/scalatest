@@ -141,7 +141,7 @@ _Avoid_: Top node, report node, summary node
 _Context_: Consolidated output; unrelated to the run at the root of a test structure
 
 **Root failure**:
-An exception from within the consolidation library that cannot be attributed to a module, run, or the tests within it. If it occurs before the consolidated output is rendered, it will be attached to the root.
+An exception captured within the consolidation library that cannot be attributed to a module, run, or the tests within it. If it occurs before the consolidated output is rendered, it will be attached to the root.
 _Avoid_: global failure, unowned failure
 
 **Event stream**:
