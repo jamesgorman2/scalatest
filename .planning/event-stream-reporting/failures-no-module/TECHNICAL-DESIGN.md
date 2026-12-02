@@ -16,7 +16,7 @@ Neither `TestCommandRun`, a module run nor the gate names a Mill or os-lib type,
 
 ### Owning units
 
-Each rule of `SPECIFICATION.md` § Acceptance criteria and § Constraints, with the unit whose logic decides it:
+Each rule of `SPECIFICATION.md` § Acceptance criteria, with the unit whose logic decides it:
 
 - "A failure that belongs to no module is attached to the root": `TestCommandRun`, by its catch.
 - "The root has an outcome only when a failure is attached to it", and `../SPECIFICATION.md` R-098e and R-098f: `Consolidation.root`, which decides the outcome of the root and of each module as it builds them. The JSON and human-readable writers only write the outcome that each node carries. The failures attached to the root are those that `TestCommandRun`'s catch catches.
@@ -27,7 +27,6 @@ Each rule of `SPECIFICATION.md` § Acceptance criteria and § Constraints, with 
 - "No module's tests start after a failure that belongs to no module": the gate.
 - "After a failure that belongs to no module, a selected test module holds a failure saying that its tests did not run only when its dependencies resolved and its tests never started": `TestCommandRun`, from the gate's record of which module runs started.
 - "A module whose tests did not run after a failure that belongs to no module has the outcome aborted": `TestCommandRun`, which attaches the failure saying that the module's tests did not run, from the gate's record of which module runs started. `Consolidation.root` gives the module the outcome aborted because that failure is attached to it.
-- "When Mill's evaluation of the selected modules' tests throws, a module holds no failure of its compile or of any other task that its tests depend on", and R-001: `MillTestCommandBuild.run`, the seam to Mill. It lets the throw of `mill.api.Evaluator.execute` propagate, and so gives no task's failure. `TestCommandRun` reads the failure of a task that a module's tests depend on only from the function that a returning `TestCommandBuild.run` gives. No in-process test reaches `MillTestCommandBuild`.
 - "Mill's report that the test command failed names the root only when a failure is attached to it": `TestCommandRun`, by its choice of `TestCommandFailure`.
 
 `TestCommandRun`'s ports are `TestCommandBuild`, through which it reaches Mill; `now`, the clock it gives `Consolidation.start`; and the output targets and the `stdout` function that it writes the consolidated output to. `Consolidation.root` has no port. This feature changes no seam.
@@ -72,7 +71,8 @@ The JSON writer writes a node's `outcome` from the outcome that the node carries
 
 - `ConsolidatedRoot` and `ConsolidatedModule` become public, and only the library can construct them.
 - The root gives its outcome and its modules. A module gives its name and its outcome.
-- An outcome is optional, and its one value is aborted, a case of a new public enum.
+- An outcome is optional, and is a value of `NodeOutcome` (`dotty/consolidation/src/main/scala/org/scalatest/consolidation/RunAssembly.scala`), the enum that already gives the outcome of a suite, a scope and a test. The root and a module take only `NodeOutcome.Aborted`. A suite, a scope and a test take the values that `../ARCHITECTURE.md` § Modules § Consolidation library, **Consolidation**, lists, and this feature changes none of them.
+- `NodeOutcome` and its cases become public. Its other members stay `private[consolidation]`.
 - Every other member of the two nodes stays `private[consolidation]`: the times, the attachments, the runs, the build tool and the module selectors. `Attachments`, `TimeRange`, `ConsolidatedRun` and `AssembledRun` therefore stay private.
 
 The rest of the tree stays private because no caller reads it, and making it public would fix the shape of the run assembly for the plugin.

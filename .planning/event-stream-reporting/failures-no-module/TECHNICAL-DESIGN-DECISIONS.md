@@ -10,7 +10,7 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 
 **Reasoning** `Consolidation.root` already builds the one tree that every output is written from. `Consolidation.root` decides each node's outcome as it builds the node, and the writers only write that outcome, so the outcome that the tests read is the outcome that the outputs show, and the rule has one owner.
 
-**Costs** `ConsolidatedRoot`, `ConsolidatedModule` and an outcome type join the library's public API. Each read in a test builds the whole tree again, every run's assembly included.
+**Costs** `ConsolidatedRoot`, `ConsolidatedModule` and `NodeOutcome` join the library's public API, which then fixes every node's outcome values, `NodeOutcome.NotRun` included, and not only those of the root and a module. Each read in a test builds the whole tree again, every run's assembly included.
 
 **Settled by** [Which acceptance criteria that existing tests already prove does the spec keep?](https://github.com/jamesgorman2/scalatest/issues/356)
 

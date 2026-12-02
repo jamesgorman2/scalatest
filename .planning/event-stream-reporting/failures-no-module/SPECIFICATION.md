@@ -48,10 +48,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 - A failure that belongs to no module after which the tests of a started module end without returning control to the test command, such as when Mill stops a started module's tests as Mill's evaluation throws.
 - Output captured against the root or a module outside a run: [../ROADMAP.md](../ROADMAP.md) § 20. Output that belongs to no run.
 - Special handling of an interrupt, such as one from Ctrl-C.
-
-## Constraints
-
-- R-001 Mill 1.3.1 returns the results it recorded for an evaluation's tasks only as the value of `mill.api.Evaluator.execute` (`com.lihaoyi::mill-core-api:1.3.1`, `mill/api/Evaluator.scala`), so an evaluation that throws returns none of them. When Mill's evaluation of the selected modules' tests throws, the test command does not attach to a selected test module the failure of any task that the module's tests depend on, such as the module's compile.
+- Attaching to a selected test module the failure of its compile, or of any other task that its tests depend on, when Mill's evaluation of the selected modules' tests throws. No module gets such a failure, because Mill 1.3.1 returns no task results from an evaluation that throws (`com.lihaoyi::mill-core-api:1.3.1`, `mill.api.Evaluator.execute`).
 
 ## Acceptance criteria
 
@@ -146,15 +143,6 @@ Feature: Failures attached to the root
       When Priya runs the tests of `core.test` and `api.test`
       Then the module `api.test` should have the outcome aborted
 
-  Rule: When Mill's evaluation of the selected modules' tests throws, a module holds no failure of its compile or of any other task that its tests depend on
-
-    Scenario: AC-013 A module whose compile failed before Mill's evaluation threw holds no failure of its compile
-      Given the build has the JVM test module `api.test`
-      And `api.test` fails to compile
-      And Mill's evaluation of the selected modules' tests throws after the compile of `api.test` has failed
-      When Priya runs the tests of `core.test` and `api.test`
-      Then the module `api.test` of the JSON output should hold no failure that shows the error of its compile
-
   Rule: Mill's report that the test command failed names the root only when a failure is attached to it
 
     Scenario: AC-008 Mill's report of the failed test command names the failed root
@@ -168,12 +156,6 @@ Feature: Failures attached to the root
       Then Mill's report that the test command failed should name `core.test` as failed
       But Mill's report that the test command failed should not name the root
 ```
-
-Each requirement of this specification, with the criteria that cover it:
-
-| Requirement | Criteria |
-|-------------|----------|
-| R-001       | AC-013   |
 
 Each epic requirement this feature addresses, with the criteria that address it:
 
