@@ -18,15 +18,3 @@ class SqrtPropSpec extends AnyPropSpec {
     assert(math.sqrt(49.0) == 7.0)
   }
 }
-
-class ThrowingConstructorSpec extends AnyFunSuite {
-
-  // Throws only in the thread group a test names: other runs discover this suite too, and must construct it.
-  if (Thread.currentThread.getThreadGroup.getName == ThrowingConstructorSpec.threadGroupItsConstructorThrowsIn) {
-    throw new IllegalStateException("no config")
-  }
-}
-
-object ThrowingConstructorSpec {
-  val threadGroupItsConstructorThrowsIn: String = "constructs suites whose constructors throw"
-}

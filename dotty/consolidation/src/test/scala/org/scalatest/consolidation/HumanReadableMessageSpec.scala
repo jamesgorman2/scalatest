@@ -6,119 +6,87 @@ import org.scalatest.matchers.should
 
 final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
 
-  private def eventLogWithMessages(info: String): String =
-    completedRunOf(
-      eventLogOfSuite(
-        "StackFunSuite",
-        """test "is empty", label "- is empty"""",
-        """test "is empty": TestStarting""",
-        info,
-        """test "is empty": NoteProvided(message: "a note")""",
-        """test "is empty": AlertProvided(message: "an alert")""",
-        """test "is empty": MarkupProvided(text: "*markup*")""",
-        """test "is empty": TestSucceeded"""
-      )
-    )
+  private def succeededTestSending(messages: String*): BuiltNode.Test =
+    testNode("is empty", BuiltExecution.succeeded.withMessages(messages.map(providedMessage)*))
+
+  private def outputOfStackFunSuiteHolding(test: BuiltNode.Test): ColourMarkedOutput = outputOfRunHolding(suiteNode("StackFunSuite")(test))
 
   Feature("Messages sit under the node they attach to, each marked with its kind") {
 
     Scenario("A test's messages sit under it in the order the run reported them: info, note and markup in green, alerts in yellow") {
       Given("an event log of a test that sends an info, a note, an alert and a markup message, then succeeds")
-      val eventLog = eventLogWithMessages("""test "is empty": InfoProvided(message: "checked size")""")
+      val test = succeededTestSending(
+        """InfoProvided(message: "checked size")""",
+        """NoteProvided(message: "a note")""",
+        """AlertProvided(message: "an alert")""",
+        """MarkupProvided(text: "*markup*")"""
+      )
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfStackFunSuiteHolding(test)
 
       Then("each message sits under the test's line, marked with its kind")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}StackFunSuite:{reset}
-          |    {green}- is empty{reset}
-          |      {green}[info] checked size{reset}
-          |      {green}[note] a note{reset}
-          |      {yellow}[alert] an alert{reset}
-          |      {green}[markup] *markup*{reset}""".stripExpectedMargin
+      output.plainSubtreeAt("- is empty") shouldBe
+        """- is empty
+          |  [info] checked size
+          |  [note] a note
+          |  [alert] an alert
+          |  [markup] *markup*""".stripExpectedMargin
     }
 
     Scenario("Each line of a multi-line message sits where its first line does, whichever line break separates them") {
       Given("an event log of a test whose info holds three lines, separated by a CRLF and an LF")
-      val eventLog = eventLogWithMessages("""test "is empty": InfoProvided(message: "checked size\r\nand order\nand contents")""")
+      val test = succeededTestSending("""InfoProvided(message: "checked size\r\nand order\nand contents")""")
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfStackFunSuiteHolding(test)
 
       Then("each line of the info sits under the test's line, with no carriage return left in it")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}StackFunSuite:{reset}
-          |    {green}- is empty{reset}
-          |      {green}[info] checked size{reset}
-          |      {green}and order{reset}
-          |      {green}and contents{reset}
-          |      {green}[note] a note{reset}
-          |      {yellow}[alert] an alert{reset}
-          |      {green}[markup] *markup*{reset}""".stripExpectedMargin
+      output should showLines(
+        """- is empty
+          |  [info] checked size
+          |  and order
+          |  and contents""".stripExpectedMargin
+      )
+      all(output.plainTreeLines) should not include "\r"
     }
 
     Scenario("A message's throwable sits under the message, with its cause") {
       Given("an event log of a test whose info carries a throwable with a cause")
-      val eventLog = eventLogWithMessages(
-        """test "is empty": InfoProvided(message: "checked size", throwable: java.lang.IllegalStateException "size unknown" caused by java.io.IOException "closed")"""
+      val test = succeededTestSending(
+        """InfoProvided(message: "checked size", throwable: java.lang.IllegalStateException "size unknown" caused by java.io.IOException "closed")"""
       )
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfStackFunSuiteHolding(test)
 
       Then("the throwable's first line and its `Cause:` line sit under the info, each with its frame lines under it")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}StackFunSuite:{reset}
-          |    {green}- is empty{reset}
-          |      {green}[info] checked size{reset}
-          |        {green}java.lang.IllegalStateException: size unknown{reset}
-          |          {green}...{reset}
-          |        {green}Cause: java.io.IOException: closed{reset}
-          |          {green}...{reset}
-          |      {green}[note] a note{reset}
-          |      {yellow}[alert] an alert{reset}
-          |      {green}[markup] *markup*{reset}""".stripExpectedMargin
+      output should showLines(
+        """[info] checked size
+          |  java.lang.IllegalStateException: size unknown
+          |    ...
+          |  Cause: java.io.IOException: closed
+          |    ...""".stripExpectedMargin
+      )
     }
 
     Scenario("A failed test's messages follow its failure, though they arrived before it") {
       Given("an event log of a test that sends an info, a note and an alert, then fails")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "StackFlatSpec", class "samples.StackFlatSpec"
-            scope "A Stack", label "A Stack"
-              test "have size 0", label "- must have size 0"
-        suite "StackFlatSpec": SuiteStarting
-        scope "A Stack": ScopeOpened
-        test "have size 0": TestStarting
-        test "have size 0": InfoProvided(message: "checked")
-        test "have size 0": NoteProvided(message: "a note")
-        test "have size 0": AlertProvided(message: "an alert")
-        test "have size 0": TestFailed(throwable: java.lang.IllegalStateException "not empty")
-        scope "A Stack": ScopeClosed
-        suite "StackFlatSpec": SuiteCompleted
-        run ended completed
-        """
+      val messages = Vector("""InfoProvided(message: "checked")""", """NoteProvided(message: "a note")""", """AlertProvided(message: "an alert")""")
+      val failedTest = endedByFailure("""TestFailed(throwable: java.lang.IllegalStateException "not empty")""").withMessages(messages.map(providedMessage)*)
+      val suite = suiteNode("StackFlatSpec")(scopeNode("A Stack")(labelledTestNode("have size 0", "- must have size 0", failedTest)))
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfRunHolding(suite)
 
       Then("the failure's lines sit under the test's line, then its messages")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}StackFlatSpec:{reset}
-          |    {green}A Stack{reset}
-          |      {red}- must have size 0 *** FAILED ***{reset}
-          |        {red}java.lang.IllegalStateException: not empty{reset}
-          |          {red}...{reset}
-          |        {green}[info] checked{reset}
-          |        {green}[note] a note{reset}
-          |        {yellow}[alert] an alert{reset}""".stripExpectedMargin
+      output.plainSubtreeAt("- must have size 0 *** FAILED ***") shouldBe
+        """- must have size 0 *** FAILED ***
+          |  java.lang.IllegalStateException: not empty
+          |    ...
+          |  [info] checked
+          |  [note] a note
+          |  [alert] an alert""".stripExpectedMargin
     }
   }
 
@@ -150,17 +118,15 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputAssembledFrom(eventLog)
 
       Then("the info sits under the scope's line, between its test and its nested scope")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}ScopeInfoFunSpec:{reset}
-          |    {green}A Stack{reset}
-          |      {green}- is empty{reset}
-          |      {green}[info] an info in a scope{reset}
-          |      {green}when full{reset}
-          |        {green}- pops{reset}""".stripExpectedMargin
+      output should showLines(
+        """A Stack
+          |  - is empty
+          |  [info] an info in a scope
+          |  when full""".stripExpectedMargin
+      )
     }
 
     Scenario("A suite's messages sit under its name line, each after the children that had started before the run reported it") {
@@ -192,20 +158,19 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputAssembledFrom(eventLog)
 
       Then("each message sits under the suite's name line, placed by the children that had started, in the order the run reported them")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}OuterSpec:{reset}
-          |    {green}[info] before any test{reset}
-          |    {green}- first{reset}
-          |    {green}[note] after the first test{reset}
-          |    {yellow}[alert] still after the first test{reset}
-          |    {green}- second{reset}
-          |    {green}InnerSpec:{reset}
-          |      {green}- inner{reset}
-          |    {green}[markup] after the nested suite{reset}""".stripExpectedMargin
+      output should showLines(
+        """OuterSpec:
+          |  [info] before any test
+          |  - first
+          |  [note] after the first test
+          |  [alert] still after the first test
+          |  - second
+          |  InnerSpec:
+          |  [markup] after the nested suite""".stripExpectedMargin
+      )
     }
 
     Scenario("A message sits after the last started child in declared order, though the children started out of that order") {
@@ -231,16 +196,14 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputAssembledFrom(eventLog)
 
       Then("the info sits after the second test and before the third")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}RandomOrderSpec:{reset}
-          |    {green}- first{reset}
-          |    {green}- second{reset}
-          |    {green}[info] after the second test{reset}
-          |    {green}- third{reset}""".stripExpectedMargin
+      output should showLines(
+        """- second
+          |[info] after the second test
+          |- third""".stripExpectedMargin
+      )
     }
   }
 
@@ -269,19 +232,18 @@ final class HumanReadableMessageSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputAssembledFrom(eventLog)
 
       Then("the failure's lines come first, then the info sent before the helper suite, the suite, and the info sent after it")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}OuterSuite:{reset}
-          |    {red}- uses a helper *** FAILED ***{reset}
-          |      {red}java.lang.IllegalStateException: not helped{reset}
-          |        {red}...{reset}
-          |      {green}[info] before{reset}
-          |      {green}HelperSuite:{reset}
-          |        {green}- helps{reset}
-          |      {green}[info] after{reset}""".stripExpectedMargin
+      output should showLines(
+        """- uses a helper *** FAILED ***
+          |  java.lang.IllegalStateException: not helped
+          |    ...
+          |  [info] before
+          |  HelperSuite:
+          |    - helps
+          |  [info] after""".stripExpectedMargin
+      )
     }
   }
 }

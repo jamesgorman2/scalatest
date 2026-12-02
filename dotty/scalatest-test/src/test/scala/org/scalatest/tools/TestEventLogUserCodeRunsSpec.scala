@@ -1,6 +1,5 @@
 package org.scalatest.tools
 
-import org.scalatest.GivenWhenThen
 import org.scalatest.events.EventLogComparison
 import org.scalatest.events.InfoProvided
 import org.scalatest.events.ScopeClosed
@@ -10,10 +9,9 @@ import org.scalatest.events.SuiteStarting
 import org.scalatest.events.TestStarting
 import org.scalatest.events.TestSucceeded
 import org.scalatest.featurespec.AnyFeatureSpec
-import org.scalatest.matchers.should.Matchers
 import org.scalatest.tools.TestEventLogLine.nodeEvent
 
-final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with GivenWhenThen with Matchers with TestEventLogRuns {
+final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with TestEventLogRunScenarios {
 
   private val ofASuite = Vector("SuiteStarting", "SuiteCompleted")
   private val ofAScope = Vector("ScopeOpened", "ScopeClosed")
@@ -41,7 +39,7 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with GivenWhenTh
       .flatMap(line => nodeAndEventName.findFirstMatchIn(line).map(found => found.group(1) -> found.group(2)))
       .groupMap(_._1)(_._2)
 
-  private def assertNoEventIsAssignedToAnAncestor(lines: Seq[String], stated: StatedRun): Unit = {
+  private def andNoEventIsAssignedToAnAncestor(lines: Seq[String], stated: StatedRun): Unit = {
     And("no event is assigned to an ancestor of the suite or test it names")
     eventNamesByNodeJsonIn(lines) shouldBe stated.eventNamesOfEachNode.map((node, events) => node.json -> events)
   }
@@ -99,9 +97,6 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with GivenWhenTh
 
   // Framework's SuiteSortingReporter passes on no event of a suite that sent it no SuiteStarting, such as a helper's.
   private val reportedOfAHelper = Vector.empty[String]
-
-  // Framework's filter keeps only the tests of the suites its task selects, so the helper's suite ID is selected too.
-  private val helperSelected = "samples.HelperSuite"
 
   private def helperUnder(test: NodePath): NodePath = test.suite("samples.HelperSuite")
 
@@ -825,54 +820,38 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with GivenWhenTh
     )
   }
 
-  private def runAndDecoderScenarios(
+  private def scenarioWhereTheEventLogHoldsInOrder(
     scenario: String,
     suite: String,
-    suiteClassName: String,
+    run: RunDriver,
     eventLogHolds: String,
     stated: StatedRun,
-    nestedSuiteIds: List[String] = Nil,
     alsoGiven: List[String] = Nil
   )(alsoThen: Vector[String] => Unit = _ => ()): Unit = {
-    Scenario(scenario) {
-      thisProcess
-      Given(suite)
-      alsoGiven.foreach(step => And(step))
-      When("a build tool runs it without the runner argument")
-      val reportedWithoutTheArgument = ReportedEvents.of(eventsReportedWhenLaunched(Launch.ByFramework, suiteClassName, Nil, nestedSuiteIds))
-
-      Then("the run's reporters are told what ScalaTest 3.2.20 tells them")
-      reportedWithoutTheArgument shouldBe stated.reported
-
-      TemporaryEventLog.in { eventLogFile =>
-        When("a build tool runs it with the runner argument")
-        eventsReportedWhenLaunched(Launch.ByFramework, suiteClassName, runnerArgument(eventLogFile), nestedSuiteIds)
-        val lines = TemporaryEventLog.lines(eventLogFile)
-
-        Then(s"the event log holds, in order, $eventLogHolds")
-        StatedLines.mismatchWhenHoldsInOrder(lines, stated.eventLogInFormat) shouldBe None
-        EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(stated.eventLogInNotation)) shouldBe None
-        assertNoEventIsAssignedToAnAncestor(lines, stated)
-        alsoThen(lines)
-      }
+    scenarioOfARun(scenario, suite, run, stated.reported, alsoGiven) { lines =>
+      thenTheEventLogHoldsInOrder(lines, eventLogHolds, stated)
+      andNoEventIsAssignedToAnAncestor(lines, stated)
+      alsoThen(lines)
     }
+  }
 
-    Scenario(s"The decoder reads the event log of: $scenario") {
-      When("the decoder is given the lines of that event log")
-      val events = decoded(stated.eventLogInFormat)
+  private def thenTheEventLogHoldsInOrder(lines: Vector[String], eventLogHolds: String, stated: StatedRun): Unit = {
+    Then(s"the event log holds, in order, $eventLogHolds")
+    assertEventLogHoldsInOrder(lines, stated)
+  }
 
-      Then(s"it yields $eventLogHolds")
-      EventLogComparison.mismatchWhenIs(events, built(stated.eventLogInNotation)) shouldBe None
-    }
+  private def assertEventLogHoldsInOrder(lines: Vector[String], stated: StatedRun): Unit = {
+    StatedLines.mismatchWhenHoldsInOrder(lines, stated.eventLogInFormat) shouldBe None
+    EventLogComparison.mismatchWhenHoldsInOrder(decoded(lines), built(stated.eventLogInNotation)) shouldBe None
   }
 
   Feature("A suite that runs another instance of itself") {
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "A custom @WrapWith wrapper runs the class it wraps",
       "a suite annotated @WrapWith(classOf[DelegatingSuite]) declaring scope 'A Stack' holding test 'pops', where " +
         "DelegatingSuite gives the wrapped instance's names and tests as its own and runs that instance in its place",
-      "samples.StackSpec",
+      driverRunningByScalaTestRunner("samples.StackSpec"),
       "the wrapper's structure, the suite's SuiteStarting, then a further structure of the wrapped instance's tree, " +
         "in which 'pops' keeps the node path of the wrapper's 'A Stack pops', before the instance's events",
       stackSpec
@@ -885,11 +864,11 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with GivenWhenTh
 
   Feature("A suite's class name") {
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "A suite annotated @WrapWith with a wrapper other than ConfigMapWrapperSuite",
       "an AnyFunSpec annotated @WrapWith(classOf[DelegatingSuite]) declaring scope 'A Stack' holding test 'pops', where " +
         "DelegatingSuite gives the wrapped instance's names and tests as its own and runs that instance in its place",
-      "samples.StackSpec",
+      driverRunningByScalaTestRunner("samples.StackSpec"),
       "a structure holding the suite, giving it the wrapper's class name, and after it the suite's SuiteCompleted",
       stackSpec
     ) { lines =>
@@ -902,71 +881,65 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with GivenWhenTh
 
   Feature("A suite run from a test") {
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "A test runs a helper",
       "a suite whose one test, 'uses a helper', runs a HelperSuite with the Args its test is run with",
-      "samples.OuterSuite",
+      driverRunningThroughSuiteRunner(new samples.OuterSuite),
       "the helper's structure under the test that ran it, then its events, assigned to its own nodes and inside the test that ran it",
-      outerSuite,
-      nestedSuiteIds = List(helperSelected)
+      outerSuite
     ) { lines =>
       And("no SuiteStarting or SuiteCompleted is assigned to HelperSuite")
       suiteEventsOf("samples.HelperSuite", lines) shouldBe 0
     }
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "Tests of two nested suites each run a helper",
       "a Suites nesting User1Suite and User2Suite, whose one test each runs a HelperSuite",
-      "samples.UserSuites",
+      driverRunningThroughSuiteRunner(new samples.UserSuites),
       "a HelperSuite under each nested suite's test, each holding the events of the helper run there",
-      userSuites,
-      nestedSuiteIds = List("samples.User1Suite", "samples.User2Suite", helperSelected)
+      userSuites
     ) { lines =>
       And("the event log holds no other structure holding HelperSuite")
       structuresHolding("HelperSuite", lines) shouldBe 2
     }
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "Two tests each run a helper",
       "a suite whose tests 'first' and 'second' each run a HelperSuite",
-      "samples.TwoHelpersSuite",
+      driverRunningThroughSuiteRunner(new samples.TwoHelpersSuite),
       "a HelperSuite under each test, each holding the events of the helper run there",
-      twoHelpersSuite,
-      nestedSuiteIds = List(helperSelected)
+      twoHelpersSuite
     ) { lines =>
       And("the event log holds no other structure holding HelperSuite, and no event is of a second execution of 'A helper' or 'helps'")
       structuresHolding("HelperSuite", lines) shouldBe 2
       eventsOfASecondExecutionUnderAHelper(lines) shouldBe 0
     }
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "A test run twice runs a helper each time",
       "a suite whose runTest runs its test 'flaky' again where it fails, and whose test runs a HelperSuite, then fails the first time it runs",
-      "samples.RetryRunsAHelper",
+      driverRunningThroughSuiteRunner(new samples.RetryRunsAHelper),
       "one HelperSuite under the test, with an execution under each of the test's executions",
-      retryRunsAHelper,
-      nestedSuiteIds = List(helperSelected)
+      retryRunsAHelper
     ) { lines =>
       And("the event log holds no other structure holding HelperSuite")
       structuresHolding("HelperSuite", lines) shouldBe 1
     }
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "An async test runs a helper inside a Future",
       "an async suite whose one test, 'uses a helper', runs a HelperSuite inside a Future on the suite's own ExecutionContext",
-      "samples.AsyncOuterSuite",
+      driverRunningThroughSuiteRunner(new samples.AsyncOuterSuite),
       "the helper's structure under the test that ran it, then its events, assigned to its own nodes and inside the test that ran it",
-      asyncOuterSuite,
-      nestedSuiteIds = List(helperSelected)
+      asyncOuterSuite
     )()
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "A test runs a helper on a thread of its own",
       "a suite whose one test, 'uses a helper', runs a HelperSuite on a thread it starts, and waits for that thread to end",
-      "samples.HelperOnAThreadSuite",
+      driverRunningThroughSuiteRunner(new samples.HelperOnAThreadSuite),
       "the helper's structure under the test that ran it, holding its tests directly, then its tests' events, inside the test that ran it",
-      helperOnAThreadSuite,
-      nestedSuiteIds = List(helperSelected)
+      helperOnAThreadSuite
     ) { lines =>
       And("no structure holds a scope under HelperSuite")
       lines.count(line => line.contains(""""suiteId":"samples.HelperSuite"""") && line.contains(""""kind":"scope"""")) shouldBe 0
@@ -975,13 +948,12 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with GivenWhenTh
 
   Feature("Nested suites run in other ways") {
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "A runNestedSuites override sends no SuiteStarting",
       "a Suites nesting Inner1Suite and Inner2Suite whose runNestedSuites runs each of them itself, sending no event",
-      "samples.RunsItsNestedSuites",
+      driverRunningThroughSuiteRunner(new samples.RunsItsNestedSuites),
       "the structure, then each nested suite's test events assigned to that suite's tests",
-      runsItsNestedSuites,
-      nestedSuiteIds = List("samples.Inner1Suite", "samples.Inner2Suite")
+      runsItsNestedSuites
     ) { lines =>
       And("no SuiteStarting or SuiteCompleted is assigned to Inner1Suite or Inner2Suite, and no further structure is written")
       suiteEventsOf("samples.Inner1Suite", lines) shouldBe 0
@@ -989,47 +961,44 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with GivenWhenTh
       structuresIn(lines) shouldBe 1
     }
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "A runNestedSuites override runs one nested suite twice",
       "a Suites nesting Inner1Suite and Inner2Suite whose runNestedSuites runs Inner1Suite twice and Inner2Suite never, sending no event",
-      "samples.RunsItsFirstNestedSuiteTwice",
+      driverRunningThroughSuiteRunner(new samples.RunsItsFirstNestedSuiteTwice),
       "the structure, the first run's events on the declared Inner1Suite, then a further Inner1Suite beside it, whose own structure precedes the second run's events",
-      runsItsFirstNestedSuiteTwice,
-      nestedSuiteIds = List("samples.Inner1Suite", "samples.Inner2Suite")
+      runsItsFirstNestedSuiteTwice
     ) { lines =>
       And("the event log holds no other structure")
       structuresIn(lines) shouldBe 2
     }
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "A suite's beforeAll runs a helper",
       "suite SetupSuite, an AnyFunSuite mixing in BeforeAndAfterAll, whose one test, 'works', succeeds",
-      "samples.SetupSuite",
+      driverRunningThroughSuiteRunner(new samples.SetupSuite),
       "the helper's structure under the suite, then its events, before those of the suite's own test",
       setupSuite,
-      nestedSuiteIds = List(helperSelected),
       alsoGiven = List(
         "suite class HelperSuite, an AnyFunSpec declaring scope 'A helper' holding test 'helps', which succeeds",
         "the beforeAll of SetupSuite calls new HelperSuite().run(None, args) with Args holding a reporter that drops every event"
       )
     )()
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "A runNestedSuites override runs two suites sharing an ID in reverse order",
       "a Suites nesting ModeSuite(\"fast\") and then ModeSuite(\"slow\"), whose runNestedSuites runs them itself in reverse order, sending no event",
-      "samples.PairSuites",
+      driverRunningThroughSuiteRunner(new samples.PairSuites),
       "the structure, then each ModeSuite at the place its start gives it, with a further structure of its own test before that test's events",
-      pairSuites,
-      nestedSuiteIds = List("samples.ModeSuite")
+      pairSuites
     )()
   }
 
   Feature("A test run more than once") {
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "A suite with no registration tree reports a test twice",
       "a Suite with no registration tree that runs test 'a' twice when it runs its tests, sending the test's TestStarting and TestSucceeded itself",
-      "samples.TwiceRunPlainSuite",
+      driverRunningThroughSuiteRunner(new samples.TwiceRunPlainSuite),
       "test 'a' in a first execution and then a second",
       twiceRunPlainSuite
     )()
@@ -1037,10 +1006,10 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with GivenWhenTh
 
   Feature("Messages sent straight to a reporter") {
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "A test reports to its suite's reporter, with no nameInfo",
       "a suite whose run keeps args.reporter, and whose test 't' sends that reporter an InfoProvided with no nameInfo",
-      "samples.DirectNamelessSuite",
+      driverRunningThroughSuiteRunner(new samples.DirectNamelessSuite),
       "the message assigned to the suite, between the test's events",
       testSendingStraightToItsSuitesReporter("DirectNamelessSuite", "suite \"DirectNamelessSuite\"", isAssignedToTest = false)
     ) { lines =>
@@ -1048,10 +1017,10 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with GivenWhenTh
       infosIn(lines) shouldBe 1
     }
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "A test reports to the reporter its suite keeps, naming its suite",
       "a suite whose run keeps args.reporter, and whose test 't' sends that reporter an InfoProvided naming the suite and no test",
-      "samples.DirectNamingItsSuite",
+      driverRunningThroughSuiteRunner(new samples.DirectNamingItsSuite),
       "the message assigned to the suite",
       testSendingStraightToItsSuitesReporter("DirectNamingItsSuite", "suite \"DirectNamingItsSuite\"", isAssignedToTest = false)
     ) { lines =>
@@ -1059,22 +1028,21 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with GivenWhenTh
       infosIn(lines) shouldBe 1
     }
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "A test reports to the reporter the suite nesting it keeps, naming its suite",
       "a Suites whose run keeps args.reporter, nesting a suite whose test 't' sends that reporter an InfoProvided naming the nested suite and no test",
-      "samples.DirectSuitesNamingTheSuite",
+      driverRunningThroughSuiteRunner(new samples.DirectSuitesNamingTheSuite),
       "the message assigned to the nested suite",
-      nestedTestSendingStraightToTheOuterSuitesReporter("DirectSuitesNamingTheSuite", "NestedDirectNamingItsSuite", "suite \"NestedDirectNamingItsSuite\"", isAssignedToTest = false),
-      nestedSuiteIds = List("samples.NestedDirectNamingItsSuite")
+      nestedTestSendingStraightToTheOuterSuitesReporter("DirectSuitesNamingTheSuite", "NestedDirectNamingItsSuite", "suite \"NestedDirectNamingItsSuite\"", isAssignedToTest = false)
     ) { lines =>
       And("the event log holds no other InfoProvided")
       infosIn(lines) shouldBe 1
     }
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "A test reports to the reporter its suite keeps, naming itself",
       "a suite whose run keeps args.reporter, and whose test 't' sends that reporter an InfoProvided naming the suite and 't'",
-      "samples.DirectNamingItsTest",
+      driverRunningThroughSuiteRunner(new samples.DirectNamingItsTest),
       "the message assigned to test 't', in its open execution",
       testSendingStraightToItsSuitesReporter("DirectNamingItsTest", "test \"t\"", isAssignedToTest = true)
     ) { lines =>
@@ -1082,22 +1050,21 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with GivenWhenTh
       infosIn(lines) shouldBe 1
     }
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "A test reports to the reporter the suite nesting it keeps, naming itself",
       "a Suites whose run keeps args.reporter, nesting a suite whose test 't' sends that reporter an InfoProvided naming the nested suite and 't'",
-      "samples.DirectSuitesNamingTheTest",
+      driverRunningThroughSuiteRunner(new samples.DirectSuitesNamingTheTest),
       "the message assigned to test 't' of the nested suite, in its open execution",
-      nestedTestSendingStraightToTheOuterSuitesReporter("DirectSuitesNamingTheTest", "NestedDirectNamingItsTest", "test \"t\"", isAssignedToTest = true),
-      nestedSuiteIds = List("samples.NestedDirectNamingItsTest")
+      nestedTestSendingStraightToTheOuterSuitesReporter("DirectSuitesNamingTheTest", "NestedDirectNamingItsTest", "test \"t\"", isAssignedToTest = true)
     ) { lines =>
       And("the event log holds no other InfoProvided")
       infosIn(lines) shouldBe 1
     }
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "The test sends the message the second time it runs",
       "a suite whose runTest runs test 't' twice, and whose test sends the reporter its suite keeps an InfoProvided naming 't' only the second time",
-      "samples.DirectNamingItsSecondRun",
+      driverRunningThroughSuiteRunner(new samples.DirectNamingItsSecondRun),
       "the message in the test's second execution",
       directNamingItsSecondRun
     ) { lines =>
@@ -1105,10 +1072,10 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with GivenWhenTh
       infosIn(lines) shouldBe 1
     }
 
-    runAndDecoderScenarios(
+    scenarioWhereTheEventLogHoldsInOrder(
       "The message is sent after the test has closed",
       "a suite whose run, after super.run returns, sends the reporter it was given an InfoProvided naming test 't'",
-      "samples.DirectNamingItsTestAfterRun",
+      driverRunningThroughSuiteRunner(new samples.DirectNamingItsTestAfterRun),
       "the message in the test's latest execution, after the test closed",
       directNamingItsTestAfterRun
     ) { lines =>

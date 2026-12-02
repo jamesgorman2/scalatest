@@ -1,31 +1,31 @@
 package org.scalatest.mill
 
 import java.io.IOException
+import java.io.PrintStream
 import java.nio.charset.StandardCharsets
-import java.nio.file.Files
+import java.nio.file.Path
 import java.util.concurrent.CountDownLatch
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ConsolidationState
-import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.RunEvent
+import org.scalatest.consolidation.RunnerArgument
+import org.scalatest.consolidation.Worker
+import org.scalatest.events.TestClassName
 import org.scalatest.matchers.should
-import org.scalatest.mill.WorkerLayoutFailure.ClassGlobsKeepNoTestClass
+import org.scalatest.mill.PlannedForkGroups.forkGroupAt
+import org.scalatest.mill.PlannedForkGroups.workerOf
 import org.scalatest.mill.WorkerLayoutFailure.FilesystemCaseNotChecked
-import org.scalatest.mill.WorkerLayoutFailure.ForkGroupsShareProcessFolders
 import org.scalatest.mill.WorkerRun.Ending.EndedWithResult
 import org.scalatest.mill.WorkerRun.Ending.EndedWithoutResult
 import org.scalatest.mill.WorkerRun.Ending.Failed
-import org.scalatest.mill.WorkerRun.Ending.StartedNoProcess
 import org.scalatest.wordspec.AnyWordSpec
-import scala.util.Using
+import scala.collection.mutable
+import scala.concurrent.Future
+import scala.concurrent.duration.DurationInt
 
 final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
 
   private val module: ModuleName = ModuleName("core.test")
-
-  private def forkGroupAt(position: Int): PlannedForkGroup =
-    PlannedForkGroup(ForkGroup.at(position), ForkGroupLabel.of(position, 2), PathUnderModule(s"group-$position"), Nil, Nil)
 
   private def layOutAllButTheFirst(forkGroup: PlannedForkGroup): String =
     if (forkGroup == forkGroupAt(0))
@@ -36,32 +36,119 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
   private def consolidationEndedAfter(consolidate: Consolidation => Unit): ConsolidationUnderTest = {
     val consolidationUnderTest = new ConsolidationUnderTest
     consolidate(consolidationUnderTest.consolidation)
-    consolidationUnderTest.consolidation.end()
+    consolidationUnderTest.end()
     consolidationUnderTest
   }
 
-  "Handling the outcome of laying out a module's workers" when {
-    "two fork groups would share a processFolder" should {
-      val sharing = ForkGroupsShareProcessFolders(Seq(SharedProcessFolder(Seq(ForkGroup.at(0), ForkGroup.at(1)), PathUnderModule("samples.A1"))))
+  private enum LaunchKind {
+    case Queue
+    case Batch
+  }
 
-      "attach the groups and the folder to the module, without naming the module" in {
-        consolidationEndedAfter(consolidation => JvmTestModuleRun.launcherOrReportFailure(consolidation, module, Left(sharing))).outputWithoutSummaryLine shouldBe Seq(
-          "[core.test]",
-          "  *** MODULE ABORTED ***",
-          "    Laying out the workers failed: fork groups 0 and 1 share the processFolder samples.A1"
-        )
+  private final case class Launch(kind: LaunchKind, worker: Worker, runnerArguments: Seq[String])
+
+  private final class RecordingLauncher extends WorkerLauncher {
+
+    private val recorded = mutable.ArrayBuffer.empty[Launch]
+
+    def launches: Seq[Launch] = recorded.toSeq
+
+    def discover(stdout: PrintStream, stderr: PrintStream): Set[TestClassName] = Set(TestClassName("samples.A1"), TestClassName("samples.B1"))
+
+    def forQueue(layout: WorkerLayout): ForkGroupLauncher = new RecordingForkGroupLauncher(LaunchKind.Queue, layout)
+
+    def forBatches(layout: WorkerLayout): ForkGroupLauncher = new RecordingForkGroupLauncher(LaunchKind.Batch, layout)
+
+    def awaitEnd(workerEnd: Future[WorkerProcess]): Unit = ()
+
+    private final class RecordingForkGroupLauncher(kind: LaunchKind, val layout: WorkerLayout) extends ForkGroupLauncher {
+
+      type LaidOut = Unit
+
+      def layOut(forkGroup: PlannedForkGroup): Unit = ()
+
+      def launch(
+          forkGroup: PlannedForkGroup,
+          laidOut: Unit,
+          worker: PlannedWorker,
+          runnerArguments: Seq[String],
+          capture: OutputCapture,
+          workerStarting: () => Unit
+      ): Future[WorkerProcess] = {
+        recorded += Launch(kind, worker.id, runnerArguments)
+        Future.successful(WorkerProcess.NotStarted)
+      }
+    }
+  }
+
+  private val moduleFolder: Path = Path.of("out", "modules", "core.test").toAbsolutePath
+
+  private val forkGroupPerClass: Seq[Seq[TestClassName]] = Seq(Seq(TestClassName("samples.A1")), Seq(TestClassName("samples.B1")))
+
+  private def moduleRun(settings: JvmTestModuleRun.WorkerSettings, launcher: WorkerLauncher): JvmTestModuleRun =
+    new JvmTestModuleRun(
+      module,
+      settings,
+      RunArguments.from(Nil, Nil),
+      Nil,
+      moduleFolder,
+      launcher,
+      StandardCharsets.UTF_8,
+      _ => InMemoryEventLogFile(),
+      _ => true,
+      1.millis,
+      _ => Right(false)
+    )
+
+  "Running a module's workers" when {
+    "the module sets testBatchFrameworkTasks" should {
+      "launch every worker as a batch" in {
+        val launcher = new RecordingLauncher
+        moduleRun(JvmTestModuleRun.WorkerSettings(forkGroupPerClass, testBatchFrameworkTasks = true, testParallelism = false, jobs = 1), launcher)
+          .execute(new ConsolidationUnderTest().consolidation)
+        launcher.launches.map(launch => (launch.kind, launch.worker)) shouldBe Seq(LaunchKind.Batch -> workerOf(0, 0), LaunchKind.Batch -> workerOf(1, 0))
       }
 
-      "give nothing to launch" in {
-        val consolidation = new ConsolidationUnderTest().consolidation
-        JvmTestModuleRun.launcherOrReportFailure(consolidation, module, Left(sharing)) shouldBe None
+      "launch one batch worker per fork group under test parallelism with four jobs" in {
+        val launcher = new RecordingLauncher
+        val twoClassesPerForkGroup =
+          Seq(Seq(TestClassName("samples.A1"), TestClassName("samples.A2")), Seq(TestClassName("samples.B1"), TestClassName("samples.B2")))
+        moduleRun(JvmTestModuleRun.WorkerSettings(twoClassesPerForkGroup, testBatchFrameworkTasks = true, testParallelism = true, jobs = 4), launcher)
+          .execute(new ConsolidationUnderTest().consolidation)
+        launcher.launches.map(launch => (launch.kind, launch.worker)) shouldBe Seq(LaunchKind.Batch -> workerOf(0, 0), LaunchKind.Batch -> workerOf(1, 0))
       }
     }
 
+    "the module does not set testBatchFrameworkTasks" should {
+      "launch every worker from Mill's test queue" in {
+        val launcher = new RecordingLauncher
+        moduleRun(JvmTestModuleRun.WorkerSettings(forkGroupPerClass, testBatchFrameworkTasks = false, testParallelism = false, jobs = 1), launcher)
+          .execute(new ConsolidationUnderTest().consolidation)
+        launcher.launches.map(launch => (launch.kind, launch.worker)) shouldBe Seq(LaunchKind.Queue -> workerOf(0, 0), LaunchKind.Queue -> workerOf(1, 0))
+      }
+    }
+
+    "two workers share a fork group under test parallelism" should {
+      val settings = JvmTestModuleRun.WorkerSettings(Seq(Seq(TestClassName("samples.A1"), TestClassName("samples.B1"))), testBatchFrameworkTasks = false, testParallelism = true, jobs = 2)
+      val firstWorkersEventLog = moduleFolder.resolve("worker-0").resolve(JvmTestModuleRun.eventLogFileName)
+      val secondWorkersEventLog = moduleFolder.resolve("worker-1").resolve(JvmTestModuleRun.eventLogFileName)
+
+      "give each worker the runner argument that names its event log" in {
+        val launcher = new RecordingLauncher
+        moduleRun(settings, launcher).execute(new ConsolidationUnderTest().consolidation)
+        launcher.launches.map(launch => (launch.worker, launch.runnerArguments)) shouldBe Seq(
+          workerOf(0, 0) -> RunnerArgument.forEventLogFile(firstWorkersEventLog),
+          workerOf(0, 1) -> RunnerArgument.forEventLogFile(secondWorkersEventLog)
+        )
+      }
+    }
+  }
+
+  "Handling the outcome of laying out a module's workers" when {
     "checking whether the filesystem ignores case fails" should {
       "attach why the check failed to the module, without naming the module" in {
         val notChecked = FilesystemCaseNotChecked(new IOException("disk full"))
-        consolidationEndedAfter(consolidation => JvmTestModuleRun.launcherOrReportFailure(consolidation, module, Left(notChecked))).outputWithoutSummaryLine shouldBe Seq(
+        consolidationEndedAfter(consolidation => JvmTestModuleRun.forkGroupLauncherOrReportFailure(consolidation, module, Left(notChecked))).outputWithoutSummaryLine shouldBe Seq(
           "[core.test]",
           "  *** MODULE ABORTED ***",
           "    Laying out the workers failed: checking whether the filesystem ignores case failed: java.io.IOException: disk full"
@@ -69,28 +156,11 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "the class globs keep no class" should {
-      val noClassKept = ClassGlobsKeepNoTestClass(Seq(ClassGlob("samples.Gamma*"), ClassGlob("samples.Fast")))
-
-      "attach to the module the failure Mill's testOnly fails with, unprefixed, and show the module with no run" in {
-        val consolidationUnderTest = new ConsolidationUnderTest
-        val consolidation = consolidationUnderTest.consolidation
-        JvmTestModuleRun.launcherOrReportFailure(consolidation, module, Left(noClassKept))
-        consolidation.end()
-        consolidationUnderTest.outputWithoutSummaryLine shouldBe Seq(
-          "[core.test]",
-          "  *** MODULE ABORTED ***",
-          "    Test selector does not match any test: samples.Gamma* samples.Fast",
-          "    Run discoveredTestClasses to see available tests"
-        )
-        consolidation.state shouldBe ConsolidationState.EndedFailed
-      }
-    }
-
     "the workers are laid out" should {
-      "give the launcher, attaching nothing to the module" in {
+      "give the fork group launcher, attaching nothing to the module" in {
         val consolidation = new ConsolidationUnderTest().consolidation
-        JvmTestModuleRun.launcherOrReportFailure(consolidation, module, Right("launcher")) shouldBe Some("launcher")
+        val forkGroupLauncher = new RecordingLauncher().forQueue(WorkerLayout(Nil))
+        JvmTestModuleRun.forkGroupLauncherOrReportFailure(consolidation, module, Right(forkGroupLauncher)) shouldBe Some(forkGroupLauncher)
         consolidation.end()
         consolidation.state shouldBe ConsolidationState.Ended
       }
@@ -100,13 +170,11 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
   "Reporting, once a module's workers have ended, that its class globs gave no test result" when {
     val classGlobs = Seq(ClassGlob("samples.Alpha1"), ClassGlob("samples.Beta*"))
 
-    def addRunReading(consolidation: Consolidation, eventLog: Seq[String]): Unit =
-      consolidation.addRun(module)(feed => eventLog.foreach(line => feed.add(RunEvent.decode(line))))
-
     def addRunWithAbortedSuite(consolidation: Consolidation): Unit = {
       val suite = """[{"suiteId":"samples.Alpha1","index":0}]"""
-      addRunReading(
+      EventLogs.addRunReading(
         consolidation,
+        module,
         Seq(
           EventLogs.runStarted,
           s"""{"item":"structure","nodes":[{"id":$suite,"kind":"suite","name":"Alpha1","suiteId":"samples.Alpha1","className":"samples.Alpha1"}]}""",
@@ -118,10 +186,10 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
     }
 
     def addCompletedRunWithNoSuite(consolidation: Consolidation): Unit =
-      addRunReading(consolidation, Seq(EventLogs.runStarted, EventLogs.runEndedCompleted))
+      EventLogs.addRunReading(consolidation, module, Seq(EventLogs.runStarted, EventLogs.runEndedCompleted))
 
     def addUnfinishedRunWithNoSuite(consolidation: Consolidation): Unit =
-      addRunReading(consolidation, Seq(EventLogs.runStarted))
+      EventLogs.addRunReading(consolidation, module, Seq(EventLogs.runStarted))
 
     def consolidationEndedAfterReportingNoTestResult(
         addRun: Consolidation => Unit,
@@ -133,21 +201,17 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
         JvmTestModuleRun.reportNoTestResultForClassGlobs(consolidation, module, classGlobs, everyForkGroupLaidOut, workerEndings)
       }
 
-    Seq(
-      "every worker of it wrote its result or started no process" -> Seq(EndedWithResult, StartedNoProcess),
-      "the JVM of a worker of it ended without writing its result after its run completed" -> Seq(EndedWithResult, EndedWithoutResult)
-    ).foreach { case (howTheWorkersEnded, workerEndings) =>
-      s"class globs are given, every fork group of the module was laid out, $howTheWorkersEnded, and no run of the module reported a test result" should {
-        "attach to the module the failure Mill's testOnly fails with, unprefixed, and fail the consolidation" in {
-          val consolidationUnderTest = consolidationEndedAfterReportingNoTestResult(addCompletedRunWithNoSuite, everyForkGroupLaidOut = true, workerEndings)
-          consolidationUnderTest.outputWithoutSummaryLine shouldBe Seq(
-            "[core.test]",
-            "  *** MODULE ABORTED ***",
-            "    Test selector does not match any test: samples.Alpha1 samples.Beta*",
-            "    Run discoveredTestClasses to see available tests"
-          )
-          consolidationUnderTest.consolidation.state shouldBe ConsolidationState.EndedFailed
-        }
+    "class globs are given, every fork group of the module was laid out, the JVM of a worker of it ended without writing its result after its run completed, and no run of the module reported a test result" should {
+      "attach to the module the failure Mill's testOnly fails with, unprefixed, and fail the consolidation" in {
+        val consolidationUnderTest =
+          consolidationEndedAfterReportingNoTestResult(addCompletedRunWithNoSuite, everyForkGroupLaidOut = true, Seq(EndedWithResult, EndedWithoutResult))
+        consolidationUnderTest.outputWithoutSummaryLine shouldBe Seq(
+          "[core.test]",
+          "  *** MODULE ABORTED ***",
+          "    Test selector does not match any test: samples.Alpha1 samples.Beta*",
+          "    Run discoveredTestClasses to see available tests"
+        )
+        consolidationUnderTest.consolidation.state shouldBe ConsolidationState.EndedFailed
       }
     }
 
@@ -262,7 +326,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
             throw new ExceptionInInitializerError("samples.Noisy failed to initialize")
           }
         }
-        consolidation.end()
+        consolidationUnderTest.end()
         (thrown.getMessage, consolidationUnderTest.outputWithoutSummaryLine) shouldBe
           (("samples.Noisy failed to initialize", Seq("[core.test]", "  [stdout] loading samples.Noisy")))
       }
@@ -285,33 +349,8 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
         }
         discoveryReturned.countDown()
         lateWriter.join()
-        consolidation.end()
+        consolidationUnderTest.end()
         consolidationUnderTest.outputWithoutSummaryLine shouldBe Seq("[core.test]", "  [stdout] during discovery")
-      }
-    }
-  }
-
-  "Checking whether the filesystem ignores case" when {
-    "the folder exists" should {
-      "give whether a file is found under its name in upper case, and leave the folder empty" in {
-        TemporaryFolder.within("case-check") { folder =>
-          val ignoresCase = JvmTestModuleRun.filesystemIgnoresCase(folder)
-          val emptied = Using.resource(Files.list(folder))(_.count() == 0)
-          Files.createFile(folder.resolve("file"))
-          val foundInUpperCase = Files.exists(folder.resolve("FILE"))
-          (ignoresCase, emptied) shouldBe ((Right(foundInUpperCase), true))
-        }
-      }
-    }
-
-    "the folder is missing" should {
-      "give the failure, naming the IOException that caused it" in {
-        TemporaryFolder.within("case-check") { parent =>
-          val folder = parent.resolve("missing")
-          JvmTestModuleRun.filesystemIgnoresCase(folder).left.map(_.message) shouldBe Left(
-            s"checking whether the filesystem ignores case failed: java.nio.file.NoSuchFileException: ${folder.resolve("case-probe")}"
-          )
-        }
       }
     }
   }
@@ -322,7 +361,7 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
         val consolidationUnderTest = new ConsolidationUnderTest
         val consolidation = consolidationUnderTest.consolidation
         JvmTestModuleRun.layOutForkGroups(consolidation, module, Seq(forkGroupAt(0), forkGroupAt(1)))(layOutAllButTheFirst)
-        consolidation.end()
+        consolidationUnderTest.end()
         consolidationUnderTest.outputWithoutSummaryLine shouldBe Seq(
           "[core.test]",
           "  *** MODULE ABORTED ***",

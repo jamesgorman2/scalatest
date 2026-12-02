@@ -729,6 +729,7 @@ object GenScalaTestDotty {
         "HtmlReporterSpec.scala",
         "JUnitXmlReporterSuite.scala",
         "MemoryReporterSuite.scala",
+        "ReporterFactorySpec.scala",
         "RunnerSpec.scala",
         "SbtCommandParserSpec.scala",
         "ScalaTestAntTaskSpec.scala",
@@ -744,7 +745,8 @@ object GenScalaTestDotty {
         "XmlSocketReporterSpec.scala"
       ),
       ScalaJsLineEnding
-    )
+    ) ++
+    copyDirJS("dotty/scalatest-test/src/test/scala-js-native/org/scalatest/tools", "org/scalatest/tools", targetDir, List.empty, ScalaJsLineEnding)
   }
 
   def genTestNative(targetDir: File, version: String, scalaVersion: String): Seq[File] = {
@@ -1138,6 +1140,7 @@ object GenScalaTestDotty {
         "HtmlReporterSpec.scala",
         "JUnitXmlReporterSuite.scala",
         "MemoryReporterSuite.scala",
+        "ReporterFactorySpec.scala",
         "RunnerSpec.scala",
         "SbtCommandParserSpec.scala",
         "ScalaTestAntTaskSpec.scala",
@@ -1152,7 +1155,8 @@ object GenScalaTestDotty {
         "SuiteDiscoveryHelperSuite.scala",
         "XmlSocketReporterSpec.scala"
       )
-    )
+    ) ++
+    copyDirNative("dotty/scalatest-test/src/test/scala-js-native/org/scalatest/tools", "org/scalatest/tools", targetDir, List.empty)
   }
 
   def genDiagramsTest(targetDir: File, version: String, scalaVersion: String): Seq[File] = 

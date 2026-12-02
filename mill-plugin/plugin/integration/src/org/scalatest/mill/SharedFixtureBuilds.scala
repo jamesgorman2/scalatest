@@ -13,8 +13,8 @@ trait SharedFixtureBuilds extends FixtureBuilds with BeforeAndAfterAll { this: S
 
   private val savedEarlierReport: os.SubPath = os.sub / "earlier-report.json"
 
-  // A shared build runs Mill without a daemon. A daemon would carry its environment and caches from one
-  // scenario to the next, and some scenarios check how a run differs with and without one.
+  // A shared build runs Mill without a daemon, which would carry its environment and caches from one scenario to the
+  // next.
   protected final class SharedFixtureBuild(fixture: FixtureName, reset: WorkspaceReset, setUp: FixtureBuild => Unit) {
 
     private lazy val build: FixtureBuild = {
@@ -40,13 +40,26 @@ trait SharedFixtureBuilds extends FixtureBuilds with BeforeAndAfterAll { this: S
   protected def sharedFixtureBuildWithEarlierReport(fixture: FixtureName, setUp: FixtureBuild => Unit)(
       earlierTestCommand: FixtureBuild => TestCommandResult
   ): SharedFixtureBuild =
-    sharedFixtureBuild(fixture, WorkspaceReset.emptyMarkersFolder.and(WorkspaceReset.jsonOutputFileAsSavedIn(savedEarlierReport))) { build =>
+    sharedFixtureBuildRestoringTheFileAtTheReport(fixture) { build =>
       setUp(build)
       writeEarlierReport(build)(earlierTestCommand)
+    }
+
+  // For a build whose scenarios all fail before any test starts: the test command deletes the file whatever it holds,
+  // so no earlier test command need run to leave it.
+  protected def sharedFixtureBuildWithAPlainFileAtTheReport(fixture: FixtureName, setUp: FixtureBuild => Unit): SharedFixtureBuild =
+    sharedFixtureBuildRestoringTheFileAtTheReport(fixture) { build =>
+      setUp(build)
+      os.write(build.jsonOutputFile, "a file at the report's path before the test command runs\n")
+    }
+
+  private def sharedFixtureBuildRestoringTheFileAtTheReport(fixture: FixtureName)(leaveAFileAtTheReport: FixtureBuild => Unit): SharedFixtureBuild =
+    sharedFixtureBuild(fixture, WorkspaceReset.emptyMarkersFolder.and(WorkspaceReset.jsonOutputFileAsSavedIn(savedEarlierReport))) { build =>
+      leaveAFileAtTheReport(build)
       os.copy(build.jsonOutputFile, build.workspace / savedEarlierReport)
     }
 
-  protected def writeEarlierReport(build: FixtureBuild)(earlierTestCommand: FixtureBuild => TestCommandResult): Unit = {
+  private def writeEarlierReport(build: FixtureBuild)(earlierTestCommand: FixtureBuild => TestCommandResult): Unit = {
     os.makeDir.all(build.markersFolder)
     val earlier = earlierTestCommand(build)
     withClue(earlier.debugString) {

@@ -10,21 +10,20 @@ import org.scalatest.matchers.should
 import org.scalatest.time.Seconds
 import org.scalatest.time.Span
 
-final class ModuleEndedAbnormallySpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with Eventually with ConsolidatedRuns {
-
-  private def givenAnotherModuleCompleted(): Consolidation = {
-    Given("a consolidation with a run of another module that ends completed and whose test succeeds")
-    startedWithOtherModuleCompleted()
-  }
+final class ModuleEndedAbnormallySpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with Eventually with BuiltTreeRuns {
 
   Feature("Whether a module has ended abnormally") {
 
     Scenario("A module whose run completed has not ended abnormally, though one of its tests failed") {
       Given("a run of the module that ends completed and reports the test `adds` as failed")
-      val consolidation = started()
+      val run = RunOfBuiltTree(
+        runOfCalculatorSuite("""test "adds": TestStarting""", """test "adds": TestFailed"""),
+        calculatorSuiteHolding(addsTestEndedAs(NodeOutcome.Failed))
+      )
+      val consolidation = startedOnBuiltTrees()
 
       When("the run is added")
-      consolidation.addRunOf(runOfCalculatorSuite("""test "adds": TestStarting""", """test "adds": TestFailed"""))
+      consolidation.addRunOf(run)
 
       Then("the module has not ended abnormally, though the consolidation state is failed")
       consolidation.hasEndedAbnormally(module) shouldBe false
@@ -33,12 +32,14 @@ final class ModuleEndedAbnormallySpec extends AnyFeatureSpec with GivenWhenThen 
 
     Scenario("A module whose run completed has not ended abnormally, though one of its suites aborted") {
       Given("a run of the module that ends completed and reports the suite `CalculatorSuite` as aborted")
-      val consolidation = started()
+      val run = RunOfBuiltTree(
+        TestRunPart.Events(completedRunOf(structureOf("CalculatorSuite", addsTest), """suite "CalculatorSuite": SuiteStarting""", """suite "CalculatorSuite": SuiteAborted""")),
+        calculatorSuiteEndedAs(NodeOutcome.Aborted)()
+      )
+      val consolidation = startedOnBuiltTrees()
 
       When("the run is added")
-      consolidation.addRunOf(
-        TestRunPart.Events(completedRunOf(structureOf("CalculatorSuite", addsTest), """suite "CalculatorSuite": SuiteStarting""", """suite "CalculatorSuite": SuiteAborted"""))
-      )
+      consolidation.addRunOf(run)
 
       Then("the module has not ended abnormally, though the consolidation state is failed")
       consolidation.hasEndedAbnormally(module) shouldBe false
@@ -72,8 +73,8 @@ final class ModuleEndedAbnormallySpec extends AnyFeatureSpec with GivenWhenThen 
     for (outcome <- Vector("aborted", "stopped")) {
       Scenario(s"A run whose runEnded event records it as $outcome ends its module abnormally before the run's event stream ends") {
         Given("a run of the module being fed")
-        val consolidation = started()
-        consolidation.addRun(module) { feed =>
+        val consolidation = startedOnBuiltTrees()
+        consolidation.addRun(Vector.empty) { feed =>
           feed.addAll(TestRunPart.Events("run started"))
 
           Then("before the run's runEnded event is fed, the module has not ended abnormally")
@@ -92,7 +93,7 @@ final class ModuleEndedAbnormallySpec extends AnyFeatureSpec with GivenWhenThen 
       val consolidation = givenAnotherModuleCompleted()
 
       When("the module is given a run whose event stream ends after `run started`")
-      consolidation.addRunOf(TestRunPart.Events("run started"))
+      consolidation.addRunOf(RunOfBuiltTree(TestRunPart.Events("run started"), Vector.empty))
 
       Then("the module has ended abnormally")
       consolidation.hasEndedAbnormally(module) shouldBe true
@@ -116,12 +117,11 @@ final class ModuleEndedAbnormallySpec extends AnyFeatureSpec with GivenWhenThen 
 
     Scenario("A read waits while another thread holds the consolidation's lock, and answers after the consolidation is written") {
       Given("a failure attached to the module")
-      var whileWriting: () => Unit = () => ()
       val consolidation = started()
       consolidation.addModuleFailure(module, "the module's tests did not start")
       val read = Promise[Boolean]()
       val reader = new Thread(() => { read.success(consolidation.hasEndedAbnormally(module)); () })
-      whileWriting = { () =>
+      val whileWriting: () => Unit = { () =>
         When("another thread reads whether the module has ended abnormally while the consolidation writes its output")
         reader.start()
 

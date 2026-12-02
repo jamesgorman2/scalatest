@@ -47,15 +47,30 @@ Publish the fork and the library first (§ Publishing, step 1). Then, in `mill-p
 ./mill --no-daemon plugin.test.testForked + plugin.integration.testForked
 ```
 
-`plugin.test` holds the unit tests. `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.
+`plugin.test` holds the in-process tests and the contract tests that write real files. The in-process tests include scenarios that run the test command over test doubles of Mill. `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.
+
+The contract tests that write real files are in `org.scalatest.mill.filesystem` and carry its `FilesystemTest` tag. `-l` leaves them out, and `-n` runs only them:
+
+```
+./mill --no-daemon plugin.test.testForked -l org.scalatest.mill.filesystem.FilesystemTest
+./mill --no-daemon plugin.test.testForked -n org.scalatest.mill.filesystem.FilesystemTest
+```
 
 ### Running one area's integration tests
 
 Every integration scenario carries the tag of each plugin area it tests. The tags are in `org.scalatest.mill.tags`. A Java annotation tags a whole suite; `AreaTag` or `CoreTag` tags one scenario.
 
-The core set holds every scenario tagged `Core`: one for each stage of the test command, end to end, and `EveryScenarioHasAnAreaTagSpec`, which fails when a scenario carries no area tag. `test-all.sh`, `test-all.ps1` and CI run every scenario.
+The core set holds every test tagged `Core`:
 
-For a change to one area, run the unit tests, the core set and that area's tag. Each `-n` adds a tag's scenarios to the run:
+- three scenarios that run the test command end to end:
+  - `JsonOutputRootSpec`: one run of one suite, as the JSON output gives it;
+  - `EveryWorkerSpec`: the workers of five modules with different fork groups and test parallelism;
+  - `EverySelectedModuleRunsSpec`: one module's test fails and another module does not compile;
+- the tests of `EveryScenarioHasAnAreaTagSpec`, which fail when a scenario carries no area tag.
+
+`test-all.sh`, `test-all.ps1` and CI run every scenario.
+
+For a change to one area, run `plugin.test`, the core set and that area's tag. Each `-n` adds a tag's scenarios to the run:
 
 ```
 ./mill --no-daemon plugin.test.testForked + plugin.integration.testForked -n org.scalatest.mill.tags.Core -n org.scalatest.mill.tags.Workers
@@ -69,7 +84,7 @@ The core set alone:
 
 A change to any source the fork or the library is built from also needs these steps, at the repository root:
 
-- For a change under `dotty/consolidation/`, run the library's tests: `sbt scalatestConsolidation/test`.
+- For a change under `dotty/consolidation/` or to the compatibility fixture's suites (`dotty/compatibility-test/src/fixture/`), run the library's tests: `sbt scalatestConsolidation/test`.
 - Before any plugin test, republish the fork and the library (§ Publishing, step 1). The plugin and the fixture builds take them from `~/.ivy2/local`, so without this step they test the old versions.
 
 These sources are `build.sbt` and everything under:
@@ -84,24 +99,28 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 | Tags | Files |
 |---|---|
 | `Arguments` | `TestCommandArguments`, `OutputArgumentKind`, `OutputCharacters`, `OutputLetter`, `OutputFile`, `AllowedFlag`, `FrameworkArguments`, `ClassGlob`, `RunArguments`, `ModuleScalaTestArguments`, `ModuleSelectorArgument`; `ScalaTestArgument` in the library |
-| `Modules` | `ModuleSelection`, `SelectedTestModule`, `ModuleCheck`, `ModuleCheckTask`, `CannotRunReason`, `ResolvedDependency`, `Organization`, `ArtifactName`, `LibraryVersion`, `FailFastOffEvaluator`, `EvaluatedTasks`, `FailedTask`, `FailedModuleCheck`, `ModuleSelectorFailure`, `ThrownException`, `TaskName` |
-| `Workers` | `JvmTestModuleInputs`, `WorkerLayout`, `ForkGroupLabel`, `PaddedIndex`, `PathUnderModule`, `WorkerRun`, `WorkerProcess`, `ProcessExit`, `DelegatingTaskCtx`, `ModuleFolder`, `ModuleFolderTaskCtx` |
-| `Capture` | `OutputCapture`, `LineSplitter`, `StreamLines`, `EventLogReader`, `EventLogFile`, `EventLogLines`, `WorkerTaskCtx` |
+| `Modules` | `ModuleSelection`, `MillModuleSelection`, `ModuleCheck`, `ModuleCheckTask`, `CannotRunReason`, `ResolvedDependency`, `Organization`, `ArtifactName`, `LibraryVersion`, `FailFastOffEvaluator`, `MillExecution`, `EvaluatedTasks`, `MillEvaluatedTasks`, `FailedTask`, `FailedModuleCheck`, `ModuleSelectorFailure`, `ThrownException`, `TaskName` |
+| `Workers` | `WorkerLauncher`, `WorkerLayout`, `ForkGroupLabel`, `PaddedIndex`, `PathUnderModule`, `WorkerRun`, `WorkerProcess`, `ProcessExit`, `DelegatingTaskCtx`, `ModuleFolder`, `Folder`, `ModuleFolderTaskCtx` |
+| `Capture` | `OutputCapture`, `LineSplitter`, `StreamLines`, `EventLogReader`, `EventLogFile`, `EventLogLines`, `WorkerTaskCtx`, `WorkerLogLevel` |
+| `Workers`, `Capture` | `JvmTestModuleInputs`, `MillWorkerLauncher` |
 | `HumanReadable` | `HumanReadableOutput`, `HumanReadableWriter`, `FormattingCharacter`, `FilteringCharacter` and `ConsolidationState` in the library |
-| `Json` | `JsonOutput`, `JsonWriter`, `JsonValues` and `AppendableChunkedWriter` in the library; `mill-plugin/consolidated.schema.json` |
-| `Json`, `HumanReadable` | `ConsolidatedOutputFile`, `ConsolidatedOutputFiles`; `ConsolidatedWriter` in the library |
+| `Json` | `JsonOutput`, `JsonWriter`, `JsonValues` and `AppendableChunkedWriter` in the library |
+| `Json`, `HumanReadable` | `ConsolidatedOutputFile`, `ConsolidatedOutputFiles`, `ConsolidatedOutputTarget`; `ConsolidatedWriter` in the library |
 | `MillCoexistence` | `TestCommandModule`, other than the `test` command's name and parameters; the `plugin` module's dependencies and publishing settings in `mill-plugin/build.mill`; the plugin header of each fixture build |
-| `Arguments`, `Modules`, `Json` | `TestCommandFailure` |
+| `Arguments`, `Capture`, `Modules`, `Workers` | `TestCommandFailure` |
+| `Capture`, `HumanReadable`, `Json`, `Modules`, `Workers` | `MillTestCommandBuild` |
 
-`TestCommand.scala` and `JvmTestModuleRun.scala` change in most tasks, so they are mapped by member:
+No integration scenario reads `mill-plugin/consolidated.schema.json`, `mill-plugin/JSON.md` or this README. For a change to one of them, run the library's tests, which check them: `sbt scalatestConsolidation/test`.
+
+`TestCommand.scala`, `TestCommandRun.scala` and `JvmTestModuleRun.scala` change in most tasks, so they are mapped by member:
 
 | File | Member | Tags |
 |---|---|---|
-| `TestCommand.scala` | `run` | `Arguments`, `Modules`, `Json` |
-| | `checkAndRunTests`, `ModuleTask`, `CheckedModule`, `RunnableModule` | `Modules` |
-| | `runTests` | `Modules`, `Json`, `HumanReadable`, `Capture` |
-| | `moduleRunTask`, `clearedModuleFolder` | `Workers` |
-| `JvmTestModuleRun.scala` | `execute`, `layOutWorkers`, `runWorkers`, `processEndedWith`, `resultLog`, `inModuleFolder`, `WorkerLauncher`, `QueueLauncher`, `BatchLauncher`, `BatchSelector`, `filesystemIgnoresCase`, `launcherOrReportFailure`, `layOutForkGroups` | `Workers` |
+| `TestCommand.scala` | `TestCommand.run` | `Arguments`, `Modules`, `Json`, `HumanReadable`, `Workers` |
+| `TestCommandRun.scala` | `execute` | `Arguments`, `Modules`, `Json` |
+| | `checkAndRunTests`, `CheckedModule`, `ModuleWithRunArguments` | `Modules` |
+| | `runTests` | `Modules`, `Json`, `HumanReadable`, `Workers` |
+| `JvmTestModuleRun.scala` | `execute`, `layOutWorkers`, `runWorkers`, `WorkerSettings`, `filesystemIgnoresCase`, `forkGroupLauncherOrReportFailure`, `layOutForkGroups` | `Workers` |
 | | `discoveredTestClasses`, `attachingDiscoveryOutput`, `startWorker`, `eventLogFileName` | `Capture` |
 | | `reportNoTestResultForClassGlobs` | `Arguments` |
 
@@ -109,24 +128,46 @@ For a change to an integration spec in `mill-plugin/plugin/integration/src/org/s
 
 For a change to one of these, run the tags of every suite that uses it, directly or through a helper:
 
-- an integration test helper in `mill-plugin/plugin/integration/src/org/scalatest/mill/`, other than those the list below names. For example:
-  - `StackSuiteFixture`, `CoreTestCommandStep`, `HumanReadableOutputFile`, `HumanReadableOutputPlace` and `HumanReadableOutputSteps` need `Arguments`, `Json`, `HumanReadable` and `Capture`;
-  - `WorkspaceEntries` needs `Arguments`, `Json` and `HumanReadable`;
-- a fixture build under `mill-plugin/plugin/integration/resources/`, other than those the list below names, except a change to its plugin header. For example, `formatting-characters` and `filtering` need `HumanReadable` and `Json`.
+- an integration test helper in `mill-plugin/plugin/integration/src/org/scalatest/mill/`, other than the shared helpers the list below names;
+- the sources that `compatibilityRecorders` in `mill-plugin/build.mill` adds to `plugin.integration`: the compatibility fixture's recorders and `NotationText`;
+- a fixture build under `mill-plugin/plugin/integration/resources/`, except a change to its plugin header.
+
+| Helper | Tags |
+|---|---|
+| `BspClientSession`, `BuildComparison`, `Durations`, `MillConsole` | `MillCoexistence` |
+| `CoreTestCommandStep`, `HumanReadableOutputFile`, `StackSuiteFixture` | `Json`, `HumanReadable` |
+| `EveryWorkerFixture`, `JUnitXmlReports`, `SingleModuleFixture`, `StepTable`, `WorkerLaunchRun` | `Workers` |
+| `SeveralModulesFixture` | `Arguments`, `Modules`, `Capture` |
+| `SampleTests` | `Arguments`, `Modules`, `Workers`, `Capture` |
+| `JsonOutputFixture` | `Arguments`, `Modules`, `Capture`, `Json` |
+| `JsonNode` | `Arguments`, `Modules`, `Workers`, `Capture`, `Json` |
+| the sources `compatibilityRecorders` adds | `HumanReadable` |
+
+| Fixture build | Tags |
+|---|---|
+| `arguments` | `Json`, `HumanReadable` |
+| `captured-output` | `Capture` |
+| `json-output` | `Json` |
+| `library-without-mill` | `HumanReadable` |
+| `mill-own-tasks`, `scala-3.3`, `without-plugin-scala-3.9` | `MillCoexistence` |
+| `modules-the-test-command-cannot-run` | `Arguments`, `Modules` |
+| `one-marking-suite`, `worker-launch` | `Workers` |
+| `result` | `Workers`, `HumanReadable` |
+| `several-modules` | `Arguments`, `Modules`, `Capture` |
 
 Run every test (`plugin.test.testForked + plugin.integration.testForked`) when any of these change:
 
-- in `TestCommand.scala`, anything that cuts across members, such as the class's constructor parameters or a member's signature that other members or `TestCommandModule` call;
+- in `TestCommand.scala` or `TestCommandRun.scala`, anything that cuts across members, such as a class's constructor parameters or a member's signature that other members or `TestCommandModule` call;
+- `TestCommandBuild.scala`: the trait `TestCommandBuild`, which `MillTestCommandBuild` implements and `TestCommandRun` calls, and the `SelectedModules`, `SelectedModule` and `RunnableModule` that pass between them;
 - the name or parameters of the `test` command in `TestCommandModule`, because every scenario runs it;
 - `EnglishList`, or the alias in `mill-plugin/plugin/src/scalatest/package.scala`;
 - any library file the tables do not name, such as `Consolidation` or `TreeAssembler`;
 - the event-log format: `dotty/core/src/main/scala/org/scalatest/tools/TestEventLogEmitter.scala` and `dotty/core/src/main/scala/org/scalatest/events/TestEventLog*.scala`;
 - `jvm/core/src/main/scala/org/scalatest/tools/Framework.scala`, because every test worker enters ScalaTest through it and, while the event-log emitter is on, it gives a run's suites one shared `Stopper`, so a stop request stops the whole run;
 - in `mill-plugin/`: `.mill-version`, `mill`, `mill.bat`, and, in `build.mill`, the `Versions` object and the `plugin.test` and `plugin.integration` modules;
-- the shared integration test helpers: `FixtureBuilds`, `FixtureBuildSteps`, `FixtureBuild`, `FixtureName`, `SharedFixtureBuilds`, `SingleModuleFixture`, `SeveralModulesFixture`, `WorkspaceReset`, `TestCommandResult`, `JsonNode`, `JsonPattern`, `JsonOutputFixture`, `Durations`, `IntegrationEnvironment` and `MillConsole`;
-- the fixture builds that those helpers read: `arguments`, `class-globs-and-framework-arguments`, `json-output` and `several-modules`;
+- the shared integration test helpers, which scenarios of every area use: `FixtureBuild`, `FixtureBuilds`, `FixtureName`, `IntegrationEnvironment`, `SharedFixtureBuilds`, `TestCommandResult` and `WorkspaceReset`;
 - the tags in `mill-plugin/plugin/integration/src/org/scalatest/mill/tags/`, because a wrong tag drops scenarios from a `-n` run;
-- the JSON output's keys or shape, because scenarios of every area read the `-fJ` output;
+- the JSON output's keys or shape, because the scenarios of most areas read the `-fJ` output;
 - how the human-readable output is rendered, beyond one kind of line.
 
 ## Adding the plugin to a build
@@ -179,7 +220,7 @@ For example, `mill scalatest/test core.test util.test`.
   - The letters and characters of one argument form a set, so their order and repeats do not matter: `-oPH` is `-oHP`, and `-fcwH <path>` is `-fHwc <path>`.
   - The characters of one argument apply only to the output it names. Under `-oHc -fH tests.txt`, stdout omits succeeded tests and `tests.txt` keeps them.
   - Two `-f` name one file where their paths, each resolved against the workspace root, are the same once their `.` and `..` segments are removed.
-- **An `-o` with `H`, such as `-oH` or `-oHP`, or no `-o`**: stdout holds the human-readable output, in colour unless the `-o` holds `w`, with durations where it holds `d`, and without the nodes and messages its filtering characters omit.
+- **An `-o` with `H`, such as `-oH` or `-oHP`, or no `-o`**: stdout holds the human-readable output, in colour unless the `-o` holds `w`, with durations where it holds `d`, and without the nodes and messages its filtering characters omit. Stdout is written after every `-f` file.
 - **An `-o` without `H`**, such as a bare `-o`, `-oP` or `-ow`: stdout holds no consolidated output. The tests still run and decide the result.
 - **`-fJ <path>`**: once every run has ended, the file at `<path>` holds the JSON output ([JSON.md](JSON.md)), whatever the tests' outcomes. Each `-fJ` file holds the same JSON output. Formatting and filtering characters on an `-fJ`, such as `-fJwc <path>`, leave its JSON output unchanged.
 - **An `-f` with `H`, such as `-fH <path>` or `-fHP <path>`**: once every run has ended, the file at `<path>` holds the human-readable output as an `-o` with the same characters writes it to stdout, without Mill's prefix, such as `1] `. Colour is written as ANSI escape codes. Each line ends with the platform's line separator.

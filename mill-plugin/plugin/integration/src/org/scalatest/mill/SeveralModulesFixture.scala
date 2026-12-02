@@ -2,21 +2,20 @@ package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
 import org.scalatest.Suite
+import org.scalatest.matchers.Matcher
 import org.scalatest.matchers.should
 
 trait SeveralModulesFixture extends JsonOutputFixture with SharedFixtureBuilds with FixtureBuildSteps { this: Suite & should.Matchers & GivenWhenThen =>
 
   protected def givenTheBackground(): Unit
 
-  protected def withSeveralModules[A](test: FixtureBuild => A): A =
-    withFixtureBuild(FixtureName.severalModules) { build =>
-      givenTheBackground()
-      os.makeDir.all(build.markersFolder)
-      test(build)
-    }
+  private val severalModulesReset: WorkspaceReset = WorkspaceReset.emptyMarkersFolder.and(WorkspaceReset.noJsonOutputFile)
 
-  protected def sharedSeveralModules(setUp: FixtureBuild => Unit): SharedFixtureBuild =
-    sharedFixtureBuild(FixtureName.severalModules, WorkspaceReset.emptyMarkersFolder.and(WorkspaceReset.noJsonOutputFile))(setUp)
+  protected def sharedSeveralModules(): SharedFixtureBuild =
+    sharedFixtureBuild(FixtureName.severalModules, severalModulesReset)(_ => ())
+
+  protected def sharedSeveralModulesRestoringFixtureFiles(paths: os.SubPath*): SharedFixtureBuild =
+    sharedFixtureBuild(FixtureName.severalModules, severalModulesReset.and(WorkspaceReset.fixtureFiles(paths*)))(_ => ())
 
   protected def inSharedBuild[A](sharedBuild: SharedFixtureBuild)(test: FixtureBuild => A): A = {
     givenTheBackground()
@@ -41,8 +40,8 @@ trait SeveralModulesFixture extends JsonOutputFixture with SharedFixtureBuilds w
   protected def replaceInSuite(build: FixtureBuild, module: String, suite: String)(from: String, to: String): Unit =
     build.replaceInSource(build.samplesOf(module) / s"$suite.scala", from, to)
 
-  protected def runTestCommandWithTwoJobsParsingJsonOutput(build: FixtureBuild, millFlags: String*)(selectors: String*): (TestCommandResult, JsonNode) =
-    build.resultAndJsonOutput(runTestCommandWithTwoJobsWritingJsonOutput(build, millFlags*)(selectors*))
+  protected def runTestCommandWithTwoJobsParsingJsonOutput(build: FixtureBuild)(selectors: String*): (TestCommandResult, JsonNode) =
+    build.resultAndJsonOutput(runTestCommandWithTwoJobsWritingJsonOutput(build)(selectors*))
 
   protected def moduleNode(json: JsonNode, module: String): JsonNode = json.node(NodeKind.Module, module)
 
@@ -50,14 +49,19 @@ trait SeveralModulesFixture extends JsonOutputFixture with SharedFixtureBuilds w
 
   protected def moduleNodeNames(json: JsonNode): Seq[String] = json.contents.map(_.name)
 
-  protected def shouldBeAbortedWithOneFailure(json: JsonNode, module: String): Unit = {
-    val node = moduleNode(json, module)
-    node.outcome shouldBe Some("aborted")
-    node.failureMessages should have size 1
+  protected def shouldBeAborted(json: JsonNode, module: String): Unit =
+    moduleNode(json, module).outcome shouldBe Some("aborted")
+
+  protected def shouldHaveOneFailure(json: JsonNode, module: String): Unit =
+    moduleNode(json, module).failureMessages should have size 1
+
+  protected def shouldHaveOneFailure(json: JsonNode, module: String, messageMatcher: Matcher[String]): Unit = {
+    shouldHaveOneFailure(json, module)
+    moduleNode(json, module).failureMessages.head should messageMatcher
   }
 
   protected def shouldBeAbortedWithOneFailureContaining(json: JsonNode, module: String, text: String): Unit = {
-    shouldBeAbortedWithOneFailure(json, module)
-    moduleNode(json, module).failureMessages.head should include(text)
+    shouldBeAborted(json, module)
+    shouldHaveOneFailure(json, module, include(text))
   }
 }

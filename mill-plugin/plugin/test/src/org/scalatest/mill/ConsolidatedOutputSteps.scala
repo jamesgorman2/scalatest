@@ -1,0 +1,82 @@
+package org.scalatest.mill
+
+import org.scalatest.GivenWhenThen
+import org.scalatest.matchers.should
+
+private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Matchers =>
+
+  private val stackSuiteLines: Seq[String] = Seq("StackSuite:", "- pushes", "- pops *** FAILED ***")
+
+  protected def andNothingExistsAtTheReport(): Unit =
+    And("<report> is an absolute path at which nothing exists")
+
+  protected def andTheJsonOutputIsParsedFromTheReport(): Unit =
+    And("the JSON output is the JSON value parsed from the file at <report> once the test command has ended")
+
+  protected def aFileAnEarlierTestCommandWroteExistsAt(keyword: String => Unit, world: TestCommandWorld, file: String): Unit = {
+    keyword(s"a file that an earlier test command wrote exists at $file")
+    world.outputFiles.addFile(file)
+  }
+
+  protected def aFileExistsAt(keyword: String => Unit, world: TestCommandWorld, file: String): Unit = {
+    keyword(s"a file exists at $file")
+    world.outputFiles.addFile(file)
+  }
+
+  protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, world: TestCommandWorld): Unit = {
+    keyword("stdout should hold no consolidated output")
+    world.testCommand.stdout shouldBe empty
+  }
+
+  protected def shouldStartNoTestAndWriteNoConsolidatedOutput(world: TestCommandWorld, report: String): Unit = {
+    And("no file exists in <markers>")
+    world.build.testsRun.names shouldBe empty
+
+    And("nothing exists at <report>")
+    world.outputFiles.exists(report) shouldBe false
+
+    stdoutShouldHoldNoConsolidatedOutput(And, world)
+  }
+
+  protected def stdoutShouldHoldTheHumanReadableOutput(keyword: String => Unit, world: TestCommandWorld): Unit = {
+    keyword("stdout should hold the human-readable output")
+    shouldBeStackSuitesHumanReadableOutput(world.testCommand.stdoutWithoutColourOrIndent)
+  }
+
+  protected def theFileShouldHoldTheHumanReadableOutput(keyword: String => Unit, world: TestCommandWorld, file: String): Unit = {
+    keyword(s"the file $file should hold the human-readable output")
+    shouldBeStackSuitesHumanReadableOutput(world.outputFiles.linesWithoutColourOrIndent(file))
+  }
+
+  protected def theFileShouldHoldTheSameHumanReadableOutputAs(keyword: String => Unit, world: TestCommandWorld, file: String, otherFile: String): Unit = {
+    keyword(s"the file $file should hold the same human-readable output as the file $otherFile")
+    world.outputFiles.text(file) shouldBe world.outputFiles.text(otherFile)
+  }
+
+  protected def theFileShouldHoldTheSameJsonOutputAs(keyword: String => Unit, world: TestCommandWorld, file: String, otherFile: String): Unit = {
+    keyword(s"the file $file should hold the same JSON output as the file $otherFile")
+    world.outputFiles.text(file) shouldBe world.outputFiles.text(otherFile)
+  }
+
+  protected def theFileShouldHoldJsonOutputHoldingCoreTest(keyword: String => Unit, world: TestCommandWorld, file: String): Unit = {
+    keyword(s"the file $file should hold JSON output whose root holds the module node core.test")
+    val root = world.outputFiles.jsonRoot(file)
+    root.kind shouldBe "root"
+    root.moduleNodeNames shouldBe Seq("core.test")
+  }
+
+  protected def theJsonOutputsRootHasNoOutcomeAndNoFailures(keyword: String => Unit, json: JsonOutputRoot): Unit = {
+    keyword("the JSON output's root has no outcome and no failures")
+    json.keysHeld("outcome", "failures") shouldBe empty
+  }
+
+  protected def shouldBeAbortedWithOneFailure(module: JsonOutputNode): Unit = {
+    module.outcome shouldBe Some("aborted")
+    module.failureMessages should have size 1
+  }
+
+  private def shouldBeStackSuitesHumanReadableOutput(lines: Seq[String]): Unit = {
+    lines should contain allElementsOf stackSuiteLines
+    lines.lastOption.getOrElse("") should startWith("Suites: ")
+  }
+}

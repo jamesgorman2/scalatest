@@ -3,20 +3,52 @@ package org.scalatest.mill
 import java.time.Instant
 import org.scalatest.consolidation.BuildTool
 import org.scalatest.consolidation.Consolidation
+import org.scalatest.consolidation.ConsolidationState
+import org.scalatest.consolidation.EndedConsolidation
 import org.scalatest.consolidation.FormattingCharacter
 import org.scalatest.consolidation.HumanReadableWriter
+import org.scalatest.consolidation.JsonWriter
+import org.scalatest.consolidation.ModuleSelector
 import scala.collection.mutable
 
-private[mill] final class ConsolidationUnderTest {
+private[mill] final class ConsolidationUnderTest(
+    now: () => Instant = () => Instant.EPOCH,
+    moduleSelectors: Vector[ModuleSelector] = Vector.empty,
+    buildTool: BuildTool = BuildTool("Mill", "1.3.1")
+) {
 
-  val consolidation: Consolidation = Consolidation.start(Vector.empty, BuildTool("Mill", "1.3.1"), () => Instant.EPOCH)
+  val consolidation: Consolidation = Consolidation.start(moduleSelectors, buildTool, now)
 
-  /** The human-readable output, written from the consolidation once it has ended. */
-  def output: Seq[String] = {
+  @volatile private var ended: Option[EndedConsolidation] = None
+
+  def end(): ConsolidationState = {
+    val endedConsolidation = consolidation.end()
+    ended = Some(endedConsolidation)
+    endedConsolidation.state
+  }
+
+  /** The human-readable output without colour, written from the consolidation once it has ended. */
+  def output: Seq[String] = humanReadableOutput(Set(FormattingCharacter.WithoutColour))
+
+  /** The human-readable output in colour, written from the consolidation once it has ended. */
+  def colouredOutput: Seq[String] = humanReadableOutput(Set.empty)
+
+  def outputWithoutSummaryLine: Seq[String] = output.dropRight(1)
+
+  /** The JSON text, written from the consolidation once it has ended. */
+  def jsonText: String = {
+    val text = new StringBuilder
+    endedConsolidation.write(Vector(JsonWriter(piece => text.append(piece))))
+    text.toString
+  }
+
+  def jsonOutput: JsonOutputRoot = JsonOutputRoot.read(jsonText)
+
+  private def humanReadableOutput(formatting: Set[FormattingCharacter]): Seq[String] = {
     val lines = mutable.ArrayBuffer.empty[String]
-    consolidation.write(Vector(HumanReadableWriter(line => lines += line, Set(FormattingCharacter.WithoutColour))))
+    endedConsolidation.write(Vector(HumanReadableWriter(line => lines += line, formatting)))
     lines.toSeq
   }
 
-  def outputWithoutSummaryLine: Seq[String] = output.dropRight(1)
+  private def endedConsolidation: EndedConsolidation = ended.getOrElse(throw new IllegalStateException("the consolidation has not ended"))
 }

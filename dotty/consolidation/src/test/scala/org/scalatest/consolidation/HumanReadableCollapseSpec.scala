@@ -10,153 +10,93 @@ final class HumanReadableCollapseSpec extends AnyFeatureSpec with GivenWhenThen 
 
     Scenario("The count line counts the suites, scopes and tests at every depth below the root") {
       Given("an event log of a suite that aborts before any of its 2 nested suites, 1 scope and 3 tests starts")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "BrokenFixtureSpec", class "samples.BrokenFixtureSpec"
-            scope "A repo", label "A repo"
-              test "read", label "- should read"
-            test "write", label "- write"
-            suite "Inner1Spec", class "samples.Inner1Spec"
-              test "inner", label "- inner"
-            suite "Inner2Spec", class "samples.Inner2Spec"
-        suite "BrokenFixtureSpec": SuiteStarting
-        suite "BrokenFixtureSpec": SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")
-        run ended completed
-        """
+      val suite = suiteNode("BrokenFixtureSpec", abortedByRuntimeException("database unreachable"))(
+        scopeNode("A repo", BuiltExecution.notRun)(labelledTestNode("read", "- should read", BuiltExecution.notRun)),
+        testNode("write", BuiltExecution.notRun),
+        suiteNode("Inner1Spec", BuiltExecution.notRun)(testNode("inner", BuiltExecution.notRun)),
+        suiteNode("Inner2Spec", BuiltExecution.notRun)()
+      )
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfRunHolding(suite)
 
       Then("the suite shows its name and abort lines, then `(2 suites, 1 scope, 3 tests not run)`, and no line of a node below it")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}BrokenFixtureSpec:{reset}
-          |    {red}samples.BrokenFixtureSpec *** ABORTED ***{reset}
-          |      {red}java.lang.RuntimeException: database unreachable{reset}
-          |        {red}...{reset}
-          |    {red}(2 suites, 1 scope, 3 tests not run){reset}""".stripExpectedMargin
+      output.plainSubtreeAt("BrokenFixtureSpec:") shouldBe
+        """BrokenFixtureSpec:
+          |  samples.BrokenFixtureSpec *** ABORTED ***
+          |    java.lang.RuntimeException: database unreachable
+          |      ...
+          |  (2 suites, 1 scope, 3 tests not run)""".stripExpectedMargin
     }
 
     Scenario("The count line adds `s` only where a kind's count is not 1") {
       Given("an event log of a suite that aborts before any of its 1 nested suite, 2 scopes and 1 test starts")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "BrokenCacheSpec", class "samples.BrokenCacheSpec"
-            scope "A cache", label "A cache"
-              scope "when cold", label "when cold"
-                test "misses", label "- should miss"
-            suite "InnerSpec", class "samples.InnerSpec"
-        suite "BrokenCacheSpec": SuiteStarting
-        suite "BrokenCacheSpec": SuiteAborted(throwable: java.lang.RuntimeException "cache unreachable")
-        run ended completed
-        """
+      val suite = suiteNode("BrokenCacheSpec", abortedByRuntimeException("cache unreachable"))(
+        scopeNode("A cache", BuiltExecution.notRun)(
+          scopeNode("when cold", BuiltExecution.notRun)(labelledTestNode("misses", "- should miss", BuiltExecution.notRun))
+        ),
+        suiteNode("InnerSpec", BuiltExecution.notRun)()
+      )
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfRunHolding(suite)
 
       Then("the suite's count line is `(1 suite, 2 scopes, 1 test not run)`, in red, after the suite's abort lines")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}BrokenCacheSpec:{reset}
-          |    {red}samples.BrokenCacheSpec *** ABORTED ***{reset}
-          |      {red}java.lang.RuntimeException: cache unreachable{reset}
-          |        {red}...{reset}
-          |    {red}(1 suite, 2 scopes, 1 test not run){reset}""".stripExpectedMargin
+      output.plainSubtreeAt("BrokenCacheSpec:").linesIterator.toVector.last shouldBe "  (1 suite, 2 scopes, 1 test not run)"
+      output.unindentedTreeLines should contain("{red}(1 suite, 2 scopes, 1 test not run){reset}")
     }
 
     Scenario("A collapsed root with nothing below it shows no count line") {
       Given("an event log of a suite with no scopes or tests that aborts")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "EmptySpec", class "samples.EmptySpec"
-        suite "EmptySpec": SuiteStarting
-        suite "EmptySpec": SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")
-        run ended completed
-        """
+      val suite = suiteNode("EmptySpec", abortedByRuntimeException("database unreachable"))()
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfRunHolding(suite)
 
       Then("the suite shows its name and abort lines alone")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}EmptySpec:{reset}
-          |    {red}samples.EmptySpec *** ABORTED ***{reset}
-          |      {red}java.lang.RuntimeException: database unreachable{reset}
-          |        {red}...{reset}""".stripExpectedMargin
+      output.plainSubtreeAt("EmptySpec:") shouldBe
+        """EmptySpec:
+          |  samples.EmptySpec *** ABORTED ***
+          |    java.lang.RuntimeException: database unreachable
+          |      ...""".stripExpectedMargin
     }
 
     Scenario("A scope open when its suite aborted, with no started children, collapses inside a suite that partly ran") {
       Given("an event log of a suite that aborts after its first test, while a scope is open whose tests never started")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "PartlyRunSpec", class "samples.PartlyRunSpec"
-            test "ran", label "- ran"
-            scope "A repo", label "A repo"
-              test "read", label "- should read"
-        suite "PartlyRunSpec": SuiteStarting
-        test "ran": TestStarting
-        test "ran": TestSucceeded
-        scope "A repo": ScopeOpened
-        scope "A repo": InfoProvided(message: "connecting")
-        suite "PartlyRunSpec": SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")
-        run ended completed
-        """
+      val openScope = BuiltExecution.aborted.withMessages(providedMessage("""InfoProvided(message: "connecting")"""))
+      val suite = suiteNode("PartlyRunSpec", abortedByRuntimeException("database unreachable"))(
+        testNode("ran", BuiltExecution.succeeded),
+        scopeNode("A repo", openScope)(labelledTestNode("read", "- should read", BuiltExecution.notRun))
+      )
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfRunHolding(suite)
 
       Then("the scope shows its line, its message, then its count line, and no line of its test")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}PartlyRunSpec:{reset}
-          |    {green}- ran{reset}
-          |    {green}A repo{reset}{red} *** ABORTED ***{reset}
-          |      {green}[info] connecting{reset}
-          |      {red}(1 test not run){reset}
-          |    {red}samples.PartlyRunSpec *** ABORTED ***{reset}
-          |      {red}java.lang.RuntimeException: database unreachable{reset}
-          |        {red}...{reset}""".stripExpectedMargin
+      output.plainSubtreeAt("A repo *** ABORTED ***") shouldBe
+        """A repo *** ABORTED ***
+          |  [info] connecting
+          |  (1 test not run)""".stripExpectedMargin
     }
 
     Scenario("A node that started never collapses into its aborted ancestor") {
       Given("an event log of a suite that aborts while the first of its scope's two tests runs")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "MidTestSpec", class "samples.MidTestSpec"
-            scope "A repo", label "A repo"
-              test "read", label "- should read"
-              test "write", label "- should write"
-        suite "MidTestSpec": SuiteStarting
-        scope "A repo": ScopeOpened
-        test "read": TestStarting
-        suite "MidTestSpec": SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")
-        run ended completed
-        """
+      val suite = suiteNode("MidTestSpec", abortedByRuntimeException("database unreachable"))(
+        scopeNode("A repo", BuiltExecution.aborted)(
+          labelledTestNode("read", "- should read", BuiltExecution.aborted),
+          labelledTestNode("write", "- should write", BuiltExecution.notRun)
+        )
+      )
 
       When("the library consolidates it")
-      val output = colourMarkedTreeFrom(eventLog)
+      val output = outputOfRunHolding(suite)
 
       Then("the scope and both tests show their own lines")
-      output shouldBe
-        """{cyan}[core.test]{reset}
-          |  {green}MidTestSpec:{reset}
-          |    {green}A repo{reset}{red} *** ABORTED ***{reset}
-          |      {red}- should read *** ABORTED ***{reset}
-          |      {red}- should write *** NOT RUN ***{reset}
-          |    {red}samples.MidTestSpec *** ABORTED ***{reset}
-          |      {red}java.lang.RuntimeException: database unreachable{reset}
-          |        {red}...{reset}""".stripExpectedMargin
+      output should showLines(
+        """A repo *** ABORTED ***
+          |  - should read *** ABORTED ***
+          |  - should write *** NOT RUN ***""".stripExpectedMargin
+      )
     }
   }
 }

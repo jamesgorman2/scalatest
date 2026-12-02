@@ -44,7 +44,7 @@ The consolidation library already shows a root with a failure attached, in the h
 ### Out of scope
 
 - A failure before the test command starts the selected modules' tests, such as the exception that Mill's evaluation of the selected modules' check tasks throws.
-- A failure thrown while the test command writes the consolidated output, such as the exception `Consolidation.end` throws.
+- A failure thrown while the test command writes the consolidated output, such as an exception that `EndedConsolidation.write` passes on from a writer.
 - A failure that belongs to no module after which a selected test module whose tests started ends its tests without returning control to the test command. One example is Mill stopping a started module's tests as Mill's evaluation throws.
 - Output captured against the root or a module outside a run: [../ROADMAP.md](../ROADMAP.md) § 20. Output that belongs to no run.
 - Special handling of an interrupt, such as one from Ctrl-C.

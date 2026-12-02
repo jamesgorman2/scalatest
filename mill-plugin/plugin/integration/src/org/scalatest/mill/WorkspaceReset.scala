@@ -33,9 +33,6 @@ object WorkspaceReset {
       os.list(build.markersFolder) shouldBe empty
     }
 
-  val noMarkersFolder: WorkspaceReset =
-    of("nothing exists at the markers folder's path")(build => os.remove.all(build.markersFolder))(build => os.exists(build.markersFolder) shouldBe false)
-
   val noJsonOutputFile: WorkspaceReset =
     of("nothing exists at the JSON output file's path")(build => os.remove.all(build.jsonOutputFile))(build => os.exists(build.jsonOutputFile) shouldBe false)
 

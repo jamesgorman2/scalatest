@@ -11,7 +11,6 @@ import org.scalatest.ScalaTestStatefulStatus
 import org.scalatest.Stopper
 import org.scalatest.Suite
 import org.scalatest.SuiteStart
-import org.scalatest.events.Event
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -19,11 +18,7 @@ final class TopLevelSuiteReporterSpec extends AnyWordSpec with Matchers {
 
   private val waitLimitSeconds = 30L
 
-  private final class RecordingReporter extends Reporter {
-    private var received = Vector.empty[Event]
-    def eventNames: Vector[String] = synchronized(received.map(_.getClass.getSimpleName))
-    def apply(event: Event): Unit = synchronized { received :+= event }
-  }
+  private def eventNames(reporter: RecordingReporter): Vector[String] = reporter.events.map(_.getClass.getSimpleName)
 
   private final class RecordingReporterOfSuite {
     private var asked = Vector.empty[(Suite, Filter, Reporter)]
@@ -71,8 +66,8 @@ final class TopLevelSuiteReporterSpec extends AnyWordSpec with Matchers {
         val args = Args(reporter, stopper(stopRequested = false))
         new SuiteRunner(suite, args, new ScalaTestStatefulStatus, TestEventLogHandOff.none, reporterOfSuite.function).run()
         reporterOfSuite.askedFor shouldBe Vector((suite, args.filter, reporter))
-        reporterOfSuite.handedOut.eventNames shouldBe eventsOfOneTestSuite
-        reporter.eventNames shouldBe Vector.empty
+        eventNames(reporterOfSuite.handedOut) shouldBe eventsOfOneTestSuite
+        eventNames(reporter) shouldBe Vector.empty
       }
     }
 
@@ -83,7 +78,7 @@ final class TopLevelSuiteReporterSpec extends AnyWordSpec with Matchers {
         val args = Args(reporter, stopper(stopRequested = true))
         new SuiteRunner(new samples.Inner1Suite, args, new ScalaTestStatefulStatus, TestEventLogHandOff.none, reporterOfSuite.function).run()
         reporterOfSuite.askedFor shouldBe Vector.empty
-        reporter.eventNames shouldBe Vector.empty
+        eventNames(reporter) shouldBe Vector.empty
       }
     }
   }
@@ -122,8 +117,8 @@ final class TopLevelSuiteReporterSpec extends AnyWordSpec with Matchers {
           val reporterOfSuite = new RecordingReporterOfSuite
           val discoverySuite = discoverySuiteRunBy(pool, stopRequested = false, reporter, reporterOfSuite)
           reporterOfSuite.askedFor.map((suite, _, _) => suite) shouldBe discoverySuite.nestedSuites
-          reporterOfSuite.handedOut.eventNames shouldBe eventsOfOneTestSuite
-          reporter.eventNames shouldBe Vector.empty
+          eventNames(reporterOfSuite.handedOut) shouldBe eventsOfOneTestSuite
+          eventNames(reporter) shouldBe Vector.empty
         }
       }
     }

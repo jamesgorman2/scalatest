@@ -44,7 +44,7 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers {
     def stateAfterEnd(workerProcess: WorkerProcess = WorkerProcess.EndedWithResult): ConsolidationState = {
       reader.workerHasEnded(workerProcess)
       reader.awaitStreamEnd()
-      consolidation.end()
+      consolidationUnderTest.end()
     }
   }
 
@@ -55,142 +55,113 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers {
     ).foreach { case (howTheProcessEnded, process) =>
       s"its worker started a process that $howTheProcessEnded, and it ends with no event log file" should {
         "add no run, but add the worker's process as one that ended before any run existed in it" in {
-          withEventLogFile { file =>
-            val reading = new Reading(EventLogFile.at(file))
-            reading.reader.start()
-            reading.stateAfterEnd(process) shouldBe ConsolidationState.EndedFailed
-            reading.counting.runsAdded shouldBe 0
-            reading.counting.processesEndedBeforeAnyRun shouldBe 1
-          }
+          val reading = new Reading(InMemoryEventLogFile())
+          reading.reader.start()
+          reading.stateAfterEnd(process) shouldBe ConsolidationState.EndedFailed
+          reading.counting.runsAdded shouldBe 0
+          reading.counting.processesEndedBeforeAnyRun shouldBe 1
         }
       }
     }
 
     "its worker started no process and ends with no event log file" should {
       "add neither a run nor a process, and leave the consolidation unfailed" in {
-        withEventLogFile { file =>
-          val reading = new Reading(EventLogFile.at(file))
-          reading.reader.start()
-          reading.stateAfterEnd(WorkerProcess.NotStarted) shouldBe ConsolidationState.Ended
-          reading.counting.runsAdded shouldBe 0
-          reading.counting.processesEndedBeforeAnyRun shouldBe 0
-        }
+        val reading = new Reading(InMemoryEventLogFile())
+        reading.reader.start()
+        reading.stateAfterEnd(WorkerProcess.NotStarted) shouldBe ConsolidationState.Ended
+        reading.counting.runsAdded shouldBe 0
+        reading.counting.processesEndedBeforeAnyRun shouldBe 0
       }
     }
 
     "the event log holds a run that completes, and its process has exited" should {
       "add the run, with its every event, and end its event stream" in {
-        withEventLogFile { file =>
-          appendCompletedRun(file)
-          val reading = new Reading(EventLogFile.at(file))
-          reading.processExited.set(true)
-          reading.reader.start()
-          reading.stateAfterEnd() shouldBe ConsolidationState.Ended
-          reading.counting.runsAdded shouldBe 1
-          reading.counting.processesEndedBeforeAnyRun shouldBe 0
-          reading.outputWithoutSummaryLine shouldBe Seq("[core.test]")
-        }
+        val reading = new Reading(InMemoryEventLogFile.holding(completedRun))
+        reading.processExited.set(true)
+        reading.reader.start()
+        reading.stateAfterEnd() shouldBe ConsolidationState.Ended
+        reading.counting.runsAdded shouldBe 1
+        reading.counting.processesEndedBeforeAnyRun shouldBe 0
+        reading.outputWithoutSummaryLine shouldBe Seq("[core.test]")
       }
     }
 
     "the event log file cannot be opened at first" should {
       "keep trying to open it, then read the run" in {
-        withEventLogFile { file =>
-          appendCompletedRun(file)
-          val reading = new Reading(openingAfterFailures(file, 3))
-          reading.processExited.set(true)
-          reading.reader.start()
-          reading.stateAfterEnd() shouldBe ConsolidationState.Ended
-          reading.counting.runsAdded shouldBe 1
-        }
+        val reading = new Reading(InMemoryEventLogFile.openingAfterFailures(3, holding = completedRun))
+        reading.processExited.set(true)
+        reading.reader.start()
+        reading.stateAfterEnd() shouldBe ConsolidationState.Ended
+        reading.counting.runsAdded shouldBe 1
       }
     }
 
     "the event log file never opens" should {
       "fail with what opening it threw" in {
-        withEventLogFile { file =>
-          appendCompletedRun(file)
-          val reading = new Reading(neverOpening(file))
-          reading.processExited.set(true)
-          reading.reader.start()
-          reading.reader.workerHasEnded(WorkerProcess.EndedWithResult)
-          a[FileNotFoundException] should be thrownBy reading.reader.awaitStreamEnd()
-        }
+        val reading = new Reading(InMemoryEventLogFile.neverOpening(holding = completedRun))
+        reading.processExited.set(true)
+        reading.reader.start()
+        reading.reader.workerHasEnded(WorkerProcess.EndedWithResult)
+        a[FileNotFoundException] should be thrownBy reading.reader.awaitStreamEnd()
       }
     }
 
     "the run's process is still running" should {
       "keep reading events the run appends until the process exits" in {
-        withEventLogFile { file =>
-          append(file, s"$runStarted\n")
-          val reading = new Reading(EventLogFile.at(file))
-          reading.reader.start()
-          reading.awaitFirstWatch()
-          append(file, s"$runEndedCompleted\n")
-          reading.processExited.set(true)
-          reading.stateAfterEnd() shouldBe ConsolidationState.Ended
-        }
+        val file = InMemoryEventLogFile()
+        file.append(s"$runStarted\n")
+        val reading = new Reading(file)
+        reading.reader.start()
+        reading.awaitFirstWatch()
+        file.append(s"$runEndedCompleted\n")
+        reading.processExited.set(true)
+        reading.stateAfterEnd() shouldBe ConsolidationState.Ended
       }
     }
 
     "the event log holds a runStarted event" should {
       "watch the process the event names" in {
-        withEventLogFile { file =>
-          appendCompletedRun(file)
-          val reading = new Reading(EventLogFile.at(file))
-          reading.processExited.set(true)
-          reading.reader.start()
-          reading.stateAfterEnd()
-          reading.processesWatched.map(_.pid.value) shouldBe Set(4242L)
-          reading.processesWatched.map(_.startTime.toString) shouldBe Set("2026-11-14T01:02:03.456Z")
-        }
+        val reading = new Reading(InMemoryEventLogFile.holding(completedRun))
+        reading.processExited.set(true)
+        reading.reader.start()
+        reading.stateAfterEnd()
+        reading.processesWatched.map(_.pid.value) shouldBe Set(4242L)
+        reading.processesWatched.map(_.startTime.toString) shouldBe Set("2026-11-14T01:02:03.456Z")
       }
     }
 
     "the run's process exits without the run's runEnded event" should {
       "end the run's event stream, so that the run does not finish" in {
-        withEventLogFile { file =>
-          append(file, s"$runStarted\n")
-          val reading = new Reading(EventLogFile.at(file))
-          reading.processExited.set(true)
-          reading.reader.start()
-          reading.stateAfterEnd() shouldBe ConsolidationState.EndedFailed
-        }
+        val reading = new Reading(InMemoryEventLogFile.holding(s"$runStarted\n"))
+        reading.processExited.set(true)
+        reading.reader.start()
+        reading.stateAfterEnd() shouldBe ConsolidationState.EndedFailed
       }
     }
 
     "the event log's last line is torn" should {
       "add no event for it" in {
-        withEventLogFile { file =>
-          append(file, s"$runStarted\n${runEndedCompleted.take(20)}")
-          val reading = new Reading(EventLogFile.at(file))
-          reading.processExited.set(true)
-          reading.reader.start()
-          reading.stateAfterEnd() shouldBe ConsolidationState.EndedFailed
-        }
+        val reading = new Reading(InMemoryEventLogFile.holding(s"$runStarted\n${runEndedCompleted.take(20)}"))
+        reading.processExited.set(true)
+        reading.reader.start()
+        reading.stateAfterEnd() shouldBe ConsolidationState.EndedFailed
       }
     }
 
     "a line cannot be decoded" should {
       "make the reader throw, naming the line and why it cannot be decoded" in {
-        withEventLogFile { file =>
-          append(file, s"$runStarted\nnot an event\n$runEndedCompleted\n")
-          val reading = new Reading(EventLogFile.at(file))
-          reading.reader.start()
-          val thrown = intercept[MalformedTestEventLogException](reading.stateAfterEnd())
-          thrown.line shouldBe "not an event"
-          thrown.reason should not be empty
-        }
+        val reading = new Reading(InMemoryEventLogFile.holding(runWithUndecodableLine))
+        reading.reader.start()
+        val thrown = intercept[MalformedTestEventLogException](reading.stateAfterEnd())
+        thrown.line shouldBe undecodableLine
+        thrown.reason should not be empty
       }
       "end the run's event stream there, though the process still runs" in {
-        withEventLogFile { file =>
-          append(file, s"$runStarted\nnot an event\n$runEndedCompleted\n")
-          val reading = new Reading(EventLogFile.at(file))
-          reading.reader.start()
-          intercept[MalformedTestEventLogException](reading.stateAfterEnd())
-          reading.consolidation.end()
-          reading.consolidation.state shouldBe ConsolidationState.EndedFailed
-        }
+        val reading = new Reading(InMemoryEventLogFile.holding(runWithUndecodableLine))
+        reading.reader.start()
+        intercept[MalformedTestEventLogException](reading.stateAfterEnd())
+        reading.consolidation.end()
+        reading.consolidation.state shouldBe ConsolidationState.EndedFailed
       }
     }
   }

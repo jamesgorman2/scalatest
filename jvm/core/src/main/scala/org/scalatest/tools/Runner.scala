@@ -764,15 +764,16 @@ object Runner {
   def main(args: Array[String]): Unit = {
     // println("FOR DEBUGGING, THESE ARE THE ARGS PASSED TO main(): " + args.mkString(" "))
     Thread.currentThread.setName("ScalaTest-main")
-    val result = 
+    val runArgs =
       if (args.contains("-v") || args.contains("--version")) {
         val version = org.scalatest.ScalaTestVersions.ScalaTestVersion
         val scalaVersion = org.scalatest.ScalaTestVersions.BuiltForScalaVersion
         println("ScalaTest " + version + " (Built for Scala " + scalaVersion + ")")
-        runOptionallyWithPassFailReporter(args.filter(arg => arg != "-v" && arg != "--version"), true)
+        args.filter(arg => arg != "-v" && arg != "--version")
       }
       else
-        runOptionallyWithPassFailReporter(args, true)
+        args
+    val result = runOptionallyWithPassFailReporter(runArgs, true, TestEventLogEmitter.startedIfGiven(_), Memento.readFromFile)
 
     if (result)
       System.exit(0)
@@ -791,16 +792,36 @@ object Runner {
    * @return true if all tests were executed and passed.
    */
   def run(args: Array[String]): Boolean = {
-    // println("FOR DEBUGGING, THESE ARE THE ARGS PASSED TO run(): " + args.mkString(" "))
+    // Calls runOptionallyWithPassFailReporter itself, not the overload below: one more frame here
+    // changes the "... N more" count of a trace Runner prints from 3.2.20's.
     val originalThreadName = Thread.currentThread.getName
     try {
       Thread.currentThread.setName("ScalaTest-run")
-      runOptionallyWithPassFailReporter(args, true)
+      runOptionallyWithPassFailReporter(args, true, TestEventLogEmitter.startedIfGiven(_), Memento.readFromFile)
     }
     finally Thread.currentThread.setName(originalThreadName)
   }
 
-  private def runOptionallyWithPassFailReporter(args: Array[String], runWithPassFailReporter: Boolean): Boolean = {
+  private[scalatest] def run(
+    args: Array[String],
+    startEventLogIfGiven: Option[String] => Option[TestEventLogEmitter],
+    readRunAgainFile: String => List[Memento]
+  ): Boolean = {
+    // println("FOR DEBUGGING, THESE ARE THE ARGS PASSED TO run(): " + args.mkString(" "))
+    val originalThreadName = Thread.currentThread.getName
+    try {
+      Thread.currentThread.setName("ScalaTest-run")
+      runOptionallyWithPassFailReporter(args, true, startEventLogIfGiven, readRunAgainFile)
+    }
+    finally Thread.currentThread.setName(originalThreadName)
+  }
+
+  private def runOptionallyWithPassFailReporter(
+    args: Array[String],
+    runWithPassFailReporter: Boolean,
+    startEventLogIfGiven: Option[String] => Option[TestEventLogEmitter],
+    readRunAgainFile: String => List[Memento]
+  ): Boolean = {
 
     checkArgsForValidity(args) match {
       case Some(s) => {
@@ -965,7 +986,7 @@ object Runner {
         rjf.blockUntilWindowClosed()
       }
       case None => { // Run the test without a GUI
-        val testEventLogEmitter = TestEventLogEmitter.startedIfGiven(testEventLogFile)
+        val testEventLogEmitter = startEventLogIfGiven(testEventLogFile)
         val handOffToTestEventLog = TestEventLogEmitter.handOffTo(testEventLogEmitter)
         TestEventLogEmitter.endedAfter(testEventLogEmitter) {
           withClassLoaderAndDispatchReporter(
@@ -1002,7 +1023,8 @@ object Runner {
               chosenStyleSet,
               testSortingReporterTimeout,
               handOffToTestEventLog,
-              TestEventLogEmitter.startOfTopLevelSuiteFor(testEventLogEmitter)
+              TestEventLogEmitter.startOfTopLevelSuiteFor(testEventLogEmitter),
+              readRunAgainFile
             )
           }
         }
@@ -1101,7 +1123,8 @@ object Runner {
       chosenStyleSet,
       testSortingReporterTimeout,
       TestEventLogHandOff.none,
-      TestEventLogHandOff.startWithoutEventLog
+      TestEventLogHandOff.startWithoutEventLog,
+      Memento.readFromFile
     )
 
   private[scalatest] def doRunRunRunDaDoRunRun(
@@ -1127,7 +1150,8 @@ object Runner {
     chosenStyleSet: Set[String],
     testSortingReporterTimeout: Span,
     handOffToTestEventLog: Event => Unit,
-    startOfTopLevelSuite: (Suite, Filter, Reporter) => SuiteStart
+    startOfTopLevelSuite: (Suite, Filter, Reporter) => SuiteStart,
+    readRunAgainFile: String => List[Memento]
   ): Unit = {
 
     // TODO: add more, and to RunnerThread too
@@ -1250,7 +1274,7 @@ object Runner {
     }
 
     // suites specified by name, either directly via -s or in a file via -A
-    val againSuites = readMemoryFiles(agains, dispatch, tracker)
+    val againSuites = readMemoryFiles(agains, dispatch, tracker, readRunAgainFile)
     val specificSuites = nonGlobSuites ::: againSuites
 
     val runStartTime = System.currentTimeMillis
@@ -1455,13 +1479,14 @@ object Runner {
   //
   private[tools] def readMemoryFiles(fileNames: List[String],
                                      reporter: Reporter,
-                                     tracker: Tracker):
+                                     tracker: Tracker,
+                                     readRunAgainFile: String => List[Memento]):
   List[SuiteParam] =
   {
     val mementos =
       for {
         fileName <- fileNames
-        memento <- Memento.readFromFile(fileName)
+        memento <- readRunAgainFile(fileName)
       }
       yield memento
 
@@ -1477,6 +1502,13 @@ object Runner {
 
     rerunnables.map(_.toSuiteParam)
   }
+
+  // Kept for binary compatibility with ScalaTest 3.2.20.
+  private[tools] def readMemoryFiles(fileNames: List[String],
+                                     reporter: Reporter,
+                                     tracker: Tracker):
+  List[SuiteParam] =
+    readMemoryFiles(fileNames, reporter, tracker, Memento.readFromFile)
 
   private[tools] def genSuiteConfig(suiteParam: SuiteParam, loader: ClassLoader): SuiteConfig = {
     val suiteClassName = suiteParam.className

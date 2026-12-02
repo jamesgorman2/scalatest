@@ -6,16 +6,16 @@ import org.scalatest.Assertions
 import org.scalatest.events.BuiltEvent
 import org.scalatest.events.BuiltRunItem
 import org.scalatest.events.CapturedStream
+import org.scalatest.events.RunOutcome
+import org.scalatest.events.TestEventLogEvent
 import org.scalatest.events.TestRunBuilder
 import org.scalatest.events.TestRunPart
+import org.scalatest.matchers.MatchResult
+import org.scalatest.matchers.Matcher
 
-private[consolidation] trait ConsolidatedRuns { this: Assertions =>
-
-  val module: ModuleName = ModuleName("core.test")
+private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Assertions =>
 
   val otherModule: ModuleName = ModuleName("api.test")
-
-  val buildTool: BuildTool = BuildTool("Mill", "1.3.1")
 
   final class SettableClock(startingAt: Instant) extends (() => Instant) {
 
@@ -55,9 +55,14 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
 
     def endInto(writers: ConsolidatedWriter*): ConsolidationState = {
       val ended = consolidation.end()
-      consolidation.write(writers)
-      ended
+      ended.write(writers)
+      ended.state
     }
+  }
+
+  extension (root: ConsolidatedRoot) {
+
+    def writeTo(writers: ConsolidatedWriter*): Unit = writers.foreach(writer => writer(root))
   }
 
   extension (feed: RunFeed) {
@@ -65,14 +70,86 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
     def addAll(parts: TestRunPart*): Unit =
       TestRunBuilder.build(parts*).items.foreach {
         case BuiltRunItem.Event(built) => feed.add(runEventOf(built))
-        case BuiltRunItem.CapturedLine(CapturedStream.Stdout, line) => feed.add(CapturedLine.Stdout(line))
-        case BuiltRunItem.CapturedLine(CapturedStream.Stderr, line) => feed.add(CapturedLine.Stderr(line))
+        case BuiltRunItem.CapturedLine(stream, line) => feed.add(capturedLineOf(stream, line))
       }
+  }
+
+  def runAssembledFrom(assembly: RunAssembly, parts: TestRunPart*): AssembledRun = {
+    val fed = TestRunBuilder.build(parts*).items.foldLeft(assembly) {
+      case (assembly, BuiltRunItem.Event(built)) => assembly.added(built.event)
+      case (assembly, BuiltRunItem.CapturedLine(stream, line)) => assembly.added(capturedLineOf(stream, line))
+    }
+    fed.assembled(fed.assembledWholeEventStream)
+  }
+
+  def outputAssembledFrom(eventLog: String): ColourMarkedOutput = outputAssembledFrom(TestRunPart.Events(eventLog))
+
+  def outputAssembledFrom(parts: TestRunPart*): ColourMarkedOutput = humanReadableOutputOf(rootAssembledFrom(parts*))
+
+  def rootAssembledFrom(parts: TestRunPart*): ConsolidatedRoot = rootOfRuns(runAssembledFrom(RunAssembly(module, None), parts*))
+
+  def humanReadableOutputOf(
+    root: ConsolidatedRoot,
+    showsDurations: Boolean = false,
+    filteringCharacters: Set[FilteringCharacter] = Set.empty
+  ): ColourMarkedOutput =
+    ColourMarkedOutput(
+      new HumanReadableOutput(root, showsDurations, filteringCharacters).lines.toVector
+        .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(true)))
+    )
+
+  def outputOfModule(
+    module: ConsolidatedModule,
+    rootAttachments: Attachments = Attachments.none,
+    rootTimes: TimeRange = TimeRange.unmeasured,
+    showsDurations: Boolean = false,
+    filteringCharacters: Set[FilteringCharacter] = Set.empty
+  ): ColourMarkedOutput =
+    humanReadableOutputOf(consolidatedRoot(Vector(module), rootTimes, rootAttachments), showsDurations, filteringCharacters)
+
+  def linesWrittenFrom(root: ConsolidatedRoot)(writerTo: HumanReadableLines => HumanReadableWriter): HumanReadableLines = {
+    val output = new HumanReadableLines
+    root.writeTo(writerTo(output))
+    output
+  }
+
+  def outputOfRuns(runs: AssembledRun*): ColourMarkedOutput = humanReadableOutputOf(rootOfRuns(runs*))
+
+  def outputOfRunHolding(topLevelSuites: BuiltNode.Suite*): ColourMarkedOutput = outputOfRuns(runHolding(topLevelSuites*))
+
+  /** Matches an output whose tree lines, with colour markers removed, show the lines `outline` names:
+    *
+    *  - in `outline`'s order;
+    *  - at `outline`'s relative indentation;
+    *  - with no line `outline` leaves out moving one of them under a different parent.
+    *
+    * `outline` must name at least one line.
+    */
+  def showLines(outline: String): Matcher[ColourMarkedOutput] = {
+    val outlined = ConsolidatedRuns.withLeastIndentationDropped(ConsolidatedRuns.nonBlankLinesOf(outline))
+    if (outlined.isEmpty) fail("the outline names no line")
+    Matcher { output =>
+      val mismatch = output.outlineMismatch(outlined)
+      MatchResult(mismatch.isEmpty, mismatch.getOrElse(""), s"the lines named showed as\n${outlined.mkString("\n")}")
+    }
   }
 
   def runEventsOf(parts: TestRunPart*): Vector[RunEvent] = TestRunBuilder.build(parts*).events.map(runEventOf)
 
+  def eventsOf(eventLog: String): Vector[TestEventLogEvent] =
+    TestRunBuilder.build(TestRunPart.Events(eventLog)).events.map(_.event)
+
+  def recordedRunOf(eventLog: String): RecordedRun = recordedRunOf(eventsOf(eventLog))
+
+  def recordedRunOf(events: Seq[TestEventLogEvent]): RecordedRun = events.foldLeft(RecordedRun.empty)(_.added(_))
+
   private def runEventOf(built: BuiltEvent): RunEvent = RunEvent.of(built.event)
+
+  private def capturedLineOf(stream: CapturedStream, line: String): CapturedLine =
+    stream match {
+      case CapturedStream.Stdout => CapturedLine.Stdout(line)
+      case CapturedStream.Stderr => CapturedLine.Stderr(line)
+    }
 
   final class HumanReadableLines extends (String => Unit) {
 
@@ -83,8 +160,6 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
     def lines: Vector[String] = synchronized(received.toVector)
 
     def linesWithoutSummaryLine: Vector[String] = colourMarkedOutput.treeLines
-
-    def colourMarkedTree: String = colourMarkedOutput.tree
 
     def colourMarkedOutput: ColourMarkedOutput = ColourMarkedOutput(lines.map(ConsolidatedRuns.withColoursMarked))
 
@@ -104,9 +179,52 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
 
     def tree: String = treeLines.mkString("\n")
 
+    def unindentedTreeLines: Vector[String] = treeLines.map(ConsolidatedRuns.unindented)
+
+    lazy val plainTreeLines: Vector[String] = treeLines.map(ConsolidatedRuns.plain)
+
+    def plainTree: String = plainTreeLines.mkString("\n")
+
+    /** The first tree line whose text, without colour markers or indentation, is `line`, then every line below it. */
+    def plainSubtreeAt(line: String): String = {
+      val at = plainTreeLines.indexWhere(ConsolidatedRuns.unindented(_) == line)
+      if (at < 0) fail(s"no line of the human-readable output is `$line`")
+      val headIndentation = ConsolidatedRuns.indentationOf(plainTreeLines(at))
+      val below = plainTreeLines.drop(at + 1).takeWhile(ConsolidatedRuns.indentationOf(_) > headIndentation)
+      ConsolidatedRuns.withLeastIndentationDropped(plainTreeLines(at) +: below).mkString("\n")
+    }
+
     def summaryLine: String = lines.lastOption.getOrElse(fail("the human-readable output has no line"))
 
-    def plainSummaryLine: String = summaryLine.replaceAll("\\{(reset|red|green|yellow|cyan)\\}", "")
+    def plainSummaryLine: String = ConsolidatedRuns.plain(summaryLine)
+
+    /** The summary line's counts, such as `Tests: 1 of 2 run` and `ignored 1`, without colour markers. */
+    def plainSummaryLineParts: Vector[String] = plainSummaryLine.split("""\. |, |(?<= run): """).toVector
+
+    def outlineMismatch(outline: Vector[String]): Option[String] = {
+      val named = outline.map(ConsolidatedRuns.unindented).toSet
+      val namedAt = plainTreeLines.indices.filter(index => named.contains(ConsolidatedRuns.unindented(plainTreeLines(index)))).toVector
+      val shown = ConsolidatedRuns.withLeastIndentationDropped(namedAt.map(plainTreeLines))
+      if (shown != outline) {
+        Some(s"the lines named showed as\n${shown.mkString("\n")}\nnot as\n${outline.mkString("\n")}")
+      } else {
+        namedAt.zip(namedAt.drop(1)).flatMap((previousAt, nextAt) => underAnotherParentMismatch(previousAt, nextAt)).headOption
+      }
+    }
+
+    private def underAnotherParentMismatch(previousAt: Int, nextAt: Int): Option[String] = {
+      val previous = plainTreeLines(previousAt)
+      val next = plainTreeLines(nextAt)
+      val nextIsUnderPrevious = ConsolidatedRuns.indentationOf(next) > ConsolidatedRuns.indentationOf(previous)
+      def isOutsidePrevious(line: String): Boolean = ConsolidatedRuns.indentationOf(line) <= ConsolidatedRuns.indentationOf(previous)
+      def isOutsideParentOfNext(line: String): Boolean = ConsolidatedRuns.indentationOf(line) < ConsolidatedRuns.indentationOf(next)
+      def putsNextUnderAnotherParent(line: String): Boolean =
+        if (nextIsUnderPrevious) isOutsidePrevious(line) else isOutsideParentOfNext(line)
+      plainTreeLines
+        .slice(previousAt + 1, nextAt)
+        .find(putsNextUnderAnotherParent)
+        .map(line => s"`${line.trim}` sits between `${previous.trim}` and `${next.trim}`, putting `${next.trim}` under another parent")
+    }
   }
 
   val runStarts: TestRunPart = TestRunPart.Events("run started\nrun: RunStarting")
@@ -120,8 +238,10 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
   def runEndingWith(runEnding: Seq[String], events: String*): String = (("run started" +: events) ++ runEnding).mkString("\n")
 
   def eventLogOfSuite(suite: String, nodes: String, events: String*): String =
-    (structureOf(suite, nodes) +: s"""suite "$suite": SuiteStarting""" +: events.flatMap(ConsolidatedRuns.eventLinesOf) :+ s"""suite "$suite": SuiteCompleted""")
-      .mkString("\n")
+    eventLogOfStartedSuite(suite, nodes, (events :+ s"""suite "$suite": SuiteCompleted""")*)
+
+  def eventLogOfStartedSuite(suite: String, nodes: String, events: String*): String =
+    (structureOf(suite, nodes) +: s"""suite "$suite": SuiteStarting""" +: events.flatMap(ConsolidatedRuns.eventLinesOf)).mkString("\n")
 
   val addsTest: String = """test "adds", label "- adds""""
 
@@ -132,51 +252,32 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
   def runOfCalculatorSuiteEndingWith(runEnding: Seq[String], events: String*): TestRunPart =
     TestRunPart.Events(runEndingWith(runEnding, eventLogOfSuite("CalculatorSuite", addsTest, events*)))
 
-  def calculatorSuiteRunEndedBy(closingEvent: String, ended: String): TestRunPart =
-    runOfCalculatorSuiteEndingWith(Vector(closingEvent, s"run ended $ended"), addsSucceeds*)
-
   def runOfCalculatorSuiteHolding(nodes: String, events: String*): TestRunPart =
     TestRunPart.Events(completedRunOf(eventLogOfSuite("CalculatorSuite", nodes, events*)))
 
   val runWithSucceededTest: TestRunPart = runOfCalculatorSuite(addsSucceeds*)
 
-  def startedWithOtherModuleCompleted(): Consolidation = {
-    val consolidation = started()
-    consolidation.addRun(otherModule)(_.addAll(runWithSucceededTest))
-    consolidation
-  }
-
   def structureOf(suite: String, nodes: String): String =
     (Vector("structure", s"""  suite "$suite", class "samples.$suite"""") ++ ConsolidatedRuns.nested(nodes, depth = 2)).mkString("\n")
 
-  def suiteRuns(suite: String, test: String = "t", occurrenceAmongTestsOfItsName: Int = 1): TestRunPart =
+  def suiteRuns(suite: String, tests: Seq[String], occurrenceAmongTestsOfItsName: Int): TestRunPart =
     TestRunPart.Events(
       eventLogOfSuite(
         suite,
-        s"""test "$test", label "- $test"""",
-        s"""test "$test" #$occurrenceAmongTestsOfItsName: TestStarting""",
-        s"""test "$test" #$occurrenceAmongTestsOfItsName: TestSucceeded"""
+        tests.map(test => s"""test "$test", label "- $test"""").mkString("\n"),
+        tests.flatMap(test => Vector(s"""test "$test" #$occurrenceAmongTestsOfItsName: TestStarting""", s"""test "$test" #$occurrenceAmongTestsOfItsName: TestSucceeded"""))*
       )
     )
 
-  def runOfSuites(suites: String*): Vector[TestRunPart] =
-    runStarts +: suites.zipWithIndex.map((suite, index) => suiteRuns(suite, occurrenceAmongTestsOfItsName = index + 1)).toVector :+ runEndsCompleted
+  // The suites of a run share their tests' names, so each suite's events name its tests by their occurrence in the run.
+  def runOfSuites(testsBySuite: (String, Seq[String])*): Vector[TestRunPart] =
+    runStarts +: testsBySuite.zipWithIndex.map { case ((suite, tests), index) => suiteRuns(suite, tests, occurrenceAmongTestsOfItsName = index + 1) }.toVector :+ runEndsCompleted
 
   def workerAt(forkGroup: Int, workerIndex: Int): Worker =
     Worker(ForkGroup.at(forkGroup), WorkerIndex(workerIndex))
 
   def started(clock: () => Instant = clockAt(0L), moduleSelectors: Seq[ModuleSelector] = Vector.empty): Consolidation =
     Consolidation.start(moduleSelectors, buildTool, clock)
-
-  def outputAfter(
-    formattingCharacters: Seq[FormattingCharacter] = Vector.empty,
-    clock: () => Instant = clockAt(0L),
-    filteringCharacters: Seq[FilteringCharacter] = Vector.empty
-  )(act: Consolidation => Unit): HumanReadableLines = {
-    val output = new HumanReadableLines
-    consolidateInto(Vector(output.withCharacters(formattingCharacters, filteringCharacters)), clock = clock)(act)
-    output
-  }
 
   def consolidateInto(
     writers: Seq[ConsolidatedWriter],
@@ -194,13 +295,11 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
     // A check that a line is absent passes on an output holding no line.
     if (lines.isEmpty) fail("expected the human-readable output to hold a line, but it holds none")
 
-  def colourMarkedOutputAfter(act: Consolidation => Unit): ColourMarkedOutput = outputAfter()(act).colourMarkedOutput
-
-  def colourMarkedTreeFrom(eventLog: String): String = colourMarkedTreeFrom(TestRunPart.Events(eventLog))
-
-  def colourMarkedTreeFrom(parts: TestRunPart*): String = colourMarkedOutputFrom(parts*).tree
-
-  def colourMarkedOutputFrom(eventLog: String): ColourMarkedOutput = colourMarkedOutputFrom(TestRunPart.Events(eventLog))
+  def colourMarkedOutputAfter(act: Consolidation => Unit): ColourMarkedOutput = {
+    val output = new HumanReadableLines
+    consolidateInto(Vector(output.coloured))(act)
+    output.colourMarkedOutput
+  }
 
   def colourMarkedOutputFrom(parts: TestRunPart*): ColourMarkedOutput = colourMarkedOutputAfter(_.addRunOf(parts*))
 
@@ -219,6 +318,14 @@ private[consolidation] trait ConsolidatedRuns { this: Assertions =>
 
   def addSqrtPropSpecRun(consolidation: Consolidation): Unit =
     consolidation.addRunOf(TestRunPart.Events(sqrtPropSpecEventLog))
+
+  val sqrtPropSpecRun: AssembledRun =
+    assembledRun(assembledEventStream(Vector(suiteNode("SqrtPropSpec")(testNode("sqrt of a square is the root", BuiltExecution.succeeded)))))
+
+  val runEndedAborted: AssembledRun = assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted)))
+
+  val rootOfCalculatorSuiteWhoseAddsFailedAfter12Millis: ConsolidatedRoot =
+    rootOfRuns(runHolding(suiteNode("CalculatorSuite")(testNode("adds", endedByFailure("TestFailed").closedAfter(12L)))))
 }
 
 private[consolidation] object ConsolidatedRuns {
@@ -234,17 +341,22 @@ private[consolidation] object ConsolidatedRuns {
   def withColoursMarked(line: String): String =
     markers.foldLeft(line) { case (marked, (sequence, marker)) => marked.replace(sequence, marker) }
 
+  private def plain(line: String): String = markers.foldLeft(line) { case (stripped, (_, marker)) => stripped.replace(marker, "") }
+
+  private def unindented(line: String): String = line.dropWhile(_ == ' ')
+
   private def indentationOf(line: String): Int = line.takeWhile(_ == ' ').length
 
   private def nonBlankLinesOf(notation: String): Vector[String] = notation.linesIterator.filter(_.trim.nonEmpty).toVector
 
   private def eventLinesOf(notation: String): Vector[String] = nonBlankLinesOf(notation).map(_.trim)
 
-  private def nested(notation: String, depth: Int): Vector[String] = {
-    val lines = nonBlankLinesOf(notation)
+  def withLeastIndentationDropped(lines: Vector[String]): Vector[String] = {
     val leastIndentation = lines.map(indentationOf).minOption.getOrElse(0)
-    lines.map(line => "  " * depth + line.drop(leastIndentation))
+    lines.map(_.drop(leastIndentation))
   }
+
+  private def nested(notation: String, depth: Int): Vector[String] = withLeastIndentationDropped(nonBlankLinesOf(notation)).map("  " * depth + _)
 
   private def eventNotationsOf(eventLog: String): Vector[String] = {
     val lines = nonBlankLinesOf(eventLog)
