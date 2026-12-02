@@ -169,7 +169,7 @@ Entries CO-016 to CO-027, CO-029 to CO-031, CO-033, CO-035 and CO-036 of [TEST-C
 - **End state** Delete. The `ModuleEndedAbnormallySpec` scenario remains.
 - **Source** First analysis § 10, Consolidation methods with no unit test.
 
-### CO-025 Delete the programmer tests that consolidation scenarios repeat, and split the test of a refused end and the scenario of the root's and a module's times
+### CO-025 Delete the programmer tests that consolidation scenarios repeat, and split both the test of a refused end and the scenario of the root's and a module's times
 
 - **Subject**
   - `C/ConsolidationSpec.scala`, "be open and failed" under "given a run with a test that failed", "given a run with a test that was cancelled", "given a run with a suite that aborted", "given a process that ended before any run existed in it" and "given a failure attached to a module".
@@ -183,7 +183,7 @@ Entries CO-016 to CO-027, CO-029 to CO-031, CO-033, CO-035 and CO-036 of [TEST-C
   - `C/HumanReadableRunSpec.scala` "A run that ends completed leaves the state ended";
   - `C/JsonOutputRunAndRootSpec.scala` "The root always has the caller's build tool and times from the caller's clock, and a module has times only where the caller starts or ends it".
 
-  This entry deletes one check of `ConsolidationSpec` "ended while a run's event stream is being fed": its check of a later end, which asserts the rule of `HumanReadableRunSpec` "A run that ends completed leaves the state ended". The test's refusal check also asserts a rule that no scenario states: the refusal's message names the module whose run's event stream has not ended. `C/LibraryWithoutMillSpec.scala` "A completed run whose event stream is held open" states the refusal, and that scenario's automation checks only that ending throws an `IllegalStateException`. Rule 7 of [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules therefore does not delete the refusal check, and the refusal check stays as the one test of the message under rule 9. The refusal check checks the exception's type only to read the message, and the `LibraryWithoutMillSpec` scenario remains the test of the refusal.
+  This entry deletes one check of `ConsolidationSpec` "ended while a run's event stream is being fed": its check of a later end, which asserts the rule of `HumanReadableRunSpec` "A run that ends completed leaves the state ended". The test's refusal check asserts two rules. `C/LibraryWithoutMillSpec.scala` "A completed run whose event stream is held open" states the first: an end is refused while a run's event stream is held open. That scenario's automation checks only that ending throws an `IllegalStateException`. No scenario states the second: the refusal's message names the module whose run's event stream has not ended. Rule 7 of [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules therefore does not delete the refusal check. Under rule 9, the refusal check stays as the one test of the message. It checks the exception's type only as the way to read its message. The `LibraryWithoutMillSpec` scenario remains the test of the refusal.
 
   The first analysis § 2.2 pairs `HumanReadableRunSpec` "A run whose event stream ends without its runEnded event leaves the state ended and failed" with a `ConsolidationSpec` test. On the code, no `ConsolidationSpec` test asserts that state, so this entry deletes no test for that scenario. CO-035 deletes that `HumanReadableRunSpec` scenario.
 
@@ -191,7 +191,7 @@ Entries CO-016 to CO-027, CO-029 to CO-031, CO-033, CO-035 and CO-036 of [TEST-C
   - The title's clause "a module has times only where the caller starts or ends it" claims that a module the caller starts or ends has times, but no step of the scenario checks such a module.
   - The scenario states two rules: the root's build tool and times, and a module's lack of times.
   - The scenario's When step "the consolidation ends when the clock reads 1600 milliseconds after the epoch, and the library writes the JSON output" joins two events.
-- **End state** Delete the `ConsolidationSpec` and `JsonWriterSpec` tests above, except "ended while a run's event stream is being fed". Delete that test's check of a later end, and split the test into two tests under the same heading. Each of the two tests asserts one rule: the state after a refused end, and the refusal's message.
+- **End state** Delete the `ConsolidationSpec` and `JsonWriterSpec` tests above, except "ended while a run's event stream is being fed". Delete that test's check of a later end, and split the rest of the test into two tests under the same heading, each asserting one rule:
   - "stay open" checks that the state stays open after the refused end. No other test asserts that a refused end leaves the state open.
   - "be refused, naming the run's module" checks that an end called from within the `feedEventStream` of a run under `core.test` throws an `IllegalStateException` with the message "the event stream of a run under core.test has not ended".
 
