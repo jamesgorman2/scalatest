@@ -1,63 +1,79 @@
 # Failures that belong to no module: technical design
 
-Decisions: [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md).
-
 ## Summary
 
-An exception that `TestCommandBuild.run` throws, such as the one Mill's evaluation of the selected modules' tests throws, escapes `TestCommandRun` (`mill-plugin/plugin/src/org/scalatest/mill/TestCommandRun.scala`), so the consolidation is never ended or written. `TestCommandRun` reaches Mill only through `TestCommandBuild`, so the plugin's unit tests run it against a stub build. This feature gives `TestCommandRun` the catch of a failure that belongs to no module, the wait for the modules whose tests started, and the refusal to start any module's tests after the failure.
+An exception thrown after `Consolidation.start`, such as the one that `TestCommandBuild.run` throws when Mill's evaluation of the selected modules' tests throws, escapes `TestCommandRun` (`mill-plugin/plugin/src/org/scalatest/mill/TestCommandRun.scala`), so the consolidation is never ended or written. This feature gives `TestCommandRun` the catch of a failure that belongs to no module, the wait for the modules whose tests started, and the refusal to start any module's tests after the failure.
 
 ## Components
 
+`TestCommandRun` already gives `TestCommandBuild.run` one `ModuleRun` for each module whose tests are to run. `MillTestCommandBuild` already runs each module's tests inside that module's `ModuleRun`. A `ModuleRun` already records what its body threw and rethrows it, so Mill records the module's task as failed. This feature adds the gate, the catch, the wait, the failure saying that a module's tests did not run, and the root in the report of a failed test command.
+
+Neither `TestCommandRun`, a module run nor the gate names a Mill or os-lib type, and nothing that `plugin.test` loads builds a task, so `plugin.test` can load all three (`.docs/learnings/mill-build-tooling.md`, the learning that opens "A Mill module's `compileMvnDeps` reach neither").
+
+### Owning units
+
+Each rule of `SPECIFICATION.md` § Acceptance criteria and § Constraints, with the unit whose logic decides it:
+
+- "A failure that belongs to no module is attached to the root": `TestCommandRun`, by its catch.
+- "A module whose tests started keeps every test's result after a failure that belongs to no module": `TestCommandRun`, by its wait.
+- "A module whose tests started keeps every failure attached to it after a failure that belongs to no module": `TestCommandRun`, by its wait.
+- "The root ends once the tests of every module whose tests started have ended": `TestCommandRun`, by calling `Consolidation.end` only after its wait.
+- "No module's tests start after a failure that belongs to no module": the gate.
+- "After a failure that belongs to no module, a selected test module holds a failure saying that its tests did not run only when its dependencies resolved and its tests never started": `TestCommandRun`, from the gate's record of which module runs started.
+- "When Mill's evaluation of the selected modules' tests throws, a module holds no failure of its compile or of any other task that its tests depend on", and R-001: `MillTestCommandBuild.run`, the seam to Mill. It lets the throw of `mill.api.Evaluator.execute` propagate, and so gives no task's failure. `TestCommandRun` reads the failure of a task that a module's tests depend on only from the function that a returning `TestCommandBuild.run` gives. No in-process test reaches `MillTestCommandBuild`.
+- "Mill's report that the test command failed names the root only when a failure is attached to it": `TestCommandRun`, by its choice of `TestCommandFailure`.
+
+`TestCommandRun`'s ports are `TestCommandBuild`, through which it reaches Mill; `now`, the clock it gives `Consolidation.start`; and the output targets and the `stdout` function that it writes the consolidated output to. This feature changes no seam.
+
 ### `TestCommandRun`
 
-Neither `TestCommandRun` nor a module run names a Mill or os-lib type, and nothing that `plugin.test` loads builds a task, so `plugin.test` can load both (`.docs/learnings/mill-build-tooling.md`, 2026-11-27). `TestCommandRun` owns the consolidation from `Consolidation.start` until it writes the ended consolidation with `EndedConsolidation.write`, and returns either the `TestCommandFailure` the test command fails with or success.
+The runner has one catch, over everything after `Consolidation.start` returns up to the `Consolidation.end` call. Each non-fatal throw it catches is a failure that belongs to no module. The runner closes the gate, then attaches the failure to the root as `ThrownException.errorOf` (`mill-plugin/plugin/src/org/scalatest/mill/ThrownException.scala`) gives the error of a task that threw.
 
-The runner has one catch, over everything from the `TestCommandBuild.run` call up to `Consolidation.end`. Each non-fatal throw it catches is a failure that belongs to no module, and the runner attaches it to the root in the form that `MillEvaluatedTasks.errorOf` gives the error of a task that threw. After a caught throw, the runner still waits for the body of each module whose tests started, then ends the consolidation and writes it. The runner writes it, and chooses the `TestCommandFailure` it returns, through the same code as after a module's failure, so the existing tests of unwritable output files and of writing every output also cover a failure attached to the root.
+After a caught throw, the runner:
 
-Two of the runner's dependencies shape this feature's tests:
+1. waits, parked on its own thread, until every module run that the gate started has ended, so that the thread's state is `WAITING` or `TIMED_WAITING` while it waits;
+2. attaches to each module whose tests are to run, and whose module run the gate did not start, a failure saying that the module's tests did not run;
+3. calls `Consolidation.end`;
+4. writes the ended consolidation through the same code as after a module's failure.
 
-- **`now`**: the clock the runner gives `Consolidation.start` (`../ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library, **Start** and **End**). The runner calls `Consolidation.end` only after the body of every module whose tests started has ended.
-- **The module-run dependency**: `TestCommandBuild.run`. Today `TestCommandBuild.run` takes the modules' `RunnableModule`s. This feature changes it to take, with the consolidation and the class globs, one module run for each module whose tests are to run, in place of those `RunnableModule`s. `TestCommandBuild.run` runs the module runs, then either throws or returns a function that gives each module's failure, looked up by the module's `RunnableModule`, which the module's module run carries. The returned function gives no failure for a module whose task succeeded. The runner calls the returned function only for a module whose tests never started.
+`TestCommandFailure.ModulesFailed` names only modules. This feature makes the failure that the runner returns after its tests have run also say whether a failure is attached to the root, and makes its message name the root where one is. The runner knows whether one is, because the runner attaches every failure that belongs to no module.
 
-`MillTestCommandBuild`, the Mill adapter, wraps the body of each `Task.Anon` that its `moduleRunTask` builds in the module run of the task's module.
+### The gate
 
-### Module runs
-
-A module run carries its module's `RunnableModule`, and runs a body it is given: that module's tests.
+The runner creates one gate for each run of the test command, and gives it to each `ModuleRun` it builds. The gate is the one record of which module runs started and which of those have ended.
 
 What a caller or stub may rely on:
 
-- The runner calls the module-run dependency once, on the runner's own thread, after it attaches each failed check.
+- The runner calls `TestCommandBuild.run` once, on the runner's own thread, after it attaches each failed check.
 - Each module run may be entered once, from any thread.
-- A module run runs its body only if it is entered before the module-run dependency returns or throws. A module run that is entered after the module-run dependency returns or throws does not run the body: it returns at once, and its module is one whose tests never started. The runner checks whether the dependency has returned or thrown, and records that a module's tests started, in one step under the runner's lock. No module's tests therefore start after the dependency returns or throws.
-- A module run that runs its body records the body's end and anything the body throws, then rethrows what the body threw. Because of the rethrow, Mill records the module's task as failed when the body throws, as Mill does today. The runner attaches what the body threw as the module's failure, in the form `MillEvaluatedTasks.errorOf` gives the error of a task that threw.
-- The runner attaches a failure that belongs to no module to the root before it waits for any body to end. A body held open can therefore see the root's failure through `Consolidation.state`, which takes no lock.
-- The runner waits for the bodies on the runner's own thread, parked, so that the thread's state is `WAITING` or `TIMED_WAITING` while it waits.
-- After a failure that belongs to no module, the runner attaches a failure to each module whose tests are to run and whose module run did not run its body. That failure says that the module's tests did not run.
+- `ModuleRun.enter` asks the gate to start the module run. Under the gate's lock, in one step, the gate refuses where it is closed, and otherwise records the module run as started. A module run that the gate refuses does not run its body and returns at once.
+- The runner closes the gate, under the gate's lock, as soon as `TestCommandBuild.run` returns or throws, and in any case before the runner attaches a failure to the root. A module run entered after the runner has attached a failure to the root is therefore always refused.
+- A module run that the gate started records the end of its body with the gate, whether the body returns or throws.
 
 ## Testing
 
-Every acceptance criterion in `SPECIFICATION.md` § Acceptance criteria is verified by unit tests in `plugin.test` against `TestCommandRun` with a stub `TestCommandBuild`. This feature adds no integration test.
+The tests run `TestCommandRun` against a stub `TestCommandBuild`.
 
-These translations hold in every scenario:
+Step translations:
 
-- The Background's step that names a Mill 1.3.1 build needs no set-up. Each step saying that a JVM test module tests with `com.edc::scalatest` at that release makes that module one whose tests are to run: a selected test module whose dependencies resolved.
-- `core.test`'s stub body adds a run that reports `StackSuite` and `pushes` as succeeded, built with `SampleSuite.addRun` and `SampleSuite.run`, except where a set-up below gives it another body.
-- The step that invokes `mill scalatest/test <arguments>` calls `TestCommandRun.execute` with those arguments. The runner writes each `-f` output to an in-memory target from `RecordingOutputTargets`, and each line of stdout to the `stdout` function it is given, which records the line as `TestCommandUnderTest` does.
-- In a step, `Mill's report that the test command failed` is the message of the `TestCommandFailure` the runner returns.
+- A step saying that the build has a JVM test module makes that module one whose tests are to run: a selected test module whose dependencies resolved.
+- A module's stub body adds a run that reports the suites and tests that the steps name, with the outcomes they name, built with `SampleSuite.addRun` and `SampleSuite.run`.
+- Priya running the tests of some modules calls `TestCommandRun.execute` with those modules as module selectors. Where a step reads the JSON output, the arguments also hold an `-fJ` to an in-memory target from `RecordingOutputTargets`. The runner writes the human-readable output to the `stdout` function it is given, which records each line as `TestCommandUnderTest` does.
+- Mill's report that the test command failed is the message of the `TestCommandFailure` that the runner returns.
 
 ### Making a failure that belongs to no module occur
 
-The stub module-run dependency throws the exception the scenario names, after entering the module runs of the modules whose tests the scenario says have started. An in-process test also makes a failure that belongs to no module occur at each other source that `SPECIFICATION.md` § Scope lists, so a runner whose catch covers less than the span from the `TestCommandBuild.run` call to `Consolidation.end` fails a test.
+- Mill's evaluation throwing: the stub `run` throws the exception that the step names, after entering the module runs of the modules whose tests the steps say have started.
+- The test command reading the evaluation's results: the function that the stub `run` returns throws when the runner calls it.
+- The test command attaching a module's failure: the stub `run` returns while a module run that it entered on another thread is still running its body.
 
-### Holding a started module open, and a module that had not started
+### Holding a module's tests open, and entering a module run after the failure
 
-- **Still running at the failure (AC-005, AC-014, AC-016)**: the stub dependency notes the runner's thread, then enters `core.test`'s module run on a new thread. The body starts `StackSuite` and `pushes`, then waits for its release before it ends `pushes`, the suite and the run. The dependency throws once the body has started `pushes`. The test releases the body once `Consolidation.state` is failed and the runner's thread is `WAITING` or `TIMED_WAITING`. A runner with no wait therefore reaches `Consolidation.end` while the run is open, and the test fails. In this set-up only the root's failure makes the state failed.
-- **The root's end time (AC-016)**: the runner, the stub body and the test share a stub `now` that moves forward on each read, such as `TickingClock`'s. Once released, the body stamps the event that ends `pushes` from that `now`. `Consolidation.end` reads the root's end time from the same `now`, so the root's end time is later than the end of `pushes` only where the runner calls `Consolidation.end` after its wait.
-- **A module that had not started (AC-014)**: the stub dependency starts a thread that, once `Consolidation.state` is failed, enters `api.test`'s module run, as would a task that Mill's executor starts after the evaluation has thrown. The stub dependency then throws. `core.test` is still running at the failure, and its body, once released, also waits until the `api.test` thread has returned from entering `api.test`'s module run. `api.test`'s stub body adds a run that reports `QueueSuite` and `enqueues` as succeeded. The runner cannot end the consolidation before `core.test`'s body ends, so an `api.test` body that wrongly ran would have added its run to the JSON output.
+- **A body still running at the failure**: the stub `run` notes the runner's thread, enters the module's run on a new thread, and throws once the body has started its test. The body waits for its release before it ends the test, the suite and the run. The test releases the body once `Consolidation.state` is failed and the runner's thread is `WAITING` or `TIMED_WAITING`. A runner with no wait therefore reaches `Consolidation.end` while the run is open, and the test fails. In this set-up only the root's failure makes the state failed.
+- **The root's end time**: the runner, the stub body and the test share a stub `now` that moves forward on each read, such as `TickingClock`'s. The released body stamps the event that ends its test from that `now`. `Consolidation.end` reads the root's end time from the same `now`, so the root's end time is later than the end of the test only where the runner calls `Consolidation.end` after its wait.
+- **A module run entered after the failure**: the stub `run` starts a thread that, once `Consolidation.state` is failed, enters the module's run, as a task that Mill's executor starts after the evaluation has thrown would. The stub `run` then throws. Another module's body is still running at the failure and, once released, waits until that thread has returned from entering. The runner cannot end the consolidation before that body ends, so a body that wrongly ran would have added its run to the consolidated output.
 
 ### Module failures without Mill
 
-- **Compile failure (AC-009, AC-013)**: the stub dependency never enters the module's run, as Mill skips a task downstream of a failed compile. Where the stub returns, the function it returns gives the module's failure as `EvaluatedTasks` writes a failed task: the compile task's name and its error. For AC-013 the stub throws instead of returning, so no compile failure reaches the runner.
-- **Dependency-resolution failure (AC-012)**: the stub build's check of `api.test` fails.
-- **Discovery failure (AC-017)**: the stub dependency enters `core.test`'s module run on a new thread, as in the still-running set-up, and throws once the body has started. The body starts no test. Once released, the body throws an exception with the message `discovery broke`, as `JvmTestModuleRun`'s discovery throws inside the module's body.
+- **A task that a module's tests depend on fails, such as its compile**: the stub `run` never enters the module's run, as Mill skips a task downstream of a failed task. Where the stub returns, the function it returns gives the module's failure as `EvaluatedTasks` writes a failed task: the task's name and its error.
+- **Discovery fails after the failure**: the module's body is held open as above, starts no test, and once released throws, as `JvmTestModuleRun`'s discovery throws inside the module's body.
