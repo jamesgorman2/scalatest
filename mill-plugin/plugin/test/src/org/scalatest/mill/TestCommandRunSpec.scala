@@ -1,6 +1,5 @@
 package org.scalatest.mill
 
-import java.io.IOException
 import java.nio.file.Path
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.matchers.should
@@ -114,15 +113,15 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "writing to stdout throws" should {
+    "the stdout writer throws" should {
       "write every output file before the exception escapes" in {
         val outputTargets = new RecordingOutputTargets
         val testCommand = new TestCommandUnderTest(
           new RecordingTestCommandBuild(Seq(jvmModule("alpha.test"))),
           outputTargets.at,
-          console = _ => throw new IOException("the console is closed")
+          writeStdout = _ => throw new IllegalStateException("a defect in the stdout writer")
         )
-        an[IOException] should be thrownBy testCommand.execute("alpha.test", "-fH", "report.txt", "-fJ", "report.json")
+        an[IllegalStateException] should be thrownBy testCommand.execute("alpha.test", "-fH", "report.txt", "-fJ", "report.json")
         outputTargets.written.keySet shouldBe Set(TestCommandUnderTest.workspaceRoot.resolve("report.txt"), TestCommandUnderTest.workspaceRoot.resolve("report.json"))
       }
     }

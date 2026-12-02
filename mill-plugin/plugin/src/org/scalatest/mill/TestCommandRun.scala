@@ -68,7 +68,8 @@ private[mill] final class TestCommandRun[M](
     runnableModules.foreach(module => runFailures(module).foreach(failure => consolidation.addModuleFailure(module.name, failure)))
     val ended = consolidation.end()
     // The files come first: each file's writer records its own failure and lets the next run, but an exception from
-    // the stdout writer stops every writer after it.
+    // the stdout writer stops every writer after it. Under Mill a console write failure never throws, so an exception
+    // from the stdout writer is a defect and escapes uncaught.
     ended.write(outputFiles.writers ++ stdoutWriter.toVector)
     outputFiles.writeFailure.toLeft(()).flatMap { _ =>
       if (ended.state.failed)
