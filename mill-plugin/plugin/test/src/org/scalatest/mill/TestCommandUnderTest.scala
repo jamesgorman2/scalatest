@@ -6,11 +6,13 @@ import org.scalatest.consolidation.BuildTool
 import org.scalatest.consolidation.ModuleName
 import scala.collection.mutable
 
+/** @param console receives each stdout line once it is recorded, and can fail the write as a broken console does */
 private[mill] final class TestCommandUnderTest(
     build: TestCommandBuild[Unit],
     outputTargetAt: (Path, OutputLetter) => ConsolidatedOutputTarget = new RecordingOutputTargets().at,
     clearedModuleFolder: ModuleName => Path = module => TestCommandUnderTest.modulesFolder.resolve(module.value),
-    now: () => Instant = () => Instant.EPOCH
+    now: () => Instant = () => Instant.EPOCH,
+    console: String => Unit = _ => ()
 ) {
 
   private val stdoutLines = mutable.Buffer.empty[String]
@@ -23,7 +25,10 @@ private[mill] final class TestCommandUnderTest(
       TestCommandUnderTest.workspaceRoot,
       outputTargetAt,
       clearedModuleFolder,
-      line => stdoutLines += line,
+      line => {
+        stdoutLines += line
+        console(line)
+      },
       BuildTool("Mill", "1.3.1"),
       TestCommandUnderTest.lineSeparator,
       now

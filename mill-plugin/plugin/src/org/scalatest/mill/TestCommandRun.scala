@@ -67,7 +67,9 @@ private[mill] final class TestCommandRun[M](
     // failure to its module, so the test command attaches it here.
     runnableModules.foreach(module => runFailures(module).foreach(failure => consolidation.addModuleFailure(module.name, failure)))
     val ended = consolidation.end()
-    ended.write(stdoutWriter.toVector ++ outputFiles.writers)
+    // The files come first: each file's writer records its own failure and lets the next run, but an exception from
+    // the stdout writer stops every writer after it.
+    ended.write(outputFiles.writers ++ stdoutWriter.toVector)
     outputFiles.writeFailure.toLeft(()).flatMap { _ =>
       if (ended.state.failed)
         Left(TestCommandFailure.ModulesFailed(consolidation.modulesFailingTheTestCommand))
