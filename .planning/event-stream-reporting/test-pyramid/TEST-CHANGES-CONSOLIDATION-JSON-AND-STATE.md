@@ -169,22 +169,21 @@ Entries CO-016 to CO-027, CO-029 to CO-031, CO-033, CO-035 and CO-036 of [TEST-C
 - **End state** Delete. The `ModuleEndedAbnormallySpec` scenario remains.
 - **Source** First analysis § 10, Consolidation methods with no unit test.
 
-### CO-025 Delete the programmer tests that consolidation scenarios repeat, and split the scenario of the root's and a module's times
+### CO-025 Delete the programmer tests that consolidation scenarios repeat, and split the test of a refused end and the scenario of the root's and a module's times
 
 - **Subject**
   - `C/ConsolidationSpec.scala`, "be open and failed" under "given a run with a test that failed", "given a run with a test that was cancelled", "given a run with a suite that aborted", "given a process that ended before any run existed in it" and "given a failure attached to a module".
   - `C/ConsolidationSpec.scala`, "ended with nothing failed" "be ended".
   - `C/ConsolidationSpec.scala`, "started" "take its start time from its clock" and "ended" "take its end time from its clock".
-  - `C/ConsolidationSpec.scala`, "ended while a run's event stream is being fed" "be refused, staying open": its checks of the refusal, of the refusal's message and of a later end.
+  - `C/ConsolidationSpec.scala`, "ended while a run's event stream is being fed" "be refused, staying open".
   - `C/JsonWriterSpec.scala`, "given a run but neither started nor ended" "have no start time, end time or duration".
   - `C/JsonOutputRunAndRootSpec.scala`, "The root always has the caller's build tool and times from the caller's clock, and a module has times only where the caller starts or ends it".
 - **Problem** Duplicate, and wrong wording. Each `ConsolidationSpec` and `JsonWriterSpec` test that this entry deletes asserts the rule of one of these scenarios:
   - the state checks of `C/ModulesFailingTheTestCommandSpec.scala` "A run that completed and reports $testEnding…" (×2), "A suite that aborts inside a completed run…", "A process of a module that ended before any run existed in it…" and "A failure attached to a module…";
   - `C/HumanReadableRunSpec.scala` "A run that ends completed leaves the state ended";
-  - `C/JsonOutputRunAndRootSpec.scala` "The root always has the caller's build tool and times from the caller's clock, and a module has times only where the caller starts or ends it";
-  - `C/LibraryWithoutMillSpec.scala` "A completed run whose event stream is held open", whose Then step "the library refuses to end the consolidation" states the refusal of an end while a run's event stream is held open.
+  - `C/JsonOutputRunAndRootSpec.scala` "The root always has the caller's build tool and times from the caller's clock, and a module has times only where the caller starts or ends it".
 
-  This entry deletes three checks of `ConsolidationSpec` "ended while a run's event stream is being fed". Its refusal check asserts the `LibraryWithoutMillSpec` scenario's rule. Its check of a later end asserts the rule of `HumanReadableRunSpec` "A run that ends completed leaves the state ended". Its check of the refusal's message is deleted with the refusal check. The `LibraryWithoutMillSpec` scenario's automation checks only that ending throws an `IllegalStateException`, so no test asserts the message.
+  This entry deletes one check of `ConsolidationSpec` "ended while a run's event stream is being fed": its check of a later end, which asserts the rule of `HumanReadableRunSpec` "A run that ends completed leaves the state ended". The test's refusal check also checks the refusal's message. `C/LibraryWithoutMillSpec.scala` "A completed run whose event stream is held open" states the refusal, but that scenario's automation checks only that ending throws an `IllegalStateException`. No other test asserts the refusal's message, so the refusal check stays, under [SPECIFICATION.md](SPECIFICATION.md) § Test placement rules, rule 13.
 
   The first analysis § 2.2 pairs `HumanReadableRunSpec` "A run whose event stream ends without its runEnded event leaves the state ended and failed" with a `ConsolidationSpec` test. On the code, no `ConsolidationSpec` test asserts that state, so this entry deletes no test for that scenario. CO-035 deletes that `HumanReadableRunSpec` scenario.
 
@@ -192,7 +191,11 @@ Entries CO-016 to CO-027, CO-029 to CO-031, CO-033, CO-035 and CO-036 of [TEST-C
   - The title's clause "a module has times only where the caller starts or ends it" claims that a module the caller starts or ends has times, but no step of the scenario checks such a module.
   - The scenario states two rules: the root's build tool and times, and a module's lack of times.
   - The scenario's When step "the consolidation ends when the clock reads 1600 milliseconds after the epoch, and the library writes the JSON output" joins two events.
-- **End state** Delete the `ConsolidationSpec` and `JsonWriterSpec` tests above, except "ended while a run's event stream is being fed". Cut that test to its check that the state stays open, and rename the test "stay open". No other test asserts that a refused end leaves the state open. The scenarios named under Problem remain, except that the `JsonOutputRunAndRootSpec` scenario is split into these two scenarios:
+- **End state** Delete the `ConsolidationSpec` and `JsonWriterSpec` tests above, except "ended while a run's event stream is being fed". Delete that test's check of a later end, and split the test into two tests under the same heading:
+  - "stay open" checks that the state stays open after the refused end. No other test asserts that a refused end leaves the state open.
+  - "be refused, naming the run's module" checks that an end called from within the `feedEventStream` of a run under `core.test` throws an `IllegalStateException` with the message "the event stream of a run under core.test has not ended".
+
+  The scenarios named under Problem remain, except that the `JsonOutputRunAndRootSpec` scenario is split into these two scenarios:
   - "The root always has the caller's build tool and times from the caller's clock" keeps the Given "a consolidation started with the build tool Mill 1.3.1, when the caller's clock reads 1000 milliseconds after the epoch". It drops the step "a run fed directly to the library whose events are runStarted, RunStarting, RunCompleted and runEnded marking the run completed". Its When step "the consolidation ends when the clock reads 1600 milliseconds after the epoch, and the library writes the JSON output" becomes "the consolidation ends when the clock reads 1600 milliseconds after the epoch". Its Then step "the root holds the build tool, startedAt 1000, endedAt 1600 and duration 600" becomes "the JSON output's root holds the build tool, startedAt 1000, endedAt 1600 and duration 600".
   - "A module that the caller neither starts nor ends has no times" has the Given "a run fed directly to the library whose events are runStarted, RunStarting, RunCompleted and runEnded marking the run completed". The old scenario's step "the module, which the caller neither started nor ended, has no startedAt, endedAt or duration key" becomes two steps: the And step "the caller neither started nor ended the run's module" and the Then step "the JSON output's module has no startedAt, endedAt or duration key". The new scenario's When step is "the consolidation ends".
 
