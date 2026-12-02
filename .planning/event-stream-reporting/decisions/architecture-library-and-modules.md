@@ -149,7 +149,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 **Reasoning** **Read the root** already builds the one tree that every output is written from. Consolidation decides each node's outcome as it builds the node, and the writers only write that outcome. The outcome a caller reads is therefore the outcome the outputs show, and the rule has one owner.
 
-**Costs** `ConsolidatedRoot`, `ConsolidatedModule` and `NodeOutcome` join the library's public API. That API then fixes every node's outcome values, `NodeOutcome.NotRun` included, and not only those of the root and a module.
+**Costs** `ConsolidatedRoot`, `ConsolidatedModule` and `NodeOutcome` join the library's public API. That API then fixes every node's outcome values, `NodeOutcome.NotRun` and `NodeOutcome.Stopped` included, and not only those of the root and a module.
 
 **Settled by** [Which acceptance criteria that existing tests already prove does the spec keep?](https://github.com/jamesgorman2/scalatest/issues/356).
 

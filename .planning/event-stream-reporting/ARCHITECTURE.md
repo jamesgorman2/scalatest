@@ -84,13 +84,15 @@ Its own components are:
     - a test: `Succeeded`, `Failed`, `Ignored`, `Pending`, `Canceled`, `Aborted` or `NotRun`, and always one of them once its run's event stream has ended;
     - an execution of a scope: `Pending`, `Aborted` or `NotRun`, or none;
     - an execution of a suite: `Aborted` or `NotRun`, or none;
+    - a run: `Aborted` or `Stopped`, or none;
     - a module: `Aborted`, or none;
     - the root: `Aborted`, or none.
 
-    `NotRun` is aborted with reason *not run*. A run carries how it ended as core's `RunOutcome`: completed, aborted or stopped, not as a `NodeOutcome`.
+    `NotRun` is aborted with reason *not run*.
+  - Consolidation gives each run its outcome as Consolidation builds the run's node, from how the run's `runEnded` event records the run as ending: `Aborted` where the run aborted, `Stopped` where it stopped, and none where it completed (`SPECIFICATION.md` R-098d). A run that R-102 aborts with reason *process failed* has the outcome `Aborted`, which **Runs that do not complete** gives it. Core's `RunOutcome` is the type of the `runEnded` event only, not of a run's outcome.
   - Consolidation gives the root and each module its outcome as Consolidation builds that node: `Aborted` where a failure is attached to that node, and none otherwise (`SPECIFICATION.md` R-098e, R-098f). A failure attached to a module gives the root no outcome.
 - **Writers** — write the progress, human-readable and JSON output (`SPECIFICATION.md` R-090c, R-027). The human-readable and JSON writers run at **Write** (§ APIs § The Mill plugin and the consolidation library).
-  - The human-readable and JSON writers write the outcome that each node carries, and never derive an outcome.
+  - The human-readable and JSON writers write the outcome that each node, a run included, carries, and never derive an outcome.
   - The human-readable output ends with a summary line. Once every event stream has ended, progress output's summary equals that line, whether or not progress output is on (`SPECIFICATION.md` R-141).
 - **Consolidation state** — records whether the consolidation has ended, whether anything has failed the test command, whether any test result has reached each module, and whether each module has ended abnormally (§ APIs § The Mill plugin and the consolidation library, **Read the consolidation state**, **Read whether a module has a test result**, **Read whether a module has ended abnormally**).
 
@@ -253,7 +255,8 @@ The Mill plugin is the library's only caller (`decisions/event-log-contract.md` 
   - The caller attaches each failure it can attribute to one selected module this way. Such failures include a fork group failing to lay out, a worker failing to start, and the failure of a runner that is not a run.
   - The caller attaches the output of a runner that is not a run, such as Mill's discovery runner, to the module the runner ran for. Such a runner adds no node (R-072a).
 - **Attach output or a failure to the root**: given output or a failure that the caller cannot attribute to one selected module, attaches it to the root (R-072b, R-098f). Output is in the form **Add a run** takes it.
-  - The test command attaches to the root each failure after **Start** that does not come from any one selected module's task, such as the test command's second nested evaluation (§ Data flow) failing as a whole.
+  - The test command attaches to the root each root failure (`.docs/ubiquitous-language.md` **Root failure**): a non-fatal exception that it cannot attribute to one selected module, such as the test command's second nested evaluation (§ Data flow) failing as a whole.
+  - Root failures and output are attached to the root over one span: from when **Start** returns until the caller calls **End**, just before **Write**.
 - **End**, which the caller calls once every run's event stream has ended. **End** reads the clock for the root's end time, hands each progress sink its last progress output, and writes no other output. **End** returns the ended consolidation, the only value that offers **Write**, so nothing is written before **End**. The consolidation state is ended once **End** returns.
   - **End** fails where the consolidation has already ended, or where a run's event stream has not ended.
   - Once the consolidation has ended, every operation that adds to it, or starts or ends a module, fails.
@@ -286,7 +289,7 @@ The Mill plugin is the library's only caller (`decisions/event-log-contract.md` 
   - a run of the module reports a failed or canceled test or an aborted suite; or
   - a run of the module, once its event stream has ended, holds a node that is aborted or not run.
 
-  A failure attached to the root belongs to no module.
+  A failure attached to the root adds no module to those it returns.
 - **Read the root**: returns, at any time from **Start** and under the consolidation's lock, the root built from everything added up to then, with each module under it ordered by name. The library builds the root afresh on each call and keeps no copy. **Read the root** gives a caller the outcome of the root and of each module without reading an output (`decisions/architecture-library-and-modules.md` "A caller reads the outcome of the root and of each module from **Read the root**…").
   - The root gives its outcome and its modules. Each module gives its name and its outcome. Each of these outcomes is an optional `NodeOutcome`, which is public (§ Modules § Consolidation library, **Consolidation**).
 - **Read the version the library was built at**: returns the version of `com.edc:scalatest-core_3` the library was built at, which the JSON output writes as `scalaTestVersion` (`../../mill-plugin/consolidated.schema.json` `$defs/root`). The test command compares it with the version of `com.edc:scalatest-core_3` each selected module resolves (§ Data flow).
