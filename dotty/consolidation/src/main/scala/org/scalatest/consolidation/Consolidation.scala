@@ -189,12 +189,11 @@ final class Consolidation private[consolidation](
    * Ends the consolidation. Once it has ended, nothing more can be added to it.
    *
    * @return the ended consolidation, which holds its final state and writes its outputs
-   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`;
-   *                                         or if a run's event stream has not ended, as happens when this is called
-   *                                         from within [[addRun]]'s `feedEventStream`, with a message that names the
-   *                                         run's module, such as
-   *                                         `the event stream of a run under core.test has not ended` for a run under
-   *                                         `core.test`
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`.
+   *                                         Also if a run's event stream has not ended, as happens when this is called
+   *                                         from within [[addRun]]'s `feedEventStream`. The message then names the
+   *                                         run's module, such as `the event stream of a run under core.test has not
+   *                                         ended`.
    */
   def end(): EndedConsolidation =
     synchronized {
@@ -297,10 +296,9 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
   /**
    * Adds the next event of the run's event stream.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`;
-   *                                         or if the run's event stream has ended, with a message that names the run's
-   *                                         module, such as `the event stream of a run under core.test has ended` for
-   *                                         a run under `core.test`
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`.
+   *                                         Also if the run's event stream has ended. The message then names the run's
+   *                                         module, such as `the event stream of a run under core.test has ended`.
    */
   def add(event: RunEvent): Unit =
     consolidation.feed {
