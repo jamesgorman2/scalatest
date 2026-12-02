@@ -87,10 +87,10 @@ Its own components are:
     - a module: `Aborted`, or none;
     - the root: `Aborted`, or none.
 
-    `NotRun` is aborted with reason *not run*. A run's outcome is aborted or stopped, or none (`SPECIFICATION.md` R-098d), and a run carries it as core's `RunOutcome`, not as a `NodeOutcome`.
-  - As it builds the root and each module, it gives each of them its outcome: `Aborted` where a failure is attached to that node, and none otherwise (`SPECIFICATION.md` R-098e, R-098f). The node carries its outcome, and no other part decides it (§ APIs § The Mill plugin and the consolidation library, **Read the root**).
+    `NotRun` is aborted with reason *not run*. A run carries how it ended as core's `RunOutcome`: completed, aborted or stopped, not as a `NodeOutcome`.
+  - Consolidation gives the root and each module its outcome as Consolidation builds that node: `Aborted` where a failure is attached to that node, and none otherwise (`SPECIFICATION.md` R-098e, R-098f). A failure attached to a module gives the root no outcome.
 - **Writers** — write the progress, human-readable and JSON output (`SPECIFICATION.md` R-090c, R-027). The human-readable and JSON writers run at **Write** (§ APIs § The Mill plugin and the consolidation library).
-  - The human-readable and JSON writers write the outcome that the root and each module carry, and never derive an outcome from a node's failures.
+  - The human-readable and JSON writers write the outcome that each node carries, and never derive an outcome.
   - The human-readable output ends with a summary line. Once every event stream has ended, progress output's summary equals that line, whether or not progress output is on (`SPECIFICATION.md` R-141).
 - **Consolidation state** — records whether the consolidation has ended, whether anything has failed the test command, whether any test result has reached each module, and whether each module has ended abnormally (§ APIs § The Mill plugin and the consolidation library, **Read the consolidation state**, **Read whether a module has a test result**, **Read whether a module has ended abnormally**).
 
@@ -287,10 +287,8 @@ The Mill plugin is the library's only caller (`decisions/event-log-contract.md` 
   - a run of the module, once its event stream has ended, holds a node that is aborted or not run.
 
   A failure attached to the root belongs to no module.
-- **Read the root**: returns, at any time from **Start** and under the consolidation's lock, the root built from everything added up to then, with each module under it ordered by name. The library builds the root afresh on each call and keeps no copy.
-  - The root gives its outcome and its modules. Each module gives its name and its outcome. Each outcome is an optional `NodeOutcome`, which is public, and its one value for the root and a module is `Aborted` (§ Modules § Consolidation library, **Consolidation**).
-  - An outcome is `Aborted` where a failure is attached to that node, and none otherwise (`SPECIFICATION.md` R-098e, R-098f). A failure attached to a module gives the root no outcome.
-  - The test command does not call it. The test command's in-process tests read it once the test command has returned.
+- **Read the root**: returns, at any time from **Start** and under the consolidation's lock, the root built from everything added up to then, with each module under it ordered by name. The library builds the root afresh on each call and keeps no copy. **Read the root** gives a caller the outcome of the root and of each module without reading an output (`decisions/architecture-library-and-modules.md` "A caller reads the outcome of the root and of each module from **Read the root**…").
+  - The root gives its outcome and its modules. Each module gives its name and its outcome. Each of these outcomes is an optional `NodeOutcome`, which is public (§ Modules § Consolidation library, **Consolidation**).
 - **Read the version the library was built at**: returns the version of `com.edc:scalatest-core_3` the library was built at, which the JSON output writes as `scalaTestVersion` (`../../mill-plugin/consolidated.schema.json` `$defs/root`). The test command compares it with the version of `com.edc:scalatest-core_3` each selected module resolves (§ Data flow).
 
 ## Data flow

@@ -16,21 +16,20 @@ Today, a failure that belongs to no module, such as the exception that Mill's ev
 - [../ROADMAP.md](../ROADMAP.md) — the epic's roadmap. § Out of scope cites its feature 20.
 - [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — the decisions behind this specification.
 - [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how this feature is built and how its acceptance criteria are tested.
-- [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md) — the decisions behind the technical design.
 
 Terms are defined in `.docs/ubiquitous-language.md`.
 
 ## Scope
 
-- Failures that belong to no module, each non-fatal as `scala.util.control.NonFatal` defines it, include an exception thrown:
+- Failures that belong to no module include an exception thrown:
   - by Mill's evaluation of the selected modules' tests;
   - as the test command reads that evaluation's results;
   - as the test command attaches a module's failure.
-- Attaching each failure that belongs to no module to the root. The root's failure shows the thrown exception in the same form as a module's failure shows the error of a task that threw (`mill-plugin/plugin/src/org/scalatest/mill/ThrownException.scala`, `ThrownException.errorOf`).
+- Attaching each failure that belongs to no module to the root. The root's failure shows the thrown exception in the same form as a module's failure shows the error of a task that threw.
 - Not starting any selected test module's tests once a failure that belongs to no module occurs.
 - After a failure that belongs to no module, waiting until the tests of each selected test module whose tests started have ended, then writing the consolidated output to each output that the output arguments name. The consolidated output holds:
   - the root with its failure;
-  - each selected test module whose dependencies resolved and whose tests had not started when the failure that belongs to no module occurred, holding a failure saying that its tests did not run;
+  - each selected test module whose dependencies resolved and whose tests never started, holding a failure saying that its tests did not run;
   - each selected test module whose dependencies failed to resolve, holding the failure of resolving its dependencies and no failure saying that its tests did not run;
   - each selected test module whose tests started, holding the result of each of its tests and each failure attached to it, as when no failure that belongs to no module occurs. These failures include the error of the task that runs the module's tests, where that task throws after the failure that belongs to no module occurs.
 - After a failure that belongs to no module, the root's end time is when the tests of every selected test module whose tests started have ended.
@@ -48,7 +47,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 - A failure that belongs to no module after which the tests of a started module end without returning control to the test command, such as when Mill stops a started module's tests as Mill's evaluation throws.
 - Output captured against the root or a module outside a run: [../ROADMAP.md](../ROADMAP.md) § 20. Output that belongs to no run.
 - Special handling of an interrupt, such as one from Ctrl-C.
-- Attaching to a selected test module the failure of its compile, or of any other task that its tests depend on, when Mill's evaluation of the selected modules' tests throws. No module gets such a failure, because Mill 1.3.1 returns no task results from an evaluation that throws (`com.lihaoyi::mill-core-api:1.3.1`, `mill.api.Evaluator.execute`).
+- Attaching to a selected test module the failure of its compile, or of any other task that its tests depend on, when Mill's evaluation of the selected modules' tests throws. Mill 1.3.1 returns no task results from an evaluation that throws (`com.lihaoyi::mill-core-api:1.3.1`, `mill.api.Evaluator.execute`).
 
 ## Acceptance criteria
 
@@ -62,6 +61,9 @@ Feature: Failures attached to the root
     Given the build has the JVM test module `core.test`
 
   Rule: A failure that belongs to no module is attached to the root
+    The root holds the exception that Mill's evaluation of the selected modules' tests throws.
+    The root holds the exception that the test command throws as it reads that evaluation's results.
+    The root holds the exception that the test command throws as it attaches a module's failure.
 
     Scenario: AC-001 The root shows the exception that Mill's evaluation threw
       Given Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
@@ -87,16 +89,16 @@ Feature: Failures attached to the root
       When Priya runs the tests of `core.test`
       Then the human-readable output should show the root as aborted
 
-  Rule: A module whose tests started keeps every test's result after a failure that belongs to no module
-    The module keeps every test's result whether its tests ended before the failure or were still running when the failure occurred.
+  Rule: A module whose tests started records every test's result after a failure that belongs to no module
+    The module records every test's result whether its tests ended before the failure or were still running when the failure occurred.
 
-    Scenario: AC-005 A test that is still running at the failure keeps its result
+    Scenario: AC-005 A test that is still running at the failure has its result recorded
       Given `core.test` holds the suite `StackSuite`, whose test `pushes` succeeds
       And `StackSuite` is still running when Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
       When Priya runs the tests of `core.test`
       Then the human-readable output should show `pushes` as succeeded
 
-  Rule: A module whose tests started keeps every failure attached to it after a failure that belongs to no module
+  Rule: A module whose tests started holds every failure attached to it, including one attached after a failure that belongs to no module
 
     Scenario: AC-017 A module whose tests started holds a failure of its discovery that came after the failure that belongs to no module
       Given the tests of `core.test` have started
@@ -115,7 +117,7 @@ Feature: Failures attached to the root
 
   Rule: No module's tests start after a failure that belongs to no module
 
-    Scenario: AC-014 A module whose tests had not started runs none of its tests
+    Scenario: AC-014 A module whose tests had not started at the failure runs none of them
       Given the build has the JVM test module `api.test`
       And `api.test` holds the suite `QueueSuite`, whose test `enqueues` succeeds
       And Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost` before the tests of `api.test` start
@@ -135,7 +137,7 @@ Feature: Failures attached to the root
       When Priya runs the tests of `core.test`
       Then the module `core.test` of the JSON output should hold no failure saying that its tests did not run
 
-  Rule: A module whose tests did not run after a failure that belongs to no module has the outcome aborted
+  Rule: After a failure that belongs to no module, a module whose tests never started has the outcome aborted
 
     Scenario: AC-015 A module whose tests never started has the outcome aborted
       Given the build has the JVM test module `api.test`
@@ -153,8 +155,7 @@ Feature: Failures attached to the root
     Scenario: AC-009 Mill's report of a failed module leaves out the root
       Given `core.test` fails to compile
       When Priya runs the tests of `core.test`
-      Then Mill's report that the test command failed should name `core.test` as failed
-      But Mill's report that the test command failed should not name the root
+      Then Mill's report that the test command failed should not name the root
 ```
 
 Each epic requirement this feature addresses, with the criteria that address it:
