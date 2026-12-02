@@ -66,7 +66,7 @@ final class EveryModuleRunsSpec
     Scenario("broken.test does not compile, flags --keep-going") {
       val world = givenTheSeveralModulesBackground()
       Given("the build also has the JVM test module broken.test, which tests with com.edc::scalatest at the release under test and whose sources do not compile")
-      world.changeBuild(_.withModuleFailingItsRun(brokenTest, UpstreamTaskFailure.of(TaskName("broken.test.compile"), "Compilation failed")))
+      world.changeBuild(_.withModuleFailingUpstreamOfItsTests(brokenTest, UpstreamTaskFailure.of(TaskName("broken.test.compile"), "Compilation failed")))
       val result = whenInvokedWithTheModuleSelectors(world, report, Some("the flags --keep-going"))(brokenTestSelectors*)
 
       brokenTestShouldAbortWhileAlphaAndBetaRun(world, result, "broken.test.compile Compilation failed")

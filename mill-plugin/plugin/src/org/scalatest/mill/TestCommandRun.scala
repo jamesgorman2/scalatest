@@ -63,8 +63,8 @@ private[mill] final class TestCommandRun[M](
     failedChecks.foreach(failedCheck => consolidation.addModuleFailure(failedCheck.module, failedCheck.message))
     val moduleRuns = modulesWithRunArguments.map(module => new ModuleRun(module.runnableIn(moduleFolders(module.name))))
     val runFailures = build.run(moduleRuns, commandArguments.classGlobs, consolidation)
-    // Where a module's tests throw, or the build skips them because something upstream of them failed, they attach no
-    // failure to their module, so the test command attaches it here.
+    // A module's tests attach no failure when they throw or when the build skips them after an upstream failure, so the
+    // test command attaches it here.
     moduleRuns.foreach(moduleRun =>
       TestCommandRun.failureOf(moduleRun, runFailures).foreach(failure => consolidation.addModuleFailure(moduleRun.module.name, failure))
     )
@@ -84,14 +84,12 @@ private[mill] final class TestCommandRun[M](
 
 private[mill] object TestCommandRun {
 
-  // The build gives a module's failure only where the module's run did not run its body: where the body ran, what it
-  // threw, if anything, is the module's failure.
   private def failureOf[M](moduleRun: ModuleRun[M], runFailures: RunnableModule[M] => Option[String]): Option[String] =
     moduleRun.state match {
       case ModuleRun.State.NotEntered => runFailures(moduleRun.module)
       case ModuleRun.State.Ended(thrown) => thrown.map(ThrownException.errorOf)
       case ModuleRun.State.Running =>
-        throw new IllegalStateException(s"the tests of ${moduleRun.module.name.value} were still running when the build's run of them returned")
+        throw new IllegalStateException(s"the tests of ${moduleRun.module.name.value} were still running when the build's run returned")
     }
 
   private final case class CheckedModule[M](module: SelectedModule[M], check: ModuleCheck) {

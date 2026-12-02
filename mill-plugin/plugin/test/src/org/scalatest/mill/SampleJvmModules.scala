@@ -69,7 +69,7 @@ private[mill] final class SampleJvmModules {
   private def sampleModule(module: ModuleName): SampleJvmModule =
     modules.getOrElse(module, throw new IllegalArgumentException(s"the build has no module ${module.value}"))
 
-  /** A build that selects and checks the modules added so far, when it is asked to, and runs each by its `JvmTestModuleRun`, inside the module's run. */
+  /** A build that selects and checks the modules added so far, and runs each module's `JvmTestModuleRun` inside its `ModuleRun`. */
   private def build: TestCommandBuild[Unit] =
     new ForwardingTestCommandBuild(
       new RecordingTestCommandBuild(

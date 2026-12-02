@@ -159,7 +159,7 @@ For a change to one of these, run the tags of every suite that uses it, directly
 Run every test (`plugin.test.testForked + plugin.integration.testForked`) when any of these change:
 
 - in `TestCommand.scala` or `TestCommandRun.scala`, anything that cuts across members, such as a class's constructor parameters or a member's signature that other members or `TestCommandModule` call;
-- `TestCommandBuild.scala` and `ModuleRun.scala`: the trait `TestCommandBuild`, which `MillTestCommandBuild` implements and `TestCommandRun` calls, and the `SelectedModules`, `SelectedModule`, `RunnableModule` and `ModuleRun` that pass between them;
+- `TestCommandBuild.scala` and `ModuleRun.scala`: the `TestCommandBuild` trait and the types passed through it (`SelectedModules`, `SelectedModule`, `RunnableModule`, `ModuleRun`);
 - the name or parameters of the `test` command in `TestCommandModule`, because every scenario runs it;
 - `EnglishList`, or the alias in `mill-plugin/plugin/src/scalatest/package.scala`;
 - any library file the tables do not name, such as `Consolidation` or `TreeAssembler`;

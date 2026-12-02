@@ -25,7 +25,7 @@ final class ModuleSelectorFailuresSpec
 
       Then("the test command fails before any test starts")
       result.isLeft shouldBe true
-      world.build.ran shouldBe empty
+      world.build.askedToRun shouldBe empty
 
       And("the console holds the test command's rejection: Module selector nosuch.test resolves to no module: ")
       failureMessageOf(result) should include("Module selector nosuch.test resolves to no module: ")

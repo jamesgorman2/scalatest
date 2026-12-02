@@ -15,7 +15,7 @@ private[mill] final case class ThrownException(className: String, message: Optio
 
 private[mill] object ThrownException {
 
-  /** The error of a task that threw `throwable`, as the test command gives it. */
+  /** The error message the test command reports for a task that threw `throwable`. */
   def errorOf(throwable: Throwable): String =
     // A failed Coursier resolution reaches a task as an exception whose message begins and ends with a line break.
     from(throwable).error.strip

@@ -32,7 +32,7 @@ final class ThrownExceptionSpec extends AnyWordSpec with should.Matchers {
   }
 
   "The error of a task that threw" should {
-    "be the thrown exception's error, without the line breaks that begin and end it" in {
+    "be the exception's error, stripped of leading and trailing line breaks" in {
       ThrownException.errorOf(new RuntimeException("\nResolution failed for 1 modules\n")) shouldBe "Resolution failed for 1 modules"
     }
   }
