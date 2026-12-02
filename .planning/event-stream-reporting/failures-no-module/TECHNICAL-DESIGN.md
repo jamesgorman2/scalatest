@@ -16,13 +16,15 @@ Each rule of `SPECIFICATION.md` § Acceptance criteria, with the unit whose logi
 
 - "A root failure is attached to the root": `TestCommandRun`, by its catch around each step.
 - "The root has an outcome only when a failure is attached to it": `Consolidation.root`, which decides the outcome of the root, of each module and of each run as it builds them (`../ARCHITECTURE.md` § Modules § Consolidation library, **Consolidation**).
-- "The human-readable output shows the root as aborted when a failure is attached to the root": `HumanReadableOutput`, which writes `*** CONSOLIDATED TESTS ABORTED ***` from the root's outcome.
-- "A module whose tests started records every test's result after a root failure": `TestCommandRun`, step 5.
-- "A module whose tests started holds every failure attached to it, including one attached after a root failure": `TestCommandRun`, steps 5 and 6.
+- "A run has an outcome only when it is aborted or stopped": `Consolidation.root`, through `ConsolidatedModule.of` (§ The outcome of a run).
+- "The human-readable output shows the root as aborted when a failure is attached to it": `HumanReadableOutput`, which writes `*** CONSOLIDATED TESTS ABORTED ***` from the root's outcome.
+- "After a root failure, each test of a module whose tests started has an outcome": `TestCommandRun`, step 5.
+- "A failure attached to a module after a root failure is kept": `TestCommandRun`, steps 5 and 6.
 - "The root ends once the tests of every module whose tests started have ended": `TestCommandRun`, steps 5 and 7.
 - "No module's tests start after a root failure": the gate.
-- "After a root failure, each module holds its own failure where the test command can read it": `TestCommandRun`, step 6.
-- "After a root failure, a selected test module holds a failure saying that its tests did not run only when its tests never started and its own failure cannot be read": `TestCommandRun`, step 6.
+- "After a root failure, each module has its own failure attached where the test command can read it": `TestCommandRun`, step 6.
+- "A root failure while the test command reads one module's failure does not stop it attaching the other modules' failures": `TestCommandRun`, by its catch around reading and attaching each module's failure in step 6.
+- "After a root failure, a module whose tests never started has a failure saying that its tests did not run": `TestCommandRun`, step 6.
 - "After a root failure, a module whose tests never started has the outcome aborted": `Consolidation.root`, which gives a module with a failure attached and no run the outcome aborted.
 - "Mill's report that the test command failed names the root only when a failure is attached to it": `TestCommandRun`, by the failure it returns after step 8.
 
@@ -100,17 +102,21 @@ This feature adds `Stopped` to `NodeOutcome`. `ConsolidatedRun` carries the run'
 
 ## Testing
 
-AC-002, AC-003 and AC-015 test rules that `Consolidation.root` owns, so each of these tests reads the root that `Consolidation.root` builds. Each test sets up its `Given` as the result that the test command leaves in a `Consolidation`, ends the consolidation, and reads the outcome of the root or of the module that the step names:
+AC-002, AC-003, AC-015, AC-018 and AC-019 test rules that `Consolidation.root` owns, so each of these tests reads the root that `Consolidation.root` builds. Each test sets up its `Given` and `When` steps as the result that the test command leaves in a `Consolidation`, ends the consolidation, and reads the outcome of the root, module or run that the `Then` step names:
 
 - AC-002: a failure attached to the root;
 - AC-003: a failure attached to `core.test`, and none attached to the root;
-- AC-015: a failure attached to `api.test`, which has no run.
+- AC-015: a failure attached to `api.test`, which has no run;
+- AC-018: a run of `core.test` whose `runEnded` event records the run as stopped;
+- AC-019: a run of `core.test` whose `runEnded` event records the run as completed.
+
+A run's outcome is `private[consolidation]` (§ `Consolidation.root`), so the tests of AC-018 and AC-019 sit in the package `org.scalatest.consolidation`.
 
 AC-004 tests a rule that `HumanReadableOutput` owns, so the test of AC-004 runs `HumanReadableWriter` on the root of a consolidation that has a failure attached to the root. The test gives `HumanReadableWriter` a `write` function that appends to a string buffer, not one that writes to a file.
 
-None of these four tests runs `TestCommandRun`. AC-001 proves that `TestCommandRun` attaches a root failure to the root. The tests of the Rule "After a root failure, a selected test module holds a failure saying that its tests did not run only when its tests never started and its own failure cannot be read" prove that `TestCommandRun` attaches the failure that AC-015 sets up.
+None of these six tests runs `TestCommandRun`. AC-001 proves that `TestCommandRun` attaches a root failure to the root. The tests of the Rule "After a root failure, a module whose tests never started has a failure saying that its tests did not run" prove that `TestCommandRun` attaches the failure that AC-015 sets up.
 
-Every other test runs `TestCommandRun` against a stub `TestCommandBuild`, through the existing plugin test harness. That harness already selects modules, runs sample suites, runs the test command, reads its outputs, and gives a module whose dependencies fail to resolve (`RecordingTestCommandBuild.withModuleFailingItsCheck`) or whose compile fails (`RecordingTestCommandBuild.withModuleFailingUpstreamOfItsTests`). In these tests, Mill's report that the test command failed is the message of the `TestCommandFailure` that `TestCommandRun` returns.
+Every other test runs `TestCommandRun` against a stub `TestCommandBuild`, through the existing plugin test harness. That harness already selects modules, runs sample suites, runs the test command, reads its outputs, and gives a module whose dependencies fail to resolve (`RecordingTestCommandBuild.withModuleFailingItsCheck`) or whose compile fails (`RecordingTestCommandBuild.withModuleFailingUpstreamOfItsTests`). The step "Priya is running the tests of" the named modules is the harness selecting those modules and running the test command. Each of these tests, other than those of AC-008 and AC-009, reads the root, module, run or test that its `Then` step names from the JSON output, through `JsonOutputRoot`. In the tests of AC-008 and AC-009, Mill's report that the test command failed is the message of the `TestCommandFailure` that `TestCommandRun` returns.
 
 The existing tests of `JsonOutput` and `HumanReadableOutput` prove that each run's outcome is written unchanged.
 
@@ -118,13 +124,13 @@ The existing tests of `JsonOutput` and `HumanReadableOutput` prove that each run
 
 Each bullet below names one root failure that § `TestCommandRun` lists, and states how a test makes that root failure occur. Where no test can make it occur, the bullet states which test reaches the catch around the step that would throw it.
 
-- Mill's evaluation throwing: the stub `run` throws the exception that the step names, after entering the module runs of the modules whose tests the steps say have started.
-- `TestCommandRun` reading the evaluation's results: the function that the stub `run` returns throws for one module when `TestCommandRun` calls it, or the stub `run` returns while a module run that it entered on another thread is still running its body.
-- `TestCommandRun` attaching a module's failure: no test can make this occur today (§ `TestCommandRun`). A test could make the attachment throw only by ending the consolidation first, and `TestCommandRun` could then not attach the resulting root failure to the root either. `TestCommandRun` catches a throw from attaching a module's failure in the same per-module catch as a throw from reading that failure, so the test of a throw while `TestCommandRun` reads the evaluation's results reaches that catch.
+- Mill's evaluation throwing, as a `When` step or, in AC-017, as a `Given` step that it has thrown: the stub `run` throws the exception that the step names. Before it throws, the stub `run` enters the module run of each module whose tests the `Given` steps say have started, are running or have ended, and lets the body of each module whose tests have ended return. Before it throws, the stub `run` enters no module run of a module whose tests the `Given` steps say have not started.
+- `TestCommandRun` reading the evaluation's results: the function that the stub `run` returns throws for one module when `TestCommandRun` calls it, as the `When` step of AC-020 states for `api.test`, or the stub `run` returns while a module run that it entered on another thread is still running its body.
+- `TestCommandRun` attaching a module's failure: no test can make this occur today (§ `TestCommandRun`). A test could make the attachment throw only by ending the consolidation first, and `TestCommandRun` could then not attach the resulting root failure to the root either. `TestCommandRun` catches a throw from attaching a module's failure in the same per-module catch as a throw from reading that failure, so the test of AC-020 reaches that catch.
 
 ### Holding a module's tests open, and entering a module run after the failure
 
-- **A body still running at the failure**: the stub `run` notes the thread of `TestCommandRun`, enters the module's run on a new thread, and throws once the body has started its sample test. The module's stub body waits for its release before it ends the sample test, the suite and the run. The test of AC-005, AC-016 or AC-017 releases the body once `Consolidation.state` is failed and the thread of `TestCommandRun` is `WAITING` or `TIMED_WAITING`. A `TestCommandRun` with no wait therefore reaches `Consolidation.end` while the run is open, and each of those tests fails. In this set-up only the root's failure makes the state failed.
+- **A body still running at the failure**, for the `Given` step that a test is running (AC-005, AC-016) or that a module's tests have started (AC-017): the stub `run` notes the thread of `TestCommandRun`, enters the module's run on a new thread, and throws once the body has started its sample test. The module's stub body waits for its release before it ends the sample test, the suite and the run. The test of AC-005, AC-016 or AC-017 releases the body once `Consolidation.state` is failed and the thread of `TestCommandRun` is `WAITING` or `TIMED_WAITING`. A `TestCommandRun` with no wait therefore reaches `Consolidation.end` while the run is open, and each of those tests fails. In this set-up only the root's failure makes the state failed.
 - **The root's end time**: `TestCommandRun`, the stub body and the test of AC-016 share a stub `now` that moves forward on each read, such as `TickingClock`'s. The released body stamps the event that ends its sample test from that `now`. `Consolidation.end` reads the root's end time from the same `now`, so the root's end time is later than the end of the sample test only where `TestCommandRun` calls `Consolidation.end` after its wait.
-- **A module run entered after the failure**: the stub `run` starts a thread that, once `Consolidation.state` is failed, enters the module's run, as a task that Mill's executor starts after the evaluation has thrown would. The stub `run` then throws. Another module's body is still running at the failure and, once released, waits until the thread that entered the module's run after the failure has returned from `ModuleRun.enter`. `TestCommandRun` cannot end the consolidation before the other module's body ends, so a body that wrongly ran would have added its run to the consolidated output.
-- **Discovery fails after the failure**: the module's body is held open as above, starts no test, and once released throws, as `JvmTestModuleRun`'s discovery throws inside the module's body.
+- **A module run entered after the failure**, for the `Given` step of AC-014 that the tests of `api.test` have not started: the stub `run` starts a thread that, once `Consolidation.state` is failed, enters the module's run, as a task that Mill's executor starts after the evaluation has thrown would. The stub `run` then throws. Another module's body is still running at the failure and, once released, waits until the thread that entered the module's run after the failure has returned from `ModuleRun.enter`. `TestCommandRun` cannot end the consolidation before the other module's body ends, so a body that wrongly ran would have added its run to the consolidated output.
+- **Discovery fails after the failure**, for the `When` step of AC-017: the module's body is held open as above, starts no test, and once released throws the exception that the step names, as `JvmTestModuleRun`'s discovery throws inside the module's body.

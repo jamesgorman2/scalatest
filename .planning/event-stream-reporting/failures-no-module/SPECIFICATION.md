@@ -57,26 +57,25 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 
 ```gherkin
 Feature: Failures attached to the root
-  The root is the node of the consolidated output that stands for the test command as a whole and holds its modules.
-  A root failure is a non-fatal exception, thrown from just after the consolidation starts until the consolidation ends just before the test command writes the consolidated output, that cannot be attributed to one selected test module, such as the exception that Mill's evaluation of the selected modules' tests throws.
-  Every root failure in these scenarios lets the tests of each module whose tests started run to their end.
+  The root is the node of the consolidated output that stands for the test command as a whole. It contains the test command's modules.
+  A root failure is an exception, captured during the test command, that cannot be attributed to a module, a run or a test.
+  One example is the exception that Mill's evaluation of the selected modules' tests throws.
 
   Background:
     Given the build has the JVM test module `core.test`
 
   Rule: A root failure is attached to the root
-    The root holds the exception that Mill's evaluation of the selected modules' tests throws.
 
-    Scenario: AC-001 The root shows the exception that Mill's evaluation threw
-      Given Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
-      When Priya runs the tests of `core.test`
-      Then the root of the JSON output should hold a failure that shows `evaluator lost`
+    Scenario: AC-001 The exception that Mill's evaluation throws is attached to the root
+      Given Priya is running the tests of `core.test`
+      When Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
+      Then the root should have a failure attached that shows `evaluator lost`
 
   Rule: The root has an outcome only when a failure is attached to it
 
     Scenario: AC-002 A root failure aborts the root
-      Given Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
-      When Priya runs the tests of `core.test`
+      Given Priya is running the tests of `core.test`
+      When Mill's evaluation of the selected modules' tests throws an exception
       Then the root should have the outcome aborted
 
     Scenario: AC-003 A failure of one module's compile leaves the root without an outcome
@@ -84,86 +83,113 @@ Feature: Failures attached to the root
       When Priya runs the tests of `core.test`
       Then the root should have no outcome
 
-  Rule: The human-readable output shows the root as aborted when a failure is attached to the root
+  Rule: A run has an outcome only when it is aborted or stopped
+
+    Scenario: AC-018 A stopped run has the outcome stopped
+      Given `core.test` has the suite `StackSuite`, which stops the run when one of its tests fails
+      And the test `pushes` of `StackSuite` fails
+      When Priya runs the tests of `core.test`
+      Then the run of `core.test` should have the outcome stopped
+
+    Scenario: AC-019 A completed run has no outcome
+      Given `core.test` has the suite `StackSuite`, whose test `pushes` succeeds
+      When Priya runs the tests of `core.test`
+      Then the run of `core.test` should have no outcome
+
+  Rule: The human-readable output shows the root as aborted when a failure is attached to it
 
     Scenario: AC-004 The human-readable output shows the root aborted by a root failure
-      Given Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
-      When Priya runs the tests of `core.test`
+      Given Priya is running the tests of `core.test`
+      When Mill's evaluation of the selected modules' tests throws an exception
       Then the human-readable output should show the root as aborted
 
-  Rule: A module whose tests started records every test's result after a root failure
-    The module records every test's result whether its tests ended before the failure or were still running when the failure occurred.
+  Rule: After a root failure, each test of a module whose tests started has an outcome
+    This is so for a test that ended before the root failure and for a test that was still running when it occurred.
 
-    Scenario: AC-005 A test that is still running at the failure has its result recorded
-      Given `core.test` holds the suite `StackSuite`, whose test `pushes` succeeds
-      And `StackSuite` is still running when Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
-      When Priya runs the tests of `core.test`
-      Then the human-readable output should show `pushes` as succeeded
+    Scenario: AC-005 A test still running at a root failure has an outcome
+      Given `core.test` has the test `pushes`, which succeeds
+      And Priya is running the tests of `core.test`
+      And `pushes` is running
+      When Mill's evaluation of the selected modules' tests throws an exception
+      Then `pushes` should have the outcome succeeded
 
-  Rule: A module whose tests started holds every failure attached to it, including one attached after a root failure
+  Rule: A failure attached to a module after a root failure is kept
 
-    Scenario: AC-017 A module whose tests started holds a failure of its discovery that came after a root failure
-      Given the tests of `core.test` have started
-      And Mill's evaluation of the selected modules' tests has then thrown an exception with the message `evaluator lost`
-      And Mill's test discovery for `core.test` has then thrown an exception with the message `discovery broke`
-      When Priya runs the tests of `core.test`
-      Then the module `core.test` of the JSON output should hold a failure that shows `discovery broke`
+    Scenario: AC-017 A failure of discovery after a root failure is attached to the module
+      Given Priya is running the tests of `core.test`
+      And the tests of `core.test` have started
+      And Mill's evaluation of the selected modules' tests has thrown an exception
+      When Mill's test discovery for `core.test` throws an exception with the message `discovery broke`
+      Then `core.test` should have a failure attached that shows `discovery broke`
 
   Rule: The root ends once the tests of every module whose tests started have ended
 
-    Scenario: AC-016 The root's end time follows the end of a test that was still running at the failure
-      Given `core.test` holds the suite `StackSuite`, whose test `pushes` succeeds
-      And `StackSuite` is still running when Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
-      When Priya runs the tests of `core.test`
-      Then the root of the JSON output should have an end time no earlier than the end time of `pushes`
+    Scenario: AC-016 The root ends after a test that was still running at a root failure
+      Given Priya is running the tests of `core.test`
+      And the test `pushes` of `core.test` is running
+      When Mill's evaluation of the selected modules' tests throws an exception
+      Then the root's end time should be no earlier than the end time of `pushes`
 
   Rule: No module's tests start after a root failure
 
-    Scenario: AC-014 A module whose tests had not started at the failure runs none of them
+    Scenario: AC-014 A module whose tests have not started at a root failure runs none of them
       Given the build has the JVM test module `api.test`
-      And `api.test` holds the suite `QueueSuite`, whose test `enqueues` succeeds
-      And Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost` before the tests of `api.test` start
-      When Priya runs the tests of `core.test` and `api.test`
-      Then the module `api.test` of the JSON output should hold no run
+      And Priya is running the tests of `core.test` and `api.test`
+      And the tests of `api.test` have not started
+      When Mill's evaluation of the selected modules' tests throws an exception
+      Then `api.test` should have no run
 
-  Rule: After a root failure, each module holds its own failure where the test command can read it
-    The test command reads and attaches each module's failure on its own, so a root failure as it reads or attaches one module's failure does not stop it attaching the others.
-    The failure of resolving a module's dependencies can always be read.
-    The failure of a module's compile, or of any other task that its tests depend on, can be read only where Mill's evaluation of the selected modules' tests does not throw.
+  Rule: After a root failure, each module has its own failure attached where the test command can read it
+    The test command can always read the failure of resolving a module's dependencies.
+    The test command can read the failure of a module's compile, or of any other task that the module's tests depend on, only where Mill's evaluation of the selected modules' tests does not throw.
 
-    Scenario: AC-012 A module whose dependencies failed to resolve holds the failure of resolving them after a root failure
+    Scenario: AC-012 A module whose dependencies failed to resolve has that failure attached after a root failure
       Given the build has the JVM test module `api.test`
       And `api.test` fails to resolve its dependencies
-      And Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
-      When Priya runs the tests of `core.test` and `api.test`
-      Then the module `api.test` of the JSON output should hold a failure that shows the error of resolving its dependencies
+      And Priya is running the tests of `core.test` and `api.test`
+      When Mill's evaluation of the selected modules' tests throws an exception
+      Then `api.test` should have a failure attached that shows the error of resolving its dependencies
 
-  Rule: After a root failure, a selected test module holds a failure saying that its tests did not run only when its tests never started and its own failure cannot be read
+  Rule: A root failure while the test command reads one module's failure does not stop it attaching the other modules' failures
 
-    Scenario: AC-007 A module whose tests never started holds a failure saying its tests did not run
+    Scenario: AC-020 A module's compile failure is attached though reading another module's result throws
       Given the build has the JVM test module `api.test`
-      And Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost` before the tests of `api.test` start
-      When Priya runs the tests of `core.test` and `api.test`
-      Then the module `api.test` of the JSON output should hold a failure saying that its tests did not run
+      And `core.test` fails to compile
+      And Priya is running the tests of `core.test` and `api.test`
+      When Mill throws an exception as the test command reads Mill's result for `api.test`
+      Then `core.test` should have a failure attached that shows the error of compiling it
 
-    Scenario: AC-011 A module whose tests started holds no failure saying its tests did not run
-      Given the tests of `core.test` have ended before Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
-      When Priya runs the tests of `core.test`
-      Then the module `core.test` of the JSON output should hold no failure saying that its tests did not run
+  Rule: After a root failure, a module whose tests never started has a failure saying that its tests did not run
+    A module whose tests started has no such failure.
+    A module whose own failure the test command can read has no such failure.
+
+    Scenario: AC-007 A module whose tests have not started at a root failure has a failure saying they did not run
+      Given the build has the JVM test module `api.test`
+      And Priya is running the tests of `core.test` and `api.test`
+      And the tests of `api.test` have not started
+      When Mill's evaluation of the selected modules' tests throws an exception
+      Then `api.test` should have a failure attached that says its tests did not run
+
+    Scenario: AC-011 A module whose tests ended before a root failure has no failure saying they did not run
+      Given Priya is running the tests of `core.test`
+      And the tests of `core.test` have ended
+      When Mill's evaluation of the selected modules' tests throws an exception
+      Then `core.test` should have no failure attached that says its tests did not run
 
   Rule: After a root failure, a module whose tests never started has the outcome aborted
 
-    Scenario: AC-015 A module whose tests never started has the outcome aborted
+    Scenario: AC-015 A module whose tests have not started at a root failure has the outcome aborted
       Given the build has the JVM test module `api.test`
-      And Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost` before the tests of `api.test` start
-      When Priya runs the tests of `core.test` and `api.test`
-      Then the module `api.test` should have the outcome aborted
+      And Priya is running the tests of `core.test` and `api.test`
+      And the tests of `api.test` have not started
+      When Mill's evaluation of the selected modules' tests throws an exception
+      Then `api.test` should have the outcome aborted
 
   Rule: Mill's report that the test command failed names the root only when a failure is attached to it
 
     Scenario: AC-008 Mill's report of the failed test command names the failed root
-      Given Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
-      When Priya runs the tests of `core.test`
+      Given Priya is running the tests of `core.test`
+      When Mill's evaluation of the selected modules' tests throws an exception
       Then Mill's report that the test command failed should name the root as failed
 
     Scenario: AC-009 Mill's report of a failed module leaves out the root
@@ -180,11 +206,12 @@ Each requirement of this specification, with the criteria that cover it:
 
 Each epic requirement this feature addresses, with the criteria and requirements that address it:
 
-| Epic requirement             | Criteria and requirements             |
-|------------------------------|---------------------------------------|
-| `../SPECIFICATION.md` R-072b | AC-001, AC-007, AC-012, AC-017, R-002 |
-| `../SPECIFICATION.md` R-098a | AC-005                                |
-| `../SPECIFICATION.md` R-098e | AC-015                                |
-| `../SPECIFICATION.md` R-098f | AC-002, AC-003                        |
-| `../SPECIFICATION.md` R-137  | AC-008                                |
-| `../SPECIFICATION.md` R-143  | AC-004                                |
+| Epic requirement             | Criteria and requirements                     |
+|------------------------------|-----------------------------------------------|
+| `../SPECIFICATION.md` R-072b | AC-001, AC-007, AC-012, AC-017, AC-020, R-002 |
+| `../SPECIFICATION.md` R-098a | AC-005                                        |
+| `../SPECIFICATION.md` R-098d | AC-018, AC-019                                |
+| `../SPECIFICATION.md` R-098e | AC-015                                        |
+| `../SPECIFICATION.md` R-098f | AC-002, AC-003                                |
+| `../SPECIFICATION.md` R-137  | AC-008                                        |
+| `../SPECIFICATION.md` R-143  | AC-004                                        |
