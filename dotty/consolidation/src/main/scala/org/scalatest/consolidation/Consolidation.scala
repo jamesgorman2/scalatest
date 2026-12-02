@@ -77,7 +77,7 @@ final class Consolidation private[consolidation](
    * @param module the run's module. The run appears under this module's line in the human-readable output.
    * @param worker the worker the run ran in. The run node in the JSON output records the worker's fork group but not its index.
    * @return the run, whose event stream has ended
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   def addRun(module: ModuleName, worker: Option[Worker] = None)(feedEventStream: RunFeed => Unit): EndedRun = {
     val feed = synchronized {
@@ -98,7 +98,7 @@ final class Consolidation private[consolidation](
    * Records that a process of the module ended before any run existed in it. This fails the test command and ends the
    * module abnormally.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   def addProcessEndedBeforeAnyRun(module: ModuleName): Unit =
     synchronized {
@@ -111,7 +111,7 @@ final class Consolidation private[consolidation](
    * A module with output but no run still appears in the human-readable and JSON outputs. The module's captured lines
    * follow the lines for its runs, in the order in which they were attached.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   def addModuleOutput(module: ModuleName, line: CapturedLine): Unit =
     synchronized {
@@ -125,7 +125,7 @@ final class Consolidation private[consolidation](
    * the human-readable and JSON outputs. The module's failures follow its captured lines, in the order in which they
    * were attached.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   def addModuleFailure(module: ModuleName, message: String): Unit =
     synchronized {
@@ -138,7 +138,7 @@ final class Consolidation private[consolidation](
    * Attaches to the root a line captured from a runner that is not a run, such as a build tool's discovery runner.
    * The root's captured lines follow the lines for every module, in the order in which they were attached.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   def addRootOutput(line: CapturedLine): Unit =
     synchronized {
@@ -150,7 +150,7 @@ final class Consolidation private[consolidation](
    * Attaches to the root the message of a failure of a runner that is not a run. This fails the test command.
    * The root's failures follow its captured lines, in the order in which they were attached.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   def addRootFailure(message: String): Unit =
     synchronized {
@@ -164,7 +164,7 @@ final class Consolidation private[consolidation](
    * time and loses any end time it had. A module that is timed but has no run still appears in the human-readable and
    * JSON outputs.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   def startModule(module: ModuleName): Unit =
     synchronized {
@@ -177,7 +177,7 @@ final class Consolidation private[consolidation](
    * A module ended without being started has an end time but no start time. A module that is timed but has no run
    * still appears in the human-readable and JSON outputs.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   def endModule(module: ModuleName): Unit =
     synchronized {
@@ -189,8 +189,12 @@ final class Consolidation private[consolidation](
    * Ends the consolidation. Once it has ended, nothing more can be added to it.
    *
    * @return the ended consolidation, which holds its final state and writes its outputs
-   * @throws java.lang.IllegalStateException if the consolidation has ended, or if a run's event stream has not ended, as
-   *                                         happens when this is called from within [[addRun]]'s `feedEventStream`
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`;
+   *                                         or if a run's event stream has not ended, as happens when this is called
+   *                                         from within [[addRun]]'s `feedEventStream`, with a message that names the
+   *                                         run's module, such as
+   *                                         `the event stream of a run under core.test has not ended` for a run under
+   *                                         `core.test`
    */
   def end(): EndedConsolidation =
     synchronized {
@@ -293,7 +297,10 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
   /**
    * Adds the next event of the run's event stream.
    *
-   * @throws java.lang.IllegalStateException if the run's event stream or the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`;
+   *                                         or if the run's event stream has ended, with a message that names the run's
+   *                                         module, such as `the event stream of a run under core.test has ended` for
+   *                                         a run under `core.test`
    */
   def add(event: RunEvent): Unit =
     consolidation.feed {
@@ -318,7 +325,7 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
    * Adds the next line captured from the run's processes. Lines can still be added after the run's event stream has
    * ended.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   def add(line: CapturedLine): Unit =
     consolidation.feed {
@@ -374,7 +381,7 @@ final class EndedRun private[consolidation](feed: RunFeed) {
    * Records the test classes that were assigned to the run. A run that was assigned test classes but ran none of them
    * still has a line in the human-readable output.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
   private[scalatest] def addAssignedTestClasses(classes: Iterable[TestClassName]): Unit = feed.addAssigned(classes)
 }

@@ -97,10 +97,10 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
     }
 
     "ended twice" should {
-      "be refused" in {
+      "be refused, saying the consolidation has ended" in {
         val consolidation = started()
         consolidation.end()
-        an[IllegalStateException] should be thrownBy consolidation.end()
+        the[IllegalStateException] thrownBy consolidation.end() should have message "the consolidation has ended"
       }
     }
 
@@ -111,6 +111,14 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
           feed.addAll(runWithSucceededTest)
           Try(consolidation.end())
           consolidation.state shouldBe ConsolidationState.Open
+        }
+      }
+
+      "be refused, naming the run's module" in {
+        val consolidation = started()
+        consolidation.addRun(module) { _ =>
+          the[IllegalStateException] thrownBy consolidation.end() should have message
+            "the event stream of a run under core.test has not ended"
         }
       }
     }
@@ -242,11 +250,12 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
     }
 
     "given an event after the run's event stream has ended" should {
-      "be refused" in {
+      "be refused, naming the run's module" in {
         val consolidation = started()
         val feeds = mutable.ArrayBuffer.empty[RunFeed]
         consolidation.addRun(module)(feed => feeds += feed)
-        an[IllegalStateException] should be thrownBy feeds.head.add("run ended completed".toRunEvent)
+        the[IllegalStateException] thrownBy feeds.head.add("run ended completed".toRunEvent) should have message
+          "the event stream of a run under core.test has ended"
       }
     }
 
