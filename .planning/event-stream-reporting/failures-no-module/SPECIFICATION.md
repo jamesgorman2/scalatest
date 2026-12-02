@@ -34,6 +34,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 - Failing the test command on a root failure. Unless an `-fH` or `-fJ` file cannot be written, Mill's report that the test command failed names the root as failed where a failure is attached to the root.
 - Each run's outcome in the human-readable and JSON outputs is unchanged by this feature.
 - `mill-plugin/JSON.md` § Root and `mill-plugin/README.md` § Running the test command state that the test command attaches each root failure to the root.
+- `mill-plugin/JSON.md` § Module no longer states that the schema accepts test nodes in a module's `contents` as the top-level suites of a run that has no run node, as every run is a run node.
 - `mill-plugin/README.md` § Running the test command adds the failure saying that a module's tests did not run to the section's list of failures attached to a module.
 - `mill-plugin/README.md` § Running the test command states that Mill's report of a failing test command names the root where a failure is attached to the root.
 - `mill-plugin/README.md` § Running the test command states that no selected module's tests start once a root failure occurs, and lists a root failure among the causes of a failing test command.

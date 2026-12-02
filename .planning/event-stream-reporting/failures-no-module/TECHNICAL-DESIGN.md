@@ -61,7 +61,7 @@ This feature leaves each existing seam unchanged:
 
 Step 6 reads each module run once, after the wait, so no module run is running when `failureOf` reads it, and step 6 attaches each module's failure once.
 
-A throw while `TestCommandRun` reads or attaches one module's failure is a root failure, not that module's failure. The throw comes from `TestCommandRun`, from Mill's results or from the consolidation library, not from a task, runner or process of the module, so `../SPECIFICATION.md` R-072b does not attribute it to the module. Attaching to the module may also be the step that threw, so a second attachment to the module could throw again. The module keeps what was attached to it before the throw.
+A throw while `TestCommandRun` reads or attaches one module's failure is a root failure, not that module's failure. The throw comes from `TestCommandRun`, from Mill's results or from the consolidation library, not from a task, runner or process of the module, so `../SPECIFICATION.md` R-072b does not attribute it to the module. Today `Consolidation.addModuleFailure` throws only once the consolidation has ended. Once progress output is written (`../ROADMAP.md` § 9. Progress output on Mill's console), the consolidation builds its node tree as data arrives, so that it can report the current state. Attaching a module's failure then changes that tree while the consolidation is open, and can throw before the consolidated output is written. Attaching to the module may also be the step that threw, so a second attachment to the module could throw again. The module keeps what was attached to it before the throw.
 
 Mill's evaluation gives its task results only as the return value of `mill.api.Evaluator.execute` (`com.lihaoyi::mill-core-api:1.3.1`), which `MillTestCommandBuild.resultsOf` reads. Where `execute` throws, `run` throws, and `TestCommandRun` receives no module's compile failure or other upstream failure. A module whose tests started is not affected: its `ModuleRun` records what its body threw as the body ends.
 
@@ -94,7 +94,7 @@ Only the library can construct a `ConsolidatedRoot` or a `ConsolidatedModule`. E
 
 Today the writers decide a run's outcome from core's `RunOutcome` (`dotty/core/src/main/scala/org/scalatest/events/RunOutcome.scala`), which `AssembledEventStream.outcome` carries.
 
-This feature adds `Stopped` to `NodeOutcome`. `ConsolidatedRun` carries the run's outcome as an optional `NodeOutcome`, which `ConsolidatedModule.of` decides as `Consolidation.root` builds the run node. `ConsolidatedModule.of` gives no outcome to a run whose event stream has no `runEnded` event. Feature 8 of `../ROADMAP.md` (§ 8. JVM runs that do not complete) gives such a run the outcome aborted.
+This feature adds `Stopped` to `NodeOutcome`. `ConsolidatedRun` carries the run's outcome as an optional `NodeOutcome`, which `ConsolidatedModule.of` decides as `Consolidation.root` builds the run node. This feature does not apply `../SPECIFICATION.md` R-102. Until feature 8 of `../ROADMAP.md` (§ 8. JVM runs that do not complete) is built, each run that R-102 aborts keeps the outcome it has today: the outcome that its `runEnded` event records, or none where its event stream has no `runEnded` event.
 
 `JsonOutput` and `HumanReadableOutput` write a run's outcome from that `NodeOutcome`. `AssembledEventStream.endedAbnormally` then has no reader, and goes. Every other match on `NodeOutcome` gains the `Stopped` case. The library's rules for ending a run's module abnormally, for failing the test command and for aborting the tests that never opened in a run still read `RunOutcome`, and do not change.
 
@@ -115,7 +115,7 @@ Each bullet makes one of the root failures that § `TestCommandRun` lists occur,
 
 - Mill's evaluation throwing: the stub `run` throws the exception that the step names, after entering the module runs of the modules whose tests the steps say have started.
 - `TestCommandRun` reading the evaluation's results: the function that the stub `run` returns throws for one module when `TestCommandRun` calls it, or the stub `run` returns while a module run that it entered on another thread is still running its body.
-- `TestCommandRun` attaching a module's failure: `Consolidation.addModuleFailure` throws only once the consolidation has ended, which only `Consolidation.end` brings about, and after which no failure can be attached to the root either. `TestCommandRun` catches the attachment in the same per-module step as the reading, so the test of a throw while reading reaches that catch.
+- `TestCommandRun` attaching a module's failure: no test can make this occur today (§ `TestCommandRun`), as only `Consolidation.end` ends the consolidation, after which no failure can be attached to the root either. `TestCommandRun` catches the attachment with the same per-module catch as the reading, so the test of a throw while reading tests that catch.
 
 ### Holding a module's tests open, and entering a module run after the failure
 

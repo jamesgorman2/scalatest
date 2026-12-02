@@ -94,7 +94,6 @@ A throwable is compared on its class, its message and its chain of causes, and, 
   - suite
   - scope
   - test
-- R-135 a non-forked run is reported as part of its module
 - R-130c The node tree contains each node that was registered and/or executed.
 - R-130d The node tree is organised by the registration and execution hierarchy.
 - R-130e A suite, scope or test that is executed more than once appears once for each execution, in the structure of that execution.
@@ -212,6 +211,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-106f Human-readable output prints in colour, unless the `w` formatting character is given
 - R-106g Human-readable output prints durations only when the `d` formatting character is given
 - R-143 Human-readable output shows the root only where the root failed or has output attached.
+- R-135 Human-readable output shows a non-forked run as part of its module, with no line of its own unless the run carries something of its own.
 - R-144 Human-readable output shows a run only where the run has output attached, the run aborted or stopped, or the run was assigned test classes and ran none of them.
 - R-140 Human-readable output starts after the last progress output, if human-readable and progress output are enabled together
 - R-141 Human-readable output ends with a summary line that is identical to the last progress output, regardless of whether progress output was enabled.
