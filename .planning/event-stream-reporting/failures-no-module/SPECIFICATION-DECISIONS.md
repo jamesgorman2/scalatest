@@ -19,12 +19,12 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
 
 **Alternatives**
 
-- Leaving every behaviour whose library part a library test proves to that test leaves the epic requirements on outcomes and on the root's human-readable output with no criterion here.
+- Leaving to library tests every behaviour whose library part they prove would leave the epic requirements on outcomes, and on the root in the human-readable output, with no criterion in this specification.
 - Keeping a criterion for every behaviour cannot work, as `build-loop` forbids proving again what an existing test proves.
 
-**Reasoning** The criteria for the outcome of the root, for the outcome of a module whose tests never started, and for the root in the human-readable output are this feature's only criteria for the epic requirements they address, so these criteria stay although a library test proves the library's part. No existing test proves that the test command leaves the root, or a module whose tests never started, with the outcome aborted after a root failure. Two behaviours rest on existing tests instead: Mill's report naming an output file that cannot be written after a root failure, and a module whose compile failed holding no failure saying that its tests did not run when no root failure occurs. Existing plugin tests that run the test command prove all of each of these two behaviours, and another criterion of this feature addresses each epic requirement that these two behaviours bear on.
+**Reasoning** The criteria for the outcome of the root, for the outcome of a module whose tests never started, and for the root in the human-readable output are this feature's only criteria for the epic requirements they address, so these criteria stay although a library test proves the library's part. No existing test proves that the test command leaves the root, or a module whose tests never started, with the outcome aborted after a root failure. Three behaviours rest instead on existing tests, which prove all of each: Mill's report naming an output file that cannot be written after a root failure, a module whose compile failed holding no failure saying that its tests did not run when no root failure occurs, and each run's outcome in the human-readable and JSON outputs being unchanged. Another criterion of this feature addresses each epic requirement that the first two of these behaviours bear on.
 
-**Costs** The criteria for the outcomes and the human-readable output pass through library code that library tests already prove. Mill's report of an unwritable output file after a root failure rests on the test command writing the consolidated output, and choosing the test command's failure, through the same code as after a module's failure, so a test command with a path of its own for the root's failure could break that report unnoticed.
+**Costs** The criteria for the outcomes and the human-readable output pass through library code that library tests already prove. Only tests after a module's failure prove Mill's report of an unwritable output file, so if the test command handled a root failure through code of its own, a fault in that code could break the report unnoticed.
 
 **Settled by** [Which acceptance criteria that existing tests already prove does the spec keep?](https://github.com/jamesgorman2/scalatest/issues/356)
 
@@ -36,5 +36,8 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
   - `mill-plugin/plugin/test/src/org/scalatest/mill/OutputFilesSpec.scala`, "An -fH path inside a file fails the test command with the other outputs written";
   - `mill-plugin/plugin/test/src/org/scalatest/mill/filesystem/ConsolidatedOutputFileSpec.scala`, "fails with the cause, and keeps the file, where a file was put at its path after it was deleted".
 - A module whose compile failed holds no failure saying its tests did not run when no root failure occurs: `mill-plugin/plugin/test/src/org/scalatest/mill/EveryModuleRunsSpec.scala`, "broken.test does not compile, flags --keep-going".
+- Each run's outcome in the outputs:
+  - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/JsonOutputRunAndRootSpec.scala`, "A run node records how the run ended", for a run that completed, stopped and aborted;
+  - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/HumanReadableRunSpec.scala`, "A completed run with no output attached shows no line, so its suites sit under the module's line", and Feature "Runs that abort or stop".
 
 ---

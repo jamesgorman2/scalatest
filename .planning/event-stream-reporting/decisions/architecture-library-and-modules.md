@@ -139,15 +139,26 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 ---
 
-## A caller reads the outcome of the root and of each module from **Read the root**, whose nodes carry the outcome that Consolidation decides.
+## Consolidation decides each node's outcome as it builds the node, and the writers only write that outcome.
+
+**Alternatives** Leaving the writers to derive the outcome from a node's failures states the outcome rule once in each writer and leaves a caller nothing to read but an output.
+
+**Reasoning** The outcome rule then has one owner, so every output shows the outcome that the node carries. A caller can read that same outcome from the tree that every output is written from.
+
+**Costs** A run's outcome moves off core's `RunOutcome` onto `NodeOutcome`, which gains `Stopped`, a value that only a run takes.
+
+**Settled by** [Which acceptance criteria that existing tests already prove does the spec keep?](https://github.com/jamesgorman2/scalatest/issues/356).
+
+---
+
+## A caller reads the outcome of the root and of each module from **Read the root**.
 
 **Alternatives**
 
 - A separate read of the outcome on the consolidation states the outcome rule a second time, so the outcome read could differ from the outcome written.
 - Reading the JSON output proves the JSON writer, which library tests already prove, not the consolidation's state that `../SPECIFICATION.md` R-098e and R-098f govern.
-- Leaving the writers to derive the outcome from a node's failures leaves a caller nothing to read but an output.
 
-**Reasoning** **Read the root** already builds the one tree that every output is written from. Consolidation decides each node's outcome as it builds the node, and the writers only write that outcome. The outcome a caller reads is therefore the outcome the outputs show, and the rule has one owner.
+**Reasoning** **Read the root** already builds the one tree that every output is written from, and each node in that tree carries the outcome that Consolidation decides. The outcome a caller reads is therefore the outcome the outputs show.
 
 **Costs** `ConsolidatedRoot`, `ConsolidatedModule` and `NodeOutcome` join the library's public API. That API then fixes every node's outcome values, `NodeOutcome.NotRun` and `NodeOutcome.Stopped` included, and not only those of the root and a module.
 

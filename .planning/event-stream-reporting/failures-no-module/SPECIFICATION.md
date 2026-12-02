@@ -12,7 +12,7 @@ Today, a root failure, such as the exception that Mill's evaluation of the selec
 
 ## Spec documents
 
-- [../SPECIFICATION.md](../SPECIFICATION.md) — the epic's specification. The last table of § Acceptance criteria cites its requirements.
+- [../SPECIFICATION.md](../SPECIFICATION.md) — the epic's specification. The epic coverage table in § Acceptance criteria cites its requirements.
 - [../ROADMAP.md](../ROADMAP.md) — the epic's roadmap. § Out of scope cites its feature 20.
 - [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — the decisions behind this specification.
 - [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how this feature is built and how its acceptance criteria are tested.
@@ -21,15 +21,9 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 
 ## Scope
 
-- A root failure is a non-fatal exception that cannot be attributed to one selected test module, a run, or the tests within it. The test command catches root failures from just after the consolidation starts until the consolidation ends, just before the test command writes the consolidated output.
-- Root failures include an exception thrown:
-  - by Mill's evaluation of the selected modules' tests;
-  - as the test command reads that evaluation's results;
-  - as the test command attaches a module's failure.
-- Attaching each root failure to the root. The root's failure shows the thrown exception in the same form as a module's failure shows the error of a task that threw.
+- Attaching each root failure, such as an exception thrown by Mill's evaluation of the selected modules' tests, to the root. The root's failure shows the thrown exception in the same form as a module's failure shows the error of a task that threw.
 - Not starting any selected test module's tests once a root failure occurs.
 - Reading and attaching each selected test module's own failure on its own. A root failure, including one thrown as the test command reads or attaches one module's failure, does not stop the test command reading and attaching every other module's failure.
-- A module's own failure can be read where the test command has received it. The failure of resolving the module's dependencies can always be read. The failure of the module's compile, or of any other task that its tests depend on, can be read only where Mill's evaluation of the selected modules' tests does not throw.
 - After a root failure, waiting until the tests of each selected test module whose tests started have ended, then writing the consolidated output to each output that the output arguments name. The consolidated output holds:
   - the root with its failure;
   - each selected test module whose tests never started and whose own failure cannot be read, holding a failure saying that its tests did not run;
@@ -42,16 +36,21 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 - `mill-plugin/JSON.md` § Root and `mill-plugin/README.md` § Running the test command state that the test command attaches each root failure to the root.
 - `mill-plugin/README.md` § Running the test command adds the failure saying that a module's tests did not run to the section's list of failures attached to a module.
 - `mill-plugin/README.md` § Running the test command states that Mill's report of a failing test command names the root where a failure is attached to the root.
+- `mill-plugin/README.md` § Running the test command states that no selected module's tests start once a root failure occurs, and lists a root failure among the causes of a failing test command.
 
 ### Out of scope
 
 - A failure before the consolidation starts, such as the exception that Mill's evaluation of the selected modules' check tasks throws.
 - A failure as the consolidation ends or after it has ended, such as an exception that a writer of the consolidated output throws.
-- A fatal exception, as `scala.util.control.NonFatal` defines it, such as a `java.lang.OutOfMemoryError`, thrown from when the consolidation starts until it ends.
 - A root failure after which the tests of a started module end without returning control to the test command, such as when Mill stops a started module's tests as Mill's evaluation throws.
 - Output captured against the root or a module outside a run: [../ROADMAP.md](../ROADMAP.md) § 20. Output that belongs to no run.
 - Special handling of an interrupt, such as one from Ctrl-C.
-- Attaching to a selected test module the failure of its compile, or of any other task that its tests depend on, when Mill's evaluation of the selected modules' tests throws. Mill gives the test command those failures only as the result of that evaluation, so the test command never receives them when the evaluation throws. A module whose tests started still holds the error of the task that runs its tests, because the test command records that error as the task ends.
+
+## Limits
+
+### A root failure is attached to the root
+
+- R-002 The test command attaches to the root each root failure that is a non-fatal exception, as `scala.util.control.NonFatal` defines non-fatal, and that is thrown from just after the consolidation starts until the consolidation ends, just before the test command writes the consolidated output.
 
 ## Acceptance criteria
 
@@ -66,8 +65,6 @@ Feature: Failures attached to the root
 
   Rule: A root failure is attached to the root
     The root holds the exception that Mill's evaluation of the selected modules' tests throws.
-    The root holds the exception that the test command throws as it reads that evaluation's results.
-    The root holds the exception that the test command throws as it attaches a module's failure.
 
     Scenario: AC-001 The root shows the exception that Mill's evaluation threw
       Given Mill's evaluation of the selected modules' tests throws an exception with the message `evaluator lost`
@@ -131,6 +128,7 @@ Feature: Failures attached to the root
   Rule: After a root failure, each module holds its own failure where the test command can read it
     The test command reads and attaches each module's failure on its own, so a root failure as it reads or attaches one module's failure does not stop it attaching the others.
     The failure of resolving a module's dependencies can always be read.
+    The failure of a module's compile, or of any other task that its tests depend on, can be read only where Mill's evaluation of the selected modules' tests does not throw.
 
     Scenario: AC-012 A module whose dependencies failed to resolve holds the failure of resolving them after a root failure
       Given the build has the JVM test module `api.test`
@@ -173,13 +171,19 @@ Feature: Failures attached to the root
       Then Mill's report that the test command failed should not name the root
 ```
 
-Each epic requirement this feature addresses, with the criteria that address it:
+Each requirement of this specification, with the criteria that cover it:
 
-| Epic requirement             | Criteria                       |
-|------------------------------|--------------------------------|
-| `../SPECIFICATION.md` R-072b | AC-001, AC-007, AC-012, AC-017 |
-| `../SPECIFICATION.md` R-098a | AC-005                         |
-| `../SPECIFICATION.md` R-098e | AC-015                         |
-| `../SPECIFICATION.md` R-098f | AC-002, AC-003                 |
-| `../SPECIFICATION.md` R-137  | AC-008                         |
-| `../SPECIFICATION.md` R-143  | AC-004                         |
+| Requirement | Criteria |
+|-------------|----------|
+| R-002       | AC-001   |
+
+Each epic requirement this feature addresses, with the criteria and requirements that address it:
+
+| Epic requirement             | Criteria and requirements             |
+|------------------------------|---------------------------------------|
+| `../SPECIFICATION.md` R-072b | AC-001, AC-007, AC-012, AC-017, R-002 |
+| `../SPECIFICATION.md` R-098a | AC-005                                |
+| `../SPECIFICATION.md` R-098e | AC-015                                |
+| `../SPECIFICATION.md` R-098f | AC-002, AC-003                        |
+| `../SPECIFICATION.md` R-137  | AC-008                                |
+| `../SPECIFICATION.md` R-143  | AC-004                                |
