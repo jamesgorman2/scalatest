@@ -96,7 +96,7 @@ Today the writers decide a run's outcome from core's `RunOutcome` (`dotty/core/s
 
 This feature adds `Stopped` to `NodeOutcome`. `ConsolidatedRun` carries the run's outcome as an optional `NodeOutcome`, which `ConsolidatedModule.of` decides as `Consolidation.root` builds the run node. This feature does not apply `../SPECIFICATION.md` R-102. Until feature 8 of `../ROADMAP.md` (§ 8. JVM runs that do not complete) is built, each run that R-102 aborts keeps the outcome it has today: the outcome that its `runEnded` event records, or none where its event stream has no `runEnded` event.
 
-`JsonOutput` and `HumanReadableOutput` write a run's outcome from that `NodeOutcome`. `AssembledEventStream.endedAbnormally` then has no reader, and goes. Every other match on `NodeOutcome` gains the `Stopped` case. The library's rules for ending a run's module abnormally, for failing the test command and for aborting the tests that never opened in a run still read `RunOutcome`, and do not change.
+`JsonOutput` and `HumanReadableOutput` write a run's outcome from that `NodeOutcome`. `HumanReadableOutput.showsItsLine` reads that `NodeOutcome` in place of `AssembledEventStream.endedAbnormally` to decide whether the run has an outcome. `AssembledEventStream.endedAbnormally` then has no reader, and goes. Every other match on `NodeOutcome` gains the `Stopped` case. The library's rules for ending a run's module abnormally, for failing the test command and for aborting the tests that never opened in a run still read `RunOutcome`, and do not change.
 
 ## Testing
 
