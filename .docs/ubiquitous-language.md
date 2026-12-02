@@ -136,7 +136,7 @@ Whether a consolidation has ended and whether anything has failed its test comma
 _Avoid_: Result, status, running, complete
 
 **Root**:
-The top node of a consolidated output, which stands for the consolidation as a whole and holds its modules. Under the test command, it stands for the test command.
+The top node of a consolidated output, which stands for the consolidation as a whole and contains its modules. Under the test command, it stands for the test command.
 _Avoid_: Top node, report node, summary node
 _Context_: Consolidated output; unrelated to the run at the root of a test structure
 
