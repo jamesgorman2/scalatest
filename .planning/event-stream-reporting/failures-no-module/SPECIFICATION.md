@@ -16,6 +16,7 @@ Today, a failure that belongs to no module, such as the exception that Mill's ev
 - [../ROADMAP.md](../ROADMAP.md) — the epic's roadmap. § Out of scope cites its feature 20.
 - [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — the decisions behind this specification.
 - [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how this feature is built and how its acceptance criteria are tested.
+- [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md) — the decisions behind the technical design.
 
 Terms are defined in `.docs/ubiquitous-language.md`.
 

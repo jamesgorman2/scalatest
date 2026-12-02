@@ -80,7 +80,9 @@ Its own components are:
   - A run is one execution of `Runner`, so each module whose tests start has at least one run (`.docs/ubiquitous-language.md` **Run**).
   - A run in a forked JVM is a run node under its module, and the run's top-level suites sit under that run node. Any other run has no run node: its top-level suites sit directly under its module (`SPECIFICATION.md` R-135).
   - A run's own state and the output captured against the run are held on the run's run node, or on the run's module where the run has no run node.
+  - As it builds the root and each module, it gives each of them its outcome: aborted where a failure is attached to that node, and none otherwise (`SPECIFICATION.md` R-098e, R-098f). The node carries its outcome, and no other part decides it (§ APIs § The Mill plugin and the consolidation library, **Read the root**).
 - **Writers** — write the progress, human-readable and JSON output (`SPECIFICATION.md` R-090c, R-027). The human-readable and JSON writers run at **Write** (§ APIs § The Mill plugin and the consolidation library).
+  - The human-readable and JSON writers write the outcome that the root and each module carry, and never derive an outcome from a node's failures.
   - The human-readable output ends with a summary line. Once every event stream has ended, progress output's summary equals that line, whether or not progress output is on (`SPECIFICATION.md` R-141).
 - **Consolidation state** — records whether the consolidation has ended, whether anything has failed the test command, whether any test result has reached each module, and whether each module has ended abnormally (§ APIs § The Mill plugin and the consolidation library, **Read the consolidation state**, **Read whether a module has a test result**, **Read whether a module has ended abnormally**).
 
@@ -277,6 +279,10 @@ The Mill plugin is the library's only caller (`decisions/event-log-contract.md` 
   - a run of the module, once its event stream has ended, holds a node that is aborted or not run.
 
   A failure attached to the root belongs to no module.
+- **Read the root**: returns, at any time from **Start** and under the consolidation's lock, the root built from everything added up to then, with each module under it ordered by name. The library builds the root afresh on each call and keeps no copy.
+  - The root gives its outcome and its modules. Each module gives its name and its outcome.
+  - An outcome is aborted where a failure is attached to that node, and none otherwise (`SPECIFICATION.md` R-098e, R-098f). A failure attached to a module gives the root no outcome.
+  - The test command does not call it. The test command's in-process tests read it once the test command has returned.
 - **Read the version the library was built at**: returns the version of `com.edc:scalatest-core_3` the library was built at, which the JSON output writes as `scalaTestVersion` (`../../mill-plugin/consolidated.schema.json` `$defs/root`). The test command compares it with the version of `com.edc:scalatest-core_3` each selected module resolves (§ Data flow).
 
 ## Data flow
