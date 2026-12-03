@@ -20,6 +20,7 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
   def run(): Either[TestCommandFailure, Unit] = {
     heldModule match {
       case Some(module) =>
+        require(modulesWhoseTestsEnd.isEmpty, s"the tests of ${modulesWhoseTestsEnd.map(_.value).mkString(", ")} cannot end while those of ${module.value} are held open")
         world.changeEvaluation(new EvaluationEndingWhileTestsRun(_, held, module, lateModule, evaluationThrows))
       case None =>
         evaluationThrows.foreach(thrown => world.changeEvaluation(ThrowingTestCommandBuild.evaluationThrowing(_, modulesWhoseTestsEnd, thrown)))
@@ -64,8 +65,11 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
     lateModule = Some(module)
   }
 
-  /** Runs the tests of `module` to their end before the build's evaluation throws, where it throws. */
-  def endTestsBeforeTheFailure(module: ModuleName): Unit = modulesWhoseTestsEnd += module
+  /**
+   * Runs the tests of `module` to their end before the build's evaluation ends, whether it throws or returns. Running
+   * the test command fails the test where the tests of a module are also held open.
+   */
+  def endTests(module: ModuleName): Unit = modulesWhoseTestsEnd += module
 
   private def theOneSelectedModule(except: Option[ModuleName]): ModuleName =
     selectors.filterNot(selector => except.exists(_.value == selector)) match {

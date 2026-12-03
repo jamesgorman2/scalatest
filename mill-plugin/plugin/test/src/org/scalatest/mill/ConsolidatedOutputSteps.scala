@@ -84,12 +84,12 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
 
   protected def moduleShouldHaveAFailureAttachedThatSaysItsTestsDidNotRun(keyword: String => Unit, json: JsonOutputRoot, module: String): Unit = {
     keyword(s"`$module` should have a failure attached that says its tests did not run")
-    json.moduleNode(ModuleName(module)).failureMessages should contain(TestCommandRun.testsDidNotRun)
+    json.moduleNode(ModuleName(module)).failureMessages should contain(TestCommandRun.testsDidNotRunFailure)
   }
 
   protected def moduleShouldHaveNoFailureAttachedThatSaysItsTestsDidNotRun(keyword: String => Unit, json: JsonOutputRoot, module: String): Unit = {
     keyword(s"`$module` should have no failure attached that says its tests did not run")
-    json.moduleNode(ModuleName(module)).failureMessages should not contain TestCommandRun.testsDidNotRun
+    json.moduleNode(ModuleName(module)).failureMessages should not contain TestCommandRun.testsDidNotRunFailure
   }
 
   protected def theTestShouldHaveTheOutcome(keyword: String => Unit, json: JsonOutputRoot, test: String, outcome: String): Unit = {

@@ -76,7 +76,7 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
 
   protected def theTestsOfTheModuleHaveEnded(keyword: String => Unit, invocation: TestCommandInvocation, module: String): Unit = {
     keyword(s"the tests of `$module` have ended")
-    invocation.endTestsBeforeTheFailure(ModuleName(module))
+    invocation.endTests(ModuleName(module))
   }
 
   protected def millsEvaluationHasThrown(keyword: String => Unit, invocation: TestCommandInvocation, thrown: Throwable): Unit = {

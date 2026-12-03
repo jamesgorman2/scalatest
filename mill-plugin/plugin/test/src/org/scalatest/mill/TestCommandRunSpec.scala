@@ -169,7 +169,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       }
 
       "give the module, whose tests never started, a failure saying that its tests did not run" in {
-        jsonOutputOf(buildWhoseFailureReadThrows, "core.test").moduleNode(ModuleName("core.test")).failureMessages shouldBe Seq(TestCommandRun.testsDidNotRun)
+        jsonOutputOf(buildWhoseFailureReadThrows, "core.test").moduleNode(ModuleName("core.test")).failureMessages shouldBe Seq(TestCommandRun.testsDidNotRunFailure)
       }
 
       "fail naming the root" in {
@@ -189,7 +189,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
 
       "give a module read before it, which has no failure of its own, a failure saying that its tests did not run" in {
         val json = jsonOutputOf(buildWhoseFailureReadThrowsForBeta(Map.empty), "alpha.test", "beta.test")
-        json.moduleNode(ModuleName("alpha.test")).failureMessages shouldBe Seq(TestCommandRun.testsDidNotRun)
+        json.moduleNode(ModuleName("alpha.test")).failureMessages shouldBe Seq(TestCommandRun.testsDidNotRunFailure)
       }
 
       "give a module that has a failure of its own only that failure" in {
@@ -213,7 +213,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
 
       "give a module whose tests never started a failure saying that its tests did not run" in {
         val (_, json) = executeWhileCoreTestRuns(thrown = None)
-        json.moduleNode(ModuleName("api.test")).failureMessages shouldBe Seq(TestCommandRun.testsDidNotRun)
+        json.moduleNode(ModuleName("api.test")).failureMessages shouldBe Seq(TestCommandRun.testsDidNotRunFailure)
       }
 
       "refuse a module run entered after the build's run returns" in {

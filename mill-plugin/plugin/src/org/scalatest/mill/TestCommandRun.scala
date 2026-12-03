@@ -64,8 +64,8 @@ private[mill] final class TestCommandRun[M](
     val gate = new ModuleRunGate
     def attachingRootFailure[A](step: => A): Either[TestCommandRun.RootFailureAttached.type, A] =
       TestCommandRun.attachingRootFailure(consolidation, gate)(step)
-    // Each module's failure is read in a catch of its own, and attached in another, so that a root failure while handling
-    // one module's failure does not stop the others being attached.
+    // Each module's failure is attached in a catch of its own, so that a root failure while attaching one module's failure
+    // does not stop the others being attached.
     def attachModuleFailure(module: ModuleName, failure: Option[String]): Either[TestCommandRun.RootFailureAttached.type, Unit] =
       attachingRootFailure(failure.foreach(message => consolidation.addModuleFailure(module, message)))
     val checkFailureAttachments = failedChecks.map(failedCheck => attachModuleFailure(failedCheck.module, Some(failedCheck.message)))
@@ -88,11 +88,11 @@ private[mill] final class TestCommandRun[M](
     // A module's tests attach no failure when they throw or when the build skips them after an upstream failure, so the
     // test command attaches it here. Every module's failure is read before any is attached, so that a root failure while
     // reading one module's failure reaches every module whose tests never started, whatever order they are read in.
-    val failuresRead = moduleRuns.map(moduleRun => moduleRun -> attachingRootFailure(TestCommandRun.failureOf(moduleRun, runFailures.toOption)))
-    val rootFailedBeforeAttaching = runFailures.isLeft || stillRunning.nonEmpty || failuresRead.exists((_, failureRead) => failureRead.isLeft)
-    val runFailureAttachments = failuresRead.map { (moduleRun, failureRead) =>
-      attachModuleFailure(moduleRun.module.name, TestCommandRun.failureToAttach(moduleRun, failureRead.toOption.flatten, rootFailedBeforeAttaching))
-    }
+    val failuresRead =
+      moduleRuns.map(moduleRun => TestCommandRun.ModuleFailureRead(moduleRun, attachingRootFailure(TestCommandRun.failureOf(moduleRun, runFailures.toOption))))
+    val rootFailedBeforeAttaching = runFailures.isLeft || stillRunning.nonEmpty || failuresRead.exists(_.threw)
+    val runFailureAttachments =
+      failuresRead.map(failureRead => attachModuleFailure(failureRead.module, failureRead.failureToAttach(rootFailedBeforeAttaching)))
     val rootFailed = rootFailedBeforeAttaching || runFailureAttachments.contains(Left(TestCommandRun.RootFailureAttached))
     val ended = consolidation.end()
     // The files come first: a file's writer records its own failure and lets the next writer run, but an exception
@@ -123,10 +123,22 @@ private[mill] object TestCommandRun {
         throw new IllegalStateException(s"the tests of ${moduleRun.module.name.value} were still running after the test command waited for them to end")
     }
 
-  val testsDidNotRun: String = "the tests did not run, because of a failure attached to the root"
+  val testsDidNotRunFailure: String = "the tests did not run, because of a failure attached to the root"
 
-  private def failureToAttach[M](moduleRun: ModuleRun[M], ownFailure: Option[String], rootFailed: Boolean): Option[String] =
-    ownFailure.orElse(Option.when(rootFailed && moduleRun.state == ModuleRun.State.NotEntered)(testsDidNotRun))
+  /** @param ownFailure the module's own failure, if it has one, or the root failure where reading it threw */
+  private final case class ModuleFailureRead[M](moduleRun: ModuleRun[M], ownFailure: Either[RootFailureAttached.type, Option[String]]) {
+
+    def module: ModuleName = moduleRun.module.name
+
+    def threw: Boolean = ownFailure.isLeft
+
+    def failureToAttach(rootFailed: Boolean): Option[String] =
+      ownFailure match {
+        case Right(Some(failure)) => Some(failure)
+        case Right(None) | Left(RootFailureAttached) =>
+          Option.when(rootFailed && moduleRun.state == ModuleRun.State.NotEntered)(testsDidNotRunFailure)
+      }
+  }
 
   private def stillRunningFailure[M](moduleRun: ModuleRun[M]): String =
     s"the tests of ${moduleRun.module.name.value} were still running when Mill's evaluation of the selected modules' tests returned"
