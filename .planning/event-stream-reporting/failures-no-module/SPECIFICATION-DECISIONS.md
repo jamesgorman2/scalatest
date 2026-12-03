@@ -41,7 +41,7 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
   - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/JsonWriterSpec.scala`, "The JSON output's root when given no failure or output, though a module was given both should have no outcome, failures or output";
   - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/JsonWriterSpec.scala`, "A module of the JSON output when given a failure but no run should be written with no run node, aborted with that failure".
 - Each run's outcome in the outputs:
-  - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/JsonOutputRunAndRootSpec.scala`, the scenarios "A run node records its run's outcome", for runs that have no outcome, the outcome stopped and the outcome aborted;
+  - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/JsonOutputRunAndRootSpec.scala`, the scenarios "A run node holds its run's outcome: …", for runs that have no outcome, the outcome stopped and the outcome aborted;
   - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/HumanReadableRunSpec.scala`, "A completed run with no output attached shows no line, so its suites sit under the module's line", and Feature "Runs that abort or stop".
 
 ---

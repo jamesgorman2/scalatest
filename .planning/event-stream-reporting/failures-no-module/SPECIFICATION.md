@@ -215,6 +215,9 @@ Feature: Failures attached to the root
 
 ```gherkin
 Feature: The outcomes of modules and runs
+  A module of the consolidated output stands for one selected test module, and contains the runs of that module's tests.
+  A run is one ScalaTest execution of tests, such as the tests of one test-worker JVM.
+  An outcome says how a node of the consolidated output ended.
 
   Background:
     Given the build has the JVM test module `core.test`
