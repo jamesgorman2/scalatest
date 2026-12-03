@@ -12,42 +12,44 @@ import org.scalatest.consolidation.ModuleName
 private[mill] final class TestCommandInvocation(world: TestCommandWorld, selectors: Seq[String], report: String) {
 
   private val held = new HeldModuleBody
-  private var heldModuleIn: Option[RecordingTestCommandBuild => ModuleName] = None
+  private var heldModule: Option[ModuleName] = None
   private var lateModule: Option[ModuleName] = None
   private var evaluationThrows: Option[Throwable] = None
 
   def run(): Either[TestCommandFailure, Unit] = {
-    heldModuleIn match {
-      case Some(heldModuleOf) =>
-        world.changeEvaluation(new EvaluationEndingWhileTestsRun(_, held, heldModuleOf(world.build), lateModule, evaluationThrows))
+    heldModule match {
+      case Some(module) =>
+        world.changeEvaluation(new EvaluationEndingWhileTestsRun(_, held, module, lateModule, evaluationThrows))
       case None =>
         evaluationThrows.foreach(thrown => world.changeEvaluation(ThrowingTestCommandBuild.evaluationThrowing(_, thrown)))
     }
     val result = world.testCommand.executeWritingJsonOutput(world.outputFiles.pathOf(report), selectors)
-    heldModuleIn.foreach(_ => held.shouldHaveBeenHeldUntilReleased())
+    heldModule.foreach(_ => held.shouldHaveBeenHeldUntilReleased())
     result
   }
 
   /**
-   * Holds the test `test` running until the test command waits for it to end. The test command and the events of the
-   * module holding `test` read their times from one clock.
+   * Holds the test `test` of the one selected module running until the test command waits for it to end. The test
+   * command and the module's events read their times from one clock.
    */
-  def holdTestRunning(test: String): Unit = {
-    val clock = new TickingClock
-    heldModuleIn = Some(_.moduleHolding(test))
-    world.changeClock(() => clock.now())
-    world.changeBuild(_.withTestAlsoRunning(test)(held.holdUntilReleased()).withEventsTimedBy(() => clock.now()))
-  }
+  def holdTestRunning(test: String): Unit = holdRunning(theOneSelectedModule(except = None), test)
 
   /** Gives `module` the test `test`, which succeeds, and holds it running as `holdTestRunning` does. */
   def holdTestRunningIn(module: ModuleName, test: String): Unit = {
     world.changeBuild(_.withTestWhichSucceeds(module, test))
-    holdTestRunning(test)
+    holdRunning(module, test)
+  }
+
+  private def holdRunning(module: ModuleName, test: String): Unit = {
+    val clock = new TickingClock
+    heldModule = Some(module)
+    world.changeClock(() => clock.now())
+    world.changeBuild(_.withTestAlsoRunning(test)(held.holdUntilReleased()).withEventsTimedBy(() => clock.now()))
   }
 
   /** Holds the tests of `module` open, before any of them starts, until the test command waits for them to end. */
   def holdTestsStarted(module: ModuleName): Unit = {
-    heldModuleIn = Some(_ => module)
+    heldModule = Some(module)
     world.changeBuild(_.withTestsFirstDoing(module)(held.holdUntilReleased()))
   }
 
@@ -56,13 +58,16 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
    * open.
    */
   def enterAfterTheFailure(module: ModuleName): Unit = {
-    val otherModule = selectors.filterNot(_ == module.value) match {
-      case Seq(other) => ModuleName(other)
-      case others => throw new IllegalArgumentException(s"${others.size} modules other than ${module.value} are selected, not one")
-    }
-    holdTestsStarted(otherModule)
+    holdTestsStarted(theOneSelectedModule(except = Some(module)))
     lateModule = Some(module)
   }
+
+  /** The one selected module other than `except`, for a step that holds a module open without naming it. */
+  private def theOneSelectedModule(except: Option[ModuleName]): ModuleName =
+    selectors.filterNot(selector => except.exists(_.value == selector)) match {
+      case Seq(module) => ModuleName(module)
+      case modules => throw new IllegalArgumentException(s"${modules.size} selected modules could be held open, not one")
+    }
 
   def theEvaluationHasThrown(thrown: Throwable): Unit = evaluationThrows = Some(thrown)
 

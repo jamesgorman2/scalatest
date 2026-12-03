@@ -83,7 +83,7 @@ final class FailuresAttachedToTheRootSpec
     Scenario("The root ends after a test that was still running at a root failure") {
       val world = givenTheCoreTestBackground()
       val invocation = priyaIsRunningTheTestCommandOn(Given, world, report, "core.test")
-      theTestOfTheModuleIsRunning(And, invocation, "core.test", "pushes")
+      theTestOfTheModuleIsRunning(And, invocation, "pushes", "core.test")
 
       whenMillsEvaluationThrows(invocation, "an exception", anException)
 

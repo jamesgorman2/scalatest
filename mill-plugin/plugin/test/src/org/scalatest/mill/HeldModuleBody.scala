@@ -1,6 +1,7 @@
 package org.scalatest.mill
 
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.scalatest.Assertions
 
 /**
@@ -11,13 +12,13 @@ private[mill] final class HeldModuleBody {
 
   private val started = new CountDownLatch(1)
   private val released = new CountDownLatch(1)
-  @volatile private var heldUntilReleased = false
+  private val heldUntilReleased = new CountDownLatch(1)
 
   /** Called by the module's body: records that it started, then blocks until its release. */
   def holdUntilReleased(): Unit = {
     started.countDown()
     TestThreads.await(released, "the held module's tests were never released")
-    heldUntilReleased = true
+    heldUntilReleased.countDown()
   }
 
   def awaitStart(): Unit = TestThreads.await(started, "the held module's tests never started")
@@ -26,12 +27,13 @@ private[mill] final class HeldModuleBody {
 
   /**
    * Fails the test unless the module's tests started and were held open until their release. A hold that broke throws
-   * inside the build's run or the module's body, where the test command would take it for the failure under test.
+   * inside the build's run or the module's body, where the test command would take it for the failure under test. It
+   * waits for the release, which can come after the test command returns where the test does not depend on its wait.
    */
   def shouldHaveBeenHeldUntilReleased(): Unit = {
     if (started.getCount > 0)
       Assertions.fail("the held module's tests never started")
-    if (!heldUntilReleased)
+    if (!heldUntilReleased.await(TestThreads.timeout.toMillis, TimeUnit.MILLISECONDS))
       Assertions.fail("the held module's tests were not held open until their release")
   }
 }

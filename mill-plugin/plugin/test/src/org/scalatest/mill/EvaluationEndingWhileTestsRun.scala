@@ -13,9 +13,9 @@ import scala.util.control.NonFatal
  *  - where `lateModule` is given, a thread enters that module's run as `build` does once the consolidation has failed,
  *    as a task that Mill's executor starts after the evaluation has thrown.
  *
- * It releases `held` once the consolidation has failed, the thread that called `run` is parked, and the late module's
- * entry has returned. Where that never happens, `held` is never released, and
- * `HeldModuleBody.shouldHaveBeenHeldUntilReleased` fails the test.
+ * It releases `held` once the consolidation has failed and, where `lateModule` is given, the late module's entry has
+ * returned or, where none is given, the thread that called `run` is parked. Where that never happens, `held` is never
+ * released, and `HeldModuleBody.shouldHaveBeenHeldUntilReleased` fails the test.
  */
 private[mill] final class EvaluationEndingWhileTestsRun(
     build: TestCommandBuild[Unit],
@@ -42,11 +42,12 @@ private[mill] final class EvaluationEndingWhileTestsRun(
           enter(module)
       }
     }
+    // A test that enters a module run late tests the gate, not the test command's wait, so it must pass without the wait.
+    def releasable: Boolean =
+      consolidation.state.failed && lateEntry.fold(TestThreads.isParked(testCommandThread))(entry => !entry.isAlive)
     TestThreads.start(s"release of ${heldModule.value}") {
-      if (TestThreads.awaitCondition(consolidation.state.failed && TestThreads.isParked(testCommandThread))) {
-        lateEntry.foreach(_.join(TestThreads.timeout.toMillis))
+      if (TestThreads.awaitCondition(releasable))
         held.release()
-      }
     }
     TestThreads.start(s"tests of ${heldModule.value}")(enter(heldModule))
     held.awaitStart()

@@ -59,7 +59,7 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
     invocation.holdTestRunning(test)
   }
 
-  protected def theTestOfTheModuleIsRunning(keyword: String => Unit, invocation: TestCommandInvocation, module: String, test: String): Unit = {
+  protected def theTestOfTheModuleIsRunning(keyword: String => Unit, invocation: TestCommandInvocation, test: String, module: String): Unit = {
     keyword(s"the test `$test` of `$module` is running")
     invocation.holdTestRunningIn(ModuleName(module), test)
   }

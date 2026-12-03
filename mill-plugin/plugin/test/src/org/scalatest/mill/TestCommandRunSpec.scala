@@ -39,24 +39,18 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     }
   }
 
-  /**
-   * Runs the test command on core.test and api.test, writing its JSON output, with a build whose run returns, or throws
-   * `thrown`, while the tests of core.test are held running, and that enters the run of `lateModule` once the root has a
-   * failure. Gives what the test command gave, and its JSON output.
-   */
   private def executeWhileCoreTestRuns(
       thrown: Option[Throwable],
       lateModule: Option[ModuleName] = None
   ): (Either[TestCommandFailure, Unit], JsonOutputRoot) = {
-    val held = new HeldModuleBody
-    val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"), jvmModule("api.test")))
-      .withTestWhichSucceeds(ModuleName("api.test"), "parses")
-      .withTestsFirstDoing(ModuleName("core.test"))(held.holdUntilReleased())
-    val outputTargets = new RecordingOutputTargets
-    val testCommand = new TestCommandUnderTest(new EvaluationEndingWhileTestsRun(build, held, ModuleName("core.test"), lateModule, thrown), outputTargets.at)
-    val result = testCommand.execute("core.test", "api.test", "-fJ", "report.json")
-    held.shouldHaveBeenHeldUntilReleased()
-    (result, JsonOutputRoot.read(outputTargets.written(TestCommandUnderTest.workspaceRoot.resolve("report.json"))))
+    val world = TestCommandWorld.withSuites("core.test" -> Seq(SampleSuite.stackSuiteHoldingOnly("pushes")), "api.test" -> Seq(SampleSuite.calculatorSuite))
+    val invocation = new TestCommandInvocation(world, Seq("core.test", "api.test"), "report.json")
+    lateModule match {
+      case Some(module) => invocation.enterAfterTheFailure(module)
+      case None => invocation.holdTestsStarted(ModuleName("core.test"))
+    }
+    thrown.foreach(invocation.theEvaluationHasThrown)
+    (invocation.run(), world.outputFiles.jsonRoot("report.json"))
   }
 
   /**
