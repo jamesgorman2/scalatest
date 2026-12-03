@@ -307,7 +307,11 @@ The test command also fails when:
   - no selected module's tests start;
   - the test command waits until the tests of each selected module whose tests started have ended, then writes the consolidated output.
 
-  Until the test command has attached the modules' failures, an exception that Scala's `NonFatal` does not match, such as an `OutOfMemoryError`, or that is thrown as the test command attaches a failure to the root, is not attached: it escapes the test command, which writes no consolidated output. After the test command has attached the modules' failures, a non-fatal exception from writing an `-fH` or `-fJ` file fails the test command as a file that cannot be written (above). Any other exception thrown then, such as one from writing stdout, is not a root failure: it escapes the test command.
+  Until the test command has attached the modules' failures, these exceptions are not attached. They escape the test command, which writes no consolidated output:
+  - an exception that Scala's `NonFatal` does not match, such as an `OutOfMemoryError`;
+  - an exception thrown as the test command attaches a failure to the root.
+
+  After the test command has attached the modules' failures, a non-fatal exception from writing an `-fH` or `-fJ` file fails the test command as a file that cannot be written (above). Any other exception thrown then, such as one from writing stdout, is not a root failure: it escapes the test command.
 
 It also fails when one of the cases below happens to a selected module. The consolidated output is still written, and the module's node is aborted with a failure ([JSON.md](JSON.md) § Module). The other modules' tests still run, unless a root failure occurs.
 
