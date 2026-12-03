@@ -90,7 +90,7 @@ final class FailuresAttachedToTheRootSpec
     info("Rule: No module's tests start after a root failure")
 
     Scenario("A module whose tests have not started at a root failure runs none of them") {
-      // The gate's rule needs a module run entered once the root has a failure.
+      // This rule needs a module run entered once the root has a failure.
       val world = givenTheCoreTestBackground(TestCommandWorld.enteringNotStartedModulesAfterTheFailure())
       theBuildHasTheJvmTestModule(Given, world, "api.test")
       val invocation = priyaIsRunningTheTestCommandOn(And, world, report, "core.test", "api.test")

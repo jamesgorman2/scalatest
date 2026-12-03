@@ -36,8 +36,8 @@ final class ModuleRunGateSpec extends AnyWordSpec with should.Matchers {
       returned.countDown()
     }
 
-    // A wait that parks only after the first module run ends is woken only by the second end, so it would pass without
-    // checking again once woken.
+    // If the wait parked only after the first module run ended, only the second end would wake it, and a wait that does
+    // not check again once woken would pass this test.
     if (!TestThreads.awaitCondition(TestThreads.isParked(waiting)))
       fail("the wait for the module runs to end never parked")
 
@@ -59,11 +59,11 @@ final class ModuleRunGateSpec extends AnyWordSpec with should.Matchers {
         wait.hasReturned shouldBe true
       }
 
-      "wait for the end of both, where the first ends first" in {
+      "wait for the end of both, where api.test ends first" in {
         shouldReturnOnlyOnceBothHaveEnded(endsFirst = apiTest, endsSecond = coreTest)
       }
 
-      "wait for the end of both, where the second ends first" in {
+      "wait for the end of both, where core.test ends first" in {
         shouldReturnOnlyOnceBothHaveEnded(endsFirst = coreTest, endsSecond = apiTest)
       }
     }

@@ -124,10 +124,12 @@ private[mill] object TestCommandRun {
     // A module run's failure is known only once the run has ended, so every failure is read after this wait.
     def awaitStartedModuleRuns(): Unit = gate.awaitEnd(moduleRuns)
 
-    // A module's tests attach no failure where they throw or where the build skips them after an upstream failure.
+    // A module's tests attach no failure where they throw or where the build skips them after an upstream failure, so
+    // the test command attaches it here.
     def attachModuleRunFailures(runFailures: Option[ModuleRun[M] => Option[String]]): Unit = {
-      // Every failure is read before any is attached, so a root failure while reading one module's failure reaches every
-      // module whose tests never started, whatever order the modules are read in.
+      // Every failure is read before any is attached, so a root failure while reading one module's failure gives
+      // `testsDidNotRunFailure` to every module whose tests never started and that has no failure of its own, whatever
+      // order the modules are read in.
       val failuresRead = moduleRuns.map(moduleRun => readFailure(moduleRun, runFailures))
       val rootFailedBeforeAttaching = rootFailureAttached
       failuresRead.foreach(failureRead => attachModuleFailure(failureRead.moduleName, failureRead.failureToAttach(rootFailedBeforeAttaching)))
@@ -178,10 +180,9 @@ private[mill] object TestCommandRun {
 
     def moduleName: ModuleName = moduleRun.module.name
 
-    // A module's own failure always wins. A module with none gets the failure saying its tests did not run only where a
-    // root failure stopped them: the root failed before any module's failure was attached, and the gate never started
-    // the module's run. A module whose run started has its tests' own outcomes, and one with no root failure was left
-    // unrun by the build, not by the root.
+    // A module's own failure always wins. A module with none gets `testsDidNotRunFailure` only where both hold:
+    // - the root failed before any module's failure was attached; otherwise the build, not the root, left it unrun;
+    // - the gate never started the module's run; otherwise its tests have their own outcomes.
     def failureToAttach(rootFailed: Boolean): Option[String] =
       ownFailureRead match {
         case Right(Some(failure)) => Some(failure)
