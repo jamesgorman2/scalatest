@@ -13,7 +13,7 @@ Today, a root failure, such as the exception that Mill's evaluation of the selec
 ## Spec documents
 
 - [../SPECIFICATION.md](../SPECIFICATION.md) — the epic's specification. The epic coverage table in § Acceptance criteria cites its requirements.
-- [../ROADMAP.md](../ROADMAP.md) — the epic's roadmap. § Out of scope cites its features 8 and 20.
+- [../ROADMAP.md](../ROADMAP.md) — the epic's roadmap. § Out of scope cites its features 8, 9 and 20.
 - [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — the decisions behind this specification.
 - [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how this feature is built and how its acceptance criteria are tested.
 
@@ -23,7 +23,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 
 - Attaching to the root each root failure that is a non-fatal exception, such as an exception thrown by Mill's evaluation of the selected modules' tests. The root's failure shows the thrown exception in the same form as a module's failure shows the error of a task that threw.
 - Not starting any selected test module's tests once a root failure occurs.
-- Checking each selected test module for its own failure, and attaching that failure, separately from every other module. A module's own failure is the failure of a task of that module, such as resolving its dependencies, compiling it or running its tests. The test command can always read the failure of resolving a module's dependencies. A root failure, including one thrown while the test command checks one module for its own failure or attaches that failure, does not stop the test command checking and attaching every other module's failure.
+- Checking each selected test module for its own failure, and attaching that failure, separately from every other module. A module's own failure is the failure of a task of that module, such as resolving its dependencies, compiling it or running its tests. The test command can always read the failure of resolving a module's dependencies. A root failure, including one thrown while the test command checks one module for its own failure, does not stop the test command checking and attaching every other module's failure.
 - After a root failure, waiting until the tests of each selected test module whose tests started have ended, then writing the consolidated output to each output that the output arguments name. The consolidated output holds:
   - the root with its failure;
   - each selected test module whose tests never started and for which the test command reads no failure of its own, because the test command cannot read one or the module has none, holding a failure saying that its tests did not run;
@@ -47,6 +47,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 - A failure before the consolidation starts, such as the exception that Mill's evaluation of the selected modules' check tasks throws.
 - A failure as the consolidation ends or after it has ended, such as an exception that a writer of the consolidated output throws.
 - A root failure after which the tests of a started module end without returning control to the test command, such as when Mill stops a started module's tests as Mill's evaluation throws.
+- Which failures modules hold after a root failure thrown while the test command attaches a failure to a module. Such a root failure cannot occur until [../ROADMAP.md](../ROADMAP.md) § 9. Progress output on Mill's console is built.
 - The outcome of a run that does not finish, that loses one of its processes, or that reports that it completed while a suite, scope or test opened in it has no closing event: [../ROADMAP.md](../ROADMAP.md) § 8. JVM runs that do not complete.
 - Output captured against the root or a module outside a run: [../ROADMAP.md](../ROADMAP.md) § 20. Output that belongs to no run.
 - Special handling of an interrupt, such as one from Ctrl-C.
@@ -153,7 +154,6 @@ Feature: Failures attached to the root
       Then `api.test` should have a failure attached that shows the error of resolving its dependencies
 
   Rule: A root failure while the test command checks one module for its own failure does not stop the test command attaching the other modules' failures
-    A root failure thrown while the test command attaches one module's own failure also does not stop the test command attaching the other modules' failures.
 
     Scenario: AC-020 A module's compile failure is attached though checking another module for its own failure throws
       Given the build has the JVM test module `api.test`
