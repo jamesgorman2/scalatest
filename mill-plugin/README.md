@@ -298,12 +298,16 @@ The test command also fails when:
 - a test fails or is cancelled, a suite aborts, or a run aborts or is stopped;
 - a test worker dies;
 - an `-fH` or `-fJ` file cannot be written. Every other output, on stdout and in the other files, is still written. A partly written file is deleted. The failure names each file that cannot be written, one to a line, in the order of the arguments. Where a file or symbolic link is put at the path after the arguments are accepted, such as by a test, the write also fails and that file or link is left as it was;
-- a root failure occurs. A root failure is an exception that cannot be attributed to a module, a run or a test, thrown once the test command has started the selected modules' tests. An example is the exception that Mill's evaluation of the selected modules' tests throws. Once one occurs:
-  - the test command attaches it to the root, and the root is aborted ([JSON.md](JSON.md) § Root). The failure holds the exception's error, as a module's failure holds the error of a task that threw;
+- a root failure occurs. A root failure is either:
+  - an exception that cannot be attributed to a module, a run or a test, thrown from when the test command starts the selected modules' tests until it has attached the modules' failures after their tests have ended. An example is the exception that Mill's evaluation of the selected modules' tests throws; or
+  - Mill's evaluation of the selected modules' tests returning while a module's tests are still running.
+
+  Once one occurs:
+  - the test command attaches a failure to the root, and the root is aborted ([JSON.md](JSON.md) § Root). For an exception, the failure holds the exception's error, as a module's failure holds the error of a task that threw. For a module whose tests are still running, the failure is `the tests of <module> were still running when Mill's evaluation of the selected modules' tests returned`;
   - no selected module's tests start;
   - the test command waits until the tests of each selected module whose tests started have ended, then writes the consolidated output.
 
-  An exception that Scala's `NonFatal` does not match, such as an `OutOfMemoryError`, is not attached: it escapes the test command, which writes no consolidated output. Where Mill's evaluation of the selected modules' tests returns while a module's tests are still running, the test command attaches to the root the failure `the tests of <module> were still running when Mill's evaluation of the selected modules' tests returned`.
+  An exception that Scala's `NonFatal` does not match, such as an `OutOfMemoryError`, or that is thrown as the test command attaches a failure to the root, is not attached: it escapes the test command, which writes no consolidated output. An exception thrown after the test command has attached the modules' failures, such as one from writing stdout, is not a root failure: it escapes the test command.
 
 It also fails when one of the cases below happens to a selected module. The consolidated output is still written, and the module's node is aborted with a failure ([JSON.md](JSON.md) § Module). The other modules' tests still run, unless a root failure occurs.
 

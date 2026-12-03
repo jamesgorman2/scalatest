@@ -30,7 +30,7 @@
           "const": "aborted"
         },
         "failures": {
-          "description": "The root failures that the consolidation library's caller attaches to the root, such as the exception that Mill's evaluation of the selected modules' tests throws under the test command. Absent where none is attached.",
+          "description": "The root failures that the consolidation library's caller attaches to the root. Under the test command, examples are the exception that Mill's evaluation of the selected modules' tests throws, and the failure naming a module whose tests were still running when that evaluation returned. Absent where none is attached.",
           "type": "array",
           "minItems": 1,
           "items": { "$ref": "#/$defs/failure" }
