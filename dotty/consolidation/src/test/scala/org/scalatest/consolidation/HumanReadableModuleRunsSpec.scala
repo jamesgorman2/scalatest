@@ -54,16 +54,15 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
   Feature("Runs in the human-readable output") {
 
     for (
-      (how, endedAs, carriedOutcome, line) <- Vector(
+      (outcomeName, endedAs, carriedOutcome, line) <- Vector(
         ("aborted", RunOutcome.Aborted, NodeOutcome.Aborted, "*** RUN ABORTED ***"),
         ("stopped", RunOutcome.Stopped, NodeOutcome.Stopped, "*** RUN STOPPED ***")
       )
     ) {
-      Scenario(s"A run that carries an outcome shows its line: a run that carries the outcome $how") {
-        Given("the library directly")
-        And("run 1, fork group 0, worker index 0: suite Beta runs, run carries no outcome")
+      Scenario(s"A run that carries an outcome shows its line: a run that carries the outcome $outcomeName") {
+        val runs = DataTable.of("run", "suite", "outcome")(Vector("1", "Beta", "none"), Vector("2", "Alpha", outcomeName))
+        Given(s"the module `core.test` has these runs:\n$runs")
         val runOne = runIn(workerAt(0, 0), Vector(suiteWithTest("Beta")), classes("samples.Beta"))
-        And(s"run 2, fork group 0, worker index 1: suite Alpha runs, run carries the outcome $how")
         val runTwo = runIn(workerAt(0, 1), Vector(suiteWithTest("Alpha")), classes("samples.Alpha"), endedAs)
 
         When("the library consolidates them")

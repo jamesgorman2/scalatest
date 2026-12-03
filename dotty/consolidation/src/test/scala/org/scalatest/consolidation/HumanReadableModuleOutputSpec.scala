@@ -8,31 +8,23 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
 
   private val aborted: Option[NodeOutcome] = Some(NodeOutcome.Aborted)
 
-  private val stdoutLineAndFailure: Attachments = Attachments(Vector("module failure"), Vector(CapturedLine.Stdout("loading samples.Noisy")))
+  private val stdoutLineAndFailure = AttachedInOrder(Attached.Line(CapturedLine.Stdout("loading samples.Noisy")), Attached.Failure("module failure"))
 
-  private val stdoutLineAndFailureTable: String =
-    DataTable.of("attachment", "text")(Vector("stdout line", "loading samples.Noisy"), Vector("failure", "module failure"))
-
-  private val failuresAndCapturedLinesTable: String =
-    DataTable.of("attachment", "text")(
-      Vector("failure", "first failure"),
-      Vector("stdout line", "loading samples.Noisy"),
-      Vector("stderr line", "warn: slow discovery"),
-      Vector("failure", "Test selector does not match any test: samples.*\\nRun discoveredTestClasses to see available tests")
-    )
+  private val failuresAndCapturedLines = AttachedInOrder(
+    Attached.Failure("first failure"),
+    Attached.Line(CapturedLine.Stdout("loading samples.Noisy\n")),
+    Attached.Line(CapturedLine.Stderr("warn: slow discovery\n")),
+    Attached.Failure("Test selector does not match any test: samples.*\nRun discoveredTestClasses to see available tests")
+  )
 
   Feature("A module's output and failures") {
 
     Scenario("A module's captured lines, then its abort with each failure under it, sit under its line in the order attached") {
       Given("the module `core.test` carries the outcome aborted")
-      And(s"`core.test` has these attached, in this order:\n$failuresAndCapturedLinesTable")
-      val attachments = Attachments(
-        failures = Vector("first failure", "Test selector does not match any test: samples.*\nRun discoveredTestClasses to see available tests"),
-        output = Vector(CapturedLine.Stdout("loading samples.Noisy\n"), CapturedLine.Stderr("warn: slow discovery\n"))
-      )
+      And(s"`core.test` has these attached, in this order:\n${failuresAndCapturedLines.table}")
 
       When("the library consolidates it")
-      val output = outputOfModule(consolidatedModule(Vector.empty, outcome = aborted, attachments = attachments))
+      val output = outputOfModule(consolidatedModule(Vector.empty, outcome = aborted, attachments = failuresAndCapturedLines.attachments))
 
       Then("the module's captured lines sit one level under its line, in the order attached")
       output should showLines(
@@ -57,12 +49,12 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
     }
 
     Scenario("A module's captured lines and abort follow the lines of a run that shows its line") {
-      Given("a run of the module `core.test` that carries the outcome aborted")
+      Given("the module `core.test` has a run that carries the outcome aborted")
       And("`core.test` carries the outcome aborted")
-      And(s"`core.test` has these attached:\n$stdoutLineAndFailureTable")
+      And(s"`core.test` has these attached:\n${stdoutLineAndFailure.table}")
 
       When("the library consolidates it")
-      val output = outputOfModule(moduleOfRunsCarrying(Vector(aborted -> runEndedAborted), aborted, stdoutLineAndFailure))
+      val output = outputOfModule(moduleOfRunsCarrying(Vector(aborted -> runEndedAborted), aborted, stdoutLineAndFailure.attachments))
 
       Then("the run's line and its abort come first, then the module's captured line and abort, each one level under the module's line")
       output.plainTree shouldBe
@@ -90,12 +82,12 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
 
     Scenario("A module's output and abort sit one level deeper under the root's line") {
       Given("the module `core.test` carries the outcome aborted")
-      And(s"`core.test` has these attached:\n$stdoutLineAndFailureTable")
+      And(s"`core.test` has these attached:\n${stdoutLineAndFailure.table}")
       And("the root has the stdout line `discovering tests` attached")
       val rootAttachments = Attachments(Vector.empty, Vector(CapturedLine.Stdout("discovering tests")))
 
       When("the library consolidates it")
-      val output = outputOfModule(consolidatedModule(Vector.empty, outcome = aborted, attachments = stdoutLineAndFailure), rootAttachments)
+      val output = outputOfModule(consolidatedModule(Vector.empty, outcome = aborted, attachments = stdoutLineAndFailure.attachments), rootAttachments)
 
       Then("the module's captured line and abort should sit under the module's line, itself under the root's line")
       output should showLines(

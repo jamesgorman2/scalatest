@@ -25,13 +25,12 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
   private def outputOfSqrtPropSpecRunWith(rootAttachments: Attachments, rootOutcome: Option[NodeOutcome] = None): ColourMarkedOutput =
     outputOfModule(consolidatedModule(Vector(sqrtPropSpecRun)), rootAttachments, rootOutcome)
 
-  private val failuresAndCapturedLinesTable: String =
-    DataTable.of("attachment", "text")(
-      Vector("failure", "first failure"),
-      Vector("stderr line", "warn: slow discovery"),
-      Vector("stdout line", "discovering tests"),
-      Vector("failure", "second failure")
-    )
+  private val failuresAndCapturedLines = AttachedInOrder(
+    Attached.Failure("first failure"),
+    Attached.Line(CapturedLine.Stderr("warn: slow discovery")),
+    Attached.Line(CapturedLine.Stdout("discovering tests")),
+    Attached.Failure("second failure")
+  )
 
   private def outputOfRunCarrying(outcome: NodeOutcome, parts: TestRunPart*): ColourMarkedOutput =
     humanReadableOutputOf(rootOfRunCarrying(Some(outcome), runAssembledFrom(RunAssembly(module, None), parts*)))
@@ -217,13 +216,13 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
   Feature("Runs that abort or stop") {
 
     Scenario("A run aborted by a test's fatal error shows its open nodes aborted, and its abort last under the run's line") {
-      Given("a run of the module `core.test` that carries the outcome aborted, from an event log that aborts while a suite, two scopes and a test are open")
-      And("a captured stderr line, fed after the alert attached to the run")
+      Given("a run aborts while a suite, two scopes and a test are open")
+      And("the run carries the outcome aborted")
+      And("a captured stderr line is fed after the alert attached to the run")
       When("the library consolidates it")
       val output = outputOfRunCarrying(NodeOutcome.Aborted, abortedRun*)
 
       Then("the open nodes are aborted, the nodes that never started are not run, and the run's abort comes last under the run's line")
-      And("the abort's message keeps its trailing space")
       linesFromRunLineOf(output) shouldBe
         """Run 1:
           |  AbortingFunSpec:
@@ -338,6 +337,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       val output = outputOfRunCarrying(NodeOutcome.Aborted, TestRunPart.Events(eventLog))
 
       Then("the run's abort line holds the first RunAborted's message and throwable, and nothing of the second")
+      And("the first RunAborted's message keeps its trailing space")
       linesFromRunLineOf(output) shouldBe
         """Run 1:
           |  *** RUN ABORTED ***
@@ -385,15 +385,11 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 
     Scenario("After the lines for each module, the root's captured lines then its failures, each in the order attached") {
       Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`")
-      And(s"the root has these attached, in this order:\n$failuresAndCapturedLinesTable")
-      val rootAttachments = Attachments(
-        failures = Vector("first failure", "second failure"),
-        output = Vector(CapturedLine.Stderr("warn: slow discovery"), CapturedLine.Stdout("discovering tests"))
-      )
+      And(s"the root has these attached, in this order:\n${failuresAndCapturedLines.table}")
       And("the root carries the outcome aborted")
 
       When("the library consolidates it")
-      val output = outputOfSqrtPropSpecRunWith(rootAttachments, Some(NodeOutcome.Aborted))
+      val output = outputOfSqrtPropSpecRunWith(failuresAndCapturedLines.attachments, Some(NodeOutcome.Aborted))
 
       Then("the root's captured lines come in the order attached, then its abort with each failure's message in the order attached")
       output should showLines(
@@ -406,7 +402,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
     }
 
     Scenario("A run's line sits one level deeper under the root's line") {
-      Given("a run of the module `core.test` that carries the outcome aborted")
+      Given("the module `core.test` has a run that carries the outcome aborted")
       And("the stdout line `discovering tests` attached to the root")
       val rootAttachments = Attachments(Vector.empty, Vector(CapturedLine.Stdout("discovering tests")))
 

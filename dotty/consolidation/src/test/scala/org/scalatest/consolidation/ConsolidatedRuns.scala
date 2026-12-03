@@ -110,6 +110,27 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   ): ColourMarkedOutput =
     humanReadableOutputOf(consolidatedRoot(Vector(module), rootOutcome, rootTimes, rootAttachments), showsDurations, filteringCharacters)
 
+  enum Attached {
+    case Failure(message: String)
+    case Line(line: CapturedLine)
+
+    def row: Vector[String] =
+      this match {
+        case Failure(message) => Vector("failure", message.replace("\n", "\\n"))
+        case Line(CapturedLine.Stdout(text)) => Vector("stdout line", text.stripLineEnd)
+        case Line(CapturedLine.Stderr(text)) => Vector("stderr line", text.stripLineEnd)
+      }
+  }
+
+  /** A node's failures and captured lines in the order attached: the node's `Attachments`, and a scenario's data table of them. */
+  final case class AttachedInOrder(attached: Attached*) {
+
+    def attachments: Attachments =
+      Attachments(attached.collect { case Attached.Failure(message) => message }.toVector, attached.collect { case Attached.Line(line) => line }.toVector)
+
+    def table: String = DataTable.of("attachment", "text")(attached.map(_.row)*)
+  }
+
   def linesWrittenFrom(root: ConsolidatedRoot)(writerTo: HumanReadableLines => HumanReadableWriter): HumanReadableLines = {
     val output = new HumanReadableLines
     root.writeTo(writerTo(output))

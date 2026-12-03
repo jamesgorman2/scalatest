@@ -378,6 +378,8 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
         )
       )
       val laterRun = assembledRun(assembledEventStream(Vector(laterSpec)))
+      And("the run that aborts carries the outcome aborted")
+      And("the other run carries no outcome")
 
       When("the library consolidates both runs")
       val output = humanReadableOutputOf(rootOfRunsCarrying(Some(NodeOutcome.Aborted) -> abortedRun, None -> laterRun))

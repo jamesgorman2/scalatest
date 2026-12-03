@@ -62,11 +62,11 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     And(s"a run of StackSpec, whose nodes took these durations:\n$stackSpecDurations")
   }
 
-  private final case class EndedRun(description: String, closingEvent: String, endedAs: RunOutcome, carriedOutcome: NodeOutcome, abort: Option[String])
+  private final case class EndedRun(outcomeName: String, closingEvent: String, endedAs: RunOutcome, carriedOutcome: NodeOutcome, abort: Option[String])
 
   private val endedRunsWithADuration = Vector(
-    EndedRun("a run that carries the outcome stopped", "RunStopped", RunOutcome.Stopped, NodeOutcome.Stopped, abort = None),
-    EndedRun("a run that carries the outcome aborted", "RunAborted", RunOutcome.Aborted, NodeOutcome.Aborted, abort = Some("""RunAborted(message: "out of memory", duration: 850)"""))
+    EndedRun("stopped", "RunStopped", RunOutcome.Stopped, NodeOutcome.Stopped, abort = None),
+    EndedRun("aborted", "RunAborted", RunOutcome.Aborted, NodeOutcome.Aborted, abort = Some("""RunAborted(message: "out of memory", duration: 850)"""))
   )
 
   private final case class NodeWithoutADuration(kind: String, name: String, line: String)
@@ -188,8 +188,9 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     }
 
     for (ended <- endedRunsWithADuration) {
-      Scenario(s"With `d`, the line of ${ended.description} ends with the duration its ${ended.closingEvent} carries") {
-        Given(s"${ended.description}, whose ${ended.closingEvent} carries a duration of 850 milliseconds")
+      Scenario(s"With `d`, the line of a run that carries the outcome ${ended.outcomeName} ends with the duration its ${ended.closingEvent} carries") {
+        Given(s"a run carries the outcome ${ended.outcomeName}")
+        And(s"the run's ${ended.closingEvent} carries a duration of 850 milliseconds")
         val eventStream = assembledEventStream(
           Vector(calculatorSuiteWith(BuiltExecution.succeeded)),
           outcome = Some(ended.endedAs),
