@@ -32,7 +32,10 @@ private[mill] object ThrowingTestCommandBuild {
   def evaluationThrowing(build: TestCommandBuild[Unit], modulesWhoseTestsEnd: Set[ModuleName], thrown: Throwable): ThrowingTestCommandBuild =
     new ThrowingTestCommandBuild(build, modulesWhoseTestsEnd, Some(thrown), Map.empty)
 
-  /** A build whose evaluation returns, but where reading the failure of `module` from its results throws `thrown`. */
-  def failureReadThrowing(build: TestCommandBuild[Unit], module: ModuleName, thrown: Throwable): ThrowingTestCommandBuild =
-    new ThrowingTestCommandBuild(build, Set.empty, None, Map(module -> thrown))
+  /**
+   * A build whose evaluation returns once the tests of `modulesWhoseTestsEnd` have ended, but where reading the failure
+   * of `module` from its results throws `thrown`.
+   */
+  def failureReadThrowing(build: TestCommandBuild[Unit], modulesWhoseTestsEnd: Set[ModuleName], module: ModuleName, thrown: Throwable): ThrowingTestCommandBuild =
+    new ThrowingTestCommandBuild(build, modulesWhoseTestsEnd, None, Map(module -> thrown))
 }

@@ -17,7 +17,7 @@ import org.scalatest.consolidation.ModuleName
  *     - otherwise adds to the consolidation the run of the module's sample suites that the class globs keep or, for a
  *       module without sample suites, one line of its stdout;
  *  - never enters the `ModuleRun` of a module whose tests depend on a failed task;
- *  - records each step it takes, each module it is asked to run and each test that runs.
+ *  - records each step it takes, each module it is asked to run, each module whose tests start and each test that runs.
  */
 private[mill] final class RecordingTestCommandBuild(
     modules: Seq[SelectedModule[Unit]],
@@ -32,10 +32,13 @@ private[mill] final class RecordingTestCommandBuild(
 ) extends TestCommandBuild[Unit] {
 
   private var modulesAskedToRun = Seq.empty[RunnableModule[Unit]]
+  private var modulesWhoseTestsStarted = Seq.empty[ModuleName]
 
   val testsRun: TestsRun = new TestsRun
 
   def askedToRun: Seq[RunnableModule[Unit]] = modulesAskedToRun
+
+  def testsStarted: Seq[ModuleName] = synchronized(modulesWhoseTestsStarted)
 
   def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[Unit]] = {
     steps.take("select the modules")
@@ -65,6 +68,7 @@ private[mill] final class RecordingTestCommandBuild(
   }
 
   private def runTests(module: RunnableModule[Unit], classGlobs: Seq[ClassGlob], consolidation: Consolidation): Unit = {
+    synchronized { modulesWhoseTestsStarted = modulesWhoseTestsStarted :+ module.name }
     testsFirstDoing.get(module.name).foreach(effect => effect())
     testsThrowing.get(module.name).foreach(thrown => throw thrown)
     addRunOrOutput(module, classGlobs, consolidation)

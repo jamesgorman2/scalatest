@@ -160,6 +160,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       def buildWhoseFailureReadThrows: TestCommandBuild[Unit] =
         ThrowingTestCommandBuild.failureReadThrowing(
           new RecordingTestCommandBuild(Seq(jvmModule("core.test"))),
+          Set.empty,
           ModuleName("core.test"),
           new IllegalStateException("results lost")
         )
@@ -183,6 +184,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       def buildWhoseFailureReadThrowsForBeta(upstreamFailures: Map[ModuleName, String]): TestCommandBuild[Unit] =
         ThrowingTestCommandBuild.failureReadThrowing(
           new RecordingTestCommandBuild(Seq(jvmModule("alpha.test"), jvmModule("beta.test")), upstreamFailures = upstreamFailures),
+          Set.empty,
           ModuleName("beta.test"),
           new IllegalStateException("results lost")
         )

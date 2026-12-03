@@ -1,5 +1,6 @@
 package org.scalatest.mill
 
+import org.scalatest.Assertions
 import org.scalatest.consolidation.ModuleName
 
 /**
@@ -20,13 +21,13 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
   def run(): Either[TestCommandFailure, Unit] = {
     heldModule match {
       case Some(module) =>
-        require(modulesWhoseTestsEnd.isEmpty, s"the tests of ${modulesWhoseTestsEnd.map(_.value).mkString(", ")} cannot end while those of ${module.value} are held open")
         world.changeEvaluation(new EvaluationEndingWhileTestsRun(_, held, module, lateModule, evaluationThrows))
       case None =>
         evaluationThrows.foreach(thrown => world.changeEvaluation(ThrowingTestCommandBuild.evaluationThrowing(_, modulesWhoseTestsEnd, thrown)))
     }
     val result = world.testCommand.executeWritingJsonOutput(world.outputFiles.pathOf(report), selectors)
     heldModule.foreach(_ => held.shouldHaveBeenHeldUntilReleased())
+    modulesWhoseTestsEnd.filterNot(world.build.testsStarted.contains).foreach(module => Assertions.fail(s"the tests of ${module.value} never ran"))
     result
   }
 
@@ -44,14 +45,14 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
 
   private def holdRunning(module: ModuleName, test: String): Unit = {
     val clock = new TickingClock
-    heldModule = Some(module)
+    hold(module)
     world.changeClock(() => clock.now())
     world.changeBuild(_.withTestAlsoRunning(test)(held.holdUntilReleased()).withEventsTimedBy(() => clock.now()))
   }
 
   /** Holds the tests of `module` open, before any of them starts, until the test command waits for them to end. */
   def holdTestsStarted(module: ModuleName): Unit = {
-    heldModule = Some(module)
+    hold(module)
     world.changeBuild(_.withTestsFirstDoing(module)(held.holdUntilReleased()))
   }
 
@@ -65,11 +66,20 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
     lateModule = Some(module)
   }
 
+  private def hold(module: ModuleName): Unit = {
+    require(modulesWhoseTestsEnd.isEmpty, s"the tests of ${module.value} cannot be held open while those of ${modulesWhoseTestsEnd.map(_.value).mkString(", ")} end")
+    heldModule = Some(module)
+  }
+
   /**
-   * Runs the tests of `module` to their end before the build's evaluation ends, whether it throws or returns. Running
-   * the test command fails the test where the tests of a module are also held open.
+   * Runs the tests of the selected module `module` to their end before the build's evaluation ends, whether it throws
+   * or returns. Running the test command fails the test where they never ran.
    */
-  def endTests(module: ModuleName): Unit = modulesWhoseTestsEnd += module
+  def endTests(module: ModuleName): Unit = {
+    require(selectors.contains(module.value), s"${module.value} is not selected, so its tests cannot end")
+    heldModule.foreach(heldOpen => throw new IllegalArgumentException(s"the tests of ${module.value} cannot end while those of ${heldOpen.value} are held open"))
+    modulesWhoseTestsEnd += module
+  }
 
   private def theOneSelectedModule(except: Option[ModuleName]): ModuleName =
     selectors.filterNot(selector => except.exists(_.value == selector)) match {
@@ -90,7 +100,7 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
   }
 
   def runWhileCheckingAModuleForItsOwnFailureThrows(module: ModuleName, thrown: Throwable): Either[TestCommandFailure, Unit] = {
-    world.changeEvaluation(ThrowingTestCommandBuild.failureReadThrowing(_, module, thrown))
+    world.changeEvaluation(ThrowingTestCommandBuild.failureReadThrowing(_, modulesWhoseTestsEnd, module, thrown))
     run()
   }
 }

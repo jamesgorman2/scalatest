@@ -125,7 +125,6 @@ private[mill] object TestCommandRun {
 
   val testsDidNotRunFailure: String = "the tests did not run, because of a failure attached to the root"
 
-  /** @param ownFailure the module's own failure, if it has one, or the root failure where reading it threw */
   private final case class ModuleFailureRead[M](moduleRun: ModuleRun[M], ownFailure: Either[RootFailureAttached.type, Option[String]]) {
 
     def module: ModuleName = moduleRun.module.name
