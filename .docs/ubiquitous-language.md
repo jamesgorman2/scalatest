@@ -141,8 +141,8 @@ _Avoid_: Top node, report node, summary node
 _Context_: Consolidated output; unrelated to the run at the root of a test structure
 
 **Root failure**:
-A failure, while the consolidation is open, that cannot be attributed to a module, a run or a test: either an exception that the test command captures, such as the exception that Mill's evaluation of the selected modules' tests throws, or that evaluation returning while a module's tests are still running. The test command attaches each root failure to the root, except a fatal exception or one thrown as the test command attaches a failure to the root.
-_Avoid_: global failure, unowned failure, failure that belongs to no module
+Either an exception that the test command captures while the consolidation is open and that cannot be attributed to a module, a run or a test, such as the exception that Mill's evaluation of the selected modules' tests throws; or Mill's evaluation of the selected modules' tests returning while a module's tests are still running. The test command attaches each root failure to the root, except a fatal exception or one thrown as the test command attaches a failure to the root.
+_Avoid_: Global failure, unowned failure, failure that belongs to no module
 
 **Event stream**:
 One run's events, test structure and the output it captures, in the order the run produced them, independent of how they are carried.
