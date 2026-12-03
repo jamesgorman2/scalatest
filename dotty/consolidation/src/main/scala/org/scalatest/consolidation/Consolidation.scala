@@ -71,8 +71,9 @@ final class Consolidation private[consolidation](
    * throws.
    *
    * A module's runs are numbered from 1 by fork group, then by worker index. Runs without a worker come first, and
-   * runs that tie keep the order in which they were added. The numbers are assigned when the consolidation ends. Both
-   * the run's line in the human-readable output and its run node in the JSON output show its number.
+   * runs that tie keep the order in which they were added. The numbers are assigned each time the root is built, so a
+   * run added later can change the numbers of runs added before it. Both the run's line in the human-readable output
+   * and its run node in the JSON output show its number.
    *
    * @param module the run's module. The run appears under this module's line in the human-readable output.
    * @param worker the worker the run ran in. The run node in the JSON output records the worker's fork group but not its index.

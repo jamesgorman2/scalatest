@@ -373,11 +373,12 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 
     Scenario("After the lines for each module, the root's captured lines then its failures, each in the order attached") {
       Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`")
-      And("a failure, a stderr line, a stdout line and a second failure attached to the root, in that order")
+      And("the root has a failure, a stderr line, a stdout line and a second failure attached, in that order")
       val rootAttachments = Attachments(
         failures = Vector("first failure", "second failure"),
         output = Vector(CapturedLine.Stderr("warn: slow discovery"), CapturedLine.Stdout("discovering tests"))
       )
+      And("the root carries the outcome aborted")
 
       When("the library consolidates it")
       val output = outputOfSqrtPropSpecRunWith(rootAttachments, Some(NodeOutcome.Aborted))
@@ -421,18 +422,14 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       output.plainTreeLines.map(_.trim) should not contain "Consolidated tests:"
     }
 
-    Scenario("A module started but given no run shows its line alone, among the other modules in order by name") {
-      Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`")
-      And("the module `app.test` started but given no run")
+    Scenario("A module with no run and nothing attached shows its line alone") {
+      Given("the module `app.test` has no run")
+      And("nothing is attached to `app.test`")
       When("the library consolidates it")
-      val output = colourMarkedOutputAfter { consolidation =>
-        addSqrtPropSpecRun(consolidation)
-        consolidation.startModule(ModuleName("app.test"))
-      }
+      val output = outputOfModule(consolidatedModule(Vector.empty, name = ModuleName("app.test")))
 
-      Then("the line of `app.test` comes first, with nothing under it")
-      output.plainTreeLines.headOption shouldBe Some("[app.test]")
-      output.plainSubtreeAt("[app.test]") shouldBe "[app.test]"
+      Then("the output holds only the line of `app.test`")
+      output.plainTree shouldBe "[app.test]"
     }
   }
 

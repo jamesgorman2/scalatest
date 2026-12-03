@@ -6,18 +6,25 @@ import org.scalatest.matchers.should
 
 final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
 
+  private val aborted: Option[NodeOutcome] = Some(NodeOutcome.Aborted)
+
+  private val stdoutLineAndFailure: Attachments = Attachments(Vector("module failure"), Vector(CapturedLine.Stdout("loading samples.Noisy")))
+
+  private val stdoutLineAndFailureTable: String =
+    DataTable.of("attachment", "text")(Vector("stdout line", "loading samples.Noisy"), Vector("failure", "module failure"))
+
   Feature("A module's output and failures") {
 
-    Scenario("A module's captured lines, then its abort with each failure under it, follow the lines for its runs") {
-      Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`")
-      And("a failure, a stdout line, a stderr line and a failure of two lines attached to `core.test`, in that order")
+    Scenario("A module's captured lines, then its abort with each failure under it, sit under its line in the order attached") {
+      Given("the module `core.test` carries the outcome aborted")
+      And("`core.test` has a failure, a stdout line, a stderr line and a failure of two lines attached, in that order")
       val attachments = Attachments(
         failures = Vector("first failure", "Test selector does not match any test: samples.*\nRun discoveredTestClasses to see available tests"),
         output = Vector(CapturedLine.Stdout("loading samples.Noisy\n"), CapturedLine.Stderr("warn: slow discovery\n"))
       )
 
       When("the library consolidates it")
-      val output = outputOfModule(consolidatedModule(Vector(sqrtPropSpecRun), outcome = Some(NodeOutcome.Aborted), attachments = attachments))
+      val output = outputOfModule(consolidatedModule(Vector.empty, outcome = aborted, attachments = attachments))
 
       Then("the module's captured lines sit one level under its line, in the order attached")
       output should showLines(
@@ -43,12 +50,11 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
 
     Scenario("A module's captured lines and abort follow the lines of a run that shows its line") {
       Given("an event log of a run that ends aborted, consolidated as a run of the module `core.test`")
-      And("a stdout line and a failure attached to `core.test`")
-      val attachments = Attachments(Vector("no test result"), Vector(CapturedLine.Stdout("loading samples.Noisy")))
+      And("`core.test` carries the outcome aborted")
+      And(s"`core.test` has these attached:\n$stdoutLineAndFailureTable")
 
       When("the library consolidates it")
-      val aborted = Some(NodeOutcome.Aborted)
-      val output = outputOfModule(moduleOfRunsCarrying(Vector(aborted -> runEndedAborted), aborted, attachments))
+      val output = outputOfModule(moduleOfRunsCarrying(Vector(aborted -> runEndedAborted), aborted, stdoutLineAndFailure))
 
       Then("the run's line and its abort come first, then the module's captured line and abort, each one level under the module's line")
       output.plainTree shouldBe
@@ -57,20 +63,7 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
           |    *** RUN ABORTED ***
           |  [stdout] loading samples.Noisy
           |  *** MODULE ABORTED ***
-          |    no test result""".stripExpectedMargin
-    }
-
-    Scenario("A module with only a failure attached takes its place among the modules in order by name") {
-      Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`")
-      And("a failure attached to the module `app.test`, which has no run, after that run was added")
-      When("the library consolidates it")
-      val output = colourMarkedOutputAfter { consolidation =>
-        addSqrtPropSpecRun(consolidation)
-        consolidation.addModuleFailure(ModuleName("app.test"), "app.test.compile failed")
-      }
-
-      Then("the line of `app.test` should come first")
-      output.plainTreeLines.headOption shouldBe Some("[app.test]")
+          |    module failure""".stripExpectedMargin
     }
 
     Scenario("A module given output but no run shows its line and its captured lines, without an abort") {
@@ -87,24 +80,22 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
     }
 
     Scenario("A module's output and abort sit one level deeper under the root's line") {
-      Given("a stdout line and a failure attached to the module `core.test`, which has no run")
-      val moduleAttachments = Attachments(Vector("module failure"), Vector(CapturedLine.Stdout("loading samples.Noisy")))
-      And("a failure attached to the root")
-      val rootAttachments = Attachments(Vector("root failure"), Vector.empty)
-      val aborted = Some(NodeOutcome.Aborted)
+      Given("the module `core.test` carries the outcome aborted")
+      And(s"`core.test` has these attached:\n$stdoutLineAndFailureTable")
+      And("the root has the stdout line `discovering tests` attached")
+      val rootAttachments = Attachments(Vector.empty, Vector(CapturedLine.Stdout("discovering tests")))
 
       When("the library consolidates it")
-      val output = outputOfModule(consolidatedModule(Vector.empty, outcome = aborted, attachments = moduleAttachments), rootAttachments, aborted)
+      val output = outputOfModule(consolidatedModule(Vector.empty, outcome = aborted, attachments = stdoutLineAndFailure), rootAttachments)
 
-      Then("the module's captured line and abort sit under the module's line, itself under the root's line, before the root's abort")
-      output.plainTree shouldBe
+      Then("the module's captured line and abort sit under the module's line, itself under the root's line")
+      output should showLines(
         """Consolidated tests:
           |  [core.test]
           |    [stdout] loading samples.Noisy
           |    *** MODULE ABORTED ***
-          |      module failure
-          |  *** CONSOLIDATED TESTS ABORTED ***
-          |    root failure""".stripExpectedMargin
+          |      module failure""".stripExpectedMargin
+      )
     }
   }
 }

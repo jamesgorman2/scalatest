@@ -54,7 +54,7 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
   Feature("Runs in the human-readable output") {
 
     for (
-      (how, outcome, carried, line) <- Vector(
+      (how, endedAs, carriedOutcome, line) <- Vector(
         ("aborted", RunOutcome.Aborted, NodeOutcome.Aborted, "*** RUN ABORTED ***"),
         ("stopped", RunOutcome.Stopped, NodeOutcome.Stopped, "*** RUN STOPPED ***")
       )
@@ -64,10 +64,10 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
         And("run 1, fork group 0, worker index 0: suite Beta runs, run ended completed")
         val runOne = runIn(workerAt(0, 0), Vector(suiteWithTest("Beta")), classes("samples.Beta"))
         And(s"run 2, fork group 0, worker index 1: suite Alpha runs, run ended $how")
-        val runTwo = runIn(workerAt(0, 1), Vector(suiteWithTest("Alpha")), classes("samples.Alpha"), outcome)
+        val runTwo = runIn(workerAt(0, 1), Vector(suiteWithTest("Alpha")), classes("samples.Alpha"), endedAs)
 
         When("the library consolidates them")
-        val output = humanReadableOutputOf(rootOfRunsCarrying(None -> runOne, Some(carried) -> runTwo))
+        val output = humanReadableOutputOf(rootOfRunsCarrying(None -> runOne, Some(carriedOutcome) -> runTwo))
 
         Then(s"Beta sits under the module's line, then run 2's line holds Alpha and $line")
         output.plainTree shouldBe

@@ -299,6 +299,17 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
+    "modules are given a run, a start and a failure, in an order other than by name" should {
+      "hold each of those modules, ordered by name" in {
+        val root = rootAfter { consolidation =>
+          addSqrtPropSpecRun(consolidation)
+          consolidation.startModule(ModuleName("app.test"))
+          consolidation.addModuleFailure(ModuleName("api.test"), "api.test.compile failed")
+        }
+        root.modules.map(_.name) shouldBe Vector(ModuleName("api.test"), ModuleName("app.test"), module)
+      }
+    }
+
     "only output is attached to the root" should {
       "have no outcome" in {
         rootAfter(_.addRootOutput(CapturedLine.Stdout("discovering tests\n"))).outcome shouldBe None

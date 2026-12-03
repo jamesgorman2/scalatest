@@ -13,7 +13,10 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
   private val withoutColour: Vector[FormattingCharacter] = Vector(FormattingCharacter.WithoutColour)
 
   private def outputUnder(filteringCharacters: FilteringCharacter*)(run: AssembledRun): ColourMarkedOutput =
-    humanReadableOutputOf(rootOfRuns(run), filteringCharacters = filteringCharacters.toSet)
+    outputOfRootUnder(filteringCharacters*)(rootOfRuns(run))
+
+  private def outputOfRootUnder(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): ColourMarkedOutput =
+    humanReadableOutputOf(root, filteringCharacters = filteringCharacters.toSet)
 
   private def treeUnder(filteringCharacters: FilteringCharacter*)(run: AssembledRun): String = outputUnder(filteringCharacters*)(run).plainTree
 
@@ -63,7 +66,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val calculatorSuite: BuiltNode.Suite = suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.succeeded))
 
-  private val stoppedRun: AssembledRun = runEndedAs(RunOutcome.Stopped)(calculatorSuite)
+  private val rootOfAStoppedRun: ConsolidatedRoot = rootOfRunCarrying(Some(NodeOutcome.Stopped), runEndedAs(RunOutcome.Stopped)(calculatorSuite))
 
   private val runWithMessages: AssembledRun =
     assembledRun(
@@ -510,7 +513,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
         Given("a run of CalculatorSuite, which holds only the succeeded test adds")
         And("the run stopped")
         When("the library consolidates it into an output with `c`")
-        val lines = linesUnder(SucceededTests)(stoppedRun)
+        val lines = outputOfRootUnder(SucceededTests)(rootOfAStoppedRun).plainTreeLines.map(_.trim)
 
         Then(s"the line `$line` is kept")
         lines should contain(line)

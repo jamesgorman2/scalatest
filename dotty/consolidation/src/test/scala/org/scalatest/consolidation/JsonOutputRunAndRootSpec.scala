@@ -12,17 +12,19 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
   Feature("Runs and the root fed directly to the consolidation library") {
 
     Seq(
-      ("completed", None, runEndedAs(RunOutcome.Completed)(), Vector.empty[(String, String)]),
-      ("stopped", Some(NodeOutcome.Stopped), runEndedAs(RunOutcome.Stopped)(), Vector("outcome" -> "stopped")),
+      ("no outcome", None, runEndedAs(RunOutcome.Completed)(), None, Vector.empty[(String, String)]),
+      ("the outcome stopped", Some(NodeOutcome.Stopped), runEndedAs(RunOutcome.Stopped)(), None, Vector("outcome" -> "stopped")),
       (
-        "aborted",
+        "the outcome aborted",
         Some(NodeOutcome.Aborted),
         assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted), abort = Some(runAbortedBy("""RunAborted(message: "boom")""")))),
+        Some("the run's RunAborted carries the message boom"),
         Vector("outcome" -> "aborted", "message" -> "boom")
       )
-    ).foreach { (how, outcome, run, held) =>
-      Scenario(s"A run node records how the run ended: a run that ended $how") {
-        Given(s"a run ended $how")
+    ).foreach { (carried, outcome, run, abortMessageStep, held) =>
+      Scenario(s"A run node records how the run ended: a run that carries $carried") {
+        Given(s"a run carries $carried")
+        abortMessageStep.foreach(And(_))
 
         When("the library writes the JSON output")
         val runNode = jsonOutputOf(rootOfRunCarrying(outcome, run)).runNode

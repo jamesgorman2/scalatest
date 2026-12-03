@@ -302,7 +302,6 @@ private[consolidation] trait BuiltTrees {
     new ConsolidatedModule(module, outcome, TimeRange.unmeasured, numberedRuns, attachments)
   }
 
-  /** A root whose one module holds `runs`, as [[moduleOfRunsCarrying]] numbers them and gives them outcomes. */
   def rootOfRunsCarrying(runs: (Option[NodeOutcome], AssembledRun)*): ConsolidatedRoot = consolidatedRoot(Vector(moduleOfRunsCarrying(runs)))
 
   /** A root whose one module holds `run` as its run 1, carrying `outcome`, whatever the run's `runEnded` event gives. */
