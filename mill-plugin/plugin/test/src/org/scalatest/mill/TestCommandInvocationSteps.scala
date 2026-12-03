@@ -54,7 +54,7 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
     invocation.runWhileTheEvaluationThrows(thrown)
   }
 
-  protected def whenMillThrowsWhileTheTestCommandChecksForItsOwnFailure(invocation: TestCommandInvocation, module: String): Either[TestCommandFailure, Unit] = {
+  protected def whenMillThrowsWhileTheTestCommandChecksAModuleForItsOwnFailure(invocation: TestCommandInvocation, module: String): Either[TestCommandFailure, Unit] = {
     When(s"Mill throws an exception while the test command checks `$module` for its own failure")
     invocation.runWhileCheckingAModuleForItsOwnFailureThrows(ModuleName(module), new IllegalStateException("results lost"))
   }

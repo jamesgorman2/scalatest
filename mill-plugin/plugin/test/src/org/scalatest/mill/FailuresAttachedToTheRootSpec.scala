@@ -73,7 +73,7 @@ final class FailuresAttachedToTheRootSpec
       val invocation = priyaIsRunningTheTestCommandOn(And, world, report, "core.test", "api.test")
 
       // The build gives the selected modules in name order, so the test command checks api.test before core.test.
-      whenMillThrowsWhileTheTestCommandChecksForItsOwnFailure(invocation, "api.test")
+      whenMillThrowsWhileTheTestCommandChecksAModuleForItsOwnFailure(invocation, "api.test")
 
       moduleShouldHaveAFailureAttachedThatShows(Then, world.outputFiles.jsonRoot(report), "core.test", "the error of compiling it", compileFailureOf("core.test"))
     }
