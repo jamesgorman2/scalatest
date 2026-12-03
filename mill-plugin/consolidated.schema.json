@@ -30,7 +30,7 @@
           "const": "aborted"
         },
         "failures": {
-          "description": "The failures that the consolidation library's caller attaches to the root, which belong to no module, such as the test command's evaluation of the modules' tests failing as a whole. Absent where none is attached.",
+          "description": "The root failures that the consolidation library's caller attaches to the root, such as the exception that Mill's evaluation of the selected modules' tests throws under the test command. Absent where none is attached.",
           "type": "array",
           "minItems": 1,
           "items": { "$ref": "#/$defs/failure" }
@@ -146,14 +146,9 @@
           "$ref": "#/$defs/milliseconds"
         },
         "contents": {
-          "description": "The module's children: a run node for each of its runs in a forked JVM, and the top-level suites of each of its other runs, which have no run node. Empty where it has none.",
+          "description": "The module's runs, a run node for each. Empty where it has none.",
           "type": "array",
-          "items": {
-            "oneOf": [
-              { "$ref": "#/$defs/run" },
-              { "$ref": "#/$defs/testNode" }
-            ]
-          }
+          "items": { "$ref": "#/$defs/run" }
         },
         "output": {
           "description": "The output captured against the module rather than against any of its runs, such as what the build tool's test discovery wrote for the module, in the order it was written. Absent where there is none.",
