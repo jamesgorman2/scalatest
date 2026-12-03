@@ -31,6 +31,8 @@ private[mill] final class JsonOutputRoot private (node: JsonOutputNode) {
 
   def duration: Long = node.duration
 
+  def failureMessages: Seq[String] = node.failureMessages
+
   def holds(key: String): Boolean = node.holds(key)
 
   def keysHeld(keys: String*): Seq[String] = node.keysHeld(keys*)

@@ -120,7 +120,7 @@ No integration scenario reads `mill-plugin/consolidated.schema.json`, `mill-plug
 | `TestCommand.scala` | `TestCommand.run` | `Arguments`, `Modules`, `Json`, `HumanReadable`, `Workers` |
 | `TestCommandRun.scala` | `execute` | `Arguments`, `Modules`, `Json` |
 | | `checkAndRunTests`, `CheckedModule`, `ModuleWithRunArguments` | `Modules` |
-| | `runTests`, `failureOf` | `Capture`, `Modules`, `Json`, `HumanReadable`, `Workers` |
+| | `runTests`, `failureOf`, `RootFailures` | `Capture`, `Modules`, `Json`, `HumanReadable`, `Workers` |
 | `JvmTestModuleRun.scala` | `execute`, `layOutWorkers`, `runWorkers`, `WorkerSettings`, `filesystemIgnoresCase`, `forkGroupLauncherOrReportFailure`, `layOutForkGroups` | `Workers` |
 | | `discoveredTestClasses`, `attachingDiscoveryOutput`, `startWorker`, `eventLogFileName` | `Capture` |
 | | `reportNoTestResultForClassGlobs` | `Arguments` |

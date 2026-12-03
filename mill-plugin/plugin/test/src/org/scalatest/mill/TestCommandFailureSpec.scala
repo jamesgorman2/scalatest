@@ -143,12 +143,23 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
 
     "the tests of selected modules failed" should {
       "name the one module that failed" in {
-        TestCommandFailure.ModulesFailed(Seq(ModuleName("broken.test"))).message shouldBe "The tests of broken.test failed"
+        TestCommandFailure.NodesFailed(rootFailed = false, Seq(ModuleName("broken.test"))).message shouldBe "The tests of broken.test failed"
       }
 
       "name each module that failed" in {
-        TestCommandFailure.ModulesFailed(Seq(ModuleName("alpha.test"), ModuleName("broken.test"), ModuleName("core.test"))).message shouldBe
+        TestCommandFailure.NodesFailed(rootFailed = false, Seq(ModuleName("alpha.test"), ModuleName("broken.test"), ModuleName("core.test"))).message shouldBe
           "The tests of alpha.test, broken.test and core.test failed"
+      }
+    }
+
+    "the root failed" should {
+      "name the root, where no module failed" in {
+        TestCommandFailure.NodesFailed(rootFailed = true, Nil).message shouldBe "The root failed"
+      }
+
+      "name the root before each module that failed" in {
+        TestCommandFailure.NodesFailed(rootFailed = true, Seq(ModuleName("alpha.test"), ModuleName("broken.test"))).message shouldBe
+          "The root and the tests of alpha.test and broken.test failed"
       }
     }
 

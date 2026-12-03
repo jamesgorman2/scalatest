@@ -126,11 +126,17 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "a module fails" should {
-      "fail naming the module, where the outputs are written" in {
-        val build = new RecordingTestCommandBuild(Seq(jvmModule("alpha.test")), upstreamFailures = Map(ModuleName("alpha.test") -> "alpha.test does not compile"))
-        new TestCommandUnderTest(build).execute("alpha.test", "-fJ", "report.json") shouldBe
-          Left(TestCommandFailure.ModulesFailed(Seq(ModuleName("alpha.test"))))
+    "reading a module's failure from the build's results throws" should {
+      "attach what it threw to the root" in {
+        val outputTargets = new RecordingOutputTargets
+        val build = ThrowingTestCommandBuild.failureReadThrowing(
+          new RecordingTestCommandBuild(Seq(jvmModule("core.test"))),
+          ModuleName("core.test"),
+          new IllegalStateException("results lost")
+        )
+        new TestCommandUnderTest(build, outputTargets.at).execute("core.test", "-fJ", "report.json")
+        val json = JsonOutputRoot.read(outputTargets.written(TestCommandUnderTest.workspaceRoot.resolve("report.json")))
+        json.failureMessages shouldBe Seq("results lost")
       }
     }
 
