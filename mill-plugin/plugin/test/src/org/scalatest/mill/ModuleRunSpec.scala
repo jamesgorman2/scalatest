@@ -7,7 +7,7 @@ import org.scalatest.wordspec.AnyWordSpec
 final class ModuleRunSpec extends AnyWordSpec with should.Matchers {
 
   private def moduleRunOfCoreTest(gate: ModuleRunGate = new ModuleRunGate): ModuleRun[Unit] =
-    new ModuleRun(RunnableModule((), ModuleName("core.test"), RunArguments.from(Nil, Nil), TestCommandUnderTest.modulesFolder.resolve("core.test")), gate)
+    TestModuleRuns.of(ModuleName("core.test"), gate)
 
   private def closedGate: ModuleRunGate = {
     val gate = new ModuleRunGate

@@ -24,6 +24,8 @@ private[mill] final class HeldModuleBody {
 
   def awaitStart(): Unit = TestThreads.await(started, "the held module's tests never started")
 
+  def release(): Unit = released.countDown()
+
   /**
    * Releases the tests, on a thread of its own, once `condition` holds and `testCommand` is parked waiting for them to
    * end. `shouldHaveBeenHeldUntilReleased` does not wait, as its own wait would park the test command's thread.

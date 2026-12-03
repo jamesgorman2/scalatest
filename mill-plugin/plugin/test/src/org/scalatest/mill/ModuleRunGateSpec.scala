@@ -8,37 +8,38 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class ModuleRunGateSpec extends AnyWordSpec with should.Matchers {
 
-  /** A module run entered on a thread of its own, whose body runs until `end` is called. */
-  private final class HeldModuleRun(name: String, gate: ModuleRunGate) {
+  private val apiTest = ModuleName("api.test")
+  private val coreTest = ModuleName("core.test")
 
-    private val started = new CountDownLatch(1)
-    private val released = new CountDownLatch(1)
+  private final class HeldModuleRun(moduleName: ModuleName, gate: ModuleRunGate) {
 
-    val moduleRun: ModuleRun[Unit] =
-      new ModuleRun(RunnableModule((), ModuleName(name), RunArguments.from(Nil, Nil), TestCommandUnderTest.modulesFolder.resolve(name)), gate)
+    private val body = new HeldModuleBody
 
-    TestThreads.start(s"tests of $name")(moduleRun.enter {
-      started.countDown()
-      TestThreads.await(released, s"the tests of $name were never released")
-    })
-    TestThreads.await(started, s"the tests of $name never started")
+    val moduleRun: ModuleRun[Unit] = TestModuleRuns.of(moduleName, gate)
+
+    TestThreads.start(s"tests of ${moduleName.value}")(moduleRun.enter(body.holdUntilReleased()))
+    body.awaitStart()
 
     def end(): Unit = {
-      released.countDown()
+      body.release()
       if (!TestThreads.awaitCondition(!moduleRun.isRunning))
-        fail(s"the module run of $name never ended")
+        fail(s"the module run of ${moduleName.value} never ended")
     }
   }
 
-  /** Waits for the gate's module runs to end on a thread of its own, and tells whether that wait has returned. */
   private final class WaitForTheEnd(gate: ModuleRunGate, moduleRuns: Seq[ModuleRun[Unit]]) {
 
     private val returned = new CountDownLatch(1)
 
-    TestThreads.start("wait for the module runs to end") {
+    private val waiting = TestThreads.start("wait for the module runs to end") {
       gate.awaitEnd(moduleRuns)
       returned.countDown()
     }
+
+    // A wait that parks only after the first module run ends is woken only by the second end, so it would pass without
+    // checking again once woken.
+    if (!TestThreads.awaitCondition(TestThreads.isParked(waiting)))
+      fail("the wait for the module runs to end never parked")
 
     // A wait that wrongly returns does so as soon as the ended module run wakes it, well within this time.
     def hasReturnedSoon: Boolean = returned.await(100, TimeUnit.MILLISECONDS)
@@ -48,10 +49,10 @@ final class ModuleRunGateSpec extends AnyWordSpec with should.Matchers {
 
   "A module run gate" when {
     "two module runs it started are running" should {
-      def shouldReturnOnlyOnceBothHaveEnded(endsFirst: String, endsSecond: String): Unit = {
+      def shouldReturnOnlyOnceBothHaveEnded(endsFirst: ModuleName, endsSecond: ModuleName): Unit = {
         val gate = new ModuleRunGate
-        val heldModuleRuns = Seq(endsFirst, endsSecond).map(module => module -> new HeldModuleRun(module, gate)).toMap
-        val wait = new WaitForTheEnd(gate, Seq("api.test", "core.test").map(heldModuleRuns(_).moduleRun))
+        val heldModuleRuns = Seq(endsFirst, endsSecond).map(moduleName => moduleName -> new HeldModuleRun(moduleName, gate)).toMap
+        val wait = new WaitForTheEnd(gate, Seq(apiTest, coreTest).map(heldModuleRuns(_).moduleRun))
         heldModuleRuns(endsFirst).end()
         wait.hasReturnedSoon shouldBe false
         heldModuleRuns(endsSecond).end()
@@ -59,11 +60,11 @@ final class ModuleRunGateSpec extends AnyWordSpec with should.Matchers {
       }
 
       "wait for the end of both, where the first ends first" in {
-        shouldReturnOnlyOnceBothHaveEnded(endsFirst = "api.test", endsSecond = "core.test")
+        shouldReturnOnlyOnceBothHaveEnded(endsFirst = apiTest, endsSecond = coreTest)
       }
 
       "wait for the end of both, where the second ends first" in {
-        shouldReturnOnlyOnceBothHaveEnded(endsFirst = "core.test", endsSecond = "api.test")
+        shouldReturnOnlyOnceBothHaveEnded(endsFirst = coreTest, endsSecond = apiTest)
       }
     }
   }

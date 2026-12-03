@@ -128,15 +128,18 @@ private[mill] object TestCommandRun {
     def attachModuleRunFailures(runFailures: Option[ModuleRun[M] => Option[String]]): Unit = {
       // Every failure is read before any is attached, so a root failure while reading one module's failure reaches every
       // module whose tests never started, whatever order the modules are read in.
-      val failuresRead = moduleRuns.map(moduleRun => ModuleFailureRead(moduleRun, catchingRootFailure(failureOf(moduleRun, runFailures))))
+      val failuresRead = moduleRuns.map(moduleRun => readFailure(moduleRun, runFailures))
       val rootFailedBeforeAttaching = rootFailureAttached
       failuresRead.foreach(failureRead => attachModuleFailure(failureRead.moduleName, failureRead.failureToAttach(rootFailedBeforeAttaching)))
     }
 
+    private def readFailure(moduleRun: ModuleRun[M], runFailures: Option[ModuleRun[M] => Option[String]]): ModuleFailureRead[M] =
+      ModuleFailureRead(moduleRun, catchingRootFailure(failureOf(moduleRun, runFailures)))
+
     // Each module's failure is attached in a catch of its own, so that a root failure while attaching one module's
     // failure does not stop the others being attached.
-    private def attachModuleFailure(module: ModuleName, failure: Option[String]): Unit =
-      catchingRootFailure(failure.foreach(message => consolidation.addModuleFailure(module, message)))
+    private def attachModuleFailure(moduleName: ModuleName, failure: Option[String]): Unit =
+      catchingRootFailure(failure.foreach(message => consolidation.addModuleFailure(moduleName, message)))
 
     private def catchingRootFailure[A](step: => A): Either[RootFailureAttached.type, A] =
       try {
