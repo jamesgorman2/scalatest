@@ -54,16 +54,14 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
     invocation.runWhileTheEvaluationThrows(thrown)
   }
 
-  /** @param module the module that holds `test`, which the step does not name */
-  protected def theTestIsRunning(keyword: String => Unit, invocation: TestCommandInvocation, module: String, test: String): Unit = {
+  protected def theTestIsRunning(keyword: String => Unit, invocation: TestCommandInvocation, test: String): Unit = {
     keyword(s"`$test` is running")
-    invocation.holdTestRunning(ModuleName(module), test)
+    invocation.holdTestRunning(test)
   }
 
-  protected def theTestOfTheModuleIsRunning(keyword: String => Unit, world: TestCommandWorld, invocation: TestCommandInvocation, module: String, test: String): Unit = {
+  protected def theTestOfTheModuleIsRunning(keyword: String => Unit, invocation: TestCommandInvocation, module: String, test: String): Unit = {
     keyword(s"the test `$test` of `$module` is running")
-    world.changeBuild(_.withSuites(ModuleName(module), Seq(SampleSuite.stackSuiteHoldingOnly(test))))
-    invocation.holdTestRunning(ModuleName(module), test)
+    invocation.holdTestRunningIn(ModuleName(module), test)
   }
 
   protected def theTestsOfTheModuleHaveStarted(keyword: String => Unit, invocation: TestCommandInvocation, module: String): Unit = {
@@ -71,10 +69,9 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
     invocation.holdTestsStarted(ModuleName(module))
   }
 
-  /** @param runningModule the module whose tests are running at the failure, which the step does not name */
-  protected def theTestsOfTheModuleHaveNotStarted(keyword: String => Unit, invocation: TestCommandInvocation, module: String, runningModule: String): Unit = {
+  protected def theTestsOfTheModuleHaveNotStarted(keyword: String => Unit, invocation: TestCommandInvocation, module: String): Unit = {
     keyword(s"the tests of `$module` have not started")
-    invocation.enterAfterTheFailure(ModuleName(module), ModuleName(runningModule))
+    invocation.enterAfterTheFailure(ModuleName(module))
   }
 
   protected def millsEvaluationHasThrown(keyword: String => Unit, invocation: TestCommandInvocation, thrown: Throwable): Unit = {

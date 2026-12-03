@@ -120,6 +120,17 @@ private[mill] final class RecordingTestCommandBuild(
   def withSuites(module: ModuleName, moduleSuites: Seq[SampleSuite]): RecordingTestCommandBuild =
     copy(suites = suites.updated(module, moduleSuites))
 
+  /** This build, with the module holding only StackSuite, whose one test `test` succeeds. */
+  def withTestWhichSucceeds(module: ModuleName, test: String): RecordingTestCommandBuild =
+    withSuites(module, Seq(SampleSuite.stackSuiteHoldingOnly(test)))
+
+  /** The one module whose suites hold the test `test`. */
+  def moduleHolding(test: String): ModuleName =
+    suites.collect { case (module, moduleSuites) if moduleSuites.exists(_.tests.exists(_.name == test)) => module }.toSeq match {
+      case Seq(module) => module
+      case modules => throw new IllegalArgumentException(s"the test $test is held by ${modules.size} modules, not one")
+    }
+
   /** This build, in which the tests of `module`, once they start, first do what `effect` does. */
   def withTestsFirstDoing(module: ModuleName)(effect: => Unit): RecordingTestCommandBuild =
     copy(testsFirstDoing = testsFirstDoing.updated(module, () => effect))

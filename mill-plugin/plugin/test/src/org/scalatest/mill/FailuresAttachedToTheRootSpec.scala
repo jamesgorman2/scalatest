@@ -58,7 +58,7 @@ final class FailuresAttachedToTheRootSpec
       val world = givenTheCoreTestBackground()
       hasTheTestWhichSucceeds(Given, world, "core.test", "pushes")
       val invocation = priyaIsRunningTheTestCommandOn(And, world, report, "core.test")
-      theTestIsRunning(And, invocation, "core.test", "pushes")
+      theTestIsRunning(And, invocation, "pushes")
 
       whenMillsEvaluationThrows(invocation, "an exception", anException)
 
@@ -83,7 +83,7 @@ final class FailuresAttachedToTheRootSpec
     Scenario("The root ends after a test that was still running at a root failure") {
       val world = givenTheCoreTestBackground()
       val invocation = priyaIsRunningTheTestCommandOn(Given, world, report, "core.test")
-      theTestOfTheModuleIsRunning(And, world, invocation, "core.test", "pushes")
+      theTestOfTheModuleIsRunning(And, invocation, "core.test", "pushes")
 
       whenMillsEvaluationThrows(invocation, "an exception", anException)
 
@@ -96,7 +96,7 @@ final class FailuresAttachedToTheRootSpec
       val world = givenTheCoreTestBackground()
       theBuildHasTheJvmTestModule(Given, world, "api.test")
       val invocation = priyaIsRunningTheTestCommandOn(And, world, report, "core.test", "api.test")
-      theTestsOfTheModuleHaveNotStarted(And, invocation, "api.test", runningModule = "core.test")
+      theTestsOfTheModuleHaveNotStarted(And, invocation, "api.test")
 
       whenMillsEvaluationThrows(invocation, "an exception", anException)
 

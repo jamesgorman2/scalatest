@@ -14,7 +14,8 @@ import scala.util.control.NonFatal
  *    as a task that Mill's executor starts after the evaluation has thrown.
  *
  * It releases `held` once the consolidation has failed, the thread that called `run` is parked, and the late module's
- * entry has returned.
+ * entry has returned. Where that never happens, `held` is never released, and
+ * `HeldModuleBody.shouldHaveBeenHeldUntilReleased` fails the test.
  */
 private[mill] final class EvaluationEndingWhileTestsRun(
     build: TestCommandBuild[Unit],
@@ -36,18 +37,18 @@ private[mill] final class EvaluationEndingWhileTestsRun(
       }
     }
     val lateEntry = lateModule.map { module =>
-      HeldModuleBody.startThread(s"late entry of ${module.value}") {
-        if (HeldModuleBody.awaitCondition(consolidation.state.failed))
+      TestThreads.start(s"late entry of ${module.value}") {
+        if (TestThreads.awaitCondition(consolidation.state.failed))
           enter(module)
       }
     }
-    HeldModuleBody.startThread(s"release of ${heldModule.value}") {
-      if (HeldModuleBody.awaitCondition(consolidation.state.failed && HeldModuleBody.isParked(testCommandThread))) {
-        lateEntry.foreach(_.join(HeldModuleBody.timeout.toMillis))
+    TestThreads.start(s"release of ${heldModule.value}") {
+      if (TestThreads.awaitCondition(consolidation.state.failed && TestThreads.isParked(testCommandThread))) {
+        lateEntry.foreach(_.join(TestThreads.timeout.toMillis))
         held.release()
       }
     }
-    HeldModuleBody.startThread(s"tests of ${heldModule.value}")(enter(heldModule))
+    TestThreads.start(s"tests of ${heldModule.value}")(enter(heldModule))
     held.awaitStart()
     thrown.foreach(throwable => throw throwable)
     build.run(Nil, classGlobs, consolidation)

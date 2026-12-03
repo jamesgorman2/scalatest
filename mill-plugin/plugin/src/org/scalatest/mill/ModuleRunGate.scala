@@ -11,21 +11,24 @@ private[mill] final class ModuleRunGate {
 
   def close(): Unit = synchronized { closed = true }
 
-  /** Where the gate is open, takes `start` under its lock and gives true; where it is closed, gives false. */
-  private[mill] def startIfOpen(start: () => Unit): Boolean =
+  /**
+   * Called by `ModuleRun`. Where the gate is open, runs `recordStart` under its lock and gives true; where it is closed,
+   * gives false.
+   */
+  def startIfOpen(recordStart: () => Unit): Boolean =
     synchronized {
       if (closed)
         false
       else {
-        start()
+        recordStart()
         true
       }
     }
 
-  /** Takes `end` under the gate's lock, and wakes the test command's wait. */
-  private[mill] def end(end: () => Unit): Unit =
+  /** Called by `ModuleRun`. Runs `recordEnd` under the gate's lock, and wakes the test command's wait. */
+  def end(recordEnd: () => Unit): Unit =
     synchronized {
-      end()
+      recordEnd()
       notifyAll()
     }
 

@@ -107,7 +107,7 @@ private[mill] final class TestCommandRun[M](
 private[mill] object TestCommandRun {
 
   /**
-   * Read once the test command has waited for every module run that the gate started to end.
+   * Called only after the test command has waited for every module run that the gate started to end.
    *
    * @param runFailures what the build's run gave, or none where it threw or was not called
    */
@@ -124,7 +124,6 @@ private[mill] object TestCommandRun {
 
   private case object RootFailureAttached
 
-  /** Where `step` throws a non-fatal exception, closes the gate, then attaches the exception to the root. */
   private def attachingRootFailure[A](consolidation: Consolidation, gate: ModuleRunGate)(step: => A): Either[RootFailureAttached.type, A] =
     try {
       Right(step)

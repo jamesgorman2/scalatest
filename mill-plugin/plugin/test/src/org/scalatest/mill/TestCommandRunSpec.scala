@@ -40,6 +40,26 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
   }
 
   /**
+   * Runs the test command on core.test and api.test, writing its JSON output, with a build whose run returns, or throws
+   * `thrown`, while the tests of core.test are held running, and that enters the run of `lateModule` once the root has a
+   * failure. Gives what the test command gave, and its JSON output.
+   */
+  private def executeWhileCoreTestRuns(
+      thrown: Option[Throwable],
+      lateModule: Option[ModuleName] = None
+  ): (Either[TestCommandFailure, Unit], JsonOutputRoot) = {
+    val held = new HeldModuleBody
+    val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"), jvmModule("api.test")))
+      .withTestWhichSucceeds(ModuleName("api.test"), "parses")
+      .withTestsFirstDoing(ModuleName("core.test"))(held.holdUntilReleased())
+    val outputTargets = new RecordingOutputTargets
+    val testCommand = new TestCommandUnderTest(new EvaluationEndingWhileTestsRun(build, held, ModuleName("core.test"), lateModule, thrown), outputTargets.at)
+    val result = testCommand.execute("core.test", "api.test", "-fJ", "report.json")
+    held.shouldHaveBeenHeldUntilReleased()
+    (result, JsonOutputRoot.read(outputTargets.written(TestCommandUnderTest.workspaceRoot.resolve("report.json"))))
+  }
+
+  /**
    * A build that holds only core.test. It calls `enter` on each `ModuleRun` with `body` and catches what that rethrows,
    * as Mill catches a task's exception. It gives `failure` as every module's failure.
    */
@@ -159,23 +179,28 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     }
 
     "a module's tests are still running when the build's run returns" should {
-      def buildReturningWhileCoreTestRuns: TestCommandBuild[Unit] = {
-        val held = new HeldModuleBody
-        val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withTestsFirstDoing(ModuleName("core.test"))(held.start())
-        new EvaluationEndingWhileTestsRun(build, held, ModuleName("core.test"), lateModule = None, thrown = None)
-      }
-
       "attach a failure naming the module to the root" in {
-        val outputTargets = new RecordingOutputTargets
-        new TestCommandUnderTest(buildReturningWhileCoreTestRuns, outputTargets.at).execute("core.test", "-fJ", "report.json")
-        val json = JsonOutputRoot.read(outputTargets.written(TestCommandUnderTest.workspaceRoot.resolve("report.json")))
+        val (_, json) = executeWhileCoreTestRuns(thrown = None)
         json.failureMessages shouldBe Seq("the tests of core.test were still running when the build's run returned")
       }
 
       "fail naming the root" in {
-        inside(new TestCommandUnderTest(buildReturningWhileCoreTestRuns).execute("core.test")) { case Left(TestCommandFailure.NodesFailed(rootFailed, _)) =>
+        val (result, _) = executeWhileCoreTestRuns(thrown = None)
+        inside(result) { case Left(TestCommandFailure.NodesFailed(rootFailed, _)) =>
           rootFailed shouldBe true
         }
+      }
+
+      "refuse a module run entered after the build's run returns" in {
+        val (_, json) = executeWhileCoreTestRuns(thrown = None, lateModule = Some(ModuleName("api.test")))
+        json.runsOf(ModuleName("api.test")) shouldBe empty
+      }
+    }
+
+    "the build's run throws while a module's tests are still running" should {
+      "attach only what the run threw to the root" in {
+        val (_, json) = executeWhileCoreTestRuns(thrown = Some(new IllegalStateException("evaluator lost")))
+        json.failureMessages shouldBe Seq("evaluator lost")
       }
     }
 

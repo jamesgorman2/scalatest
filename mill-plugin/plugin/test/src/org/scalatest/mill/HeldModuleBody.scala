@@ -1,52 +1,37 @@
 package org.scalatest.mill
 
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
-import scala.concurrent.duration.*
+import org.scalatest.Assertions
 
 /**
- * Holds a module's tests open: the body calls `start`, which returns once the test releases it. Every wait is bounded, so
- * a condition that never holds fails the test rather than hanging it.
+ * Holds a module's tests open: the body calls `holdUntilReleased`, which returns once the test releases it. Every wait
+ * is bounded by `TestThreads.timeout`.
  */
 private[mill] final class HeldModuleBody {
 
   private val started = new CountDownLatch(1)
   private val released = new CountDownLatch(1)
+  @volatile private var heldUntilReleased = false
 
-  /** Called by the module's body: records that it started, then waits for its release. */
-  def start(): Unit = {
+  /** Called by the module's body: records that it started, then blocks until its release. */
+  def holdUntilReleased(): Unit = {
     started.countDown()
-    HeldModuleBody.await(released, "the held module's tests were never released")
+    TestThreads.await(released, "the held module's tests were never released")
+    heldUntilReleased = true
   }
 
-  def awaitStart(): Unit = HeldModuleBody.await(started, "the held module's tests never started")
+  def awaitStart(): Unit = TestThreads.await(started, "the held module's tests never started")
 
   def release(): Unit = released.countDown()
-}
 
-private[mill] object HeldModuleBody {
-
-  val timeout: FiniteDuration = 10.seconds
-
-  private def await(latch: CountDownLatch, never: String): Unit =
-    if (!latch.await(timeout.toMillis, TimeUnit.MILLISECONDS))
-      throw new IllegalStateException(never)
-
-  /** Waits until `condition` holds, and gives whether it held within the timeout. */
-  def awaitCondition(condition: => Boolean): Boolean = {
-    val deadline = timeout.fromNow
-    while (!condition && deadline.hasTimeLeft())
-      Thread.sleep(1)
-    condition
+  /**
+   * Fails the test unless the module's tests started and were held open until their release. A hold that broke throws
+   * inside the build's run or the module's body, where the test command would take it for the failure under test.
+   */
+  def shouldHaveBeenHeldUntilReleased(): Unit = {
+    if (started.getCount > 0)
+      Assertions.fail("the held module's tests never started")
+    if (!heldUntilReleased)
+      Assertions.fail("the held module's tests were not held open until their release")
   }
-
-  /** Starts a daemon thread that does what `body` does, so that a thread left waiting never keeps the test JVM running. */
-  def startThread(name: String)(body: => Unit): Thread = {
-    val thread = new Thread(() => body, name)
-    thread.setDaemon(true)
-    thread.start()
-    thread
-  }
-
-  def isParked(thread: Thread): Boolean = Set(Thread.State.WAITING, Thread.State.TIMED_WAITING).contains(thread.getState)
 }
