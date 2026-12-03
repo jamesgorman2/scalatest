@@ -28,6 +28,7 @@ final class FailuresAttachedToTheRootSpec extends AnyFeatureSpec with GivenWhenT
       And("`core.test` has a failure attached that shows the error of compiling it")
       consolidation.addModuleFailure(module, "core.test.compile failed")
       And("the root has no failure attached")
+      consolidation.root.attachments.failures shouldBe empty
 
       val root = whenTheTestCommandEnds(consolidation)
 

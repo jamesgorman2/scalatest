@@ -26,6 +26,16 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
   private def rootHolding(moduleNode: String): String =
     s"""{"kind":"root","scalaTestVersion":"${Consolidation.scalaTestVersion}","buildTool":{"name":"Mill","version":"1.3.1"},"moduleSelectors":[],"startedAt":1000,"endedAt":2000,"duration":1000,"contents":[$moduleNode]}"""
 
+  private def whenAToolValidatesTheJsonOutputHolding(moduleNode: String): Vector[String] = {
+    When("a tool validates the JSON output against consolidated.schema.json")
+    MillPluginDocuments.schemaViolationsOf(rootHolding(moduleNode))
+  }
+
+  private def thenConsolidatedSchemaShouldRefuse(violations: Vector[String]): Unit = {
+    Then("consolidated.schema.json should refuse the JSON output")
+    violations should not be empty
+  }
+
   private def keysOf(value: JsonValue): Set[String] =
     value match {
       // A config map's keys are the run's own, not the format's.
@@ -103,11 +113,9 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
       Given("a JSON output whose module holds an outcome but no failures")
       val moduleNode = """{"kind":"module","name":"core.test","outcome":"aborted","contents":[]}"""
 
-      When("the JSON output is validated against consolidated.schema.json")
-      val violations = MillPluginDocuments.schemaViolationsOf(rootHolding(moduleNode))
+      val violations = whenAToolValidatesTheJsonOutputHolding(moduleNode)
 
-      Then("consolidated.schema.json should refuse the JSON output")
-      violations should not be empty
+      thenConsolidatedSchemaShouldRefuse(violations)
     }
 
     Scenario("The JSON schema refuses a test node in a module's contents") {
@@ -115,11 +123,9 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
       val testNode = """{"kind":"test","name":"adds","label":"- adds","outcome":"succeeded","contents":[]}"""
       val moduleNode = s"""{"kind":"module","name":"core.test","contents":[$testNode]}"""
 
-      When("the JSON output is validated against consolidated.schema.json")
-      val violations = MillPluginDocuments.schemaViolationsOf(rootHolding(moduleNode))
+      val violations = whenAToolValidatesTheJsonOutputHolding(moduleNode)
 
-      Then("consolidated.schema.json should refuse the JSON output")
-      violations should not be empty
+      thenConsolidatedSchemaShouldRefuse(violations)
     }
 
     Scenario("The README links JSON.md") {

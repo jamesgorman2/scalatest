@@ -64,6 +64,11 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
       ended.write(writers)
       ended.state
     }
+
+    def rootAfterEndingInto(writers: ConsolidatedWriter*): ConsolidatedRoot = {
+      consolidation.endInto(writers*)
+      consolidation.root
+    }
   }
 
   extension (root: ConsolidatedRoot) {

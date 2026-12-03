@@ -17,7 +17,6 @@ private[consolidation] trait TestCommandSteps extends ConsolidatedRuns { this: G
 
   def whenTheTestCommandEnds(consolidation: Consolidation, writers: ConsolidatedWriter*): ConsolidatedRoot = {
     When("the test command ends")
-    consolidation.endInto(writers*)
-    consolidation.root
+    consolidation.rootAfterEndingInto(writers*)
   }
 }
