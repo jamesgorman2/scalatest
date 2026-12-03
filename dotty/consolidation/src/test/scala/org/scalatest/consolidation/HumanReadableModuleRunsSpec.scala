@@ -59,11 +59,11 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
         ("stopped", RunOutcome.Stopped, NodeOutcome.Stopped, "*** RUN STOPPED ***")
       )
     ) {
-      Scenario(s"A run that aborted or stopped shows its line: a run that $how") {
+      Scenario(s"A run that carries an outcome shows its line: a run that carries the outcome $how") {
         Given("the library directly")
-        And("run 1, fork group 0, worker index 0: suite Beta runs, run ended completed")
+        And("run 1, fork group 0, worker index 0: suite Beta runs, run carries no outcome")
         val runOne = runIn(workerAt(0, 0), Vector(suiteWithTest("Beta")), classes("samples.Beta"))
-        And(s"run 2, fork group 0, worker index 1: suite Alpha runs, run ended $how")
+        And(s"run 2, fork group 0, worker index 1: suite Alpha runs, run carries the outcome $how")
         val runTwo = runIn(workerAt(0, 1), Vector(suiteWithTest("Alpha")), classes("samples.Alpha"), endedAs)
 
         When("the library consolidates them")

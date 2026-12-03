@@ -65,8 +65,8 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
   private final case class EndedRun(description: String, closingEvent: String, endedAs: RunOutcome, carriedOutcome: NodeOutcome, abort: Option[String])
 
   private val endedRunsWithADuration = Vector(
-    EndedRun("a stopped run", "RunStopped", RunOutcome.Stopped, NodeOutcome.Stopped, abort = None),
-    EndedRun("an aborted run", "RunAborted", RunOutcome.Aborted, NodeOutcome.Aborted, abort = Some("""RunAborted(message: "out of memory", duration: 850)"""))
+    EndedRun("a run that carries the outcome stopped", "RunStopped", RunOutcome.Stopped, NodeOutcome.Stopped, abort = None),
+    EndedRun("a run that carries the outcome aborted", "RunAborted", RunOutcome.Aborted, NodeOutcome.Aborted, abort = Some("""RunAborted(message: "out of memory", duration: 850)"""))
   )
 
   private final case class NodeWithoutADuration(kind: String, name: String, line: String)
@@ -188,7 +188,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     }
 
     for (ended <- endedRunsWithADuration) {
-      Scenario(s"With `d`, ${ended.description}'s line ends with the duration its ${ended.closingEvent} carries") {
+      Scenario(s"With `d`, the line of ${ended.description} ends with the duration its ${ended.closingEvent} carries") {
         Given(s"${ended.description}, whose ${ended.closingEvent} carries a duration of 850 milliseconds")
         val eventStream = assembledEventStream(
           Vector(calculatorSuiteWith(BuiltExecution.succeeded)),
