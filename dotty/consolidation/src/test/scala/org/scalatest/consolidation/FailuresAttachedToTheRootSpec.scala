@@ -1,0 +1,54 @@
+package org.scalatest.consolidation
+
+import org.scalatest.GivenWhenThen
+import org.scalatest.featurespec.AnyFeatureSpec
+import org.scalatest.matchers.should
+
+final class FailuresAttachedToTheRootSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with OutcomeSteps {
+
+  Feature("Failures attached to the root") {
+    info("The root is the node of the consolidated output that stands for the test command as a whole. The root contains the test command's modules.")
+    info("A root failure is an exception that the test command captures while the consolidation is open, and that cannot be attributed to a module, a run or a test.")
+    info("An example of a root failure is the exception that Mill's evaluation of the selected modules' tests throws.")
+
+    info("Rule: The root has the outcome aborted when a failure is attached to it, and no outcome otherwise")
+
+    Scenario("The root with a failure attached has the outcome aborted") {
+      val consolidation = givenTheBuildHasCoreTest()
+      And("the root has a failure attached")
+      consolidation.addRootFailure("evaluator lost")
+
+      val root = whenTheTestCommandEnds(consolidation)
+
+      Then("the root should have the outcome aborted")
+      root.outcome shouldBe Some(NodeOutcome.Aborted)
+    }
+
+    Scenario("The root has no outcome when only a module has a failure attached") {
+      val consolidation = givenTheBuildHasCoreTest()
+      And("`core.test` has a failure attached that shows the error of compiling it")
+      consolidation.addModuleFailure(module, "core.test.compile failed")
+      And("the root has no failure attached")
+
+      val root = whenTheTestCommandEnds(consolidation)
+
+      Then("the root should have no outcome")
+      root.outcome shouldBe None
+    }
+
+    info("Rule: The human-readable output shows the root as aborted when a failure is attached to it")
+
+    Scenario("The human-readable output shows the root with a failure attached as aborted") {
+      val consolidation = givenTheBuildHasCoreTest()
+      And("the root has a failure attached")
+      consolidation.addRootFailure("evaluator lost")
+
+      When("the test command ends")
+      val output = new HumanReadableLines
+      consolidation.endInto(output.uncoloured)
+
+      Then("the human-readable output should show the root as aborted")
+      output.lines.map(_.trim) should contain("*** CONSOLIDATED TESTS ABORTED ***")
+    }
+  }
+}

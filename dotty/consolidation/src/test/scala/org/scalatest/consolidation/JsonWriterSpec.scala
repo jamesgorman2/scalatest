@@ -293,7 +293,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       }
     }
 
-    "its run carries the outcome aborted, but its event stream holds no RunAborted" should {
+    "its run has the outcome aborted, but its event stream holds no RunAborted" should {
       "have no message" in {
         runNodeCarrying(Some(NodeOutcome.Aborted), assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted), abort = None))).keys should not contain "message"
       }

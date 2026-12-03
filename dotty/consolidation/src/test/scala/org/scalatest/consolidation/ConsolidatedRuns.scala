@@ -138,6 +138,8 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   def outputOfRuns(runs: AssembledRun*): ColourMarkedOutput = humanReadableOutputOf(rootOfRuns(runs*))
 
+  def outputOfRunsCarrying(runs: (Option[NodeOutcome], AssembledRun)*): ColourMarkedOutput = humanReadableOutputOf(rootOfRunsCarrying(runs*))
+
   def outputOfRunHolding(topLevelSuites: BuiltNode.Suite*): ColourMarkedOutput = outputOfRuns(runHolding(topLevelSuites*))
 
   /** Matches an output whose tree lines, with colour markers removed, show the lines `outline` names:

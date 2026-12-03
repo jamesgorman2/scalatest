@@ -188,8 +188,8 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     }
 
     for (ended <- endedRunsWithADuration) {
-      Scenario(s"With `d`, the line of a run that carries the outcome ${ended.outcomeName} ends with the duration its ${ended.closingEvent} carries") {
-        Given(s"a run carries the outcome ${ended.outcomeName}")
+      Scenario(s"With `d`, the line of a run that has the outcome ${ended.outcomeName} ends with the duration its ${ended.closingEvent} carries") {
+        Given(s"a run has the outcome ${ended.outcomeName}")
         And(s"the run's ${ended.closingEvent} carries a duration of 850 milliseconds")
         val eventStream = assembledEventStream(
           Vector(calculatorSuiteWith(BuiltExecution.succeeded)),

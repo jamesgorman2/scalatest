@@ -59,14 +59,14 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
         ("stopped", RunOutcome.Stopped, NodeOutcome.Stopped, "*** RUN STOPPED ***")
       )
     ) {
-      Scenario(s"A run that carries an outcome shows its line: a run that carries the outcome $outcomeName") {
+      Scenario(s"A run that has an outcome shows its line: a run that has the outcome $outcomeName") {
         val runs = DataTable.of("run", "suite", "outcome")(Vector("1", "Beta", "none"), Vector("2", "Alpha", outcomeName))
         Given(s"the module `core.test` has these runs:\n$runs")
         val runOne = runIn(workerAt(0, 0), Vector(suiteWithTest("Beta")), classes("samples.Beta"))
         val runTwo = runIn(workerAt(0, 1), Vector(suiteWithTest("Alpha")), classes("samples.Alpha"), endedAs)
 
         When("the library consolidates them")
-        val output = humanReadableOutputOf(rootOfRunsCarrying(None -> runOne, Some(carriedOutcome) -> runTwo))
+        val output = outputOfRunsCarrying(None -> runOne, Some(carriedOutcome) -> runTwo)
 
         Then(s"Beta sits under the module's line, then run 2's line holds Alpha and $line")
         output.plainTree shouldBe

@@ -11,8 +11,8 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
 
   Feature("Runs and the root fed directly to the consolidation library") {
 
-    Scenario("A run node records the outcome its run carries: a run that carries no outcome") {
-      Given("a run carries no outcome")
+    Scenario("A run node records its run's outcome: a run that has no outcome") {
+      Given("a run has no outcome")
       When("the library writes the JSON output")
       val runNode = runNodeCarrying(None, runEndedAs(RunOutcome.Completed)())
 
@@ -20,8 +20,8 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
       runNode.keys should not contain "outcome"
     }
 
-    Scenario("A run node records the outcome its run carries: a run that carries the outcome stopped") {
-      Given("a run carries the outcome stopped")
+    Scenario("A run node records its run's outcome: a run that has the outcome stopped") {
+      Given("a run has the outcome stopped")
       When("the library writes the JSON output")
       val runNode = runNodeCarrying(Some(NodeOutcome.Stopped), runEndedAs(RunOutcome.Stopped)())
 
@@ -29,18 +29,13 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
       runNode("outcome") shouldBe text("stopped")
     }
 
-    Scenario("A run node records the outcome its run carries: a run that carries the outcome aborted, with its RunAborted's message") {
-      Given("a run carries the outcome aborted")
-      And("the run's RunAborted carries the message boom")
-      val run = assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted), abort = Some(runAbortedBy("""RunAborted(message: "boom")"""))))
-
+    Scenario("A run node records its run's outcome: a run that has the outcome aborted") {
+      Given("a run has the outcome aborted")
       When("the library writes the JSON output")
-      val runNode = runNodeCarrying(Some(NodeOutcome.Aborted), run)
+      val runNode = runNodeCarrying(Some(NodeOutcome.Aborted), runEndedAs(RunOutcome.Aborted)())
 
       Then("the run node should hold \"outcome\": \"aborted\"")
       runNode("outcome") shouldBe text("aborted")
-      And("the run node should hold \"message\": \"boom\"")
-      runNode("message") shouldBe text("boom")
     }
 
     Scenario("A test open when its suite aborts is aborted, ended by the suite's abort, with no message of its own") {
@@ -66,8 +61,8 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
       test.keys should not contain "message"
     }
 
-    Scenario("The root node holds the outcome the root carries") {
-      Given("the root carries the outcome aborted")
+    Scenario("The root node holds the root's outcome") {
+      Given("the root has the outcome aborted")
 
       When("the library writes the JSON output")
       val root = jsonOutputOf(consolidatedRoot(modules = Vector.empty, outcome = Some(NodeOutcome.Aborted))).root

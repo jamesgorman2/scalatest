@@ -23,6 +23,9 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
     (fromBullets ++ fromLists ++ fromShapes).map(_.group(1)).toSet
   }
 
+  private def rootHolding(moduleNode: String): String =
+    s"""{"kind":"root","scalaTestVersion":"${Consolidation.scalaTestVersion}","buildTool":{"name":"Mill","version":"1.3.1"},"moduleSelectors":[],"startedAt":1000,"endedAt":2000,"duration":1000,"contents":[$moduleNode]}"""
+
   private def keysOf(value: JsonValue): Set[String] =
     value match {
       // A config map's keys are the run's own, not the format's.
@@ -99,10 +102,18 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("The JSON schema refuses a module's outcome without its failures") {
       Given("a JSON output whose module holds an outcome but no failures")
       val moduleNode = """{"kind":"module","name":"core.test","outcome":"aborted","contents":[]}"""
-      val root = s"""{"kind":"root","scalaTestVersion":"${Consolidation.scalaTestVersion}","moduleSelectors":[],"contents":[$moduleNode]}"""
 
       Then("it does not validate against consolidated.schema.json")
-      MillPluginDocuments.schemaViolationsOf(root) should not be empty
+      MillPluginDocuments.schemaViolationsOf(rootHolding(moduleNode)) should not be empty
+    }
+
+    Scenario("The JSON schema refuses a test node in a module's contents") {
+      Given("a JSON output whose module holds a test node in its contents")
+      val testNode = """{"kind":"test","name":"adds","label":"- adds","outcome":"succeeded","contents":[]}"""
+      val moduleNode = s"""{"kind":"module","name":"core.test","contents":[$testNode]}"""
+
+      Then("it does not validate against consolidated.schema.json")
+      MillPluginDocuments.schemaViolationsOf(rootHolding(moduleNode)) should not be empty
     }
 
     Scenario("The README links JSON.md") {

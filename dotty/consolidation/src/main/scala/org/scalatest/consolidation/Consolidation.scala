@@ -148,8 +148,10 @@ final class Consolidation private[consolidation](
     }
 
   /**
-   * Attaches to the root the message of a failure of a runner that is not a run. This fails the test command.
-   * The root's failures follow its captured lines, in the order in which they were attached.
+   * Attaches to the root the message of a failure that belongs to no module, run or test, such as an exception that
+   * the build tool throws while it runs the modules' tests. This fails the test command, and the root then has the
+   * outcome `NodeOutcome.Aborted`. The root's failures follow its captured lines, in the order in which they were
+   * attached.
    *
    * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */

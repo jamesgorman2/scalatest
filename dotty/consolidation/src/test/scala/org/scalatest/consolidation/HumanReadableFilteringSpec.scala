@@ -514,7 +514,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     for (line <- Vector("[core.test]", "Run 1:", "CalculatorSuite:")) {
       Scenario(s"Under `c`, the line `$line` of a node holding only a succeeded test is kept") {
         Given("a run of CalculatorSuite, which holds only the succeeded test adds")
-        And("the run carries the outcome stopped")
+        And("the run has the outcome stopped")
         When("the library consolidates it into an output with `c`")
         val lines = linesOfRootUnder(SucceededTests)(rootOfAStoppedRun)
 
