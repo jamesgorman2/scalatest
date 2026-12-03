@@ -122,7 +122,6 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
       }
   }
 
-  /** A node's failures and captured lines in the order attached: the node's `Attachments`, and a scenario's data table of them. */
   final case class AttachedInOrder(attached: Attached*) {
 
     def attachments: Attachments =

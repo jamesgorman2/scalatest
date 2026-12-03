@@ -216,9 +216,9 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
   Feature("Runs that abort or stop") {
 
     Scenario("A run aborted by a test's fatal error shows its open nodes aborted, and its abort last under the run's line") {
-      Given("a run aborts while a suite, two scopes and a test are open")
+      Given("a run aborted while a suite, two scopes and a test were open")
       And("the run carries the outcome aborted")
-      And("a captured stderr line is fed after the alert attached to the run")
+      And("a captured stderr line was fed after the run's alert that the test was still running")
       When("the library consolidates it")
       val output = outputOfRunCarrying(NodeOutcome.Aborted, abortedRun*)
 
@@ -337,7 +337,6 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       val output = outputOfRunCarrying(NodeOutcome.Aborted, TestRunPart.Events(eventLog))
 
       Then("the run's abort line holds the first RunAborted's message and throwable, and nothing of the second")
-      And("the first RunAborted's message keeps its trailing space")
       linesFromRunLineOf(output) shouldBe
         """Run 1:
           |  *** RUN ABORTED ***
