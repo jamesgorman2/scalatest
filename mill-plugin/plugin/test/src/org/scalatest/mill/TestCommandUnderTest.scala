@@ -35,6 +35,10 @@ private[mill] final class TestCommandUnderTest(
     ).execute(arguments)
   }
 
+  /** Runs the test command on the modules that `selectors` name, writing its JSON output to `report`. */
+  def executeWritingJsonOutput(report: Path, selectors: Seq[String], arguments: Seq[String] = Nil): Either[TestCommandFailure, Unit] =
+    execute(((selectors :+ "-fJ" :+ report.toString) ++ arguments)*)
+
   def stdout: Seq[String] = stdoutLines.toSeq
 
   def stdoutWithoutColourOrIndent: Seq[String] = HumanReadableLines.withoutColourOrIndent(stdout)

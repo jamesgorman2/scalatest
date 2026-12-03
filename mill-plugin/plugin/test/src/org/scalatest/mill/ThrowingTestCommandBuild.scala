@@ -17,11 +17,10 @@ private[mill] final class ThrowingTestCommandBuild private (
   override def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] = {
     val failureOf = build.run(Nil, classGlobs, consolidation)
     evaluationThrows.foreach(thrown => throw thrown)
-    module =>
-      failureReadThrows.get(module.name) match {
-        case Some(thrown) => throw thrown
-        case None => failureOf(module)
-      }
+    module => {
+      failureReadThrows.get(module.name).foreach(thrown => throw thrown)
+      failureOf(module)
+    }
   }
 }
 

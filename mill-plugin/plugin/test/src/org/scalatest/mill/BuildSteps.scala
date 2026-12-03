@@ -8,6 +8,8 @@ private[mill] trait BuildSteps { this: GivenWhenThen & should.Matchers =>
 
   protected val unresolvedDependency: String = "com.example:absent_3:0.0.1"
 
+  protected val resolutionFailure: String = s"Resolution failed for 1 modules:\n--------------------------------------------\n  $unresolvedDependency \n\tnot found"
+
   protected def givenTheBackground(): TestCommandWorld = {
     givenABuildThatAddsThePlugin()
     And(
@@ -37,9 +39,7 @@ private[mill] trait BuildSteps { this: GivenWhenThen & should.Matchers =>
 
   protected def failsToResolveItsDependencies(keyword: String => Unit, world: TestCommandWorld, module: String): Unit = {
     keyword(s"`$module` fails to resolve its dependencies")
-    world.changeBuild(
-      _.withCheckFailing(ModuleName(module), s"Resolution failed for 1 modules:\n--------------------------------------------\n  $unresolvedDependency \n\tnot found")
-    )
+    world.changeBuild(_.withCheckFailing(ModuleName(module), resolutionFailure))
   }
 
   protected def failsToCompile(keyword: String => Unit, world: TestCommandWorld, module: String): Unit = {

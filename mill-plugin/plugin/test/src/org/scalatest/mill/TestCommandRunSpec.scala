@@ -137,16 +137,24 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     }
 
     "reading a module's failure from the build's results throws" should {
-      "attach what it threw to the root" in {
-        val outputTargets = new RecordingOutputTargets
-        val build = ThrowingTestCommandBuild.failureReadThrowing(
+      def buildWhoseFailureReadThrows: TestCommandBuild[Unit] =
+        ThrowingTestCommandBuild.failureReadThrowing(
           new RecordingTestCommandBuild(Seq(jvmModule("core.test"))),
           ModuleName("core.test"),
           new IllegalStateException("results lost")
         )
-        new TestCommandUnderTest(build, outputTargets.at).execute("core.test", "-fJ", "report.json")
+
+      "attach what it threw to the root" in {
+        val outputTargets = new RecordingOutputTargets
+        new TestCommandUnderTest(buildWhoseFailureReadThrows, outputTargets.at).execute("core.test", "-fJ", "report.json")
         val json = JsonOutputRoot.read(outputTargets.written(TestCommandUnderTest.workspaceRoot.resolve("report.json")))
         json.failureMessages shouldBe Seq("results lost")
+      }
+
+      "fail naming the root" in {
+        inside(new TestCommandUnderTest(buildWhoseFailureReadThrows).execute("core.test")) { case Left(TestCommandFailure.NodesFailed(rootFailed, _)) =>
+          rootFailed shouldBe true
+        }
       }
     }
 

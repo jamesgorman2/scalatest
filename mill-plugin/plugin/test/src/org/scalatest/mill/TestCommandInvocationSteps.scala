@@ -29,24 +29,15 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
   )(selectors: String*): Either[TestCommandFailure, Unit] = {
     val flags = millFlags.fold("")(named => s"$named and ")
     When(s"the test command is invoked with ${flags}the module selector${if (selectors.size == 1) "" else "s"} ${selectors.mkString(" ")}")
-    executeWritingJsonOutput(testCommand, outputFiles, report, selectors, Nil)
+    testCommand.executeWritingJsonOutput(outputFiles.pathOf(report), selectors)
   }
 
   protected def whenInvokedWithTheArguments(testCommand: TestCommandUnderTest, outputFiles: WorkspaceOutputFiles, report: String, selectors: Seq[String])(
       arguments: String*
   ): Either[TestCommandFailure, Unit] = {
     When(s"the test command is invoked with ${arguments.mkString(" ")}")
-    executeWritingJsonOutput(testCommand, outputFiles, report, selectors, arguments)
+    testCommand.executeWritingJsonOutput(outputFiles.pathOf(report), selectors, arguments)
   }
-
-  private def executeWritingJsonOutput(
-      testCommand: TestCommandUnderTest,
-      outputFiles: WorkspaceOutputFiles,
-      report: String,
-      selectors: Seq[String],
-      arguments: Seq[String]
-  ): Either[TestCommandFailure, Unit] =
-    testCommand.execute(((selectors :+ "-fJ" :+ outputFiles.pathOf(report).toString) ++ arguments)*)
 
   protected def priyaIsRunningTheTestCommandOn(keyword: String => Unit, world: TestCommandWorld, report: String, modules: String*): TestCommandInvocation = {
     keyword(s"Priya is running the test command on ${TestCommandInvocationSteps.named(modules)}")
@@ -63,9 +54,9 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
     invocation.runWhileTheEvaluationThrows(thrown)
   }
 
-  protected def whenMillThrowsWhileTheTestCommandChecksForTheOwnFailureOf(invocation: TestCommandInvocation, module: String): Either[TestCommandFailure, Unit] = {
+  protected def whenMillThrowsWhileTheTestCommandChecksForItsOwnFailure(invocation: TestCommandInvocation, module: String): Either[TestCommandFailure, Unit] = {
     When(s"Mill throws an exception while the test command checks `$module` for its own failure")
-    invocation.runWhileReadingTheFailureOfThrows(ModuleName(module), new IllegalStateException("results lost"))
+    invocation.runWhileCheckingAModuleForItsOwnFailureThrows(ModuleName(module), new IllegalStateException("results lost"))
   }
 
   protected def failureMessageOf(result: Either[TestCommandFailure, Unit]): String =

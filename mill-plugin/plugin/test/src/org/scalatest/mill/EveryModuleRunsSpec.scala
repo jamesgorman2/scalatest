@@ -66,7 +66,7 @@ final class EveryModuleRunsSpec
     Scenario("broken.test does not compile, flags --keep-going") {
       val world = givenTheSeveralModulesBackground()
       Given("the build also has the JVM test module broken.test, which tests with com.edc::scalatest at the release under test and whose sources do not compile")
-      world.changeBuild(_.withModuleFailingUpstreamOfItsTests(brokenTest, UpstreamTaskFailure.of(TaskName("broken.test.compile"), "Compilation failed")))
+      world.changeBuild(_.withModuleFailingUpstreamOfItsTests(brokenTest, compileFailureOf(brokenTest)))
       val result = whenInvokedWithTheModuleSelectors(world, report, Some("the flags --keep-going"))(brokenTestSelectors*)
 
       brokenTestShouldAbortWhileAlphaAndBetaRun(world, result, "broken.test.compile Compilation failed")
@@ -77,15 +77,10 @@ final class EveryModuleRunsSpec
       Given(
         "the build also has the JVM test module broken.test, which tests with com.edc::scalatest at the release under test and whose mvnDeps holds com.example::absent:0.0.1, which no repository the build uses holds"
       )
-      world.changeBuild(
-        _.withModuleFailingItsCheck(
-          brokenTest,
-          "Resolution failed for 1 modules:\n--------------------------------------------\n  com.example:absent_3:0.0.1 \n\tnot found"
-        )
-      )
+      world.changeBuild(_.withModuleFailingItsCheck(brokenTest, resolutionFailure))
       val result = whenInvokedWithTheModuleSelectors(world, report, Some("no flags"))(brokenTestSelectors*)
 
-      brokenTestShouldAbortWhileAlphaAndBetaRun(world, result, "com.example:absent_3:0.0.1")
+      brokenTestShouldAbortWhileAlphaAndBetaRun(world, result, unresolvedDependency)
     }
 
     Scenario("A test of alpha.test fails and the JSON output cannot be written") {
