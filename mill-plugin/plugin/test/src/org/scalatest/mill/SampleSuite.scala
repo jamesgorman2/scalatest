@@ -76,7 +76,6 @@ private[mill] object SampleSuite {
 
   val calculatorSuite: SampleSuite = SampleSuite("CalculatorSuite", Seq(SampleTest("adds two numbers", stdoutLines = Seq("dividing now"))))
 
-  /** StackSuite, holding only the test `test`, which succeeds. */
   def stackSuiteHoldingOnly(test: String): SampleSuite = SampleSuite("StackSuite", Seq(SampleTest(test)))
 
   def holdingOneTest(name: String): SampleSuite = SampleSuite(name, Seq(SampleTest("t")))

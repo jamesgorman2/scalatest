@@ -25,11 +25,10 @@ private[mill] final class MillTestCommandBuild(evaluator: Evaluator, ctx: TaskCt
       moduleRuns: Seq[ModuleRun[MillTestModule]],
       classGlobs: Seq[ClassGlob],
       consolidation: Consolidation
-  ): RunnableModule[MillTestModule] => Option[String] = {
+  ): ModuleRun[MillTestModule] => Option[String] = {
     val workerCharset = OutputCapture.workerCharset(systemProperty)
-    val moduleRunOf = moduleRuns.map(moduleRun => moduleRun.module -> moduleRun).toMap
     val runResults = resultsOf(moduleRuns)(moduleRun => moduleRunTask(moduleRun, classGlobs, consolidation, workerCharset))
-    module => runResults(moduleRunOf(module)).left.toOption
+    moduleRun => runResults(moduleRun).left.toOption
   }
 
   // Mill's filesystem checker refuses writes outside this task's `dest`, such as to the files the -f arguments name.
@@ -42,7 +41,8 @@ private[mill] final class MillTestCommandBuild(evaluator: Evaluator, ctx: TaskCt
   }
 
   // Each module's tests run in this task's body, downstream of only that module's inputs, so they start once that
-  // module's inputs are evaluated.
+  // module's inputs are evaluated. Where the module run refuses its body, the task runs none of the module's tests and
+  // succeeds.
   private def moduleRunTask(
       moduleRun: ModuleRun[MillTestModule],
       classGlobs: Seq[ClassGlob],

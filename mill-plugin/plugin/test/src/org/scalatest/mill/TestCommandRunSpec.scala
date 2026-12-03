@@ -49,7 +49,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       case Some(module) => invocation.enterAfterTheFailure(module)
       case None => invocation.holdTestsStarted(ModuleName("core.test"))
     }
-    thrown.foreach(invocation.theEvaluationHasThrown)
+    thrown.foreach(invocation.throwFromTheEvaluation)
     (invocation.run(), world.outputFiles.jsonRoot("report.json"))
   }
 
@@ -60,7 +60,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
   private final class BuildEnteringEachModuleRun(body: () => Unit, failure: Option[String])
       extends ForwardingTestCommandBuild(new RecordingTestCommandBuild(Seq(jvmModule("core.test")))) {
 
-    override def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] = {
+    override def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): ModuleRun[Unit] => Option[String] = {
       moduleRuns.foreach { moduleRun =>
         try {
           moduleRun.enter(body())
@@ -241,7 +241,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     "the build's run starts no module's tests and gives no failure for them, and no root failure occurs" should {
       "succeed, giving no module a failure" in {
         val build = new ForwardingTestCommandBuild(new RecordingTestCommandBuild(Seq(jvmModule("core.test")))) {
-          override def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] =
+          override def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): ModuleRun[Unit] => Option[String] =
             _ => None
         }
         new TestCommandUnderTest(build).execute("core.test") shouldBe Right(())

@@ -9,7 +9,7 @@ private[mill] abstract class ForwardingTestCommandBuild(build: => TestCommandBui
 
   def check(modules: Seq[SelectedModule[Unit]]): SelectedModule[Unit] => Either[String, ModuleCheck] = build.check(modules)
 
-  def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] =
+  def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): ModuleRun[Unit] => Option[String] =
     build.run(moduleRuns, classGlobs, consolidation)
 
   def allowingWritesAnywhere[A](write: => A): A = build.allowingWritesAnywhere(write)

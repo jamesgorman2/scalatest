@@ -16,8 +16,7 @@ final class FailuresAttachedToTheRootSpec
 
   private def anException: Throwable = new IllegalStateException("evaluator lost")
 
-  private def givenTheCoreTestBackground(): TestCommandWorld = {
-    val world = TestCommandWorld.withSuites()
+  private def givenTheCoreTestBackground(world: TestCommandWorld = TestCommandWorld.withSuites()): TestCommandWorld = {
     theBuildHasTheJvmTestModule(Given, world, "core.test")
     world
   }
@@ -46,9 +45,7 @@ final class FailuresAttachedToTheRootSpec
         whenMillsEvaluationThrows(invocation, "an out-of-memory error", new OutOfMemoryError("Java heap space"))
       }
 
-      Then("the test command should write no consolidated output")
-      world.outputFiles.exists(report) shouldBe false
-      world.testCommand.stdout shouldBe empty
+      theTestCommandShouldWriteNoConsolidatedOutput(Then, world, report)
     }
 
     info("Rule: After a root failure, each test of a module whose tests started has an outcome")
@@ -93,7 +90,8 @@ final class FailuresAttachedToTheRootSpec
     info("Rule: No module's tests start after a root failure")
 
     Scenario("A module whose tests have not started at a root failure runs none of them") {
-      val world = givenTheCoreTestBackground()
+      // The gate's rule needs a module run entered once the root has a failure.
+      val world = givenTheCoreTestBackground(TestCommandWorld.enteringNotStartedModulesAfterTheFailure())
       theBuildHasTheJvmTestModule(Given, world, "api.test")
       val invocation = priyaIsRunningTheTestCommandOn(And, world, report, "core.test", "api.test")
       theTestsOfTheModuleHaveNotStarted(And, invocation, "api.test")
@@ -104,6 +102,7 @@ final class FailuresAttachedToTheRootSpec
     }
 
     info("Rule: After a root failure, each module has its own failure attached where the test command can read it")
+    info("The test command can always read the failure of resolving a module's dependencies.")
 
     Scenario("A module whose dependencies failed to resolve has that failure attached after a root failure") {
       val world = givenTheCoreTestBackground()
@@ -165,6 +164,8 @@ final class FailuresAttachedToTheRootSpec
     }
 
     info("Rule: Mill's report that the test command failed names the root only when a failure is attached to it")
+    info("Where every `-fH` and `-fJ` file is written, Mill's report names the root whenever a failure is attached to the root.")
+    info("Where an `-fH` or `-fJ` file cannot be written, Mill's report names each file that cannot be written, and does not name the root.")
 
     Scenario("Mill's report of the failed test command names the failed root") {
       val world = givenTheCoreTestBackground()
@@ -172,8 +173,7 @@ final class FailuresAttachedToTheRootSpec
 
       val result = whenMillsEvaluationThrows(invocation, "an exception", anException)
 
-      Then("Mill's report that the test command failed should name the root as failed")
-      failureMessageOf(result) should (startWith("The root") and endWith("failed"))
+      millsReportShouldNameTheRootAsFailed(Then, result)
     }
 
     Scenario("Mill's report of a failed module leaves out the root") {
@@ -182,8 +182,7 @@ final class FailuresAttachedToTheRootSpec
 
       val result = whenPriyaRunsTheTestCommandOn(world, report, "core.test")
 
-      Then("Mill's report that the test command failed should not name the root")
-      failureMessageOf(result) should not include "root"
+      millsReportShouldNotNameTheRoot(Then, result)
     }
   }
 }

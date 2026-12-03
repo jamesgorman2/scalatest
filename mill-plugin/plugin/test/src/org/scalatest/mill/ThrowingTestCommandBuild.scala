@@ -16,12 +16,12 @@ private[mill] final class ThrowingTestCommandBuild private (
     failureReadThrows: Map[ModuleName, Throwable]
 ) extends ForwardingTestCommandBuild(build) {
 
-  override def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] = {
+  override def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): ModuleRun[Unit] => Option[String] = {
     val failureOf = build.run(moduleRuns.filter(moduleRun => modulesWhoseTestsEnd.contains(moduleRun.module.name)), classGlobs, consolidation)
     evaluationThrows.foreach(thrown => throw thrown)
-    module => {
-      failureReadThrows.get(module.name).foreach(thrown => throw thrown)
-      failureOf(module)
+    moduleRun => {
+      failureReadThrows.get(moduleRun.module.name).foreach(thrown => throw thrown)
+      failureOf(moduleRun)
     }
   }
 }

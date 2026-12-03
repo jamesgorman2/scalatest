@@ -55,7 +55,7 @@ private[mill] final class RecordingTestCommandBuild(
     module => checkFailures.get(module.name).toLeft(checks.getOrElse(module.name, RecordingTestCommandBuild.runnableCheck))
   }
 
-  def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] = {
+  def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): ModuleRun[Unit] => Option[String] = {
     moduleRuns.foreach { moduleRun =>
       val module = moduleRun.module
       steps.take(s"run ${module.name.value}")
@@ -64,7 +64,7 @@ private[mill] final class RecordingTestCommandBuild(
         moduleRun.enter(runTests(module, classGlobs, consolidation))
     }
     modulesAskedToRun = modulesAskedToRun ++ moduleRuns.map(_.module)
-    module => upstreamFailures.get(module.name)
+    moduleRun => upstreamFailures.get(moduleRun.module.name)
   }
 
   private def runTests(module: RunnableModule[Unit], classGlobs: Seq[ClassGlob], consolidation: Consolidation): Unit = {
@@ -78,7 +78,10 @@ private[mill] final class RecordingTestCommandBuild(
     suites.get(module.name) match {
       case Some(moduleSuites) =>
         val keptSuites = moduleSuites.filter(suite => ClassGlob.keeping(classGlobs)(suite.className)).map(_.recordingRunsIn(testsRun))
-        eventClock.fold(SampleSuite.addRun(consolidation, module.name, keptSuites))(now => SampleSuite.addRun(consolidation, module.name, keptSuites, now))
+        eventClock match {
+          case Some(now) => SampleSuite.addRun(consolidation, module.name, keptSuites, now)
+          case None => SampleSuite.addRun(consolidation, module.name, keptSuites)
+        }
       case None => consolidation.addModuleOutput(module.name, CapturedLine.Stdout(s"${module.name.value} ran"))
     }
 

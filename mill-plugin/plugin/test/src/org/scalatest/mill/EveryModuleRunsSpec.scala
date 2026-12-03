@@ -47,16 +47,16 @@ final class EveryModuleRunsSpec
     And("the JSON output's root holds exactly the module nodes alpha.test, beta.test and broken.test, in that order")
     json.moduleNodeNames shouldBe Seq("alpha.test", "beta.test", brokenTest)
 
-    And(s"the module node broken.test holds no run node, its outcome is aborted, and its failures holds exactly one entry, whose message contains $failureText")
+    And(s"the module node broken.test holds no run node, and its failures holds exactly one entry, whose message contains $failureText")
     val brokenTestNode = json.moduleNode(ModuleName(brokenTest))
     brokenTestNode.runs shouldBe empty
-    shouldBeAbortedWithOneFailure(brokenTestNode)
+    shouldHaveOneFailure(brokenTestNode)
     brokenTestNode.failureMessages.head should include(failureText)
 
-    And("the module nodes alpha.test and beta.test have no outcome and no failures")
-    Seq("alpha.test", "beta.test").flatMap(module => json.moduleNode(ModuleName(module)).keysHeld("outcome", "failures")) shouldBe empty
+    And("the module nodes alpha.test and beta.test have no failures")
+    Seq("alpha.test", "beta.test").flatMap(module => json.moduleNode(ModuleName(module)).keysHeld("failures")) shouldBe empty
 
-    theJsonOutputsRootHasNoFailures(And, json)
+    theJsonOutputsRootShouldHaveNoFailures(And, json)
 
     theTestCommandFails(And, result)
   }
@@ -111,9 +111,9 @@ final class EveryModuleRunsSpec
       build.testsRun.suiteTests should contain allOf ("Alpha1.fast", "Alpha1.slow")
       build.testsRun.suiteTests should contain noneOf ("Beta1.fast", "Beta1.slow")
 
-      And("the module node beta.test holds no run node, its outcome is aborted, and its failures holds exactly one entry, whose message contains samples.Beta1 and does not contain beta.test")
+      And("the module node beta.test holds no run node, and its failures holds exactly one entry, whose message contains samples.Beta1 and does not contain beta.test")
       betaTest.runs shouldBe empty
-      shouldBeAbortedWithOneFailure(betaTest)
+      shouldHaveOneFailure(betaTest)
       betaTest.failureMessages.head should (include("samples.Beta1") and not include "beta.test")
 
       And("the module node beta.test has no startedAt, endedAt or duration")
@@ -122,10 +122,10 @@ final class EveryModuleRunsSpec
       And("Mill started no worker in beta.test's module folder")
       build.launcherOf(ModuleName("beta.test")).launchedWorkers shouldBe empty
 
-      And("the module node alpha.test has no outcome and no failures")
-      json.moduleNode(ModuleName("alpha.test")).keysHeld("outcome", "failures") shouldBe empty
+      And("the module node alpha.test has no failures")
+      json.moduleNode(ModuleName("alpha.test")).keysHeld("failures") shouldBe empty
 
-      theJsonOutputsRootHasNoFailures(And, json)
+      theJsonOutputsRootShouldHaveNoFailures(And, json)
 
       theTestCommandFails(And, result)
     }

@@ -71,7 +71,7 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
 
   protected def theTestsOfTheModuleHaveNotStarted(keyword: String => Unit, invocation: TestCommandInvocation, module: String): Unit = {
     keyword(s"the tests of `$module` have not started")
-    invocation.enterAfterTheFailure(ModuleName(module))
+    invocation.leaveTestsNotStarted(ModuleName(module))
   }
 
   protected def theTestsOfTheModuleHaveEnded(keyword: String => Unit, invocation: TestCommandInvocation, module: String): Unit = {
@@ -81,7 +81,7 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
 
   protected def millsEvaluationHasThrown(keyword: String => Unit, invocation: TestCommandInvocation, thrown: Throwable): Unit = {
     keyword("Mill's evaluation of the selected modules' tests has thrown an exception")
-    invocation.theEvaluationHasThrown(thrown)
+    invocation.throwFromTheEvaluation(thrown)
   }
 
   protected def whenMillsTestDiscoveryThrows(invocation: TestCommandInvocation, module: String, message: String): Either[TestCommandFailure, Unit] = {
@@ -123,6 +123,16 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
   ): Unit = {
     keyword(s"Mill reports that the test command failed, with a message $messageDescription")
     failureMessageShouldInclude(result, messageTexts)
+  }
+
+  protected def millsReportShouldNameTheRootAsFailed(keyword: String => Unit, result: Either[TestCommandFailure, Unit]): Unit = {
+    keyword("Mill's report that the test command failed should name the root as failed")
+    failureMessageOf(result) should (startWith("The root") and endWith("failed"))
+  }
+
+  protected def millsReportShouldNotNameTheRoot(keyword: String => Unit, result: Either[TestCommandFailure, Unit]): Unit = {
+    keyword("Mill's report that the test command failed should not name the root")
+    failureMessageOf(result) should not include "root"
   }
 
   private def failureMessageShouldInclude(result: Either[TestCommandFailure, Unit], texts: Seq[String]): Unit = {

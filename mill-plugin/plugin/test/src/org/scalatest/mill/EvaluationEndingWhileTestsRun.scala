@@ -26,7 +26,7 @@ private[mill] final class EvaluationEndingWhileTestsRun(
     thrown: Option[Throwable]
 ) extends ForwardingTestCommandBuild(build) {
 
-  override def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] = {
+  override def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): ModuleRun[Unit] => Option[String] = {
     val testCommandThread = Thread.currentThread()
     def enter(module: ModuleName): Unit = {
       val moduleRun = moduleRuns.find(_.module.name == module).getOrElse(throw new IllegalArgumentException(s"no module run of ${module.value}"))

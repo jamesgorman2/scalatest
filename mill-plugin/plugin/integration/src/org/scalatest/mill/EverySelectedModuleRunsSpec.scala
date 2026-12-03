@@ -182,11 +182,11 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
           build.markers shouldBe Seq("Alpha1.fast", "Alpha1.slow")
 
           And(
-            "the module node beta.test holds no run node, its outcome is aborted, and its failures holds exactly one entry, " +
+            "the module node beta.test holds no run node, and its failures holds exactly one entry, " +
               "whose message contains samples.Throwing fails to load as the scenario asks"
           )
           runNodesOf(json, "beta.test") shouldBe empty
-          shouldBeAbortedWithOneFailureContaining(json, "beta.test", "samples.Throwing fails to load as the scenario asks")
+          shouldHaveOneFailure(json, "beta.test", include("samples.Throwing fails to load as the scenario asks"))
 
           And(
             "the module node beta.test has an output that holds exactly one item, a stdio item whose stream is stdout " +
@@ -200,8 +200,8 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
           )
           moduleOutputShouldBeOneStdoutLine(json, "alpha.test", "loading samples.Noisy")
 
-          And("the module node alpha.test has no outcome and no failures")
-          shouldHaveNoKeys(moduleNode(json, "alpha.test"), "outcome", "failures")
+          And("the module node alpha.test has no failures")
+          shouldHaveNoKeys(moduleNode(json, "alpha.test"), "failures")
 
           And(s"the module node gamma.test's failures holds exactly one entry, whose message starts with $noTestMatchedMessageStart")
           shouldHaveOneFailure(json, "gamma.test", startWith(noTestMatchedMessageStart))

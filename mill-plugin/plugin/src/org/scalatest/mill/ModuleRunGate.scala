@@ -32,7 +32,7 @@ private[mill] final class ModuleRunGate {
   /** Parks the calling thread until none of the module runs is running. */
   def awaitEnd(moduleRuns: Seq[ModuleRun[?]]): Unit =
     synchronized {
-      while (moduleRuns.exists(_.state == ModuleRun.State.Running))
+      while (moduleRuns.exists(_.isRunning))
         wait()
     }
 }

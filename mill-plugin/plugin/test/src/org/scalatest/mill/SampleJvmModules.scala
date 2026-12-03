@@ -78,7 +78,7 @@ private[mill] final class SampleJvmModules {
       )
     ) {
 
-      override def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] = {
+      override def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): ModuleRun[Unit] => Option[String] = {
         moduleRuns.foreach { moduleRun =>
           val module = moduleRun.module
           moduleRun.enter(jvmTestModuleRun(module.name, module.runArguments, classGlobs, module.folder).execute(consolidation))

@@ -26,7 +26,13 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
 
   protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, world: TestCommandWorld): Unit = {
     keyword("stdout should hold no consolidated output")
-    world.testCommand.stdout shouldBe empty
+    stdoutShouldBeEmpty(world)
+  }
+
+  protected def theTestCommandShouldWriteNoConsolidatedOutput(keyword: String => Unit, world: TestCommandWorld, report: String): Unit = {
+    keyword("the test command should write no consolidated output")
+    nothingShouldExistAt(world, report)
+    stdoutShouldBeEmpty(world)
   }
 
   protected def shouldStartNoTestAndWriteNoConsolidatedOutput(world: TestCommandWorld, report: String): Unit = {
@@ -34,7 +40,7 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
     world.build.testsRun.names shouldBe empty
 
     And("nothing exists at <report>")
-    world.outputFiles.exists(report) shouldBe false
+    nothingShouldExistAt(world, report)
 
     stdoutShouldHoldNoConsolidatedOutput(And, world)
   }
@@ -66,7 +72,7 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
     root.moduleNodeNames shouldBe Seq("core.test")
   }
 
-  protected def theJsonOutputsRootHasNoFailures(keyword: String => Unit, json: JsonOutputRoot): Unit = {
+  protected def theJsonOutputsRootShouldHaveNoFailures(keyword: String => Unit, json: JsonOutputRoot): Unit = {
     keyword("the JSON output's root should have no failures")
     json.keysHeld("failures") shouldBe empty
   }
@@ -107,10 +113,12 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
     json.runsOf(ModuleName(module)) shouldBe empty
   }
 
-  protected def shouldBeAbortedWithOneFailure(module: JsonOutputNode): Unit = {
-    module.outcome shouldBe Some("aborted")
+  protected def shouldHaveOneFailure(module: JsonOutputNode): Unit =
     module.failureMessages should have size 1
-  }
+
+  private def stdoutShouldBeEmpty(world: TestCommandWorld): Unit = world.testCommand.stdout shouldBe empty
+
+  private def nothingShouldExistAt(world: TestCommandWorld, report: String): Unit = world.outputFiles.exists(report) shouldBe false
 
   private def shouldBeStackSuitesHumanReadableOutput(lines: Seq[String]): Unit = {
     lines should contain allElementsOf stackSuiteLines

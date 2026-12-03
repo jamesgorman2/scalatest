@@ -19,10 +19,10 @@ private[mill] trait TestCommandBuild[M] {
   def check(modules: Seq[SelectedModule[M]]): SelectedModule[M] => Either[String, ModuleCheck]
 
   /**
-   * Runs every module's tests together, each inside its `ModuleRun`, and gives the failure message of each module that
-   * failed.
+   * Runs every module's tests together, each inside its `ModuleRun`, and gives the failure message of each module run
+   * whose module failed. A `ModuleRun` may refuse its body: it then runs none of the module's tests and returns at once.
    */
-  def run(moduleRuns: Seq[ModuleRun[M]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[M] => Option[String]
+  def run(moduleRuns: Seq[ModuleRun[M]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): ModuleRun[M] => Option[String]
 
   def allowingWritesAnywhere[A](write: => A): A
 }

@@ -16,6 +16,7 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
   private var heldModule: Option[ModuleName] = None
   private var lateModule: Option[ModuleName] = None
   private var modulesWhoseTestsEnd: Set[ModuleName] = Set.empty
+  private var modulesWhoseTestsNeverStart: Set[ModuleName] = Set.empty
   private var evaluationThrows: Option[Throwable] = None
   private var ran = false
 
@@ -50,6 +51,7 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
   private def theSetUpShouldHaveTakenEffect(): Unit = {
     heldModule.foreach(_ => held.shouldHaveBeenHeldUntilReleased())
     modulesWhoseTestsEnd.filterNot(world.build.modulesWhoseTestsStarted.contains).foreach(module => Assertions.fail(s"the tests of ${module.value} never ran"))
+    modulesWhoseTestsNeverStart.filter(world.build.modulesWhoseTestsStarted.contains).foreach(module => Assertions.fail(s"the tests of ${module.value} started"))
   }
 
   private def requireNotRun(setUp: String): Unit = require(!ran, s"$setUp once the test command has run")
@@ -78,6 +80,20 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
     hold(module)
     world.changeBuild(_.withTestsFirstDoing(module)(held.holdUntilReleased()))
   }
+
+  /**
+   * Leaves the tests of the selected module `module` not started at the root failure. Where the world enters such a
+   * module after the failure, enters its run as `enterAfterTheFailure` does. Otherwise the build's run never enters it,
+   * and running the test command fails the test where the module's tests started.
+   */
+  def leaveTestsNotStarted(module: ModuleName): Unit =
+    if (world.entersNotStartedModulesAfterTheFailure)
+      enterAfterTheFailure(module)
+    else {
+      requireNotRun(s"the tests of ${module.value} cannot be left not started")
+      require(selectors.contains(module.value), s"${module.value} is not selected, so its tests cannot be left not started")
+      modulesWhoseTestsNeverStart += module
+    }
 
   /**
    * Enters the run of `module` once the root has a failure, while the tests of the one other selected module are held
@@ -111,13 +127,13 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
       case modules => throw new IllegalArgumentException(s"${modules.size} selected modules could be held open, not one")
     }
 
-  def theEvaluationHasThrown(thrown: Throwable): Unit = {
+  def throwFromTheEvaluation(thrown: Throwable): Unit = {
     requireNotRun("the evaluation cannot be made to throw")
     evaluationThrows = Some(thrown)
   }
 
   def runWhileTheEvaluationThrows(thrown: Throwable): Either[TestCommandFailure, Unit] = {
-    theEvaluationHasThrown(thrown)
+    throwFromTheEvaluation(thrown)
     run()
   }
 

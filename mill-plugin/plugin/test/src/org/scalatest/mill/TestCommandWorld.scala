@@ -7,7 +7,8 @@ import scala.collection.mutable
 
 private[mill] final class TestCommandWorld private (
     buildRunning: Seq[(ModuleName, Seq[SampleSuite])] => RecordingTestCommandBuild,
-    moduleSelection: Option[(RecordingTestCommandBuild, Seq[ResolvedModule[Unit]]) => TestCommandBuild[Unit]]
+    moduleSelection: Option[(RecordingTestCommandBuild, Seq[ResolvedModule[Unit]]) => TestCommandBuild[Unit]],
+    val entersNotStartedModulesAfterTheFailure: Boolean
 ) {
 
   private val modulesOfTheBuild = mutable.Buffer.empty[ResolvedModule[Unit]]
@@ -54,7 +55,6 @@ private[mill] final class TestCommandWorld private (
     changesToTheEvaluation = changesToTheEvaluation.andThen(change)
   }
 
-  /** Gives the test command `now` as its clock. */
   def changeClock(now: () => Instant): Unit = {
     requireTheBuildNotMade()
     clock = now
@@ -66,19 +66,26 @@ private[mill] final class TestCommandWorld private (
 private[mill] object TestCommandWorld {
 
   def withSuites(modules: (String, Seq[SampleSuite])*): TestCommandWorld = {
-    val world = new TestCommandWorld(
-      suites =>
-        new RecordingTestCommandBuild(suites.map((module, _) => jvmModule(module.value)), suites = suites.toMap),
-      None
-    )
+    val world = new TestCommandWorld(buildRunningEachModuleOf, None, entersNotStartedModulesAfterTheFailure = false)
     world.add(Nil, modules*)
     world
   }
 
+  /**
+   * A world with no suites, in which the run of a module whose tests have not started is entered once the root has a
+   * failure, as Mill's executor can start a task after its evaluation throws.
+   */
+  def enteringNotStartedModulesAfterTheFailure(): TestCommandWorld =
+    new TestCommandWorld(buildRunningEachModuleOf, None, entersNotStartedModulesAfterTheFailure = true)
+
+  private def buildRunningEachModuleOf(suites: Seq[(ModuleName, Seq[SampleSuite])]): RecordingTestCommandBuild =
+    new RecordingTestCommandBuild(suites.map((module, _) => jvmModule(module.value)), suites = suites.toMap)
+
   def selectingAmong(modulesToSelectAmong: Seq[ResolvedModule[Unit]], suites: (String, Seq[SampleSuite])*): TestCommandWorld = {
     val world = new TestCommandWorld(
       suites => new RecordingTestCommandBuild(Nil, suites = suites.toMap),
-      Some((build, modulesOfTheBuild) => new ResolvingTestCommandBuild(modulesOfTheBuild, build))
+      Some((build, modulesOfTheBuild) => new ResolvingTestCommandBuild(modulesOfTheBuild, build)),
+      entersNotStartedModulesAfterTheFailure = false
     )
     world.add(modulesToSelectAmong, suites*)
     world

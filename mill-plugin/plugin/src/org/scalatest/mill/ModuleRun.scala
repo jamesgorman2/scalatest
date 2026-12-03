@@ -13,6 +13,10 @@ private[mill] final class ModuleRun[M](val module: RunnableModule[M], gate: Modu
 
   def state: ModuleRun.State = currentState
 
+  def isNotEntered: Boolean = currentState == ModuleRun.State.NotEntered
+
+  def isRunning: Boolean = currentState == ModuleRun.State.Running
+
   /**
    * Where the gate starts this module run, runs the body, records its end and anything it throws, then rethrows what it
    * threw. Where the gate refuses it, returns at once without running the body.
@@ -30,7 +34,7 @@ private[mill] final class ModuleRun[M](val module: RunnableModule[M], gate: Modu
     }
 
   private def startRunning(): Unit = {
-    if (currentState != ModuleRun.State.NotEntered)
+    if (!isNotEntered)
       throw new IllegalStateException(s"the module run of ${module.name.value} was entered more than once")
     currentState = ModuleRun.State.Running
   }
