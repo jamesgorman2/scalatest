@@ -7,12 +7,11 @@ private[consolidation] final case class ConsolidatedRun(number: RunNumber, outco
 /**
  * A module of the consolidated tree.
  *
- * @param name    the module's name
  * @param outcome `Aborted` where a failure is attached to the module, and none otherwise
  */
-final case class ConsolidatedModule private[consolidation] (
-  name:                                   ModuleName,
-  outcome:                                Option[NodeOutcome],
+final class ConsolidatedModule private[consolidation] (
+  val name:                               ModuleName,
+  val outcome:                            Option[NodeOutcome],
   private[consolidation] val times:       TimeRange,
   private[consolidation] val runs:        Vector[ConsolidatedRun],
   private[consolidation] val attachments: Attachments
@@ -25,7 +24,7 @@ private[consolidation] object ConsolidatedModule {
       .sortBy(_.worker)(AssembledRun.numberingOrder)
       .zipWithIndex
       .map((run, index) => ConsolidatedRun(RunNumber(index + 1), outcomeOf(run), run))
-    ConsolidatedModule(name, outcome, times, numberedRuns, attachments)
+    new ConsolidatedModule(name, outcome, times, numberedRuns, attachments)
   }
 
   private def outcomeOf(run: AssembledRun): Option[NodeOutcome] =
@@ -41,12 +40,12 @@ private[consolidation] object ConsolidatedModule {
  * @param outcome `Aborted` where a failure is attached to the root, and none otherwise
  * @param modules the modules, ordered by name
  */
-final case class ConsolidatedRoot private[consolidation] (
+final class ConsolidatedRoot private[consolidation] (
   private[consolidation] val buildTool:       BuildTool,
   private[consolidation] val moduleSelectors: Seq[ModuleSelector],
-  outcome:                                    Option[NodeOutcome],
+  val outcome:                                Option[NodeOutcome],
   private[consolidation] val times:           TimeRange,
-  modules:                                    Vector[ConsolidatedModule],
+  val modules:                                Vector[ConsolidatedModule],
   private[consolidation] val attachments:     Attachments
 ) {
 

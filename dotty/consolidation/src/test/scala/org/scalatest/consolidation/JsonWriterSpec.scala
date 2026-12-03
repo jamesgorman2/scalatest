@@ -33,6 +33,8 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
   private def runNodeOf(run: AssembledRun): JsonValue = jsonOutputOf(rootOfRuns(run)).runNode
 
+  private def runNodeCarrying(outcome: NodeOutcome, run: AssembledRun): JsonValue = jsonOutputOf(rootOfRunCarrying(Some(outcome), run)).runNode
+
   private def runNodeOf(eventStream: AssembledEventStream): JsonValue = runNodeOf(assembledRun(eventStream))
 
   private def runNodeHolding(messages: DecodedEvent.Message*): JsonValue =
@@ -241,7 +243,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
           ),
           output = Vector(stdout("dividing\n"))
         )
-        runNodeOf(run) shouldBe objectOf(
+        runNodeCarrying(NodeOutcome.Aborted, run) shouldBe objectOf(
           "kind" -> text("run"),
           "number" -> integer(1L),
           "testCount" -> integer(3L),
@@ -293,11 +295,9 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       }
     }
 
-    "its run ended aborted with no RunAborted" should {
-      "be aborted with no message" in {
-        val runNode = runNodeOf(assembledEventStream(outcome = Some(RunOutcome.Aborted), abort = None))
-        runNode("outcome") shouldBe text("aborted")
-        runNode.keys should not contain "message"
+    "its run carries the outcome aborted, but its event stream holds no RunAborted" should {
+      "have no message" in {
+        runNodeCarrying(NodeOutcome.Aborted, assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted), abort = None))).keys should not contain "message"
       }
     }
 

@@ -212,10 +212,7 @@ final class Consolidation private[consolidation](
 
   /**
    * The root built from everything added so far, with each module that has a run, times or an attachment. Each call
-   * builds the root afresh.
-   *
-   * @throws java.lang.IllegalStateException if a run's event stream has not ended, as happens when this is called from
-   *                                         within [[addRun]]'s `feedEventStream`
+   * builds the root afresh. A run whose event stream has not ended is built from the events fed to it so far.
    */
   def root: ConsolidatedRoot =
     synchronized {
@@ -232,7 +229,7 @@ final class Consolidation private[consolidation](
             attachments
           )
         }
-      ConsolidatedRoot(buildTool, moduleSelectors, outcomeOf(rootAttachments), rootTimes, modules, rootAttachments)
+      new ConsolidatedRoot(buildTool, moduleSelectors, outcomeOf(rootAttachments), rootTimes, modules, rootAttachments)
     }
 
   private def outcomeOf(attachments: Attachments): Option[NodeOutcome] = NodeOutcome.abortedWhere(attachments.failures.nonEmpty)
@@ -366,7 +363,7 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
       throw eventStreamNotEnded
     }
 
-  private[consolidation] def assembled: AssembledRun = run.get.assembled(endedEventStream.get.getOrElse(throw eventStreamNotEnded))
+  private[consolidation] def assembled: AssembledRun = run.get.assembled(endedEventStream.get.getOrElse(run.get.assembledWholeEventStream))
 
   private def eventStreamNotEnded: IllegalStateException =
     new IllegalStateException(s"the event stream of a run under ${ run.get.module.value } has not ended")

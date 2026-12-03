@@ -66,7 +66,7 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
   }
 
   protected def theJsonOutputsRootHasNoFailures(keyword: String => Unit, json: JsonOutputRoot): Unit = {
-    keyword("the JSON output's root has no failures")
+    keyword("the JSON output's root should have no failures")
     json.keysHeld("failures") shouldBe empty
   }
 

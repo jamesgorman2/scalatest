@@ -53,14 +53,14 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
     if (root.attachments.isEmpty) root.modules.flatMap(moduleLines(_, 0))
     else
       linesOf(withDuration(rootLine, root.times.duration), 0, AnsiCyan) ++ root.modules.flatMap(moduleLines(_, 1)) ++
-        attachmentLines(rootAbortedLine, root.outcome, root.attachments, 1)
+        outcomeAndAttachmentLines(rootAbortedLine, root.outcome, root.attachments, 1)
 
   private def moduleLines(module: ConsolidatedModule, depth: Int): Vector[OutputLine] = {
     val (shownRuns, hiddenRuns) = module.runs.partition(showsItsLine)
     // A stable sort keeps suites that share a name in order of their runs' numbers, then in the order each run lists them.
     val hiddenRunsSuites = hiddenRuns.flatMap(_.assembled.eventStream.topLevelSuites).sortBy(_.name)
     linesOf(withDuration("[" + module.name.value + "]", module.times.duration), depth, AnsiCyan) ++ hiddenRunsSuites.flatMap(nodeLines(_, depth + 1)) ++
-      shownRuns.flatMap(runLines(_, depth + 1)) ++ attachmentLines(moduleAbortedLine, module.outcome, module.attachments, depth + 1)
+      shownRuns.flatMap(runLines(_, depth + 1)) ++ outcomeAndAttachmentLines(moduleAbortedLine, module.outcome, module.attachments, depth + 1)
   }
 
   private def showsItsLine(run: ConsolidatedRun): Boolean = {
@@ -68,7 +68,7 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
     assembled.output.nonEmpty || run.outcome.nonEmpty || assembled.ranNoneOfItsAssignedTestClasses
   }
 
-  private def attachmentLines(abortedLine: String, outcome: Option[NodeOutcome], attachments: Attachments, depth: Int): Vector[OutputLine] = {
+  private def outcomeAndAttachmentLines(abortedLine: String, outcome: Option[NodeOutcome], attachments: Attachments, depth: Int): Vector[OutputLine] = {
     val abortLines = if (outcome.contains(NodeOutcome.Aborted)) linesOf(abortedLine, depth, AnsiRed) else Vector.empty
     attachments.output.flatMap(linesOf(_, depth)) ++ abortLines ++ attachments.failures.flatMap(linesOf(_, depth + 1, AnsiRed))
   }

@@ -17,7 +17,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
     val clock = clockAt(0L)
     val consolidation = started(clock)
     record(consolidation, clock)
-    consolidation.root.modules.find(_.name == module).getOrElse(fail(s"expected the module ${module.value}")).times
+    consolidation.root.coreTest.times
   }
 
   private def rootAfter(act: Consolidation => Unit): ConsolidatedRoot = {
@@ -27,11 +27,8 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
     consolidation.root
   }
 
-  private def coreTestIn(root: ConsolidatedRoot): ConsolidatedModule =
-    root.modules.find(_.name == module).getOrElse(fail(s"expected the module ${module.value}"))
-
   private def runOutcomeAfter(run: TestRunPart): Option[NodeOutcome] =
-    coreTestIn(rootAfter(_.addRunOf(run))).runs.map(_.outcome) match {
+    rootAfter(_.addRunOf(run)).coreTest.runs.map(_.outcome) match {
       case Vector(outcome) => outcome
       case outcomes => fail(s"expected one run, but the module holds ${outcomes.size}")
     }
@@ -290,6 +287,18 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
 
   "The root a consolidation builds" when {
 
+    "read while a run's event stream is being fed" should {
+      "hold the run, built from the events fed so far" in {
+        val consolidation = started()
+        var suitesOfTheOpenRun = Vector.empty[String]
+        consolidation.addRun(module) { feed =>
+          feed.addAll(runWithSucceededTest)
+          suitesOfTheOpenRun = consolidation.root.coreTest.runs.flatMap(_.assembled.eventStream.topLevelSuites.map(_.name))
+        }
+        suitesOfTheOpenRun shouldBe Vector("CalculatorSuite")
+      }
+    }
+
     "only output is attached to the root" should {
       "have no outcome" in {
         rootAfter(_.addRootOutput(CapturedLine.Stdout("discovering tests\n"))).outcome shouldBe None
@@ -298,13 +307,13 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
 
     "only output is attached to a module" should {
       "give the module no outcome" in {
-        coreTestIn(rootAfter(_.addModuleOutput(module, CapturedLine.Stdout("loading samples.Noisy\n")))).outcome shouldBe None
+        rootAfter(_.addModuleOutput(module, CapturedLine.Stdout("loading samples.Noisy\n"))).coreTest.outcome shouldBe None
       }
     }
 
     "a module has a run that aborted, and no failure attached" should {
       "give the module no outcome" in {
-        coreTestIn(rootAfter(_.addRunOf(TestRunPart.Events("run started\nrun ended aborted")))).outcome shouldBe None
+        rootAfter(_.addRunOf(TestRunPart.Events("run started\nrun ended aborted"))).coreTest.outcome shouldBe None
       }
     }
 

@@ -63,6 +63,8 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   extension (root: ConsolidatedRoot) {
 
     def writeTo(writers: ConsolidatedWriter*): Unit = writers.foreach(writer => writer(root))
+
+    def coreTest: ConsolidatedModule = root.modules.find(_.name == module).getOrElse(fail(s"expected the module ${module.value}"))
   }
 
   extension (feed: RunFeed) {

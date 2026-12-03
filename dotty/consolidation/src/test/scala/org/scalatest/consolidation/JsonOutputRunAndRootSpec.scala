@@ -22,7 +22,7 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
       )
     ).foreach { (how, outcome, run, held) =>
       Scenario(s"A run node records how the run ended: a run that ended $how") {
-        Given(s"a run that ended $how, carrying ${outcome.fold("no outcome")(_ => s"the outcome $how")}")
+        Given(s"a run ended $how")
 
         When("the library writes the JSON output")
         val runNode = jsonOutputOf(rootOfRunCarrying(outcome, run)).runNode
@@ -58,15 +58,13 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
       test.keys should not contain "message"
     }
 
-    Scenario("The root's outcome is the one the root carries: discovery fails") {
-      Given("the library is fed no run")
-      And("the root is given `Discovery failed` as a failure, and carries the outcome aborted")
-      val attachments = Attachments.none.withFailure("Discovery failed")
+    Scenario("The root node holds the outcome the root carries") {
+      Given("the root carries the outcome aborted")
 
       When("the library writes the JSON output")
-      val root = jsonOutputOf(consolidatedRoot(modules = Vector.empty, outcome = Some(NodeOutcome.Aborted), attachments = attachments)).root
+      val root = jsonOutputOf(consolidatedRoot(modules = Vector.empty, outcome = Some(NodeOutcome.Aborted))).root
 
-      Then("the root holds the outcome aborted")
+      Then("the root node should hold the outcome aborted")
       root("outcome") shouldBe text("aborted")
     }
 

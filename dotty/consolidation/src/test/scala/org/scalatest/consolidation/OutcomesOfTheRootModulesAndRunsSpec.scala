@@ -18,10 +18,6 @@ final class OutcomesOfTheRootModulesAndRunsSpec extends AnyFeatureSpec with Give
     consolidation.root
   }
 
-  extension (root: ConsolidatedRoot) {
-    private def coreTest: ConsolidatedModule = root.modules.find(_.name == module).getOrElse(fail("expected the module core.test"))
-  }
-
   Feature("Failures attached to the root") {
 
     Scenario("The root with a failure attached has the outcome aborted") {

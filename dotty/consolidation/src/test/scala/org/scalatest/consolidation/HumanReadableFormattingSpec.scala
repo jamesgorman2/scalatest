@@ -36,10 +36,12 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     )
   }
 
-  private val moduleWithStackSpecRun: ConsolidatedModule = moduleWithRunOf(stackSpecEventStream)
+  private val moduleWithStackSpecRun: ConsolidatedModule = moduleWithStackSpecRunTimed(TimeRange.unmeasured)
 
   private val timedModuleWithStackSpecRun: ConsolidatedModule =
-    moduleWithStackSpecRun.copy(times = timesBetween(Instant.ofEpochMilli(2000L), Instant.ofEpochMilli(2750L)))
+    moduleWithStackSpecRunTimed(timesBetween(Instant.ofEpochMilli(2000L), Instant.ofEpochMilli(2750L)))
+
+  private def moduleWithStackSpecRunTimed(times: TimeRange): ConsolidatedModule = consolidatedModule(Vector(assembledRun(stackSpecEventStream)), times = times)
 
   private def stackSpecRunWrittenWith(formattingCharacters: FormattingCharacter*): HumanReadableLines =
     linesWrittenFrom(consolidatedRoot(Vector(moduleWithStackSpecRun)))(_.withFormatting(formattingCharacters*))
@@ -268,7 +270,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("With `d`, the line of a module started but not ended is unchanged") {
       Given("the module core.test, started at 2000 milliseconds after the epoch")
       And("the module was not ended")
-      val startedModule = moduleWithStackSpecRun.copy(times = TimeRange.startingAt(Instant.ofEpochMilli(2000L)))
+      val startedModule = moduleWithStackSpecRunTimed(TimeRange.startingAt(Instant.ofEpochMilli(2000L)))
 
       When("the library consolidates it into an output with `d`")
       val lines = treeLinesWithDurations(startedModule)
