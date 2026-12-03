@@ -37,11 +37,11 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
   - `mill-plugin/plugin/test/src/org/scalatest/mill/filesystem/ConsolidatedOutputFileSpec.scala`, "fails with the cause, and keeps the file, where a file was put at its path after it was deleted".
 - A module whose compile failed holds no failure saying its tests did not run when no root failure occurs: `mill-plugin/plugin/test/src/org/scalatest/mill/EveryModuleRunsSpec.scala`, "broken.test does not compile, flags --keep-going".
 - The JSON writer tests that stay, narrowed to writing the outcome that a root or module carries, given a root or module that carries `Aborted` or carries no outcome:
-  - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/JsonOutputRunAndRootSpec.scala`, "The root node holds the outcome the root carries";
+  - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/JsonOutputRunAndRootSpec.scala`, "The root node holds the root's outcome";
   - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/JsonWriterSpec.scala`, "The JSON output's root when given no failure or output, though a module was given both should have no outcome, failures or output";
   - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/JsonWriterSpec.scala`, "A module of the JSON output when given a failure but no run should be written with no run node, aborted with that failure".
 - Each run's outcome in the outputs:
-  - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/JsonOutputRunAndRootSpec.scala`, the scenarios "A run node records the outcome its run carries", for runs that carry no outcome, the outcome stopped and the outcome aborted;
+  - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/JsonOutputRunAndRootSpec.scala`, the scenarios "A run node records its run's outcome", for runs that carry no outcome, the outcome stopped and the outcome aborted;
   - `dotty/consolidation/src/test/scala/org/scalatest/consolidation/HumanReadableRunSpec.scala`, "A completed run with no output attached shows no line, so its suites sit under the module's line", and Feature "Runs that abort or stop".
 
 ---
