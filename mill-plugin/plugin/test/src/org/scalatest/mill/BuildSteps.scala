@@ -1,9 +1,12 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.ModuleName
 import org.scalatest.matchers.should
 
 private[mill] trait BuildSteps { this: GivenWhenThen & should.Matchers =>
+
+  protected val unresolvedDependency: String = "com.example:absent_3:0.0.1"
 
   protected def givenTheBackground(): TestCommandWorld = {
     givenABuildThatAddsThePlugin()
@@ -26,6 +29,25 @@ private[mill] trait BuildSteps { this: GivenWhenThen & should.Matchers =>
     Given("core.test holds CalculatorSuite, whose test adds two numbers writes dividing now to stdout")
     TestCommandWorld.withSuites("core.test" -> Seq(SampleSuite.calculatorSuite))
   }
+
+  protected def theBuildHasTheJvmTestModule(keyword: String => Unit, world: TestCommandWorld, module: String): Unit = {
+    keyword(s"the build has the JVM test module `$module`")
+    world.add(Nil, module -> Nil)
+  }
+
+  protected def failsToResolveItsDependencies(keyword: String => Unit, world: TestCommandWorld, module: String): Unit = {
+    keyword(s"`$module` fails to resolve its dependencies")
+    world.changeBuild(
+      _.withCheckFailing(ModuleName(module), s"Resolution failed for 1 modules:\n--------------------------------------------\n  $unresolvedDependency \n\tnot found")
+    )
+  }
+
+  protected def failsToCompile(keyword: String => Unit, world: TestCommandWorld, module: String): Unit = {
+    keyword(s"`$module` fails to compile")
+    world.changeBuild(_.withUpstreamFailure(ModuleName(module), compileFailureOf(module)))
+  }
+
+  protected def compileFailureOf(module: String): String = UpstreamTaskFailure.of(TaskName(s"$module.compile"), "Compilation failed")
 
   protected def neitherTestShouldHaveRun(keyword: String => Unit, world: TestCommandWorld): Unit = {
     keyword("neither pushes nor pops should have run")

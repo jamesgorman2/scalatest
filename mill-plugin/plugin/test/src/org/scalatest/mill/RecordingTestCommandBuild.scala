@@ -7,7 +7,8 @@ import org.scalatest.consolidation.ModuleName
 /**
  * A build that:
  *
- *  - selects the given modules the module selectors name, and resolves each selector to its module;
+ *  - selects the given modules the module selectors name, in name order as Mill's module selection gives them, and
+ *    resolves each selector to its module;
  *  - checks each module as runnable unless told otherwise;
  *  - inside each module's `ModuleRun`, adds to the consolidation the run of the module's sample suites that the class
  *    globs keep or, for a module without sample suites, one line of its stdout;
@@ -33,7 +34,7 @@ private[mill] final class RecordingTestCommandBuild(
     steps.take("select the modules")
     Right(
       SelectedModules(
-        modules.filter(module => moduleSelectors.exists(RecordingTestCommandBuild.names(module))),
+        modules.filter(module => moduleSelectors.exists(RecordingTestCommandBuild.names(module))).sortBy(_.name.value),
         moduleSelectors.map(selector => selector.resolvedTo(modules.filter(RecordingTestCommandBuild.names(_)(selector)).map(_.name).toVector))
       )
     )
@@ -84,16 +85,22 @@ private[mill] final class RecordingTestCommandBuild(
     withModule(RecordingTestCommandBuild.jvmModule(name), ModuleCheck(Nil, Set.empty))
 
   /** This build, also holding the JVM module `name`, whose check fails with `message`. */
-  def withModuleFailingItsCheck(name: String, message: String): RecordingTestCommandBuild = {
-    val module = RecordingTestCommandBuild.jvmModule(name)
-    copy(modules = modules :+ module, checkFailures = checkFailures.updated(module.name, message))
-  }
+  def withModuleFailingItsCheck(name: String, message: String): RecordingTestCommandBuild =
+    withJvmModule(name).withCheckFailing(ModuleName(name), message)
+
+  /** This build, in which the check of `module` fails with `message`. */
+  def withCheckFailing(module: ModuleName, message: String): RecordingTestCommandBuild =
+    copy(checkFailures = checkFailures.updated(module, message))
 
   /** This build, also holding the JVM module `name`, whose tests depend on a task that fails with `failure`. */
-  def withModuleFailingUpstreamOfItsTests(name: String, failure: String): RecordingTestCommandBuild = {
-    val module = RecordingTestCommandBuild.jvmModule(name)
-    copy(modules = modules :+ module, upstreamFailures = upstreamFailures.updated(module.name, failure))
-  }
+  def withModuleFailingUpstreamOfItsTests(name: String, failure: String): RecordingTestCommandBuild =
+    withJvmModule(name).withUpstreamFailure(ModuleName(name), failure)
+
+  /** This build, in which the tests of `module` depend on a task that fails with `failure`. */
+  def withUpstreamFailure(module: ModuleName, failure: String): RecordingTestCommandBuild =
+    copy(upstreamFailures = upstreamFailures.updated(module, failure))
+
+  private def withJvmModule(name: String): RecordingTestCommandBuild = copy(modules = modules :+ RecordingTestCommandBuild.jvmModule(name))
 
   /** This build, with the module holding `moduleSuites` in place of its own. */
   def withSuites(module: ModuleName, moduleSuites: Seq[SampleSuite]): RecordingTestCommandBuild =

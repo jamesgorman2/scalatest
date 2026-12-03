@@ -1,6 +1,7 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.ModuleName
 import org.scalatest.matchers.should
 
 private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Matchers =>
@@ -47,6 +48,26 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
   ): Either[TestCommandFailure, Unit] =
     testCommand.execute(((selectors :+ "-fJ" :+ outputFiles.pathOf(report).toString) ++ arguments)*)
 
+  protected def priyaIsRunningTheTestCommandOn(keyword: String => Unit, world: TestCommandWorld, report: String, modules: String*): TestCommandInvocation = {
+    keyword(s"Priya is running the test command on ${TestCommandInvocationSteps.named(modules)}")
+    new TestCommandInvocation(world, modules, report)
+  }
+
+  protected def whenPriyaRunsTheTestCommandOn(world: TestCommandWorld, report: String, modules: String*): Either[TestCommandFailure, Unit] = {
+    When(s"Priya runs the test command on ${TestCommandInvocationSteps.named(modules)}")
+    new TestCommandInvocation(world, modules, report).run()
+  }
+
+  protected def whenMillsEvaluationThrows(invocation: TestCommandInvocation, description: String, thrown: Throwable): Either[TestCommandFailure, Unit] = {
+    When(s"Mill's evaluation of the selected modules' tests throws $description")
+    invocation.runWhileTheEvaluationThrows(thrown)
+  }
+
+  protected def whenMillThrowsWhileTheTestCommandChecksForTheOwnFailureOf(invocation: TestCommandInvocation, module: String): Either[TestCommandFailure, Unit] = {
+    When(s"Mill throws an exception while the test command checks `$module` for its own failure")
+    invocation.runWhileReadingTheFailureOfThrows(ModuleName(module), new IllegalStateException("results lost"))
+  }
+
   protected def failureMessageOf(result: Either[TestCommandFailure, Unit]): String =
     result match {
       case Left(failure) => failure.message
@@ -82,4 +103,9 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
     val message = failureMessageOf(result)
     texts.foreach(text => message should include(text))
   }
+}
+
+private object TestCommandInvocationSteps {
+
+  private def named(modules: Seq[String]): String = EnglishList.of(modules.map(module => s"`$module`"))
 }

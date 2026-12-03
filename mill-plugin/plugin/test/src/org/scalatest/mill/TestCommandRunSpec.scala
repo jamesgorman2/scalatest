@@ -1,6 +1,7 @@
 package org.scalatest.mill
 
 import java.nio.file.Path
+import org.scalatest.Inside
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.matchers.should
@@ -9,7 +10,7 @@ import org.scalatest.mill.RecordingTestCommandBuild.scalaJsModule
 import org.scalatest.wordspec.AnyWordSpec
 import scala.util.control.NonFatal
 
-final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
+final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Inside {
 
   private val modulesFolder: Path = TestCommandUnderTest.modulesFolder
 
@@ -123,6 +124,15 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
             Seq(FailedModuleCheck(ModuleName("app.test"), "app.test cannot resolve"), FailedModuleCheck(ModuleName("util.test"), "util.test cannot resolve"))
           )
         )
+      }
+    }
+
+    "a module fails" should {
+      "fail naming the module, where the outputs are written" in {
+        val build = new RecordingTestCommandBuild(Seq(jvmModule("alpha.test")), upstreamFailures = Map(ModuleName("alpha.test") -> "alpha.test does not compile"))
+        inside(new TestCommandUnderTest(build).execute("alpha.test", "-fJ", "report.json")) { case Left(TestCommandFailure.NodesFailed(_, modules)) =>
+          modules shouldBe Seq(ModuleName("alpha.test"))
+        }
       }
     }
 

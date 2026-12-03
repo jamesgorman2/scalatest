@@ -70,7 +70,7 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
         failures.map(cannotWrite).mkString("\n")
       case NodesFailed(rootFailed, modules) =>
         val failedModules = Option.when(modules.nonEmpty)(s"the tests of ${EnglishList.of(modules.map(_.value))}")
-        val failedNodes = Option.when(rootFailed)("the root") ++: failedModules.toSeq
+        val failedNodes = Seq(Option.when(rootFailed)("the root"), failedModules).flatten
         s"${EnglishList.of(failedNodes).capitalize} failed"
     }
   }

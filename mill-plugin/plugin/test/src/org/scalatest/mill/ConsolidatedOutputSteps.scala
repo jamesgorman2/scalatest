@@ -1,6 +1,7 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.ModuleName
 import org.scalatest.matchers.should
 
 private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Matchers =>
@@ -68,6 +69,17 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
   protected def theJsonOutputsRootHasNoFailures(keyword: String => Unit, json: JsonOutputRoot): Unit = {
     keyword("the JSON output's root should have no failures")
     json.keysHeld("failures") shouldBe empty
+  }
+
+  protected def theRootShouldHaveAFailureAttachedThatShows(keyword: String => Unit, json: JsonOutputRoot, text: String): Unit = {
+    keyword(s"the root should have a failure attached that shows `$text`")
+    atLeast(1, json.failureMessages) should include(text)
+  }
+
+  /** @param description how the step describes the failure, which shows `text` */
+  protected def moduleShouldHaveAFailureAttachedThatShows(keyword: String => Unit, json: JsonOutputRoot, module: String, description: String, text: String): Unit = {
+    keyword(s"`$module` should have a failure attached that shows $description")
+    atLeast(1, json.moduleNode(ModuleName(module)).failureMessages) should include(text)
   }
 
   protected def shouldBeAbortedWithOneFailure(module: JsonOutputNode): Unit = {

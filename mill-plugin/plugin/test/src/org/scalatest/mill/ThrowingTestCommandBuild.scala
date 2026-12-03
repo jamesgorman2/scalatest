@@ -9,7 +9,7 @@ import org.scalatest.consolidation.ModuleName
  * module's failure as `build` gives it, except that reading the failure of a module in `failureReadThrows` throws.
  */
 private[mill] final class ThrowingTestCommandBuild private (
-    build: RecordingTestCommandBuild,
+    build: TestCommandBuild[Unit],
     evaluationThrows: Option[Throwable],
     failureReadThrows: Map[ModuleName, Throwable]
 ) extends ForwardingTestCommandBuild(build) {
@@ -17,17 +17,21 @@ private[mill] final class ThrowingTestCommandBuild private (
   override def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): RunnableModule[Unit] => Option[String] = {
     val failureOf = build.run(Nil, classGlobs, consolidation)
     evaluationThrows.foreach(thrown => throw thrown)
-    module => failureReadThrows.get(module.name).fold(failureOf(module))(thrown => throw thrown)
+    module =>
+      failureReadThrows.get(module.name) match {
+        case Some(thrown) => throw thrown
+        case None => failureOf(module)
+      }
   }
 }
 
 private[mill] object ThrowingTestCommandBuild {
 
   /** A build whose evaluation of the selected modules' tests throws `thrown`. */
-  def evaluationThrowing(build: RecordingTestCommandBuild, thrown: Throwable): ThrowingTestCommandBuild =
+  def evaluationThrowing(build: TestCommandBuild[Unit], thrown: Throwable): ThrowingTestCommandBuild =
     new ThrowingTestCommandBuild(build, Some(thrown), Map.empty)
 
   /** A build whose evaluation returns, and from whose results reading the failure of `module` throws `thrown`. */
-  def failureReadThrowing(build: RecordingTestCommandBuild, module: ModuleName, thrown: Throwable): ThrowingTestCommandBuild =
+  def failureReadThrowing(build: TestCommandBuild[Unit], module: ModuleName, thrown: Throwable): ThrowingTestCommandBuild =
     new ThrowingTestCommandBuild(build, None, Map(module -> thrown))
 }

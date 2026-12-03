@@ -12,6 +12,7 @@ private[mill] final class TestCommandWorld private (
   private val modulesOfTheBuild = mutable.Buffer.empty[ResolvedModule[Unit]]
   private val suitesOfTheBuild = mutable.Buffer.empty[(ModuleName, Seq[SampleSuite])]
   private var changesToTheBuild: RecordingTestCommandBuild => RecordingTestCommandBuild = identity
+  private var changesToTheEvaluation: TestCommandBuild[Unit] => TestCommandBuild[Unit] = identity
   private var buildMade = false
 
   val outputFiles: WorkspaceOutputFiles = new WorkspaceOutputFiles
@@ -25,7 +26,7 @@ private[mill] final class TestCommandWorld private (
 
   lazy val testCommand: TestCommandUnderTest = {
     val selectingBuild = moduleSelection.fold(build)(selectingAmong => selectingAmong(build, modulesOfTheBuild.toSeq))
-    new TestCommandUnderTest(selectingBuild, outputFiles.targetAt, moduleFolders.cleared)
+    new TestCommandUnderTest(changesToTheEvaluation(selectingBuild), outputFiles.targetAt, moduleFolders.cleared)
   }
 
   /** Adds modules for module selection to select among, which only a world made by `selectingAmong` takes, and suites. */
@@ -43,6 +44,12 @@ private[mill] final class TestCommandWorld private (
   def changeBuild(change: RecordingTestCommandBuild => RecordingTestCommandBuild): Unit = {
     requireTheBuildNotMade()
     changesToTheBuild = changesToTheBuild.andThen(change)
+  }
+
+  /** Changes how the build evaluates the selected modules' tests by `change`, which takes the build once it is made. */
+  def changeEvaluation(change: TestCommandBuild[Unit] => TestCommandBuild[Unit]): Unit = {
+    requireTheBuildNotMade()
+    changesToTheEvaluation = changesToTheEvaluation.andThen(change)
   }
 
   private def requireTheBuildNotMade(): Unit = require(!buildMade, "the build is fixed once the test command or its build is used")
