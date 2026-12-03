@@ -21,7 +21,7 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
 
   /**
    * Runs the test command, then fails the test where the set-up did not take effect, whether the test command returns or
-   * throws. Where it throws, that failure keeps what it threw as suppressed.
+   * throws. Where the test command throws, the set-up failure holds what it threw as a suppressed exception.
    */
   def run(): Either[TestCommandFailure, Unit] = {
     ran = true

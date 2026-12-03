@@ -86,8 +86,9 @@ private[mill] final class TestCommandRun[M](
     stillRunning.foreach(moduleRun => consolidation.addRootFailure(TestCommandRun.stillRunningFailure(moduleRun)))
     gate.awaitEnd(moduleRuns)
     // A module's tests attach no failure when they throw or when the build skips them after an upstream failure, so the
-    // test command attaches it here. Every module's failure is read before any is attached, so that a root failure while
-    // reading one module's failure reaches every module whose tests never started, whatever order they are read in.
+    // test command attaches it here. Every module's failure is read before any is attached. A root failure while reading
+    // one module's failure then gives every module whose tests never started a failure saying that its tests did not run,
+    // whatever order the modules are read in.
     val failuresRead =
       moduleRuns.map(moduleRun => TestCommandRun.ModuleFailureRead(moduleRun, attachingRootFailure(TestCommandRun.failureOf(moduleRun, runFailures.toOption))))
     val rootFailedBeforeAttaching = runFailures.isLeft || stillRunning.nonEmpty || failuresRead.exists(_.threw)

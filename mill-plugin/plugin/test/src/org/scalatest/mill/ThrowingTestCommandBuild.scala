@@ -5,8 +5,8 @@ import org.scalatest.consolidation.ModuleName
 
 /**
  * A build that selects and checks modules as `build` does. Its run stands in for Mill's evaluation of the selected
- * modules' tests, and runs the tests of only the modules in `modulesWhoseTestsEnd`, as `build` does, to their end. The
- * run then throws `evaluationThrows` where one is given. Otherwise it gives each module's failure as `build` does, except
+ * modules' tests. It runs the tests of only the modules in `modulesWhoseTestsEnd` to their end, as `build` does, then
+ * throws `evaluationThrows` where one is given. Otherwise it gives each module's failure as `build` does, except
  * that reading the failure of a module in `failureReadThrows` throws the exception given for that module.
  */
 private[mill] final class ThrowingTestCommandBuild private (
