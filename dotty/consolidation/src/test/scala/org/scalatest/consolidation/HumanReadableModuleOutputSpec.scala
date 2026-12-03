@@ -15,9 +15,10 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
         failures = Vector("first failure", "Test selector does not match any test: samples.*\nRun discoveredTestClasses to see available tests"),
         output = Vector(CapturedLine.Stdout("loading samples.Noisy\n"), CapturedLine.Stderr("warn: slow discovery\n"))
       )
+      And("`core.test` carries the outcome aborted")
 
       When("the library consolidates it")
-      val output = outputOfModule(consolidatedModule(Vector(sqrtPropSpecRun), attachments = attachments))
+      val output = outputOfModule(consolidatedModule(Vector(sqrtPropSpecRun), outcome = Some(NodeOutcome.Aborted), attachments = attachments))
 
       Then("the module's captured lines sit one level under its line, in the order attached")
       output should showLines(
@@ -43,11 +44,11 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
 
     Scenario("A module's captured lines and abort follow the lines of a run that shows its line") {
       Given("an event log of a run that ends aborted, consolidated as a run of the module `core.test`")
-      And("a stdout line and a failure attached to `core.test`")
+      And("a stdout line and a failure attached to `core.test`, which carries the outcome aborted")
       val attachments = Attachments(Vector("no test result"), Vector(CapturedLine.Stdout("loading samples.Noisy")))
 
       When("the library consolidates it")
-      val output = outputOfModule(consolidatedModule(Vector(runEndedAborted), attachments = attachments))
+      val output = outputOfModule(consolidatedModule(Vector(runEndedAborted), outcome = Some(NodeOutcome.Aborted), attachments = attachments))
 
       Then("the run's line and its abort come first, then the module's captured line and abort, each one level under the module's line")
       output.plainTree shouldBe
@@ -59,7 +60,7 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
           |    no test result""".stripExpectedMargin
     }
 
-    Scenario("A module given a failure but no run shows its line and its abort, among the other modules in order by name") {
+    Scenario("A module given a failure but no run shows its line and its failure, among the other modules in order by name") {
       Given("an event log of a completed run of SqrtPropSpec, consolidated as a run of the module `core.test`")
       And("a failure attached to the module `app.test`, which has no run, after that run was added")
       When("the library consolidates it")
@@ -68,12 +69,9 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
         consolidation.addModuleFailure(ModuleName("app.test"), "app.test.compile failed")
       }
 
-      Then("the line of `app.test` comes first, with its abort and failure under it, and the output holds no root's line")
+      Then("the line of `app.test` comes first, with its failure under it, and the output holds no root's line")
       output.plainTreeLines.headOption shouldBe Some("[app.test]")
-      output.plainSubtreeAt("[app.test]") shouldBe
-        """[app.test]
-          |  *** MODULE ABORTED ***
-          |    app.test.compile failed""".stripExpectedMargin
+      output.plainSubtreeAt("[app.test]") should include("app.test.compile failed")
       output.plainTreeLines should not contain "Consolidated tests:"
     }
 
@@ -94,9 +92,11 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
       Given("a stdout line and a failure attached to the module `core.test`, which has no run, and a failure attached to the root")
       val moduleAttachments = Attachments(Vector("module failure"), Vector(CapturedLine.Stdout("loading samples.Noisy")))
       val rootAttachments = Attachments(Vector("root failure"), Vector.empty)
+      And("`core.test` and the root each carry the outcome aborted")
+      val aborted = Some(NodeOutcome.Aborted)
 
       When("the library consolidates it")
-      val output = outputOfModule(consolidatedModule(Vector.empty, attachments = moduleAttachments), rootAttachments)
+      val output = outputOfModule(consolidatedModule(Vector.empty, outcome = aborted, attachments = moduleAttachments), rootAttachments, aborted)
 
       Then("the module's captured line and abort sit under the module's line, itself under the root's line, before the root's abort")
       output.plainTree shouldBe

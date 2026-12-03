@@ -22,7 +22,7 @@ final class ConsolidatedModuleSpec extends AnyWordSpec with should.Matchers with
     runIn(Some(workerAt(forkGroup, workerIndex)), assignedTestClass)
 
   private def numbersOf(runs: Vector[AssembledRun]): Vector[(RunNumber, AssembledRun)] =
-    ConsolidatedModule.of(module, TimeRange.unmeasured, runs, Attachments.none).runs.map(run => (run.number, run.assembled))
+    ConsolidatedModule.of(module, None, TimeRange.unmeasured, runs, Attachments.none).runs.map(run => (run.number, run.assembled))
 
   "A module's runs" when {
     "each given a fork group and a worker index" should {

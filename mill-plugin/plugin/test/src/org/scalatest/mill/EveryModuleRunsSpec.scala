@@ -56,7 +56,7 @@ final class EveryModuleRunsSpec
     And("the module nodes alpha.test and beta.test have no outcome and no failures")
     Seq("alpha.test", "beta.test").flatMap(module => json.moduleNode(ModuleName(module)).keysHeld("outcome", "failures")) shouldBe empty
 
-    theJsonOutputsRootHasNoOutcomeAndNoFailures(And, json)
+    theJsonOutputsRootHasNoFailures(And, json)
 
     theTestCommandFails(And, result)
   }
@@ -130,7 +130,7 @@ final class EveryModuleRunsSpec
       And("the module node alpha.test has no outcome and no failures")
       json.moduleNode(ModuleName("alpha.test")).keysHeld("outcome", "failures") shouldBe empty
 
-      theJsonOutputsRootHasNoOutcomeAndNoFailures(And, json)
+      theJsonOutputsRootHasNoFailures(And, json)
 
       theTestCommandFails(And, result)
     }

@@ -27,7 +27,7 @@ object JsonOutput {
         "buildTool" -> Some(root.buildTool.toJson),
         "moduleSelectors" -> Some(JsonValue.Array(root.moduleSelectors.toVector.map(_.toJson)))
       ) ++
-        failureFields(root.attachments) ++
+        outcomeAndFailureFields(root.outcome, root.attachments) ++
         timeFields(root.times) ++
         Vector[Field](
           "contents" -> Some(JsonValue.Array(root.modules.map(moduleNode))),
@@ -41,7 +41,7 @@ object JsonOutput {
         "kind" -> Some(JsonValue.Text("module")),
         "name" -> Some(JsonValue.Text(module.name.value))
       ) ++
-        failureFields(module.attachments) ++
+        outcomeAndFailureFields(module.outcome, module.attachments) ++
         timeFields(module.times) ++
         Vector[Field](
           "contents" -> Some(JsonValue.Array(module.runs.map(runNode))),
@@ -49,13 +49,11 @@ object JsonOutput {
         )
     )
 
-  private def failureFields(attachments: Attachments): Vector[Field] = {
-    val failures = attachments.failures
+  private def outcomeAndFailureFields(outcome: Option[NodeOutcome], attachments: Attachments): Vector[Field] =
     Vector(
-      "outcome" -> Option.when(failures.nonEmpty)(JsonValue.Text("aborted")),
-      "failures" -> nonEmptyArray(failures.map(failure => objectOf(Vector[Field]("message" -> Some(JsonValue.Text(failure))))))
+      "outcome" -> outcome.map(outcomeValue),
+      "failures" -> nonEmptyArray(attachments.failures.map(failure => objectOf(Vector[Field]("message" -> Some(JsonValue.Text(failure))))))
     )
-  }
 
   private def capturedOutputField(attachments: Attachments): Option[JsonValue] = nonEmptyArray(attachments.output.map(capturedOutputItem))
 
@@ -79,7 +77,7 @@ object JsonOutput {
         "testCount" -> starting.map(_.testCount).filter(_ != 0).map(count => JsonValue.Integer(count.toLong)),
         "configMap" -> starting.map(_.configMap.toJson),
         "discovery" -> eventStream.discovery.map(_.toJson),
-        "outcome" -> eventStream.outcome.filter(_.isAbnormal).map(outcome => JsonValue.Text(outcome.word)),
+        "outcome" -> run.outcome.map(outcomeValue),
         "message" -> eventStream.abort.map(aborted => JsonValue.Text(aborted.message)),
         "throwable" -> eventStream.abort.flatMap(_.throwable).map(throwableRecord),
         "startedAt" -> eventStream.startedAt.map(epochMillis),
@@ -103,7 +101,7 @@ object JsonOutput {
         "label" -> assembled.label.map(JsonValue.Text(_)),
         "suiteId" -> assembled.suiteId.map(suiteId => JsonValue.Text(suiteId.value)),
         "location" -> locationOf(assembled),
-        "outcome" -> execution.outcome.map(outcome => JsonValue.Text(outcomeText(outcome))),
+        "outcome" -> execution.outcome.map(outcomeValue),
         "reason" -> execution.outcome.filter(_ == NodeOutcome.NotRun).map(_ => JsonValue.Text("notRun")),
         "message" -> ending.map(failure => JsonValue.Text(failure.message)),
         "throwable" -> ending.flatMap(_.throwable).map(throwableRecord),
@@ -123,15 +121,18 @@ object JsonOutput {
       case _                          => assembled.eventLocation.flatMap(_.toJson)
     }
 
-  private def outcomeText(outcome: NodeOutcome): String =
-    outcome match {
-      case NodeOutcome.Succeeded                    => "succeeded"
-      case NodeOutcome.Failed                       => "failed"
-      case NodeOutcome.Ignored                      => "ignored"
-      case NodeOutcome.Pending                      => "pending"
-      case NodeOutcome.Canceled                     => "canceled"
-      case NodeOutcome.Aborted | NodeOutcome.NotRun => "aborted"
-    }
+  private def outcomeValue(outcome: NodeOutcome): JsonValue =
+    JsonValue.Text(
+      outcome match {
+        case NodeOutcome.Succeeded                    => "succeeded"
+        case NodeOutcome.Failed                       => "failed"
+        case NodeOutcome.Ignored                      => "ignored"
+        case NodeOutcome.Pending                      => "pending"
+        case NodeOutcome.Canceled                     => "canceled"
+        case NodeOutcome.Aborted | NodeOutcome.NotRun => "aborted"
+        case NodeOutcome.Stopped                      => "stopped"
+      }
+    )
 
   private def suiteLocation(suite: StructureNode.Suite, execution: AssembledExecution): JsonValue = {
     // A suite's events name no file, so its location takes the file its scopes and tests share.

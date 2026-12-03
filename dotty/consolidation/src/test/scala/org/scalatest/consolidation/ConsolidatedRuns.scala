@@ -101,11 +101,12 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   def outputOfModule(
     module: ConsolidatedModule,
     rootAttachments: Attachments = Attachments.none,
+    rootOutcome: Option[NodeOutcome] = None,
     rootTimes: TimeRange = TimeRange.unmeasured,
     showsDurations: Boolean = false,
     filteringCharacters: Set[FilteringCharacter] = Set.empty
   ): ColourMarkedOutput =
-    humanReadableOutputOf(consolidatedRoot(Vector(module), rootTimes, rootAttachments), showsDurations, filteringCharacters)
+    humanReadableOutputOf(consolidatedRoot(Vector(module), rootOutcome, rootTimes, rootAttachments), showsDurations, filteringCharacters)
 
   def linesWrittenFrom(root: ConsolidatedRoot)(writerTo: HumanReadableLines => HumanReadableWriter): HumanReadableLines = {
     val output = new HumanReadableLines

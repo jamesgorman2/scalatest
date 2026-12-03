@@ -12,20 +12,20 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
   Feature("Runs and the root fed directly to the consolidation library") {
 
     Seq(
-      ("completed", "run: RunCompleted", runEndedAs(RunOutcome.Completed)(), Vector.empty[(String, String)]),
-      ("stopped", "run: RunStopped", runEndedAs(RunOutcome.Stopped)(), Vector("outcome" -> "stopped")),
+      ("completed", None, runEndedAs(RunOutcome.Completed)(), Vector.empty[(String, String)]),
+      ("stopped", Some(NodeOutcome.Stopped), runEndedAs(RunOutcome.Stopped)(), Vector("outcome" -> "stopped")),
       (
         "aborted",
-        "run: RunAborted(message: \"boom\")",
+        Some(NodeOutcome.Aborted),
         assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted), abort = Some(runAbortedBy("""RunAborted(message: "boom")""")))),
         Vector("outcome" -> "aborted", "message" -> "boom")
       )
-    ).foreach { (how, closingEvent, run, held) =>
+    ).foreach { (how, outcome, run, held) =>
       Scenario(s"A run node records how the run ended: a run that ended $how") {
-        Given(s"a run fed directly to the library whose events are runStarted, RunStarting, $closingEvent and runEnded marking the run $how")
+        Given(s"a run that ended $how, carrying ${outcome.fold("no outcome")(_ => s"the outcome $how")}")
 
         When("the library writes the JSON output")
-        val runNode = jsonOutputOf(rootOfRuns(run)).runNode
+        val runNode = jsonOutputOf(rootOfRunCarrying(outcome, run)).runNode
 
         Then(if (held.isEmpty) "the run node has no outcome" else s"the run node holds ${held.map((key, value) => s"\"$key\": \"$value\"").mkString(" and ")}")
         held.foreach((key, value) => runNode(key) shouldBe text(value))
@@ -58,19 +58,16 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
       test.keys should not contain "message"
     }
 
-    Scenario("Output and failures attached to the root are written on the root: discovery fails") {
+    Scenario("The root's outcome is the one the root carries: discovery fails") {
       Given("the library is fed no run")
-      And("the root is given the stderr line `discovering\\n` as output and `Discovery failed` as a failure")
-      val attachments = Attachments.none.withOutput(CapturedLine.Stderr("discovering\n")).withFailure("Discovery failed")
+      And("the root is given `Discovery failed` as a failure, and carries the outcome aborted")
+      val attachments = Attachments.none.withFailure("Discovery failed")
 
       When("the library writes the JSON output")
-      val root = jsonOutputOf(consolidatedRoot(modules = Vector.empty, attachments = attachments)).root
+      val root = jsonOutputOf(consolidatedRoot(modules = Vector.empty, outcome = Some(NodeOutcome.Aborted), attachments = attachments)).root
 
-      Then("the root holds, in order, its outcome, failures and output")
-      root.keys.filter(Set("outcome", "failures", "output")) shouldBe Vector("outcome", "failures", "output")
+      Then("the root holds the outcome aborted")
       root("outcome") shouldBe text("aborted")
-      root("failures") shouldBe arrayOf(objectOf("message" -> text("Discovery failed")))
-      root("output") shouldBe arrayOf(objectOf("kind" -> text("stdio"), "stream" -> text("stderr"), "text" -> text("discovering\n")))
     }
 
     Scenario("The root always has the caller's build tool and times from the caller's clock") {

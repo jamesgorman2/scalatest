@@ -56,7 +56,7 @@ final class ClassGlobsAndFrameworkArgumentsAcrossModulesSpec
       And("in the JSON output, the module node alpha.test has no outcome and no failures")
       json.moduleNode(ModuleName("alpha.test")).keysHeld("outcome", "failures") shouldBe empty
 
-      theJsonOutputsRootHasNoOutcomeAndNoFailures(And, json)
+      theJsonOutputsRootHasNoFailures(And, json)
 
       theTestCommandFails(And, result)
     }
@@ -79,7 +79,7 @@ final class ClassGlobsAndFrameworkArgumentsAcrossModulesSpec
       And("each of those entries' message is Test selector does not match any test: *1 and Run discoveredTestClasses to see available tests, joined by a line feed")
       modules.map(_.failureMessages.head) shouldBe Seq.fill(2)(noTestMatchedMessageNaming("*1"))
 
-      theJsonOutputsRootHasNoOutcomeAndNoFailures(And, json)
+      theJsonOutputsRootHasNoFailures(And, json)
 
       theTestCommandFails(And, result)
     }

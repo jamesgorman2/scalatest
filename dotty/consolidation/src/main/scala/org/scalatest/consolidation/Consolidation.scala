@@ -210,21 +210,32 @@ final class Consolidation private[consolidation](
       writers.foreach(_(consolidated))
     }
 
-  private[consolidation] def root: ConsolidatedRoot =
+  /**
+   * The root built from everything added so far, with each module that has a run, times or an attachment. Each call
+   * builds the root afresh.
+   *
+   * @throws java.lang.IllegalStateException if a run's event stream has not ended, as happens when this is called from
+   *                                         within [[addRun]]'s `feedEventStream`
+   */
+  def root: ConsolidatedRoot =
     synchronized {
       val runsByModule = runs.toVector.map(_.assembled).groupBy(_.module)
       val modules = (runsByModule.keySet ++ moduleTimes.keySet ++ moduleAttachments.keySet).toVector
         .sortBy(_.value)
         .map { module =>
+          val attachments = moduleAttachments.getOrElse(module, Attachments.none)
           ConsolidatedModule.of(
             module,
+            outcomeOf(attachments),
             moduleTimes.getOrElse(module, TimeRange.unmeasured),
             runsByModule.getOrElse(module, Vector.empty),
-            moduleAttachments.getOrElse(module, Attachments.none)
+            attachments
           )
         }
-      ConsolidatedRoot(buildTool, moduleSelectors, rootTimes, modules, rootAttachments)
+      ConsolidatedRoot(buildTool, moduleSelectors, outcomeOf(rootAttachments), rootTimes, modules, rootAttachments)
     }
+
+  private def outcomeOf(attachments: Attachments): Option[NodeOutcome] = NodeOutcome.abortedWhere(attachments.failures.nonEmpty)
 
   private def attachToModule(module: ModuleName, attach: Attachments => Attachments): Unit =
     moduleAttachments(module) = attach(moduleAttachments.getOrElse(module, Attachments.none))

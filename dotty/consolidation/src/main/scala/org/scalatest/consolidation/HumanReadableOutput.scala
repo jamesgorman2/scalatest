@@ -4,7 +4,6 @@ import java.time.Duration
 import org.scalatest.Resources
 import org.scalatest.events.DecodedEvent
 import org.scalatest.events.IndentedText
-import org.scalatest.events.RunOutcome
 import org.scalatest.events.StructureNode
 import org.scalatest.tools.AnsiColor
 import org.scalatest.tools.AnsiCyan
@@ -52,33 +51,33 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
 
   private def treeLines(root: ConsolidatedRoot): Vector[OutputLine] =
     if (root.attachments.isEmpty) root.modules.flatMap(moduleLines(_, 0))
-    else linesOf(withDuration(rootLine, root.times.duration), 0, AnsiCyan) ++ root.modules.flatMap(moduleLines(_, 1)) ++ attachmentLines(rootAbortedLine, root.attachments, 1)
+    else
+      linesOf(withDuration(rootLine, root.times.duration), 0, AnsiCyan) ++ root.modules.flatMap(moduleLines(_, 1)) ++
+        attachmentLines(rootAbortedLine, root.outcome, root.attachments, 1)
 
   private def moduleLines(module: ConsolidatedModule, depth: Int): Vector[OutputLine] = {
     val (shownRuns, hiddenRuns) = module.runs.partition(showsItsLine)
     // A stable sort keeps suites that share a name in order of their runs' numbers, then in the order each run lists them.
     val hiddenRunsSuites = hiddenRuns.flatMap(_.assembled.eventStream.topLevelSuites).sortBy(_.name)
     linesOf(withDuration("[" + module.name.value + "]", module.times.duration), depth, AnsiCyan) ++ hiddenRunsSuites.flatMap(nodeLines(_, depth + 1)) ++
-      shownRuns.flatMap(runLines(_, depth + 1)) ++ attachmentLines(moduleAbortedLine, module.attachments, depth + 1)
+      shownRuns.flatMap(runLines(_, depth + 1)) ++ attachmentLines(moduleAbortedLine, module.outcome, module.attachments, depth + 1)
   }
 
   private def showsItsLine(run: ConsolidatedRun): Boolean = {
     val assembled = run.assembled
-    assembled.output.nonEmpty || assembled.eventStream.endedAbnormally || assembled.ranNoneOfItsAssignedTestClasses
+    assembled.output.nonEmpty || run.outcome.nonEmpty || assembled.ranNoneOfItsAssignedTestClasses
   }
 
-  private def attachmentLines(abortedLine: String, attachments: Attachments, depth: Int): Vector[OutputLine] = {
-    val failureLines =
-      if (attachments.failures.isEmpty) Vector.empty
-      else linesOf(abortedLine, depth, AnsiRed) ++ attachments.failures.flatMap(linesOf(_, depth + 1, AnsiRed))
-    attachments.output.flatMap(linesOf(_, depth)) ++ failureLines
+  private def attachmentLines(abortedLine: String, outcome: Option[NodeOutcome], attachments: Attachments, depth: Int): Vector[OutputLine] = {
+    val abortLines = if (outcome.contains(NodeOutcome.Aborted)) linesOf(abortedLine, depth, AnsiRed) else Vector.empty
+    attachments.output.flatMap(linesOf(_, depth)) ++ abortLines ++ attachments.failures.flatMap(linesOf(_, depth + 1, AnsiRed))
   }
 
   private def runLines(run: ConsolidatedRun, depth: Int): Vector[OutputLine] = {
     val assembled = run.assembled
     val runDuration = assembled.eventStream.closing.flatMap(_.duration)
     linesOf(withDuration(s"Run ${run.number.value}:", runDuration), depth, AnsiCyan) ++ assembled.eventStream.topLevelSuites.flatMap(nodeLines(_, depth + 1)) ++
-      assembled.output.flatMap(outputLines(_, depth + 1)) ++ runEndLines(assembled.eventStream, depth + 1)
+      assembled.output.flatMap(outputLines(_, depth + 1)) ++ runEndLines(run, depth + 1)
   }
 
   private def outputLines(output: RunOutput, depth: Int): Vector[OutputLine] =
@@ -93,11 +92,11 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
       case CapturedLine.Stderr(text) => linesOf("[stderr] " + text, depth, AnsiYellow)
     }
 
-  private def runEndLines(eventStream: AssembledEventStream, depth: Int): Vector[OutputLine] =
-    eventStream.outcome match {
-      case Some(RunOutcome.Aborted) =>
-        linesOf(Resources.runAborted, depth, AnsiRed) ++ eventStream.abort.fold(Vector.empty[OutputLine])(runAbortLines(_, depth + 1))
-      case Some(RunOutcome.Stopped) =>
+  private def runEndLines(run: ConsolidatedRun, depth: Int): Vector[OutputLine] =
+    run.outcome match {
+      case Some(NodeOutcome.Aborted) =>
+        linesOf(Resources.runAborted, depth, AnsiRed) ++ run.assembled.eventStream.abort.fold(Vector.empty[OutputLine])(runAbortLines(_, depth + 1))
+      case Some(NodeOutcome.Stopped) =>
         linesOf(runStoppedLine, depth, AnsiRed)
       case _ =>
         Vector.empty
