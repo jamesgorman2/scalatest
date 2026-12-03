@@ -13,7 +13,7 @@ Today, a root failure, such as the exception that Mill's evaluation of the selec
 ## Spec documents
 
 - [../SPECIFICATION.md](../SPECIFICATION.md) — the epic's specification. The epic coverage table in § Acceptance criteria cites its requirements.
-- [../ROADMAP.md](../ROADMAP.md) — the epic's roadmap. § Out of scope cites its features 8, 9 and 20.
+- [../ROADMAP.md](../ROADMAP.md) — the epic's roadmap. § Out of scope cites its features 8 and 20.
 - [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — the decisions behind this specification.
 - [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how this feature is built and how its acceptance criteria are tested.
 
@@ -22,21 +22,21 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 ## Scope
 
 - Attaching to the root each root failure that is a non-fatal exception, such as an exception thrown by Mill's evaluation of the selected modules' tests. The root's failure shows the thrown exception in the same form as a module's failure shows the error of a task that threw.
+- Attaching to the root a failure naming a module, where Mill's evaluation of the selected modules' tests returns while that module's tests are still running.
 - Not starting any selected test module's tests once a root failure occurs.
-- Checking each selected test module for its own failure, and attaching that failure, separately from every other module. A module's own failure is the failure of a task of that module, such as resolving its dependencies, compiling it or running its tests. The test command can always read the failure of resolving a module's dependencies. A root failure, including one thrown while the test command checks one module for its own failure, does not stop the test command checking and attaching every other module's failure.
+- Checking each selected test module for its own failure, and attaching that failure, separately from every other module. A module's own failure is the failure of a task of that module, such as resolving its dependencies, compiling it or running its tests.
 - After a root failure, waiting until the tests of each selected test module whose tests started have ended, then writing the consolidated output to each output that the output arguments name. The consolidated output holds:
   - the root with its failure;
   - each selected test module whose tests never started and for which the test command reads no failure of its own, because the test command cannot read one or the module has none, holding a failure saying that its tests did not run;
   - each selected test module whose tests never started and whose own failure the test command can read, such as the failure of resolving its dependencies, holding that failure and no failure saying that its tests did not run;
   - each selected test module whose tests started, holding the result of each of its tests and each failure attached to it, as when no root failure occurs. These failures include the error of the task that runs the module's tests, where that task throws after the root failure occurs.
-- After a root failure, the root ends once the tests of every selected test module whose tests started have ended.
-- After a root failure, the test command handles an `-fH` or `-fJ` file that cannot be written. It handles that file as `mill-plugin/README.md` § Running the test command states.
-- Failing the test command on a root failure. Unless an `-fH` or `-fJ` file cannot be written, Mill's report that the test command failed names the root as failed where a failure is attached to the root.
-- A run has an outcome only where it aborted or stopped. Each run's outcome in the human-readable and JSON outputs is unchanged by this feature.
+- Failing the test command on a root failure.
+- Each run's outcome in the human-readable and JSON outputs is unchanged by this feature.
 - `mill-plugin/JSON.md` § Root states that the test command attaches each root failure to the root.
 - A module's `contents` holds only run nodes: `mill-plugin/consolidated.schema.json` `$defs/module` no longer accepts test nodes there, and `mill-plugin/JSON.md` § Module no longer says it does.
 - `mill-plugin/README.md` § Running the test command states that:
   - the test command attaches each root failure to the root;
+  - where Mill's evaluation of the selected modules' tests returns while a module's tests are still running, the test command attaches to the root a failure naming that module;
   - the section's list of failures attached to a module includes the failure saying that a module's tests did not run;
   - Mill's report of a failing test command names the root where a failure is attached to the root;
   - no selected module's tests start once a root failure occurs;
@@ -47,7 +47,6 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 - A failure before the consolidation starts, such as the exception that Mill's evaluation of the selected modules' check tasks throws.
 - A failure as the consolidation ends or after it has ended, such as an exception that a writer of the consolidated output throws.
 - A root failure after which the tests of a started module end without returning control to the test command, such as when Mill stops a started module's tests as Mill's evaluation throws.
-- Which failures modules hold after a root failure thrown while the test command attaches a failure to a module. Such a root failure cannot occur until [../ROADMAP.md](../ROADMAP.md) § 9. Progress output on Mill's console is built.
 - The outcome of a run that does not finish, that loses one of its processes, or that reports that it completed while a suite, scope or test opened in it has no closing event: [../ROADMAP.md](../ROADMAP.md) § 8. JVM runs that do not complete.
 - Output captured against the root or a module outside a run: [../ROADMAP.md](../ROADMAP.md) § 20. Output that belongs to no run.
 - Special handling of an interrupt, such as one from Ctrl-C.
@@ -69,7 +68,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 ```gherkin
 Feature: Failures attached to the root
   The root is the node of the consolidated output that stands for the test command as a whole. The root contains the test command's modules.
-  A root failure is an exception that the test command captures while the consolidation is open, and that cannot be attributed to a module, a run or a test.
+  A root failure is either an exception that the test command captures while the consolidation is open and that cannot be attributed to a module, a run or a test, or Mill's evaluation of the selected modules' tests returning while a module's tests are still running.
   An example of a root failure is the exception that Mill's evaluation of the selected modules' tests throws.
 
   Background:
@@ -86,6 +85,14 @@ Feature: Failures attached to the root
       Given Priya is running the test command on `core.test`
       When Mill's evaluation of the selected modules' tests throws an out-of-memory error
       Then the test command should write no consolidated output
+
+  Rule: Where Mill's evaluation returns while a module's tests are still running, a failure naming that module is attached to the root
+
+    Scenario: AC-026 A module whose tests are still running when Mill's evaluation returns is named in the root's failure
+      Given Priya is running the test command on `core.test`
+      And the tests of `core.test` are running
+      When Mill's evaluation of the selected modules' tests returns
+      Then the root should have a failure attached that names `core.test`
 
   Rule: The root has the outcome aborted when a failure is attached to it, and no outcome otherwise
 
@@ -163,6 +170,7 @@ Feature: Failures attached to the root
       Then `core.test` should have a failure attached that shows the error of compiling it
 
   Rule: After a root failure, a module has a failure saying that its tests did not run only when its tests never started and it has no failure of its own attached
+    A root failure that occurs while the test command attaches the modules' failures gives no module a failure saying that its tests did not run.
 
     Scenario: AC-007 A module whose tests have not started at a root failure has a failure saying they did not run
       Given the build has the JVM test module `api.test`
@@ -183,6 +191,12 @@ Feature: Failures attached to the root
       And Priya is running the test command on `core.test` and `api.test`
       When Mill's evaluation of the selected modules' tests throws an exception
       Then `api.test` should have no failure attached that says its tests did not run
+
+    Scenario: AC-027 A module that fails to compile has a failure saying its tests did not run when Mill's evaluation throws
+      Given `core.test` fails to compile
+      And Priya is running the test command on `core.test`
+      When Mill's evaluation of the selected modules' tests throws an exception
+      Then `core.test` should have a failure attached that says its tests did not run
 
   Rule: Mill's report that the test command failed names the root only when a failure is attached to it
     Where every `-fH` and `-fJ` file is written, Mill's report names the root whenever a failure is attached to the root.
@@ -239,16 +253,16 @@ Each requirement of this specification, with the criteria that cover it:
 | Requirement | Criteria       |
 |-------------|----------------|
 | R-002       | AC-001, AC-022 |
-| R-003       | AC-020         |
+| R-003       | AC-020, AC-027 |
 
 Each epic requirement this feature addresses, with the criteria and requirements that address it:
 
-| Epic requirement             | Criteria and requirements                     |
-|------------------------------|-----------------------------------------------|
-| `../SPECIFICATION.md` R-072b | AC-001, AC-007, AC-012, AC-017, AC-020, R-002 |
-| `../SPECIFICATION.md` R-098a | AC-005                                        |
-| `../SPECIFICATION.md` R-098d | AC-023, AC-024                                |
-| `../SPECIFICATION.md` R-098e | AC-015, AC-025                                |
-| `../SPECIFICATION.md` R-098f | AC-002, AC-003                                |
-| `../SPECIFICATION.md` R-137  | AC-008                                        |
-| `../SPECIFICATION.md` R-143  | AC-004                                        |
+| Epic requirement             | Criteria and requirements                                     |
+|------------------------------|---------------------------------------------------------------|
+| `../SPECIFICATION.md` R-072b | AC-001, AC-007, AC-012, AC-017, AC-020, AC-026, AC-027, R-002 |
+| `../SPECIFICATION.md` R-098a | AC-005                                                        |
+| `../SPECIFICATION.md` R-098d | AC-023, AC-024                                                |
+| `../SPECIFICATION.md` R-098e | AC-015, AC-025                                                |
+| `../SPECIFICATION.md` R-098f | AC-002, AC-003                                                |
+| `../SPECIFICATION.md` R-137  | AC-008                                                        |
+| `../SPECIFICATION.md` R-143  | AC-004                                                        |
