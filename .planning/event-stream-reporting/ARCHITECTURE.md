@@ -40,12 +40,12 @@ Every artifact the fork's sbt build publishes, scalactic and the style artifacts
   - An instance whose run starts where no context is set, as on a thread or `ExecutionContext` user code supplies, is not registered and records nothing (`decisions/architecture-test-structure.md` "A suite instance run where no invocation context is set is not registered…"). A run without the runner argument sets no context, so it does no work for any instance (`SPECIFICATION.md` R-001).
   - Where core sends an event for a registered instance, core records the event's node path and execution path in the emitter, never on the event. That record is the event's *origin*. Core hands the event to the emitter there and then (`decisions/architecture-test-structure.md` "An event core sends for a registered instance is handed to the emitter where it is sent…"). An event without an origin is resolved from its own data, at or below the node of the wrapper that hands it off. Where such an event names a suite that no node at or below the wrapper's node has, the emitter adds that suite directly under the wrapper's node, at index 0 among the suites with its `suiteId`.
     - An event of a suite, scope or test is therefore assigned to its own node even where it bypasses that node's wrapper. Only a message whose node nothing identifies is assigned to the node of the wrapper that hands it off, which is an ancestor of the message's node (`SPECIFICATION.md` R-097b).
-  - It sends a further `structure` event (§ APIs § The emitter and the Mill plugin, the `structure` event) when the run learns more of a suite's structure:
+  - The emitter sends a further `structure` event (§ APIs § The emitter and the Mill plugin, the `structure` event) when the run learns more of a suite's structure:
     - a registered instance starts at a place a `structure` declared, and its scopes and tests differ from those of the latest `structure` that declares that place;
     - a registered instance starts at a place no `structure` declared. A suite that a test runs starts at such a place, as does a suite that starts beside more siblings sharing its `suiteId` than its parent's `structure` declared;
     - an event without an origin names a suite or test that no `structure` contains.
-  - It numbers the executions at each node path (§ APIs § The emitter and the Mill plugin, item 3).
-  - It is core's own reporter, not a `-C` reporter (`decisions/architecture-test-event-log.md` "The Mill plugin turns the emitter on with a ScalaTest runner argument.").
+  - The emitter numbers the executions at each node path (§ APIs § The emitter and the Mill plugin, item 3).
+  - The emitter is core's own reporter, not a `-C` reporter (`decisions/architecture-test-event-log.md` "The Mill plugin turns the emitter on with a ScalaTest runner argument.").
 - **Codec** — the one implementation of the event log's format (§ APIs § The emitter and the Mill plugin). The encoder runs in every run with the emitter on; the decoder runs in Mill's JVM. Each side is tested on its own against the format (`decisions/architecture-test-event-log.md` "Each side of core's codec is tested on its own…").
   - The codec encodes and decodes the format by hand, since core builds for the JVM, Scala.js and Native and takes no serialisation library.
   - The decoder yields each ScalaTest event as a member of the decoded event family, one class per `org.scalatest.events` class, containing what the event log carries of that event (`decisions/architecture-test-event-log.md` "Core's decoder yields each ScalaTest event as a member of a decoded event family…").
@@ -53,11 +53,11 @@ Every artifact the fork's sbt build publishes, scalactic and the style artifacts
 - **Argument splitter** — `ArgumentSplitter`, in package `org.scalatest.tools`, beside `ArgsParser`. It runs in Mill's JVM, on a module's ScalaTest arguments, on the test command's arguments before its first `--`, and on its framework arguments (§ APIs § The Mill plugin and the consolidation library, **Split ScalaTest arguments**).
   - `split` takes ScalaTest arguments and returns them grouped by flag, each with its values. Any other argument is returned on its own.
   - `isShortOfValues` tells whether a flag returned by `split` holds fewer values than the runner needs with it, such as `-n` with no tag or `-W` with one value.
-  - Both read one definition of the values each flag takes, which matches `ArgsParser.parseArgs`, so that a flag's values are never read as flags.
+  - `split` and `isShortOfValues` both read one definition of the values each flag takes, which matches `ArgsParser.parseArgs`, so that a flag's values are never read as flags.
 
 ### Consolidation library
 
-`scalatest-consolidation`, published as `scalatest-consolidation_3`: JVM and Scala 3 only, as its one caller, the Mill plugin, runs on Scala 3. It is in package `org.scalatest.consolidation`, depends on scalatest-core and meets `SPECIFICATION.md` R-023. It takes each event stream in the form core's decoder yields it. It sits inside core's package `org.scalatest` because it reuses `private[scalatest]` parts of core:
+`scalatest-consolidation`, published as `scalatest-consolidation_3`: JVM and Scala 3 only, as the Mill plugin, its one caller outside its own tests, runs on Scala 3. It is in package `org.scalatest.consolidation`, depends on scalatest-core and meets `SPECIFICATION.md` R-023. It takes each event stream in the form core's decoder yields it. It sits inside core's package `org.scalatest` because it reuses `private[scalatest]` parts of core:
 
 - its formatting of human-readable output;
 - its decoder;
@@ -71,7 +71,7 @@ The operation that adds a run's assigned test classes (§ APIs § The Mill plugi
 Its own components are:
 
 - **Assembly** — builds each run's test structure from its event stream as it arrives.
-  - It keeps each event against its node path and execution path, apart from the structure. The writers report each suite's latest structure, with those events.
+  - Assembly keeps each event against its node path and execution path, apart from the structure. The writers report each suite's latest structure, with those events.
   - Each node path takes the parent that the `structure` containing it declares. For a suite or scope, the format requires that parent to be the node path without its last place. A suite or scope takes its name from the `structure` that contains it. A test takes its parent scope, its name and its label from the latest `structure` that contains the test.
   - A node the latest structure lacks stays at the place it last had, whether or not it has events (§ APIs § The emitter and the Mill plugin, "What the run sends").
 - **Runs that do not complete** — applies `SPECIFICATION.md` R-102 to each run that:
@@ -109,8 +109,8 @@ Its own components are:
 - Mill fixes the plugin's Scala version: Mill `1.3.1`, the release the plugin is built against, is built on Scala 3.9.0, while core and the library are built with Scala 3.3.8 (§ ScalaTest core). The plugin loads both into Mill's JVM.
 - The plugin's integration tests run under Mill's testkit.
 - Mill API marked `@experimental` or `@internal`, or declared `private[mill]`, is used only from classes that the test command alone loads (`decisions/test-command.md` "On an unsupported Mill release, the test command warns on the console and in every file output…").
-- **Test command** — resolves the module selectors, runs each selected JVM test module's check task before any test starts, runs every selected module's tests (§ Data flow), compiles each module's test manifest, and gives the library each run's event stream and its other inputs. It derives no result from any event (§ APIs § The Mill plugin and the consolidation library, **Read the consolidation state**).
-  - Every module's tests start through one gate that the test command holds. The gate closes when the test command's second nested evaluation (§ Data flow) returns or throws, and when a root failure occurs (`.docs/ubiquitous-language.md` **Root failure**), before the test command attaches that failure to the root. Once the gate has closed, it refuses to start any module's tests, even where Mill's executor goes on to run the task that would run them. The tests of a module that the gate refuses do not start.
+- **Test command** — resolves the module selectors, runs each selected JVM test module's check task before any test starts, runs the selected modules' tests (§ Data flow), compiles each module's test manifest, and gives the library each run's event stream and its other inputs. It derives no result from any event (§ APIs § The Mill plugin and the consolidation library, **Read the consolidation state**).
+  - Every module's tests start through one gate that the test command holds. The gate closes when the test command's second nested evaluation (§ Data flow) returns or throws, and when a root failure occurs (`.docs/ubiquitous-language.md` **Root failure**), before the test command attaches that failure to the root. Once the gate has closed, it refuses to start any module's tests, even where Mill's executor goes on to run the task that would run them.
   - On the JVM, where class globs are given, the test command attaches to a selected module the failure Mill's `testOnly` fails with for want of a matching test in that module (`SPECIFICATION.md` R-053a; `decisions/architecture-library-and-modules.md` "The consolidation library, not Mill's per-worker results, tells the test command whether a test result reached a module."):
     - where the class globs keep no class, before it would start any worker of the module;
     - otherwise once every test process of the module has ended, where all of these hold:
@@ -138,11 +138,11 @@ Its own components are:
     - The test command runs each worker at a `testLogLevel` of `Info` or above, raising the module's own `testLogLevel` where that level is lower, so Mill's test runner writes no `Running Test Class <name>` line to the worker's streams (`SPECIFICATION.md` R-129).
   - On Scala.js and Native it takes them from launchers' files, each tied to its run by its header (§ APIs § The emitter and the Mill plugin), so that R-040 and R-097a are met there (`decisions/architecture-running-tests.md` "Every Scala.js VM starts through a launcher…" and "Every Native test binary starts through a launcher…"). Mill's test runner runs in Mill's JVM there, not in the run's process, so no line it writes reaches a launcher's files (R-129).
 - **Scala.js launcher** — starts every Scala.js VM, under `NodeJs` and `JsDom` alike, in place of the `executable` in the module's `jsEnvConfig`. It carries the module's launcher folder and the original `executable`, which it starts with the arguments and environment it receives: the config's `args` and `env`.
-  - It writes the VM's stdout and stderr to its own pair of files in the module's launcher folder. The stdout file's first line is a header that carries the VM's PID and a start time that matches `ProcessHandle`'s.
+  - The Scala.js launcher writes the VM's stdout and stderr to its own pair of files in the module's launcher folder. The stdout file's first line is a header that carries the VM's PID and a start time that matches `ProcessHandle`'s.
   - On Windows it is a small C program that runs the executable in a job object, so killing the launcher kills the VM. The plugin's own Mill build compiles it for x86-64 and ships it as a resource in the plugin jar; Windows on ARM64 runs it under emulation.
   - On POSIX (Linux and macOS) it is a `/bin/sh` script that `exec`s the executable, so the launcher becomes the VM. On Linux the header's start time comes from `/proc`. macOS has no `/proc`, so there the header carries the PID only, and the plugin takes the start time from `ProcessHandle` when it first reads the header.
 - **Native launcher** — stands in for every Native test binary. It starts `<CROSSCOMPILING_EMULATOR words> <binary> <port>` itself, and writes the binary's stdout and stderr to its own pair of files in the module's launcher folder.
-  - It is compiled with the module's `nativeClang`, because an emulator such as `qemu-user` cannot load a script. The launcher folder and the real binary's path are compiled into it, not passed through the environment, so the binary's environment is unchanged (`SPECIFICATION.md` R-053a, R-053b).
+  - The Native launcher is compiled with the module's `nativeClang`, because an emulator such as `qemu-user` cannot load a script. The launcher folder and the real binary's path are compiled into the launcher, not passed through the environment, so the binary's environment is unchanged (`SPECIFICATION.md` R-053a, R-053b).
   - The stdout file's first line is a header that carries the binary's PID and a start time that matches `ProcessHandle`'s.
 - The test command writes each module's launcher into its launcher folder once per command, and swaps it into the module's test task (§ Data flow).
 
@@ -202,7 +202,7 @@ Its own components are:
     - On Scala.js and Native the file is in the module folder (R-110). Mill's test task gives the module one run in one process (§ External systems), so the module has one event log file.
     - Once it has resolved its selected modules and the check before any test starts has passed (§ Data flow), each test command clears the module folder of each selected module and creates the module's launcher folder afresh. The module folder contains every `processFolder`. No earlier command's file is then read as a run, and Mill's `CREATE_NEW` write of `testargs` succeeds. The launcher folder contains the module's launcher and the file pairs it writes. Each task folder R-110 names is that task's Mill `Task.dest`. A test command that fails at that check leaves every module folder as it was.
     - The event log file never exists under its name without its complete `runStarted` event. On the JVM a `processFolder` that contains no event log file once its worker has ended is therefore a worker in which no run existed.
-      - Such a worker gives no PID to watch (below). Such a worker has ended when its future completes. That is the future Mill's test queue gives for the worker or, for a module that sets `testBatchFrameworkTasks`, the one the test command makes for its `callTestRunnerSubprocess` call. The plugin uses that completion as the worker's end only where no event log file appeared. Once it completes successfully, the worker's captured output is complete and the worker's claims are final.
+      - A worker in which no run existed gives no PID to watch (below). A worker in which no run existed has ended when the worker's future completes: the future Mill's test queue gives for the worker or, for a module that sets `testBatchFrameworkTasks`, the future the test command makes for its `callTestRunnerSubprocess` call. The plugin takes the future's completion as the worker's end only where no event log file appeared. Once the future completes successfully, the worker's captured output is complete and the worker's claims are final.
         - A future that fails, as where the task is cancelled, does not show that the worker's process or its output pumps have stopped. The plugin therefore leaves the worker's output streams open, so a line the pump completes later is still captured.
         - Once every worker of the module has ended, the plugin stops capturing every worker's output. It drops any line still unterminated, and anything a still-running process writes after.
       - Where a worker other than its fork group's first finds the group's queue empty, Mill's test queue starts no process for it. Such a worker is neither a run nor a process that ended before any run existed in it.
@@ -222,7 +222,7 @@ Its own components are:
 
 ### The Mill plugin and the consolidation library
 
-The Mill plugin is the library's only caller (`decisions/event-log-contract.md` "The consolidation library's API carries no compatibility promise…"). Its operations:
+The Mill plugin is the library's only caller outside the library's own tests (`decisions/event-log-contract.md` "The consolidation library's API carries no compatibility promise…"). The library's operations:
 
 - **Split ScalaTest arguments**: `ScalaTestArgument.split` returns ScalaTest arguments grouped by flag, each with its values, from core's argument splitter (§ Modules § ScalaTest core), which the plugin, outside core's package, cannot call. It returns each flag the runner recognises as a `ScalaTestArgument.Flagged`, and each other argument as a `ScalaTestArgument.Unrecognised`. The extensions of `Flagged` read what the flag holds:
   - `joinedValue`: the value joined to the flag, such as `colour=blue` for `-Dcolour=blue`;
@@ -262,11 +262,11 @@ The Mill plugin is the library's only caller (`decisions/event-log-contract.md` 
   - The caller attaches each failure it can attribute to one selected module this way. Such failures include a fork group failing to lay out, a worker failing to start, and the failure of a runner that is not a run.
   - The caller attaches the output of a runner that is not a run, such as Mill's discovery runner, to the module the runner ran for. Such a runner adds no node (R-072a).
 - **Attach output or a failure to the root**: given output or a failure that the caller cannot attribute to one selected module, attaches it to the root (R-072b, R-098f). Output is in the form **Add a run** takes it.
-  - The test command attaches each root failure (`.docs/ubiquitous-language.md` **Root failure**) to the root, such as the test command's second nested evaluation (§ Data flow) failing as a whole.
-  - The test command attaches each root failure that occurs after **Start** returns and before it calls **End**.
+  - The test command attaches to the root each root failure (`.docs/ubiquitous-language.md` **Root failure**) that occurs after **Start** returns and before the test command calls **End**, such as the second nested evaluation (§ Data flow) throwing.
+  - The test command attaches a root failure that is an exception only where `scala.util.control.NonFatal` matches the exception. Any other exception escapes the test command.
 - **End**, which the caller calls once every run's event stream has ended. **End** reads the clock for the root's end time, hands each progress sink its last progress output, and writes no other output. **End** returns the ended consolidation, the only value that offers **Write**, so nothing is written before **End**. The consolidation state is ended once **End** returns.
   - **End** fails where the consolidation has already ended, or where a run's event stream has not ended.
-  - The test command calls **End** only once the tests of every module whose tests started have ended, whether or not a root failure has occurred. A root failure, such as the second nested evaluation (§ Data flow) throwing, can occur while Mill is still running some modules' tests. The test command waits for those tests to end, and so for each of their runs' event streams to end, before it calls **End**.
+  - The test command calls **End** only once the tests of every module whose tests started have ended, including after a root failure, such as the second nested evaluation (§ Data flow) throwing while Mill is still running some modules' tests.
   - Once the consolidation has ended, every operation that adds to it, or starts or ends a module, fails.
 - **Write**: given any number of writers, writes the ended consolidation to each writer once. **Write** holds the consolidation's lock while the writers write.
   - The caller builds each writer from one of the library's writers and a sink that takes the writer's text:
@@ -298,7 +298,7 @@ The Mill plugin is the library's only caller (`decisions/event-log-contract.md` 
   - a run of the module, once its event stream has ended, holds a node that is aborted or not run.
 
   **Read the modules that failed the test command** returns no module for a failure attached to the root.
-- **Read the root**: returns, at any time from **Start** and under the consolidation's lock, the root built from everything added up to then, with each module under it ordered by name. The library builds the root afresh on each call and keeps no copy. **Read the root** gives a caller the outcome of the root and of each module without reading an output (`decisions/architecture-library-and-modules.md` "A caller reads the outcome of the root and of each module from **Read the root**."). The test command does not call **Read the root**. The library's acceptance tests of node outcomes read it.
+- **Read the root**: returns, at any time from **Start** and under the consolidation's lock, the root built from everything added up to then, with each module under it ordered by name. The library builds the root afresh on each call and keeps no copy. **Read the root** gives a caller the outcome of the root and of each module without reading an output (`decisions/architecture-library-and-modules.md` "A caller reads the outcome of the root and of each module from **Read the root**."). The test command does not call **Read the root**.
   - The root gives its outcome and its modules. Each module gives its name and its outcome. Each of these outcomes is an optional `NodeOutcome`, which is public (§ Modules § Consolidation library, **Consolidation**).
 - **Read the version the library was built at**: returns the version of `com.edc:scalatest-core_3` the library was built at, which the JSON output writes as `scalaTestVersion` (`../../mill-plugin/consolidated.schema.json` `$defs/root`). The test command compares it with the version of `com.edc:scalatest-core_3` each selected module resolves (§ Data flow).
 
@@ -312,14 +312,14 @@ The test command runs each selected module's tests under a task context it suppl
 
 A class glob keeps each test class whose fully qualified name it matches, as under Mill's `testOnly`. Where no class glob is given, every test class is kept.
 
-It runs the tests:
+The test command runs the tests:
 
 - on the JVM:
   - For a module that does not set `testBatchFrameworkTasks`, it runs the module's test discovery itself without the runner argument (`decisions/architecture-running-tests.md` "The plugin runs a module's test discovery itself…"). Where class globs are given and keep no class the discovery finds, it starts no worker of the module. Otherwise it lays out Mill's test queue, then starts each worker Mill 1.3.1's `testOnly` or `testForked` would start through `TestModuleUtil.runTestFuture`, and waits for every worker (`SPECIFICATION.md` R-053a, R-053b).
     - Where `testParallelism` is on, unless exactly one test class is queued, each worker is forked through its own task context, as `testForked` does, and the workers run in parallel on Mill's pool.
     - Otherwise each worker runs on the thread of the anonymous task the test command builds for the module, one after another.
   - For a module that sets `testBatchFrameworkTasks`, it runs no discovery, as Mill 1.3.1 runs none. It gives each fork group's worker the group's class list as `testForkGrouping` gives it, less the classes the test command's class globs do not keep (`SPECIFICATION.md` R-053a, R-053b; `research/mill-plugin-conventions.md` § 5).
-    - It starts one worker for each fork group that holds a class the class globs keep, through `TestModuleUtil.callTestRunnerSubprocess`, and waits for every worker.
+    - The test command starts one worker for each fork group that holds a class the class globs keep, through `TestModuleUtil.callTestRunnerSubprocess`, and waits for every worker.
     - Where no class globs are given and the module's fork groups hold no class, it runs fork group 0's worker on an empty queue. Where class globs are given and keep no class, it starts no worker of the module.
     - Where more than one fork group holds a class the class globs keep, each worker is forked through its own task context, as `testForked` does, whatever the module's `testParallelism`.
     - Otherwise the one worker runs on the thread of the anonymous task the test command builds for the module;
@@ -348,9 +348,16 @@ Before any test starts, the test command checks each selected JVM test module. I
   The failure names each such module and each rejected argument.
 - Otherwise, once it has called **Start**, the test command adds each module whose check task failed with **Add a module whose tests did not start**, and runs none of that module's tests.
 
-The test command then runs the tests in a second nested evaluation of its own, with fail-fast off, over every selected module except those whose check task failed (`decisions/architecture-running-tests.md` "The test command runs every selected module's tests in one nested evaluation of its own…"). On the JVM, each such module's tests run in an anonymous task the test command builds for the module, downstream of only that module's inputs (`decisions/architecture-running-tests.md` "Inside the nested evaluation, each selected JVM test module's tests run in an anonymous task…"). On Scala.js and Native, each selected module's tests run in the module's own Mill test task. On every runtime, where a task upstream of the task that runs a module's tests fails, the nested evaluation never runs the task that runs the module's tests. The test command learns from the second nested evaluation's results which modules' tests never ran, and adds each such module with **Add a module whose tests did not start** (§ APIs § The Mill plugin and the consolidation library). Where the task that runs a module's tests itself fails, the test command attaches that failure to the module with **Attach output or a failure to a module**.
+The test command then runs the tests in a second nested evaluation of its own, with fail-fast off, over every selected module except those whose check task failed (`decisions/architecture-running-tests.md` "The test command runs every selected module's tests in one nested evaluation of its own…"). On the JVM, each such module's tests run in an anonymous task the test command builds for the module, downstream of only that module's inputs (`decisions/architecture-running-tests.md` "Inside the nested evaluation, each selected JVM test module's tests run in an anonymous task…"). On Scala.js and Native, each selected module's tests run in the module's own Mill test task. On every runtime, where a task upstream of the task that runs a module's tests fails, the nested evaluation never runs the task that runs the module's tests. Where the task that runs a module's tests itself fails, the test command attaches that failure to the module with **Attach output or a failure to a module**.
 
-Under `--halt-on-failure`, before the test command starts a module's tests, it reads the consolidation state (§ APIs § The Mill plugin and the consolidation library, **Read the consolidation state**). Where the state is failed, it withholds the module's tests (`SPECIFICATION.md` R-055), which it can do because it supplies each module's task context.
+A module's tests did not start where the gate (§ Modules § Mill plugin, Test command) never started them: the second nested evaluation never ran the task that runs them, the gate refused that task, or the second nested evaluation threw before Mill ran that task. The test command adds each module whose tests did not start with **Add a module whose tests did not start** (§ APIs § The Mill plugin and the consolidation library):
+
+- with the module's own failure, such as the failure of a task upstream of the module's tests, where the test command reads that failure from the second nested evaluation's results;
+- otherwise, where a root failure has occurred, with a failure saying that the module's tests did not run because of a failure attached to the root.
+
+Where the second nested evaluation throws, it gives no results, so the test command reads no module's own failure from them.
+
+Under `--halt-on-failure`, the gate also refuses to start a module's tests where the consolidation state (§ APIs § The Mill plugin and the consolidation library, **Read the consolidation state**) is failed (`SPECIFICATION.md` R-055).
 
 ```mermaid
 flowchart LR
