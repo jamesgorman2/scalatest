@@ -49,7 +49,7 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
     }
 
     Scenario("A module's captured lines and abort follow the lines of a run that shows its line") {
-      Given("the module `core.test` has a run that has the outcome aborted")
+      Given("a run of the module `core.test` has the outcome aborted")
       And("`core.test` has the outcome aborted")
       And(s"`core.test` has these attached:\n${stdoutLineAndFailure.table}")
 

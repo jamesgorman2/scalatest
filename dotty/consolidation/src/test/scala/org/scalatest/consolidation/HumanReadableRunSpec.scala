@@ -401,7 +401,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
     }
 
     Scenario("A run's line sits one level deeper under the root's line") {
-      Given("the module `core.test` has a run that has the outcome aborted")
+      Given("a run of the module `core.test` has the outcome aborted")
       And("the stdout line `discovering tests` attached to the root")
       val rootAttachments = Attachments(Vector.empty, Vector(CapturedLine.Stdout("discovering tests")))
 
