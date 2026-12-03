@@ -1,30 +1,38 @@
 package org.scalatest.mill
 
-import java.util.concurrent.atomic.AtomicReference
-
 /**
  * One module's run of its tests. The build calls `enter` once, from any thread, with the body that runs the tests.
  *
  * @param module the module whose tests the body runs
+ * @param gate the gate of the test command's run, which decides whether this module run starts
  */
-private[mill] final class ModuleRun[M](val module: RunnableModule[M]) {
+private[mill] final class ModuleRun[M](val module: RunnableModule[M], gate: ModuleRunGate) {
 
-  private val currentState = new AtomicReference[ModuleRun.State](ModuleRun.State.NotEntered)
+  // Moves only under the gate's lock.
+  @volatile private var currentState: ModuleRun.State = ModuleRun.State.NotEntered
 
-  def state: ModuleRun.State = currentState.get
+  def state: ModuleRun.State = currentState
 
-  /** Runs the body, records its end and anything it throws, then rethrows what it threw. */
-  def enter(body: => Unit): Unit = {
-    if (!currentState.compareAndSet(ModuleRun.State.NotEntered, ModuleRun.State.Running))
-      throw new IllegalStateException(s"the module run of ${module.name.value} was entered more than once")
-    try {
-      body
-      currentState.set(ModuleRun.State.Ended(None))
-    } catch {
-      case thrown: Throwable =>
-        currentState.set(ModuleRun.State.Ended(Some(thrown)))
-        throw thrown
+  /**
+   * Where the gate starts this module run, runs the body, records its end and anything it throws, then rethrows what it
+   * threw. Where the gate refuses it, returns at once without running the body.
+   */
+  def enter(body: => Unit): Unit =
+    if (gate.startIfOpen(() => startRunning())) {
+      try {
+        body
+        gate.end(() => currentState = ModuleRun.State.Ended(None))
+      } catch {
+        case thrown: Throwable =>
+          gate.end(() => currentState = ModuleRun.State.Ended(Some(thrown)))
+          throw thrown
+      }
     }
+
+  private def startRunning(): Unit = {
+    if (currentState != ModuleRun.State.NotEntered)
+      throw new IllegalStateException(s"the module run of ${module.name.value} was entered more than once")
+    currentState = ModuleRun.State.Running
   }
 }
 

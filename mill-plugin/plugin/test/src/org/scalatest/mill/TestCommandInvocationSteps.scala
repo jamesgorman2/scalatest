@@ -54,6 +54,39 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
     invocation.runWhileTheEvaluationThrows(thrown)
   }
 
+  /** @param module the module that holds `test`, which the step does not name */
+  protected def theTestIsRunning(keyword: String => Unit, invocation: TestCommandInvocation, module: String, test: String): Unit = {
+    keyword(s"`$test` is running")
+    invocation.holdTestRunning(ModuleName(module), test)
+  }
+
+  protected def theTestOfTheModuleIsRunning(keyword: String => Unit, world: TestCommandWorld, invocation: TestCommandInvocation, module: String, test: String): Unit = {
+    keyword(s"the test `$test` of `$module` is running")
+    world.changeBuild(_.withSuites(ModuleName(module), Seq(SampleSuite.stackSuiteHoldingOnly(test))))
+    invocation.holdTestRunning(ModuleName(module), test)
+  }
+
+  protected def theTestsOfTheModuleHaveStarted(keyword: String => Unit, invocation: TestCommandInvocation, module: String): Unit = {
+    keyword(s"the tests of `$module` have started")
+    invocation.holdTestsStarted(ModuleName(module))
+  }
+
+  /** @param runningModule the module whose tests are running at the failure, which the step does not name */
+  protected def theTestsOfTheModuleHaveNotStarted(keyword: String => Unit, invocation: TestCommandInvocation, module: String, runningModule: String): Unit = {
+    keyword(s"the tests of `$module` have not started")
+    invocation.enterAfterTheFailure(ModuleName(module), ModuleName(runningModule))
+  }
+
+  protected def millsEvaluationHasThrown(keyword: String => Unit, invocation: TestCommandInvocation, thrown: Throwable): Unit = {
+    keyword("Mill's evaluation of the selected modules' tests has thrown an exception")
+    invocation.theEvaluationHasThrown(thrown)
+  }
+
+  protected def whenMillsTestDiscoveryThrows(invocation: TestCommandInvocation, module: String, message: String): Either[TestCommandFailure, Unit] = {
+    When(s"Mill's test discovery for `$module` throws an exception with the message `$message`")
+    invocation.runWhileTheTestsThrow(ModuleName(module), new IllegalStateException(message))
+  }
+
   protected def whenMillThrowsWhileTheTestCommandChecksAModuleForItsOwnFailure(invocation: TestCommandInvocation, module: String): Either[TestCommandFailure, Unit] = {
     When(s"Mill throws an exception while the test command checks `$module` for its own failure")
     invocation.runWhileCheckingAModuleForItsOwnFailureThrows(ModuleName(module), new IllegalStateException("results lost"))

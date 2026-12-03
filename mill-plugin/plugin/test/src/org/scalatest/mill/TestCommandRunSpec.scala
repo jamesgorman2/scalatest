@@ -158,6 +158,27 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       }
     }
 
+    "a module's tests are still running when the build's run returns" should {
+      def buildReturningWhileCoreTestRuns: TestCommandBuild[Unit] = {
+        val held = new HeldModuleBody
+        val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withTestsFirstDoing(ModuleName("core.test"))(held.start())
+        new EvaluationEndingWhileTestsRun(build, held, ModuleName("core.test"), lateModule = None, thrown = None)
+      }
+
+      "attach a failure naming the module to the root" in {
+        val outputTargets = new RecordingOutputTargets
+        new TestCommandUnderTest(buildReturningWhileCoreTestRuns, outputTargets.at).execute("core.test", "-fJ", "report.json")
+        val json = JsonOutputRoot.read(outputTargets.written(TestCommandUnderTest.workspaceRoot.resolve("report.json")))
+        json.failureMessages shouldBe Seq("the tests of core.test were still running when the build's run returned")
+      }
+
+      "fail naming the root" in {
+        inside(new TestCommandUnderTest(buildReturningWhileCoreTestRuns).execute("core.test")) { case Left(TestCommandFailure.NodesFailed(rootFailed, _)) =>
+          rootFailed shouldBe true
+        }
+      }
+    }
+
     "a module's tests throw" should {
       "give what they threw as the module's failure" in {
         val outputTargets = new RecordingOutputTargets

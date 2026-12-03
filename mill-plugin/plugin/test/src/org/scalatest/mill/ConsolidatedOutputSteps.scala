@@ -82,6 +82,21 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
     atLeast(1, json.moduleNode(ModuleName(module)).failureMessages) should include(text)
   }
 
+  protected def theTestShouldHaveTheOutcome(keyword: String => Unit, json: JsonOutputRoot, test: String, outcome: String): Unit = {
+    keyword(s"`$test` should have the outcome $outcome")
+    json.testNode(test).outcome shouldBe Some(outcome)
+  }
+
+  protected def theRootsEndTimeShouldBeNoEarlierThanTheEndTimeOf(keyword: String => Unit, json: JsonOutputRoot, test: String): Unit = {
+    keyword(s"the root's end time should be no earlier than the end time of `$test`")
+    json.endedAt should be >= json.testNode(test).endedAt
+  }
+
+  protected def moduleShouldHaveNoRun(keyword: String => Unit, json: JsonOutputRoot, module: String): Unit = {
+    keyword(s"`$module` should have no run")
+    json.runsOf(ModuleName(module)) shouldBe empty
+  }
+
   protected def shouldBeAbortedWithOneFailure(module: JsonOutputNode): Unit = {
     module.outcome shouldBe Some("aborted")
     module.failureMessages should have size 1

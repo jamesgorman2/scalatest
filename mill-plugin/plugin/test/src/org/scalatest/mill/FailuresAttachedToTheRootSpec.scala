@@ -51,6 +51,58 @@ final class FailuresAttachedToTheRootSpec
       world.testCommand.stdout shouldBe empty
     }
 
+    info("Rule: After a root failure, each test of a module whose tests started has an outcome")
+    info("A test of a module whose tests started has an outcome whether the test ended before the root failure or was still running when the root failure occurred.")
+
+    Scenario("A test still running at a root failure has an outcome") {
+      val world = givenTheCoreTestBackground()
+      hasTheTestWhichSucceeds(Given, world, "core.test", "pushes")
+      val invocation = priyaIsRunningTheTestCommandOn(And, world, report, "core.test")
+      theTestIsRunning(And, invocation, "core.test", "pushes")
+
+      whenMillsEvaluationThrows(invocation, "an exception", anException)
+
+      theTestShouldHaveTheOutcome(Then, world.outputFiles.jsonRoot(report), "pushes", "succeeded")
+    }
+
+    info("Rule: A failure attached to a module after a root failure is kept")
+
+    Scenario("A failure of discovery after a root failure is attached to the module") {
+      val world = givenTheCoreTestBackground()
+      val invocation = priyaIsRunningTheTestCommandOn(Given, world, report, "core.test")
+      theTestsOfTheModuleHaveStarted(And, invocation, "core.test")
+      millsEvaluationHasThrown(And, invocation, anException)
+
+      whenMillsTestDiscoveryThrows(invocation, "core.test", "discovery broke")
+
+      moduleShouldHaveAFailureAttachedThatShows(Then, world.outputFiles.jsonRoot(report), "core.test", "`discovery broke`", "discovery broke")
+    }
+
+    info("Rule: The root ends once the tests of every module whose tests started have ended")
+
+    Scenario("The root ends after a test that was still running at a root failure") {
+      val world = givenTheCoreTestBackground()
+      val invocation = priyaIsRunningTheTestCommandOn(Given, world, report, "core.test")
+      theTestOfTheModuleIsRunning(And, world, invocation, "core.test", "pushes")
+
+      whenMillsEvaluationThrows(invocation, "an exception", anException)
+
+      theRootsEndTimeShouldBeNoEarlierThanTheEndTimeOf(Then, world.outputFiles.jsonRoot(report), "pushes")
+    }
+
+    info("Rule: No module's tests start after a root failure")
+
+    Scenario("A module whose tests have not started at a root failure runs none of them") {
+      val world = givenTheCoreTestBackground()
+      theBuildHasTheJvmTestModule(Given, world, "api.test")
+      val invocation = priyaIsRunningTheTestCommandOn(And, world, report, "core.test", "api.test")
+      theTestsOfTheModuleHaveNotStarted(And, invocation, "api.test", runningModule = "core.test")
+
+      whenMillsEvaluationThrows(invocation, "an exception", anException)
+
+      moduleShouldHaveNoRun(Then, world.outputFiles.jsonRoot(report), "api.test")
+    }
+
     info("Rule: After a root failure, each module has its own failure attached where the test command can read it")
 
     Scenario("A module whose dependencies failed to resolve has that failure attached after a root failure") {

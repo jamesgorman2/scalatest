@@ -1,5 +1,6 @@
 package org.scalatest.mill
 
+import java.time.Instant
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.mill.RecordingTestCommandBuild.jvmModule
 import scala.collection.mutable
@@ -13,6 +14,7 @@ private[mill] final class TestCommandWorld private (
   private val suitesOfTheBuild = mutable.Buffer.empty[(ModuleName, Seq[SampleSuite])]
   private var changesToTheBuild: RecordingTestCommandBuild => RecordingTestCommandBuild = identity
   private var changesToTheEvaluation: TestCommandBuild[Unit] => TestCommandBuild[Unit] = identity
+  private var clock: () => Instant = () => Instant.EPOCH
   private var buildMade = false
 
   val outputFiles: WorkspaceOutputFiles = new WorkspaceOutputFiles
@@ -26,7 +28,7 @@ private[mill] final class TestCommandWorld private (
 
   lazy val testCommand: TestCommandUnderTest = {
     val selectingBuild = moduleSelection.fold(build)(selectingAmong => selectingAmong(build, modulesOfTheBuild.toSeq))
-    new TestCommandUnderTest(changesToTheEvaluation(selectingBuild), outputFiles.targetAt, moduleFolders.cleared)
+    new TestCommandUnderTest(changesToTheEvaluation(selectingBuild), outputFiles.targetAt, moduleFolders.cleared, clock)
   }
 
   /** Adds modules for module selection to select among, which only a world made by `selectingAmong` takes, and suites. */
@@ -50,6 +52,12 @@ private[mill] final class TestCommandWorld private (
   def changeEvaluation(change: TestCommandBuild[Unit] => TestCommandBuild[Unit]): Unit = {
     requireTheBuildNotMade()
     changesToTheEvaluation = changesToTheEvaluation.andThen(change)
+  }
+
+  /** Gives the test command `now` as its clock. */
+  def changeClock(now: () => Instant): Unit = {
+    requireTheBuildNotMade()
+    clock = now
   }
 
   private def requireTheBuildNotMade(): Unit = require(!buildMade, "the build is fixed once the test command or its build is used")

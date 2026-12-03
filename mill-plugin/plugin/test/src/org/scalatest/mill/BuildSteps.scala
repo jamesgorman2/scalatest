@@ -37,6 +37,11 @@ private[mill] trait BuildSteps { this: GivenWhenThen & should.Matchers =>
     world.add(Nil, module -> Nil)
   }
 
+  protected def hasTheTestWhichSucceeds(keyword: String => Unit, world: TestCommandWorld, module: String, test: String): Unit = {
+    keyword(s"`$module` has the test `$test`, which succeeds")
+    world.changeBuild(_.withSuites(ModuleName(module), Seq(SampleSuite.stackSuiteHoldingOnly(test))))
+  }
+
   protected def failsToResolveItsDependencies(keyword: String => Unit, world: TestCommandWorld, module: String): Unit = {
     keyword(s"`$module` fails to resolve its dependencies")
     world.changeBuild(_.withCheckFailing(ModuleName(module), resolutionFailure))
