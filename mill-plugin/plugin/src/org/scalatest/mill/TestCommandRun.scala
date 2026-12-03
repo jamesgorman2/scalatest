@@ -119,7 +119,7 @@ private[mill] object TestCommandRun {
     // tasks, and the wait lets their module runs end.
     def attachStillRunningFailures(runReturned: Boolean): Unit =
       if (runReturned)
-        moduleRuns.filter(_.isRunning).foreach(moduleRun => attachRootFailure(stillRunningFailure(moduleRun)))
+        moduleRuns.filter(_.isRunning).foreach(moduleRun => attachRootFailure(stillRunningFailure(moduleRun.module.name)))
 
     // A module run's failure is known only once the run has ended, so every failure is read after this wait.
     def awaitStartedModuleRuns(): Unit = gate.awaitEnd(moduleRuns)
@@ -190,8 +190,8 @@ private[mill] object TestCommandRun {
       }
   }
 
-  private def stillRunningFailure[M](moduleRun: ModuleRun[M]): String =
-    s"the tests of ${moduleRun.module.name.value} were still running when Mill's evaluation of the selected modules' tests returned"
+  def stillRunningFailure(module: ModuleName): String =
+    s"the tests of ${module.value} were still running when Mill's evaluation of the selected modules' tests returned"
 
   private case object RootFailureAttached
 

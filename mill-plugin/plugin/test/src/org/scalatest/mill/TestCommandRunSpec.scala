@@ -269,4 +269,11 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       }
     }
   }
+
+  "The root failure for a module whose tests are still running" should {
+    "say that the module's tests were still running when Mill's evaluation returned" in {
+      TestCommandRun.stillRunningFailure(ModuleName("core.test")) shouldBe
+        "the tests of core.test were still running when Mill's evaluation of the selected modules' tests returned"
+    }
+  }
 }
