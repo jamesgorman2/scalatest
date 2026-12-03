@@ -24,7 +24,12 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
         evaluationThrows.foreach(thrown => world.changeEvaluation(ThrowingTestCommandBuild.evaluationThrowing(_, thrown)))
     }
     val result = world.testCommand.executeWritingJsonOutput(world.outputFiles.pathOf(report), selectors)
-    heldModule.foreach(_ => held.shouldHaveBeenHeldUntilReleased())
+    (heldModule, lateModule) match {
+      // The late module's entry, not the test command's wait, sets off the release.
+      case (Some(_), Some(_)) => held.shouldBeHeldUntilReleased()
+      case (Some(_), None) => held.shouldHaveBeenHeldUntilReleased()
+      case (None, _) => ()
+    }
     result
   }
 
@@ -55,14 +60,14 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
 
   /**
    * Enters the run of `module` once the root has a failure, while the tests of the one other selected module are held
-   * open.
+   * open as `holdTestsStarted` holds them, except that they are held until that entry has returned, whatever the test
+   * command is doing.
    */
   def enterAfterTheFailure(module: ModuleName): Unit = {
     holdTestsStarted(theOneSelectedModule(except = Some(module)))
     lateModule = Some(module)
   }
 
-  /** The one selected module other than `except`, for a step that holds a module open without naming it. */
   private def theOneSelectedModule(except: Option[ModuleName]): ModuleName =
     selectors.filterNot(selector => except.exists(_.value == selector)) match {
       case Seq(module) => ModuleName(module)

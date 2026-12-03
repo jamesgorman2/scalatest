@@ -3,6 +3,7 @@ package org.scalatest.mill
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import org.scalatest.Assertions
+import scala.concurrent.duration.*
 
 /**
  * Holds a module's tests open: the body calls `holdUntilReleased`, which returns once the test releases it. Every wait
@@ -27,13 +28,20 @@ private[mill] final class HeldModuleBody {
 
   /**
    * Fails the test unless the module's tests started and were held open until their release. A hold that broke throws
-   * inside the build's run or the module's body, where the test command would take it for the failure under test. It
-   * waits for the release, which can come after the test command returns where the test does not depend on its wait.
+   * inside the build's run or the module's body, where the test command would take it for the failure under test.
    */
-  def shouldHaveBeenHeldUntilReleased(): Unit = {
+  def shouldHaveBeenHeldUntilReleased(): Unit = shouldBeHeldUntilReleasedWithin(Duration.Zero)
+
+  /**
+   * As `shouldHaveBeenHeldUntilReleased`, but first waits for a release that can come after the test command returns.
+   * Never call it where the release waits for the calling thread to park: its own wait would set the release off.
+   */
+  def shouldBeHeldUntilReleased(): Unit = shouldBeHeldUntilReleasedWithin(TestThreads.timeout)
+
+  private def shouldBeHeldUntilReleasedWithin(timeout: FiniteDuration): Unit = {
     if (started.getCount > 0)
       Assertions.fail("the held module's tests never started")
-    if (!heldUntilReleased.await(TestThreads.timeout.toMillis, TimeUnit.MILLISECONDS))
+    if (!heldUntilReleased.await(timeout.toMillis, TimeUnit.MILLISECONDS))
       Assertions.fail("the held module's tests were not held open until their release")
   }
 }

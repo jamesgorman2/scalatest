@@ -15,7 +15,7 @@ import scala.util.control.NonFatal
  *
  * It releases `held` once the consolidation has failed and, where `lateModule` is given, the late module's entry has
  * returned or, where none is given, the thread that called `run` is parked. Where that never happens, `held` is never
- * released, and `HeldModuleBody.shouldHaveBeenHeldUntilReleased` fails the test.
+ * released, and the check that `held` was held until its release fails the test.
  */
 private[mill] final class EvaluationEndingWhileTestsRun(
     build: TestCommandBuild[Unit],
@@ -44,7 +44,10 @@ private[mill] final class EvaluationEndingWhileTestsRun(
     }
     // A test that enters a module run late tests the gate, not the test command's wait, so it must pass without the wait.
     def releasable: Boolean =
-      consolidation.state.failed && lateEntry.fold(TestThreads.isParked(testCommandThread))(entry => !entry.isAlive)
+      consolidation.state.failed && (lateEntry match {
+        case Some(entry) => !entry.isAlive
+        case None => TestThreads.isParked(testCommandThread)
+      })
     TestThreads.start(s"release of ${heldModule.value}") {
       if (TestThreads.awaitCondition(releasable))
         held.release()
