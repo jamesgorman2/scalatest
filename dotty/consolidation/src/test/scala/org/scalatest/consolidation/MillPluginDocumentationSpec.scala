@@ -26,6 +26,9 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
   private def jsonOutputHolding(moduleNode: String): String =
     s"""{"kind":"root","scalaTestVersion":"${Consolidation.scalaTestVersion}","buildTool":{"name":"Mill","version":"1.3.1"},"moduleSelectors":[],"startedAt":1000,"endedAt":2000,"duration":1000,"contents":[$moduleNode]}"""
 
+  private def jsonOutputWhoseModuleContains(contentNode: String): String =
+    jsonOutputHolding(s"""{"kind":"module","name":"core.test","contents":[$contentNode]}""")
+
   private def whenAToolValidatesAgainstTheSchema(jsonOutput: String): Vector[String] = {
     When("a tool validates the JSON output against consolidated.schema.json")
     MillPluginDocuments.schemaViolationsOf(jsonOutput)
@@ -120,8 +123,7 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
 
     Scenario("The JSON schema refuses a test node in a module's contents") {
       Given("a JSON output whose module holds a test node in its contents")
-      val testNode = """{"kind":"test","name":"adds","label":"- adds","outcome":"succeeded","contents":[]}"""
-      val jsonOutput = jsonOutputHolding(s"""{"kind":"module","name":"core.test","contents":[$testNode]}""")
+      val jsonOutput = jsonOutputWhoseModuleContains("""{"kind":"test","name":"adds","label":"- adds","outcome":"succeeded","contents":[]}""")
 
       val violations = whenAToolValidatesAgainstTheSchema(jsonOutput)
 
