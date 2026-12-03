@@ -13,7 +13,7 @@ Today, a root failure, such as the exception that Mill's evaluation of the selec
 ## Spec documents
 
 - [../SPECIFICATION.md](../SPECIFICATION.md) — the epic's specification. The epic coverage table in § Acceptance criteria cites its requirements.
-- [../ROADMAP.md](../ROADMAP.md) — the epic's roadmap. § Out of scope cites its feature 20.
+- [../ROADMAP.md](../ROADMAP.md) — the epic's roadmap. § Out of scope cites its features 8 and 20.
 - [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — the decisions behind this specification.
 - [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how this feature is built and how its acceptance criteria are tested.
 
@@ -23,21 +23,24 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 
 - Attaching to the root each root failure that is a non-fatal exception, such as an exception thrown by Mill's evaluation of the selected modules' tests. The root's failure shows the thrown exception in the same form as a module's failure shows the error of a task that threw.
 - Not starting any selected test module's tests once a root failure occurs.
-- Checking each selected test module for its own failure, and attaching that failure, on its own. A module's own failure is the failure of a task of that module, such as resolving its dependencies, compiling it or running its tests. The test command can always read the failure of resolving a module's dependencies. A root failure, including one thrown as the test command checks one module for its own failure or attaches that failure, does not stop the test command checking and attaching every other module's failure.
+- Checking each selected test module for its own failure, and attaching that failure, separately from every other module. A module's own failure is the failure of a task of that module, such as resolving its dependencies, compiling it or running its tests. The test command can always read the failure of resolving a module's dependencies. A root failure, including one thrown while the test command checks one module for its own failure or attaches that failure, does not stop the test command checking and attaching every other module's failure.
 - After a root failure, waiting until the tests of each selected test module whose tests started have ended, then writing the consolidated output to each output that the output arguments name. The consolidated output holds:
   - the root with its failure;
-  - each selected test module whose tests never started and for which the test command reads no failure of its own, because it cannot read one or the module has none, holding a failure saying that its tests did not run;
+  - each selected test module whose tests never started and for which the test command reads no failure of its own, because the test command cannot read one or the module has none, holding a failure saying that its tests did not run;
   - each selected test module whose tests never started and whose own failure the test command can read, such as the failure of resolving its dependencies, holding that failure and no failure saying that its tests did not run;
   - each selected test module whose tests started, holding the result of each of its tests and each failure attached to it, as when no root failure occurs. These failures include the error of the task that runs the module's tests, where that task throws after the root failure occurs.
 - After a root failure, the root ends once the tests of every selected test module whose tests started have ended.
-- After a root failure, the test command handles an `-fH` or `-fJ` file that cannot be written in the way that `mill-plugin/README.md` § Running the test command states.
+- After a root failure, the test command handles an `-fH` or `-fJ` file that cannot be written. It handles that file as `mill-plugin/README.md` § Running the test command states.
 - Failing the test command on a root failure. Unless an `-fH` or `-fJ` file cannot be written, Mill's report that the test command failed names the root as failed where a failure is attached to the root.
 - A run has an outcome only where it aborted or stopped. Each run's outcome in the human-readable and JSON outputs is unchanged by this feature.
-- `mill-plugin/JSON.md` § Root and `mill-plugin/README.md` § Running the test command state that the test command attaches each root failure to the root.
+- `mill-plugin/JSON.md` § Root states that the test command attaches each root failure to the root.
 - A module's `contents` holds only run nodes: `mill-plugin/consolidated.schema.json` `$defs/module` no longer accepts test nodes there, and `mill-plugin/JSON.md` § Module no longer says it does.
-- `mill-plugin/README.md` § Running the test command adds the failure saying that a module's tests did not run to the section's list of failures attached to a module.
-- `mill-plugin/README.md` § Running the test command states that Mill's report of a failing test command names the root where a failure is attached to the root.
-- `mill-plugin/README.md` § Running the test command states that no selected module's tests start once a root failure occurs, and lists a root failure among the causes of a failing test command.
+- `mill-plugin/README.md` § Running the test command states that:
+  - the test command attaches each root failure to the root;
+  - the section's list of failures attached to a module includes the failure saying that a module's tests did not run;
+  - Mill's report of a failing test command names the root where a failure is attached to the root;
+  - no selected module's tests start once a root failure occurs;
+  - a root failure is among the causes of a failing test command.
 
 ### Out of scope
 
@@ -56,7 +59,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 
 ### A root failure is attached to the root
 
-- R-002 Where an exception is thrown from just after the consolidation starts until the consolidation ends, just before the test command writes the consolidated output, and the exception cannot be attributed to a module, a run or a test:
+- R-002 Where an exception is thrown between just after the consolidation starts and the consolidation's end, which comes just before the test command writes the consolidated output, and the exception cannot be attributed to a module, a run or a test:
   - where the exception is non-fatal, as `scala.util.control.NonFatal` defines non-fatal, and is not thrown as the test command attaches a failure to the root, the test command attaches the exception to the root;
   - otherwise, the exception escapes the test command, and the test command writes no consolidated output.
 
@@ -149,14 +152,14 @@ Feature: Failures attached to the root
       When Mill's evaluation of the selected modules' tests throws an exception
       Then `api.test` should have a failure attached that shows the error of resolving its dependencies
 
-  Rule: A root failure as the test command checks one module for its own failure does not stop the test command attaching the other modules' failures
-    A root failure thrown as the test command attaches one module's own failure also leaves the test command attaching the other modules' failures.
+  Rule: A root failure while the test command checks one module for its own failure does not stop the test command attaching the other modules' failures
+    A root failure thrown while the test command attaches one module's own failure also does not stop the test command attaching the other modules' failures.
 
     Scenario: AC-020 A module's compile failure is attached though checking another module for its own failure throws
       Given the build has the JVM test module `api.test`
       And `core.test` fails to compile
       And Priya is running the test command on `core.test` and `api.test`
-      When Mill throws an exception as the test command checks `api.test` for its own failure
+      When Mill throws an exception while the test command checks `api.test` for its own failure
       Then `core.test` should have a failure attached that shows the error of compiling it
 
   Rule: After a root failure, a module has a failure saying that its tests did not run only when its tests never started and it has no failure of its own attached
