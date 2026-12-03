@@ -128,7 +128,7 @@ Feature: Failures attached to the root
 
     Scenario: AC-017 A failure of discovery after a root failure is attached to the module
       Given Priya is running the test command on `core.test`
-      And the tests of `core.test` have started
+      And the tests of `core.test` are running
       And Mill's evaluation of the selected modules' tests has thrown an exception
       When Mill's test discovery for `core.test` throws an exception with the message `discovery broke`
       Then `core.test` should have a failure attached that shows `discovery broke`
