@@ -13,12 +13,18 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
   private val withoutColour: Vector[FormattingCharacter] = Vector(FormattingCharacter.WithoutColour)
 
   private def outputUnder(filteringCharacters: FilteringCharacter*)(run: AssembledRun): ColourMarkedOutput =
-    humanReadableOutputOf(rootOfRuns(run), filteringCharacters = filteringCharacters.toSet)
+    outputOfRootUnder(filteringCharacters*)(rootOfRuns(run))
+
+  private def outputOfRootUnder(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): ColourMarkedOutput =
+    humanReadableOutputOf(root, filteringCharacters = filteringCharacters.toSet)
 
   private def treeUnder(filteringCharacters: FilteringCharacter*)(run: AssembledRun): String = outputUnder(filteringCharacters*)(run).plainTree
 
   private def linesUnder(filteringCharacters: FilteringCharacter*)(run: AssembledRun): Vector[String] =
-    outputUnder(filteringCharacters*)(run).plainTreeLines.map(_.trim)
+    linesOfRootUnder(filteringCharacters*)(rootOfRuns(run))
+
+  private def linesOfRootUnder(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): Vector[String] =
+    outputOfRootUnder(filteringCharacters*)(root).plainTreeLines.map(_.trim)
 
   private def linesOfStackSpecRootWrittenAloneUnder(filteringCharacters: FilteringCharacter*): Vector[String] =
     linesWrittenFrom(stackSpecRoot)(_.withCharacters(withoutColour, filteringCharacters)).lines
@@ -63,7 +69,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val calculatorSuite: BuiltNode.Suite = suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.succeeded))
 
-  private val stoppedRun: AssembledRun = runEndedAs(RunOutcome.Stopped)(calculatorSuite)
+  private val rootOfAStoppedRun: ConsolidatedRoot = rootOfRunCarrying(Some(NodeOutcome.Stopped), runEndedAs(RunOutcome.Stopped)(calculatorSuite))
 
   private val runWithMessages: AssembledRun =
     assembledRun(
@@ -508,9 +514,9 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     for (line <- Vector("[core.test]", "Run 1:", "CalculatorSuite:")) {
       Scenario(s"Under `c`, the line `$line` of a node holding only a succeeded test is kept") {
         Given("a run of CalculatorSuite, which holds only the succeeded test adds")
-        And("the run stopped")
+        And("the run has the outcome stopped")
         When("the library consolidates it into an output with `c`")
-        val lines = linesUnder(SucceededTests)(stoppedRun)
+        val lines = linesOfRootUnder(SucceededTests)(rootOfAStoppedRun)
 
         Then(s"the line `$line` is kept")
         lines should contain(line)

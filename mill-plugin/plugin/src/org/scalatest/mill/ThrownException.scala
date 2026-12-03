@@ -15,6 +15,11 @@ private[mill] final case class ThrownException(className: String, message: Optio
 
 private[mill] object ThrownException {
 
+  /** The error message the test command reports for a task that threw `throwable`. */
+  def errorOf(throwable: Throwable): String =
+    // A failed Coursier resolution reaches a task as an exception whose message begins and ends with a line break.
+    from(throwable).error.strip
+
   def from(throwable: Throwable): ThrownException = {
     val className = throwable match {
       // Mill can replace an exception with a `SerializedException`, as it does one returned over RPC. Only its `info`

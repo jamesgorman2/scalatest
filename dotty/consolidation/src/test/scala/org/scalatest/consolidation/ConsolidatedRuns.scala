@@ -53,16 +53,29 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
     def addRunIn(worker: Worker, parts: TestRunPart*): EndedRun = consolidation.addRun(module, Some(worker))(feed => feed.addAll(parts*))
 
+    def addModuleWithNothingAttached(module: ModuleName): Unit = {
+      // A module with no run and nothing attached appears under the root only once it has started or ended.
+      consolidation.startModule(module)
+      consolidation.endModule(module)
+    }
+
     def endInto(writers: ConsolidatedWriter*): ConsolidationState = {
       val ended = consolidation.end()
       ended.write(writers)
       ended.state
+    }
+
+    def rootAfterEndingInto(writers: ConsolidatedWriter*): ConsolidatedRoot = {
+      consolidation.endInto(writers*)
+      consolidation.root
     }
   }
 
   extension (root: ConsolidatedRoot) {
 
     def writeTo(writers: ConsolidatedWriter*): Unit = writers.foreach(writer => writer(root))
+
+    def coreTest: ConsolidatedModule = root.modules.find(_.name == module).getOrElse(fail(s"expected the module ${module.value}"))
   }
 
   extension (feed: RunFeed) {
@@ -101,11 +114,32 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   def outputOfModule(
     module: ConsolidatedModule,
     rootAttachments: Attachments = Attachments.none,
+    rootOutcome: Option[NodeOutcome] = None,
     rootTimes: TimeRange = TimeRange.unmeasured,
     showsDurations: Boolean = false,
     filteringCharacters: Set[FilteringCharacter] = Set.empty
   ): ColourMarkedOutput =
-    humanReadableOutputOf(consolidatedRoot(Vector(module), rootTimes, rootAttachments), showsDurations, filteringCharacters)
+    humanReadableOutputOf(consolidatedRoot(Vector(module), rootOutcome, rootTimes, rootAttachments), showsDurations, filteringCharacters)
+
+  enum Attached {
+    case Failure(message: String)
+    case Line(line: CapturedLine)
+
+    def row: Vector[String] =
+      this match {
+        case Failure(message) => Vector("failure", message.replace("\n", "\\n"))
+        case Line(CapturedLine.Stdout(text)) => Vector("stdout line", text.stripLineEnd)
+        case Line(CapturedLine.Stderr(text)) => Vector("stderr line", text.stripLineEnd)
+      }
+  }
+
+  final case class AttachedInOrder(attached: Attached*) {
+
+    def attachments: Attachments =
+      Attachments(attached.collect { case Attached.Failure(message) => message }.toVector, attached.collect { case Attached.Line(line) => line }.toVector)
+
+    def table: String = DataTable.of("attachment", "text")(attached.map(_.row)*)
+  }
 
   def linesWrittenFrom(root: ConsolidatedRoot)(writerTo: HumanReadableLines => HumanReadableWriter): HumanReadableLines = {
     val output = new HumanReadableLines
@@ -114,6 +148,8 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   }
 
   def outputOfRuns(runs: AssembledRun*): ColourMarkedOutput = humanReadableOutputOf(rootOfRuns(runs*))
+
+  def outputOfRunsCarrying(runs: (Option[NodeOutcome], AssembledRun)*): ColourMarkedOutput = humanReadableOutputOf(rootOfRunsCarrying(runs*))
 
   def outputOfRunHolding(topLevelSuites: BuiltNode.Suite*): ColourMarkedOutput = outputOfRuns(runHolding(topLevelSuites*))
 

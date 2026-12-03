@@ -17,8 +17,21 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
     val clock = clockAt(0L)
     val consolidation = started(clock)
     record(consolidation, clock)
-    consolidation.root.modules.find(_.name == module).getOrElse(fail(s"expected the module ${module.value}")).times
+    consolidation.root.coreTest.times
   }
+
+  private def rootAfter(act: Consolidation => Unit): ConsolidatedRoot = {
+    val consolidation = started()
+    act(consolidation)
+    consolidation.end()
+    consolidation.root
+  }
+
+  private def runOutcomeAfter(run: TestRunPart): Option[NodeOutcome] =
+    rootAfter(_.addRunOf(run)).coreTest.runs.map(_.outcome) match {
+      case Vector(outcome) => outcome
+      case outcomes => fail(s"expected one run, but the module holds ${outcomes.size}")
+    }
 
   private def stateAfterRunOf(testEvents: String*): ConsolidationState = {
     val consolidation = started()
@@ -268,6 +281,68 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
         feeds.head.add(CapturedLine.Stdout("late"))
         consolidation.endInto(output.uncoloured)
         output.linesWithoutSummaryLine shouldBe Vector("[core.test]", "  Run 1:", "    [stdout] late")
+      }
+    }
+  }
+
+  "The root a consolidation builds" when {
+
+    "read while a run's event stream is being fed" should {
+      "hold the run, built from the events fed so far" in {
+        val consolidation = started()
+        var suitesOfTheOpenRun = Vector.empty[String]
+        consolidation.addRun(module) { feed =>
+          feed.addAll(runWithSucceededTest)
+          suitesOfTheOpenRun = consolidation.root.coreTest.runs.flatMap(_.assembled.eventStream.topLevelSuites.map(_.name))
+        }
+        suitesOfTheOpenRun shouldBe Vector("CalculatorSuite")
+      }
+    }
+
+    "one module is given a run, another is started and a third is given a failure, not in order by name" should {
+      "hold each of those modules, ordered by name" in {
+        val root = rootAfter { consolidation =>
+          addSqrtPropSpecRun(consolidation)
+          consolidation.startModule(ModuleName("app.test"))
+          consolidation.addModuleFailure(ModuleName("api.test"), "api.test.compile failed")
+        }
+        root.modules.map(_.name) shouldBe Vector(ModuleName("api.test"), ModuleName("app.test"), module)
+      }
+    }
+
+    "only output is attached to the root" should {
+      "have no outcome" in {
+        rootAfter(_.addRootOutput(CapturedLine.Stdout("discovering tests\n"))).outcome shouldBe None
+      }
+    }
+
+    "only output is attached to a module" should {
+      "give the module no outcome" in {
+        rootAfter(_.addModuleOutput(module, CapturedLine.Stdout("loading samples.Noisy\n"))).coreTest.outcome shouldBe None
+      }
+    }
+
+    "a module has a run that aborted, and no failure attached" should {
+      "give the module no outcome" in {
+        rootAfter(_.addRunOf(TestRunPart.Events("run started\nrun ended aborted"))).coreTest.outcome shouldBe None
+      }
+    }
+
+    "a run aborted" should {
+      "give the run the outcome aborted" in {
+        runOutcomeAfter(TestRunPart.Events("run started\nrun ended aborted")) shouldBe Some(NodeOutcome.Aborted)
+      }
+    }
+
+    "a run's event stream has no runEnded event" should {
+      "give the run no outcome" in {
+        runOutcomeAfter(TestRunPart.Events("run started")) shouldBe None
+      }
+    }
+
+    "a run reported RunAborted, then its runEnded event recorded it as completed" should {
+      "give the run no outcome" in {
+        runOutcomeAfter(TestRunPart.Events("run started\nrun: RunAborted(message: \"out of memory\")\nrun ended completed")) shouldBe None
       }
     }
   }

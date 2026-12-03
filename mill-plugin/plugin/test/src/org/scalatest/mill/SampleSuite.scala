@@ -76,6 +76,8 @@ private[mill] object SampleSuite {
 
   val calculatorSuite: SampleSuite = SampleSuite("CalculatorSuite", Seq(SampleTest("adds two numbers", stdoutLines = Seq("dividing now"))))
 
+  def stackSuiteHoldingOnly(test: String): SampleSuite = SampleSuite("StackSuite", Seq(SampleTest(test)))
+
   def holdingOneTest(name: String): SampleSuite = SampleSuite(name, Seq(SampleTest("t")))
 
   /** A suite whose one test, each time it runs, does what `run` does, and succeeds. */
@@ -89,9 +91,15 @@ private[mill] object SampleSuite {
     "beta.test" -> Seq(withFastAndSlowSucceeding("Beta1"))
   )
 
-  def addRun(consolidation: Consolidation, module: ModuleName, suites: Seq[SampleSuite]): Unit =
+  def addRun(consolidation: Consolidation, module: ModuleName, suites: Seq[SampleSuite]): Unit = {
+    val clock = new TickingClock
+    addRun(consolidation, module, suites, () => clock.now())
+  }
+
+  /** Adds the run of the suites, each event timed by `now` as it is written. */
+  def addRun(consolidation: Consolidation, module: ModuleName, suites: Seq[SampleSuite], now: () => Instant): Unit =
     consolidation.addRun(module) { feed =>
-      run(suites).foreach(line => feed.add(RunEvent.decode(line)))
+      run(suites, now).foreach(line => feed.add(RunEvent.decode(line)))
       suites.flatMap(_.tests).flatMap(_.stdoutLines).foreach(line => feed.add(CapturedLine.Stdout(line)))
     }
 

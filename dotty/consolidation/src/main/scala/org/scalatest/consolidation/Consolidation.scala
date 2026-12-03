@@ -71,8 +71,9 @@ final class Consolidation private[consolidation](
    * throws.
    *
    * A module's runs are numbered from 1 by fork group, then by worker index. Runs without a worker come first, and
-   * runs that tie keep the order in which they were added. The numbers are assigned when the consolidation ends. Both
-   * the run's line in the human-readable output and its run node in the JSON output show its number.
+   * runs that tie keep the order in which they were added. The numbers are assigned each time the root is built, so a
+   * run added later can change the numbers of runs added before it. Both the run's line in the human-readable output
+   * and its run node in the JSON output show its number.
    *
    * @param module the run's module. The run appears under this module's line in the human-readable output.
    * @param worker the worker the run ran in. The run node in the JSON output records the worker's fork group but not its index.
@@ -147,8 +148,10 @@ final class Consolidation private[consolidation](
     }
 
   /**
-   * Attaches to the root the message of a failure of a runner that is not a run. This fails the test command.
-   * The root's failures follow its captured lines, in the order in which they were attached.
+   * Attaches to the root the message of a failure that belongs to no module, run or test, such as an exception that
+   * the build tool throws while it runs the modules' tests. This fails the test command, and the root then has the
+   * outcome `NodeOutcome.Aborted`. The root's failures follow its captured lines, in the order in which they were
+   * attached.
    *
    * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
@@ -210,21 +213,30 @@ final class Consolidation private[consolidation](
       writers.foreach(_(consolidated))
     }
 
-  private[consolidation] def root: ConsolidatedRoot =
+  /**
+   * The root built from everything added so far, with each module that has a run or an attachment, or has started or
+   * ended. Each call builds the root afresh. A run whose event stream has not ended is built from the events fed to it
+   * so far.
+   */
+  def root: ConsolidatedRoot =
     synchronized {
       val runsByModule = runs.toVector.map(_.assembled).groupBy(_.module)
       val modules = (runsByModule.keySet ++ moduleTimes.keySet ++ moduleAttachments.keySet).toVector
         .sortBy(_.value)
         .map { module =>
+          val attachments = moduleAttachments.getOrElse(module, Attachments.none)
           ConsolidatedModule.of(
             module,
+            outcomeOf(attachments),
             moduleTimes.getOrElse(module, TimeRange.unmeasured),
             runsByModule.getOrElse(module, Vector.empty),
-            moduleAttachments.getOrElse(module, Attachments.none)
+            attachments
           )
         }
-      ConsolidatedRoot(buildTool, moduleSelectors, rootTimes, modules, rootAttachments)
+      new ConsolidatedRoot(buildTool, moduleSelectors, outcomeOf(rootAttachments), rootTimes, modules, rootAttachments)
     }
+
+  private def outcomeOf(attachments: Attachments): Option[NodeOutcome] = NodeOutcome.abortedWhere(attachments.failures.nonEmpty)
 
   private def attachToModule(module: ModuleName, attach: Attachments => Attachments): Unit =
     moduleAttachments(module) = attach(moduleAttachments.getOrElse(module, Attachments.none))
@@ -355,7 +367,7 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
       throw eventStreamNotEnded
     }
 
-  private[consolidation] def assembled: AssembledRun = run.get.assembled(endedEventStream.get.getOrElse(throw eventStreamNotEnded))
+  private[consolidation] def assembled: AssembledRun = run.get.assembled(endedEventStream.get.getOrElse(run.get.assembledWholeEventStream))
 
   private def eventStreamNotEnded: IllegalStateException =
     new IllegalStateException(s"the event stream of a run under ${ run.get.module.value } has not ended")

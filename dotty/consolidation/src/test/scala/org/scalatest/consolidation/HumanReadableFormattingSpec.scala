@@ -36,10 +36,12 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     )
   }
 
-  private val moduleWithStackSpecRun: ConsolidatedModule = moduleWithRunOf(stackSpecEventStream)
+  private val moduleWithStackSpecRun: ConsolidatedModule = moduleWithStackSpecRunTimed(TimeRange.unmeasured)
 
   private val timedModuleWithStackSpecRun: ConsolidatedModule =
-    moduleWithStackSpecRun.copy(times = timesBetween(Instant.ofEpochMilli(2000L), Instant.ofEpochMilli(2750L)))
+    moduleWithStackSpecRunTimed(timesBetween(Instant.ofEpochMilli(2000L), Instant.ofEpochMilli(2750L)))
+
+  private def moduleWithStackSpecRunTimed(times: TimeRange): ConsolidatedModule = consolidatedModule(Vector(assembledRun(stackSpecEventStream)), times = times)
 
   private def stackSpecRunWrittenWith(formattingCharacters: FormattingCharacter*): HumanReadableLines =
     linesWrittenFrom(consolidatedRoot(Vector(moduleWithStackSpecRun)))(_.withFormatting(formattingCharacters*))
@@ -60,11 +62,11 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     And(s"a run of StackSpec, whose nodes took these durations:\n$stackSpecDurations")
   }
 
-  private final case class EndedRun(description: String, closingEvent: String, outcome: RunOutcome, abort: Option[String])
+  private final case class EndedRun(outcomeName: String, closingEvent: String, endedAs: RunOutcome, carriedOutcome: NodeOutcome, abort: Option[String])
 
   private val endedRunsWithADuration = Vector(
-    EndedRun("a stopped run", "RunStopped", RunOutcome.Stopped, abort = None),
-    EndedRun("an aborted run", "RunAborted", RunOutcome.Aborted, abort = Some("""RunAborted(message: "out of memory", duration: 850)"""))
+    EndedRun("stopped", "RunStopped", RunOutcome.Stopped, NodeOutcome.Stopped, abort = None),
+    EndedRun("aborted", "RunAborted", RunOutcome.Aborted, NodeOutcome.Aborted, abort = Some("""RunAborted(message: "out of memory", duration: 850)"""))
   )
 
   private final case class NodeWithoutADuration(kind: String, name: String, line: String)
@@ -186,17 +188,18 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     }
 
     for (ended <- endedRunsWithADuration) {
-      Scenario(s"With `d`, ${ended.description}'s line ends with the duration its ${ended.closingEvent} carries") {
-        Given(s"${ended.description}, whose ${ended.closingEvent} carries a duration of 850 milliseconds")
+      Scenario(s"With `d`, the line of a run that has the outcome ${ended.outcomeName} ends with the duration its ${ended.closingEvent} carries") {
+        Given(s"a run has the outcome ${ended.outcomeName}")
+        And(s"the run's ${ended.closingEvent} carries a duration of 850 milliseconds")
         val eventStream = assembledEventStream(
           Vector(calculatorSuiteWith(BuiltExecution.succeeded)),
-          outcome = Some(ended.outcome),
+          outcome = Some(ended.endedAs),
           closing = Some(runClosingAfter(850L)),
           abort = ended.abort.map(runAbortedBy)
         )
 
         When("the library consolidates it into an output with `d`")
-        val lines = treeLinesWithDurations(moduleWithRunOf(eventStream))
+        val lines = treeLinesWithDurations(moduleOfRunsCarrying(Vector(Some(ended.carriedOutcome) -> assembledRun(eventStream))))
 
         Then("the run's line is `Run 1: (850 milliseconds)`")
         lines should contain("Run 1: (850 milliseconds)")
@@ -268,7 +271,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("With `d`, the line of a module started but not ended is unchanged") {
       Given("the module core.test, started at 2000 milliseconds after the epoch")
       And("the module was not ended")
-      val startedModule = moduleWithStackSpecRun.copy(times = TimeRange.startingAt(Instant.ofEpochMilli(2000L)))
+      val startedModule = moduleWithStackSpecRunTimed(TimeRange.startingAt(Instant.ofEpochMilli(2000L)))
 
       When("the library consolidates it into an output with `d`")
       val lines = treeLinesWithDurations(startedModule)

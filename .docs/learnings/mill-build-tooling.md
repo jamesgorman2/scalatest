@@ -176,14 +176,16 @@ A path taken from the test build's processes, such as `user.dir`, can therefore 
 </learning>
 
 <learning>
-date: 2026-11-27
+date: 2026-12-02
 ---
 Under `testParallelism`, Mill 1.3.1's test queue varies between invocations on every platform. It may run a fork group's classes in one worker or split them across several, so which worker runs which class varies. On Windows it also sometimes runs one test class in several workers; each writes a `CLAIM` for it in its `claim.log`.
 
-This race rarely shows when a scenario runs alone. It shows readily in a tag-filtered run (`testForked -n <tag>`), where most test classes have nothing to run and their workers finish at once: the first slow class can then run in many workers. In one such run with 16 workers, one class ran in 5, giving 14 report entries and a summed ScalaTest summary of 14 for 10 distinct tests. The duplicate runs inflate the summed summaries and the report's entries, and the extra copies compete for CPU.
+This race rarely shows when a scenario runs alone. It shows readily in a tag-filtered run (`testForked -n <tag>`), where most test classes have nothing to run and their workers finish at once: the first slow class can then run in many workers. In one such run with 16 workers, one class ran in 5, giving 14 report entries and a summed ScalaTest summary of 14 for 10 distinct tests. It also shows in full runs: a class can run in two workers in one run and in one worker in the next. The duplicate runs inflate the summed summaries and the report's entries, and the extra copies compete for CPU.
+
+In the console log, a duplicated class's output appears once under each worker's prefix (such as `13] ` and `15] `), so the same scenario reads as having run twice. This is the race, not a defect in the code under test.
 
 - An integration test that compares output across invocations, or expects a fixed number of runs, must not depend on the queue. Mill's default is `testParallelism = true`, so set `def testParallelism = false` in the fixture unless parallel workers are what the test is about.
-- Count tests as the distinct `<testcase>` names in the run's `test-report.xml`. In a tag-filtered run, expect duplicate runs of the first slow class.
+- Never total a run from the console log's per-worker `Tests: succeeded` lines. Read per-test results from `out/<module>/testForked.dest/test-report.xml`, or from the `results` list in `out/<module>/testForked.json`; both hold the duplicate runs, so count distinct test names. In a tag-filtered run, expect duplicate runs of the first slow class.
 </learning>
 
 <learning>
@@ -326,9 +328,9 @@ A `Task.Input` with no upstream task starts as soon as the build starts evaluati
 </learning>
 
 <learning>
-date: 2026-12-01
+date: 2026-12-02
 ---
-This repository's full plugin run, `mill.bat --no-daemon plugin.test.testForked + plugin.integration.testForked` in `mill-plugin/`, takes about 25 minutes with integration suites in parallel. In it, `MillBspServerSpec` "The server gives core.test's JVM test environment the same with the plugin as without it" fails intermittently on changes that do not touch it, and passes when re-run alone. Mill 1.3.1's BSP server answers `buildTarget/jvmTestEnvironment` with `java.nio.channels.OverlappingFileLockException`.
+This repository's full plugin run, `mill.bat --no-daemon plugin.test.testForked + plugin.integration.testForked` in `mill-plugin/`, takes about 5.5 minutes with its 24 integration scenarios in parallel. In it, `MillBspServerSpec` "The server gives core.test's JVM test environment the same with the plugin as without it" fails intermittently on changes that do not touch it, and passes when re-run alone. Mill 1.3.1's BSP server answers `buildTarget/jvmTestEnvironment` with `java.nio.channels.OverlappingFileLockException`.
 
 When a full run fails only in this scenario, re-run that spec alone, as `mill.bat --no-daemon plugin.integration.testOnly org.scalatest.mill.MillBspServerSpec`, before treating the change as broken, and report both runs as test evidence. Any other failure, in this spec or elsewhere, is not covered.
 </learning>

@@ -19,7 +19,7 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
   case OutputPathIsFolder(file: ConsolidatedOutputFile)
   case OutputFileNotDeleted(file: ConsolidatedOutputFile, cause: Throwable)
   case OutputFilesNotWritten(failures: Seq[OutputFileNotWritten])
-  case ModulesFailed(modules: Seq[ModuleName])
+  case NodesFailed(rootFailed: Boolean, modules: Seq[ModuleName])
 
   override def getMessage: String = message
 
@@ -68,8 +68,10 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
         cannotDelete(file, cause.toString)
       case OutputFilesNotWritten(failures) =>
         failures.map(cannotWrite).mkString("\n")
-      case ModulesFailed(modules) =>
-        s"The tests of ${EnglishList.of(modules.map(_.value))} failed"
+      case NodesFailed(rootFailed, modules) =>
+        val failedModules = Option.when(modules.nonEmpty)(s"the tests of ${EnglishList.of(modules.map(_.value))}")
+        val failedNodes = Seq(Option.when(rootFailed)("the root"), failedModules).flatten
+        s"${EnglishList.of(failedNodes).capitalize} failed"
     }
   }
 }

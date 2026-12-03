@@ -46,17 +46,17 @@ final class ClassGlobsAndFrameworkArgumentsAcrossModulesSpec
       Then("the files in <markers> are exactly Alpha1.fast, Alpha1.slow, Alpha2.fast and Alpha2.slow")
       build.testsRun.suiteTests should contain theSameElementsAs Seq("Alpha1.fast", "Alpha1.slow", "Alpha2.fast", "Alpha2.slow")
 
-      And("in the JSON output, the module node beta.test holds no run node, its outcome is aborted, and its failures holds exactly one entry")
+      And("in the JSON output, the module node beta.test holds no run node, and its failures holds exactly one entry")
       betaTest.runs shouldBe empty
-      shouldBeAbortedWithOneFailure(betaTest)
+      shouldHaveOneFailure(betaTest)
 
       And("that entry's message is Test selector does not match any test: samples.Alpha* and Run discoveredTestClasses to see available tests, joined by a line feed")
       betaTest.failureMessages.head shouldBe noTestMatchedMessageNaming("samples.Alpha*")
 
-      And("in the JSON output, the module node alpha.test has no outcome and no failures")
-      json.moduleNode(ModuleName("alpha.test")).keysHeld("outcome", "failures") shouldBe empty
+      And("in the JSON output, the module node alpha.test has no failures")
+      json.moduleNode(ModuleName("alpha.test")).keysHeld("failures") shouldBe empty
 
-      theJsonOutputsRootHasNoOutcomeAndNoFailures(And, json)
+      theJsonOutputsRootShouldHaveNoFailures(And, json)
 
       theTestCommandFails(And, result)
     }
@@ -70,16 +70,16 @@ final class ClassGlobsAndFrameworkArgumentsAcrossModulesSpec
       Then("no file exists in <markers>")
       build.testsRun.suiteTests shouldBe empty
 
-      And("in the JSON output, the module nodes alpha.test and beta.test each hold one or more run nodes, and each has the outcome aborted and a failures that holds exactly one entry")
+      And("in the JSON output, the module nodes alpha.test and beta.test each hold one or more run nodes, and each has a failures that holds exactly one entry")
       modules.foreach { module =>
         module.runs should not be empty
-        shouldBeAbortedWithOneFailure(module)
+        shouldHaveOneFailure(module)
       }
 
       And("each of those entries' message is Test selector does not match any test: *1 and Run discoveredTestClasses to see available tests, joined by a line feed")
       modules.map(_.failureMessages.head) shouldBe Seq.fill(2)(noTestMatchedMessageNaming("*1"))
 
-      theJsonOutputsRootHasNoOutcomeAndNoFailures(And, json)
+      theJsonOutputsRootShouldHaveNoFailures(And, json)
 
       theTestCommandFails(And, result)
     }

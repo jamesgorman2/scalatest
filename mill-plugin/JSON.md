@@ -13,7 +13,7 @@ The consolidation as a whole, holding its modules.
 - `buildTool` — [Build tool](#build-tool) object: the build tool that started the runs, which the consolidation library's caller gives.
 - `moduleSelectors` — array of [Module selector](#module-selector) objects, one for each module selector the test command was given. Empty where none was given.
 - `outcome` — string, always `aborted`. Present exactly when `failures` is. No outcome is rolled up from the modules.
-- `failures` — array of one or more [Failure](#failure) objects: the failures that the consolidation library's caller attaches to the root, which belong to no module. The test command attaches none. Present exactly when `outcome` is; absent where no failure is attached.
+- `failures` — array of one or more [Failure](#failure) objects: the root failures that the consolidation library's caller attaches to the root. Under the test command, examples are the exception that Mill's evaluation of the selected modules' tests throws, and the failure naming a module whose tests were still running when that evaluation returned ([README.md](README.md) § Running the test command). Present exactly when `outcome` is; absent where no failure is attached.
 - `startedAt` — integer, epoch milliseconds: the time at which the consolidation started, by the clock that the consolidation library's caller gives.
 - `endedAt` — integer, epoch milliseconds: the time at which the consolidation ended, by the same clock.
 - `duration` — integer, milliseconds: `endedAt` less `startedAt`.
@@ -51,7 +51,7 @@ A build tool's unit of build, holding the runs its tests produced.
 - `startedAt` — integer, epoch milliseconds: the time at which the consolidation library's caller last started the module, by the clock the caller gives. Absent where the caller did not start it, as where its tests did not start under the test command.
 - `endedAt` — integer, epoch milliseconds: the time at which the caller last ended the module, by the same clock. Absent where the caller did not end it after last starting it.
 - `duration` — integer, milliseconds: `endedAt` less `startedAt`. Present exactly when both `startedAt` and `endedAt` are.
-- `contents` — array of [Run node](#run-node) objects, one for each of the module's runs. Empty where it has none, as where its tests did not start. The schema also accepts [Test node](#test-node) objects here, as the top-level suites of a run that has no run node; this release writes none.
+- `contents` — array of [Run node](#run-node) objects, one for each of the module's runs. Empty where it has none, as where its tests did not start.
 - `output` — array of one or more [Captured output](#captured-output) items: the output captured against the module rather than against any of its runs, in the order it was written. Under the test command, this is what Mill's test discovery wrote for the module. Absent where there is none.
 
 ## Run node

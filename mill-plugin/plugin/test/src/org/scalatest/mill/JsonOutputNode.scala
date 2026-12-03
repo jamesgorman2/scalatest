@@ -22,6 +22,9 @@ private[mill] final class JsonOutputNode(fields: Map[String, JsonValue]) {
 
   def runs: Seq[JsonOutputNode] = contents.filter(_.kind == "run")
 
+  /** Every node below this one, each before the nodes below it. */
+  def descendants: Seq[JsonOutputNode] = contents.flatMap(node => node +: node.descendants)
+
   def forkGroup: Option[ForkGroup] = fields.get("forkGroup").map(position => ForkGroup.at(integerOf(position).toInt))
 
   def startedAt: Long = integerOf(field("startedAt"))

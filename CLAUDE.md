@@ -67,6 +67,12 @@ Run the library's tests, `sbt scalatestConsolidation/test`, for a change to any 
 
 See `mill-plugin/README.md` § Testing the plugin and § Running one area's integration tests.
 
+### Where a test is bound
+
+- A test of data tests the `Consolidation` object.
+- A test of output tests the writer.
+- A test of `-o` or another output writes to a string buffer, not a file. Only tests of writing the file itself write a real file: writing to a file is slow, tests nothing more, and wears the disk.
+
 ### BDD Gherkins
 
 `GherkinSpec` is not currently available for this repo, so use `AnyFeatureSpec` with `GivenWhenThen` instead.

@@ -104,7 +104,11 @@ private[consolidation] final case class RecordedExecution(
     }.orElse(NodeOutcome.abortedWhere(abortedEvenIfNeverOpened || (abortedWhereOpen && holds(_.isInstanceOf[DecodedEvent.TestStarting]))))
 }
 
-private[consolidation] enum NodeOutcome {
+/**
+ * The outcome of a node of the consolidated tree. A node whose outcome is `NotRun` is reported as aborted with reason
+ * not run. Only a run takes `Stopped`.
+ */
+enum NodeOutcome {
   case Succeeded
   case Failed
   case Ignored
@@ -112,13 +116,14 @@ private[consolidation] enum NodeOutcome {
   case Canceled
   case Aborted
   case NotRun
+  case Stopped
 
-  def isAbortedOrNotRun: Boolean = this == Aborted || this == NotRun
+  private[consolidation] def isAbortedOrNotRun: Boolean = this == Aborted || this == NotRun
 }
 
-private[consolidation] object NodeOutcome {
+object NodeOutcome {
 
-  def abortedWhere(aborted: Boolean): Option[NodeOutcome] = Option.when(aborted)(Aborted)
+  private[consolidation] def abortedWhere(aborted: Boolean): Option[NodeOutcome] = Option.when(aborted)(Aborted)
 }
 
 private[consolidation] final case class OrderedChildren(inDeclaredOrder: Vector[StructureNode], unplacedSuites: Vector[StructureNode])
@@ -255,8 +260,6 @@ private[consolidation] final case class AssembledEventStream(
 ) {
 
   def startedAt: Option[Instant] = starting.map(started => Instant.ofEpochMilli(started.timeStamp))
-
-  def endedAbnormally: Boolean = outcome.exists(_.isAbnormal)
 
   // A stream without the run's outcome is one the consolidation aborts with reason process failed.
   def endsItsModuleAbnormally: Boolean = outcome.forall(_.isAbnormal)

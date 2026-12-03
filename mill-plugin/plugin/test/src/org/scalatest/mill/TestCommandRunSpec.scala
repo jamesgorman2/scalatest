@@ -1,13 +1,16 @@
 package org.scalatest.mill
 
 import java.nio.file.Path
+import org.scalatest.Inside
+import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.matchers.should
 import org.scalatest.mill.RecordingTestCommandBuild.jvmModule
 import org.scalatest.mill.RecordingTestCommandBuild.scalaJsModule
 import org.scalatest.wordspec.AnyWordSpec
+import scala.util.control.NonFatal
 
-final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
+final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Inside {
 
   private val modulesFolder: Path = TestCommandUnderTest.modulesFolder
 
@@ -34,6 +37,45 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
       steps.takeWriting(s"clear ${module.value}")
       modulesFolder.resolve(module.value)
     }
+  }
+
+  private def executeWhileCoreTestRuns(
+      thrown: Option[Throwable],
+      lateModule: Option[ModuleName] = None
+  ): (Either[TestCommandFailure, Unit], JsonOutputRoot) = {
+    val world = TestCommandWorld.withSuites("core.test" -> Seq(SampleSuite.stackSuiteHoldingOnly("pushes")), "api.test" -> Seq(SampleSuite.calculatorSuite))
+    val invocation = new TestCommandInvocation(world, Seq("core.test", "api.test"), "report.json")
+    lateModule match {
+      case Some(module) => invocation.enterAfterTheFailure(module)
+      case None => invocation.holdTestsStarted(ModuleName("core.test"))
+    }
+    thrown.foreach(invocation.throwFromTheEvaluation)
+    (invocation.run(), world.outputFiles.jsonRoot("report.json"))
+  }
+
+  /**
+   * A build that holds only core.test. It calls `enter` on each `ModuleRun` with `body` and catches what that rethrows,
+   * as Mill catches a task's exception. It gives `failure` as every module's failure.
+   */
+  private final class BuildEnteringEachModuleRun(body: () => Unit, failure: Option[String])
+      extends ForwardingTestCommandBuild(new RecordingTestCommandBuild(Seq(jvmModule("core.test")))) {
+
+    override def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): ModuleRun[Unit] => Option[String] = {
+      moduleRuns.foreach { moduleRun =>
+        try {
+          moduleRun.enter(body())
+        } catch {
+          case NonFatal(_) => ()
+        }
+      }
+      _ => failure
+    }
+  }
+
+  private def jsonOutputOf(build: TestCommandBuild[Unit], modules: String*): JsonOutputRoot = {
+    val outputTargets = new RecordingOutputTargets
+    new TestCommandUnderTest(build, outputTargets.at).execute(modules ++ Seq("-fJ", "report.json")*)
+    JsonOutputRoot.read(outputTargets.written(TestCommandUnderTest.workspaceRoot.resolve("report.json")))
   }
 
   private def testCommandRecording(steps: RecordedSteps): TestCommandUnderTest = {
@@ -67,7 +109,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
       "run each module in the folder that clearing it gave" in {
         val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"), jvmModule("util.test")))
         new TestCommandUnderTest(build, clearedModuleFolder = module => modulesFolder.resolve(s"cleared-${module.value}")).execute("core.test", "util.test")
-        build.ran.map(module => module.name -> module.folder) shouldBe Seq(
+        build.askedToRun.map(module => module.name -> module.folder) shouldBe Seq(
           ModuleName("core.test") -> modulesFolder.resolve("cleared-core.test"),
           ModuleName("util.test") -> modulesFolder.resolve("cleared-util.test")
         )
@@ -107,9 +149,104 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
 
     "a module fails" should {
       "fail naming the module, where the outputs are written" in {
-        val build = new RecordingTestCommandBuild(Seq(jvmModule("alpha.test")), runFailures = Map(ModuleName("alpha.test") -> "alpha.test does not compile"))
-        new TestCommandUnderTest(build).execute("alpha.test", "-fJ", "report.json") shouldBe
-          Left(TestCommandFailure.ModulesFailed(Seq(ModuleName("alpha.test"))))
+        val build = new RecordingTestCommandBuild(Seq(jvmModule("alpha.test")), upstreamFailures = Map(ModuleName("alpha.test") -> "alpha.test does not compile"))
+        inside(new TestCommandUnderTest(build).execute("alpha.test", "-fJ", "report.json")) { case Left(TestCommandFailure.NodesFailed(_, modules)) =>
+          modules shouldBe Seq(ModuleName("alpha.test"))
+        }
+      }
+    }
+
+    "reading a module's failure from the build's results throws" should {
+      def buildWhoseFailureReadThrows: TestCommandBuild[Unit] =
+        ThrowingTestCommandBuild.failureReadThrowing(
+          new RecordingTestCommandBuild(Seq(jvmModule("core.test"))),
+          modulesWhoseTestsEnd = Set.empty,
+          module = ModuleName("core.test"),
+          thrown = new IllegalStateException("results lost")
+        )
+
+      "attach what it threw to the root" in {
+        jsonOutputOf(buildWhoseFailureReadThrows, "core.test").failureMessages shouldBe Seq("results lost")
+      }
+
+      "give the module, whose tests never started, a failure saying that its tests did not run" in {
+        jsonOutputOf(buildWhoseFailureReadThrows, "core.test").moduleNode(ModuleName("core.test")).failureMessages shouldBe Seq(TestCommandRun.testsDidNotRunFailure)
+      }
+
+      "fail naming the root" in {
+        inside(new TestCommandUnderTest(buildWhoseFailureReadThrows).execute("core.test")) { case Left(TestCommandFailure.NodesFailed(rootFailed, _)) =>
+          rootFailed shouldBe true
+        }
+      }
+    }
+
+    "reading one module's failure throws, and the tests of the others never started" should {
+      def buildWhoseFailureReadThrowsForBeta(upstreamFailures: Map[ModuleName, String]): TestCommandBuild[Unit] =
+        ThrowingTestCommandBuild.failureReadThrowing(
+          new RecordingTestCommandBuild(Seq(jvmModule("alpha.test"), jvmModule("beta.test")), upstreamFailures = upstreamFailures),
+          modulesWhoseTestsEnd = Set.empty,
+          module = ModuleName("beta.test"),
+          thrown = new IllegalStateException("results lost")
+        )
+
+      "give a module read before it, which has no failure of its own, a failure saying that its tests did not run" in {
+        val json = jsonOutputOf(buildWhoseFailureReadThrowsForBeta(Map.empty), "alpha.test", "beta.test")
+        json.moduleNode(ModuleName("alpha.test")).failureMessages shouldBe Seq(TestCommandRun.testsDidNotRunFailure)
+      }
+
+      "give a module that has a failure of its own only that failure" in {
+        val json = jsonOutputOf(buildWhoseFailureReadThrowsForBeta(Map(ModuleName("alpha.test") -> "alpha.test does not compile")), "alpha.test", "beta.test")
+        json.moduleNode(ModuleName("alpha.test")).failureMessages shouldBe Seq("alpha.test does not compile")
+      }
+    }
+
+    "a module's tests are still running when the build's run returns" should {
+      "fail naming the root" in {
+        val (result, _) = executeWhileCoreTestRuns(thrown = None)
+        inside(result) { case Left(TestCommandFailure.NodesFailed(rootFailed, _)) =>
+          rootFailed shouldBe true
+        }
+      }
+
+      "give a module whose tests never started a failure saying that its tests did not run" in {
+        val (_, json) = executeWhileCoreTestRuns(thrown = None)
+        json.moduleNode(ModuleName("api.test")).failureMessages shouldBe Seq(TestCommandRun.testsDidNotRunFailure)
+      }
+
+      "refuse a module run entered after the build's run returns" in {
+        val (_, json) = executeWhileCoreTestRuns(thrown = None, lateModule = Some(ModuleName("api.test")))
+        json.runsOf(ModuleName("api.test")) shouldBe empty
+      }
+    }
+
+    "the build's run throws while a module's tests are still running" should {
+      "attach only what the run threw to the root" in {
+        val (_, json) = executeWhileCoreTestRuns(thrown = Some(new IllegalStateException("evaluator lost")))
+        json.failureMessages shouldBe Seq("evaluator lost")
+      }
+    }
+
+    "a module's tests throw" should {
+      "give what they threw as the module's failure" in {
+        val build = new BuildEnteringEachModuleRun(() => throw new IllegalStateException("core.test's tests broke"), failure = None)
+        jsonOutputOf(build, "core.test").moduleNode(ModuleName("core.test")).failureMessages shouldBe Seq("core.test's tests broke")
+      }
+    }
+
+    "the build's run starts no module's tests and gives no failure for them, and no root failure occurs" should {
+      "succeed, giving no module a failure" in {
+        val build = new ForwardingTestCommandBuild(new RecordingTestCommandBuild(Seq(jvmModule("core.test")))) {
+          override def run(moduleRuns: Seq[ModuleRun[Unit]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): ModuleRun[Unit] => Option[String] =
+            _ => None
+        }
+        new TestCommandUnderTest(build).execute("core.test") shouldBe Right(())
+      }
+    }
+
+    "a module's tests ran but the build reports a failure for it" should {
+      "ignore the build's failure" in {
+        val build = new BuildEnteringEachModuleRun(() => (), failure = Some("core.test.compile Compilation failed"))
+        new TestCommandUnderTest(build).execute("core.test") shouldBe Right(())
       }
     }
 
@@ -130,6 +267,13 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers {
       "succeed" in {
         new TestCommandUnderTest(new RecordingTestCommandBuild(Seq(jvmModule("alpha.test")))).execute("alpha.test", "-fJ", "report.json") shouldBe Right(())
       }
+    }
+  }
+
+  "The root failure for a module whose tests are still running" should {
+    "say that the module's tests were still running when Mill's evaluation returned" in {
+      TestCommandRun.stillRunningFailure(ModuleName("core.test")) shouldBe
+        "the tests of core.test were still running when Mill's evaluation of the selected modules' tests returned"
     }
   }
 }

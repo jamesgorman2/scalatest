@@ -6,6 +6,7 @@ import org.scalatest.consolidation.BuildTool
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.ScalaTestArgument
+import scala.util.control.NonFatal
 
 /**
  * @param workspaceRoot the folder a relative output file path resolves against
@@ -60,12 +61,13 @@ private[mill] final class TestCommandRun[M](
     val stdoutCharacters = commandArguments.stdoutCharacters
     val stdoutWriter = Option.when(stdoutCharacters.writesHumanReadableOutput)(stdoutCharacters.humanReadableWriter(stdout))
     val consolidation = Consolidation.start(selection.moduleSelectors, buildTool, now)
-    failedChecks.foreach(failedCheck => consolidation.addModuleFailure(failedCheck.module, failedCheck.message))
-    val runnableModules = modulesWithRunArguments.map(module => module.runnableIn(moduleFolders(module.name)))
-    val runFailures = build.run(runnableModules, commandArguments.classGlobs, consolidation)
-    // Where a module's run fails, or the build skips it because something upstream of it failed, the run attaches no
-    // failure to its module, so the test command attaches it here.
-    runnableModules.foreach(module => runFailures(module).foreach(failure => consolidation.addModuleFailure(module.name, failure)))
+    val selectedModulesRun =
+      new TestCommandRun.SelectedModulesRun(consolidation, modulesWithRunArguments.map(module => module.runnableIn(moduleFolders(module.name))))
+    selectedModulesRun.attachCheckFailures(failedChecks)
+    val runFailures = selectedModulesRun.runTests(build, commandArguments.classGlobs)
+    selectedModulesRun.attachStillRunningFailures(runReturned = runFailures.isDefined)
+    selectedModulesRun.awaitStartedModuleRuns()
+    selectedModulesRun.attachModuleRunFailures(runFailures)
     val ended = consolidation.end()
     // The files come first: a file's writer records its own failure and lets the next writer run, but an exception
     // from the stdout writer stops every writer after it. Mill's console writes never throw, so such an exception is a
@@ -73,7 +75,7 @@ private[mill] final class TestCommandRun[M](
     ended.write(outputFiles.writers ++ stdoutWriter.toVector)
     outputFiles.writeFailure.toLeft(()).flatMap { _ =>
       if (ended.state.failed)
-        Left(TestCommandFailure.ModulesFailed(consolidation.modulesFailingTheTestCommand))
+        Left(TestCommandFailure.NodesFailed(selectedModulesRun.rootFailed, consolidation.modulesFailingTheTestCommand))
       else
         Right(())
     }
@@ -81,6 +83,117 @@ private[mill] final class TestCommandRun[M](
 }
 
 private[mill] object TestCommandRun {
+
+  // Every root failure reaches the root through `attachRootFailure`, so `rootFailed` knows whether the root has a
+  // failure attached.
+  private final class SelectedModulesRun[M](consolidation: Consolidation, modules: Seq[RunnableModule[M]]) {
+
+    private val gate = new ModuleRunGate
+    private val moduleRuns = modules.map(module => new ModuleRun(module, gate))
+    private var rootFailureAttached = false
+
+    def rootFailed: Boolean = rootFailureAttached
+
+    def attachCheckFailures(failedChecks: Seq[FailedModuleCheck]): Unit =
+      failedChecks.foreach(failedCheck => attachModuleFailure(failedCheck.module, Some(failedCheck.message)))
+
+    /** @return what the build's run gave, or none where it threw or was not called */
+    def runTests(build: TestCommandBuild[M], classGlobs: Seq[ClassGlob]): Option[ModuleRun[M] => Option[String]] =
+      // After a root failure the gate refuses every module run, so the build's run would only evaluate the inputs of
+      // modules whose tests cannot start.
+      if (rootFailureAttached)
+        None
+      else
+        catchingRootFailure {
+          // Mill's executor can start a module's task after its evaluation has returned or thrown. The gate, closed
+          // either way, refuses that task's module run.
+          try {
+            build.run(moduleRuns, classGlobs, consolidation)
+          } finally {
+            gate.close()
+          }
+        }.toOption
+
+    // Mill's evaluation returns only once every task it runs has ended, so a module run still running after the build's
+    // run returned is one whose task the evaluation did not wait for. Where the run threw, Mill may still be running
+    // tasks, and the wait lets their module runs end.
+    def attachStillRunningFailures(runReturned: Boolean): Unit =
+      if (runReturned)
+        moduleRuns.filter(_.isRunning).foreach(moduleRun => attachRootFailure(stillRunningFailure(moduleRun.module.name)))
+
+    // A module run's failure is known only once the run has ended, so every failure is read after this wait.
+    def awaitStartedModuleRuns(): Unit = gate.awaitEnd(moduleRuns)
+
+    // A module's tests attach no failure where they throw or where the build skips them after an upstream failure, so
+    // the test command attaches it here.
+    def attachModuleRunFailures(runFailures: Option[ModuleRun[M] => Option[String]]): Unit = {
+      // Every failure is read before any is attached, so a root failure while reading one module's failure gives
+      // `testsDidNotRunFailure` to every module whose tests never started and that has no failure of its own, whatever
+      // order the modules are read in.
+      val failuresRead = moduleRuns.map(moduleRun => readFailure(moduleRun, runFailures))
+      val rootFailedBeforeAttaching = rootFailureAttached
+      failuresRead.foreach(failureRead => attachModuleFailure(failureRead.moduleName, failureRead.failureToAttach(rootFailedBeforeAttaching)))
+    }
+
+    private def readFailure(moduleRun: ModuleRun[M], runFailures: Option[ModuleRun[M] => Option[String]]): ModuleFailureRead[M] =
+      ModuleFailureRead(moduleRun, catchingRootFailure(failureOf(moduleRun, runFailures)))
+
+    // Each module's failure is attached in a catch of its own, so that a root failure while attaching one module's
+    // failure does not stop the others being attached.
+    private def attachModuleFailure(moduleName: ModuleName, failure: Option[String]): Unit =
+      catchingRootFailure(failure.foreach(message => consolidation.addModuleFailure(moduleName, message)))
+
+    private def catchingRootFailure[A](step: => A): Either[RootFailureAttached.type, A] =
+      try {
+        Right(step)
+      } catch {
+        case NonFatal(thrown) =>
+          attachRootFailure(ThrownException.errorOf(thrown))
+          Left(RootFailureAttached)
+      }
+
+    // The gate closes before the root's failure is attached, so a module run entered once the root has a failure is
+    // always refused.
+    private def attachRootFailure(failure: String): Unit = {
+      gate.close()
+      consolidation.addRootFailure(failure)
+      rootFailureAttached = true
+    }
+  }
+
+  /**
+   * Called only after the test command has waited for every module run that the gate started to end.
+   *
+   * @param runFailures what the build's run gave, or none where it threw or was not called
+   */
+  private def failureOf[M](moduleRun: ModuleRun[M], runFailures: Option[ModuleRun[M] => Option[String]]): Option[String] =
+    moduleRun.state match {
+      case ModuleRun.State.NotEntered => runFailures.flatMap(failureOfModuleRun => failureOfModuleRun(moduleRun))
+      case ModuleRun.State.Ended(thrown) => thrown.map(ThrownException.errorOf)
+      case ModuleRun.State.Running =>
+        throw new IllegalStateException(s"the tests of ${moduleRun.module.name.value} were still running after the test command waited for them to end")
+    }
+
+  val testsDidNotRunFailure: String = "the tests did not run, because of a failure attached to the root"
+
+  private final case class ModuleFailureRead[M](moduleRun: ModuleRun[M], ownFailureRead: Either[RootFailureAttached.type, Option[String]]) {
+
+    def moduleName: ModuleName = moduleRun.module.name
+
+    // A module's own failure always wins. A module with none gets `testsDidNotRunFailure` only where both hold:
+    // - the root failed before any module's failure was attached; otherwise the build, not the root, left it unrun;
+    // - the gate never started the module's run; otherwise its tests have their own outcomes.
+    def failureToAttach(rootFailed: Boolean): Option[String] =
+      ownFailureRead match {
+        case Right(Some(failure)) => Some(failure)
+        case Right(None) | Left(RootFailureAttached) => Option.when(rootFailed && moduleRun.isNotEntered)(testsDidNotRunFailure)
+      }
+  }
+
+  def stillRunningFailure(moduleName: ModuleName): String =
+    s"the tests of ${moduleName.value} were still running when Mill's evaluation of the selected modules' tests returned"
+
+  private case object RootFailureAttached
 
   private final case class CheckedModule[M](module: SelectedModule[M], check: ModuleCheck) {
 

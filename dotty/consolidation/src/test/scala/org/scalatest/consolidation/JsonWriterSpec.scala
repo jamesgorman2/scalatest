@@ -70,6 +70,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         val root = jsonOutputOf(
           consolidatedRoot(
             modules = Vector.empty,
+            outcome = Some(NodeOutcome.Aborted),
             times = timesBetween(at(1000L), at(1600L)),
             attachments = Attachments.none.withOutput(CapturedLine.Stderr("discovering\n")).withFailure("discovery failed"),
             moduleSelectors = Vector(ModuleSelector("__.test", Vector(ModuleName("app.test"), module)), moduleSelectedAsItself)
@@ -109,7 +110,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         val moduleAttachments = Attachments.none
           .withFailure("the module's tests did not start")
           .withOutput(CapturedLine.Stdout("loading samples.Noisy\n"))
-        val json = jsonOutputOfTimedRoot(consolidatedModule(runs = Vector.empty, attachments = moduleAttachments))
+        val json = jsonOutputOfTimedRoot(consolidatedModule(runs = Vector.empty, outcome = Some(NodeOutcome.Aborted), attachments = moduleAttachments))
         json.schemaValidRoot.keys should contain noneOf ("outcome", "failures", "output")
       }
     }
@@ -166,7 +167,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
           .withOutput(CapturedLine.Stdout("loading samples.Noisy\n"))
           .withOutput(CapturedLine.Stderr("warn: slow discovery\r\n"))
           .withFailure("Test selector does not match any test: samples.*\nRun discoveredTestClasses to see available tests")
-        val json = jsonOutputOfTimedRoot(consolidatedModule(times = startedAndEnded, attachments = attachments))
+        val json = jsonOutputOfTimedRoot(consolidatedModule(outcome = Some(NodeOutcome.Aborted), times = startedAndEnded, attachments = attachments))
         json.schemaValidModule(module) shouldBe objectOf(
           "kind" -> text("module"),
           "name" -> text("core.test"),
@@ -196,7 +197,9 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
     "given a failure but no run" should {
       "be written with no run node, aborted with that failure" in {
-        val json = jsonOutputOfTimedRoot(consolidatedModule(runs = Vector.empty, attachments = Attachments.none.withFailure("core.test.compile failed")))
+        val json = jsonOutputOfTimedRoot(
+          consolidatedModule(runs = Vector.empty, outcome = Some(NodeOutcome.Aborted), attachments = Attachments.none.withFailure("core.test.compile failed"))
+        )
         val broken = json.schemaValidModule(module)
         (broken("contents"), broken("outcome"), broken("failures")) shouldBe
           ((arrayOf(), text("aborted"), arrayOf(objectOf("message" -> text("core.test.compile failed")))))
@@ -205,8 +208,12 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
     "given a failure but no run, and another module given no failure" should {
       "give the other module no outcome, failures or output" in {
-        val brokenModule =
-          consolidatedModule(runs = Vector.empty, name = ModuleName("broken.test"), attachments = Attachments.none.withFailure("broken.test.compile failed"))
+        val brokenModule = consolidatedModule(
+          runs = Vector.empty,
+          name = ModuleName("broken.test"),
+          outcome = Some(NodeOutcome.Aborted),
+          attachments = Attachments.none.withFailure("broken.test.compile failed")
+        )
         val json = jsonOutputOfTimedRoot(brokenModule, consolidatedModule())
         json.schemaValidModule(module).keys should contain noneOf ("outcome", "failures", "output")
       }
@@ -234,7 +241,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
           ),
           output = Vector(stdout("dividing\n"))
         )
-        runNodeOf(run) shouldBe objectOf(
+        runNodeCarrying(Some(NodeOutcome.Aborted), run) shouldBe objectOf(
           "kind" -> text("run"),
           "number" -> integer(1L),
           "testCount" -> integer(3L),
@@ -286,11 +293,9 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       }
     }
 
-    "its run ended aborted with no RunAborted" should {
-      "be aborted with no message" in {
-        val runNode = runNodeOf(assembledEventStream(outcome = Some(RunOutcome.Aborted), abort = None))
-        runNode("outcome") shouldBe text("aborted")
-        runNode.keys should not contain "message"
+    "its run has the outcome aborted, but its event stream holds no RunAborted" should {
+      "have no message" in {
+        runNodeCarrying(Some(NodeOutcome.Aborted), assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted), abort = None))).keys should not contain "message"
       }
     }
 

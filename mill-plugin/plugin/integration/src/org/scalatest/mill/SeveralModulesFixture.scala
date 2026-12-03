@@ -49,19 +49,11 @@ trait SeveralModulesFixture extends JsonOutputFixture with SharedFixtureBuilds w
 
   protected def moduleNodeNames(json: JsonNode): Seq[String] = json.contents.map(_.name)
 
-  protected def shouldBeAborted(json: JsonNode, module: String): Unit =
-    moduleNode(json, module).outcome shouldBe Some("aborted")
-
   protected def shouldHaveOneFailure(json: JsonNode, module: String): Unit =
     moduleNode(json, module).failureMessages should have size 1
 
   protected def shouldHaveOneFailure(json: JsonNode, module: String, messageMatcher: Matcher[String]): Unit = {
     shouldHaveOneFailure(json, module)
     moduleNode(json, module).failureMessages.head should messageMatcher
-  }
-
-  protected def shouldBeAbortedWithOneFailureContaining(json: JsonNode, module: String, text: String): Unit = {
-    shouldBeAborted(json, module)
-    shouldHaveOneFailure(json, module, include(text))
   }
 }

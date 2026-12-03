@@ -1,6 +1,7 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.ModuleName
 import org.scalatest.matchers.should
 
 private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Matchers =>
@@ -25,7 +26,13 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
 
   protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, world: TestCommandWorld): Unit = {
     keyword("stdout should hold no consolidated output")
-    world.testCommand.stdout shouldBe empty
+    stdoutShouldBeEmpty(world)
+  }
+
+  protected def theTestCommandShouldWriteNoConsolidatedOutput(keyword: String => Unit, world: TestCommandWorld, report: String): Unit = {
+    keyword("the test command should write no consolidated output")
+    nothingShouldExistAt(world, report)
+    stdoutShouldBeEmpty(world)
   }
 
   protected def shouldStartNoTestAndWriteNoConsolidatedOutput(world: TestCommandWorld, report: String): Unit = {
@@ -33,7 +40,7 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
     world.build.testsRun.names shouldBe empty
 
     And("nothing exists at <report>")
-    world.outputFiles.exists(report) shouldBe false
+    nothingShouldExistAt(world, report)
 
     stdoutShouldHoldNoConsolidatedOutput(And, world)
   }
@@ -65,15 +72,58 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
     root.moduleNodeNames shouldBe Seq("core.test")
   }
 
-  protected def theJsonOutputsRootHasNoOutcomeAndNoFailures(keyword: String => Unit, json: JsonOutputRoot): Unit = {
-    keyword("the JSON output's root has no outcome and no failures")
-    json.keysHeld("outcome", "failures") shouldBe empty
+  protected def theJsonOutputsRootShouldHaveNoFailures(keyword: String => Unit, json: JsonOutputRoot): Unit = {
+    keyword("the JSON output's root should have no failures")
+    json.keysHeld("failures") shouldBe empty
   }
 
-  protected def shouldBeAbortedWithOneFailure(module: JsonOutputNode): Unit = {
-    module.outcome shouldBe Some("aborted")
-    module.failureMessages should have size 1
+  protected def theRootShouldHaveAFailureAttachedThatShows(keyword: String => Unit, json: JsonOutputRoot, text: String): Unit = {
+    keyword(s"the root should have a failure attached that shows `$text`")
+    atLeast(1, json.failureMessages) should include(text)
   }
+
+  protected def theRootShouldHaveAFailureAttachedThatNames(keyword: String => Unit, json: JsonOutputRoot, module: String): Unit = {
+    keyword(s"the root should have a failure attached that names `$module`")
+    atLeast(1, json.failureMessages) should include(module)
+  }
+
+  /** @param description how the step describes the failure, which shows `text` */
+  protected def moduleShouldHaveAFailureAttachedThatShows(keyword: String => Unit, json: JsonOutputRoot, module: String, description: String, text: String): Unit = {
+    keyword(s"`$module` should have a failure attached that shows $description")
+    atLeast(1, json.moduleNode(ModuleName(module)).failureMessages) should include(text)
+  }
+
+  protected def moduleShouldHaveAFailureAttachedThatSaysItsTestsDidNotRun(keyword: String => Unit, json: JsonOutputRoot, module: String): Unit = {
+    keyword(s"`$module` should have a failure attached that says its tests did not run")
+    json.moduleNode(ModuleName(module)).failureMessages should contain(TestCommandRun.testsDidNotRunFailure)
+  }
+
+  protected def moduleShouldHaveNoFailureAttachedThatSaysItsTestsDidNotRun(keyword: String => Unit, json: JsonOutputRoot, module: String): Unit = {
+    keyword(s"`$module` should have no failure attached that says its tests did not run")
+    json.moduleNode(ModuleName(module)).failureMessages should not contain TestCommandRun.testsDidNotRunFailure
+  }
+
+  protected def theTestShouldHaveTheOutcome(keyword: String => Unit, json: JsonOutputRoot, test: String, outcome: String): Unit = {
+    keyword(s"`$test` should have the outcome $outcome")
+    json.testNode(test).outcome shouldBe Some(outcome)
+  }
+
+  protected def theRootsEndTimeShouldBeNoEarlierThanTheEndTimeOf(keyword: String => Unit, json: JsonOutputRoot, test: String): Unit = {
+    keyword(s"the root's end time should be no earlier than the end time of `$test`")
+    json.endedAt should be >= json.testNode(test).endedAt
+  }
+
+  protected def moduleShouldHaveNoRun(keyword: String => Unit, json: JsonOutputRoot, module: String): Unit = {
+    keyword(s"`$module` should have no run")
+    json.runsOf(ModuleName(module)) shouldBe empty
+  }
+
+  protected def shouldHaveOneFailure(module: JsonOutputNode): Unit =
+    module.failureMessages should have size 1
+
+  private def stdoutShouldBeEmpty(world: TestCommandWorld): Unit = world.testCommand.stdout shouldBe empty
+
+  private def nothingShouldExistAt(world: TestCommandWorld, report: String): Unit = world.outputFiles.exists(report) shouldBe false
 
   private def shouldBeStackSuitesHumanReadableOutput(lines: Seq[String]): Unit = {
     lines should contain allElementsOf stackSuiteLines
