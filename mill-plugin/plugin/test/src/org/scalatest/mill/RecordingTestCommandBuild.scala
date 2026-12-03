@@ -32,13 +32,13 @@ private[mill] final class RecordingTestCommandBuild(
 ) extends TestCommandBuild[Unit] {
 
   private var modulesAskedToRun = Seq.empty[RunnableModule[Unit]]
-  private var modulesWhoseTestsStarted = Seq.empty[ModuleName]
+  private var whoseTestsStarted = Seq.empty[ModuleName]
 
   val testsRun: TestsRun = new TestsRun
 
   def askedToRun: Seq[RunnableModule[Unit]] = modulesAskedToRun
 
-  def testsStarted: Seq[ModuleName] = synchronized(modulesWhoseTestsStarted)
+  def modulesWhoseTestsStarted: Seq[ModuleName] = synchronized(whoseTestsStarted)
 
   def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[Unit]] = {
     steps.take("select the modules")
@@ -68,7 +68,7 @@ private[mill] final class RecordingTestCommandBuild(
   }
 
   private def runTests(module: RunnableModule[Unit], classGlobs: Seq[ClassGlob], consolidation: Consolidation): Unit = {
-    synchronized { modulesWhoseTestsStarted = modulesWhoseTestsStarted :+ module.name }
+    synchronized { whoseTestsStarted = whoseTestsStarted :+ module.name }
     testsFirstDoing.get(module.name).foreach(effect => effect())
     testsThrowing.get(module.name).foreach(thrown => throw thrown)
     addRunOrOutput(module, classGlobs, consolidation)

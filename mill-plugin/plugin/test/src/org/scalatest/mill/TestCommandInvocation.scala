@@ -17,19 +17,42 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
   private var lateModule: Option[ModuleName] = None
   private var modulesWhoseTestsEnd: Set[ModuleName] = Set.empty
   private var evaluationThrows: Option[Throwable] = None
+  private var ran = false
 
+  /**
+   * Runs the test command, then fails the test where the set-up did not take effect, whether the test command returns or
+   * throws. Where it throws, that failure keeps what it threw as suppressed.
+   */
   def run(): Either[TestCommandFailure, Unit] = {
+    ran = true
     heldModule match {
       case Some(module) =>
         world.changeEvaluation(new EvaluationEndingWhileTestsRun(_, held, module, lateModule, evaluationThrows))
       case None =>
         evaluationThrows.foreach(thrown => world.changeEvaluation(ThrowingTestCommandBuild.evaluationThrowing(_, modulesWhoseTestsEnd, thrown)))
     }
-    val result = world.testCommand.executeWritingJsonOutput(world.outputFiles.pathOf(report), selectors)
-    heldModule.foreach(_ => held.shouldHaveBeenHeldUntilReleased())
-    modulesWhoseTestsEnd.filterNot(world.build.testsStarted.contains).foreach(module => Assertions.fail(s"the tests of ${module.value} never ran"))
+    val result =
+      try world.testCommand.executeWritingJsonOutput(world.outputFiles.pathOf(report), selectors)
+      catch {
+        case thrown: Throwable =>
+          try theSetUpShouldHaveTakenEffect()
+          catch {
+            case setUpFailure: Throwable =>
+              setUpFailure.addSuppressed(thrown)
+              throw setUpFailure
+          }
+          throw thrown
+      }
+    theSetUpShouldHaveTakenEffect()
     result
   }
+
+  private def theSetUpShouldHaveTakenEffect(): Unit = {
+    heldModule.foreach(_ => held.shouldHaveBeenHeldUntilReleased())
+    modulesWhoseTestsEnd.filterNot(world.build.modulesWhoseTestsStarted.contains).foreach(module => Assertions.fail(s"the tests of ${module.value} never ran"))
+  }
+
+  private def requireNotRun(setUp: String): Unit = require(!ran, s"$setUp once the test command has run")
 
   /**
    * Holds the test `test` of the one selected module running until the test command waits for it to end. The test
@@ -76,6 +99,7 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
    * or returns. Running the test command fails the test where they never ran.
    */
   def endTests(module: ModuleName): Unit = {
+    requireNotRun(s"the tests of ${module.value} cannot be made to end")
     require(selectors.contains(module.value), s"${module.value} is not selected, so its tests cannot end")
     heldModule.foreach(heldOpen => throw new IllegalArgumentException(s"the tests of ${module.value} cannot end while those of ${heldOpen.value} are held open"))
     modulesWhoseTestsEnd += module
@@ -87,7 +111,10 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
       case modules => throw new IllegalArgumentException(s"${modules.size} selected modules could be held open, not one")
     }
 
-  def theEvaluationHasThrown(thrown: Throwable): Unit = evaluationThrows = Some(thrown)
+  def theEvaluationHasThrown(thrown: Throwable): Unit = {
+    requireNotRun("the evaluation cannot be made to throw")
+    evaluationThrows = Some(thrown)
+  }
 
   def runWhileTheEvaluationThrows(thrown: Throwable): Either[TestCommandFailure, Unit] = {
     theEvaluationHasThrown(thrown)

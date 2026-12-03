@@ -160,9 +160,9 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       def buildWhoseFailureReadThrows: TestCommandBuild[Unit] =
         ThrowingTestCommandBuild.failureReadThrowing(
           new RecordingTestCommandBuild(Seq(jvmModule("core.test"))),
-          Set.empty,
-          ModuleName("core.test"),
-          new IllegalStateException("results lost")
+          modulesWhoseTestsEnd = Set.empty,
+          module = ModuleName("core.test"),
+          thrown = new IllegalStateException("results lost")
         )
 
       "attach what it threw to the root" in {
@@ -184,9 +184,9 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       def buildWhoseFailureReadThrowsForBeta(upstreamFailures: Map[ModuleName, String]): TestCommandBuild[Unit] =
         ThrowingTestCommandBuild.failureReadThrowing(
           new RecordingTestCommandBuild(Seq(jvmModule("alpha.test"), jvmModule("beta.test")), upstreamFailures = upstreamFailures),
-          Set.empty,
-          ModuleName("beta.test"),
-          new IllegalStateException("results lost")
+          modulesWhoseTestsEnd = Set.empty,
+          module = ModuleName("beta.test"),
+          thrown = new IllegalStateException("results lost")
         )
 
       "give a module read before it, which has no failure of its own, a failure saying that its tests did not run" in {
