@@ -53,6 +53,12 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
     def addRunIn(worker: Worker, parts: TestRunPart*): EndedRun = consolidation.addRun(module, Some(worker))(feed => feed.addAll(parts*))
 
+    def addModuleWithNothingAttached(module: ModuleName): Unit = {
+      // A module with no run and nothing attached appears under the root only once it has started or ended.
+      consolidation.startModule(module)
+      consolidation.endModule(module)
+    }
+
     def endInto(writers: ConsolidatedWriter*): ConsolidationState = {
       val ended = consolidation.end()
       ended.write(writers)

@@ -26,7 +26,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
     outputOfModule(consolidatedModule(Vector(sqrtPropSpecRun)), rootAttachments, rootOutcome)
 
   private val failuresAndCapturedLines = AttachedInOrder(
-    Attached.Failure("java.lang.IllegalStateException: evaluator lost"),
+    Attached.Failure("evaluator lost"),
     Attached.Line(CapturedLine.Stderr("warn: slow discovery")),
     Attached.Line(CapturedLine.Stdout("discovering tests")),
     Attached.Failure("the tests of api.test were still running when Mill's evaluation of the selected modules' tests returned")
@@ -395,7 +395,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
         """[stderr] warn: slow discovery
           |[stdout] discovering tests
           |*** CONSOLIDATED TESTS ABORTED ***
-          |  java.lang.IllegalStateException: evaluator lost
+          |  evaluator lost
           |  the tests of api.test were still running when Mill's evaluation of the selected modules' tests returned""".stripExpectedMargin
       )
     }

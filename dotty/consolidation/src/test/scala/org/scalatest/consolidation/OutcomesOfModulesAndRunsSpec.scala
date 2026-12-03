@@ -5,7 +5,7 @@ import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
-final class OutcomesOfModulesAndRunsSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with OutcomeSteps {
+final class OutcomesOfModulesAndRunsSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with TestCommandSteps {
 
   Feature("The outcomes of modules and runs") {
 
@@ -24,12 +24,9 @@ final class OutcomesOfModulesAndRunsSpec extends AnyFeatureSpec with GivenWhenTh
 
     Scenario("A module has no outcome when only the root has a failure attached") {
       val consolidation = givenTheBuildHasCoreTest()
-      And("the root has a failure attached")
-      consolidation.addRootFailure("evaluator lost")
+      andTheRootHasAFailureAttached(consolidation)
       And("`core.test` has no failure attached")
-      // A module with nothing attached and no run appears under the root only once it has started or ended.
-      consolidation.startModule(module)
-      consolidation.endModule(module)
+      consolidation.addModuleWithNothingAttached(module)
 
       val root = whenTheTestCommandEnds(consolidation)
 

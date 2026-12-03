@@ -103,8 +103,11 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
       Given("a JSON output whose module holds an outcome but no failures")
       val moduleNode = """{"kind":"module","name":"core.test","outcome":"aborted","contents":[]}"""
 
-      Then("it does not validate against consolidated.schema.json")
-      MillPluginDocuments.schemaViolationsOf(rootHolding(moduleNode)) should not be empty
+      When("the JSON output is validated against consolidated.schema.json")
+      val violations = MillPluginDocuments.schemaViolationsOf(rootHolding(moduleNode))
+
+      Then("consolidated.schema.json should refuse the JSON output")
+      violations should not be empty
     }
 
     Scenario("The JSON schema refuses a test node in a module's contents") {
@@ -112,8 +115,11 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
       val testNode = """{"kind":"test","name":"adds","label":"- adds","outcome":"succeeded","contents":[]}"""
       val moduleNode = s"""{"kind":"module","name":"core.test","contents":[$testNode]}"""
 
-      Then("it does not validate against consolidated.schema.json")
-      MillPluginDocuments.schemaViolationsOf(rootHolding(moduleNode)) should not be empty
+      When("the JSON output is validated against consolidated.schema.json")
+      val violations = MillPluginDocuments.schemaViolationsOf(rootHolding(moduleNode))
+
+      Then("consolidated.schema.json should refuse the JSON output")
+      violations should not be empty
     }
 
     Scenario("The README links JSON.md") {

@@ -4,7 +4,7 @@ import org.scalatest.GivenWhenThen
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
-final class FailuresAttachedToTheRootSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with OutcomeSteps {
+final class FailuresAttachedToTheRootSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with TestCommandSteps {
 
   Feature("Failures attached to the root") {
     info("The root is the node of the consolidated output that stands for the test command as a whole. The root contains the test command's modules.")
@@ -15,8 +15,7 @@ final class FailuresAttachedToTheRootSpec extends AnyFeatureSpec with GivenWhenT
 
     Scenario("The root with a failure attached has the outcome aborted") {
       val consolidation = givenTheBuildHasCoreTest()
-      And("the root has a failure attached")
-      consolidation.addRootFailure("evaluator lost")
+      andTheRootHasAFailureAttached(consolidation)
 
       val root = whenTheTestCommandEnds(consolidation)
 
@@ -40,12 +39,10 @@ final class FailuresAttachedToTheRootSpec extends AnyFeatureSpec with GivenWhenT
 
     Scenario("The human-readable output shows the root with a failure attached as aborted") {
       val consolidation = givenTheBuildHasCoreTest()
-      And("the root has a failure attached")
-      consolidation.addRootFailure("evaluator lost")
+      andTheRootHasAFailureAttached(consolidation)
 
-      When("the test command ends")
       val output = new HumanReadableLines
-      consolidation.endInto(output.uncoloured)
+      whenTheTestCommandEnds(consolidation, output.uncoloured)
 
       Then("the human-readable output should show the root as aborted")
       output.lines.map(_.trim) should contain("*** CONSOLIDATED TESTS ABORTED ***")
