@@ -16,7 +16,7 @@ Two notes hold facts this one builds on and does not repeat:
 ## Short answer
 
 - **Concurrent `execute` calls break Mill's thread pool** (§ 2). Each call wraps the command's one `ThreadPoolExecutor` in its own `ExecutionContexts.ThreadPool`, whose task counter starts at 0, and the pool's queue asserts that no two queued tasks share a counter value. In all three kept runs with the default `--jobs`, four of six calls threw that assertion's `AssertionError` within 0.12 s of starting, the other two never returned, and no test started. Mill neither detects nor forbids the calls.
-- **Concurrent calls also run shared upstream tasks once per call, at the same time** (§ 2). Nothing dedupes or locks a task across calls. With `--jobs 1`, which gives Mill no pool, a task every module depends on ran five times at once, `shared.compile` compiled twice into one `dest`, and three calls failed with `NoSuchFileException` on a shared worker's `dest`.
+- **Concurrent calls also run shared upstream tasks once per call, at the same time** (§ 2). Nothing dedupes or locks a task across calls. With `--jobs 1`, under which Mill does not have a pool, a task every module depends on ran five times at once, `shared.compile` compiled twice into one `dest`, and three calls failed with `NoSuchFileException` on a shared worker's `dest`.
 - **One route meets both conditions: an `Evaluator` built over a copy of the command's `mill.exec.Execution` with `failFast = false`** (§ 3). The plugin reaches the private `EvaluatorImpl.execution` field by reflection. One `execute` on that evaluator ran every module's tests after a compile failure and after a test failure, without `--keep-going`. Each module's tests started on its own compile: 10.4 s for modules that compiled at 9.0 s, while another module's compile ran until 20.9 s. Results and start times matched `--keep-going`.
 - **That route rests on members with no compatibility promise** (§ 5):
   - `EvaluatorImpl.execution` is `private val`.
@@ -85,7 +85,7 @@ All calls go to one `mill.eval.EvaluatorImpl` and its one `mill.exec.Execution` 
   - `ExecutionContexts.ThreadPool.updateThreadCount`, which `blocking` calls to grow and shrink the shared executor, synchronises on its wrapper, not on the executor (`ECX`). Test tasks call `Task.fork.blocking` (`libs/javalib/src/mill/javalib/TestModuleUtil.scala`). *Inferred:* two calls can interleave their read-then-set updates of the executor's pool sizes.
 - **Tasks and `out/`.** The calls share the `out/` folder, `workerCache` and the profile logger.
   - Each call plans its own goals (`PlanImpl.plan` in `Execution.execute0`), and its futures map lives in that call (`EX`). A task upstream of several modules, such as a shared module's `compile` or a `JvmWorkerModule` task, is planned and run by every call that needs it.
-  - `GroupExecution.executeGroupCached` reads and writes the task's `meta.json`, and deletes a non-persistent task's `dest` before running it, with no lock (`GE`). The only `out/` lock, `mill-out-lock`, is taken once per Mill command by `Server.withOutLock` (`MAIN`; `libs/daemon/server/src/mill/server/Server.scala`).
+  - `GroupExecution.executeGroupCached` reads and writes the task's `meta.json`, and deletes a non-persistent task's `dest` before running it, without taking a lock (`GE`). The only `out/` lock, `mill-out-lock`, is taken once per Mill command by `Server.withOutLock` (`MAIN`; `libs/daemon/server/src/mill/server/Server.scala`).
   - `workerCache` is read and updated under `workerCache.synchronized`, but a worker is created outside that lock (`GroupExecution.loadUpToDateWorker`, `GroupExecution.handleTaskResult`; `GE`). *Inferred:* two calls can each create a worker, and the first one stored is replaced without being closed.
   - Each call writes `out/mill-dependency-tree.json` and `out/mill-invalidation-tree.json` (`ExecutionLogs.logDependencyTree`, `ExecutionLogs.logInvalidationTree`, called from `Execution.execute0`; `EX`). *Inferred:* the last call to write each file wins.
 - **The prompt.** Each call runs inside `logger.prompt.withPromptUnpaused` (`Execution.executeTasks`; `EX`). `PromptLogger.RunningState.withPromptPaused0` keeps one `paused0` flag and restores the state it found when its call ends (`PL`). Each call also sets the one prompt header through `setPromptHeaderPrefix` with its own counts (`EX`), and clears every prompt status when it ends (`MCL` § 4.2). *Inferred:* the first call to end pauses the prompt while the others still run, its header counts replace the others', and its end clears every running task's prompt line.
@@ -110,14 +110,14 @@ All calls go to one `mill.eval.EvaluatorImpl` and its one `mill.exec.Execution` 
 
 ### 2.3 Does Mill detect or forbid it
 
-- No. `EvaluatorImpl.execute` and `Execution.executeTasks` hold no lock and check for no concurrent call (`EI`; `EX`). `Execution.executionNestingDepth` only counts calls to choose when to print the final status (`EX`).
+- No. `EvaluatorImpl.execute` and `Execution.executeTasks` do not hold a lock and do not check for a concurrent call (`EI`; `EX`). `Execution.executionNestingDepth` only counts calls to choose when to print the final status (`EX`).
 
 ## 3. An evaluator whose `Execution` has fail-fast off
 
 ### 3.1 How
 
 - `failFast` is a constructor field of the case class `mill.exec.Execution` and is read on every task's completion (`Execution.execute0`; `EX`). `MillBuildBootstrap.makeEvaluator0` sets it to `!keepGoing` and builds the evaluator reflectively, with `EvaluatorImpl`'s three-parameter constructor and `Execution`'s shortest constructor (`BOOT`).
-- `EvaluatorImpl` holds its `Execution` as `private val execution` and has public constructors taking one (`EI`). `Evaluator` has no member that returns it (`EV`).
+- `EvaluatorImpl` holds its `Execution` as `private val execution` and has public constructors taking one (`EI`). `Evaluator` does not have a member that returns it (`EV`).
 - The command's `Evaluator` is one or more `mill.api.EvaluatorProxy`s; `EvaluatorProxy.delegate0` is a public `var` holding the function that yields the next evaluator (`EP`). Unwrapping every proxy gave `mill.eval.EvaluatorImpl` in both modes.
 - `mill.eval` and `mill.exec` are not on a build's compile class path: `mill.eval.EvaluatorImpl` in `build.mill` failed with `value eval is not a member of mill`. The probe therefore used reflection only:
 
@@ -204,7 +204,7 @@ The compatibility policy covers `mill.api`, `mill.util`, `mill.eval`, `mill.reso
 | Route | Meets both conditions | API | Marker in `[mill]` |
 |---|---|---|---|
 | Concurrent `execute` (§ 2) | No: breaks the pool, races shared tasks | `Evaluator.execute` | Public, `mill.api`, MiMa-checked; evaluator commands are documented as experimental (`MCL` § 7) |
-| Fail-fast-off copy (§ 3) | Yes | `EvaluatorProxy.delegate0` | Public `var`, `mill.api`, no annotation, MiMa-checked |
+| Fail-fast-off copy (§ 3) | Yes | `EvaluatorProxy.delegate0` | Public `var`, `mill.api`, not annotated, MiMa-checked |
 | | | `mill.eval.EvaluatorImpl` constructors | Public, `final class`, `mill.eval`: in the policy, not MiMa-checked; not on a build's compile class path |
 | | | `EvaluatorImpl.execution` | `private val`; reached by reflection only |
 | | | `mill.exec.Execution`, its constructor and `failFast` | Public case class, `mill.exec`: outside the policy, not MiMa-checked; not on a build's compile class path |

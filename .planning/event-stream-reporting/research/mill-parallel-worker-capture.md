@@ -78,7 +78,7 @@ Versions: Mill `1.1.10`, Scala `3.3.6`, ScalaTest `3.2.19`. Every worker JVM was
 
 ### 2.2 Can build code construct or wrap one?
 
-- **`TaskCtx`** is a public, unsealed trait with no Mill annotation; its abstract members are those of § 2.1 plus `args`, `arg`, `workspace`, `offline`, `fail`, `reporter` and `testReporter` (TCX lines 15–35, 81–191). Mill's own implementation, `TaskCtx.Impl`, is `private[mill]` (TCX line 42). `CaptureCtx` implements every member by delegation and compiled without warnings.
+- **`TaskCtx`** is a public, unsealed trait without a Mill annotation; its abstract members are those of § 2.1 plus `args`, `arg`, `workspace`, `offline`, `fail`, `reporter` and `testReporter` (TCX lines 15–35, 81–191). Mill's own implementation, `TaskCtx.Impl`, is `private[mill]` (TCX line 42). `CaptureCtx` implements every member by delegation and compiled without warnings.
 - **`TaskCtx.Fork.Api`** is a public trait inside `object Fork`, which is `@experimental` (TCX lines 193–236). `CaptureFork` implements it by delegation and compiled.
 - **A plugin-supplied `log`** would not reach the worker's lines: `fork.async` wraps `ctx.log` in a `PrefixLogger` (EC line 113), which sends each complete line to `prompt.logPrefixedLine` (`core/internal/src/mill/internal/PrefixLogger.scala` lines 47–56). The `Logger` would have to supply that `prompt`, which `Logger.Upstream` declares `private[mill]`, of the `private[mill]` type `Logger.Prompt` (LOG lines 89, 180). The probe's `Logger` failed to compile in build code:
   - delegating `def prompt = real.prompt`: "private[mill] method prompt can only be accessed from package mill."
@@ -97,17 +97,17 @@ Versions: Mill `1.1.10`, Scala `3.3.6`, ScalaTest `3.2.19`. Every worker JVM was
 - A worker line is a console line, ANSI codes and Mill's prefix removed, holding any of `SEQ-OUT`, `SEQ-ERR`, `CHILD-OUT`, `CHILD-ERR`, the JVM warning, `Running Test Class`, ScalaTest's suite, test, failure or `Run completed` lines, or equal to any line a route captured.
 - Under `testForked` all of them reached the console with Mill's per-worker prefix, for example `191-0-1] CHILD-OUT G01 pid=34128`.
 - Under either route the console held only Mill's own lines and the route's: the task's header line, `SPIKE-ROUTE …`, the launcher line and Mill's final status line. When `G03` failed it also held Mill's `[error] gamma.test.<command> 1 tests failed:` followed by `  gamma.G03 t2`, as under `testForked`.
-- **The per-worker log file.** Under Route A, Mill still wrote `worker-<i>.log` beside each worker folder; it held only Mill's ticker lines, the class name repeated (`gamma.G01`), and no worker output. `MultiLogger.ticker` passes the ticker to the `FileLogger`, which prints it (`core/internal/src/mill/internal/MultiLogger.scala` lines 37–39; `core/internal/src/mill/internal/FileLogger.scala` line 49). Under `testForked` the same file held the ticker lines and the worker's output. Route B does not call `fork.async`, and no `worker-<i>.log` was written.
+- **The per-worker log file.** Under Route A, Mill still wrote `worker-<i>.log` beside each worker folder; it held only Mill's ticker lines, the class name repeated (`gamma.G01`); it did not hold worker output. `MultiLogger.ticker` passes the ticker to the `FileLogger`, which prints it (`core/internal/src/mill/internal/MultiLogger.scala` lines 37–39; `core/internal/src/mill/internal/FileLogger.scala` line 49). Under `testForked` the same file held the ticker lines and the worker's output. Route B does not call `fork.async`, and no `worker-<i>.log` was written.
 - All output was redirected to files; what Mill's live prompt shows under a terminal was not looked at (§ 8).
 
 ## 4. Check 2: the plugin receives each worker's streams, in order, tied to its run
 
 In every route run on both platforms, for every worker that started a JVM (95 on Windows, 97 on Linux):
 
-- **Order.** On stdout the `SEQ-OUT` numbers ran 1 to N with no gap or reordering, and on stderr the `SEQ-ERR` numbers likewise, each stream carrying one PID.
+- **Order.** On stdout the `SEQ-OUT` numbers ran 1 to N without a gap or reordering, and on stderr the `SEQ-ERR` numbers likewise, each stream carrying one PID.
 - **What the streams held.** Stdout: ScalaTest's test-interface `Logger` lines (`G01:`, `- t1`, and `*** FAILED ***` where `G03` failed), one `CHILD-OUT` line per class the worker ran, and ScalaTest's end-of-run summary once, which is the `done()` string (`MWC` § 1.6): the task's result message is the same text. Stderr: the JVM warning once, then for each class `Running Test Class <name>`, its `CHILD-ERR` line and its `SEQ-ERR` lines.
 - **Tied to its run.** Each captured stream pair is keyed by the worker's label, `<group>-<worker>` as Mill builds it (TMU lines 289–291), and recorded with the worker folder, from `fork.async`'s `dest` under Route A and from the route's own layout under Route B. In every case the PID on the stream was the PID of the `worker-info` file in that folder's sandbox, and the classes the stream named in `Running Test Class` were the classes in that folder's `out.json`.
-- **Workers that started no JVM.** Under Route A, `fork.async` ran a body for worker `2` of each group, and Mill's own code then found the queue empty and spawned nothing (TMU lines 320–328): the route recorded the label with no bytes, 24 times on Windows and 23 on Linux.
+- **Workers that did not start a JVM.** Under Route A, `fork.async` ran a body for worker `2` of each group, and Mill's own code then found the queue empty and spawned nothing (TMU lines 320–328): the route recorded the label without bytes, 24 times on Windows and 23 on Linux.
 - Bytes reached the route's `ReadBytes` callbacks on os-lib's reader threads while the workers ran; the spike kept them in memory and wrote them out after `runTests()` or the last worker returned. When each byte arrived was not measured.
 
 ## 5. Check 3: against Mill's own `testForked`
@@ -174,5 +174,5 @@ Every difference between a route and `testForked` was one of these: the worker c
 - why a class ran on two workers on Windows, and whether either route changes how often (§ 5);
 - the main arguments of a Windows worker (§ 5);
 - a plugin compiled in a package inside `mill` (§ 2.2);
-- macOS; Scala.js and Native, which have no JVM worker (`MWC` § 4);
+- macOS; Scala.js and Native, which do not have a JVM worker (`MWC` § 4);
 - versions other than § 1 lists.

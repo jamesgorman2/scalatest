@@ -32,7 +32,7 @@ Notes this one builds on and does not repeat:
   - `gh api` against the Mill repository.
   - `git fetch` and `git diff` of the three tags in `C:\Users\james\AppData\Local\Temp\claude\f2d2279f41cfddc6\16bd5d6a-086e-404b-a12b-7f281f4263d1\scratchpad\research-62\`.
   - `curl` against Maven Central.
-- **Not run:** Mill itself. No plugin was built, published or loaded, and no integration test ran.
+- **Not run:** Mill itself. No plugin was built, published or loaded, and integration tests were not run.
 
 ## Sources
 
@@ -58,7 +58,7 @@ A statement marked *inference* follows from the cited source and was not observe
 
 ## 1. Mill 1.x releases
 
-- Stable 1.x releases after `1.1.10` (2026-09-25): `1.3.0` (2026-10-10) and `1.3.1` (2026-10-19). Pre-releases: `1.3.0-M1`, `1.4.0-M1`, `1.4.0-M2` (2026-11-04). `1.2.0-RC1` (2026-06-17) has no final release, and its tag points at the same commit as `2.0.0-M1` (`[rel]`).
+- Stable 1.x releases after `1.1.10` (2026-09-25): `1.3.0` (2026-10-10) and `1.3.1` (2026-10-19). Pre-releases: `1.3.0-M1`, `1.4.0-M1`, `1.4.0-M2` (2026-11-04). `1.2.0-RC1` (2026-06-17) was not followed by a final release, and its tag points at the same commit as `2.0.0-M1` (`[rel]`).
 - `1.3.0-M1`'s changelog entry lists changes "since Mill 1.1.10", so the `1.3` line follows `1.1.10` directly (`[131]` `changelog.adoc` § 1.3.0-M1).
 - `mill-libs_3`, `mill-testkit_3`, `mill-runner-launcher_3` and `mill-libs-javalib_3` are on Maven Central at `1.1.10`, `1.3.0`, `1.3.1` and `1.4.0-M2` (`[central]`).
 
@@ -88,7 +88,7 @@ A statement marked *inference* follows from the cited source and was not observe
   | `mill-stryker4s_mill1_3` | `1.1.1` | `mill-libs-scalalib_3:1.1.7`, `provided`; `mill-testkit_3:1.1.7`, `test` |
 
   `provided` leaves the Mill jars to the Mill that loads the plugin. Mill's own example uses `mvnDeps`, which would publish the dependency in `compile` scope.
-- **A library with no Mill dependency** is an ordinary `ScalaModule` artifact with no platform suffix: `<name>_3` for Scala 3 (*inference* from `ScalaModule.artifactSuffix` with an empty `platformSuffix`).
+- **A library that does not depend on Mill** is an ordinary `ScalaModule` artifact with no platform suffix: `<name>_3` for Scala 3 (*inference* from `ScalaModule.artifactSuffix` with an empty `platformSuffix`).
 
 ## 3. How a build loads a plugin, and how a plugin's command is invoked
 
@@ -162,7 +162,7 @@ A statement marked *inference* follows from the cited source and was not observe
   - The `processFolder` rule is unchanged: `groupFolder / workerLabel` when `testParallelism && filteredClassCount != 1`, else `groupFolder` (`runTestFuture`).
   - `MRP`'s `queue` prototype copies the `1.1.10` count (`cappedJobs = math.max(math.min(ctx.jobs, numTests), 1)`, branch `prototype/no-trait-progress`, `build.mill`). *Inference:* with `testParallelism` off it can start more worker indexes in a group than `1.3.1`'s own task does. At `1.1.10` the extra indexes find the queue drained, except index 0, which spawns even when it claims nothing (`MTA` § 1.2), so how many JVMs start differs from `1.3.1` only where index 0 is not the one that claimed.
 - **`testBatchFrameworkTasks`** (`TM`, a new public `T[Boolean]`, default `false`; `TMU`, `runTestBatchScheduler`).
-  - When a module sets it, `runTests` skips `ZincOp.GetTestTasks` and runs one subprocess per fork group, with `Left(testClassList)` as the selector, so the group has no queue and no claim files. A group with no classes gets an empty queue folder and `claim/` folder.
+  - When a module sets it, `runTests` skips `ZincOp.GetTestTasks` and runs one subprocess per fork group, with `Left(testClassList)` as the selector, so the group has neither a queue nor claim files. A group with no classes gets an empty queue folder and `claim/` folder.
   - The doc comment names Weaver's `GlobalResource` as the reason.
   - *Inference:* a copy of the `1.1.10` queue scheduling runs such a module through the queue, unlike Mill's own task on `1.3.1` (`.planning/event-stream-reporting/SPECIFICATION.md` R-053b). A test manifest compiled from claim files has no claims to read for it.
 - **Discovery now ends its runner.** `TestRunnerUtils.getTestTasks0`, which serves `ZincOp.GetTestTasks`, calls `runner.done()` in a `finally`, and `getTestTasks` calls it when discovery throws. The `1.3.0` release note is "fix: call Runner.done() after test discovery (backport #7620)" (`[rel]`). The test command's own discovery runs through this same op (`MRP` § 7).
@@ -195,7 +195,7 @@ These are outside the issue's list. They are recorded because they bear on the r
 - **A minor-version platform such as `_mill1.1_3`.**
   - Costs: no 1.x plugin does this, and `::` would not resolve it, because `$MILL_BIN_PLATFORM` is `1`. A build author would write the full artifact ID.
 - **The consolidation library as `<name>_3`,** Scala 3 only (§ 2).
-  - Costs: nothing for R-023, which only requires that it be published and depend on no Mill artifact.
+  - Costs: nothing for R-023, which only requires that it be published and not depend on any Mill artifact.
 - **`mill-libs` scope:**
   - `provided`, as published plugins do. Costs: the plugin's POM does not pin Mill.
   - `compile`, as Mill's example does. Costs: the POM names a Mill version that the running Mill's own jars then override on the meta-build classpath (§ 3).

@@ -18,8 +18,8 @@ Two earlier notes hold facts this one relies on and does not repeat:
 
 - **Events are Java-serialisable but have no lossless language-neutral form.** `Event.toJson` drops the ordinal's stamps, the payload, `TestFailed.analysis` and the throwable's cause chain, and does not escape control characters (§ 1).
 - **No existing transport is both lossless and available on every runtime.** `-K` is the nearest and is JVM-only Java serialisation (§ 2).
-- **`-C` is JVM-only and attaches late.** It works under `Runner` and the JVM `Framework`, takes no arguments, sits after sorting and filtering, and has no equivalent on Scala.js or Native (§ 3).
-- **ScalaTest captures no test output today**, and a reporter cannot attribute output to a test (§ 4).
+- **`-C` is JVM-only and attaches late.** It works under `Runner` and the JVM `Framework`, does not take arguments, sits after sorting and filtering, and has no equivalent on Scala.js or Native (§ 3).
+- **ScalaTest does not capture test output today**, and a reporter cannot attribute output to a test (§ 4).
 - **Events alone do not rebuild the tree or identify the run** (§ 5).
 - **From inside a Mill test worker, only the working directory tells one worker from another** (§ 6). `MWC` covers the candidate channels.
 
@@ -41,7 +41,7 @@ Two earlier notes hold facts this one relies on and does not repeat:
 - `TOOLS/` is `jvm/core/src/main/scala/org/scalatest/tools/`.
 - `JS/` is `js/core/src/main/scala/org/scalatest/tools/`.
 
-No experiment was run for this note. §§ 1–5 are read from `[this]` source. Every `[this]` citation was opened and confirmed unless marked *unverified*, which means a research agent reported it and it was not re-opened. No Mill source was read for this note: § 6 states what `MILL`, `JSN`, `MWC`, `MCL`, `JNC` and `MTW` establish for a channel.
+No experiment was run for this note. §§ 1–5 are read from `[this]` source. Every `[this]` citation was opened and confirmed unless marked *unverified*, which means a research agent reported it and it was not re-opened. Mill source was not read for this note: § 6 states what `MILL`, `JSN`, `MWC`, `MCL`, `JNC` and `MTW` establish for a channel.
 
 ## 1. The event model
 
@@ -70,7 +70,7 @@ Every event has `private[scalatest] def toJson` (`EV/Event.scala` line 82), buil
 | Mechanism | What it does | Lossless | Runtimes |
 |---|---|---|---|
 | `-K`, `SocketReporter` | Writes each event to an `ObjectOutputStream` over TCP (`TOOLS/SocketReporter.scala` lines 22–40). | Yes, apart from § 1.2. The format is Java serialisation. | JVM |
-| `-k`, `XmlSocketReporter` | One XML document per event (`TOOLS/XmlSocketReporter.scala`; *unverified*). | No. The ordinal is `runStamp` only (`EV/EventXmlHelper.scala` line 134 and each later event). No cause chain (*unverified*). | JVM |
+| `-k`, `XmlSocketReporter` | One XML document per event (`TOOLS/XmlSocketReporter.scala`; *unverified*). | No. The ordinal is `runStamp` only (`EV/EventXmlHelper.scala` line 134 and each later event). The cause chain is not written (*unverified*). | JVM |
 | `-oJ` | Prints `toJson` per event through the sbt `Logger` (`JSN` § 2.1; the JVM `Framework` *unverified*). | No (§ 1.1). | JVM, JS, Native |
 | `-M`, `MemoryReporter` | Writes mementos of failed and canceled tests for rerun (`TOOLS/MemoryReporter.scala`; *unverified*). | Not a transport. | JVM |
 | sbt fork `remoteArgs` | The main JVM opens a server socket; the fork is given `-K host port` and its events are replayed into the main JVM's `dispatchReporter` (`TOOLS/Framework.scala` lines 820–925, 1072–1075). The fork's `RunStarting` and `RunCompleted` are dropped (lines 921–922). | As `-K`. | JVM |
@@ -86,7 +86,7 @@ Every event has `private[scalatest] def toJson` (`EV/Event.scala` line 82), buil
 
 ### 3.2 `-C` on the JVM
 
-- The class is loaded by name and built with `newInstance`, so it receives no arguments: no path, port or label (`TOOLS/ReporterFactory.scala` lines 27–30). Configuration can reach it only through system properties, the environment or the working directory.
+- The class is loaded by name and built with `newInstance`, so it does not receive arguments: no path, port or label (`TOOLS/ReporterFactory.scala` lines 27–30). Configuration can reach it only through system properties, the environment or the working directory.
 - Given configuration characters, it is wrapped in a `FilterReporter` (lines 213–217), which drops whole events before the reporter sees them.
 - It sits behind `DispatchReporter`, which has one queue and does not reorder; it tracks the highest ordinal seen (`jvm/core/src/main/scala/org/scalatest/DispatchReporter.scala` lines 62–65, 168–170).
 - Ordering is applied upstream by `SuiteSortingReporter` and `TestSortingReporter` (`TOOLS/SuiteSortingReporter.scala`, `TOOLS/TestSortingReporter.scala`; *unverified*). A `-C` reporter therefore receives events after sorting, which can hold them until the sorting timeout.
@@ -101,7 +101,7 @@ Every event has `private[scalatest] def toJson` (`EV/Event.scala` line 82), buil
 
 ## 4. Test output capture
 
-- The `jvm`, `js` and `native` main sources hold no call to `System.setOut`, `System.setErr`, `Console.withOut` or `Console.withErr`. ScalaTest captures nothing today.
+- The `jvm`, `js` and `native` main sources do not call `System.setOut`, `System.setErr`, `Console.withOut` or `Console.withErr`. ScalaTest captures nothing today.
 - A reporter cannot attribute output. It runs on the dispatch thread after sorting, not on the thread running the test when the write happens.
 - An event's `threadName` is not a test identity when threads come from a pool.
 - Nothing in ScalaTest records which node a thread is running at the moment of a write.
@@ -109,12 +109,12 @@ Every event has `private[scalatest] def toJson` (`EV/Event.scala` line 82), buil
 
 ## 5. What events alone do not carry
 
-- **No hierarchy.** No event names a suite's parent. Nested suites are related only by `suiteId` strings, and scopes only by the order of `ScopeOpened` and `ScopeClosed`, which parallel runs interleave. Parents cannot be inferred from `Ordinal` prefixes under sbt, where every task shares one linear ordinal tracker. Events from one emitter arrive in a reliable order even under `-P` and `ParallelTestExecution`; structure is lost only where emitters' events merge.
-- **No run identity.** Every `Framework` runner creates `new Tracker` (`TOOLS/Framework.scala` line 672), whose default first ordinal is `new Ordinal(0)` (`jvm/core/src/main/scala/org/scalatest/Tracker.scala` line 48). Every Mill test-worker JVM and sbt fork therefore issues the same ordinals. JS and Native: `JSN` § 1.4.
+- **Hierarchy.** No event names a suite's parent. Nested suites are related only by `suiteId` strings, and scopes only by the order of `ScopeOpened` and `ScopeClosed`, which parallel runs interleave. Parents cannot be inferred from `Ordinal` prefixes under sbt, where every task shares one linear ordinal tracker. Events from one emitter arrive in a reliable order even under `-P` and `ParallelTestExecution`; structure is lost only where emitters' events merge.
+- **Run identity.** Every `Framework` runner creates `new Tracker` (`TOOLS/Framework.scala` line 672), whose default first ordinal is `new Ordinal(0)` (`jvm/core/src/main/scala/org/scalatest/Tracker.scala` line 48). Every Mill test-worker JVM and sbt fork therefore issues the same ordinals. JS and Native: `JSN` § 1.4.
 - **Recorded events arrive late.** Information and markup recorded during a test travel in the test-completion event's `recordedEvents` (`EV/Event.scala` line 358), not as they happen.
 - **Filtering precedes reporters.** A `FilterReporter` in front of a reporter removes whole events (§ 3.2). `-fCJ` sets `filterCharacters: "C"`, and 3.2.19's `FilterReporter` then drops `TestSucceeded`, so a reporter behind it loses a passing test's outcome, end time, duration and recorded `info`. `TestFailed` and `TestStarting` are not dropped.
-- **The reminder text is outside the reporter chain under the JVM `Framework`.** `done()` builds the `Summary` from `SummaryCounter` and returns the summary and reminder text as its result string (`TOOLS/Framework.scala` lines 790–812). `RunCompleted` carries the same `Summary` to reporters (line 794); the reminder text reaches no reporter.
-- **Scala.js and Native send no run-level event.** `JS/` and `native/core/src/main/scala/org/scalatest/tools/` create no `RunStarting`, `RunCompleted`, `RunAborted` or `RunStopped`, so no event carries a summary there.
+- **The reminder text is outside the reporter chain under the JVM `Framework`.** `done()` builds the `Summary` from `SummaryCounter` and returns the summary and reminder text as its result string (`TOOLS/Framework.scala` lines 790–812). `RunCompleted` carries the same `Summary` to reporters (line 794); the reminder text does not reach any reporter.
+- **Scala.js and Native do not send run-level events.** `JS/` and `native/core/src/main/scala/org/scalatest/tools/` do not create `RunStarting`, `RunCompleted`, `RunAborted` or `RunStopped`, so no event carries a summary there.
 - **A run that never ends.** An emitter attached to Mill's discovery runner sees `RunStarting` and nothing after it (`MILL` § 1.4, I-5).
 
 ## 6. Mill: what the earlier notes mean for a channel
@@ -124,7 +124,7 @@ Every event has `private[scalatest] def toJson` (`EV/Event.scala` line 82), buil
 - **Plugin code after failing tests.** Inside the test task it runs through a direct call into the `@experimental` `TestModuleUtil` (`MILL` § 2.2, I-4; `MWC` § 2.3, § 5). An exclusive command that evaluates the module's test task itself receives the task's result, failure included, and runs after it (`MTW` § 2.3, § 4). Other hosts outside the test task: `MCL` § 2.
 - **What is known about printing.** sbt test-interface `Logger` lines and the `done()` string: `MILL` § 1.4 for a JVM worker, `JNC` § 4 for Scala.js on Node and for Native. Raw writes to stdout or stderr: `MWC` § 1 for a JVM worker, `JNC` § 5 for a Node VM or native process. Both, for the other JS environments: `.planning/event-stream-reporting/research/js-environment-channels.md` §§ 2–4.
 - **End of the channel.** The worker exits straight after `done()` (`MILL` § 1.3).
-- **No worker JVM.** `testLocal` runs in Mill's own process (`MILL` § 1.1), as do Scala.js and Native runs through the adapter (`JSN` § 1.3). The channels out of a Native run or a Scala.js run on Node: `JNC` §§ 2–5. Out of a Scala.js run in another JS environment: `js-environment-channels.md` §§ 2–4.
+- **Runs outside a worker JVM.** `testLocal` runs in Mill's own process (`MILL` § 1.1), as do Scala.js and Native runs through the adapter (`JSN` § 1.3). The channels out of a Native run or a Scala.js run on Node: `JNC` §§ 2–5. Out of a Scala.js run in another JS environment: `js-environment-channels.md` §§ 2–4.
 
 ## 7. What is not known
 

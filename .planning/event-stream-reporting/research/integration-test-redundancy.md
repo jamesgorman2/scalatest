@@ -8,15 +8,15 @@ This note covers every test added or changed in `main...HEAD` on `feature/event-
 
 | Area | Tests in scope | Recorded s | Verdict |
 |---|---|---|---|
-| Mill plugin integration | 222 | 21,107.9 | **Holds.** 192 testcases (18,559 s, 88%) repeat an in-memory test or another integration scenario, can be proved in memory now or after a refactor, or are covered by one contract test per Mill seam. 30 stay: 12 contract tests, 14 that test Mill behaviour, and 4 that start no process (§ 1.9). |
-| `dotty/consolidation` | 445 | 12.0 | **Does not hold.** No test starts a process. 10 scenarios repeat a unit test, at 0.1 s in total. 6 others write a temp file that a refactor could remove, which saves no time (§ 2). |
-| `jvm/` | 1 added test, 124 files with expected strings changed | 0.0 | **Does not apply.** The branch adds no integration or BDD test here (§ 3). |
+| Mill plugin integration | 222 | 21,107.9 | **Holds.** 192 testcases (18,559 s, 88%) repeat an in-memory test or another integration scenario, can be proved in memory now or after a refactor, or are covered by one contract test per Mill seam. 30 stay: 12 contract tests, 14 that test Mill behaviour, and 4 that do not start a process (§ 1.9). |
+| `dotty/consolidation` | 445 | 12.0 | **Does not hold.** No test starts a process. 10 scenarios repeat a unit test, at 0.1 s in total. 6 others write a temp file that a refactor could remove, which does not save time (§ 2). |
+| `jvm/` | 1 added test, 124 files with expected strings changed | 0.0 | **Does not apply.** The branch does not add an integration or BDD test here (§ 3). |
 | `dotty/scalatest-test` | 356 | 29.2 | **Does not hold on cost.** Every run is in the sbt test JVM. 13 tests (2.4 s) need a real file or JVM. There is duplication: about 150 scenarios, mostly the decoder scenarios, repeat a `Then` already asserted (§ 4.1). |
 | `dotty/compatibility-test` (only under `--compat`) | 52 | 99.1 | **Holds.** 89 s is in-memory logic, repeated launches, or 3.2.20 outcomes that a recorded table checked by one contract test would give. 9 tests (9.7 s) stay (§ 4.2). |
 
 For comparison, the Mill plugin's 327 unit tests record 9.8 s (`mill-plugin/out/plugin/test/testForked.dest/test-report.xml`).
 
-The user's example is the scenario at `IT/EverySelectedModuleRunsSpec.scala:179` ("broken.test does not compile", 268.5 s). It is S\* plus two contract seams, and needs no Mill run of its own:
+The user's example is the scenario at `IT/EverySelectedModuleRunsSpec.scala:179` ("broken.test does not compile", 268.5 s). It is S\* plus two contract seams, and does not need a Mill run of its own:
 
 - Its JSON and human-readable `Then` steps are D: `C/JsonWriterSpec.scala:262`, `:275`, `:147`; `C/ModuleEndedAbnormallySpec.scala:48`.
 - broken.test getting the failure while alpha and beta still run and consolidate is the plugin's own orchestration (`S/TestCommand.scala:56-64`) and upstream walk (`S/EvaluatedTasks.scala:11-23`, `:29-35`). After R1 and R3 (§ 6), a stub that fails broken.test's run task through a failed upstream `broken.test.compile` proves it in memory.
@@ -44,7 +44,7 @@ Categories:
 - **K**, contract seam: the plugin hands a Mill value or setting through a shallow shim. One minimal integration test per seam covers it, shared by every scenario that depends on that seam. **K kept** is the seam's one test. **K absorbed** is a scenario whose only remaining fact is that seam, so it can go once the kept test is extended as § 5 says.
 - **I-red**: needs integration, but repeats another integration scenario.
 - **I**: Mill, JVM or OS behaviour that no stub can reproduce and the plugin does not decide (§ 7).
-- **L**: starts no process.
+- **L**: does not start a process.
 
 Where a scenario has several `Then` steps, its category is where its remaining information goes once its D steps are set aside.
 
@@ -232,8 +232,8 @@ The refactors are in § 6. Where a row also has a Mill half, its seam is named, 
 | `HeaderPluginSpec.scala:48` (3.9) | `:48` (3.3) | both versions resolve the same `_3` artifacts | 58.4 |
 | `HeaderPluginSpec.scala:58` (3.3, 3.9) | the `core.test.testForked` row of `MillOwnTestTasksSpec.scala:43`; 3.9 also by `AddingThePluginSpec.scala:15` (3.9) | the plugin on the meta-build does not touch `testForked` | 118.6 |
 | `EverySelectedModuleRunsSpec.scala:162` (`--keep-going`) | `:162` with no flags | a failing test is not a failed Mill task (`S/TestCommand.scala:62-64`), and `failFast` is always `FALSE` (`S/FailFastOffEvaluator.scala:26`) | 52.8 |
-| `MillOwnTestTasksSpec.scala:43` (`core.test`, `testForked`, `testOnly`, `testCached`) | `__.test` | the same forked task; the plugin overrides no task. The 1,095.8 s on the `core.test` row is all 12 lazily shared runs (§ 9). | 1,095.8 |
-| `ModuleFolderIntegrationSpec.scala:74` (4 of 5 variants) | its first variant | the plugin passes a literal `None` (`S/JvmTestModuleInputs.scala:50`) and has no branch on the file name or the arguments. The `samples.Gamma*` row cannot fail. | 324.0 |
+| `MillOwnTestTasksSpec.scala:43` (`core.test`, `testForked`, `testOnly`, `testCached`) | `__.test` | the same forked task; the plugin does not override any task. The 1,095.8 s on the `core.test` row is all 12 lazily shared runs (§ 9). | 1,095.8 |
+| `ModuleFolderIntegrationSpec.scala:74` (4 of 5 variants) | its first variant | the plugin passes a literal `None` (`S/JvmTestModuleInputs.scala:50`) and does not branch on the file name or the arguments. The `samples.Gamma*` row cannot fail. | 324.0 |
 | `ModuleSelectorSpec.scala:25` (`core`) | `ModulesTheTestCommandCannotRunSpec.scala:135`, `:149` | the same path (`S/ModuleSelection.scala:41-43`) and message | 92.6 |
 | `ModulesTheTestCommandCannotRunSpec.scala:66` | `:78` | `__.test` also resolves alpha.test and other.test | 242.7 |
 | `ModulesTheTestCommandCannotRunSpec.scala:135` | `:149` | a subset | 256.3 |
@@ -257,7 +257,7 @@ It blocks loading, and so constructing, Mill classes in unit tests under the bui
 - The missing classes are a build setting. The plugin takes Mill as `compileMvnDeps` (`mill-plugin/build.mill:44`).
 - The unit test module already adds one Mill artifact itself. `mill-plugin/build.mill:58-64` adds `mill-core-api-daemon`, with a comment saying the unit tests build Mill's `Result.SerializedException`, and `U/ThrownExceptionSpec.scala:38` does that.
 - Adding `mill-libs` to `plugin.test` would let unit tests name `Evaluator`, `Task` and `ExecResult`. It would not give them a real `Evaluator`, `TestModule` or `TaskCtx`, which need a running build. Nor would it give a cheap stub of `Evaluator`, which has many members.
-- A stub of a seam over plain types needs no Mill class.
+- A stub of a seam over plain types does not need a Mill class.
 
 So the classpath does not force the refactors in § 6. They are still the practical route, and they follow the learning's own advice. The learning's "Test that wiring under testkit" is what the contract tests in § 5 do.
 
@@ -319,11 +319,11 @@ The hypothesis does not hold. No test starts a process, forks a JVM, or calls `R
 
 ## 3. `jvm/`
 
-There is no integration or BDD test in scope. `git diff --name-status main...HEAD -- jvm/` lists no added test file. 124 changed test files only replace a literal `"\n"` with `Prettifier.lineSeparator` in expected strings (for example `jvm/scalatest-test/src/test/scala/org/scalatest/EveryShouldContainAllOfSpec.scala:307-309`). `jvm/scalactic-test/src/test/scala/org/scalactic/anyvals/NonEmptyStringSpec.scala:82-84` accepts the JDK 11+ message. One unit test was added, at `jvm/scalatest-test/src/test/scala/org/scalatest/tools/StringReporterSuite.scala:70` (0.0 s). It is not a duplicate: `:60` only counts colour codes. No test reads or writes files. The tests of the `jvm/core` changes are under `dotty/` (§ 4).
+There is no integration or BDD test in scope. `git diff --name-status main...HEAD -- jvm/` does not list an added test file. 124 changed test files only replace a literal `"\n"` with `Prettifier.lineSeparator` in expected strings (for example `jvm/scalatest-test/src/test/scala/org/scalatest/EveryShouldContainAllOfSpec.scala:307-309`). `jvm/scalactic-test/src/test/scala/org/scalactic/anyvals/NonEmptyStringSpec.scala:82-84` accepts the JDK 11+ message. One unit test was added, at `jvm/scalatest-test/src/test/scala/org/scalatest/tools/StringReporterSuite.scala:70` (0.0 s). It is not a duplicate: `:60` only counts colour codes. No test reads or writes files. The tests of the `jvm/core` changes are under `dotty/` (§ 4).
 
 ## 4. `dotty/scalatest-test` and `dotty/compatibility-test`
 
-Sources: `dotty/scalatest-test/target/test-reports/*.xml` and `dotty/compatibility-test*/target/test-reports/*.xml`, runs of 2026-11-29. Every file in scope is added. Where a report gives no per-test time, the time is an estimate, marked `~`.
+Sources: `dotty/scalatest-test/target/test-reports/*.xml` and `dotty/compatibility-test*/target/test-reports/*.xml`, runs of 2026-11-29. Every file in scope is added. Where a report does not give a per-test time, the time is an estimate, marked `~`.
 
 Two in-memory seams exist today:
 
@@ -342,7 +342,7 @@ Two in-memory seams exist today:
 **What the code shows.**
 
 - **Every launch is in memory apart from one temp file.** `Runner.run` and `Framework` run inside the sbt test JVM (`E/TestEventLogRuns.scala:106`, `:142`). They are this fork's code. Their only contact with the outside is the event-log file, which they build from a path: `Runner.scala:968` and `Framework.scala:1259` call `TestEventLogEmitter.startedIfGiven`. R7 lets a test pass an emitter that writes to memory.
-- **The socket is incidental in two of the three socket scenarios.** `serverThread` is a public `AtomicReference` (`Framework.scala:777`), so a plain thread blocked on a latch makes `done()` wait with no socket (`E/TestEventLogRunSpec.scala:246`). The server thread relays a sub-process's `RunStopped` through `dispatchReporter(e)` (`Framework.scala:1020`), a line the branch does not change, so a test can call it directly (`E/TestEventLogRunSpec.scala:314`).
+- **The socket is incidental in two of the three socket scenarios.** `serverThread` is a public `AtomicReference` (`Framework.scala:777`), so a plain thread blocked on a latch makes `done()` wait without a socket (`E/TestEventLogRunSpec.scala:246`). The server thread relays a sub-process's `RunStopped` through `dispatchReporter(e)` (`Framework.scala:1020`), a line the branch does not change, so a test can call it directly (`E/TestEventLogRunSpec.scala:314`).
 - **The Mill learning does not apply.** No seam here takes a Mill type.
 
 | Category | Tests | Recorded s | Rows |
@@ -387,7 +387,7 @@ Each seam has one kept test. "Absorbs" lists the scenarios whose remaining fact 
 
 | Seam | Plugin hand-off | Kept test, and its extension | Absorbs | Absorbed: testcases, s |
 |---|---|---|---|---|
-| **K:worker-launch** | `S/JvmTestModuleRun.scala:141`, `:163-233` (queue and batch launchers); `S/WorkerTaskCtx.scala:14-37` (`os.Inherit` and the logger); `S/ModuleFolderTaskCtx.scala:7`; `S/WorkerLayout.scala:73-127`; `S/JvmTestModuleInputs.scala:54` | Rebuild `IT/EveryWorkerSpec.scala:30` (Core) as one lazily shared `-j 4` run over five test modules: queue with parallelism off and two fork groups; queue with parallelism on and two classes that wait for each other; queue with parallelism on and no test class; batch with two fork groups; batch with no fork group. Give every module `testLogLevel` Debug and a framework `-D` argument. Each test writes one stdout and one stderr line, and reports `user.dir` and the `-D` value. Assert, per module: the runs per fork group; each event log is in the folder whose `sandbox` is that worker's `user.dir` (`worker-<i>` where parallel); the `-D` value reached the worker; the lines are on their own run only; the console holds none of them, no `Running Test Class` line and no test class name; there is no module failure; no `testForked.dest` or `testOnly.dest` exists. Also keep `IT/CapturedOutputSpec.scala:51` for the same binding under Mill's daemon, which a no-daemon run cannot show. | `IT/EveryWorkerSpec.scala:14`, `:69`, `:124`, `:147`; `IT/OutputOfEachWorkerSpec.scala:45`, `:78`, `:102`, `:125`, `:152`; `IT/SeveralModuleSelectorsSpec.scala:179`; `IT/ModuleFolderIntegrationSpec.scala:122`; `IT/ClassGlobsSpec.scala:36`, `:59`; `IT/ClassGlobsAndFrameworkArgumentsAcrossModulesSpec.scala:24` (`-n` and `-z` rows); `IT/FrameworkArgumentsSpec.scala:15` (×2); `IT/CapturedOutputSpec.scala:186`; `IT/TestCommandOutputArgumentsSpec.scala:79`, `:89`, `:107`; `IT/TestCommandResultSpec.scala:120`; `IT/TestCommandOutputSpec.scala:48`; `IT/JsonOutputArgumentSpec.scala:32`. The Mill halves of `IT/OutputOfEachWorkerSpec.scala:26` and `IT/CapturedOutputSpec.scala:111`. | 24, 3,069.0 |
+| **K:worker-launch** | `S/JvmTestModuleRun.scala:141`, `:163-233` (queue and batch launchers); `S/WorkerTaskCtx.scala:14-37` (`os.Inherit` and the logger); `S/ModuleFolderTaskCtx.scala:7`; `S/WorkerLayout.scala:73-127`; `S/JvmTestModuleInputs.scala:54` | Rebuild `IT/EveryWorkerSpec.scala:30` (Core) as one lazily shared `-j 4` run over five test modules: queue with parallelism off and two fork groups; queue with parallelism on and two classes that wait for each other; queue with parallelism on and no test class; batch with two fork groups; batch with no fork group. Give every module `testLogLevel` Debug and a framework `-D` argument. Each test writes one stdout and one stderr line, and reports `user.dir` and the `-D` value. Assert, per module: the runs per fork group; each event log is in the folder whose `sandbox` is that worker's `user.dir` (`worker-<i>` where parallel); the `-D` value reached the worker; the lines are on their own run only; the console holds none of them, and does not hold a `Running Test Class` line or a test class name; there is no module failure; neither `testForked.dest` nor `testOnly.dest` exists. Also keep `IT/CapturedOutputSpec.scala:51` for the same binding under Mill's daemon, which a no-daemon run cannot show. | `IT/EveryWorkerSpec.scala:14`, `:69`, `:124`, `:147`; `IT/OutputOfEachWorkerSpec.scala:45`, `:78`, `:102`, `:125`, `:152`; `IT/SeveralModuleSelectorsSpec.scala:179`; `IT/ModuleFolderIntegrationSpec.scala:122`; `IT/ClassGlobsSpec.scala:36`, `:59`; `IT/ClassGlobsAndFrameworkArgumentsAcrossModulesSpec.scala:24` (`-n` and `-z` rows); `IT/FrameworkArgumentsSpec.scala:15` (×2); `IT/CapturedOutputSpec.scala:186`; `IT/TestCommandOutputArgumentsSpec.scala:79`, `:89`, `:107`; `IT/TestCommandResultSpec.scala:120`; `IT/TestCommandOutputSpec.scala:48`; `IT/JsonOutputArgumentSpec.scala:32`. The Mill halves of `IT/OutputOfEachWorkerSpec.scala:26` and `IT/CapturedOutputSpec.scala:111`. | 24, 3,069.0 |
 | **K:discovery** | `S/JvmTestModuleRun.scala:85-108` (`ZincOp.GetTestTasks` with globs and run arguments), `:264-281` | Keep `IT/EverySelectedModuleRunsSpec.scala:333`. Give alpha.test `javaHome` and a class `Noisy` whose loading writes a line; pass class globs so that each module's discovery gets them. Assert that alpha's module output holds Noisy's line and only the matched suites ran. | `IT/DiscoveryOutputAcrossModulesSpec.scala:42` (×2); `IT/ClassGlobsAndFrameworkArgumentsAcrossModulesSpec.scala:24` (Alpha1/Beta1 row); `IT/ClassGlobsSpec.scala:78`, only if one module's globs match only a `Tag` object | 4, 1,398.3 |
 | **K:module-inputs** | `S/JvmTestModuleInputs.scala:64-89` reads the module's settings, and `:33-59` hands them to `TestModuleUtil` unchanged (`:50` passes `None`) | Keep `IT/EnvironmentOfEachWorkerSpec.scala:45` (daemon, `propagateEnv` true). Add a module with `propagateEnv` false, and give both `testReportXml Some("test-report.xml")`. Assert each module's variables, the working directory against `testForked`'s, and that neither module folder holds a JUnit XML report. | `IT/EnvironmentOfEachWorkerSpec.scala:45` (no daemon), `:86` (×2); `IT/ModuleFolderIntegrationSpec.scala:74` (first variant); `IT/CapturedOutputSpec.scala:156` | 5, 973.8 |
 | **K:module-check** | `S/ModuleCheckTask.scala:14-21` (`testArgsDefault()`, `millResolver().resolution`) | Keep `IT/ModulesTheTestCommandCannotRunSpec.scala:78`. Add `shared` with `indirect.test`, and assert indirect.test is not named. Add `args.test`, and assert it is named with `--not-a-scalatest-argument`. | `IT/ModulesTheTestCommandCannotRunSpec.scala:96`, `:117`; `IT/ModulesOwnScalaTestArgumentsSpec.scala:22`. The Mill half of `IT/EverySelectedModuleRunsSpec.scala:203` (absent dependency). | 3, 586.9 |
@@ -413,7 +413,7 @@ Each seam has one kept test. "Absorbs" lists the scenarios whose remaining fact 
 | **K:runner-exit** | On a list the first check rejects, `Runner` prints why and calls `System.exit(1)` (`Runner.scala:805-808`) | New: one forked `ArgumentsLauncher` launch (`dotty/compatibility-test/src/fixture/scala-jvm/compatibility/recorders/ArgumentsLauncher.scala:14`) with one rejected list, on the fork | The process half of `CT/UpstreamCompatibilitySpec.scala:241`, `:255` |
 | **K:runpath-discovery** | `Runner -R` reads class files from a real runpath (`E/TestEventLogRuns.scala:234`) | Keep `E/TestEventLogNodeEventsSpec.scala:142` | `E/TestEventLogNodeEventsSpec.scala:328`, `E/TestEventLogStructureSpec.scala:440`, `E/TestEventLogFurtherStructureSpec.scala:115`, `:229`, `E/TestEventLogRunSpec.scala:165` |
 
-No seam is needed for the socket (§ 4.1). The new K:recorded-3.2.20-outcomes and K:runner-exit tests are not in the counts. K:recorded-3.2.20-outcomes costs about one 3.2.20-side launch per table it regenerates.
+The socket does not need a seam (§ 4.1). The new K:recorded-3.2.20-outcomes and K:runner-exit tests are not in the counts. K:recorded-3.2.20-outcomes costs about one 3.2.20-side launch per table it regenerates.
 
 ## 6. Refactors behind the S\* rows
 
@@ -432,13 +432,13 @@ No seam is needed for the socket (§ 4.1). The new K:recorded-3.2.20-outcomes an
 
 ## 7. Rows kept as I
 
-Each row names the fact that no stub can reproduce and that no seam's contract test already covers.
+Each row names the fact that no stub can reproduce and that the seams' contract tests do not already cover.
 
 **Mill plugin (14 testcases, 1,278.0 s).**
 
 These five exist only because a requirement in `.planning/event-stream-reporting/SPECIFICATION.md` names a Mill feature. They test Mill, not plugin code: the plugin's code does not run, or does not take part in the fact.
 
-- **`IT/CapturedOutputSpec.scala:218`** (132.5 s), for R-050a (`SPECIFICATION.md:176`). Mill's `+` runs `banner` to completion, with its own prefix on the console, before the test command starts. The plugin's capture is bound only inside worker and discovery bodies, so no plugin code reaches `banner`'s output.
+- **`IT/CapturedOutputSpec.scala:218`** (132.5 s), for R-050a (`SPECIFICATION.md:176`). Mill's `+` runs `banner` to completion, with its own prefix on the console, before the test command starts. The plugin's capture is bound only inside worker and discovery bodies, so the plugin's code does not reach `banner`'s output.
 - **`IT/AnotherGoalFailsFirstSpec.scala:35`** (165.4 s), for R-062 (`SPECIFICATION.md:251`). Without `--keep-going`, Mill's `+` stops at the failed `broken.compile` and never starts `scalatest/test`. The plugin's code does not run.
 - **`IT/AnotherGoalFailsFirstSpec.scala:58`** (58.6 s), for R-056a (`SPECIFICATION.md:145`). With `--keep-going`, Mill still runs `scalatest/test` after the failed goal. The plugin does not read `--keep-going`: `S/FailFastOffEvaluator.scala:26` turns `failFast` off either way.
 - **`IT/MillOwnTestTasksSpec.scala:43`, `testLocal` and `__.test`** (2 testcases, 0.0 s recorded; the runs are on the `core.test` row), for R-060 (`SPECIFICATION.md:78`). `testLocal` runs in Mill's own JVM beside the plugin's jars on the meta-build classpath, and only a real meta-build shows that no class clashes. `__.test` must not reach the plugin's external `scalatest/test` command, whose name matches a test module's `test`. It also covers the console of the forked path. R-060 names each task, so dropping the I-red task rows (§ 1.6) needs a spec change.
@@ -449,14 +449,14 @@ The others:
 - **`IT/HeaderPluginSpec.scala:48`** (3.3, 82.9 s). The fork's published POMs make Coursier resolve scalactic from `com.edc`, not `org.scalactic`. No plugin code takes part, and K:module-check shows only that `scalatest-core` comes from the fork (`S/ModuleCheck.scala:10`). A check that reads the published `scalatest_3` POM without Mill would also show it.
 - **`IT/AddingThePluginSpec.scala:15`** (Scala 3.9, 147.9 s). The fork's artifacts are built with Scala 3.3 but run on a Scala 3.9 module's runtime classpath. Only a real compile and run shows the worker loading them and the emitter running. No other scenario uses 3.9. It could move to a cross-version test of the fork.
 - **`IT/LibraryWithoutMillSpec.scala:121`** (192.0 s). Mill's test runner drives the fork's `Framework` inside a worker, and this row checks that the result has the same events and stdout as an independent `Framework` driver. Mill's driver is not plugin code. K:worker-launch checks folders and forking, not event content. Its feed half is S\*, as for `:147`.
-- **`IT/MillBspServerSpec.scala:51` (×3), `:59`, `:67`** (5 testcases, 431.9 s). A real BSP server lists targets, classes and environments, fails `buildTarget/test`, and sends notifications, with the plugin's `ExternalModule` (`S/TestCommandModule.scala:17`) and jars in the meta-build. A stub BSP server would only restate the assumption. The five share one lazy pair of sessions (`IT/MillBspServerSpec.scala:21-26`), so fewer rows would save no time.
+- **`IT/MillBspServerSpec.scala:51` (×3), `:59`, `:67`** (5 testcases, 431.9 s). A real BSP server lists targets, classes and environments, fails `buildTarget/test`, and sends notifications, with the plugin's `ExternalModule` (`S/TestCommandModule.scala:17`) and jars in the meta-build. A stub BSP server would only restate the assumption. The five share one lazy pair of sessions (`IT/MillBspServerSpec.scala:21-26`), so fewer rows would not save time.
 
 **sbt projects (15 tests, 6.3 s).**
 
-- **`E/TestEventLogEmitterStartSpec.scala:29`, `:40`, `:51`, `:63`, `:148`, `:156`, `:175`.** These are OS file semantics that `TestEventLogEmitter.scala:532-540` relies on but does not decide. `CREATE_NEW` refuses a planted symbolic link and leaves its target untouched. `ATOMIC_MOVE` replaces a file an earlier run left. A directory under the temp name, or a missing folder, makes the start fail with no file created. Each is a different fact, so one contract test would cover only one.
+- **`E/TestEventLogEmitterStartSpec.scala:29`, `:40`, `:51`, `:63`, `:148`, `:156`, `:175`.** These are OS file semantics that `TestEventLogEmitter.scala:532-540` relies on but does not decide. `CREATE_NEW` refuses a planted symbolic link and leaves its target untouched. `ATOMIC_MOVE` replaces a file an earlier run left. A directory under the temp name, or a missing folder, makes the start fail without creating a file. Each is a different fact, so one contract test would cover only one.
 - **`E/TestEventLogEmitterStartSpec.scala:129`.** A `FileOutputStream` written by an interrupted thread keeps working for every thread, where a `FileChannel` would close (`TestEventLogEmitter.scala:538-540`). That is JVM behaviour, and a buffer cannot show it.
 - **`CT/UpstreamCompatibilitySpec.scala:155` (×2).** These check the threads alive, and the files left in a fresh JVM's working directory, after a full launch. A shared sbt JVM cannot show that. The 3.2.20 side must stay live, because JDK-owned thread names change between JDK versions and the live comparison cancels them out.
-- **`CT/InlineAccessorsSpec.scala:12`.** This checks the inline-accessor names and erased signatures that the compiler wrote into the fork's class files. It is already one in-process read of class files, with no fork.
+- **`CT/InlineAccessorsSpec.scala:12`.** This checks the inline-accessor names and erased signatures that the compiler wrote into the fork's class files. It is already one in-process read of class files, and does not fork.
 - **`PlatformCompatibilitySpec.scala:22`, no arguments and one character list per platform (×4).** These need the Scala.js and Scala Native runtimes and the platform sources the fork links. The JVM cannot run them.
 
 ## 8. Excessive IO and repeated setup
@@ -474,7 +474,7 @@ The others:
    Adding a suite or editing a sample can be undone on a shared build with `WorkspaceReset.fixtureFiles` (`IT/WorkspaceReset.scala:56-62`).
 2. **The same Mill command run once per assertion.**
    - `IT/TestCommandOutputArgumentsSpec.scala:69`, `:79` and `:89` each run the same command through `:45-51`, costing 278 s. `:99` and `:107` each run the same bare `-o` command through `:53-58`, costing 81 s.
-   - `-oHc` runs with no build change at `IT/TestCommandFilteringCharactersSpec.scala:252`, `:271`, `:324`, `:334` and `:391`. `IT/TestCommandFormattingCharactersSpec.scala` runs `-oHd` six times and `-oH` four times.
+   - `-oHc` runs on an unchanged build at `IT/TestCommandFilteringCharactersSpec.scala:252`, `:271`, `:324`, `:334` and `:391`. `IT/TestCommandFormattingCharactersSpec.scala` runs `-oHd` six times and `-oH` four times.
    - The fix is the lazy shared result used at `IT/JsonOutputRootSpec.scala:16`, `IT/TestCommandOutputSpec.scala:18` and `IT/ModulesOwnScalaTestArgumentsSpec.scala:18`.
 3. **A whole earlier test command run only to leave a file.** `writeEarlierReport` (`IT/SharedFixtureBuilds.scala:49-55`) runs a full test command in each fresh-build scenario of `IT/ModulesTheTestCommandCannotRunSpec.scala`. In `:117`, `:135` and `:149` the command fails before any test starts. There, deleting the file is decided at `S/TestCommand.scala:128`, so an `os.write` would do. The modules these scenarios add could also go into the shared build's set-up.
 4. **The same build compiled twice.**
@@ -501,7 +501,7 @@ The others:
 
 ## 10. Gaps: behaviour that only BDD specs or integration specs test
 
-- **Consolidation methods with no unit test.** `Consolidation.modulesFailingTheTestCommand`, `hasEndedAbnormally` and `hasTestResult` are tested only by `C/ModulesFailingTheTestCommandSpec.scala`, `C/ModuleEndedAbnormallySpec.scala` and `C/ModuleTestResultSpec.scala`, all `AnyFeatureSpec`. The human-readable writer and `TreeAssembler` have no `AnyWordSpec`. The human-readable BDD specs (`C/HumanReadable*Spec.scala`, 200 scenarios) are their only tests.
+- **Consolidation methods with no unit test.** `Consolidation.modulesFailingTheTestCommand`, `hasEndedAbnormally` and `hasTestResult` are tested only by `C/ModulesFailingTheTestCommandSpec.scala`, `C/ModuleEndedAbnormallySpec.scala` and `C/ModuleTestResultSpec.scala`, all `AnyFeatureSpec`. The human-readable writer and `TreeAssembler` do not have an `AnyWordSpec`. The human-readable BDD specs (`C/HumanReadable*Spec.scala`, 200 scenarios) are their only tests.
   - So the Mill D rows in § 1.2 repeat BDD specs. Deleting the BDD twins too would leave that behaviour untested.
   - `C/ModuleEndedAbnormallySpec.scala:117` and `C/ModuleTestResultSpec.scala:180` both test the same blocking read, each with a thread and a 10 s `eventually`.
 - **The list called "what ScalaTest 3.2.20 tells them" is never compared with 3.2.20.** See § 4.1. The real R-001 check is `CT/UpstreamCompatibilitySpec.scala:51`, `:65`.

@@ -11,11 +11,11 @@ Notes this one builds on and does not repeat:
 
 ## Short answer
 
-- **A framework argument per worker works, with no Mill API beyond what Route B already uses** (§ 1, § 2). A worker's framework arguments are the `args` constructor field of the `TestModuleUtil` on which `callTestRunnerSubprocess` is called. The test command already calls that method once per worker, so it can call it on a `TestModuleUtil` built for that worker, whose `args` end with the worker's own absolute path. *Ran:* on Windows and Linux, under the daemon and `--no-daemon`, every one of 95 worker JVMs wrote its file at the path its argument named, in its own `processFolder`, with sandboxing off and on, and no file appeared anywhere else.
-- **Nothing else must stay shared between those instances** (§ 1.2). `TestModuleUtil` holds no mutable state; the queue folder, claim folder, `processFolder` and result path are parameters of the call, and discovery, results and the JUnit XML report are the test command's own code under Route B.
+- **A framework argument per worker works, using only Mill API that Route B already uses** (§ 1, § 2). A worker's framework arguments are the `args` constructor field of the `TestModuleUtil` on which `callTestRunnerSubprocess` is called. The test command already calls that method once per worker, so it can call it on a `TestModuleUtil` built for that worker, whose `args` end with the worker's own absolute path. *Ran:* on Windows and Linux, under the daemon and `--no-daemon`, every one of 95 worker JVMs wrote its file at the path its argument named, in its own `processFolder`, with sandboxing off and on, and no file appeared anywhere else.
+- **Nothing else must stay shared between those instances** (§ 1.2). `TestModuleUtil` does not hold mutable state; the queue folder, claim folder, `processFolder` and result path are parameters of the call, and discovery, results and the JUnit XML report are the test command's own code under Route B.
 - **R-053a and R-053b hold as far as they were checked** (§ 2.3). Between workers of one module, each worker's `testargs` differed only in `arguments` and in the three fields that differ per worker under Mill's own task. The comparison against `testForked` itself is `MPC` § 5's; it was not repeated with sandboxing off.
-- **Inside the worker, only the `testargs` path on the JVM command line names the worker** (§ 3). `sun.java.command` held it in all 95 JVMs, and its parent folder was the `processFolder`. It is a HotSpot property, space-joined, so a path holding a space cannot be split out of it for certain. `ProcessHandle` gave no arguments on either platform. No environment variable, system property or `TestArgs` field that names the worker reaches a test-interface `Runner`.
-- **A module-level folder with a name per run loses the worker tie** (§ 4). `callTestRunnerSubprocess` does not return the process, so the plugin has no PID to match the `runStarted` event's against. *Source-read and inferred; not run.*
+- **Inside the worker, only the `testargs` path on the JVM command line names the worker** (§ 3). `sun.java.command` held it in all 95 JVMs, and its parent folder was the `processFolder`. It is a HotSpot property, space-joined, so a path holding a space cannot be split out of it for certain. `ProcessHandle` did not give the arguments on either platform. No environment variable, system property or `TestArgs` field that names the worker reaches a test-interface `Runner`.
+- **A module-level folder with a name per run loses the worker tie** (§ 4). `callTestRunnerSubprocess` does not return the process, so the plugin does not have a PID to match the `runStarted` event's against. *Source-read and inferred; not run.*
 - **The same mechanism works with sandboxing on** (§ 2.2, § 5): the sandbox-on fixture ran under it with the same results.
 
 ## Sources
@@ -32,23 +32,23 @@ A `[mill]` path `P` is at `https://github.com/com-lihaoyi/mill/blob/92d51b79bc22
 - `TMU` is `libs/javalib/src/mill/javalib/TestModuleUtil.scala`.
 - `TR/` is `libs/javalib/testrunner/src/mill/javalib/testrunner/`.
 
-Every `[mill]` citation was opened at that commit. A statement marked *inference* follows from the code read or the runs and was not observed directly. A statement marked *general* is JVM or operating-system behaviour no source here was opened for. An unmarked statement with no `[mill]` citation was observed in the § 2 runs.
+Every `[mill]` citation was opened at that commit. A statement marked *inference* follows from the code read or the runs and was not observed directly. A statement marked *general* is JVM or operating-system behaviour that no source here was opened for. An unmarked statement with no `[mill]` citation was observed in the § 2 runs.
 
 ## 1. Where a worker's framework arguments come from
 
 ### 1.1 The path of the arguments
 
 - `args` is a constructor parameter of `TestModuleUtil` (TMU line 40).
-- `callTestRunnerSubprocess(baseFolder, resultPath, selector, poll)(using ctx)` takes no arguments parameter. It builds the worker's `TestArgs` with `arguments = args`, from the instance, and writes it to `<baseFolder>/testargs` (TMU lines 112–143).
+- `callTestRunnerSubprocess(baseFolder, resultPath, selector, poll)(using ctx)` does not take an arguments parameter. It builds the worker's `TestArgs` with `arguments = args`, from the instance, and writes it to `<baseFolder>/testargs` (TMU lines 112–143).
 - The worker reads that file and passes `testArgs.arguments` to `framework.runner(args.toArray, Array[String](), cl)` (`TR/TestRunnerMain0.scala` lines 8, 24–36; `TR/TestRunnerUtils.scala` lines 367–382).
 - So the arguments a worker receives are those of the `TestModuleUtil` instance its `callTestRunnerSubprocess` call was made on. There is no other input: the `testargs` file is written inside the call, with `CREATE_NEW` (`MILL` § 2.3), so the caller cannot write or amend it.
 
 ### 1.2 What an instance holds, and what the call takes
 
-- **Instance state.** Besides its constructor parameters, a `TestModuleUtil` has three `private val`s computed from them: `jvmArgs` and `props` from `forkArgs`, and `testRunnerClasspathArg` from `scalalibClasspath` (TMU lines 56–60). It has no `var` and no collection it fills (TMU lines 31–370).
+- **Instance state.** Besides its constructor parameters, a `TestModuleUtil` has three `private val`s computed from them: `jvmArgs` and `props` from `forkArgs`, and `testRunnerClasspathArg` from `scalalibClasspath` (TMU lines 56–60). It has neither a `var` nor a collection it fills (TMU lines 31–370).
 - **What `callTestRunnerSubprocess` reads from the instance** (TMU lines 127–162): `testFramework`, `runClasspath`, `args`, `props`, `testClasspath`, `testLogLevel`, `discoveredClassesOpt`, `jvmArgs`, `forkEnv`, `propagateEnv`, `testrunnerEntrypointClasspath`, `testSandboxWorkingDir`, `forkWorkingDir`, `useArgsFile`, `javaHome`.
 - **What it takes per call**: the `processFolder` (`baseFolder`), the result path, the queue folder and claim folder inside `selector`, `poll`, and the `TaskCtx`, from which it reads `log.prompt.colored` and `env` (TMU lines 112–122, 134, 152).
-- **What Route B does not take from a `TestModuleUtil`** (`MPC` § 1, § 6): discovery is the plugin's own `ZincOp.GetTestTasks` call; the folder layout, first claim, scheduling and result merging are the plugin's copies; the JUnit XML report and failure list come from the public `TestModule.handleResults`. `prepareTestClassesFolder` reads no instance field (TMU lines 183–191), and `jobsProcessLength` reads only the ctx's `jobs` (TMU lines 193–196).
+- **What Route B does not take from a `TestModuleUtil`** (`MPC` § 1, § 6): discovery is the plugin's own `ZincOp.GetTestTasks` call; the folder layout, first claim, scheduling and result merging are the plugin's copies; the JUnit XML report and failure list come from the public `TestModule.handleResults`. `prepareTestClassesFolder` does not read any instance field (TMU lines 183–191), and `jobsProcessLength` reads only the ctx's `jobs` (TMU lines 193–196).
 - *Inference:* two instances built from the same values except `args` behave, at `callTestRunnerSubprocess`, exactly as one instance would except for `TestArgs.arguments`. Nothing has to be shared between them.
 - **Other per-instance values that reach the worker**, by the same construction: `forkEnv` (the worker's environment, TMU line 152) and `forkArgs` (JVM arguments, or system properties under `testUseArgsFile`, TMU lines 56, 131, 151). A `TaskCtx` given per call also sets the environment through `Task.env`, only while `propagateEnv` is on (TMU line 152). None of these was run.
 
@@ -102,16 +102,16 @@ Versions: Mill `1.1.10`, Scala `3.3.6`, ScalaTest `3.2.19`; workers on Azul Zulu
 | Worker JVMs started (a `testargs` in the folder) | 46 | 49 |
 | With `events.log` in their own `processFolder` | 46 | 49 |
 | Whose file's suites were the classes of that folder's `claim.log` | 46 | 49 |
-| Worker indexes that started no JVM, with an `events.log` | 0 | 0 |
+| Worker indexes that did not start a JVM, with an `events.log` | 0 | 0 |
 | `events.log` files outside a worker's folder | 0 | 0 |
 | Modules reported `Success` | 19 of 19 run to the end | 20 of 20 |
 
 - **Sandboxing off.** Every worker of `nosand.test`, `nosandone.test` and `nosandseq.test` recorded the workspace root as its working directory, and each wrote its file in its own `processFolder`.
 - **Sandboxing on.** Every worker of `alpha.test` and `empty.test` recorded `<processFolder>/sandbox` as its working directory, and each wrote its file in its `processFolder`, outside the `sandbox`.
 - **A worker given no class.** `empty.test`'s one worker wrote its file in `worker-0` in all 8 runs.
-- **A worker index that claimed nothing** (`group-1`'s `worker-1` in `nosand.test` and `alpha.test`, most runs) started no JVM, and its folder held no `events.log`.
+- **A worker index that claimed nothing** (`group-1`'s `worker-1` in `nosand.test` and `alpha.test`, most runs) did not start a JVM, and its folder did not hold an `events.log`.
 - **A class on two workers.** On Windows a class ran on two or three workers of one group in every run, as `MPC` § 5 records. Each such worker's file was in its own folder and held that class.
-- **`CREATE_NEW`.** No worker failed to create its file: no folder was given to two JVMs.
+- **`CREATE_NEW`.** No worker failed to create its file: each folder was given to at most one JVM.
 
 ### 2.3 Against R-053a and R-053b
 
@@ -136,9 +136,9 @@ With sandboxing off, the working directory, environment, JVM arguments and frame
 
 ## 4. A module-level folder with a name per run
 
-Not run. The earlier design, and `JFC`'s spike, gave every worker of a module one absolute folder, in which each run creates a file named by its run ID (`JFC` § 1). That needs no per-worker value, with sandboxing on or off. Against the `processFolder` design it changes:
+Not run. The earlier design, and `JFC`'s spike, gave every worker of a module one absolute folder, in which each run creates a file named by its run ID (`JFC` § 1). That does not need a per-worker value, with sandboxing on or off. Against the `processFolder` design it changes:
 
-- **The worker tie.** The plugin holds, per worker it started, the `processFolder`, the claims and the captured stdout and stderr; it holds no PID (§ 3). *Inference:* the PID in a file's `runStarted` event matches nothing the plugin holds, so a file is tied to its worker only by § 3's rows: `sun.java.command` written into the `runStarted` event, or the classes run against `claim.log`.
+- **The worker tie.** The plugin holds, per worker it started, the `processFolder`, the claims and the captured stdout and stderr; it does not hold a PID (§ 3). *Inference:* the PID in a file's `runStarted` event matches nothing the plugin holds, so a file is tied to its worker only by § 3's rows: `sun.java.command` written into the `runStarted` event, or the classes run against `claim.log`.
 - **A worker that dies before the `runStarted` event.** *Inference:* the plugin sees one file fewer than the workers it started. Which worker has none is known only if every other file is tied to its worker. `ARCHITECTURE.md` § APIs § The emitter and the Mill plugin's "a `processFolder` with no event log file is … a worker in which no run existed" no longer follows from the folder alone.
 - **Captured output.** `ARCHITECTURE.md`'s "a worker's stdout and stderr belong to the run whose event log file is in the worker's `processFolder`" needs the same tie.
 - **The file's name.** A fixed name guarded by Mill's one-JVM-per-`processFolder` (`MILL` § 2.3) becomes a name the run must make unique.

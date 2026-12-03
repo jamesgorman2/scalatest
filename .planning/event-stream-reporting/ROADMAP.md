@@ -2,9 +2,9 @@
 
 No feature is released before the epic is complete. Behaviour a feature leaves to a later one is undefined until that later feature, and a feature specifies it only where its own acceptance criteria need it.
 
-## 20. Output that belongs to no run
+## 20. Root output
 
-From the moment the consolidation starts until it ends, output written by the test command's own task, and by each task of the test command's nested evaluation of the modules' tests, is captured against the most specific node it can be tied to. That node is the one selected test module a task belongs to, or else the root. Such output is withheld from Mill's console, so it appears once, in the consolidated output. Compiler output from a module's compile, for example, appears under that module. Today the only output the test command captures outside a run is its discovery runner's output, which goes to the module. Everything else goes to Mill's console, and `Consolidation.addRootOutput` has no caller.
+From the moment the consolidation starts until it ends, output written by the test command's own task, and by each task of the test command's nested evaluation of the modules' tests, is captured against the most specific node it can be tied to. That node is the one selected test module a task belongs to, or else the root. Such output is withheld from Mill's console, so it appears once, in the consolidated output. Compiler output from a module's compile, for example, appears under that module. Today the only output the test command captures outside a run is its discovery runner's output, which goes to the module. Everything else goes to Mill's console and `Consolidation.addRootOutput` is not called.
 
 Split from [Failures that belong to no module](https://github.com/jamesgorman2/scalatest/issues/287), which attaches failures, not output, to the root.
 
@@ -23,8 +23,9 @@ Enables:
 The filtering characters on a `-fJ` argument omit nodes and messages from the JSON output that argument names. Builds on features 2 and 16.
 
 - `c` omits succeeded tests, `x` ignored tests, `e` pending tests, `o` info, `m` markup and `r` pending scopes (R-127a).
-- A scope whose children have all been omitted is omitted, recursively (R-127b).
-- The characters apply only to the `-fJ` they are attached to: another `-f` or the `-o` of the same test command is unaffected, and a `-fJ` with no filtering character writes every node (R-139, R-028).
+- A scope whose children have all been omitted is itself omitted, applied recursively (R-127b).
+- The characters apply only to the `-fJ` they are attached to: another `-f` or the `-o` of the same test command is unaffected (R-139)
+- `-fJ` with no filtering characters writes all nodes.
 
 Enables:
 
@@ -33,7 +34,7 @@ Enables:
 
 Settles:
 
-- Where a `-fJ`'s filtering characters are applied (`ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library, Write: the JSON writer takes no characters).
+- Where a `-fJ`'s filtering characters are applied (`ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library, Write: the JSON writer does not take characters).
 - Whether the JSON output records which filtering characters were applied, or that a node's `contents` had nodes or messages omitted (`../../mill-plugin/consolidated.schema.json` `$defs/testNode` and `$defs/message` are silent).
 - Where the output captured against an omitted test or scope goes (R-127a and R-127b are silent; R-097b attaches output to the most specific identifiable node).
 - Whether a scope is omitted when its tests and scopes are all omitted but a message remains in its `contents`, or output is captured against it (R-127b speaks of its children).
@@ -83,7 +84,7 @@ Risks:
 
 ## 7. `--halt-on-failure`
 
-Under `--halt-on-failure`, once any node has failed (R-046a, R-046b, R-046c), the test command starts no further selected module's tests. Each such module's tests are shown as not run. Builds on feature 5.
+Under `--halt-on-failure`, once any node has failed (R-046a, R-046b, R-046c), the test command does not start any further selected module's tests. Each such module's tests are shown as not run. Builds on feature 5.
 
 Enables:
 
@@ -96,7 +97,7 @@ Settles:
 
 Risks:
 
-- `decisions/test-command.md` "`--halt-on-failure` opts into starting no further selected module's tests…" (Costs: timing decides which modules report) and "A selected test module whose tests cannot start counts as a failure…" (Costs)
+- `decisions/test-command.md` "`--halt-on-failure` stops the test command starting any further selected module's tests…" (Costs: timing decides which modules report) and "A selected test module whose tests cannot start counts as a failure…" (Costs)
 
 ## 8. JVM runs that do not complete
 
@@ -104,8 +105,8 @@ When a JVM worker dies, the consolidated output still contains everything the ru
 
 - the run, and each node it left open, aborted; every scope and test a constructed suite registered shown; the test that ended the process shown;
 - the output captured from the streams of a worker that dies before its first task, or before any run exists in it, attached to the most specific node that can be identified (R-076);
-- the test command compiles each module's test manifest from Mill's queue and claim files, writing no file of its own; with each run, and each process in which no run existed, it gives the library its worker's assigned test classes, tied to the worker by its `processFolder`: those the worker's `claim.log` records or, where the module sets `testBatchFrameworkTasks`, the class list the test command gave the worker;
-- each test class assigned to a run that did not finish, or to a process in which no run existed, and reported as a suite by no run, shown once by class name;
+- the test command compiles each module's test manifest from Mill's queue and claim files and does not write a file of its own; with each run, and each process in which no run existed, it gives the library its worker's assigned test classes, tied to the worker by its `processFolder`: those the worker's `claim.log` records or, where the module sets `testBatchFrameworkTasks`, the class list the test command gave the worker;
+- each test class assigned to a run that did not finish, or to a process in which no run existed, and not reported as a suite by any run, shown once by class name;
 - test classes left in a fork group's queue when its last worker ended shown as not run;
 - each test class a stopped run's worker claimed, and that no run reported as a suite, shown once by class name, as where the worker goes on claiming classes from Mill's test queue after its run was stopped.
 
@@ -114,7 +115,7 @@ Builds on features 2 and 3.
 Enables:
 
 - `SPECIFICATION.md` R-095b, R-102, R-095a (suites, scopes and tests of a run that does not finish; test classes no run reported; test classes a stopped run never ran), R-130c and R-105 (test classes aborted with reason *not run*), R-106c (on a run that does not finish), R-073, R-076, R-144 (a run whose worker died)
-- `ARCHITECTURE.md` § Modules § Consolidation library (Runs that do not complete), § Modules § Mill plugin (Test command: compiles each module's test manifest; Test manifest, on the JVM), § APIs § The emitter and the Mill plugin (a `processFolder` with no event log file is a worker in which no run existed), § APIs § The Mill plugin and the consolidation library (Add a run and Add a process that ended before any run existed in it: the test classes the process was assigned; Add a test class), § Data flow (the module's test classes, on the JVM; failure path)
+- `ARCHITECTURE.md` § Modules § Consolidation library (Runs that do not complete), § Modules § Mill plugin (Test command: compiles each module's test manifest; Test manifest, on the JVM), § APIs § The emitter and the Mill plugin (a `processFolder` without an event log file is a worker in which no run existed), § APIs § The Mill plugin and the consolidation library (Add a run and Add a process that ended before any run existed in it: the test classes the process was assigned; Add a test class), § Data flow (the module's test classes, on the JVM; failure path)
 
 Settles:
 
@@ -122,7 +123,7 @@ Settles:
 - Whether the `name` of a suite scheduled to run that has no events is its simple or its fully qualified class name (R-095a).
 - Whether an assigned test class that a ScalaTest argument such as `-m` or `-w` keeps from running counts as scheduled to be run, and so is shown as not run (R-095a).
 - How a module records a process that ended before any run existed in it, and the output captured from that process's stdout and stderr (R-076).
-- The reason, if any, that an unfinished run's open suites, scopes and tests carry (R-095b aborts them and states no reason; R-102 gives the run *process failed*, and R-095a gives registered suites, scopes and tests that have no events *not run*).
+- The reason, if any, that an unfinished run's open suites, scopes and tests carry (R-095b aborts them and does not state a reason; R-102 gives the run *process failed*, and R-095a gives registered suites, scopes and tests that have no events *not run*).
 
 Risks:
 
@@ -201,7 +202,7 @@ Settles:
 - The C toolchain that cross-compiles the Windows launcher (`decisions/architecture-library-and-modules.md` "The Mill plugin is built by its own Mill build in this repo." Costs).
 - The names of each launcher's file pair in the launcher folder.
 - How the test command learns a Scala.js module's test classes before it evaluates Mill's test task, so that they are the classes that task runs (`ARCHITECTURE.md` § Data flow: "from test classes it learns itself"). Unproven: if no way is found, R-095a cannot be met on Scala.js, and `SPECIFICATION.md` § Scope needs that exception.
-- Whether class globs that select no test fail the test command on Scala.js. Mill's own Scala.js `testOnly` makes no check for a matching test and passes (`mill.scalajslib.ScalaJSModule`'s `testTask` in `com.lihaoyi:mill-libs-scalajslib_3:1.3.1`).
+- Whether class globs that select no test fail the test command on Scala.js. Mill's own Scala.js `testOnly` does not check for a matching test and passes (`mill.scalajslib.ScalaJSModule`'s `testTask` in `com.lihaoyi:mill-libs-scalajslib_3:1.3.1`).
 
 Risks:
 
@@ -209,7 +210,7 @@ Risks:
 - `decisions/architecture-running-tests.md` "Every Scala.js VM starts through a launcher the plugin supplies…" (Costs: shipped Windows binary; ARM64 emulation; start-up cost; not run on macOS)
 - `decisions/architecture-running-tests.md` "The plugin installs each launcher by replacing a task's value…" (Costs: breaks at run time; `testReportXml` must also be replaced)
 - `decisions/architecture-test-event-log.md` "The plugin learns that a run's stream has ended when the run's process exits." (Costs: one process hosting several runs)
-- `decisions/architecture-test-event-log.md` "The Mill plugin turns the emitter on with a ScalaTest runner argument." (Alternatives: Scala.js runners ignore `-C` and build no `RunStarting`)
+- `decisions/architecture-test-event-log.md` "The Mill plugin turns the emitter on with a ScalaTest runner argument." (Alternatives: Scala.js runners ignore `-C` and do not build a `RunStarting`)
 - `research/emission-gap-analysis.md` § Short answer (run-level events and a throwing constructor need new code on Scala.js and Native)
 - `research/js-stdout-launcher.md` § 3.3 (without a job object the VM outlives a killed launcher), § 12 (not run: macOS, `--no-daemon`, a compiled launcher on Linux)
 - Mill 1.3.1, which the plugin is built against, corrects a loss of data on stream close in Scala.js and Native test reporting. The launcher research ran on Mill 1.1.10 (`research/jsdom-channel.md` § 4: output Mill had not read is discarded); what the launcher is still needed for on 1.3.1 is unchecked.
@@ -222,7 +223,7 @@ The test command also runs Scala.js modules whose JS environment is `JsDom`. Eac
 Enables:
 
 - `SPECIFICATION.md` R-059 (`JsDom` accepted), and under `JsDom`: R-001, R-002, R-051, R-063, R-011, R-074a, R-073, R-076, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-110, R-047
-- `ARCHITECTURE.md` § Modules § Mill plugin (Event log reading of launchers' stdout files), § APIs § The emitter and the Mill plugin (runner argument's prefix and nonce; the `runStarted` event under `JsDom`; framed lines; a pair tied to its run by its events), § APIs § The Mill plugin and the consolidation library (Build the runner argument: prefix and nonce), § External systems (`JsDom` window code has no `require` or `process`)
+- `ARCHITECTURE.md` § Modules § Mill plugin (Event log reading of launchers' stdout files), § APIs § The emitter and the Mill plugin (runner argument's prefix and nonce; the `runStarted` event under `JsDom`; framed lines; a pair tied to its run by its events), § APIs § The Mill plugin and the consolidation library (Build the runner argument: prefix and nonce), § External systems (`JsDom` window code does not have `require` or `process`)
 
 Settles:
 
@@ -253,8 +254,8 @@ Enables:
 Settles:
 
 - Whether a module's compiled launcher is reused across test commands (`decisions/architecture-running-tests.md` "Every Native test binary starts through a launcher…" Costs). Any reuse still writes the launcher into the module's launcher folder, which the test command creates afresh for each test command (`ARCHITECTURE.md` § APIs § The emitter and the Mill plugin).
-- How the test command learns a Native module's test classes before it evaluates Mill's test task, so that they are the classes that task runs (`ARCHITECTURE.md` § Data flow: "from test classes it learns itself"). Unproven: if no way is found, R-095a cannot be met on Native, and `SPECIFICATION.md` § Scope needs that exception.
-- Whether class globs that select no test fail the test command on Native. Mill's own Native `testOnly` makes no check for a matching test and passes (`mill.scalanativelib.ScalaNativeModule`'s `testTask` in `com.lihaoyi:mill-libs-scalanativelib_3:1.3.1`).
+  - How the test command learns a Native module's test classes before it evaluates Mill's test task, so that they are the classes that task runs (`ARCHITECTURE.md` § Data flow: "from test classes it learns itself"). Unproven: if no way is found, R-095a cannot be met on Native, and `SPECIFICATION.md` § Scope needs that exception.
+- Whether class globs that select no test fail the test command on Native. Mill's own Native `testOnly` does not check for a matching test and passes (`mill.scalanativelib.ScalaNativeModule`'s `testTask` in `com.lihaoyi:mill-libs-scalanativelib_3:1.3.1`).
 
 Risks:
 

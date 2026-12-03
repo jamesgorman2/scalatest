@@ -8,7 +8,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 **Reasoning** Separating decoding from consolidation lets any front end in this fork, live under Mill or reading files, feed the same library, so the library never knows whether an event log was live or recorded.
 
-**Costs** Every front end must turn event logs into event streams. This epic gives no supported way outside Mill to produce an event log.
+**Costs** Every front end must turn event logs into event streams. This epic does not give a supported way outside Mill to produce an event log.
 
 **Settled by** [What is the contract between the emitter and the consolidation library?](https://github.com/jamesgorman2/scalatest/issues/24).
 
@@ -18,7 +18,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 **Alternatives** A standalone library with its own event-stream model needs the plugin to translate every decoded event stream into that model.
 
-**Reasoning** A test event log is read only by the release that wrote it (`event-log-contract.md` "A test event log is read only by the release of this fork that wrote it."), so one codec in core serves both the emitter and the plugin's event log reading with no version skew, and the event stream it decodes is already in core's form.
+**Reasoning** A test event log is read only by the release that wrote it (`event-log-contract.md` "A test event log is read only by the release of this fork that wrote it."), so one codec in core serves both the emitter and the plugin's event log reading without version skew, and the event stream it decodes is already in core's form.
 
 **Costs** Core's internals carry the library's needs, and the plugin loads scalatest-core's JVM build into Mill's JVM.
 
@@ -69,7 +69,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 **Alternatives** Having the **Decode** handle expose each event's facts, so that the plugin derives the result, repeats in the plugin the rules by which the library decides how each run ended (`../SPECIFICATION.md` R-098d, R-102), and widens what the plugin sees of core's events.
 
-**Reasoning** For its output the library already decides what `../SPECIFICATION.md` R-046a, R-046b, R-046c and R-137 turn on: which events report a failure, how each run ended and which did not finish. It is also told of each process in which no run existed and each module whose tests did not start. Deciding R-137 there keeps one reading of those rules, so the test command's result cannot disagree with the output, and the plugin derives no result from any event.
+**Reasoning** For its output the library already decides what `../SPECIFICATION.md` R-046a, R-046b, R-046c and R-137 turn on: which events report a failure, how each run ended and which did not finish. It is also told of each process in which no run existed and each module whose tests did not start. Deciding R-137 there keeps one reading of those rules, so the test command's result cannot disagree with the output, and the plugin does not derive a result from any event.
 
 **Costs** The library does more than write output, and the test command's result rests on library state the plugin cannot inspect.
 
@@ -81,7 +81,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 **Alternatives**
 
-- **End** returning the result alone leaves `--halt-on-failure` (`../SPECIFICATION.md` R-055) with no way to learn of a failure while runs are still going.
+- **End** returning the result alone leaves `--halt-on-failure` (`../SPECIFICATION.md` R-055) unable to learn of a failure while runs are still going.
 - A Boolean reads as passed before **End**, where false means only that nothing has failed yet.
 - A value that resolves once, on the first failure or at **End**, has three states and cannot tell failed and still open from failed and ended. As a future, it also needs a dependency or callbacks threaded through the library, which has neither.
 
@@ -99,26 +99,26 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 - Scala 3.9.0, the version the fork's consumer builds with, has an unknown cost in the macros of Scalactic and ScalaTest, and raises the JDK the artifacts need.
 - The compilers upstream 3.2.20 builds with, Scala 3.1.3 on the JVM and Scala.js and 3.3.3 on Native, serve only modules on Scala 3.1 and 3.2, which `../SPECIFICATION.md` § Scope does not cover. They would also restrict the emitter and the codec to the older of two language levels over one set of sources.
-- Scala Native 0.5.10, the version upstream 3.2.20 builds with, has no Scala 3.3.8 library (its newest `scala3lib_native0.5_3` for the 3.3 line is `3.3.7+0.5.10`), so keeping it puts Scala 3.3.7 on Native and 3.3.8 elsewhere.
+- Scala Native 0.5.10, the version upstream 3.2.20 builds with, does not have a Scala 3.3.8 library (its newest `scala3lib_native0.5_3` for the 3.3 line is `3.3.7+0.5.10`), so keeping it puts Scala 3.3.7 on Native and 3.3.8 elsewhere.
 
 **Reasoning** Upstream's 3.3 line, whose sources are near-identical to these, builds with Scala 3.3.8, so these sources are known to compile on it. A module on a later Scala 3 version, such as 3.9.0, uses a library built with 3.3.8 unchanged. On Native the build uses Scala Native 0.5.12: `scala3lib_native0.5_3` for Scala 3.3.8 is published only as `3.3.8+0.5.12`. The artifacts keep the `native0.5` suffix, so MiMa still compares them with upstream's.
 
-**Costs** A module on Scala 3.1 or 3.2 (JVM or Scala.js), or on Scala.js before 1.20.2, cannot use the fork's artifacts as it can upstream's, and the emitter, the codec and the consolidation library can use no Scala syntax or library API later than 3.3. A problem MiMa reports against upstream's jars, built with older compilers, can come from the compiler and not from the fork's sources.
+**Costs** A module on Scala 3.1 or 3.2 (JVM or Scala.js), or on Scala.js before 1.20.2, cannot use the fork's artifacts as it can upstream's, and the emitter, the codec and the consolidation library cannot use any Scala syntax or library API later than 3.3. A problem MiMa reports against upstream's jars, built with older compilers, can come from the compiler and not from the fork's sources.
 
 **Settled by** [What binary compatibility does the fork promise, given its base is upstream 3.3.0-alpha.2?](https://github.com/jamesgorman2/scalatest/issues/107).
 
 ---
 
-## The library's caller gives the clock and decides when the root and each module start and end, and no test event log holds those times.
+## The library's caller gives the clock and decides when the root and each module start and end, and those times are not held in any test event log.
 
 **Alternatives**
 
-- Writing the root's and a module's times into a run's test event log ties them to one run, though a module can have several runs or none, and the root belongs to no run.
+- Writing the root's and a module's times into a run's test event log ties them to one run, though a module can have several runs or none, and the root is outside every run.
 - The caller passing each time as a value, to **Start**, **End** and an operation that times a module, leaves the library's timing set by whatever the caller passes, so a test cannot drive and check that timing through the library itself.
 
 **Reasoning** Only the test command sees when the consolidation and each module's tests start and end, and the test command is the library's caller. The library reads the caller's clock in the operations the caller calls at those moments, so the test event log stays a record of one run alone, and a test drives the library's timing through the clock that the test gives the library.
 
-**Costs** A caller replaying test event logs gets a root timed by when it replays them, not by when the runs ran, and modules with no times unless it starts or ends them.
+**Costs** A caller replaying test event logs gets a root timed by when it replays them, not by when the runs ran, and modules without times unless it starts or ends them.
 
 **Settled by**
 

@@ -25,9 +25,9 @@ Other notes hold facts this one relies on and does not repeat:
   - Inside the worker, a shim `testFramework` can replace `System.out` and `System.err` before Mill's runner captures `System.out`. Observed (`EPS` § 6).
 - **Sandbox file.** Found by a relative path, only while `testSandboxWorkingDir` is on. It sits under `Task.dest`, where Mill itself polls two files every 10 ms. On Windows, whether it can be read while the worker appends to it depends on the share mode of the worker's writer (§ 3.1). The discovery runner resolves the same relative path against Mill's own working directory (§ 3.1).
 - **Socket.** Found through an address in the arguments, environment or system properties, which are the same for every worker. Mill is not involved in the transport. The discovery runner receives the same address (§ 3.2).
-- **Stdout.** Needs no discovery. It shares one pipe with test output, Mill's own runner lines and the `done()` string. The discovery runner's `System.out` is not a worker pipe (§ 3.3).
+- **Stdout.** Does not need discovery. It shares one pipe with test output, Mill's own runner lines and the `done()` string. The discovery runner's `System.out` is not a worker pipe (§ 3.3).
 - **After a JVM worker dies**, the sandbox file stays on disk until the task next runs, and Mill reads both pipes to end of stream. By *general* operating-system behaviour, bytes handed to the operating system before the death remain in the file and are still read from the pipes, and bytes buffered inside the worker JVM are lost (§ 3.1–3.3). Socket bytes written but not yet received: `EPS` § 4.
-- **Scala.js and Native have no `MillTestRunnerMain` worker and no discovery runner.** Their runs execute through the test adapters in Mill's own process (§ 4). Whether data a JS VM or native process wrote survives its death: `JNC` § 7.
+- **Scala.js and Native have neither a `MillTestRunnerMain` worker nor a discovery runner.** Their runs execute through the test adapters in Mill's own process (§ 4). Whether data a JS VM or native process wrote survives its death: `JNC` § 7.
 - **Plugin code that must run after tests fail, inside the test task or by evaluating it, needs `@experimental` API**, which Mill excludes from its binary-compatibility check (§ 5).
 
 ## Sources
@@ -76,7 +76,7 @@ No experiment was run for this note; observations are cited from `EPS`, `MPC` an
 - `InputPumper` reads up to 1024 bytes at a time and, after each read, writes and flushes them to the destination. It stops at end of stream or on a write failure (`[mill] core/constants/src/mill/constants/InputPumper.java` lines 34–58).
 - `callTestRunnerSubprocess` returns only after the process has exited and both pumper threads have finished (TMU lines 165–175).
 
-So a worker's stdout and stderr are two separate pipes into Mill's process, each drained by its own thread in chunks of up to 1024 bytes with no regard to line ends. *Inference:* bytes of stdout keep their order, bytes of stderr keep theirs, and nothing orders one against the other.
+So a worker's stdout and stderr are two separate pipes into Mill's process, each drained by its own thread in chunks of up to 1024 bytes regardless of line ends. *Inference:* bytes of stdout keep their order, bytes of stderr keep theirs, and nothing orders one against the other.
 
 ### 1.4 Where the pumped bytes go
 
@@ -136,8 +136,8 @@ Besides what tests and ScalaTest write:
 - The method is public on the `@experimental` class and takes `(baseFolder, resultPath, selector, poll)` (TMU lines 30–31, 112–122). It returns `Result[(String, Seq[TestResult])]`, not the process.
 - It spawns on the calling thread, so the caller's `os.Inherit.out` and `os.Inherit.err` values apply (`EPS` § 6). os-lib's public `os.ProcessOutput.ReadBytes` and `os.ProcessOutput.Readlines` each read the pipe on a dedicated thread (`[os] os/src/SubProcess.scala` lines 500–540). Mill waits for those threads before returning (TMU lines 165–175).
 - `poll` runs on the calling thread about every 10 ms while the process or a pumper thread is alive (TMU lines 165–175).
-- `selector` is either `Left(globs)`, where the one JVM runs every matching class with no queue (`TR/TestRunnerMain0.scala` lines 11–23), or `Right((startingClass, queueFolder, claimFolder))`, where the caller must prepare the queue and claim folders as `runTestFuture` does (TMU lines 183–191, 310–340).
-- It makes no discovery call: `ZincOp.GetTestTasks` is sent only by `runTests()` (TMU lines 82–92).
+- `selector` is either `Left(globs)`, where the one JVM runs every matching class without a queue (`TR/TestRunnerMain0.scala` lines 11–23), or `Right((startingClass, queueFolder, claimFolder))`, where the caller must prepare the queue and claim folders as `runTestFuture` does (TMU lines 183–191, 310–340).
+- It does not make a discovery call: `ZincOp.GetTestTasks` is sent only by `runTests()` (TMU lines 82–92).
 - It does not write the JUnit XML report or build the failed-test list; `runTests()` does both through `TestModuleUtil.handleResults` (TMU lines 101–109, 395–436). The public equivalent is `TestModule.handleResults(doneMsg, results, ctx, testReportXml)` (TM lines 742–755).
 
 ### 2.4 Through a shim `testFramework` in the worker
@@ -172,14 +172,14 @@ Besides what tests and ScalaTest write:
 
 - **How the worker finds it.** Through an address in the framework arguments, the environment or the system properties (`MILL` § 2.1, § 2.2). The reader cannot identify a worker unless the emitter sends an identifier.
 - **Getting the address to the worker.** `testTask` takes `args` as a `Task[Seq[String]]` (TM lines 312–315), and `testForked` builds it as a `Task.Anon` over `testArgsDefault() ++ args` (TM lines 159–166). `testArgsDefault`, `forkArgs` and `forkEnv` are cached tasks (`MILL` § 2.2). Prior art for the argument form is `-K host port` (`EMC` § 2).
-- **Reading it while the run is in progress.** The reader is ordinary JVM code in Mill's process; no Mill code sits between a worker's socket and it. No Mill source restricting a worker's network access was looked for.
+- **Reading it while the run is in progress.** The reader is ordinary JVM code in Mill's process; no Mill code sits between a worker's socket and it. Mill source restricting a worker's network access was not looked for.
 - **The discovery runner.** It receives the same arguments (`MILL` § 1.4), so an emitter that connects when its runner is constructed connects from Mill's own process as well, and that runner never calls `done()`. ScalaTest 3.2.19's `SocketReporter` connects in its constructor (`[this] jvm/core/src/main/scala/org/scalatest/tools/SocketReporter.scala` lines 26–29), and reporters are built when the runner is constructed (`MILL` § 1.4). When such a connection closes was not determined.
 - **A dead worker.** What the reader has received stays with the reader. *General:* the reader then sees end of stream or a connection reset. Whether bytes the worker had written but the reader had not yet received are delivered: `EPS` § 4.
 - **Mill APIs.** None for the transport. The reader's lifetime is § 5.
 
 ### 3.3 The worker's stdout
 
-- **How the worker finds it.** It needs no discovery.
+- **How the worker finds it.** It does not need discovery.
 - **Reading it while the run is in progress.** Mill reads it live (§ 1.3). Plugin code reaches the bytes through the `.log` file of § 1.4, or as raw bytes by the routes of § 2.2, § 2.3 and § 2.5. A `testTask` override that calls `super.testTask` reaches neither during the run (§ 2.1).
 - **What shares the stream.** Test output, ScalaTest's test-interface `Logger` lines, Mill's `done()` `println` (§ 1.6), and anything written to file descriptor 1. Through the `.log` file, stderr shares it too (§ 1.4).
 - **What reaches the console.** Unless plugin code takes the pipes (§ 2.2, § 2.3, § 2.5), everything on them also goes to the console through the `PrefixLogger` (§ 1.5).
@@ -189,7 +189,7 @@ Besides what tests and ScalaTest write:
 
 ## 4. Scala.js and Native under Mill
 
-- **No worker JVM and no discovery runner.** `TestScalaJSModule` and `TestScalaNativeModule` override `testTask` to call `TestRunner.runTestFramework` in Mill's own process on the adapter's `Framework`, and make `testLocal` an alias of `testForked` (`[mill] libs/scalajslib/src/mill/scalajslib/ScalaJSModule.scala` lines 395–432; `[mill] libs/scalanativelib/src/mill/scalanativelib/ScalaNativeModule.scala` lines 488–519). They build no `TestModuleUtil`, so nothing sends `ZincOp.GetTestTasks`. ScalaTest runs only in the JS VMs or native processes (`JSN` § 1).
+- **Neither a worker JVM nor a discovery runner.** `TestScalaJSModule` and `TestScalaNativeModule` override `testTask` to call `TestRunner.runTestFramework` in Mill's own process on the adapter's `Framework`, and make `testLocal` an alias of `testForked` (`[mill] libs/scalajslib/src/mill/scalajslib/ScalaJSModule.scala` lines 395–432; `[mill] libs/scalanativelib/src/mill/scalanativelib/ScalaNativeModule.scala` lines 488–519). They do not build a `TestModuleUtil`, so nothing sends `ZincOp.GetTestTasks`. ScalaTest runs only in the JS VMs or native processes (`JSN` § 1).
 - **Arguments.** The framework arguments reach the adapter's runner unchanged (same lines). How Mill launches each JS VM and native process, with its environment and working directory: `JNC` § 1, § 3.1.
 - **File.** `JSN` § 3; `JNC` § 3.
 - **Socket.** `JNC` § 2.

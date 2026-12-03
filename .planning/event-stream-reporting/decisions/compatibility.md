@@ -17,11 +17,11 @@ Decisions behind `../SPECIFICATION.md` on which upstream line and release the fo
 
 ---
 
-## The fork builds, tests and publishes no Scala 2 artifacts.
+## The fork does not build, test or publish Scala 2 artifacts.
 
-**Alternatives** Building the Scala 2.11, 2.12 and 2.13 artifacts upstream publishes serves no user of the fork, and holds the emitter and its tests to what compiles and passes on each of those versions, on every runtime.
+**Alternatives** Building the Scala 2.11, 2.12 and 2.13 artifacts upstream publishes does not serve any user of the fork, and holds the emitter and its tests to what compiles and passes on each of those versions, on every runtime.
 
-**Reasoning** The fork's consumer builds with Scala 3.9.0, so it would use no Scala 2 artifact. The consolidation library and the Mill plugin run on Scala 3 alone whatever the fork builds.
+**Reasoning** The fork's consumer builds with Scala 3.9.0, so it would not use a Scala 2 artifact. The consolidation library and the Mill plugin run on Scala 3 alone whatever the fork builds.
 
 **Costs** A Scala 2 module cannot test with the fork. The build's Scala 2 projects, left as upstream wrote them, are not kept compiling.
 

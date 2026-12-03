@@ -15,11 +15,11 @@ A statement marked *Inference:* follows from the runs or the cited source and wa
 
 | Point | Windows 11 | Ubuntu under WSL 2 |
 |---|---|---|
-| **Live** (§ 2) | The plugin opened and read every file while its worker appended, with either writer and either reader. No sharing or locking error on any worker's file. Event delay per file: median of maxima 12 ms, largest 238 ms, at a 10 ms poll. No sequence gap | The same, without error or gap. Median of maxima 10 ms, largest 20 ms |
-| **Death** (§ 3) | Every case, the paused reader included, received all 20 000 lines the worker had logged as written before `Runtime.halt` or `destroyForcibly()`, with no partial line | The same |
+| **Live** (§ 2) | The plugin opened and read every file while its worker appended, with either writer and either reader, without a sharing or locking error on any worker's file. Event delay per file: median of maxima 12 ms, largest 238 ms, at a 10 ms poll. No sequence gap | The same, without error or gap. Median of maxima 10 ms, largest 20 ms |
+| **Death** (§ 3) | Every case, the paused reader included, received all 20 000 lines the worker had logged as written before `Runtime.halt` or `destroyForcibly()`, and did not receive a partial line | The same |
 | **End** (§ 4) | (a) `ProcessHandle.onExit` signalled every worker's end, median 19–75 ms after the reference. (b) the lock beyond end of file did too, median 11–62 ms, without blocking reads. (c) `fork.async`'s body end did on every module with several classes, median 10–27 ms, and not at all on single-class modules. Each signal sometimes fired before the reader had read every byte; reading on to end of file then gave every byte | (a) median 9–42 ms, (b) 10–26 ms, (c) 17–28 ms, with the same gaps in coverage |
-| **No task** (§ 5) | A module with no test class made Mill spawn one worker, whose file held header, `RunStarting`, `done` and `RunCompleted`, and no `tasks` call. Every worker that died before its first task left a file holding at least the header, from an external kill on the header and from a test hook | The same |
-| **Discovery** (§ 6) | Mill's discovery runner created one file per module per command, in Mill's own process, or, with `javaHome` set, in a JVM-worker subprocess. Its PID, its working directory, a `tasks` call with no `done`, and the end signals set it apart. Under the daemon its `FileOutputStream` file stayed open after the command and could not be deleted. A plugin that ran discovery itself without the runner arguments got no discovery file | The same, except that every such file could be deleted |
+| **No task** (§ 5) | A module with no test class made Mill spawn one worker, whose file held header, `RunStarting`, `done` and `RunCompleted`, but not a `tasks` call. Every worker that died before its first task left a file holding at least the header, from an external kill on the header and from a test hook | The same |
+| **Discovery** (§ 6) | Mill's discovery runner created one file per module per command, in Mill's own process, or, with `javaHome` set, in a JVM-worker subprocess. Its PID, its working directory, a `tasks` call with no `done`, and the end signals set it apart. Under the daemon its `FileOutputStream` file stayed open after the command and could not be deleted. A plugin that ran discovery itself without the runner arguments did not get a discovery file | The same, except that every such file could be deleted |
 
 Not run: macOS, Scala.js, Native, a sidecar lock file, other poll intervals (§ 8).
 
@@ -28,8 +28,8 @@ Not run: macOS, Scala.js, Native, a sidecar lock file, other poll intervals (§ 
 The prototype is on branch `prototype/jvm-file-channel`, in `.planning/event-stream-reporting/prototype-jvm-file-channel/`, commit `de937039d`.
 
 - **The emitter,** `spike.FileEmitter`, a ScalaTest `Reporter` on each test module's class path through a module dependency, turned on with `-C spike.FileEmitter`.
-  - On `RunStarting` it creates `<dir>/<UUID>.events`, `<dir>` being the framework argument `-Dspike.dir=<absolute folder>`, which ScalaTest puts in `RunStarting`'s config map (`FE` lines 66–97). A `-C` reporter receives no arguments in its constructor, so the file is made on the runner's first event, not in the constructor.
-  - It writes a `HEADER` line: run identifier, PID, the process start time from `ProcessHandle.current().info().startInstant()`, working directory, module, writer. Then one tab-separated line per event, with a sequence number and its write time, each written straight to the stream with no buffer in between.
+  - On `RunStarting` it creates `<dir>/<UUID>.events`, `<dir>` being the framework argument `-Dspike.dir=<absolute folder>`, which ScalaTest puts in `RunStarting`'s config map (`FE` lines 66–97). A `-C` reporter does not receive arguments in its constructor, so the file is made on the runner's first event, not in the constructor.
+  - It writes a `HEADER` line: run identifier, PID, the process start time from `ProcessHandle.current().info().startInstant()`, working directory, module, writer. Then one tab-separated line per event, with a sequence number and its write time, each written straight to the stream, not through a buffer.
   - `-Dspike.writer=fos` writes through `new FileOutputStream(file, true)`; `nio` through `Files.newOutputStream(file, CREATE_NEW, WRITE, APPEND)` (`FE` lines 73–74).
   - It takes an exclusive lock on one byte at offset 2^62, far beyond end of file, and holds it for the life of the process: on the writer's own channel for `fos`, on a second write channel for `nio` (`FE` lines 81–93). Every `LOCK` line, 427 of them, read `held at 4611686018427387904`; no lock attempt failed.
   - A shutdown hook writes `NOTE SHUTDOWN-HOOK`, the reference time for a normal exit.
@@ -101,7 +101,7 @@ Versions: Mill `1.1.10`, Scala `3.3.6`, ScalaTest `3.2.19`; Mill and the workers
 | `KillSuite`, reader paused, `destroyForcibly()` | 8 of 8 | 9 of 9 |
 
 - **Written before the death.** In every case the worker's stderr held `MARK-WROTE <tag> 20000 of 20000` before the halt or kill, and the file ended with a whole line.
-- **Before the burst.** Every file held the events up to the `TestStarting` of the test that halted or was killed, and no `RunCompleted`. In 15 of 16 Windows halt files and all 18 Linux ones, that `TestStarting` came before `HALTING`. In `windows-nodaemon-fos-r2`'s `HaltLaggingSuite` it came after it, written 1 ms later.
+- **Before the burst.** Every file held the events up to the `TestStarting` of the test that halted or was killed, and did not hold a `RunCompleted`. In 15 of 16 Windows halt files and all 18 Linux ones, that `TestStarting` came before `HALTING`. In `windows-nodaemon-fos-r2`'s `HaltLaggingSuite` it came after it, written 1 ms later.
   - The emitter receives ScalaTest's events on the `ScalaTest-dispatcher` thread: every `RunStarting` line, 422 of them, names it. `DispatchReporter` queues each event and a thread of that name delivers it (`[this]` `jvm/core/src/main/scala/org/scalatest/DispatchReporter.scala` lines 278, 299–300). The burst and `HALTING` lines are written on the test's own thread.
   - *Inference:* an event still in that queue when the JVM dies is lost, as bytes buffered in the process are (`.planning/event-stream-reporting/SPECIFICATION.md` R-073).
 - **What Mill reported.** `crash.test` failed with `Test reporting Failed: …/crash.KillSuite/worker-0/out.json does not exist`, as in `EPS` § 4.
@@ -135,7 +135,7 @@ Latency in ms from the reference (§ 1), as minimum / median / maximum over the 
 - **Every worker's end was signalled** by (a) and (b) on both platforms, normal exit, halt and kill alike, and by (c) wherever (c) existed. None needed the stream to say how the run ended.
 - **Reading after the signal.** Every signal fired, in some files, before the reader had read the last bytes: always where the reader was paused, and for a normal exit in up to 63 of 102 files with (b). Reading each file to its end after the signal gave every byte (§ 3).
 - **(a) `ProcessHandle`.**
-  - The header's start time equalled `ProcessHandle.of(pid)`'s in 439 files. In 3 Windows files (`diehook.test` twice, `diewait.test` once) the PID was already gone when the plugin first read the header, so no start time could be compared; the plugin took that as the end.
+  - The header's start time equalled `ProcessHandle.of(pid)`'s in 439 files. In 3 Windows files (`diehook.test` twice, `diewait.test` once) the PID was already gone when the plugin first read the header, so its start time could not be compared; the plugin took that as the end.
   - For a file written by Mill's own process, `onExit()` threw `java.lang.IllegalStateException: onExit for current process not allowed` (§ 6).
   - Cost in the runs: one `onExit` future per file, registered when the header is read.
 - **(b) The lock.**
@@ -145,11 +145,11 @@ Latency in ms from the reference (§ 1), as minimum / median / maximum over the 
   - It needs a plugin-built `TaskCtx` whose `fork`, of `@experimental` type `TaskCtx.Fork.Api` (`MWC` § 5), wraps Mill's.
   - Mill calls `fork.async` only when `testParallelism` is on and the module's filtered class count is not 1 (`TMU` lines 293–307). On `diehook.test`, `diewait.test` and `killstart.test`, one class each, it never fired; only the whole task's end did.
   - On the `queue` route, the return of the plugin's own `callTestRunnerSubprocess` call is the same signal.
-- **The whole task** ended only after every worker of the module had, so for a module with several workers it gives no per-worker end.
+- **The whole task** ended only after every worker of the module had, so for a module with several workers it does not give a per-worker end.
 
 ## 5. No task
 
-- **A worker given no task, naturally.** `empty.test` has no test class. Mill still spawned one worker: `runTestFuture` runs process 0 of a group "even if there are no tests to run", with an empty queue when no class is discovered (`TMU` lines 219, 241–243, 326–328). In 12 of 12 Windows and 12 of 12 Linux runs its file held, in order: `HEADER`, `LOCK`, `RunStarting` with test count 0, `RUNNER-RETURNED`, `DONE-CALLED`, `RunCompleted`, `SHUTDOWN-HOOK`. There was no `tasks` call. Mill reported the task as successful.
+- **A worker given no task, naturally.** `empty.test` does not have a test class. Mill still spawned one worker: `runTestFuture` runs process 0 of a group "even if there are no tests to run", with an empty queue when no class is discovered (`TMU` lines 219, 241–243, 326–328). In 12 of 12 Windows and 12 of 12 Linux runs its file held, in order: `HEADER`, `LOCK`, `RunStarting` with test count 0, `RUNNER-RETURNED`, `DONE-CALLED`, `RunCompleted`, `SHUTDOWN-HOOK`. It did not hold a `tasks` call. Mill reported the task as successful.
 - **A worker that found the queue empty** was not observed: every worker file of `alpha.test`, `beta.test`, `crash.test` and `subdisc.test`, on both platforms, held at least one `tasks` call. Process 0 of each group is the only one Mill spawns without first claiming a class (`TMU` lines 320–328).
 - **Dying after the runner is constructed, before the first task:**
 
@@ -167,7 +167,7 @@ Latency in ms from the reference (§ 1), as minimum / median / maximum over the 
 - **Under the `command` route,** Mill's own `runTests` ran discovery with the same arguments, and its runner created a file: one per module per command, in every run (67 files on Windows, 69 on Linux). The same held on the `queue` route with full arguments: 3 per run, one per module.
 - **In Mill's own process** (every module but `subdisc.test`):
   - PID: Mill's own, the daemon's or the `--no-daemon` process's, with a matching start time.
-  - Working directory: `out/mill-daemon/sandbox` under the daemon, `out/mill-no-daemon/<sig>/sandbox` under `--no-daemon`; no worker's `sandbox`.
+  - Working directory: `out/mill-daemon/sandbox` under the daemon, `out/mill-no-daemon/<sig>/sandbox` under `--no-daemon`; never a worker's `sandbox`.
   - Lines: `HEADER`, `LOCK`, `RunStarting`, `RUNNER-RETURNED`, then one `tasks` call holding every discovered class, for example `TASKS 4 alpha.A1,alpha.A2,alpha.A3,alpha.A4`, or `TASKS 0` on `empty.test`. Never `DONE-CALLED`, `RunCompleted` or a suite event.
   - (a) threw `java.lang.IllegalStateException: onExit for current process not allowed`; (b) threw `java.nio.channels.OverlappingFileLockException` on every poll; neither signalled.
 - **In a JVM-worker subprocess** (`subdisc.test`, `javaHome` set):
@@ -176,7 +176,7 @@ Latency in ms from the reference (§ 1), as minimum / median / maximum over the 
   - The same lines as above. The subprocess outlived each run, so (a) and (b) never signalled.
 - **The file stays open.** On Windows under the daemon, deleting a discovery file from an earlier command failed, for 36 files and at every attempt, with `java.nio.file.FileSystemException: <file>: The process cannot access the file because it is being used by another process`: 34 files from Mill's process and 2 from the subprocess, all written through `FileOutputStream`. Discovery files written through `Files.newOutputStream` were deleted, as were all those from `--no-daemon` runs, whose process had ended. On Linux every deletion succeeded. *Inference:* without `done()`, ScalaTest's dispatcher thread and its reporters stay reachable, and so does the open stream.
 - **Facts that told a discovery file from a run's** in these runs: the PID was Mill's, or not that of a process Mill spawned for the module; the working directory was not a worker's `sandbox`; there was a `tasks` call and never a `done` or `RunCompleted`; (a) and (b) never signalled while the command ran.
-- **Withholding the argument from discovery.** On the `queue` route with `SPIKE_DISC=withheld`, the discovery call received `testArgsDefault` only. There was no discovery file in 4 of 4 runs (2 per platform), while the 7 workers per run created theirs, ran the same classes as with full arguments, and had the same results. On the `command` route Mill's own `runTests` passes the same `args` to discovery and to the workers (`TMU` lines 82–89, 127–130), so the plugin cannot withhold it there.
+- **Withholding the argument from discovery.** On the `queue` route with `SPIKE_DISC=withheld`, the discovery call received `testArgsDefault` only. A discovery file was not created in 4 of 4 runs (2 per platform), while the 7 workers per run created theirs, ran the same classes as with full arguments, and had the same results. On the `command` route Mill's own `runTests` passes the same `args` to discovery and to the workers (`TMU` lines 82–89, 127–130), so the plugin cannot withhold it there.
 
 ## 7. Against the source reading
 

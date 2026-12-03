@@ -13,7 +13,7 @@ Notes this one builds on and does not repeat:
 
 - **Two of the three routes held R-044, R-040, R-097a, R-053a and R-053b, and R-092, on every terminal and in both modes** (§ 3, § 5, § 6). Neither drew a worker prompt line, a worker ticker or an `N/M completed` line in any of 1 755 snapshots of 54 runs, and none of those strings reached the terminal at all.
   - **Route B driven from outside the module** (`queue`, § 3). The plugin calls `callTestRunnerSubprocess` itself, so no Mill code that sets progress runs. It needs `@experimental` `TestModuleUtil`, `@internal` `internalWorker`, `TestRunnerUtils.globFilter` and `TestResult`, `mill.javalib.api.internal.ZincOp`, and reflection on the protected discovery member.
-  - **A plugin `Logger` compiled in package `mill.ntp`**, passed as the `TaskCtx`'s `log` to the `command` route (`command-quiet`) and to Route A from outside the module (`member-quiet`) (§ 5). It implements the `private[mill]` `Logger.prompt` and drops the ticker and every prompt line and detail below its own key. It compiled as a meta-build source, `mill-build/src/mill/ntp/QuietLogger.scala`, with no annotation or flag.
+  - **A plugin `Logger` compiled in package `mill.ntp`**, passed as the `TaskCtx`'s `log` to the `command` route (`command-quiet`) and to Route A from outside the module (`member-quiet`) (§ 5). It implements the `private[mill]` `Logger.prompt` and drops the ticker and every prompt line and detail below its own key. It compiled as a meta-build source, `mill-build/src/mill/ntp/QuietLogger.scala`, without an annotation or flag.
 - **The `command` route with Mill's own logger did not hold R-044** (§ 4). In 18 of 18 runs its goal's line showed `N/M completed` and each worker had a line with its current test class, as under Mill's own `testForked`. It held R-040, R-097a, R-053a, R-053b and R-092.
 - **`Logger.DummyLogger`, public and unannotated, kept progress off the prompt but broke R-053a and R-053b** (§ 5.3). Its prompt is never coloured, so workers got `colored: false` where Mill's own task passed `true`: in 4 of 4 Linux runs and in a Windows run with `--color true`.
 - **Mill's own task, under the same harness,** showed worker lines, tickers and the completion line in 18 of 18 runs, its failed-test list in 6 of 6 failing runs, and ScalaTest's summary and worker output in 18 of 18 (§ 2.2).
@@ -40,7 +40,7 @@ Permalink base: `https://github.com/com-lihaoyi/mill/blob/92d51b79bc2243fd2e82a0
 - `MAIN` is `runner/daemon/src/mill/daemon/MillMain0.scala`.
 - `B` is `[proto]` `build.mill`; `QL` is `[proto]` `mill-build/src/mill/ntp/QuietLogger.scala`; `R/` is `[proto]` `results/`.
 
-A statement marked *inference* follows from the cited source or runs and was not observed directly. A statement marked *general* is Scala or JVM behaviour no source here was opened for. An unmarked statement with no `[mill]` citation was observed in the § 1 runs.
+A statement marked *inference* follows from the cited source or runs and was not observed directly. A statement marked *general* is Scala or JVM behaviour no source here was opened for. An unmarked statement that does not cite `[mill]` was observed in the § 1 runs.
 
 ## 1. What was run
 
@@ -104,11 +104,11 @@ The prompt read, for example, `139] jvm.test.testForked 3s 6/10 completed, 1 fai
 
 ## 3. Route B from outside the module (`queue`)
 
-- **Prompt.** In 18 of 18 runs, the only task lines were the command's `1] ntp.run <n>s` and the goal's `1-139] Task.Anon@…(build_.package_#ntp.queueGoal) <n>s`, with no detail. There was no worker line, ticker or completion line in any of 592 snapshots, and no test class name or `completed` anywhere in the 18 streams.
+- **Prompt.** In 18 of 18 runs, the only task lines were the command's `1] ntp.run <n>s` and the goal's `1-139] Task.Anon@…(build_.package_#ntp.queueGoal) <n>s`, each without detail. No worker line, ticker or completion line appeared in any of 592 snapshots, and the 18 streams did not contain a test class name or `completed` anywhere.
   - The goal's key is `1-139`: the command's key `1` and the nested task count padded to three digits, as `NPC` § 6 describes.
   - *Inference:* Route B calls neither `fork.async` nor a ticker (`B` lines 265–284), so no line of § 2.1 is set.
 - **R-040, R-044's other items.** No failed-test list, ScalaTest summary or worker output line in any final rendering. The failing runs ended `1] [error] ntp.run ntp.run: a module failed`, the prototype's own failure.
-- **R-097a.** In 18 of 18 runs every worker that started a JVM was captured, 68 in all, each stream's `SEQ` numbers ran 1 to N, and each PID matched its folder's `worker-info` file. Route B makes no capture key for a worker that claims nothing.
+- **R-097a.** In 18 of 18 runs every worker that started a JVM was captured, 68 in all, each stream's `SEQ` numbers ran 1 to N, and each PID matched its folder's `worker-info` file. Route B does not make a capture key for a worker that claims nothing.
 - **R-053a and R-053b.** Classes per group, `testargs`, JVM working directory, arguments and environment, and the set of JUnit XML test cases matched Mill's own task in 18 of 18 runs. That includes the 6 glob runs, where both sides ran `G01`–`G05` and `G06`–`G09` in two groups. The differences were the variation of § 6.
 - **Discovery.** On `jvm.test` the reflected member returns `None` (`MTW` § 3.2), so `NTP_DISC=none` (`B` line 160) would pass the same value; it was not run.
 
@@ -129,7 +129,7 @@ The prompt read, for example, `139] jvm.test.testForked 3s 6/10 completed, 1 fai
   - `QuietLogger` implements `Logger`, including the `private[mill]` `prompt`, `logKey`, `keySuffix`, `message`, `unprefixedStreams` and `redirectOutToErr` (`LOG` lines 21, 48, 55, 83, 89, 96, 98).
   - `QuietPrompt` implements the `private[mill]` trait `Logger.Prompt` and its `private[mill]` members (`LOG` lines 180–211).
   - `ticker` drops the call (`QL` line 38). `setPromptLine`, `removePromptLine` and `setPromptDetail` drop any key longer than the logger's own that starts with it (`QL` lines 49–62). Everything else is delegated.
-- The meta-build compiled it with `build.mill`: the first run printed `compiling 2 Scala sources to out/mill-build/compile.dest/classes ...` and no warning.
+- The meta-build compiled it with `build.mill`: the first run printed `compiling 2 Scala sources to out/mill-build/compile.dest/classes ...` and did not print a warning.
   - The root build module's `moduleDir` is `<project>/mill-build` and its `sources` add `super.sources()`, its `src` folder, to the script sources (`MBR` lines 28, 237–239). Mill's examples use `mill-build/src/` for build classes (`example/javalib/module/17-custom-trait/build.mill` line 2).
   - The same class written in `package build`, as `MPC` § 2.2's probe was, fails with "private[mill] method prompt can only be accessed from package mill".
   - *General:* Scala checks `private[mill]` at compile time for code whose package is `mill` or inside it; in bytecode the members are public.
@@ -148,7 +148,7 @@ The prompt read, for example, `139] jvm.test.testForked 3s 6/10 completed, 1 fai
 | Workers captured in order, PID matched | 68 | 70 |
 | R-053a, R-053b | same in 11 runs; § 6's variation in 7 | same in 12; variation in 6 |
 
-- The task lines were the command's and the goal's, `1-139] Task.Anon@…(build_.package_#ntp.graphGoal) <n>s` or `…#ntp.utilGoal`, with no detail.
+- The task lines were the command's and the goal's, `1-139] Task.Anon@…(build_.package_#ntp.graphGoal) <n>s` or `…#ntp.utilGoal`, without detail.
 - The six prompt lines dropped per run are one per `fork.async` body: two groups of up to three workers. `logLines=0`: no line was logged through the worker loggers, since `CaptureFork` sends each worker's process streams to the plugin (`B` lines 93–106).
 - The workers' `testargs` matched Mill's, `colored` included: `true` on Linux and, for `command-quiet`, in the Windows `--color true` run; `false` under ConPTY and MinTTY, as for Mill's own task. Mill colours its prompt when the client is interactive or `--color true` is given (`MAIN` lines 170–173).
 - *Inference:* the logger relies on `fork.async` keying each worker's logger below `ctx.log`'s key (`EC` line 113, `PFX` line 37), and on both tickers going through `ctx.log` (§ 2.1). Neither is part of a signature. A later Mill that keys workers otherwise would show their lines again without failing to compile.

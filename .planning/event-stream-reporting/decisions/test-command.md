@@ -60,9 +60,9 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## `--halt-on-failure` opts into starting no further selected module's tests once the test command has failed.
+## `--halt-on-failure` stops the test command starting any further selected module's tests once it has failed.
 
-**Alternatives** Always running every module, with no opt-in, loses fast feedback on a large build.
+**Alternatives** Always running every module, without an opt-in, loses fast feedback on a large build.
 
 **Reasoning** Where the user trades coverage for speed, the output still shows which modules did not run.
 
@@ -108,17 +108,17 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Reasoning** Of the Mill mechanisms examined, only an exclusive command that takes the `Evaluator` has a start, an end and the failure path (`../research/mill-command-lifetime.md` § 2, § 3). Confining the plugin's replacement of a module's test task to that command keeps `../SPECIFICATION.md` R-003 and R-060 without the replacement having to stand aside for other launches.
 
-**Costs** Users run a command other than `mill __.test`. That command is built on evaluator commands that Mill documents as experimental, and gives no consolidated output when an earlier goal on the command line fails without `--keep-going` (`../SPECIFICATION.md` R-062). `+` cannot join module selectors, one set of class globs and framework arguments applies to every module (R-055), and nothing covers `testLocal` or `testCached`.
+**Costs** Users run a command other than `mill __.test`. That command is built on evaluator commands that Mill documents as experimental, and does not give consolidated output when an earlier goal on the command line fails without `--keep-going` (`../SPECIFICATION.md` R-062). `+` cannot join module selectors, one set of class globs and framework arguments applies to every module (R-055), and nothing covers `testLocal` or `testCached`.
 
 **Settled by** [Which runs does one set of consolidated output cover, and how does the user start it?](https://github.com/jamesgorman2/scalatest/issues/35).
 
 ---
 
-## A test module needs no change to its definition for the test command to run it.
+## A test module's definition does not need to change for the test command to run it.
 
 **Alternatives** A plugin trait mixed into each test module, exposing the protected `testTask` and `aheadOfTimeDiscoveredTestClassesIfNeeded`, needs every module definition changed; a selected module without it would be neither run, as `../SPECIFICATION.md` § Scope requires, nor failed by R-059.
 
-**Reasoning** `../SPECIFICATION.md` § Scope and the entry "Only an explicit test command produces consolidated output…" have the test command run any test module its selectors name, so the plugin must reach each module's tests from outside it (R-092). With no trait, evaluating the module's public `testForked` or `testOnly` with the plugin's own `TaskCtx` did so on every runtime, and driving Mill's test queue from the plugin did so on the JVM. Both kept each run's output off the console, gave it to the plugin (R-040, R-097a), and matched Mill's own task (R-053a, R-053b). Driving the test queue also held R-044 (`capture-and-console.md` "`../SPECIFICATION.md` R-040, R-097a and R-044 hold on every runtime, though meeting them needs Mill API that Mill does not keep stable.").
+**Reasoning** `../SPECIFICATION.md` § Scope and the entry "Only an explicit test command produces consolidated output…" have the test command run any test module its selectors name, so the plugin must reach each module's tests from outside it (R-092). Without a trait, evaluating the module's public `testForked` or `testOnly` with the plugin's own `TaskCtx` did so on every runtime, and driving Mill's test queue from the plugin did so on the JVM. Both kept each run's output off the console, gave it to the plugin (R-040, R-097a), and matched Mill's own task (R-053a, R-053b). Driving the test queue also held R-044 (`capture-and-console.md` "`../SPECIFICATION.md` R-040, R-097a and R-044 hold on every runtime, though meeting them needs Mill API that Mill does not keep stable.").
 
 **Costs** On Scala.js and Native the plugin relies on Mill's own test body running correctly under a `TaskCtx` it did not build, and on the JVM it drives Mill's test queue itself (`architecture-running-tests.md` "The plugin runs a module's test discovery itself…"). A Mill change can break either route at run time, not compile time.
 
@@ -138,14 +138,14 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Alternatives**
 
-- `NodeJs` alone leaves jsdom, the usual host for testing Scala.js DOM code, with no consolidated output.
+- `NodeJs` alone leaves jsdom, the usual host for testing Scala.js DOM code, without consolidated output.
 - Adding the browsers that `Selenium` and `Playwright` drive would need R-011, R-097a and R-043 relaxed, because those JS environments capture only part of the page's console output and drop what it buffered at close.
 - `ExoegoJsDomNodeJs` works only with jsdom before version 27, which `JsDom` has moved past.
 - `Phantom` works only if the module adds Jetty itself, and PhantomJS is no longer maintained.
 
 **Reasoning** `JsDom` runs the page in a Node process, and a run's test event log and its captured stdout and stderr there all come from the launcher's files, so every requirement holds on it unchanged (`../SPECIFICATION.md` § Scope).
 
-**Costs** Test code in a `JsDom` window has no `require`, so a run's event log there shares the VM's stdout with test output and depends on framing (`architecture-test-event-log.md` "Under `JsDom`, a run's test event log is framed lines…"). Modules tested in any other JS environment, browsers included, get no consolidated output.
+**Costs** Test code in a `JsDom` window does not have `require`, so a run's event log there shares the VM's stdout with test output and depends on framing (`architecture-test-event-log.md` "Under `JsDom`, a run's test event log is framed lines…"). Modules tested in any other JS environment, browsers included, do not get consolidated output.
 
 **Settled by** [Which JS environments does the epic cover on Scala.js?](https://github.com/jamesgorman2/scalatest/issues/39).
 
@@ -165,7 +165,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 - Failing the meta-build also breaks Mill's own test tasks and IDE and BSP import, which R-060 and R-003 require to work on every Mill release the plugin runs on.
 - A runtime check for the Mill internals the test command needs cannot show that R-044 and R-089 hold, since a Mill change can break them without a runtime failure.
 
-**Reasoning** The warning tells every reader of the output that its guarantees do not hold there. No other requirement can be guaranteed there, since any of them may fail silently or loudly when a Mill internal it depends on changes, and no integration test has run on that release. R-060 and R-003 still hold on every Mill 1.x release no older than the one the plugin is built against, because Mill keeps its stable API backward binary compatible within a major version and only classes that the test command alone loads use API beyond it.
+**Reasoning** The warning tells every reader of the output that its guarantees do not hold there. No other requirement can be guaranteed there, since any of them may fail silently or loudly when a Mill internal it depends on changes, and integration tests have not run on that release. R-060 and R-003 still hold on every Mill 1.x release from the one the plugin is built against onward, because Mill keeps its stable API backward binary compatible within a major version and only classes that the test command alone loads use API beyond it.
 
 **Costs** On an unsupported Mill release the test command guarantees only the warning. Below the release the plugin is built against, a failure is whatever the JVM throws, possibly a linkage error as the meta-build loads.
 
@@ -199,7 +199,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 - Passing the module's own arguments as Mill's task does lets a reporter the module configures print in each run, repeating the events as text in the consolidated output.
 - Withholding only `-o` and `-e` keeps reporters off the console, but still passes the module's other reporters, which write output of their own, and its JUnit and TestNG arguments.
 - A deny-list of every reporter, JUnit and TestNG argument still passes the arguments ScalaTest's `Framework` rejects (`-R`, `-s`, `-i`, `-q`, `-Q`, `-A`); the user named the arguments a run keeps instead.
-- Letting a module's own `-o` format the consolidated output formats one module apart from the rest, which has no meaning in output that consolidates every module.
+- Letting a module's own `-o` format the consolidated output formats one module apart from the rest, which is meaningless in output that consolidates every module.
 
 **Reasoning** Under the test command all console output goes through the plugin, so a reporter in a run only repeats what the event log already carries (`../SPECIFICATION.md` R-040, R-125a).
 

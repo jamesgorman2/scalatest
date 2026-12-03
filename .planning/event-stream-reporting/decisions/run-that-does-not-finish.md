@@ -40,16 +40,16 @@ Decisions behind `../SPECIFICATION.md` on what the consolidated output shows whe
 
 ---
 
-## The test command has no special behaviour when interrupted (`../SPECIFICATION.md` R-069).
+## The test command does not behave specially when interrupted (`../SPECIFICATION.md` R-069).
 
 **Alternatives**
 
 - A placeholder JSON file written when the test command starts tells a reader nothing, since nothing but the test command consolidates its runs.
 - A JVM shutdown hook writing partial results would tell a user who pressed Ctrl-C only what they already know: they killed the tests.
 
-**Reasoning** After Ctrl-C, Mill gives the test command's body no further control (`../research/mill-command-lifetime.md` § 5.1, § 5.2).
+**Reasoning** After Ctrl-C, Mill does not give the test command's body control again (`../research/mill-command-lifetime.md` § 5.1, § 5.2).
 
-**Costs** A CI timeout that sends SIGTERM gets no partial results.
+**Costs** A CI timeout that sends SIGTERM does not get partial results.
 
 **Settled by** [What does the consolidated output show when a run does not finish?](https://github.com/jamesgorman2/scalatest/issues/26).
 
@@ -64,13 +64,13 @@ Decisions behind `../SPECIFICATION.md` on what the consolidated output shows whe
 
 **Alternatives**
 
-- Taking the test manifest as the only authority gives class names only, with no scopes, tests or tags.
+- Taking the test manifest as the only authority gives class names only, without scopes, tests or tags.
 - Each run sending its whole intended tree before running anything is impossible under Mill's test queue, where no worker knows which suites it will claim.
 - Showing nothing for a suite no run constructed leaves no record of the classes a process was to run when it dies before reporting them.
 
 **Reasoning** Only a run knows a suite's scopes and tests, and only once it constructs the suite; the test command knows every test class before any test starts. A test class no run reported is therefore shown by name, as not run (`../SPECIFICATION.md` R-095a). The user must rerun it anyway, so its structure would tell them little.
 
-**Costs** A test class no run reported shows no nested suites, scopes or tests, so a reader cannot tell from the output how many tests were not run. The test command must compile a test manifest to supply those classes (`architecture-running-tests.md` "The test manifest is compiled from Mill's test queue and claim files on the JVM…").
+**Costs** A test class no run reported does not show nested suites, scopes or tests, so a reader cannot tell from the output how many tests were not run. The test command must compile a test manifest to supply those classes (`architecture-running-tests.md` "The test manifest is compiled from Mill's test queue and claim files on the JVM…").
 
 **Settled by**
 

@@ -1,6 +1,6 @@
 # Running a selected module's tests from the test command without a plugin trait
 
-At Mill `1.1.10`: whether an exclusive command can run a selected test module's tests on the JVM, Scala.js and Native, holding `.planning/event-stream-reporting/SPECIFICATION.md` R-053a and R-053b and taking each run's stdout and stderr (R-040, R-097a), when the module mixes in no trait the plugin provides (R-092). It covers public equivalents of the protected members Mill's test tasks use, building the inputs without them, calling them by reflection, and evaluating Mill's own test task from plugin code. For each route it gives the runtimes it worked on and how the Mill API it uses is marked. Answers [Can the test command run a module's tests without the module mixing in a plugin trait?](https://github.com/jamesgorman2/scalatest/issues/45). Facts only; no route is chosen.
+At Mill `1.1.10`: whether an exclusive command can run a selected test module's tests on the JVM, Scala.js and Native, holding `.planning/event-stream-reporting/SPECIFICATION.md` R-053a and R-053b and taking each run's stdout and stderr (R-040, R-097a), when the module does not mix in any trait the plugin provides (R-092). It covers public equivalents of the protected members Mill's test tasks use, building the inputs without them, calling them by reflection, and evaluating Mill's own test task from plugin code. For each route it gives the runtimes it worked on and how the Mill API it uses is marked. Answers [Can the test command run a module's tests without the module mixing in a plugin trait?](https://github.com/jamesgorman2/scalatest/issues/45). Facts only; no route is chosen.
 
 Notes this one builds on and does not repeat:
 
@@ -12,10 +12,10 @@ Notes this one builds on and does not repeat:
 
 ## Short answer
 
-- **Yes, with no trait and no reflection** (§ 3.4, § 4, § 5). The tests ran, with their output captured, on the JVM, Scala.js and Native; the working directory, arguments and environment of R-053a and R-053b were compared on the JVM only. The plugin takes the module's public `testForked` or `testOnly` command. Mill evaluates the named tasks below it. The plugin itself calls `Task.evaluate` on the anonymous tasks between them and the command, then on the command itself, with its own `TaskCtx` and streams. Mill's own test body therefore runs unchanged for that module. On Native the plugin also replaces the value of `nativeLink` with a launcher (`NSW`).
+- **Yes, without a trait or reflection** (§ 3.4, § 4, § 5). The tests ran, with their output captured, on the JVM, Scala.js and Native; the working directory, arguments and environment of R-053a and R-053b were compared on the JVM only. The plugin takes the module's public `testForked` or `testOnly` command. Mill evaluates the named tasks below it. The plugin itself calls `Task.evaluate` on the anonymous tasks between them and the command, then on the command itself, with its own `TaskCtx` and streams. Mill's own test body therefore runs unchanged for that module. On Native the plugin also replaces the value of `nativeLink` with a launcher (`NSW`).
   - No run's output reached the console, on Windows and Linux, under the daemon and `--no-daemon`. The plugin received each stream in order.
   - Against Mill's own `testForked` and `testOnly`, these matched: the classes run, the test results, the JUnit XML test cases, and each JVM worker's working directory, arguments and environment. The exceptions are the worker-count and duplicate-class variation `MPC` § 5 records, which Mill's own task shows too.
-- **The protected members have no public equivalent of the same value** (§ 2.1). `aheadOfTimeDiscoveredTestClassesIfNeeded` is `None` unless the module sets the protected `discoverTestsWithZinc`. Mill sets it only in `TestScalaJSModule.Junit4ScalaJs`. Building the JVM inputs with `None` from public tasks worked, and matched `testForked` on a module without Zinc discovery (§ 3.1). On Native, Scala Native's `TestAdapter` built from public tasks with a launcher worked (§ 3.5).
+- **The protected members do not have a public equivalent of the same value** (§ 2.1). `aheadOfTimeDiscoveredTestClassesIfNeeded` is `None` unless the module sets the protected `discoverTestsWithZinc`. Mill sets it only in `TestScalaJSModule.Junit4ScalaJs`. Building the JVM inputs with `None` from public tasks worked, and matched `testForked` on a module without Zinc discovery (§ 3.1). On Native, Scala Native's `TestAdapter` built from public tasks with a launcher worked (§ 3.5).
 - **Reflection on the protected members works** (§ 2.2, § 3.2, § 3.3). Scala's `protected` is `public` in bytecode, and `Class.getMethod` returned both members. A task-returning member yields a new `Task.Anon` per call. Mill evaluated it as an input of the plugin's task, and the named tasks under it are the module's own memoised instances.
 - **Every route needs `@experimental` API. `public` and `member` also need `@internal` `internalWorker`, and `adapter` needs `@internal` `TestRunner` and `TestRunnerUtils`** (§ 6). The `command` route needs no `@internal` API, and its only `@experimental` API is the type of the `fork` member of `TaskCtx`, which it implements. It relies on Mill's public, unmarked `Task.inputs` and `Task.evaluate`, and on Mill's own test body running correctly under a `TaskCtx` it did not build.
 - **A task built outside the module gets no `Task.dest` and is under Mill's filesystem checker** (§ 2.4). Every route supplied its own folder per module and turned the checker off around its writes.
@@ -42,7 +42,7 @@ A `[mill]` path `P` is at `https://github.com/com-lihaoyi/mill/blob/92d51b79bc22
 - `SNM` is `libs/scalanativelib/src/mill/scalanativelib/ScalaNativeModule.scala`.
 - `B` is `[proto]` `build.mill`.
 
-A statement marked *inference* follows from the code read or the runs and was not observed directly. A statement marked *general* is JVM or Scala behaviour that no source here was opened for. An unmarked statement with no `[mill]`, `[jar]` or `B` citation was observed in the § 1 runs.
+A statement marked *inference* follows from the code read or the runs and was not observed directly. A statement marked *general* is JVM or Scala behaviour that no source here was opened for. An unmarked statement that does not cite `[mill]`, `[jar]` or `B` was observed in the § 1 runs.
 
 ## 1. What was run
 
@@ -75,7 +75,7 @@ Versions: Mill `1.1.10`, Scala `3.3.6`, ScalaTest `3.2.19`, Azul Zulu `21.0.10` 
 | Platform | Runtimes run | |
 |---|---|---|
 | Windows 11 (`10.0.22631`), x86-64 | JVM, Scala.js (Node `24.13.1`), Native (LLVM `20.1.8`, MSVC linker) | `mill.bat` through `cmd /c` |
-| Ubuntu 26.04 under WSL 2, x86-64 | JVM, Scala.js (Node `22.21.1`) | `./mill`, in a copy of the prototype in the WSL file system, as `MPC` § 1 ran. No clang was installed, so Native did not run |
+| Ubuntu 26.04 under WSL 2, x86-64 | JVM, Scala.js (Node `22.21.1`) | `./mill`, in a copy of the prototype in the WSL file system, as `MPC` § 1 ran. Native did not run, because clang was not installed |
 
 ## 2. What the source shows
 
@@ -114,7 +114,7 @@ Versions: Mill `1.1.10`, Scala `3.3.6`, ScalaTest `3.2.19`, Azul Zulu `21.0.10` 
 
 - **No `Task.dest`.** An unnamed goal is executed with `paths = None` (`GE` lines 259–262, 453–470), so `Task.dest` throws "No `dest` folder available here" (`GE` lines 782–792). Every route's ctx supplies `out/notrait/modules/<route>/<module>` instead (`B` line 134).
 - **The filesystem checker.** For a goal that is not a `Task.Command`, a write inside the workspace outside its valid `dest`s fails (`GE` lines 797–827, 849–857). In the trial round, the Native launcher write failed with "Writing to out/notrait/modules/command/native.test/launcher not allowed during execution of `Task.Anon@…(build_.package_#notrait.graphGoal)`". Every route wraps its body in `BuildCtx.withFilesystemCheckerDisabled`, which is public and unmarked (`[mill]` `core/api/java11/src/mill/api/BuildCtx.scala` lines 33–37). `fork.async` carries the submitter's checker into each worker's body (`ECX` lines 127, 133).
-- **Mill's prompt and failure lines.** Mill labelled each goal `Task.Anon@<hash>(build_.package_#notrait.<builder>)` in its line prefix. When `G03` failed, Mill's own `[error] … 1 tests failed:` list, which `testForked` prints, did not appear (§ 4). *Inference:* Mill passes no task label for an unnamed group (`GE` lines 453–461).
+- **Mill's prompt and failure lines.** Mill labelled each goal `Task.Anon@<hash>(build_.package_#notrait.<builder>)` in its line prefix. When `G03` failed, Mill's own `[error] … 1 tests failed:` list, which `testForked` prints, did not appear (§ 4). *Inference:* Mill does not pass a task label for an unnamed group (`GE` lines 453–461).
 
 ## 3. The routes
 
@@ -127,7 +127,7 @@ Versions: Mill `1.1.10`, Scala `3.3.6`, ScalaTest `3.2.19`, Azul Zulu `21.0.10` 
 ### 3.2 `member`: reflection on `aheadOfTimeDiscoveredTestClassesIfNeeded`
 
 - Two calls returned two different `Task.Anon` instances (`eq` was `false`), each `Task.Anon@…(mill.javalib.TestModule#aheadOfTimeDiscoveredTestClassesIfNeeded)`.
-- Used as an input of the plugin's `Task.Anon`, Mill evaluated it in the plugin's group and gave `None` on `jvm.test` and `Some(1 classes)` on `zinc.test`. An anonymous task is not cached (`TK` lines 314–319), so a new instance per call costs no cache entry. Its named input, `zincAnalysisFileDiscoveredTestClasses`, is the module's own memoised task.
+- Used as an input of the plugin's `Task.Anon`, Mill evaluated it in the plugin's group and gave `None` on `jvm.test` and `Some(1 classes)` on `zinc.test`. An anonymous task is not cached (`TK` lines 314–319), so a new instance per call does not cost a cache entry. Its named input, `zincAnalysisFileDiscoveredTestClasses`, is the module's own memoised task.
 - JVM only, as § 3.1.
 
 ### 3.3 `hook`: reflection on `testTask`, evaluated by the plugin
@@ -139,7 +139,7 @@ Versions: Mill `1.1.10`, Scala `3.3.6`, ScalaTest `3.2.19`, Azul Zulu `21.0.10` 
 
 ### 3.4 `command`: the public `testForked` or `testOnly`, evaluated by the plugin
 
-- It is the `hook` route rooted at the public command instead of the protected member. It involves no reflection and no protected member. Its results matched `hook` on every runtime and platform run (§ 4, § 5).
+- It is the `hook` route rooted at the public command instead of the protected member. It involves neither reflection nor a protected member. Its results matched `hook` on every runtime and platform run (§ 4, § 5).
 - With class globs it used `testOnly(globs*)`, whose own argument parsing produced the selector task (`TM` lines 223–235).
 - On Windows, in one command over `jvm.test zinc.test js.test native.test`, all four succeeded and nothing reached the console. On Linux, without Native, the same held.
 
@@ -169,7 +169,7 @@ Each route run was compared with Mill's own task of the same platform, mode and 
 
 ## 5. Against R-040 and R-097a
 
-- **Nothing reached the console.** In every route run on both platforms, the console held none of the run's lines: no `SEQ-*`, `CHILD-*`, `X-*`, `Y-*` or `Z-*` line, no JVM warning, no `Running Test Class` and no ScalaTest summary. Under Mill's own tasks all of them did, except Native under the daemon, whose lines went to `out/mill-daemon/stdout` (`NSW` § 2).
+- **Nothing reached the console.** In every route run on both platforms, the console held none of the run's lines: not the `SEQ-*`, `CHILD-*`, `X-*`, `Y-*` or `Z-*` lines, the JVM warnings, `Running Test Class` or the ScalaTest summary. Under Mill's own tasks all of them did, except Native under the daemon, whose lines went to `out/mill-daemon/stdout` (`NSW` § 2).
 - **The plugin received every stream, in order.** Each JVM worker's stdout and stderr were kept under the worker's `fork.async` key. A single-class JVM run (`zinc.test`), which spawns on the calling thread (`MWC` § 2.2), was captured through `withStreams`' `os.Inherit`. The Scala.js VM's streams and the logger lines came through `withStreams`. The Native binary's streams came from the launcher's files. In every run, each `SEQ-OUT`, `SEQ-ERR`, `X-OUT` and `X-ERR` sequence ran 1 to N without gap or reordering. `[proto]` `results/windows-summary.txt` flags `xOut` and `xErr` out of order in the two Windows all-module `command` runs: there `analyse.py` joins `js.test`'s and `native.test`'s captured files under one key, and each module's own files run 1 to 20.
 - **When bytes arrived** was not measured; the plugin wrote its buffers out after `execute` returned.
 
@@ -208,7 +208,7 @@ Mill's compatibility policy and MiMa coverage: `MNK` § 5. All the `mill.api` ty
 
 ## 8. What was not run or not determined
 
-- Native on Linux: no clang was installed in WSL. Native under an emulator. macOS.
+- Native on Linux: clang was not installed in WSL. Native under an emulator. macOS.
 - A pseudo-terminal or Mill's live prompt; all output was redirected to files.
 - More than one round per case, so the worker-count and duplicate-class rates of § 4 are not compared.
 - A worker, VM or native process that dies or is killed under any route.
@@ -221,5 +221,5 @@ Mill's compatibility policy and MiMa coverage: `MNK` § 5. All the `mill.api` ty
 - Whether Mill's `out/<module>/test/testForked.*` and `testOnly.*` folders and caches are untouched by every route (§ 4).
 - Whether the daemon's `stdout` and `stderr` files received anything during a Native route run; they were inspected only after the runs of Mill's own tasks.
 - When captured bytes reached the plugin (§ 5).
-- Other routes: in the sources read (`TM`, `TMU`, `TK`, `GE`, `SJM`, `SNM`), no Mill mechanism was found that adds behaviour to a module without the build defining it, such as an external module or a module-level hook. No wider search was made.
+- Other routes: in the sources read (`TM`, `TMU`, `TK`, `GE`, `SJM`, `SNM`), no Mill mechanism was found that adds behaviour to a module without the build defining it, such as an external module or a module-level hook. A wider search was not made.
 - Versions other than those § 1 lists.

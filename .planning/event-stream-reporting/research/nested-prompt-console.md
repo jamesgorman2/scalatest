@@ -14,11 +14,11 @@ Three notes hold facts this one builds on and does not repeat:
 - **Threat 1, a nested key equal to `1`: observed only when the nested evaluation has fewer than ten tasks** (§ 2.1, § 3.2). Nested keys count from 1 but are zero-padded to the width of the nested task count: the test runs had 1240 tasks and keys `0001` to `1240`, none equal to `1`. A nested evaluation of one task got key `1`. From 0.5 s the command's prompt line showed that task's name with the command's summary, and its own ticker detail was overwritten.
 - **A further limit: Mill draws at most rows/3 − 1 task lines, sorted by key as strings** (§ 2.2, § 3.3). `1` sorts after every key beginning `0`. At 24 rows, seven nested inputs keyed `0107` to `0521` hid the summary behind `... and N more threads` from 0.5 s to 4.0 s, in one run on each terminal.
 - **Threat 2: the route calls `execute` once; when it returns the summary is gone** (§ 4). Every snapshot from `execute`'s return to the command's end showed no prompt at all. The copy drew a final header `1240/1240+, 2 FAILED]` before the command ended in 11 of 11 `--no-daemon` runs and 3 of 26 daemon runs. Each time it stayed under 100 ms before the pause erased it.
-- **Threat 3: no `Task.log` line was lost** (§ 5). 11 358 lines in 46 runs were all shown intact, 8 085 of them in 34 Windows runs; no stale prompt row was left in any scrollback. The loss `EPS` § 8.2 and § 8.4 saw did not recur. Its cause was not determined.
+- **Threat 3: no `Task.log` line was lost** (§ 5). 11 358 lines in 46 runs were all shown intact, 8 085 of them in 34 Windows runs; stale prompt rows were not left in any scrollback. The loss `EPS` § 8.2 and § 8.4 saw did not recur. Its cause was not determined.
 - **Alternative routes that held at 24 rows and with one nested task** (§ 6):
   - **`execute(tasks, logger = Task.log)`.** Nested keys became `1-<n>`, which sort after the command's `1`. The command's line was then always the prompt's first task line, and no nested key could equal `1`.
   - **`Evaluator.withBaseLogger(Task.log)` on the copy** did the same.
-  - **Compatibility.** Both calls are public `mill.api` members with no annotation. The effect rests on `mill.internal` prompt behaviour outside Mill's compatibility policy, and on the copy route's own reflection (`MNK` § 5).
+  - **Compatibility.** Both calls are public `mill.api` members and are not annotated. The effect rests on `mill.internal` prompt behaviour outside Mill's compatibility policy, and on the copy route's own reflection (`MNK` § 5).
 
 ## Sources
 
@@ -72,7 +72,7 @@ The prototype is on branch `prototype/nested-ticker`, in `.planning/event-stream
     - **hidden:** the row was absent and the prompt ended `... and N more threads`.
     - **other-text:** a key-`1` row showed another task's name.
     - **absent:** the row was absent but a prompt header was shown.
-    - **noprompt:** no prompt was drawn at all.
+    - **noprompt:** the prompt was not drawn at all.
   - Lines shown intact and stale prompt rows were counted on the final rendering, scrollback included, as in `EPS` § 8.2.
 - **Matrix.** At 160 by 40, the settled route ran 4 times each under the daemon and `--no-daemon` on ConPTY and MinTTY, and 3 times each on Linux. Under the daemon, once on each terminal:
   - the settled route at 160 by 24;
@@ -91,13 +91,13 @@ Versions: Mill `1.1.10`, Scala `3.3.6`, ScalaTest `3.2.19`, Azul Zulu `21.0.10` 
 - Each `execute0` counts its tasks from 1 (`EX` line 160). Each task's key is that count left-padded with `0` to the number of digits in the nested evaluation's task count (`EX` lines 258–262). Keys therefore equal `1` only in a nested evaluation of fewer than ten tasks. That is the first task, as `nt.tiny`'s `keys.tsv` showed: `1 nt.sleeper`.
 - A task's key is its `PrefixLogger`'s `logKey`, the logger passed to `executeTasks` followed by the count (`EX` lines 264–270; `PFX` line 37). That logger defaults to the `Execution`'s `baseLogger` (`EX` line 135). The copy shares the command's `baseLogger` (`MNK` § 3.3), whose key is empty. Nested keys were bare counts: `0245 d.delay`, `1219 a.test.testForked`.
 - The planning step's key is `planning` under the `baseLogger` (`EX` lines 163–167).
-- `setPromptLine` on an existing key replaces that line's text, and `removePromptLine` sets it to none (`PL` lines 149–153, 276–286, 576–600). `setPromptDetail` on a line set to none does nothing (`PL` lines 572–574). *Inferred:* a nested task numbered `1` takes over the command's line while it runs, and leaves no line for the command's later `ticker` calls.
+- `setPromptLine` on an existing key replaces that line's text, and `removePromptLine` sets it to none (`PL` lines 149–153, 276–286, 576–600). `setPromptDetail` on a line set to none does nothing (`PL` lines 572–574). *Inferred:* a nested task numbered `1` takes over the command's line while it runs, and does not leave a line for the command's later `ticker` calls.
 
 ### 2.2 Drawing
 
 - Prompt lines are kept in a map sorted by key, element by element as strings (`PL` lines 524–525; `PLU` lines 198–209). `1` sorts after every key beginning `0`, before every other nested key, and before every key that begins with `1` and is longer, such as `1-0245`.
 - The prompt shows at most `rows / 3 − 1` task lines; beyond that it shows the first `rows / 3 − 2` and `... and N more threads` (`PLU` lines 96–98, 137–144). That is 12 lines at 40 rows and 7 at 24.
-- A line set less than 250 ms ago is drawn with its previous text, which is none for a new line (`PLU` lines 34, 117–119). The command's line is set just before its body starts, and the body reached `execute` 15–20 ms later. *Inferred:* this is why the first frame after `execute` started showed a header and no task line (§ 3.1). The Linux recording of `linux-daemon-copy-1` held such a header-only frame at +188 ms, and the command's line at +295 ms.
+- A line set less than 250 ms ago is drawn with its previous text, which is none for a new line (`PLU` lines 34, 117–119). The command's line is set just before its body starts, and the body reached `execute` 15–20 ms later. *Inferred:* this is why the first frame after `execute` started showed a header only (§ 3.1). The Linux recording of `linux-daemon-copy-1` held such a header-only frame at +188 ms, and the command's line at +295 ms.
 - The prompt's bytes are recomputed by the updater thread every 100 ms (`PL` lines 75–103). The stream pumper redraws them after each burst of lines (`PL` lines 448–475).
 
 ## 3. The summary during the nested evaluation
@@ -134,14 +134,14 @@ At 160 by 24 (seven task lines), under the daemon, the settled route's summary w
 ## 4. When `execute` returns
 
 - **One call.** `nt.test` calls `execute` once, on the copy. Each run's header counted up once, to `1240/1240+`. The `+` is Mill's marker for an evaluation that is not at the final depth (`EX` line 195). *Inferred:* it shows because the command's `Evaluator`, and so the copy, has `isFinalDepth` false. Only the outer evaluation is given `withIsFinalDepth(true)` (`BOOT` lines 406, 503, 509; `GE` line 767).
-- **The summary vanished at once.** In every run, every snapshot from `execute`'s return to the command's end, 3.0–3.3 s later, was `noprompt`: no header and no task line.
+- **The summary vanished at once.** In every run, every snapshot from `execute`'s return to the command's end, 3.0–3.3 s later, was `noprompt`: neither a header nor a task line.
   - `execute0` clears every prompt line (`EX` line 377), and leaving `withPromptUnpaused` pauses the prompt again (`EX` line 137). Pausing clears the drawn prompt (`PL` lines 364–372, 417–426).
   - The command's two later `ticker` calls drew nothing. The lines it wrote meanwhile (`NTL … after-execute`, the per-module results, `command-end`) were all shown.
 - **The copy's final header.** The copy's `executionNestingDepth` starts at 0 (`MNK` § 3.3), so it set the final header for an outermost evaluation with failures (`EX` lines 372–375).
-  - The header `1240/1240+, 2 FAILED]` reached the terminal, with no task line, in every `--no-daemon` run: 4 of 4 on ConPTY, 4 of 4 on MinTTY, 3 of 3 on Linux. Under the daemon it reached the terminal in 3 of the 26 `nt.test` runs of every route, all on ConPTY.
+  - The header `1240/1240+, 2 FAILED]` reached the terminal, without a task line, in every `--no-daemon` run: 4 of 4 on ConPTY, 4 of 4 on MinTTY, 3 of 3 on Linux. Under the daemon it reached the terminal in 3 of the 26 `nt.test` runs of every route, all on ConPTY.
   - Each time it was replaced 21–96 ms later, when the pause cleared the prompt. On Linux this was a cursor-up and `ESC[0J` before the `after-execute` line.
   - *Inferred:* it is drawn only when the updater thread redraws between `setPromptHeaderPrefix` and the pause.
-  - In the `nt.tiny` runs, whose nested task succeeded, the copy drew no final header (`EX` line 374).
+  - In the `nt.tiny` runs, whose nested task succeeded, the copy did not draw a final header (`EX` line 374).
 - **Mill's own final header**, `1/1, SUCCESS]`, followed 0–0.11 s after the command's last line in every run.
 
 ## 5. `Task.log` lines
@@ -201,10 +201,10 @@ Both alternatives keep the settled route's single `execute` on the fail-fast-off
 ## 8. What was not run or not determined
 
 - macOS; Scala.js and Native; terminal emulators' own drawing. Recordings were rendered by `pyte`, and what MinTTY and Windows Terminal draw was not observed.
-- MinTTY with `MSYS=disable_pcon`, where `EPS` § 8.4 found no prompt is drawn.
+- MinTTY with `MSYS=disable_pcon`, where `EPS` § 8.4 found that a prompt is not drawn.
 - Why `EPS` lost a `Task.log` line under ConPTY and MinTTY, and whether the race inferred in § 5 can occur.
 - Why the copy's `FAILED` header reached the terminal in every `--no-daemon` run but in only 3 of 26 daemon runs.
-- A nested evaluation with no failures, other than `nt.tiny`; *inferred* from `EX` lines 372–375, the copy then draws no final header.
+- A nested evaluation with no failures, other than `nt.tiny`; *inferred* from `EX` lines 372–375, the copy then does not draw a final header.
 - Terminal heights other than 40 and 24, and builds where many long-running nested tasks have keys beginning `0` at 40 rows.
 - `--ticker false`, a terminal of unknown width, `--watch`, BSP, and a command line holding other goals.
 - The alternative routes under `--no-daemon`, and more than one run of each.

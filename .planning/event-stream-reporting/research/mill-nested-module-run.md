@@ -67,7 +67,7 @@ A throwaway Mill `1.3.1` build, outside the repository and not committed.
   - It clears each module's folder in the folder `modules` beside its own `Task.dest`, as `TestCommand` does (`[plugin]` `TestCommand.scala` lines 70–75).
   - It builds one `Task.Anon` per module. The task depends on a copy of `JvmTestModuleInputs.task`, which is private, for that module. Its body:
     1. records its start time and thread;
-    2. builds a `JvmTestModuleRun` with the module's inputs, no class globs, no framework arguments, the module's folder, and the task's own `Task.ctx()` as the command context;
+    2. builds a `JvmTestModuleRun` with the module's inputs, no class globs or framework arguments, the module's folder, and the task's own `Task.ctx()` as the command context;
     3. calls `execute(consolidation)` inside `BuildCtx.withFilesystemCheckerDisabled`, as `TestCommand` does (`[plugin]` `TestCommand.scala` lines 46–62).
   - It calls `execute` once over every module's task, on the evaluator the mode names. It then logs each task's result from `executionResults.transitiveResults` and calls `consolidation.end`.
 - **Modes:**
@@ -166,7 +166,7 @@ With every fixture module's compile reused except `broken.test`'s, the four modu
 - **`fork.blocking`.** `ExecutionContexts.ThreadPool.enterBlocking` and `leaveBlocking` now synchronise on the executor, not on the wrapper (`ECX` lines 49–70). `MNK` § 2.1 found the `1.1.10` code synchronising on the wrapper. The module run waits on its workers inside `ctx.fork.blocking` (`[plugin]` `JvmTestModuleRun.scala` line 71), which raises the pool's size for the wait. Neither run hung or starved.
 - **Filesystem checker.** A non-command task runs under an `ExecutionChecker` that refuses reads and writes inside the workspace outside its own `dest`, its upstream workers' `dest`s and its upstream `PathRef`s (`GE` lines 913–944, 966–984). An anonymous task has no `dest`, and the module folder lies beside the command's `Task.dest`, so the module run needs the checker off. `BuildCtx.withFilesystemCheckerDisabled` sets `os.checker` to `os.Checker.Nop` (`core/api/java11/src/mill/api/BuildCtx.scala` lines 51–52). `fork.async` captures `os.checker`'s value when it is called and binds it in the forked body (`ECX` lines 97–124; `TTC` lines 33–43), so workers forked inside that block run with the checker off. *Inferred:* without the block, the module run would fail on its first write to the module folder; not run.
 - **Streams.** A non-exclusive task's body runs with the task's own logger streams bound (`GE` lines 977–984). `WorkerTaskCtx` sets `os.Inherit.out` and `err` inside each worker's body, after Mill binds its own, so its values win on both the forked path and the calling-thread path (§ 4).
-- **Evaluator.** In a non-exclusive task, `Evaluator.currentEvaluator` is a proxy that throws `No evaluator available here; Evaluator is only available in exclusive commands` (`GE` lines 985–994). The module run uses no `Evaluator`.
+- **Evaluator.** In a non-exclusive task, `Evaluator.currentEvaluator` is a proxy that throws `No evaluator available here; Evaluator is only available in exclusive commands` (`GE` lines 985–994). The module run does not use an `Evaluator`.
 - **Prompt.** A non-exclusive task gets a prompt line, and each `fork.async` adds one for its worker (`EX` lines 289–298; `ECX` line 115). The prompt was off in every run (`--ticker false`, output to files). The copy's early final status, which `MNK` § 3.3 inferred, is outside this note's question.
 
 ## 6. Launcher locking, new in 1.3.1
@@ -174,7 +174,7 @@ With every fixture module's compile reused except `broken.test`'s, the four modu
 - `LauncherLocking` "lets multiple launchers run concurrently" (`LL` lines 6–10). Under a daemon client or BSP, `MillMain0` builds a `LauncherLockingImpl`; otherwise it uses `LauncherLocking.Noop` (`MAIN` lines 299–330).
 - **The nested evaluation's lease.** A nested `execute` suspends the command's exclusive lease and takes its own, a read lease unless a goal is a global-exclusive command (`EX` lines 394–443). Several commands' tasks can therefore run beside the test command's nested evaluation. The copy shares the command's `workspaceLocking`.
 - **Retries.** `Execution.execute0` re-runs `execute0Once` from scratch when it catches `RetryDueToDroppedTaskLock` (`EX` lines 149–164). That is thrown when the evaluation re-takes a read lease it had dropped on an upstream task and another launcher has since rewritten that task (`EX` lines 670–716).
-  - *Inferred:* a retry plans and runs every goal again. An anonymous task has no cache, so every module run whose body had already started would run again, adding its runs to the consolidation a second time.
+  - *Inferred:* a retry plans and runs every goal again. An anonymous task is not cached, so every module run whose body had already started would run again, adding its runs to the consolidation a second time.
   - Not run: every probe run had one launcher.
 
 ## 7. What was not run or not determined

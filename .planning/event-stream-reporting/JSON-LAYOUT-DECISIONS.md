@@ -4,7 +4,7 @@ Decisions behind the layout of the JSON output that [../../mill-plugin/consolida
 
 ## Each JSON node holds its final state, with nothing per event.
 
-**Alternatives** Writing each node's events with every field, as ScalaTest 3.2.20's JSON lines do, repeats each event's suite name, suite ID and suite class name, and carries ordinals, formatters and rerunners, which only restate the order the tree already gives or have no meaning outside the run that wrote them.
+**Alternatives** Writing each node's events with every field, as ScalaTest 3.2.20's JSON lines do, repeats each event's suite name, suite ID and suite class name, and carries ordinals, formatters and rerunners, which only restate the order the tree already gives or mean nothing outside the run that wrote them.
 
 **Reasoning** Every reader of the JSON output is an agent that started the test command. Each such reader needs a node's state and its place, and the tree gives the place. One record per node, with one key per value, gives that state without the reader replaying events, and keeps the output small enough for an agent to read whole.
 
@@ -65,7 +65,7 @@ Decisions behind the layout of the JSON output that [../../mill-plugin/consolida
 **Alternatives**
 
 - Ordering top-level suites as their run started or discovered them changes between runs of the same build, since discovery order and parallel scheduling are not declared anywhere.
-- Ordering modules as the module selectors gave them makes one build's output depend on how the test command was invoked, and leaves no order for a module two selectors share.
+- Ordering modules as the module selectors gave them makes one build's output depend on how the test command was invoked, and leaves the order of a module two selectors share undefined.
 - Ordering by a locale's collation gives a different order on machines with different locales.
 - Ordering case-insensitively, even with a `String.compareTo` tie-break, rests on case folding. Outside ASCII, case folding differs between languages' libraries, so a reader cannot reproduce the order without Java's exact rules.
 - Natural-number ordering, which puts `Suite2` before `Suite10`, has no standard definition. Implementations differ on leading zeros, signs, decimal points and non-ASCII digits, so a reader cannot reproduce the order without the writer's exact rules.
@@ -97,9 +97,9 @@ A scope's or test's declared place is its registration index among its parent's 
 
 **Alternatives** Ordering scopes and tests that share a declared place by start order puts a node a later structure dropped before the node that now holds its place whenever the dropped one ran first, and makes their order depend on timing in a concurrent run.
 
-**Reasoning** R-105 orders by declaration order where it is known. Registration order is the declaration order every structure carries, so numbering it from the same first position in every structure of a suite gives each scope and test one place across structures. Where a later structure drops a node, the latest structure states the suite's current declaration, so its node comes first and the dropped node follows. A suite that runs again as a sibling of its declared node has no declared place of its own; placing it after the last sibling with its `suiteId` keeps a suite's runs together. Suites with no declared place have only a name, so they follow the order by name and start order that modules and top-level suites take.
+**Reasoning** R-105 orders by declaration order where it is known. Registration order is the declaration order every structure carries, so numbering it from the same first position in every structure of a suite gives each scope and test one place across structures. Where a later structure drops a node, the latest structure states the suite's current declaration, so its node comes first and the dropped node follows. A suite that runs again as a sibling of its declared node does not have a declared place of its own; placing it after the last sibling with its `suiteId` keeps a suite's runs together. Suites with no declared place have only a name, so they follow the order by name and start order that modules and top-level suites take.
 
-**Costs** Where the declaration changed between structures, a dropped node sits at a place the current declaration gives another node. The executions of distinct suites that share a name and have no declared place interleave by start order.
+**Costs** Where the declaration changed between structures, a dropped node sits at a place the current declaration gives another node. The executions of distinct suites that share a name and do not have a declared place interleave by start order.
 
 **Settled by** [Consolidated JSON output - One numbering for a suite's scopes and tests across its structures](https://github.com/jamesgorman2/scalatest/issues/151).
 
@@ -113,7 +113,7 @@ A scope's or test's declared place is its registration index among its parent's 
 - Leaving the fork group out leaves a reader unable to tell runs that could have shared a fork group's classes from runs that never could.
 - Mill's folder name for a group, such as `group-0-alpha.A1`, is Mill's `@internal` layout and changes with the group's first class.
 
-**Reasoning** A fork group is the set of classes Mill keeps apart from the module's other classes, so a reader grouping runs, or judging whether two suites could have run side by side, needs it on each run. A position in the build's own `testForkGrouping` stays the same between runs of the same build and needs no Mill internals. The library knows nothing of Mill, so its caller supplies the position, and a run given none has no `forkGroup`.
+**Reasoning** A fork group is the set of classes Mill keeps apart from the module's other classes, so a reader grouping runs, or judging whether two suites could have run side by side, needs it on each run. A position in the build's own `testForkGrouping` stays the same between runs of the same build and does not need Mill internals. The library knows nothing of Mill, so its caller supplies the position, and a run given none has no `forkGroup`.
 
 **Costs** The position means something only against the build's `testForkGrouping`, which the JSON output does not record.
 

@@ -31,7 +31,7 @@ Abbreviations: `SJM` in `[mill]` is `libs/scalajslib/src/mill/scalajslib/ScalaJS
 
 | Point | Windows 11 | Ubuntu under WSL 2 |
 |---|---|---|
-| **Route** (§ 2) | The plugin replaced the value of the module's public `jsEnvConfig` task, in its own evaluation of the module's `testForked`, with a copy whose `executable` is the launcher. Tests ran in 52 of 52 module runs under the launcher, with no change to any module. A plugin-built `TestAdapter` also worked, at a higher cost | The same, 52 of 52 |
+| **Route** (§ 2) | The plugin replaced the value of the module's public `jsEnvConfig` task, in its own evaluation of the module's `testForked`, with a copy whose `executable` is the launcher. Tests ran in 52 of 52 module runs under the launcher, without changing any module. A plugin-built `TestAdapter` also worked, at a higher cost | The same, 52 of 52 |
 | **Launcher** (§ 3) | A C program. Stdin, arguments and exit code passed through; the com channel and the test `Logger` worked. Killing the launcher killed the VM 8–18 ms later when the VM was in a job object; without one the VM outlived it, 30 s in a blocking sleep. Start-up: 44 ms against Node's 32 ms (medians) | A `/bin/sh` script that `exec`s Node, so the launcher is the VM: one PID, one kill. Start-up: 20 ms against 19 ms |
 | **Locating the files** (§ 4) | One launcher and one folder per module per command; one `.out` and one `.err` per VM, named by the launcher's PID: 1 pair in each of the 60 module runs | The same, 52 module runs |
 | **Death** (§ 5) | Every handed byte was in the files and read, reader keeping up or paused, in all 40 death runs. Node wrote stdout synchronously to the file: 0 B queued in Node at every exit | The same, 32 runs. `killlag` and `haltlag` lost nothing, against `JDC`'s 64 417 B |
@@ -108,7 +108,7 @@ Versions: Mill `1.1.10`, Scala `3.3.6`, Scala.js `1.20.2`, ScalaTest `3.2.19`, j
   - `scalajs-sbt-test-adapter_2.13:1.20.2` and `scalajs-env-jsdom-nodejs_2.13:1.1.1` on the build's class path, at fixed versions, not the module's. Mill's worker loads them per module in its own class loader (`JNC` § 6.1).
   - The `Input` built by hand from `Report`; Mill's `jsEnvInputs` is `private[mill]` (`JNC` § 6.1).
   - Discovery and the task loop. The prototype named the suites itself; Mill's are in `@internal` `TestRunner` and `TestRunnerUtils` (`MTW` § 6).
-  - No `TestModule.handleResults`, so no JUnit XML or Mill result.
+  - `TestModule.handleResults` does not run, so there is no JUnit XML or Mill result.
   - One `JSEnv` class per environment: `NodeJSEnv` `1.5.0` and the jsdom env's `scalajs-env-nodejs` `1.0.0` share a package. Not run under `NodeJs`.
 
 ### 2.3 Other routes found, not run
@@ -197,10 +197,10 @@ Each cell: runs in which every byte the witness counted as handed, on stdout and
 
 ## 6. Normal exit
 
-- In every run that finished (`alpha`, `beta`, `noisy`, `empty`, `tail`; 10 per environment and platform), the events ended `DONE-CALLED`, `DONE-RETURNED`, `ASYNC-AFTER-DONE`, with no gap and no unparseable frame.
+- In every run that finished (`alpha`, `beta`, `noisy`, `empty`, `tail`; 10 per environment and platform), the events ended `DONE-CALLED`, `DONE-RETURNED`, `ASYNC-AFTER-DONE`, without a gap or an unparseable frame.
 - Every `tail` run held all 20 000 events of its last test. The witness's exit sample showed 0 B queued and as many bytes handed as the files held, less the header.
 - The last event was written 89–174 ms before the VM's exit hook ran, Mill's `handleResults` and 100 ms sleep (`SJM` lines 424–429).
-- **Interleaving.** Every `noisy` run (8) had 2 031 events and no gap. Its stdout lines all passed through whole: 2 000 `println` lines, 20 lines left open by `print` across an event, and 20 lines of 20 000 characters. There were 40 forged or prefix-only lines and 20 stderr lines. Node is the only writer of the file, so no line came through Mill's writer threads (`JDC` § 3).
+- **Interleaving.** Every `noisy` run (8) had 2 031 events and no gap. Its stdout lines all passed through whole: 2 000 `println` lines, 20 lines left open by `print` across an event, and 20 lines of 20 000 characters. There were 40 forged or prefix-only lines and 20 stderr lines. Node is the only writer of the file, so its lines bypassed Mill's writer threads (`JDC` § 3).
 
 ## 7. End
 
@@ -248,12 +248,12 @@ What the runs show against each requirement the issue names, in `SPECIFICATION.m
 
 | Requirement | Windows | Linux |
 |---|---|---|
-| R-092, no change to the module | Held: only the plugin's evaluation saw the launcher (§ 2.1) | Held |
+| R-092, the module is unchanged | Held: only the plugin's evaluation saw the launcher (§ 2.1) | Held |
 | R-011, nothing lost or altered | No gap or unparseable event in 60 runs (§ 6) | The same, 52 runs |
 | A run with no task, and a death before its first task | The `runStarted` event arrived for every `empty`, `diehook` and `killstart` run (§ 9) | The same |
 | R-073 with R-097a, everything handed to the OS arrives when the process dies | Every handed byte arrived, stdout and stderr, reader keeping up or paused (§ 5) | The same; `JDC`'s 64 417 B loss did not recur |
 | R-074a, how the run ended | `DONE-RETURNED` arrived for every run that finished and for none that died (§ 6) | The same |
-| R-076, output of a process that ended before any run | `dieload`'s stdout and stderr lines captured, with no event (§ 9) | The same |
+| R-076, output of a process that ended before any run | `dieload`'s stdout and stderr lines captured, without an event (§ 9) | The same |
 | R-097a, each piece of output once | No event among the passed-through lines; Mill's pipes carried 0 B (§ 3.2) | The same |
 
 ## 11. Against the earlier notes

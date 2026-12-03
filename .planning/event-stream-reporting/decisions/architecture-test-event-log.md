@@ -7,8 +7,8 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 **Alternatives**
 
 - A JVM system property works on the JVM only, and needs the module's `forkArgs`, which the plugin cannot change without a trait (`../SPECIFICATION.md` R-092).
-- An environment variable set by the plugin's task-context fork cannot be read by `JsDom` window code, which has no `process`.
-- The emitter as a `-C` reporter opened on `RunStarting` cannot send the `runStarted` event before the runner's construction returns: on the JVM such a reporter can open later (`../research/jvm-file-channel.md` § 5), and ScalaTest's Scala.js and Native runners ignore `-C` reporters and build no `RunStarting` (`../research/node-native-file-channel.md` § 1).
+- An environment variable set by the plugin's task-context fork cannot be read by `JsDom` window code, which does not have `process`.
+- The emitter as a `-C` reporter opened on `RunStarting` cannot send the `runStarted` event before the runner's construction returns: on the JVM such a reporter can open later (`../research/jvm-file-channel.md` § 5), and ScalaTest's Scala.js and Native runners ignore `-C` reporters and do not build a `RunStarting` (`../research/node-native-file-channel.md` § 1).
 
 **Reasoning** Framework arguments are the only route into `JsDom` window code (`../research/js-environment-channels.md` § 2.2), and they reach the runner alike on every runtime.
 
@@ -30,7 +30,7 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 
 **Reasoning** `ProcessHandle.onExit` signalled the end of every JVM worker, Node VM and native binary on Windows and on Linux, under `NodeJs` and `JsDom`, after a normal exit, a halt or self-kill, and a forced kill alike. It needs only the process's PID and start time, not how the run ended. The launcher's header, written before the VM or binary runs, gives the PID and start time on Scala.js and for a Native binary that dies before any run exists in it. In 24 Scala.js runs the reader was still behind at the exit, though no byte reached a file after it, so after the exit the plugin reads to the end of the file. On Scala.js and Native, Mill's test task gives each process one run (`../ARCHITECTURE.md` § External systems), so its exit is that run's end.
 
-**Costs** It relies on every run's process running on the same machine as Mill's process, and on the start time to tell the run's process from a later one that reuses its PID. A JVM worker that dies before the `runStarted` event gives no PID, so the plugin takes that worker's end from the return of `callTestRunnerSubprocess`, a second signal on the JVM. The Scala.js and Native adapters can host several runs in one process. No path in Mill was found that does so, but if one did, a run's stream would end only when that process exits, after every run it hosts.
+**Costs** It relies on every run's process running on the same machine as Mill's process, and on the start time to tell the run's process from a later one that reuses its PID. A JVM worker that dies before the `runStarted` event does not give a PID, so the plugin takes that worker's end from the return of `callTestRunnerSubprocess`, a second signal on the JVM. The Scala.js and Native adapters can host several runs in one process. No path in Mill was found that does so, but if one did, a run's stream would end only when that process exits, after every run it hosts.
 
 **Settled by**
 
@@ -56,7 +56,7 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 - Under `NodeJs`, framed lines in the launcher's stdout file, as under `JsDom`, share the stream with test output and stay readable only while every event is one whole framed line.
 - On the JVM, a folder per module containing every run's file, each named by its run, leaves the test command unable to tie a file, or the lack of one, to the worker it started.
 
-**Reasoning** Every byte a JVM worker, Node VM or native binary had written to its file before it halted, killed itself or was force-killed reached the plugin, on Windows and on Linux, whether or not the reader had fallen behind. Node also lost nothing when it exited because the test adapter closed its connection to the VM. Wherever a process outlived the plugin's first read, Mill's process read its file while it appended, with no sharing error on Windows and a median per-file maximum delay of 10–28 ms at a 10 ms poll. Files of processes that ended sooner were read whole afterwards. A run given no task, or whose process died as its runner was constructed, left at least its first event. On the JVM the file has one fixed name in the worker's `processFolder`, which the test command chose and in which Mill starts at most one JVM, so the folder ties the file to its worker, and a folder without one is a worker in which no run existed.
+**Reasoning** Every byte a JVM worker, Node VM or native binary had written to its file before it halted, killed itself or was force-killed reached the plugin, on Windows and on Linux, whether or not the reader had fallen behind. Node also lost nothing when it exited because the test adapter closed its connection to the VM. Wherever a process outlived the plugin's first read, Mill's process read its file while it appended, without a sharing error on Windows, and with a median per-file maximum delay of 10–28 ms at a 10 ms poll. Files of processes that ended sooner were read whole afterwards. A run that was not given a task, or whose process died as its runner was constructed, left at least its first event. On the JVM the file has one fixed name in the worker's `processFolder`, which the test command chose and in which Mill starts at most one JVM, so the folder ties the file to its worker, and a folder without one is a worker in which no run existed.
 
 **Costs** A file's end is not the end of the run's stream, so the plugin needs a separate end signal, and it sees new bytes only by reading each file again. On the JVM, live reading was tested only in a folder of the plugin's own, not in a `processFolder`, where Mill polls `claim.log` and `result.log` every 10 ms. Each worker needs its own argument, so the arguments of a module's workers differ from each other by the event log path.
 
@@ -115,7 +115,7 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 
 **Alternatives** Folding the run events into the `runStarted` and `runEnded` events needs a new kind of consolidator event for `RunStarting`, which, where a runner sends it, follows the `runStarted` event.
 
-**Reasoning** The run events already reach the emitter by the hand-off for events sent outside every structure wrapper (`architecture-test-structure.md` "Events sent outside every structure wrapper reach the emitter…"), so the emitter writes them like any other ScalaTest event assigned to the run. The `runEnded` event needs no run event, so a run whose runner sends none still ends (`../ARCHITECTURE.md` § APIs § The emitter and the Mill plugin).
+**Reasoning** The run events already reach the emitter by the hand-off for events sent outside every structure wrapper (`architecture-test-structure.md` "Events sent outside every structure wrapper reach the emitter…"), so the emitter writes them like any other ScalaTest event assigned to the run. The `runEnded` event does not need a run event, so a run whose runner sends none still ends (`../ARCHITECTURE.md` § APIs § The emitter and the Mill plugin).
 
 **Costs** A run whose event stream contains its closing run event but no `runEnded` event does not finish, though that event says how it ended. This happens when the `runEnded` event is torn or the process dies between the two writes.
 
@@ -145,7 +145,7 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 - The plugin dropping the summary lines from a worker's captured stdout needs captured lines matched by text, which would also drop a test's own line of the same text.
 - Leaving the summary in the captured stdout puts it in the output attached to the run, against `../SPECIFICATION.md` R-044.
 
-**Reasoning** Mill's worker prints what `done()` returns to its stdout, and the test command captures that stdout as the run's output. Not returning the summary is the only way to keep it out of that output without text matching. Mill 1.3.1 prints nothing for an empty result, so `""` adds no blank line. A run without the runner argument returns 3.2.20's summary unchanged, so the legacy outputs keep it.
+**Reasoning** Mill's worker prints what `done()` returns to its stdout, and the test command captures that stdout as the run's output. Not returning the summary is the only way to keep it out of that output without text matching. Mill 1.3.1 prints nothing for an empty result, so `""` does not add a blank line. A run without the runner argument returns 3.2.20's summary unchanged, so the legacy outputs keep it.
 
 **Costs** Each runtime's runner must repeat the change to `done`: `Framework.done` on the JVM, `MasterRunner.done` on Scala.js and Native.
 
@@ -159,7 +159,7 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 
 **Reasoning** A shared `Stopper` keeps the suites not yet started from starting, as `Runner` does, and lets `done` send `RunStopped`, which the emitter writes as a stopped run. `../SPECIFICATION.md` R-051 requires only that the build tool still receives test-interface events with the emitter on, not that they are the events it receives with the emitter off. With the emitter off each suite keeps its own `Stopper`, so `../SPECIFICATION.md` R-001 holds.
 
-**Costs** After a stop, the build tool receives no test-interface events for the run's suites that had not started. A JVM worker whose run was stopped goes on claiming classes from Mill's test queue and runs none of them, so the library must report each such class as not run (`../ARCHITECTURE.md` § Modules § Consolidation library, Runs that do not complete).
+**Costs** After a stop, the build tool does not receive test-interface events for the run's suites that had not started. A JVM worker whose run was stopped goes on claiming classes from Mill's test queue and runs none of them, so the library must report each such class as not run (`../ARCHITECTURE.md` § Modules § Consolidation library, Runs that do not complete).
 
 **Settled by** [Formatting, filtering and human-readable output to a file](https://github.com/jamesgorman2/scalatest/issues/269).
 

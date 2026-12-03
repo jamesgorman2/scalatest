@@ -11,7 +11,7 @@ Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's
 - Requiring `--keep-going` on the command line adds a flag to every run, and without it scheduling decides which modules report (`../SPECIFICATION.md` R-056a).
 - Setting `--keep-going` in the build's `mill-opts` turns fail-fast off for every Mill command in the project.
 
-**Reasoning** The nested evaluation is one `execute` call on a copy of `mill.exec.Execution`, made by reflection with `failFast` off, which meets `../SPECIFICATION.md` R-056a without `--keep-going`. On Mill 1.1.10 and on Mill 1.3.1, the nested evaluation ran every module's tests after another module's compile had failed. Each module's tests started on that module's own compile, with the results and start times that `--keep-going` gives. R-044, R-089 and R-092 already rest on Mill internals that a Mill change can break at run time (`capture-and-console.md` "`../SPECIFICATION.md` R-040, R-097a and R-044 hold on every runtime…" and "Progress output is a summary of the number of suites and tests expected to run…"; `test-command.md` "A test module needs no change to its definition…"). The JVM routes that met R-044 were observed only on the copy of `mill.exec.Execution`. Meeting R-056a through the copy adds one more such dependency, not a new kind of risk.
+**Reasoning** The nested evaluation is one `execute` call on a copy of `mill.exec.Execution`, made by reflection with `failFast` off, which meets `../SPECIFICATION.md` R-056a without `--keep-going`. On Mill 1.1.10 and on Mill 1.3.1, the nested evaluation ran every module's tests after another module's compile had failed. Each module's tests started on that module's own compile, with the results and start times that `--keep-going` gives. R-044, R-089 and R-092 already rest on Mill internals that a Mill change can break at run time (`capture-and-console.md` "`../SPECIFICATION.md` R-040, R-097a and R-044 hold on every runtime…" and "Progress output is a summary of the number of suites and tests expected to run…"; `test-command.md` "A test module's definition does not need to change…"). The JVM routes that met R-044 were observed only on the copy of `mill.exec.Execution`. Meeting R-056a through the copy adds one more such dependency, not a new kind of risk.
 
 **Costs** The route reaches a `private val` of Mill's evaluator by reflection and copies `mill.exec.Execution`, both outside Mill's compatibility policy, so a Mill release that changes either breaks the route at run time. The copy may also briefly draw its own failure count on Mill's prompt. On Mill 1.3.1 the nested evaluation gives up the command's exclusive lease, so another launcher sharing the daemon can rewrite a task the nested evaluation depends on, and Mill then retries the whole nested evaluation, which would run each module's tests again.
 
@@ -29,14 +29,14 @@ Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's
 
 ---
 
-## The plugin runs a module's test discovery itself, without the runner argument, so Mill's discovery runner opens no test event log.
+## The plugin runs a module's test discovery itself, without the runner argument, so Mill's discovery runner does not open a test event log.
 
 **Alternatives**
 
 - Every way of telling the discovery runner's file from a run's file fails in one case, and each leaves a discovery file that Windows cannot delete under the daemon.
 - Mill's own JVM test task, with a logger compiled in package `mill`, keeps the runner's progress off the console, but passes discovery the runner argument.
 
-**Reasoning** `../SPECIFICATION.md` R-072a gives the discovery runner no node. With the argument withheld from discovery, no discovery file appeared, while the workers received it and ran the same classes with the same results.
+**Reasoning** `../SPECIFICATION.md` R-072a does not give the discovery runner a node. With the argument withheld from discovery, no discovery file appeared, while the workers received it and ran the same classes with the same results.
 
 **Costs** On the JVM the plugin must drive Mill's test queue itself, since evaluating the module's own test task passes discovery the same arguments as the workers. That route depends on the Mill internals for running a JVM module's discovery and test queue that `../ARCHITECTURE.md` § External systems lists, any of which a Mill release can break at run time, not compile time.
 
@@ -120,7 +120,7 @@ Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's
 
 ---
 
-## The test manifest is compiled from Mill's test queue and claim files on the JVM, and no manifest file is written.
+## The test manifest is compiled from Mill's test queue and claim files on the JVM, and a manifest file is not written.
 
 **Alternatives**
 
@@ -149,7 +149,7 @@ Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's
 
 **Reasoning** On Mill 1.3.1, in four cold runs, each module's anonymous task started 0.01 s to 0.18 s after the module's own compile. The anonymous task of a module that compiled 15 s after another module's compile had failed still ran. No worker's output reached the console on any worker path: queue workers forked through `fork.async`, a queue worker on the anonymous task's own thread, and batch workers.
 
-**Costs** An anonymous task has no `dest` and runs under Mill's filesystem checker, so the module run must turn the checker off to write the module folder. A module whose inputs fail never runs its anonymous task, so the test command learns that module's failure only from the nested evaluation's results, and learns no such failure where the nested evaluation throws.
+**Costs** An anonymous task does not have a `dest` and runs under Mill's filesystem checker, so the module run must turn the checker off to write the module folder. A module whose inputs fail never runs its anonymous task, so the test command learns that module's failure only from the nested evaluation's results, and does not learn of such a failure where the nested evaluation throws.
 
 **Settled by** [Many modules in one test command - The fail-fast-off nested evaluation on Mill 1.3.1](https://github.com/jamesgorman2/scalatest/issues/242).
 

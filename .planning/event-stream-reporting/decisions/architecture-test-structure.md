@@ -41,7 +41,7 @@ Decisions behind `../ARCHITECTURE.md` on how each event's place in the test stru
 
 **Alternatives**
 
-- A tap in `DispatchReporter.apply`, assigning to the run each event no wrapper handed off, cannot exist on Scala.js and Native, which build no `DispatchReporter`; their send sites would need a hand-off anyway, giving the epic two routes to the emitter.
+- A tap in `DispatchReporter.apply`, assigning to the run each event no wrapper handed off, cannot exist on Scala.js and Native, which do not build a `DispatchReporter`; their send sites would need a hand-off anyway, giving the epic two routes to the emitter.
 - A run-level root structure wrapper receives neither the slowpoke alert, which `DispatchReporter` raises behind every wrapper, nor the events the runner passes straight to `dispatch`, so those send sites need a hand-off anyway.
 
 **Reasoning** A hand-off at each send site is one route to the emitter on every runtime, visible where each event is sent. The senders outside every wrapper in a run the test command starts are a known, short list in ScalaTest core, so the risk that a missed or future site loses its events is worth taking for that one route.
@@ -68,9 +68,9 @@ Decisions behind `../ARCHITECTURE.md` on how each event's place in the test stru
 
 **Alternatives** Registering such an instance as its run starts needs a process-wide map of instances, which every run in the JVM consults, `../SPECIFICATION.md` R-001 runs included.
 
-**Reasoning** No context is set only where user code runs an instance on a thread it started or on an `ExecutionContext` it supplied, which the engine cannot see into. Such an instance's events still reach the structure wrapper of the enclosing suite or test through `args.reporter`. That wrapper assigns them at or below its own node, as it assigns the events user code builds.
+**Reasoning** The only place a context is not set is where user code runs an instance on a thread it started or on an `ExecutionContext` it supplied, which the engine cannot see into. Such an instance's events still reach the structure wrapper of the enclosing suite or test through `args.reporter`. That wrapper assigns them at or below its own node, as it assigns the events user code builds.
 
-**Costs** Such an instance's scopes are lost, so its tests sit directly under its suite, and two such instances with one `suiteId` under one node merge. An event of such an instance that reaches no wrapper is lost.
+**Costs** Such an instance's scopes are lost, so its tests sit directly under its suite, and two such instances with one `suiteId` under one node merge. An event of such an instance that does not reach any wrapper is lost.
 
 **Settled by** [How are a run's events written to the test event log apart from its test structure?](https://github.com/jamesgorman2/scalatest/issues/110).
 
@@ -83,7 +83,7 @@ Decisions behind `../ARCHITECTURE.md` on how each event's place in the test stru
 - A child node for each such instance leaves the tests a `@WrapWith` wrapper or a per-test trait's suite declares as nodes that never start.
 - Naming the sites that run such instances misses a custom wrapper and any user code that does the same.
 
-**Reasoning** Such an instance reports the suite's own name, suite ID and test names, so 3.2.20's reporters already see it as that suite. One rule at registration covers every site, with no class-specific code. Where the instance registers tests other than those the suite declared, a further `structure` replaces the declared tests with the instance's.
+**Reasoning** Such an instance reports the suite's own name, suite ID and test names, so 3.2.20's reporters already see it as that suite. One rule at registration covers every site, without class-specific code. Where the instance registers tests other than those the suite declared, a further `structure` replaces the declared tests with the instance's.
 
 **Costs** A suite that runs another suite sharing its `suiteId` as a distinct suite outside its tests has that suite's runs merged into its own node.
 

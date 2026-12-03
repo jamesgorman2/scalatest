@@ -38,7 +38,7 @@ Per channel and platform. "Handed" is what the VM's witness (§ 1) last saw hand
 | **Normal exit** (§ 5) | All 20 000 last-test lines, `DONE-RETURNED` and `ASYNC-AFTER-DONE` arrived; nothing queued in Node at `process.exit(0)` (10 runs) | The same | The same | The same |
 | **End** (§ 6) | The module's test task returned 0–2 ms before a normal exit, with every byte in. No byte came after it in this matrix; in the first, 196 B and 30 B came after it in two runs whose VM died. `PipeOutputThread` ended 8–117 ms after a normal exit; no byte came after it | Task 1 ms before to 1 ms after a normal exit; no byte after it. `PipeOutputThread` ended 7–23 ms after the exit; no byte after it | Close (reset) 3–5 ms after a normal exit | Close (end of stream) 4–13 ms after a normal exit |
 | **No task** (§ 7) | Empty run: the `runStarted` event to `ASYNC-AFTER-DONE`. Death at runner construction: the `runStarted` event arrived (2 of 2). Death before any run: its stdout and stderr captured | The same | The `runStarted` event lost in 2 of 2 deaths at runner construction; the socket opened 11–33 ms after it | Lost in 2 of 2; open after 11–59 ms |
-| **Finding the VM** (§ 8) | Window code has no `process`. `ProcessHandle` descendants held every running VM but no argument to tell them apart | as Windows | as Windows | as Windows |
+| **Finding the VM** (§ 8) | Window code does not have `process`. `ProcessHandle` descendants held every running VM but no argument to tell them apart | as Windows | as Windows | as Windows |
 
 Not run: macOS; `--no-daemon`; the `ExoegoJsDomNodeJs` environment; jsdom other than `27.4.0`; the synchronous `XMLHttpRequest` and `Logger` candidates of the issue; a plugin-built `TestAdapter` or `onOutputStream` wrapper; a run whose framework calls `slaveRunner`; two runs in one VM (§ 11).
 
@@ -180,7 +180,7 @@ Death excludes `diehook`, whose VM never connected.
 
 ### 6.3 The issue's PID check
 
-Window code has no `process` (§ 1), so a `JsDom` run cannot write its PID or start time. § 8 gives what the plugin could find.
+Window code does not have `process` (§ 1), so a `JsDom` run cannot write its PID or start time. § 8 gives what the plugin could find.
 
 ## 7. No task
 
@@ -240,5 +240,5 @@ What the runs show against each requirement the issue names, in `SPECIFICATION.m
 - A WebSocket emitter in a run whose test code yields to the event loop, or a fixture with tests that return promises.
 - A run whose framework calls `slaveRunner`; two runs in one VM (§ 6.1).
 - A per-module Node argument visible to `ProcessHandle` on Linux under Mill; any way to see a VM's arguments through `ProcessHandle` on Windows (§ 8).
-- Whether stderr bytes were lost when `Stream closed` ended a stderr `PipeOutputThread` on Linux (§ 4): no stderr witness was kept.
+- Whether stderr bytes were lost when `Stream closed` ended a stderr `PipeOutputThread` on Linux (§ 4): a stderr witness was not kept.
 - Versions other than § 1 lists.

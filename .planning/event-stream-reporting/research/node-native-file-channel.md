@@ -29,7 +29,7 @@ Abbreviations, as `JNC` § Sources defines them: `SJM`, `SJWI`, `SNM`, `SNWI` an
 | **Live** (§ 2) | The plugin opened and read every file while its process appended, from Node (`fs.appendFileSync` per line, or `fs.writeSync` on one descriptor) and from Native (`FileOutputStream`), with either JDK reader. No sharing error, no sequence gap, no partial line. Largest delay per file, median 17 ms (Node) and 28 ms (Native), largest 100 ms and 94 ms, at a 10 ms poll | The same. Median 13 ms (Node) and 15 ms (Native), largest 105 ms and 82 ms |
 | **Death** (§ 3) | Every file of a process that killed itself or was killed from outside, the reader paused or not, held all 20 000 burst lines the process had logged as written, and ended with a whole line: 24 Node files, 18 Native | The same: 24 Node files, 18 Native |
 | **Normal exit** (§ 4) | Every Node and Native file of a run that finished ended `DONE-CALLED`, `DONE-RETURNED`, `ASYNC-AFTER-DONE`, `EXIT-HOOK`; the 20 000 lines written in the last test all arrived. Node's exit hook ran 104–112 ms after `done()` returned | The same. Node's exit hook ran 102–140 ms after `done()` returned |
-| **End** (§ 5) | Under Mill's test task every Node VM and native binary served exactly one run, and its exit, watched with `ProcessHandle` after a start-time check, ended every stream: 6–14 ms (Node) and 21–63 ms (Native) after the exit hook on a normal exit. Native wrote a matching start time at no cost; Node needed PowerShell, 178–756 ms per run. The process outlived its run's `done()` by 111–379 ms. A Node VM or native binary given two runs by a plugin-built `TestAdapter` outlived the first run by 2.8–3.1 s; only the run's own `done()` line ended that run there | The same, with start times read from `/proc` (Node: `CLK_TCK` taken as 100): (a) 5–241 ms (Node), 2–226 ms (Native) after the exit hook. One dying PID had no start time. Two runs in one process: the first run's process outlived it by 2.9 s |
+| **End** (§ 5) | Under Mill's test task every Node VM and native binary served exactly one run, and its exit, watched with `ProcessHandle` after a start-time check, ended every stream: 6–14 ms (Node) and 21–63 ms (Native) after the exit hook on a normal exit. Native wrote a matching start time at no cost; Node needed PowerShell, 178–756 ms per run. The process outlived its run's `done()` by 111–379 ms. A Node VM or native binary given two runs by a plugin-built `TestAdapter` outlived the first run by 2.8–3.1 s; only the run's own `done()` line ended that run there | The same, with start times read from `/proc` (Node: `CLK_TCK` taken as 100): (a) 5–241 ms (Node), 2–226 ms (Native) after the exit hook. One dying PID did not have a start time. Two runs in one process: the first run's process outlived it by 2.9 s |
 | **No task** (§ 6) | A run with no test class wrote header, `RUNNER-RETURNED`, `TASKS 0`, `done` lines and exit hook. A process that killed itself as its runner was constructed, or was killed on its header, left at least the header | The same |
 | **Locating the file** (§ 7) | Every process's working directory was Mill's: `out/mill-daemon/sandbox`, or `out/mill-no-daemon/<sig>/sandbox`. The folder reached every run unchanged as a framework argument, on both runtimes; a module-wide folder also reached it through `jsEnvConfig`'s `env` (Node) and `forkEnv` (Native) | The same |
 
@@ -161,14 +161,14 @@ Latency in ms from the reference (§ 1), as minimum / median / maximum. "Behind"
   | PID present, no start time | 0 | 0 | 1 | 0 |
   | Method; cost per run | PowerShell, 178–756 ms | `GetProcessTimes`, 0–1 ms | `/proc`, `CLK_TCK` 100, 0–18 ms | `/proc`, `sysconf`, 0–2 ms |
 
-  - Every PID that was gone or had no start time was a `diehook` process's; the plugin took each as exited, as `JFC` § 4 did.
+  - Every PID that was gone or did not have a start time was a `diehook` process's; the plugin took each as exited, as `JFC` § 4 did.
   - Node's own estimate, `Date.now()` less `process.uptime()`, was 32–196 ms after `ProcessHandle`'s start time on Windows and 783–1 679 ms after it on Linux: it never matched. *Inference:* the Linux gap also contains whatever separates WSL 2's `btime` from its wall clock, which this spike did not measure.
   - In the Windows trial, with all 18 processes starting together, PowerShell took up to 1 815 ms and Node's estimate was up to 1 385 ms off.
 
 ### 5.2 One run per process under Mill; several under a plugin-built adapter
 
 - **Source.** Each evaluation of a Scala.js or Native test task builds a new `TestAdapter` and closes it after the run (`SJM` lines 399–430; `SJWI` lines 202–227; `SNM` lines 492–520; `SNWI` lines 135–156). Mill calls `framework.runner` once per evaluation and runs every task on the calling thread (`TRU` lines 124–154, 156–206, 246–298). The adapter starts one process per JVM thread, creates each run's controller runner in the calling thread's process, and creates a worker runner only on another thread (`TA/TestAdapter.scala` lines 121–152; `TA/RunnerAdapter.scala` lines 68–107; `SNTR/adapter/TestAdapter.scala` lines 94–130; `SNTR/adapter/RunnerAdapter.scala` lines 63–106).
-- **Observed under Mill.** Every one of the 252 `spike.test` files was the only file of its PID in its run, and every runner was a controller with ordinal 1: no process served two runs, and no `slaveRunner` was called. The process outlived its run's `done()` by Mill's `handleResults`, 100 ms sleep and close (§ 4).
+- **Observed under Mill.** Every one of the 252 `spike.test` files was the only file of its PID in its run, and every runner was a controller with ordinal 1: no process served two runs, and `slaveRunner` was not called. The process outlived its run's `done()` by Mill's `handleResults`, 100 ms sleep and close (§ 4).
 - **Observed with two runs in one process** (`multiRun`, 2 per runtime and platform):
 
   | | Windows Node | Windows Native | Linux Node | Linux Native |
@@ -188,7 +188,7 @@ Latency in ms from the reference (§ 1), as minimum / median / maximum. "Behind"
 
 ## 6. No task
 
-- **A run given no task.** `empty` has no test class. Mill still built the adapter and called `runner`, `tasks` with no task, and `done` (`TRU` lines 124–154). In every `empty` file, 8 Node and 6 Native per platform, the lines were `HEADER`, `RUNNER-RETURNED`, `TASKS 0`, `DONE-CALLED`, `DONE-RETURNED`, `ASYNC-AFTER-DONE`, `EXIT-HOOK`. Mill reported the task as successful.
+- **A run given no task.** `empty` does not have a test class. Mill still built the adapter and called `runner`, `tasks` without any task, and `done` (`TRU` lines 124–154). In every `empty` file, 8 Node and 6 Native per platform, the lines were `HEADER`, `RUNNER-RETURNED`, `TASKS 0`, `DONE-CALLED`, `DONE-RETURNED`, `ASYNC-AFTER-DONE`, `EXIT-HOOK`. Mill reported the task as successful.
 - **Dying while or just after the runner is constructed:**
 
   | How | Files per platform (Node, Native) | Lines | Mill reported |

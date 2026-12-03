@@ -30,7 +30,7 @@ The JSON output's layout has its own decisions, in `../JSON-LAYOUT-DECISIONS.md`
 
 **Reasoning** A duration that nothing measured is a guess a reader cannot tell from a measurement.
 
-**Costs** A node whose start or end was not measured, such as an ignored test, has no duration.
+**Costs** A node whose start or end was not measured, such as an ignored test, does not have a duration.
 
 **Settled by** [Plan: consolidated JSON output](https://github.com/jamesgorman2/scalatest/issues/140).
 
@@ -38,17 +38,17 @@ The JSON output's layout has its own decisions, in `../JSON-LAYOUT-DECISIONS.md`
 
 ## The test command times the root and each module.
 
-**Alternatives** Leaving the root and modules untimed gives a reader no time for the test command or for a module, though only the test command can observe either.
+**Alternatives** Leaving the root and modules untimed does not give a reader a time for the test command or for a module, though only the test command can observe either.
 
 **Reasoning** No run's events record when the test command or a module's tests start and end. Only the test command observes those times, so only it can give the root and each module a measured time.
 
-**Costs** The root and modules have no times when the consolidation library is called by a caller that gives none.
+**Costs** The root and modules do not have times when the consolidation library's caller does not give them.
 
 **Settled by** [Plan: consolidated JSON output](https://github.com/jamesgorman2/scalatest/issues/140).
 
 ---
 
-## The JSON output records the release of this fork that wrote it, and has no format version of its own (`../SPECIFICATION.md` R-084).
+## The JSON output records the release of this fork that wrote it, and does not have a format version of its own (`../SPECIFICATION.md` R-084).
 
 **Alternatives** A format version of its own beside the release version records nothing the release version does not, since only a release changes the format.
 
@@ -60,7 +60,7 @@ The JSON output's layout has its own decisions, in `../JSON-LAYOUT-DECISIONS.md`
 
 ---
 
-## The JSON output's format carries no compatibility promise across releases of this fork (`../SPECIFICATION.md` § Scope).
+## The JSON output's format is not promised to stay compatible across releases of this fork (`../SPECIFICATION.md` § Scope).
 
 **Alternatives** Semantic versioning of the format, under which a patch release never changes it and a minor release only adds to it, binds every later release to additive change for third-party readers the goal does not name.
 
@@ -72,7 +72,7 @@ The JSON output's layout has its own decisions, in `../JSON-LAYOUT-DECISIONS.md`
 
 ---
 
-## The test command writes no JUnit XML report: neither one consolidated report nor Mill's report for each module (`../SPECIFICATION.md` R-047).
+## The test command does not write a JUnit XML report: neither one consolidated report nor Mill's report for each module (`../SPECIFICATION.md` R-047).
 
 **Alternatives**
 
@@ -82,7 +82,7 @@ The JSON output's layout has its own decisions, in `../JSON-LAYOUT-DECISIONS.md`
 
 **Reasoning** No JUnit XML or CTRF report can hold a failure outside a test, so any of them would report a run as cleaner than the human-readable and JSON output show it (`../SPECIFICATION.md` R-106d, R-028).
 
-**Costs** CI tools that read JUnit XML find no report from the test command, at Mill's usual path or in the module folder.
+**Costs** CI tools that read JUnit XML do not find a report from the test command, at Mill's usual path or in the module folder.
 
 **Settled by**
 

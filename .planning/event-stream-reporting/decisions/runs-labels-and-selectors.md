@@ -23,7 +23,7 @@ Decisions behind `../SPECIFICATION.md` on which node an error or a discovery run
 **Alternatives**
 
 - Keeping such errors on the root, each naming its module in its message, leaves a tool parsing messages to learn which module failed.
-- Moving to the module only two failures, its tests not starting and its class globs matching no test, leaves the module's other failures, such as a worker failing to start, on the root.
+- Moving to the module only two failures, its tests not starting and its class globs not matching any test, leaves the module's other failures, such as a worker failing to start, on the root.
 
 **Reasoning** This fork exists so that tools read test output without parsing its text. The tree already names each module, so a module's node is where a reader looks for that module's failures.
 

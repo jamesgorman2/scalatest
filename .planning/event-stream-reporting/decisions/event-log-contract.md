@@ -4,11 +4,11 @@ Decisions behind `../SPECIFICATION.md` on what a test event log carries, who may
 
 ## The test event log's format is private to this fork.
 
-**Alternatives** A documented format that third parties may read is a second documented format beside the JSON output (`../SPECIFICATION.md` R-028), and the goal names no reader for it.
+**Alternatives** A documented format that third parties may read is a second documented format beside the JSON output (`../SPECIFICATION.md` R-028), and the goal does not name a reader for it.
 
 **Reasoning** Agents already have a documented account of every run in the JSON output, so the event log need serve only this fork's own reader.
 
-**Costs** No consumer other than this fork's own can read an event log.
+**Costs** Only this fork's own consumer can read an event log.
 
 **Settled by** [What is the contract between the emitter and the consolidation library?](https://github.com/jamesgorman2/scalatest/issues/24).
 
@@ -31,9 +31,9 @@ Decisions behind `../SPECIFICATION.md` on what a test event log carries, who may
 **Alternatives**
 
 - Carrying the payload as its `toString` sends unbounded text that no output reads.
-- Carrying the whole event, with the payload kept where serialisable, needs a rule for each runtime because Scala.js and Native have no general serialisation, and nothing reads the payload.
+- Carrying the whole event, with the payload kept where serialisable, needs a rule for each runtime because Scala.js and Native do not have general serialisation, and nothing reads the payload.
 
-**Reasoning** The emitter then makes no judgement at runtime about what can be sent (`../SPECIFICATION.md` R-011, R-063). Because the event log's format is private, a later epic that needs the payload can add it without breaking a reader.
+**Reasoning** The emitter then does not judge at runtime what can be sent (`../SPECIFICATION.md` R-011, R-063). Because the event log's format is private, a later epic that needs the payload can add it without breaking a reader.
 
 **Costs** A later output that needs more of an event, such as its payload or a custom exception's fields, needs a change to the emitter in ScalaTest itself, not only to the consolidation library.
 
@@ -41,14 +41,14 @@ Decisions behind `../SPECIFICATION.md` on what a test event log carries, who may
 
 ---
 
-## The consolidation library's API carries no compatibility promise across releases and is not for callers outside this fork.
+## The consolidation library's API is not promised to stay compatible across releases and is not for callers outside this fork.
 
 **Alternatives**
 
 - A public API with a compatibility promise, checked by MiMa as `../SPECIFICATION.md` R-004 checks the fork, serves callers the goal does not name.
 - A documented API marked experimental invites outside callers but gives them no more to rely on.
 
-**Reasoning** sbt and command-line front ends are out of scope and this epic gives no supported way to produce a test event log outside Mill, so the only caller is this fork's own Mill plugin, shipped in the same release. Any later front end in this fork ships likewise. The epic then adds no public programmatic API. Agents read only the JSON output, whose format is documented for them (`../../../mill-plugin/consolidated.schema.json`).
+**Reasoning** sbt and command-line front ends are out of scope and this epic does not support producing a test event log outside Mill, so the only caller is this fork's own Mill plugin, shipped in the same release. Any later front end in this fork ships likewise. The epic then does not add a public programmatic API. Agents read only the JSON output, whose format is documented for them (`../../../mill-plugin/consolidated.schema.json`).
 
 **Costs** A third party that builds on the library, such as another build tool's plugin, may break on any release of the fork.
 

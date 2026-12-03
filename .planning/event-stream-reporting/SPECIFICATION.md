@@ -32,11 +32,11 @@ Terms are defined in `.docs/ubiquitous-language.md`.
   - the *filtering characters*, which omit nodes and messages from human-readable and JSON output.
 - A module a build defines to preset a test command's arguments.
 
-The emitter, the consolidation library and the Mill plugin cover runs on the JVM, Scala.js and Native, in test modules on Scala 3.3 or later. On Scala.js, they also cover only test modules on Scala.js 1.20.2 or later. The fork publishes no Scala 2 artifacts. On Scala.js, the fork meets § Constraints in every JS environment, but the emitter, the consolidated output and the test command cover only runs in the `NodeJs` and `JsDom` JS environments. The fork meets every requirement below on each runtime, and in each JS environment that the requirement covers.
+The emitter, the consolidation library and the Mill plugin cover runs on the JVM, Scala.js and Native, in test modules on Scala 3.3 or later. On Scala.js, they also cover only test modules on Scala.js 1.20.2 or later. The fork does not publish Scala 2 artifacts. On Scala.js, the fork meets § Constraints in every JS environment, but the emitter, the consolidated output and the test command cover only runs in the `NodeJs` and `JsDom` JS environments. The fork meets every requirement below on each runtime, and in each JS environment that the requirement covers.
 
 The Mill plugin runs on Mill 1.x releases no older than the one it is built against; older releases and other Mill major versions are out of scope. Every release of the Mill plugin is a release of this fork. Each release of the Mill plugin lists the Mill releases on which its integration tests passed. Each release of the Mill plugin supports exactly the Mill releases it lists, its *supported Mill releases*.
 
-A test event log's format, the consolidation library's API, the switch by which the Mill plugin turns the emitter on, and the JSON output's format carry no compatibility promise across releases of this fork: any release may change them. No caller outside this fork may rely on the test event log's format, the consolidation library's API or that switch. The JSON output's format has no version of its own. Within one release of this fork, the consolidation library reads every test event log that the release's emitter writes.
+A test event log's format, the consolidation library's API, the switch by which the Mill plugin turns the emitter on, and the JSON output's format are not promised to stay compatible across releases of this fork: any release may change them. No caller outside this fork may rely on the test event log's format, the consolidation library's API or that switch. The JSON output's format does not have a version of its own. Within one release of this fork, the consolidation library reads every test event log that the release's emitter writes.
 
 ### Out of scope
 
@@ -107,7 +107,7 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 - R-097b All output is attached to the most specific identifiable node.
 - R-043 All captured output keeps its order within a node, whatever its source.
 - R-076 Output captured from a forked execution, before any Runner is constructed, is associated with the most specific node that can be identified.
-- R-072a A runner that is not a run, such as Mill's discovery runner, creates no node.
+- R-072a A runner that is not a run, such as Mill's discovery runner, does not create a node.
 - R-072b An error that no run, suite, scope or test records is attached to the node of the one selected test module it can be attributed to, such as the module whose discovery runner failed. Such an error that cannot be attributed to one selected test module is attached to the root.
 
 ### Outcomes and durations
@@ -122,11 +122,11 @@ A suite, scope or test *ran* where an event that ScalaTest sends reports it or a
 - R-098f The root has an outcome only when an error is attached to it.
 - R-095a A suite that was scheduled to be run, or a suite, scope or test that a structure event records, is reported as aborted with reason *not run* where it never ran.
 - R-095b A suite, scope or test that was opened and has no closing event is reported as aborted.
-- R-103 A node's duration is measured from that node's own start and end, and a node whose start or end was not measured has no duration.
+- R-103 A node's duration is measured from that node's own start and end, and a node whose start or end was not measured does not have a duration.
 
 ## The consolidation library
 
-- R-023 The consolidation library is published and depends on no Mill artefact.
+- R-023 The consolidation library is published and does not depend on any Mill artefact.
 - R-113 Given the same runs and inputs, the consolidation library produces the same human-readable and JSON output when called without Mill as when the Mill plugin calls it.
 
 ## The test command
@@ -170,7 +170,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-020 Any combination of outputs may be configured. All configured outputs use the same node tree
 - R-027 Human-readable and JSON output are written after the last run has ended.
 - R-106h The test command writes its output on stdout through Mill, with Mill's line prefix.
-- R-047 The test command writes no JUnit XML report.
+- R-047 The test command does not write a JUnit XML report.
 - R-040 Nothing written to stdout or stderr by a run that a test command starts reaches the console except through the consolidated output.
 - R-129 No line that Mill's test runner writes for a test class it runs, such as `Running Test Class <name>`, is captured from the processes of a run a test command starts.
 - R-050a the test command neither captures nor changes the output of other tasks named on the same `mill` command line, or Mill's own output
@@ -195,7 +195,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-127a For each filtering character given, human-readable and JSON output omit what that character names: `c` succeeded tests, `x` ignored tests, `e` pending tests, `o` info, `m` markup and `r` pending scopes.
 - R-127b Human-readable and JSON output omit a scope when all its children have been omitted by filtering characters. This is recursive.
 - R-077 When the test command starts, before any test starts, the test command deletes or empties each existing file that it will write consolidated output to.
-- R-145 IF a file an `-f` names cannot be deleted or emptied before any test starts, as where a folder is at its path, THEN the test command fails before any test starts, naming the path, and produces no consolidated output.
+- R-145 IF a file an `-f` names cannot be deleted or emptied before any test starts, as where a folder is at its path, THEN the test command fails before any test starts, naming the path, and does not produce any consolidated output.
 - R-146 IF a file an `-f` names cannot be written, THEN the test command fails, naming the file, and still writes every other output.
 - R-147 The test command attempts to delete each file an `-f` names whose output it could not write whole.
 - R-087 Worker output is captured against a run, module or root.
@@ -247,16 +247,16 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 
 ### The test command does not run
 
-- R-061 If a non compile task Mill must complete before starting the test command fails, then the test command does not run and produces no consolidated output.
-- R-062 If another goal on the same `mill` command line fails before the test command starts and Mill's `--keep-going` is not given, then the test command does not run and produces no consolidated output.
+- R-061 If a non compile task Mill must complete before starting the test command fails, then the test command neither runs nor produces any consolidated output.
+- R-062 If another goal on the same `mill` command line fails before the test command starts and Mill's `--keep-going` is not given, then the test command neither runs nor produces any consolidated output.
 
 ### A test module the test command cannot run
 
-- R-059 IF a module selector resolves to a test module that does not test with the release of this fork that the Mill plugin belongs to, or to a Scala.js test module whose JS environment is not `NodeJs` or `JsDom`, THEN the test command fails before any test starts, naming each such module, and produces no consolidated output. Examples of such a test module are a module that tests with MUnit, uTest, upstream ScalaTest 3.2.20 or another release of this fork. Each file the test command was to write consolidated output to is left deleted or emptied.
+- R-059 IF a module selector resolves to a test module that does not test with the release of this fork that the Mill plugin belongs to, or to a Scala.js test module whose JS environment is not `NodeJs` or `JsDom`, THEN the test command fails before any test starts, naming each such module, and does not produce any consolidated output. Examples of such a test module are a module that tests with MUnit, uTest, upstream ScalaTest 3.2.20 or another release of this fork. Each file the test command was to write consolidated output to is left deleted or emptied.
 
 ## An interrupted test command
 
-- R-069 The test command has no special behaviour when interrupted, as by Ctrl-C.
+- R-069 The test command does not behave specially when interrupted, as by Ctrl-C.
 
 ## An unsupported Mill release
 

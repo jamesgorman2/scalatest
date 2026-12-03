@@ -20,7 +20,7 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 
 ## Under the test command, Mill's own console results for a module's tests are replaced by the consolidated output.
 
-**Alternatives** Leaving Mill's list of failed tests, its test progress and ScalaTest's end-of-run summary on the console needs no change to Mill's test task, but each speaks for one run and misleads when several runs are active.
+**Alternatives** Leaving Mill's list of failed tests, its test progress and ScalaTest's end-of-run summary on the console does not need Mill's test task to change, but each speaks for one run and misleads when several runs are active.
 
 **Reasoning** Progress output and human-readable output report every run of the command at once, so a second per-run account of the same results adds only repetition in another format (`../SPECIFICATION.md` R-044).
 
@@ -82,11 +82,11 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 - Streaming a single character for each test result or suite failure needs raw writes, because `Task.log` passes only whole lines, and the prompt's redraws overwrite raw writes.
 - Pausing Mill's prompt while the tests run, and writing raw, needs the `private[mill]` `withPromptPaused`.
 - Requiring Mill's `--ticker false` makes the user pass it on every command, since the plugin cannot set it.
-- Whole lines alone give no live sense of a long run's progress.
+- Whole lines alone do not give a live sense of a long run's progress.
 
-**Reasoning** `Task.log.ticker` and `Task.log` are public with no annotation: Mill rewrites the ticker's detail in place on the test command's own prompt line, and clears and redraws its prompt around `Task.log` lines without leaving a stale prompt. The test command runs every selected module's tests in one evaluation nested inside it, and the summary survives that evaluation only when the evaluation logs through the command's `Task.log`, which keys every nested task's prompt line to sort after the command's. Logged otherwise, nested tasks' lines hide the summary or take the command's prompt line, against `../SPECIFICATION.md` R-089 and R-091.
+**Reasoning** `Task.log.ticker` and `Task.log` are public and not annotated: Mill rewrites the ticker's detail in place on the test command's own prompt line, and clears and redraws its prompt around `Task.log` lines without leaving a stale prompt. The test command runs every selected module's tests in one evaluation nested inside it, and the summary survives that evaluation only when the evaluation logs through the command's `Task.log`, which keys every nested task's prompt line to sort after the command's. Logged otherwise, nested tasks' lines hide the summary or take the command's prompt line, against `../SPECIFICATION.md` R-089 and R-091.
 
-**Costs** The summary is cut to the console width and gone once that evaluation returns, while event streams may still be ending. Mill has also lost a `Task.log` line in some runs under Windows pseudo-consoles, for an unknown cause, against R-091. R-089 rests on prompt ordering in `mill.internal`, which has no compatibility promise, and logging that evaluation through `Task.log` prefixes its tasks' console lines `1-<n>]` instead of `<n>]` (R-050a).
+**Costs** The summary is cut to the console width and gone once that evaluation returns, while event streams may still be ending. Mill has also lost a `Task.log` line in some runs under Windows pseudo-consoles, for an unknown cause, against R-091. R-089 rests on prompt ordering in `mill.internal`, which is outside Mill's compatibility promise, and logging that evaluation through `Task.log` prefixes its tasks' console lines `1-<n>]` instead of `<n>]` (R-050a).
 
 **Settled by**
 

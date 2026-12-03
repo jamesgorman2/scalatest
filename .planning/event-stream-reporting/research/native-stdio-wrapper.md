@@ -59,7 +59,7 @@ In every `wrapped.test` run § 1 lists, for the suite that ran, except the scrip
 - `OutputSuite`: the plugin read 504 stdout lines and 503 stderr lines. The 500 numbered lines of each stream were in order. The child processes' lines sat where they were written. The unflushed C line came last on stdout, after later Scala writes. *Inference:* C `stdio` held it until the process exited.
 - `CrashSuite`: the plugin read the Scala, child-process and C `stderr` lines written before `abort()`. The unflushed C `stdout` line was lost, as it was from the control's console.
 - Every run reported the files quiet between 303 and 370 ms after `close()` was called: they did not grow in the first 300 ms window.
-- No test binary was running when checked: on Windows by `tasklist`, once, after all the `run.ps1` runs; on Linux by `pgrep`, at the end of `run.sh` and after the compiled-launcher runs. No check followed each run.
+- No test binary was running when checked: on Windows by `tasklist`, once, after all the `run.ps1` runs; on Linux by `pgrep`, at the end of `run.sh` and after the compiled-launcher runs. The check was not repeated after each run.
 
 ## 4. Exit status and the com channel
 
@@ -84,13 +84,13 @@ In every `wrapped.test` run § 1 lists, for the suite that ran, except the scrip
 | `qemu-x86_64` | script | `OutputSuite`, under `--no-daemon`: the run fails: "Error while loading …/launcher.sh: Exec format error" |
 | `qemu-x86_64` | compiled | as § 3, `OutputSuite` and `CrashSuite`, under `--no-daemon` |
 
-The adapter logged "Using test process emulator: …" in each emulator run. The compiled launcher was built for the host. *Inference:* `qemu-user` ran it, and it started `qemu-x86_64 <binary> <port>` as a host process; no process listing was taken.
+The adapter logged "Using test process emulator: …" in each emulator run. The compiled launcher was built for the host. *Inference:* `qemu-user` ran it, and it started `qemu-x86_64 <binary> <port>` as a host process; a process listing was not taken.
 
 ## 6. What the prototype did not do
 
 - It read the files after `close()`; it did not read them while the run wrote them.
 - It wrote the script launchers' paths into their own text.
-- It passed the compiled launcher its paths through the environment, which the test binary inherits. That was the prototype's choice: no run tried a compiled launcher with its paths compiled in.
+- It passed the compiled launcher its paths through the environment, which the test binary inherits. That was the prototype's choice: a compiled launcher with its paths compiled in was not tried.
 - It did not vary the paths per module or per command.
 - It ran one process per task: no run started the launcher from more than one thread.
 

@@ -10,7 +10,7 @@ Other notes hold facts this one relies on and does not repeat:
 ## Short answer
 
 - **Environments.** Mill `1.1.10` offers five besides Node: `JsDom`, `ExoegoJsDomNodeJs`, `Phantom`, `Selenium` and `Playwright` (§ 1).
-- **jsdom (`JsDom`).** A Node process running the page in a jsdom window. It uses Node's own com channel, so the `Logger` reaches Mill in order as on Node, and the streams are the Node process's pipes, as on Node (§ 2.1). Window code has no `require`, so it has no Node socket. jsdom's own `WebSocket` and `XMLHttpRequest` make real connections, and a synchronous `XMLHttpRequest` blocks until the server replies (§ 2.2). Every window `console` method reaches Node's `console`. `log`, `info` and `debug` go to stdout, and `error`, `warn` and `trace` to stderr (§ 2.3).
+- **jsdom (`JsDom`).** A Node process running the page in a jsdom window. It uses Node's own com channel, so the `Logger` reaches Mill in order as on Node, and the streams are the Node process's pipes, as on Node (§ 2.1). Window code has no `require`, so it does not have a Node socket. jsdom's own `WebSocket` and `XMLHttpRequest` make real connections, and a synchronous `XMLHttpRequest` blocks until the server replies (§ 2.2). Every window `console` method reaches Node's `console`. `log`, `info` and `debug` go to stdout, and `error`, `warn` and `trace` to stderr (§ 2.3).
 - **jsdom with Node APIs (`ExoegoJsDomNodeJs`).** As `JsDom`, but window code also gets Node's `require`, so every Node channel in `JNC` § 2–3 is open to it (§ 2.2). It calls `virtualConsole.sendTo`, which jsdom `27.0.0` no longer has. *Inference:* it fails to start with jsdom 27 or later (§ 2.3).
 - **PhantomJS (`Phantom`).** The com channel is a WebSocket from the page to a Jetty 8 server in Mill's process. Jetty is a `provided` dependency, and Mill adds none. *Inference:* the com channel, and so the test adapter, cannot start under Mill as configured (§ 3.1). *Inference:* every page console message that `onConsoleMessage` receives reaches the PhantomJS process's stdout through `console.log`. Which messages it receives was not established (§ 3.3).
 - **Selenium and Playwright.** No pipe exists. An injected script buffers `scalajsCom.send`, `console.log` and `console.error` in page arrays. Every 100 ms the env fetches and clears them, through `executeScript` under Selenium or `page.evaluate` under Playwright. It writes the console lines into `PipedOutputStream`s whose input ends it handed to `onOutputStream` (§ 4.1, § 4.3).
@@ -63,7 +63,7 @@ Paths are relative to each source's root. Abbreviations:
 **Which library versions load.** `scalaJSLinkerClasspath` resolves `scalajs-sbt-test-adapter_2.13` at the module's `scalaJSVersion` plus the one env artifact `scalaJSJsEnvMvnDeps` picks, bound to Mill's own Scala version (`SJM` lines 69–86, 88–115). The worker module depends on the env artifacts only at compile time (`[mill] libs/scalajslib/package.mill` lines 82–94). *Inference, resolution not run:*
 
 - `scalajs-js-envs` resolves to `1.4.0` for every non-Node environment, since no env asks for more than the test adapter does (`JNC` § Sources): `[jsdomenv]` `1.0.0`, `[exoego]` `1.0.1`, `[phantom]` `1.0.0`, `[selenium]` `1.1.1` (`build.sbt` line 81), `[playwright]` `1.4.0` (`build.sbt` line 53). `JNC` § Sources gives `1.4.0`'s two differences from `1.5.0`.
-- Under both jsdom envs, `scalajs-env-nodejs` resolves to the `1.0.0` or `1.0.1` that the env depends on (`[jsdomenv]` and `[exoego]` `build.sbt`, `scalajs-env-nodejs % scalaJSVersion`, with `project/plugins.sbt` at `1.0.0` and `1.0.1`), not to Node's `1.5.0`. Its `ComSupport.scala` differs from `[envs]` `v1.5.0`'s only in the loopback address. The JVM binds `InetAddress.getByName(null)`, and Node calls `connect($port)` with no host (`NE1/ComSupport.scala` lines 212, 251).
+- Under both jsdom envs, `scalajs-env-nodejs` resolves to the `1.0.0` or `1.0.1` that the env depends on (`[jsdomenv]` and `[exoego]` `build.sbt`, `scalajs-env-nodejs % scalaJSVersion`, with `project/plugins.sbt` at `1.0.0` and `1.0.1`), not to Node's `1.5.0`. Its `ComSupport.scala` differs from `[envs]` `v1.5.0`'s only in the loopback address. The JVM binds `InetAddress.getByName(null)`, and Node calls `connect($port)` without a host (`NE1/ComSupport.scala` lines 212, 251).
 - The Playwright dependency has no `withDottyCompat` (`Deps.scala` lines 44–45), so it resolves the `_3` artifact. `[playwright]` is built with Scala `3.7.2` and depends on Playwright Java `1.54.0`, cats-effect `3.6.3` and scribe `3.17.0` (`build.sbt` lines 14, 52–58).
 
 No experiment was run for this note. Every citation was opened at the version above. A statement marked *inference* follows from the code read and was not observed. A statement marked *general* is operating-system, JDK, browser or library behaviour that no source here was opened for. § 5 lists what could not be determined.
@@ -95,7 +95,7 @@ Both envs run `executable :: args` through `ExternalJSRun`, with `NODE_MODULE_CO
 
 ### 2.2 Other transports
 
-- **`JsDom`.** Window code has no `require` (`JSN` § 2.3), so no Node socket or file.
+- **`JsDom`.** Window code has no `require` (`JSN` § 2.3), so it does not have a Node socket or file.
 - **`ExoegoJsDomNodeJs`.** The program copies `global.require` onto the window (`[exoego] JD` lines 119–121). Node defines `globalThis.require` for a program read from stdin, which it evaluates as CommonJS by default (`[node] lib/internal/main/eval_stdin.js` lines 23–57; `lib/internal/process/execution.js` lines 433–440). So window code can `require('net')` and `require('fs')`, and `JNC` § 2.1 and § 3 apply to it. *Inference:* `require('process').env` gives it `jsEnvConfig`'s `env`.
   - This contradicts `JSN` § Short answer and § 2.3, which say jsdom runs have no filesystem. `JSN` § 2.3 cites only `[jsdomenv]`'s env, for which it holds (`JsDom`, above).
 - **jsdom's own APIs, both envs.**
@@ -124,7 +124,7 @@ Both envs validate with `ExternalJSRun.supports` (`[jsdomenv] JD` line 144; `[ex
 
 - `startWithCom` calls the env's own `ComRun.start(config.jettyClassLoader, …)` (`PJ/PhantomJSEnv.scala` lines 36–43). `ComRun` loads `JettyWebsocketManager` through `jettyClassLoader`, or through its own class loader when that is `null` (`PJ/ComRun.scala` lines 39–63). Mill's default is `null`, and Mill sets none (`PJ/PhantomJSEnv.scala` lines 290–297; `JV/Phantom.scala` lines 5–13).
 - `JettyWebsocketManager` uses Jetty 8's server and WebSocket classes (`PJ/JettyWebsocketManager.scala` lines 11–17, 29–44). The env declares both Jetty artifacts `provided` (`[phantom] build.sbt` lines 79–80). Its sbt plugin supplies them in a private configuration and class loader (`phantomjs-sbt-plugin/src/main/scala/org/scalajs/jsenv/phantomjs/sbtplugin/PhantomJSEnvPlugin.scala` lines 35–44, 58–70, 87–103).
-- Mill resolves only the env artifact (§ Sources), and no Jetty appears in Mill's Scala.js build or module code (`[mill] libs/scalajslib`, `mill-build`).
+- Mill resolves only the env artifact (§ Sources), and Jetty does not appear in Mill's Scala.js build or module code (`[mill] libs/scalajslib`, `mill-build`).
 - *Inference:* `startWithCom` throws a `LinkageError` under Mill as configured, so the test adapter cannot run on PhantomJS. A module that overrides `scalaJSJsEnvMvnDeps`, a public task, could add Jetty to the tools class path (`SJM` line 69).
   - This contradicts `JSN` § 3.1 W3, which calls the `Logger` "the only channel that reaches the JVM everywhere". No experiment settled which holds.
 - **If Jetty is present:**
@@ -141,7 +141,7 @@ Both envs validate with `ExternalJSRun.supports` (`[jsdomenv] JD` line 144; `[ex
 
 ### 3.3 Console output
 
-- The launcher, which runs in PhantomJS's own context, sets `page.onConsoleMessage = function(msg) { console.log(msg); }` (`PJ/PhantomJSEnv.scala` lines 138–140). *Inference:* every page console message the callback receives reaches PhantomJS's stdout as one line, `console.error` included, with no stderr. Which page console methods PhantomJS passes to `onConsoleMessage` was not established.
+- The launcher, which runs in PhantomJS's own context, sets `page.onConsoleMessage = function(msg) { console.log(msg); }` (`PJ/PhantomJSEnv.scala` lines 138–140). *Inference:* every page console message the callback receives reaches PhantomJS's stdout as one line, `console.error` included, and none reaches stderr. Which page console methods PhantomJS passes to `onConsoleMessage` was not established.
 - A page error prints to `console.error` and exits with status 2 (lines 141–152).
 - The env logs two `debug` lines per run through `runConfig.logger` (lines 173–174, 194–195). Where Mill's adapter logger prints them: `JNC` § 1.1.
 

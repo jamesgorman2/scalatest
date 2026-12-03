@@ -27,11 +27,11 @@ In this note and the notes citing it, *Mill command* and *selector* have Mill's 
 - **Each other mechanism examined lacks a start, an end, or the failure path, or does not run once per Mill command** (§ 3):
   - An aggregating command's body is skipped when a test task fails.
   - A sibling exclusive command is skipped after a failure unless `--keep-going` is set.
-  - A `Task.Worker` outlives the command and has no end-of-command callback.
+  - A `Task.Worker` outlives the command and does not have an end-of-command callback.
   - A JVM shutdown hook runs once per Mill command under `--no-daemon`, and under the daemon only when the daemon exits.
   - No evaluator or runner hook exists.
-  - Mill has no cross-module test report.
-- **Terminal output.** Tasks run by the nested `execute` write through Mill's prompt, prefixed per task. The command's own `System.out` is the raw streams, which bypass the prompt; its `Task.log.streams` go through the prompt. A raw write during a nested `execute` can interleave with Mill's prefixed output (§ 4; `EPS` § 8). `Task.log.ticker`, public with no annotation, sets a detail on the command's own prompt line. The detail is redrawn in place while the first nested `execute` runs, and cleared when it ends. Nothing is drawn under `--ticker false`; where the console width is unknown, the prompt is printed as plain lines every 60 s (§ 4.2).
+  - Mill does not produce a cross-module test report.
+- **Terminal output.** Tasks run by the nested `execute` write through Mill's prompt, prefixed per task. The command's own `System.out` is the raw streams, which bypass the prompt; its `Task.log.streams` go through the prompt. A raw write during a nested `execute` can interleave with Mill's prefixed output (§ 4; `EPS` § 8). `Task.log.ticker`, public and not annotated, sets a detail on the command's own prompt line. The detail is redrawn in place while the first nested `execute` runs, and cleared when it ends. Nothing is drawn under `--ticker false`; where the console width is unknown, the prompt is printed as plain lines every 60 s (§ 4.2).
 - **Under the daemon, a user interrupt exits the JVM without interrupting the command's thread** (§ 5.1). Under the daemon and `--no-daemon`, the command body does not regain control (`EPS` § 8.3). *Inferred:* only a JVM shutdown hook observes the interrupt (§ 5.1, § 5.2).
 - **Exit status is 0 or 1 from the command's result**; any other code needs `systemExitWithReason`, which stops the daemon (§ 6).
 - **API stability.** `Task.Command(exclusive = true)`, `mill.api.Evaluator` and `Evaluator.Result` are public in `mill.api`, which Mill's binary-compatibility policy covers. `TestModuleUtil` and the API `Task.fork` returns are `@experimental`, `Logger.prompt` is `private[mill]`, and `mill.exec` and `mill.internal` are outside the policy (§ 7).
@@ -133,7 +133,7 @@ Statements marked *inferred* follow from the cited source and were not observed.
 
 - A command can depend on other modules' commands or take `Tasks[T]`, as `publishAll` does (`PublishModule.scala` line 743).
 - Its body runs only after every dependency succeeded. A task with any input that did not succeed is `Skipped` and its body does not run (`GE` lines 509–514).
-- Its body cannot run before its dependencies. This gives no start and no failure path.
+- Its body cannot run before its dependencies. This gives neither a start nor a failure path.
 
 ### 3.2 A sibling exclusive command on the same command line
 
@@ -147,22 +147,22 @@ Statements marked *inferred* follow from the cited source and were not observed.
 - A worker is created when a task that depends on it first runs, and one worker in an `ExternalModule` can be shared by tasks of many modules, as `ScoverageReportWorker` is (`ScoverageReport.scala` lines 42, 106–107).
 - `close()` is called on an `AutoCloseable` worker when its inputs change (`GE` lines 744–773), when the build's classloader is replaced (`BOOT` lines 327–345), and on `clean` (`MainModule.scala` lines 251–256). The documentation states only the first: "Mill will call the `close()` method on it before any newer version of this worker is created" (`example/fundamentals/tasks/6-workers/build.mill` lines 189–190).
 - No call closes workers at the end of a command or when the daemon exits: `runner/daemon/src/mill/daemon/RunnerState.scala`, `MillDaemonMain0.scala` and `MillNoDaemonMain0.scala` contain none.
-- *Inferred:* a worker outlives a command under the daemon, lives as long as the process under `--no-daemon`, and receives no signal that a command started or ended.
+- *Inferred:* a worker outlives a command under the daemon, lives as long as the process under `--no-daemon`, and does not receive a signal that a command started or ended.
 
 ### 3.4 Evaluator and runner hooks
 
-- `core/api/src` and `core/api/daemon/src` declare no listener or hook for the start or end of an evaluation. The only listeners are `CompileProblemReporter` and `TestReporter`, both parameters of `execute` (§ 2.5).
+- `core/api/src` and `core/api/daemon/src` do not declare a listener or hook for the start or end of an evaluation. The only listeners are `CompileProblemReporter` and `TestReporter`, both parameters of `execute` (§ 2.5).
 - The runner builds the evaluator and calls `evaluate` with no extension point between (`BOOT` lines 399–413, 442–516).
 
 ### 3.5 Mill's own cross-module test report
 
-- None exists. `testReportXml` writes one JUnit XML file into each test task's own `Task.dest` (`TMU` lines 422–436). `libs/javalib/src`, `libs/scalalib/src` and `libs/util/src` hold no task that aggregates test results across modules.
+- None exists. `testReportXml` writes one JUnit XML file into each test task's own `Task.dest` (`TMU` lines 422–436). `libs/javalib/src`, `libs/scalalib/src` and `libs/util/src` do not hold a task that aggregates test results across modules.
 
 ### 3.6 JVM shutdown hooks
 
 - Under the daemon, the JVM outlives the command. A hook runs when the daemon exits: idle timeout, version or config change, or a client interrupt (§ 5).
 - Under `--no-daemon`, the launcher starts `MillNoDaemonMain` as a subprocess for the one command (`runner/launcher/src/mill/launcher/MillLauncherMain.scala` lines 43, 65–67), and it ends with `System.exit` (`runner/daemon/src/mill/daemon/MillNoDaemonMain0.scala` line 72). A hook there runs once per Mill command.
-- `[mill]` registers no shutdown hook of its own under `runner`, `core`, `libs/javalib/src` or `libs/util/src`.
+- `[mill]` does not register a shutdown hook of its own under `runner`, `core`, `libs/javalib/src` or `libs/util/src`.
 
 ## 4. Writing to the terminal while test tasks run
 
@@ -213,7 +213,7 @@ Statements marked *inferred* follow from the cited source and were not observed.
 
 ### 5.2 Under `--no-daemon`
 
-- `MillNoDaemonMain0` installs no SIGINT handler (`MillNoDaemonMain0.scala` lines 14–73).
+- `MillNoDaemonMain0` does not install a SIGINT handler (`MillNoDaemonMain0.scala` lines 14–73).
 - SIGINT ends the process without the command's body regaining control (`EPS` § 8.3). *Inferred:* shutdown hooks run, as is the JVM's default.
 
 ### 5.3 Under `--watch`
@@ -236,18 +236,18 @@ Statements marked *inferred* follow from the cited source and were not observed.
 
 | API | Marker in `[mill]` |
 |---|---|
-| `Task.Command(exclusive = true)` | Public, in `mill.api`, no annotation (`TASK` lines 259–279). |
-| `mill.api.Evaluator`: `resolveTasks`, `resolveSegments`, `resolveModulesOrTasks`, `plan`, `execute`, `evaluate`, `withBaseLogger` | Public, in `mill.api`, no annotation (`EV` lines 23, 43–112). |
+| `Task.Command(exclusive = true)` | Public, in `mill.api`, not annotated (`TASK` lines 259–279). |
+| `mill.api.Evaluator`: `resolveTasks`, `resolveSegments`, `resolveModulesOrTasks`, `plan`, `execute`, `evaluate`, `withBaseLogger` | Public, in `mill.api`, not annotated (`EV` lines 23, 43–112). |
 | Evaluator commands as a feature | "Evaluator Command are experimental and suspected to change. See … issue #502" (`example/fundamentals/libraries/4-mainargs/build.mill` lines 73–76). |
 | `Evaluator.Result`, `ExecutionResults` | Public, in `mill.api` (`EV` lines 167–172). |
 | `Evaluator.baseLogger`, `outPath`, `workerCache`, `rootModule`, `env` | `private[mill]` (`EV` lines 24–42). |
-| `TestReporter` | Public trait in package `mill.api.daemon.internal`; no annotation (`TestReporter.scala` line 11). |
-| `Logger.streams`, `info`, `error`, `ticker` | Public, no annotation (`Logger.scala` lines 19, 128–162). |
+| `TestReporter` | Public trait in package `mill.api.daemon.internal`; not annotated (`TestReporter.scala` line 11). |
+| `Logger.streams`, `info`, `error`, `ticker` | Public, not annotated (`Logger.scala` lines 19, 128–162). |
 | `Logger.prompt`, `unprefixedStreams`, `withRedirectOutToErr` | `private[mill]` (`Logger.scala` lines 61, 83–96). |
 | `mill.util.Tasks` | Public, in `mill.util` (`Tasks.scala` line 10). |
 | `Task.Worker` | Public, in `mill.api` (`TASK` line 311). |
 | `Task.ctx().systemExitWithReason` | Public (`CTX` line 33). |
-| `Task.fork` | The accessor carries no annotation (`TASK` line 131). The `TaskCtx.Fork.Api` it returns is declared in `object Fork`, which is `@experimental` (`CTX` lines 193–196). |
+| `Task.fork` | The accessor is not annotated (`TASK` line 131). The `TaskCtx.Fork.Api` it returns is declared in `object Fork`, which is `@experimental` (`CTX` lines 193–196). |
 | `mill.exec.Execution`, `GroupExecution` | Package `mill.exec`, not in the policy's list. |
 | `mill.internal.PromptLogger`, `PrefixLogger`, `MultiLogger`, `FileLogger` | Package `mill.internal`, not in the policy's list. |
 | `TestModuleUtil` | `@experimental` (`MILL` § 2.2). |
@@ -258,7 +258,7 @@ Statements marked *inferred* follow from the cited source and were not observed.
 
 - Whether the behaviour of § 1 (`--watch`, BSP), § 2.5, § 2.6, § 3.1, § 3.3–3.6 and § 5.3 holds when run; `EPS` § 9 names the sections it ran against.
 - Whether the prompt-line and `ticker` behaviour of § 4.2 and § 4.3 holds when run, including whether a nested task's key can equal the command's.
-- How the launcher process itself handles SIGINT; `MillLauncherMain.scala` holds no signal handling, and the native launcher was not read.
+- How the launcher process itself handles SIGINT; `MillLauncherMain.scala` does not contain signal handling, and the native launcher was not read.
 - Whether the daemon's command thread is a daemon thread, and how long `System.exit` takes with test-worker JVMs alive.
 - Whether a plugin compiled into a package under `mill` can implement `Logger` and pass it to `execute` (§ 2.5).
 - Whether several `execute` calls can run concurrently from one exclusive command.
