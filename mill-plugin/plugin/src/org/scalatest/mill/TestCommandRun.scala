@@ -190,8 +190,8 @@ private[mill] object TestCommandRun {
       }
   }
 
-  def stillRunningFailure(module: ModuleName): String =
-    s"the tests of ${module.value} were still running when Mill's evaluation of the selected modules' tests returned"
+  def stillRunningFailure(moduleName: ModuleName): String =
+    s"the tests of ${moduleName.value} were still running when Mill's evaluation of the selected modules' tests returned"
 
   private case object RootFailureAttached
 
