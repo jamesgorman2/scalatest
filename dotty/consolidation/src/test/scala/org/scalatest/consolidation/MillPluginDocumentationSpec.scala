@@ -23,15 +23,15 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
     (fromBullets ++ fromLists ++ fromShapes).map(_.group(1)).toSet
   }
 
-  private def rootHolding(moduleNode: String): String =
+  private def jsonOutputHolding(moduleNode: String): String =
     s"""{"kind":"root","scalaTestVersion":"${Consolidation.scalaTestVersion}","buildTool":{"name":"Mill","version":"1.3.1"},"moduleSelectors":[],"startedAt":1000,"endedAt":2000,"duration":1000,"contents":[$moduleNode]}"""
 
-  private def whenAToolValidatesTheJsonOutputHolding(moduleNode: String): Vector[String] = {
+  private def whenAToolValidatesAgainstTheSchema(jsonOutput: String): Vector[String] = {
     When("a tool validates the JSON output against consolidated.schema.json")
-    MillPluginDocuments.schemaViolationsOf(rootHolding(moduleNode))
+    MillPluginDocuments.schemaViolationsOf(jsonOutput)
   }
 
-  private def thenConsolidatedSchemaShouldRefuse(violations: Vector[String]): Unit = {
+  private def thenConsolidatedSchemaShouldRefuseTheJsonOutput(violations: Vector[String]): Unit = {
     Then("consolidated.schema.json should refuse the JSON output")
     violations should not be empty
   }
@@ -111,21 +111,21 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
 
     Scenario("The JSON schema refuses a module's outcome without its failures") {
       Given("a JSON output whose module holds an outcome but no failures")
-      val moduleNode = """{"kind":"module","name":"core.test","outcome":"aborted","contents":[]}"""
+      val jsonOutput = jsonOutputHolding("""{"kind":"module","name":"core.test","outcome":"aborted","contents":[]}""")
 
-      val violations = whenAToolValidatesTheJsonOutputHolding(moduleNode)
+      val violations = whenAToolValidatesAgainstTheSchema(jsonOutput)
 
-      thenConsolidatedSchemaShouldRefuse(violations)
+      thenConsolidatedSchemaShouldRefuseTheJsonOutput(violations)
     }
 
     Scenario("The JSON schema refuses a test node in a module's contents") {
       Given("a JSON output whose module holds a test node in its contents")
       val testNode = """{"kind":"test","name":"adds","label":"- adds","outcome":"succeeded","contents":[]}"""
-      val moduleNode = s"""{"kind":"module","name":"core.test","contents":[$testNode]}"""
+      val jsonOutput = jsonOutputHolding(s"""{"kind":"module","name":"core.test","contents":[$testNode]}""")
 
-      val violations = whenAToolValidatesTheJsonOutputHolding(moduleNode)
+      val violations = whenAToolValidatesAgainstTheSchema(jsonOutput)
 
-      thenConsolidatedSchemaShouldRefuse(violations)
+      thenConsolidatedSchemaShouldRefuseTheJsonOutput(violations)
     }
 
     Scenario("The README links JSON.md") {
