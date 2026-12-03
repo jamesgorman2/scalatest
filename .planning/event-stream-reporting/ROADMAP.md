@@ -2,22 +2,6 @@
 
 No feature is released before the epic is complete. Behaviour a feature leaves to a later one is undefined until that later feature, and a feature specifies it only where its own acceptance criteria need it.
 
-## 20. Root output
-
-From the moment the consolidation starts until it ends, output written by the test command's own task, and by each task of the test command's nested evaluation of the modules' tests, is captured against the most specific node it can be tied to. That node is the one selected test module a task belongs to, or else the root. Such output is withheld from Mill's console, so it appears once, in the consolidated output. Compiler output from a module's compile, for example, appears under that module. Today the only output the test command captures outside a run is its discovery runner's output, which goes to the module. Everything else goes to Mill's console and `Consolidation.addRootOutput` is not called.
-
-Split from [Failures that belong to no module](https://github.com/jamesgorman2/scalatest/issues/287), which attaches failures, not output, to the root.
-
-Epic requirements:
-
-- R-087 Worker output is captured against a run, module or root.
-- R-097a All output is captured and attached to a node. Output is stdio, and `info`, `alert`, `note` and `markup` messages.
-- R-097b All output is attached to the most specific identifiable node.
-
-Enables:
-
-- `ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library (Attach output or a failure to the root: output)
-
 ## 18. Filtering characters on JSON output
 
 The filtering characters on a `-fJ` argument omit nodes and messages from the JSON output that argument names. Builds on features 2 and 16.
