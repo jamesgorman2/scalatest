@@ -121,7 +121,7 @@ A suite, scope or test *ran* where an event that ScalaTest sends reports it or a
 - R-098e A module has an outcome only when an error is attached to it.
 - R-098f The root has an outcome only when an error is attached to it.
 - R-095a A suite that was scheduled to be run, or a suite, scope or test that a structure event records, is reported as aborted with reason *not run* where it never ran.
-- R-095b A suite, scope or test that was opened and has no closing event is reported as aborted.
+- R-095b A suite, scope or test that ran and has no closing event is reported as aborted.
 - R-103 A node's duration is measured from that node's own start and end, and a node whose start or end was not measured does not have a duration.
 
 ## The consolidation library
@@ -160,9 +160,9 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 
 ### Failure
 
-- R-046a Tests do not fail when ignored or pending
-- R-046b Scopes do not fail when pending
-- R-046c A node fails when it has an error, a compilation error included, or when it is canceled, aborted or stopped, unless the node is an ignored test, a pending test or a pending scope.
+A *failing outcome* is failed, canceled or aborted for a test; aborted for a scope, suite, module or root; and aborted or stopped for a run. Whether a node failed is a yes-or-no fact about the node, separate from its outcome.
+
+- R-046c A node fails when the node has a failing outcome, when an error, a compilation error included, is attached to the node, or when any of the node's children fails.
 - R-137 The test command fails if any node has failed.
 
 ### Test command outputs
@@ -211,8 +211,9 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-106e Human-readable output prints the output attached to each node, less what the filtering characters given omit
 - R-106f Human-readable output prints in colour, unless the `w` formatting character is given
 - R-106g Human-readable output prints durations only when the `d` formatting character is given
-- R-143 Human-readable output shows the root only where the root failed or has output attached.
+- R-143 Human-readable output shows the root only where an error or output is attached to the root.
 - R-144 Human-readable output shows a run only where the run has output attached, the run aborted or stopped, or the run was assigned test classes and ran none of them.
+- R-149 Human-readable output marks each printed line of a failed node as failed.
 - R-140 Human-readable output starts after the last progress output, if human-readable and progress output are enabled together
 - R-141 Human-readable output ends with a summary line that is identical to the last progress output, regardless of whether progress output was enabled.
 
@@ -220,6 +221,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 
 - R-028 JSON output encodes the node tree, per the JSON schema `../../mill-plugin/consolidated.schema.json`.
 - R-084 The JSON output records the release of this fork that wrote it.
+- R-148 The JSON output shows, for each node, whether the node failed.
 
 ### Progress output
 
@@ -242,7 +244,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-102 A run is aborted with reason *process failed* where:
   - it does not finish;
   - it loses one of its processes; or
-  - it reports that it completed while a suite, scope or test opened in it has no closing event.
+  - it reports that it completed while a suite, scope or test that ran in it has no closing event.
 - R-073 When a run's process dies, the consolidated output holds every event and all output that the run handed to the operating system before the process died.
 
 ### The test command does not run

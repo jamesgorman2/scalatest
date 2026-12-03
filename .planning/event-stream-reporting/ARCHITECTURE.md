@@ -77,9 +77,9 @@ Its own components are:
 - **Runs that do not complete** — applies `SPECIFICATION.md` R-102 to each run that:
   - does not finish, which is a run whose event stream ends without its `runEnded` event (§ APIs § The emitter and the Mill plugin, "What the library takes");
   - loses one of its processes; or
-  - has a `runEnded` event that records the run as completed while the closing event of a suite, scope or test opened in the run is missing.
+  - has a `runEnded` event that records the run as completed while the closing event of a suite, scope or test that ran in the run is missing.
 
-  It gives each such run the outcome `Aborted`, even where the run's `runEnded` event records the run as completed. It applies `SPECIFICATION.md` R-095a and R-095b to each run whose event stream ends without its `runEnded` event, and R-095a to each run whose `runEnded` event records the run as stopped.
+  It gives each such run the outcome `Aborted`, even where the run's `runEnded` event records the run as completed. It applies `SPECIFICATION.md` R-095b to each such run. It applies R-095a to each run whose event stream ends without its `runEnded` event, and to each run whose `runEnded` event records the run as stopped.
   - Among the test classes each process was assigned, it finds each class that no run reported as a suite, and adds that class as a suite node aborted with reason *not run* (`SPECIFICATION.md` R-095a; § Modules § Mill plugin, Test manifest). Such a class is one assigned to a process that died, or one a stopped run never ran, as where a worker whose run was stopped goes on claiming classes from Mill's test queue.
 - **Consolidation** — builds the one node tree every output uses (`SPECIFICATION.md` R-020, R-096a) from each run's event stream, each process's assigned test classes, and what the caller adds of the test command's own execution (§ APIs § The Mill plugin and the consolidation library). It builds the root, each module under the root, and each run under its module.
   - A run is one execution of `Runner`, so each module whose tests start has at least one run (`.docs/ubiquitous-language.md` **Run**).
@@ -275,7 +275,7 @@ The Mill plugin is the library's only caller outside the library's own tests (`d
   - The Mill plugin gives one writer for each human-readable or JSON output that `SPECIFICATION.md` R-048 and R-049a configure on stdout and in each file. The progress sink and the human-readable writer of one `-fHP` write to the one file that `-fHP` names. That file receives its human-readable output only after **End** has handed the file its last progress output, so the file holds them in the order `SPECIFICATION.md` R-140 requires.
   - The library's writers pass on an exception that their sink throws, and **Write** stops at the first writer that throws. Each sink the caller gives therefore catches its own failure to write, so that every other output is still written. Each progress sink does the same, so that the library still hands every other progress sink its output. The Mill plugin's sinks record each file they could not write.
 - **Read the consolidation state**: returns, at once and at any time from **Start**, one of *open*, *open, failed*, *ended* and *ended, failed* (`decisions/architecture-library-and-modules.md` "The consolidation library, not the Mill plugin, decides whether the test command has failed." and "The library gives the consolidation state as a synchronous read of four states…").
-  - The state becomes failed, and stays failed, when (`SPECIFICATION.md` R-046a, R-046b, R-046c, R-137):
+  - The state becomes failed, and stays failed, when (`SPECIFICATION.md` R-046c, R-137):
     - an event reporting a failure is added to a run's event stream;
     - the library gives a run an outcome, whether from the run's `runEnded` event or by aborting the run with reason *process failed* (`SPECIFICATION.md` R-102), as when the caller ends the run's event stream without the `runEnded` event (**Add a run**);
     - the caller adds a process that ended before any run existed in it, or adds a module whose tests did not start;

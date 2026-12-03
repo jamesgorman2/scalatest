@@ -73,6 +73,11 @@ _Context_: A node of the test structure
 How a node ended. Succeeded, failed, canceled and ignored belong to tests alone; pending belongs to tests and scopes; aborted may belong to any node or run record; stopped belongs to a run alone, held on its run node or, in consolidated output, its run record.
 _Avoid_: Result, status, verdict
 
+**Failed node**:
+A node that has a failing outcome or an attached error, or that has a failed node among its children. A failing outcome is failed, canceled or aborted for a test, aborted for any other node, or stopped for a run. Whether a node failed is a yes-or-no fact about it, separate from its outcome: a suite can fail without having any outcome.
+_Avoid_: Red node, node with failures, rolled-up outcome
+_Context_: A node of the test structure; not the test outcome *failed*, which is one failing outcome
+
 **Declared order**:
 The order in which a sequential run reports a node's children, except that the tests of a suite mixing in `RandomTestOrder` keep the order in which the suite registers them. For top-level suites that never start, it is the order in which the run would have started them.
 _Avoid_: Source order

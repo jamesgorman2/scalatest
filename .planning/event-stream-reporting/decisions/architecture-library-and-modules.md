@@ -69,7 +69,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 **Alternatives** Having the **Decode** handle expose each event's facts, so that the plugin derives the result, repeats in the plugin the rules by which the library decides how each run ended (`../SPECIFICATION.md` R-098d, R-102), and widens what the plugin sees of core's events.
 
-**Reasoning** For its output the library already decides what `../SPECIFICATION.md` R-046a, R-046b, R-046c and R-137 turn on: which events report a failure, how each run ended and which did not finish. It is also told of each process in which no run existed and each module whose tests did not start. Deciding R-137 there keeps one reading of those rules, so the test command's result cannot disagree with the output, and the plugin does not derive a result from any event.
+**Reasoning** For its output the library already decides what `../SPECIFICATION.md` R-046c and R-137 turn on: which events report a failure, how each run ended and which did not finish. It is also told of each process in which no run existed and each module whose tests did not start. Deciding R-137 there keeps one reading of those rules, so the test command's result cannot disagree with the output, and the plugin does not derive a result from any event.
 
 **Costs** The library does more than write output, and the test command's result rests on library state the plugin cannot inspect.
 
