@@ -13,7 +13,7 @@ The consolidation as a whole, holding its modules.
 - `buildTool` — [Build tool](#build-tool) object: the build tool that started the runs, which the consolidation library's caller gives.
 - `moduleSelectors` — array of [Module selector](#module-selector) objects, one for each module selector the test command was given. Empty where none was given.
 - `outcome` — string, always `aborted`. Present exactly when `failures` is. No outcome is rolled up from the modules.
-- `failures` — array of one or more [Failure](#failure) objects: the root failures that the consolidation library's caller attaches to the root. Under the test command, these are the root failures that [README.md](README.md) § Running the test command describes, such as the exception that Mill's evaluation of the selected modules' tests throws. Present exactly when `outcome` is; absent where no failure is attached.
+- `failures` — array of one or more [Failure](#failure) objects: the root failures that the consolidation library's caller attaches to the root, such as the exception that Mill's evaluation of the selected modules' tests throws under the test command ([README.md](README.md) § Running the test command). Present exactly when `outcome` is; absent where no failure is attached.
 - `startedAt` — integer, epoch milliseconds: the time at which the consolidation started, by the clock that the consolidation library's caller gives.
 - `endedAt` — integer, epoch milliseconds: the time at which the consolidation ended, by the same clock.
 - `duration` — integer, milliseconds: `endedAt` less `startedAt`.

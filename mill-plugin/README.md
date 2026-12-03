@@ -213,7 +213,7 @@ For example, `mill scalatest/test core.test util.test`.
   - Each resolves to the modules it names, such as `__.test`, and keeps only the test modules among them, so `__` selects every test module. Each test module it keeps must be a JVM test module.
   - A test module that several module selectors resolve to runs its tests once.
   - The same class globs and framework arguments apply to every selected module.
-  - Every selected module's tests run, whatever happens to the other modules' tests, whether or not Mill's `--keep-going` is given, unless a root failure occurs (below).
+  - Every selected module's tests run, whatever happens to the other modules' tests and whether or not Mill's `--keep-going` is given. After a root failure (below), no selected module's tests start.
   - A module's tests start once every selected module's dependencies have resolved and that module has compiled. They do not wait for another selected module to compile.
 - **Output arguments**: at most one `-o`, which names stdout, and any number of `-f`, each followed by the path of the file it names. Each holds output letters, and may also hold formatting and filtering characters.
   - The output letters are `H` for human-readable output, `J` for JSON output and `P` for progress output. An `-o` holds no output letter, `H`, `P`, or `H` with `P`. An `-f` holds `J`, `H`, `P`, or `H` with `P`. The test command accepts `P`, but writes no progress output.
@@ -227,7 +227,7 @@ For example, `mill scalatest/test core.test util.test`.
 - **An `-f` with `H`, such as `-fH <path>` or `-fHP <path>`**: once every run has ended, the file at `<path>` holds the human-readable output as an `-o` with the same characters writes it to stdout, without Mill's prefix, such as `1] `. Colour is written as ANSI escape codes. Each line ends with the platform's line separator.
 - **`w`** on an `-o` or `-f` with `H`: the human-readable output has no colour of its own. Escape codes that the tests write, such as in a test's stdout or in a message, are still written as they are.
 - **`d`** on an `-o` or `-f` with `H`: the line of each node that has a duration ends with a space and the duration in parentheses, as ScalaTest's `-oD` prints a test's duration, such as `- pushes (12 milliseconds)`. A line that is omitted without `d` is also omitted with it. These nodes have a duration:
-  - the root, from when the test command starts the selected modules' tests to when every run has ended. After a root failure, the root ends once the tests of every selected test module whose tests started have ended. The root's line, `Consolidated tests:`, is shown only where a failure is attached to the root ([JSON.md](JSON.md) § Root);
+  - the root, from when the test command starts the selected modules' tests to when every run has ended. After a root failure, it ends once every selected module whose tests started has ended its tests. The root's line, `Consolidated tests:`, is shown only where a failure is attached to the root ([JSON.md](JSON.md) § Root);
   - a module whose tests started, from when the test command starts its tests to when the last of its test workers ends;
   - a run whose `RunCompleted`, `RunStopped` or `RunAborted` carries a duration, such as `Run 1: (850 milliseconds)`;
   - a suite or test whose closing event carries a duration;
@@ -298,7 +298,7 @@ The test command also fails when:
 - a test fails or is cancelled, a suite aborts, or a run aborts or is stopped;
 - a test worker dies;
 - an `-fH` or `-fJ` file cannot be written. Every other output, on stdout and in the other files, is still written. A partly written file is deleted. The failure names each file that cannot be written, one to a line, in the order of the arguments. Where a file or symbolic link is put at the path after the arguments are accepted, such as by a test, the write also fails and that file or link is left as it was;
-- a root failure occurs. A root failure is an exception, thrown once the test command has started the selected modules' tests, that cannot be attributed to a module, a run or a test, such as the exception that Mill's evaluation of the selected modules' tests throws. Once one occurs:
+- a root failure occurs. A root failure is an exception that cannot be attributed to a module, a run or a test, thrown once the test command has started the selected modules' tests. An example is the exception that Mill's evaluation of the selected modules' tests throws. Once one occurs:
   - the test command attaches it to the root, and the root is aborted ([JSON.md](JSON.md) § Root). The failure holds the exception's error, as a module's failure holds the error of a task that threw;
   - no selected module's tests start;
   - the test command waits until the tests of each selected module whose tests started have ended, then writes the consolidated output.
@@ -318,9 +318,13 @@ It also fails when one of the cases below happens to a selected module. The cons
 - a test worker's test event log cannot be read, or holds a line that cannot be decoded;
 - two of the module's fork groups would share a `processFolder`, as where each runs only the same test class or, on a case-insensitive filesystem, only classes whose names differ only in case. No test of the module runs;
 - two or more of the module's fork groups hold a test class to run, and the test command cannot tell whether the filesystem is case-insensitive. No test of the module runs;
-- a root failure occurred, the module's tests never started, and the test command read no failure of the module's own. The failure is `the tests did not run, because of a failure attached to the root`. A root failure while the test command attaches the modules' failures, once their tests have ended, does not count. The test command can always read the failure of resolving a module's dependencies. Where Mill's evaluation of the selected modules' tests throws, it cannot read the failure of any other task that the module's tests depend on, such as its compile.
+- a root failure occurred, the module's tests never started, and the test command read no failure of the module's own. The failure is `the tests did not run, because of a failure attached to the root`. A root failure does not count where it occurs while the test command attaches the modules' failures after their tests have ended. The test command always reads a failure to resolve the module's dependencies. Where Mill's evaluation of the selected modules' tests throws, it reads no failure of any other task that the module's tests depend on, such as its compile.
 
-Unless an `-fH` or `-fJ` file cannot be written, a test command that fails once it has written the consolidated output names the root where a failure is attached to the root, and each selected module that failed: `The root failed`, `The tests of alpha.test and broken.test failed` or `The root and the tests of alpha.test and broken.test failed`.
+Unless an `-fH` or `-fJ` file cannot be written, a test command that fails once it has written the consolidated output names what failed:
+
+- the root, where a failure is attached to it: `The root failed`;
+- each selected module that failed: `The tests of alpha.test and broken.test failed`;
+- both: `The root and the tests of alpha.test and broken.test failed`.
 
 Under the test command, ScalaTest prints no end-of-run summary of its own. Instead, the human-readable output ends with one summary line that counts the suites and tests of every run. Mill's own test tasks still print ScalaTest's summary.
 
