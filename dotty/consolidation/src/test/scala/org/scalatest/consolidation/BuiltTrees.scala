@@ -304,6 +304,6 @@ private[consolidation] trait BuiltTrees {
 
   def rootOfRunsCarrying(runs: (Option[NodeOutcome], AssembledRun)*): ConsolidatedRoot = consolidatedRoot(Vector(moduleOfRunsCarrying(runs)))
 
-  /** A root whose one module holds `run` as its run 1, carrying `outcome`, whatever the run's `runEnded` event gives. */
+  /** A root whose one module holds `run` as run 1. The run carries `outcome`, whatever its `runEnded` event gives. */
   def rootOfRunCarrying(outcome: Option[NodeOutcome], run: AssembledRun): ConsolidatedRoot = rootOfRunsCarrying(outcome -> run)
 }

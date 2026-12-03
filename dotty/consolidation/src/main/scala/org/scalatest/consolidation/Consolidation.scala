@@ -212,8 +212,9 @@ final class Consolidation private[consolidation](
     }
 
   /**
-   * The root built from everything added so far, with each module that has a run, times or an attachment. Each call
-   * builds the root afresh. A run whose event stream has not ended is built from the events fed to it so far.
+   * The root built from everything added so far, with each module that has a run or an attachment, or has started or
+   * ended. Each call builds the root afresh. A run whose event stream has not ended is built from the events fed to it
+   * so far.
    */
   def root: ConsolidatedRoot =
     synchronized {

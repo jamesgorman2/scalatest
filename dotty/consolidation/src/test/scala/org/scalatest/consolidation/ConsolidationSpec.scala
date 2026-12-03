@@ -299,7 +299,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
-    "modules are given a run, a start and a failure, in an order other than by name" should {
+    "one module is given a run, another is started and a third is given a failure, not in order by name" should {
       "hold each of those modules, ordered by name" in {
         val root = rootAfter { consolidation =>
           addSqrtPropSpecRun(consolidation)
