@@ -27,7 +27,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 - Checking each selected test module for its own failure, and attaching that failure, separately from every other module. A module's own failure is the failure of a task of that module, such as resolving its dependencies, compiling it or running its tests.
 - After a root failure, waiting until the tests of each selected test module whose tests started have ended, then writing the consolidated output to each output that the output arguments name. The consolidated output holds:
   - the root with its failure;
-  - each selected test module whose tests never started and for which the test command reads no failure of its own, because the test command cannot read one or the module has none, holding a failure saying that its tests did not run;
+  - each selected test module whose tests never started and for which the test command reads no failure of its own, because the test command cannot read one or the module has none, holding a failure saying that its tests did not run, where the root failure occurred before the test command began attaching the modules' failures;
   - each selected test module whose tests never started and whose own failure the test command can read, such as the failure of resolving its dependencies, holding that failure and no failure saying that its tests did not run;
   - each selected test module whose tests started, holding the result of each of its tests and each failure attached to it, as when no root failure occurs. These failures include the error of the task that runs the module's tests, where that task throws after the root failure occurs.
 - Failing the test command on a root failure.
@@ -68,7 +68,8 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 ```gherkin
 Feature: Failures attached to the root
   The root is the node of the consolidated output that stands for the test command as a whole. The root contains the test command's modules.
-  A root failure is either an exception that the test command captures while the consolidation is open and that cannot be attributed to a module, a run or a test, or Mill's evaluation of the selected modules' tests returning while a module's tests are still running.
+  A root failure is an exception that the test command captures while the consolidation is open, and that cannot be attributed to a module, a run or a test.
+  Mill's evaluation of the selected modules' tests returning while a module's tests are still running is also a root failure.
   An example of a root failure is the exception that Mill's evaluation of the selected modules' tests throws.
 
   Background:
@@ -170,7 +171,7 @@ Feature: Failures attached to the root
       Then `core.test` should have a failure attached that shows the error of compiling it
 
   Rule: After a root failure, a module has a failure saying that its tests did not run only when its tests never started and it has no failure of its own attached
-    A root failure that occurs while the test command attaches the modules' failures gives no module a failure saying that its tests did not run.
+    A root failure that occurs while the test command attaches the modules' failures, once their tests have ended, gives no module a failure saying that its tests did not run.
 
     Scenario: AC-007 A module whose tests have not started at a root failure has a failure saying they did not run
       Given the build has the JVM test module `api.test`
@@ -216,7 +217,7 @@ Feature: Failures attached to the root
 ```gherkin
 Feature: The outcomes of modules and runs
   A module of the consolidated output stands for one selected test module, and contains the runs of that module's tests.
-  A run is one ScalaTest execution of tests, such as the tests of one test-worker JVM.
+  A run is one ScalaTest execution of tests, such as the execution of the tests in one test-worker JVM.
   An outcome says how a node of the consolidated output ended.
 
   Background:

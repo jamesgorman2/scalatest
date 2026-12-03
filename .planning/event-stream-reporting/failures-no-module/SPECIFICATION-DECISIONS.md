@@ -4,7 +4,7 @@ The decisions behind [SPECIFICATION.md](SPECIFICATION.md).
 
 **Alternatives**
 
-- Writing the root that `Consolidation.root` builds at the moment of the root failure drops every later result and leaves each test still running with no outcome, contrary to `SPECIFICATION.md` AC-005.
+- Writing the root that `Consolidation.root` builds at the moment of the root failure drops every later result and gives no outcome to each test still running at that moment, contrary to `SPECIFICATION.md` AC-005.
 - Ending each open run when the root failure occurs leaves the run's open suites, scopes and tests unaborted until the roadmap's feature 8 is built (`../ROADMAP.md` § 8. JVM runs that do not complete).
 
 **Reasoning** The plugin owns each module's run-task body, so it can wait for that body to return. Waiting gives every started module its full results.
