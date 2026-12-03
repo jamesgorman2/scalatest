@@ -43,9 +43,9 @@ private[mill] final class EvaluationEndingWhileTestsRun(
           if (TestThreads.awaitCondition(consolidation.state.failed))
             enter(module)
         }
-        held.releaseOnce(consolidation.state.failed && !lateEntry.isAlive)
+        held.releaseWhen(consolidation.state.failed && !lateEntry.isAlive)
       case None =>
-        held.releaseOnceWaitedFor(testCommandThread)(consolidation.state.failed)
+        held.releaseWhenParked(testCommandThread, consolidation.state.failed)
     }
     TestThreads.start(s"tests of ${heldModule.value}")(enter(heldModule))
     held.awaitStart()
