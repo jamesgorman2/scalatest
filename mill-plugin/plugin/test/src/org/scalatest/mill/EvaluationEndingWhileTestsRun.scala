@@ -10,12 +10,13 @@ import scala.util.control.NonFatal
  *
  *  - it enters the run of `heldModule` as `build` does, on a thread of its own, and waits until `held` has started;
  *  - it then throws `thrown` or, where none is given, gives each module's failure as `build` does;
- *  - where `lateModule` is given, a thread enters that module's run as `build` does once the consolidation has failed,
- *    as a task that Mill's executor starts after the evaluation has thrown.
+ *  - where `lateModule` is given, once the consolidation has failed, a thread enters that module's run as `build` does,
+ *    imitating a task that Mill's executor starts after the evaluation has thrown.
  *
- * It releases `held` once the consolidation has failed and, where `lateModule` is given, the late module's entry has
- * returned or, where none is given, the thread that called `run` is parked. Where that never happens, `held` is never
- * released, and the check that `held` was held until its release fails the test.
+ * It releases `held` once the consolidation has failed and:
+ *  - where `lateModule` is given, the late module's entry has returned;
+ *  - otherwise, the thread that called `run` is parked.
+ * If that never happens, `held` is never released and `held.shouldHaveBeenHeldUntilReleased` fails the test.
  */
 private[mill] final class EvaluationEndingWhileTestsRun(
     build: TestCommandBuild[Unit],

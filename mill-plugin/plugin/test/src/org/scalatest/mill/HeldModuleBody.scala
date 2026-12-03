@@ -6,8 +6,7 @@ import org.scalatest.Assertions
 import scala.concurrent.duration.*
 
 /**
- * Holds a module's tests open: the body calls `holdUntilReleased`, which returns once the release that the test starts
- * sets them free. Every wait is bounded by `TestThreads.timeout`.
+ * Holds a module's tests open: the body calls `holdUntilReleased`, which returns once the test releases them. Every wait is bounded by `TestThreads.timeout`.
  */
 private[mill] final class HeldModuleBody {
 
@@ -27,7 +26,7 @@ private[mill] final class HeldModuleBody {
 
   /**
    * Releases the tests, on a thread of its own, once `condition` holds and `testCommand` is parked waiting for them to
-   * end. The check that they were held reads at once, as its own wait would park the test command's thread.
+   * end. `shouldHaveBeenHeldUntilReleased` does not wait, as its own wait would park the test command's thread.
    */
   def releaseWhenParked(testCommand: Thread, condition: => Boolean): Unit =
     startRelease(condition && TestThreads.isParked(testCommand), checkTimeout = Duration.Zero)
@@ -47,8 +46,9 @@ private[mill] final class HeldModuleBody {
   }
 
   /**
-   * Fails the test unless the module's tests started and were held open until their release. A hold that broke throws
-   * inside the build's run or the module's body, where the test command would take it for the failure under test.
+   * Fails the test unless the module's tests started and were held open until their release. It fails here rather
+   * than where the hold broke, because a throw inside the build's run or the module's body would look to the test
+   * command like the failure under test.
    */
   def shouldHaveBeenHeldUntilReleased(): Unit = {
     if (started.getCount > 0)

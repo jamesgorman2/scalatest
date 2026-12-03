@@ -175,7 +175,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     "a module's tests are still running when the build's run returns" should {
       "attach a failure naming the module to the root" in {
         val (_, json) = executeWhileCoreTestRuns(thrown = None)
-        json.failureMessages shouldBe Seq("the tests of core.test were still running when the build's run returned")
+        json.failureMessages shouldBe Seq("the tests of core.test were still running when Mill's evaluation of the selected modules' tests returned")
       }
 
       "fail naming the root" in {

@@ -120,7 +120,7 @@ private[mill] object TestCommandRun {
     }
 
   private def stillRunningFailure[M](moduleRun: ModuleRun[M]): String =
-    s"the tests of ${moduleRun.module.name.value} were still running when the build's run returned"
+    s"the tests of ${moduleRun.module.name.value} were still running when Mill's evaluation of the selected modules' tests returned"
 
   private case object RootFailureAttached
 

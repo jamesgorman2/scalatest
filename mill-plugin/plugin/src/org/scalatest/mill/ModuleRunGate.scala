@@ -1,9 +1,9 @@
 package org.scalatest.mill
 
 /**
- * Starts each module run of one run of the test command until the test command closes it, and refuses every module run
- * after that. Each module run's state moves under the gate's lock, so a module run starts only while the gate is open,
- * and the test command can wait for every module run that the gate started to end.
+ * Starts each module run of one test command run until the test command closes the gate, then refuses every later module
+ * run. Each module run's state moves under the gate's lock. A module run therefore starts only while the gate is open,
+ * and the test command can wait for every started module run to end.
  */
 private[mill] final class ModuleRunGate {
 

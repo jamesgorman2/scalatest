@@ -11,9 +11,11 @@ import org.scalatest.consolidation.ModuleName
  *  - selects the given modules that the module selectors name, in name order as Mill does, and resolves each selector
  *    to its module;
  *  - checks each module as runnable unless told otherwise;
- *  - inside each module's `ModuleRun`, first does what the module's tests are told to do first, then throws what they
- *    are told to throw or, where none, adds to the consolidation the run of the module's sample suites that the class
- *    globs keep or, for a module without sample suites, one line of its stdout;
+ *  - inside each module's `ModuleRun`:
+ *     - first does what the module's tests are told to do first;
+ *     - then throws what they are told to throw, if anything;
+ *     - otherwise adds to the consolidation the run of the module's sample suites that the class globs keep or, for a
+ *       module without sample suites, one line of its stdout;
  *  - never enters the `ModuleRun` of a module whose tests depend on a failed task;
  *  - records each step it takes, each module it is asked to run and each test that runs.
  */
