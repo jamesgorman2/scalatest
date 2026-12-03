@@ -24,12 +24,7 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
         evaluationThrows.foreach(thrown => world.changeEvaluation(ThrowingTestCommandBuild.evaluationThrowing(_, thrown)))
     }
     val result = world.testCommand.executeWritingJsonOutput(world.outputFiles.pathOf(report), selectors)
-    (heldModule, lateModule) match {
-      // The late module's entry, not the test command's wait, sets off the release.
-      case (Some(_), Some(_)) => held.shouldBeHeldUntilReleased()
-      case (Some(_), None) => held.shouldHaveBeenHeldUntilReleased()
-      case (None, _) => ()
-    }
+    heldModule.foreach(_ => held.shouldHaveBeenHeldUntilReleased())
     result
   }
 

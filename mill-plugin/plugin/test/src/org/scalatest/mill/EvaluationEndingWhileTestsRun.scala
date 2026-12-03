@@ -36,21 +36,16 @@ private[mill] final class EvaluationEndingWhileTestsRun(
         case NonFatal(_) => ()
       }
     }
-    val lateEntry = lateModule.map { module =>
-      TestThreads.start(s"late entry of ${module.value}") {
-        if (TestThreads.awaitCondition(consolidation.state.failed))
-          enter(module)
-      }
-    }
-    // A test that enters a module run late tests the gate, not the test command's wait, so it must pass without the wait.
-    def releasable: Boolean =
-      consolidation.state.failed && (lateEntry match {
-        case Some(entry) => !entry.isAlive
-        case None => TestThreads.isParked(testCommandThread)
-      })
-    TestThreads.start(s"release of ${heldModule.value}") {
-      if (TestThreads.awaitCondition(releasable))
-        held.release()
+    lateModule match {
+      // A test that enters a module run late tests the gate, not the test command's wait, so it must pass without the wait.
+      case Some(module) =>
+        val lateEntry = TestThreads.start(s"late entry of ${module.value}") {
+          if (TestThreads.awaitCondition(consolidation.state.failed))
+            enter(module)
+        }
+        held.releaseOnce(consolidation.state.failed && !lateEntry.isAlive)
+      case None =>
+        held.releaseOnceWaitedFor(testCommandThread)(consolidation.state.failed)
     }
     TestThreads.start(s"tests of ${heldModule.value}")(enter(heldModule))
     held.awaitStart()
