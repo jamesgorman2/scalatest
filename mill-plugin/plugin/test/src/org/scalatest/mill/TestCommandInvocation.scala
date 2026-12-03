@@ -14,6 +14,7 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
   private val held = new HeldModuleBody
   private var heldModule: Option[ModuleName] = None
   private var lateModule: Option[ModuleName] = None
+  private var modulesWhoseTestsEnd: Set[ModuleName] = Set.empty
   private var evaluationThrows: Option[Throwable] = None
 
   def run(): Either[TestCommandFailure, Unit] = {
@@ -21,7 +22,7 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
       case Some(module) =>
         world.changeEvaluation(new EvaluationEndingWhileTestsRun(_, held, module, lateModule, evaluationThrows))
       case None =>
-        evaluationThrows.foreach(thrown => world.changeEvaluation(ThrowingTestCommandBuild.evaluationThrowing(_, thrown)))
+        evaluationThrows.foreach(thrown => world.changeEvaluation(ThrowingTestCommandBuild.evaluationThrowing(_, modulesWhoseTestsEnd, thrown)))
     }
     val result = world.testCommand.executeWritingJsonOutput(world.outputFiles.pathOf(report), selectors)
     heldModule.foreach(_ => held.shouldHaveBeenHeldUntilReleased())
@@ -62,6 +63,9 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
     holdTestsStarted(theOneSelectedModule(except = Some(module)))
     lateModule = Some(module)
   }
+
+  /** Runs the tests of `module` to their end before the build's evaluation throws, where it throws. */
+  def endTestsBeforeTheFailure(module: ModuleName): Unit = modulesWhoseTestsEnd += module
 
   private def theOneSelectedModule(except: Option[ModuleName]): ModuleName =
     selectors.filterNot(selector => except.exists(_.value == selector)) match {

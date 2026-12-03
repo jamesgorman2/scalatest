@@ -64,9 +64,9 @@ private[mill] final class TestCommandRun[M](
     val gate = new ModuleRunGate
     def attachingRootFailure[A](step: => A): Either[TestCommandRun.RootFailureAttached.type, A] =
       TestCommandRun.attachingRootFailure(consolidation, gate)(step)
-    // Each module's failure is read and attached in a catch of its own, so that a root failure while handling one
-    // module's failure does not stop the others being attached.
-    def attachModuleFailure(module: ModuleName, failure: => Option[String]): Either[TestCommandRun.RootFailureAttached.type, Unit] =
+    // Each module's failure is read in a catch of its own, and attached in another, so that a root failure while handling
+    // one module's failure does not stop the others being attached.
+    def attachModuleFailure(module: ModuleName, failure: Option[String]): Either[TestCommandRun.RootFailureAttached.type, Unit] =
       attachingRootFailure(failure.foreach(message => consolidation.addModuleFailure(module, message)))
     val checkFailureAttachments = failedChecks.map(failedCheck => attachModuleFailure(failedCheck.module, Some(failedCheck.message)))
     val rootFailedAttachingCheckFailures = checkFailureAttachments.contains(Left(TestCommandRun.RootFailureAttached))
@@ -86,10 +86,14 @@ private[mill] final class TestCommandRun[M](
     stillRunning.foreach(moduleRun => consolidation.addRootFailure(TestCommandRun.stillRunningFailure(moduleRun)))
     gate.awaitEnd(moduleRuns)
     // A module's tests attach no failure when they throw or when the build skips them after an upstream failure, so the
-    // test command attaches it here.
-    val runFailureAttachments =
-      moduleRuns.map(moduleRun => attachModuleFailure(moduleRun.module.name, TestCommandRun.failureOf(moduleRun, runFailures.toOption)))
-    val rootFailed = runFailures.isLeft || stillRunning.nonEmpty || runFailureAttachments.contains(Left(TestCommandRun.RootFailureAttached))
+    // test command attaches it here. Every module's failure is read before any is attached, so that a root failure while
+    // reading one module's failure reaches every module whose tests never started, whatever order they are read in.
+    val failuresRead = moduleRuns.map(moduleRun => moduleRun -> attachingRootFailure(TestCommandRun.failureOf(moduleRun, runFailures.toOption)))
+    val rootFailedBeforeAttaching = runFailures.isLeft || stillRunning.nonEmpty || failuresRead.exists((_, failureRead) => failureRead.isLeft)
+    val runFailureAttachments = failuresRead.map { (moduleRun, failureRead) =>
+      attachModuleFailure(moduleRun.module.name, TestCommandRun.failureToAttach(moduleRun, failureRead.toOption.flatten, rootFailedBeforeAttaching))
+    }
+    val rootFailed = rootFailedBeforeAttaching || runFailureAttachments.contains(Left(TestCommandRun.RootFailureAttached))
     val ended = consolidation.end()
     // The files come first: a file's writer records its own failure and lets the next writer run, but an exception
     // from the stdout writer stops every writer after it. Mill's console writes never throw, so such an exception is a
@@ -118,6 +122,11 @@ private[mill] object TestCommandRun {
       case ModuleRun.State.Running =>
         throw new IllegalStateException(s"the tests of ${moduleRun.module.name.value} were still running after the test command waited for them to end")
     }
+
+  val testsDidNotRun: String = "the tests did not run, because of a failure attached to the root"
+
+  private def failureToAttach[M](moduleRun: ModuleRun[M], ownFailure: Option[String], rootFailed: Boolean): Option[String] =
+    ownFailure.orElse(Option.when(rootFailed && moduleRun.state == ModuleRun.State.NotEntered)(testsDidNotRun))
 
   private def stillRunningFailure[M](moduleRun: ModuleRun[M]): String =
     s"the tests of ${moduleRun.module.name.value} were still running when Mill's evaluation of the selected modules' tests returned"

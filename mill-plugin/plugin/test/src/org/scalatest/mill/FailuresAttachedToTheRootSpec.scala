@@ -130,6 +130,29 @@ final class FailuresAttachedToTheRootSpec
       moduleShouldHaveAFailureAttachedThatShows(Then, world.outputFiles.jsonRoot(report), "core.test", "the error of compiling it", compileFailureOf("core.test"))
     }
 
+    info("Rule: After a root failure, a module has a failure saying that its tests did not run only when its tests never started and it has no failure of its own attached")
+
+    Scenario("A module whose tests have not started at a root failure has a failure saying they did not run") {
+      val world = givenTheCoreTestBackground()
+      theBuildHasTheJvmTestModule(Given, world, "api.test")
+      val invocation = priyaIsRunningTheTestCommandOn(And, world, report, "core.test", "api.test")
+      theTestsOfTheModuleHaveNotStarted(And, invocation, "api.test")
+
+      whenMillsEvaluationThrows(invocation, "an exception", anException)
+
+      moduleShouldHaveAFailureAttachedThatSaysItsTestsDidNotRun(Then, world.outputFiles.jsonRoot(report), "api.test")
+    }
+
+    Scenario("A module whose tests ended before a root failure has no failure saying they did not run") {
+      val world = givenTheCoreTestBackground()
+      val invocation = priyaIsRunningTheTestCommandOn(Given, world, report, "core.test")
+      theTestsOfTheModuleHaveEnded(And, invocation, "core.test")
+
+      whenMillsEvaluationThrows(invocation, "an exception", anException)
+
+      moduleShouldHaveNoFailureAttachedThatSaysItsTestsDidNotRun(Then, world.outputFiles.jsonRoot(report), "core.test")
+    }
+
     info("Rule: Mill's report that the test command failed names the root only when a failure is attached to it")
 
     Scenario("Mill's report of the failed test command names the failed root") {
