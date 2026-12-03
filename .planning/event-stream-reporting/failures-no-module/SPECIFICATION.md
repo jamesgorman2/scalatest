@@ -68,8 +68,8 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 ```gherkin
 Feature: Failures attached to the root
   The root is the node of the consolidated output that stands for the test command as a whole. The root contains the test command's modules.
-  A root failure is an exception that the test command captures while the consolidation is open, and that cannot be attributed to a module, a run or a test, such as the exception that Mill's evaluation of the selected modules' tests throws.
-  Mill's evaluation of the selected modules' tests returning while a module's tests are still running is also a root failure.
+  A root failure is an exception that the test command captures while the consolidation is open and that cannot be attributed to a module, a run or a test. An example is the exception that Mill's evaluation of the selected modules' tests throws.
+  It is also a root failure when Mill's evaluation of the selected modules' tests returns while a module's tests are still running.
 
   Background:
     Given the build has the JVM test module `core.test`
