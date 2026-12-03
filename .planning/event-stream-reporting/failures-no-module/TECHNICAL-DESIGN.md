@@ -2,13 +2,13 @@
 
 ## Summary
 
-Where the root failure is Mill's evaluation throwing, Mill may still be running some modules' tests and may still start others. Today the writers decide the outcome of the root and of each module from that node's failures, so a caller has nothing to read those outcomes from but an output.
+`Consolidation.root` decides the outcome of the root, of each module and of each run as it builds them, and the writers write the outcome that each node carries. Where a root failure is Mill's evaluation throwing, Mill may still be running some modules' tests and may still start others. So `TestCommandRun` closes a gate so that no further module's tests start, and waits for each started module's tests to end before it ends the consolidation and writes the consolidated output.
 
 ## Components
 
 `TestCommandRun` (`mill-plugin/plugin/src/org/scalatest/mill/TestCommandRun.scala`) already gives `TestCommandBuild.run` one `ModuleRun` for each module whose tests are to run. `MillTestCommandBuild` already runs each module's tests inside that module's `ModuleRun`. A `ModuleRun` already records what its body threw and rethrows it, so Mill records the module's task as failed.
 
-This feature adds the gate (§ The gate), which decides whether each module run may start. None of `TestCommandRun`, a module run or the gate names a Mill or os-lib type. Nothing that `plugin.test` loads builds a task, so `plugin.test` can load all three (`.docs/learnings/mill-build-tooling.md`, the learning that opens "A Mill module's `compileMvnDeps` reach neither").
+This feature adds the gate (§ The gate), which decides whether each module run may start. None of `TestCommandRun`, a module run or the gate names a Mill or os-lib type. None of the three builds a Mill task, so `plugin.test` can load all three (`.docs/learnings/mill-build-tooling.md`, the learning that opens "A Mill module's `compileMvnDeps` reach neither").
 
 ### Owning units
 
@@ -65,7 +65,7 @@ This feature leaves each existing seam unchanged:
 5. waits, parked on its own thread, until every module run that the gate started has ended, so that the thread's state is `WAITING` or `TIMED_WAITING` while it waits. Where no root failure has occurred, every such run has already ended;
 6. reads and attaches, on its own, the failure of each module whose tests are to run:
    - for a module run that the gate started, the error that `ThrownException.errorOf` gives of what the body threw, where the body threw;
-   - for a module run still not entered, where `run` returned, the failure that the function `run` returned gives for the module, where it gives one;
+   - for a module run still not entered, where `run` returned, the failure that the function that `run` returned gives for the module, where it gives one;
    - for a module run still not entered, a failure saying that the module's tests did not run, where:
      - `run` threw or was not called;
      - reading the module's failure threw; or
@@ -81,7 +81,7 @@ A throw while `TestCommandRun` reads or attaches one module's failure is a root 
 
 A throw from `Consolidation.end` escapes `TestCommandRun`, and the test command writes no consolidated output. The wait rules out an event stream that has not ended, and `TestCommandRun` calls `Consolidation.end` only once, so neither cause for which **End** fails (`../ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library, **End**) arises. Where `Consolidation.end` throws, `TestCommandRun` does not call it a second time. Either cause of the first throw, an ended consolidation or a run's event stream that has not ended, would still hold at the second call. A throw while `TestCommandRun` attaches a failure to the root also escapes `TestCommandRun`.
 
-`TestCommandFailure.ModulesFailed` names only modules. This feature makes the failure that `TestCommandRun` returns after the selected modules' tests have run also say whether a failure is attached to the root, and makes its message name the root where a failure is attached to the root. `TestCommandRun` knows whether a failure is attached to the root, because `TestCommandRun` attaches every root failure.
+`TestCommandFailure.ModulesFailed` names only modules. This feature makes the failure that `TestCommandRun` returns after the selected modules' tests have run also say whether a failure is attached to the root. Its message names the root where a failure is attached to the root. `TestCommandRun` knows whether a failure is attached to the root, because `TestCommandRun` attaches every root failure.
 
 ### The gate
 
@@ -106,9 +106,7 @@ Only the library can construct a `ConsolidatedRoot` or a `ConsolidatedModule`. E
 
 ### The outcome of a run
 
-Today the writers decide a run's outcome from core's `RunOutcome` (`dotty/core/src/main/scala/org/scalatest/events/RunOutcome.scala`), which `AssembledEventStream.outcome` carries.
-
-This feature adds `Stopped` to `NodeOutcome`. `ConsolidatedRun` carries the run's outcome as an optional `NodeOutcome`, which `ConsolidatedModule.of` decides as `Consolidation.root` builds the run node. This feature does not apply `../SPECIFICATION.md` R-102. Until feature 8 of `../ROADMAP.md` (§ 8. JVM runs that do not complete) is built, each run that R-102 would abort keeps the outcome it has today: the outcome that its `runEnded` event records, or none where its event stream has no `runEnded` event.
+This feature adds `Stopped` to `NodeOutcome`. `ConsolidatedRun` carries the run's outcome as an optional `NodeOutcome`. As `Consolidation.root` builds the run node, `ConsolidatedModule.of` decides that outcome from core's `RunOutcome` (`dotty/core/src/main/scala/org/scalatest/events/RunOutcome.scala`), which `AssembledEventStream.outcome` carries. This feature does not apply `../SPECIFICATION.md` R-102. Until feature 8 of `../ROADMAP.md` (§ 8. JVM runs that do not complete) is built, each run that R-102 would abort keeps the outcome it has today: the outcome that its `runEnded` event records, or none where its event stream has no `runEnded` event.
 
 `JsonOutput` and `HumanReadableOutput` write a run's outcome from that `NodeOutcome`. `HumanReadableOutput.showsItsLine` reads that `NodeOutcome` in place of `AssembledEventStream.endedAbnormally` to decide whether the run has an outcome. `AssembledEventStream.endedAbnormally` then has no reader, and is deleted. The library's rules for ending a run's module abnormally, for failing the test command and for aborting the tests that never opened in a run still read `RunOutcome`, and do not change.
 
@@ -117,7 +115,8 @@ This feature adds `Stopped` to `NodeOutcome`. `ConsolidatedRun` carries the run'
 AC-002, AC-003, AC-015, AC-023, AC-024 and AC-025 test rules that `Consolidation.root` owns, and AC-004 tests a rule that `HumanReadableOutput` owns. Each of these tests builds a `Consolidation` from its `Given` steps:
 
 - a step that the root or a module has a failure attached is `Consolidation.addRootFailure` or `Consolidation.addModuleFailure`;
-- a step that the root or a module has no failure attached attaches nothing to that node;
+- a step that the root has no failure attached attaches nothing to the root;
+- a step that a module has no failure attached is `Consolidation.startModule` then `Consolidation.endModule` for that module, and attaches nothing to it;
 - a step that the run of `core.test` has stopped or completed is a run of `core.test`, added through `Consolidation.addRun`, whose `runEnded` event records the run as stopped or completed.
 
 The `When` step that the test command ends is the test calling `Consolidation.end`. The test of AC-004 then runs `HumanReadableWriter` on the root that `Consolidation.root` builds. Each other test reads, from that root, the outcome of the root, module or run that its `Then` step names.
