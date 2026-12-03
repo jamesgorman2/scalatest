@@ -14,8 +14,8 @@ This feature adds the gate (§ The gate), which decides whether each module run 
 
 Each rule and requirement of `SPECIFICATION.md`, with the unit whose logic decides it:
 
-- "A root failure is attached to the root": `TestCommandRun`, by its catch around each step.
-- R-002: `TestCommandRun`, by its catch around each step.
+- "A root failure is attached to the root": `TestCommandRun`, by its catches in steps 1, 2 and 6.
+- R-002: `TestCommandRun`, by its catches in steps 1, 2 and 6.
 - R-003: `TestCommandRun`, step 6.
 - "The root has the outcome aborted when a failure is attached to it, and no outcome otherwise": `Consolidation.root` (§ `Consolidation.root`).
 - "A run has an outcome only when it aborted or stopped": `Consolidation.root`, through `ConsolidatedModule.of` (§ The outcome of a run).
@@ -25,7 +25,7 @@ Each rule and requirement of `SPECIFICATION.md`, with the unit whose logic decid
 - "The root ends once the tests of every module whose tests started have ended": `TestCommandRun`, steps 5 and 7.
 - "No module's tests start after a root failure": the gate.
 - "After a root failure, each module has its own failure attached where the test command can read it": `TestCommandRun`, steps 1 and 6.
-- "A root failure while the test command checks one module for its own failure does not stop the test command attaching the other modules' failures": `TestCommandRun`, by its catch around reading and attaching each module's failure in step 6.
+- "A root failure while the test command checks one module for its own failure does not stop the test command attaching the other modules' failures": `TestCommandRun`, by its catch around reading each module's failure in step 6 and its catch around attaching each module's failure in steps 1 and 6.
 - "After a root failure, a module has a failure saying that its tests did not run only when its tests never started and it has no failure of its own attached": `TestCommandRun`, step 6.
 - "A module has the outcome aborted when a failure is attached to it, and no outcome otherwise": `Consolidation.root` (§ `Consolidation.root`).
 - "Mill's report that the test command failed names the root only when a failure is attached to it": `TestCommandRun`, by the failure it returns after step 8.
@@ -54,26 +54,25 @@ This feature leaves each existing seam unchanged:
 - as `TestCommandRun` reads that evaluation's results;
 - as `TestCommandRun` attaches a module's failure.
 
-`TestCommandRun` catches each step below in its own catch, and a root failure stops only the step that threw. Each catch takes only an exception that `scala.util.control.NonFatal` matches; any other exception escapes `TestCommandRun`. On each root failure, `TestCommandRun` closes the gate, then attaches the failure to the root in the form in which `ThrownException.errorOf` (`mill-plugin/plugin/src/org/scalatest/mill/ThrownException.scala`) gives the error of a task that threw.
+`TestCommandRun` catches a root failure in the catches that steps 1, 2 and 6 below state, and a root failure stops only the work inside the catch that caught it. Each catch takes only an exception that `scala.util.control.NonFatal` matches; any other exception escapes `TestCommandRun`. On each root failure, `TestCommandRun` closes the gate, then attaches the failure to the root in the form in which `ThrownException.errorOf` (`mill-plugin/plugin/src/org/scalatest/mill/ThrownException.scala`) gives the error of a task that threw.
 
 `TestCommandRun`:
 
-1. attaches each failed check to its module, each on its own;
+1. attaches each failed check to its module, each in its own catch;
 2. calls `TestCommandBuild.run` once, on `TestCommandRun`'s own thread, where no root failure has occurred. Where one has, `TestCommandRun` does not call `run`: the gate would refuse every module run, so the evaluation would only evaluate the inputs of modules whose tests cannot start. A throw from `run` is a root failure;
 3. closes the gate as soon as `run` returns or throws;
-4. where `run` returned, treats each module run that is still running as a root failure naming the module, as `TestCommandRun.failureOf` does today;
+4. where `run` returned, treats each module run that is still running as a root failure, and attaches to the root a failure saying that the module's tests were still running when Mill's evaluation of the selected modules' tests returned;
 5. waits, parked on its own thread, until every module run that the gate started has ended, so that the thread's state is `WAITING` or `TIMED_WAITING` while it waits. Where no root failure has occurred, every such run has already ended;
-6. reads and attaches, on its own, the failure of each module whose tests are to run:
+6. reads the failure of each module whose tests are to run, each read in its own catch. Once every module's failure is read, `TestCommandRun` attaches each module's failure, each attachment in its own catch, as in step 1. The failure attached to a module is:
    - for a module run that the gate started, the error that `ThrownException.errorOf` gives of what the body threw, where the body threw;
    - for a module run still not entered, where `run` returned, the failure that the function that `run` returned gives for the module, where it gives one;
-   - for a module run still not entered, a failure saying that the module's tests did not run, where:
-     - `run` threw or was not called;
-     - reading the module's failure threw; or
-     - a root failure has occurred and the function that `run` returned gives no failure for the module;
+   - for a module run still not entered for which `TestCommandRun` read no failure, a failure saying that the module's tests did not run, where a root failure occurred before attaching began. `TestCommandRun` reads no failure for a module where `run` threw or was not called, where reading the module's failure threw, or where the function that `run` returned gives no failure for the module;
 7. calls `Consolidation.end`, once on every path;
 8. writes the ended consolidation through the same code as after a module's failure.
 
 Step 6 reads each module run once, after the wait, so no module run is running when `failureOf` reads it, and step 6 attaches each module's failure once.
+
+Step 6 reads every module's failure before it attaches any. A root failure while reading one module's failure therefore gives the failure saying that its tests did not run to every module run still not entered for which `TestCommandRun` read no failure, whatever order the modules are read in (`SPECIFICATION.md` § Scope). Each module's failure is decided before attaching begins, so a root failure thrown while attaching one module's failure gives no other module the failure saying that its tests did not run.
 
 A throw while `TestCommandRun` reads or attaches one module's failure is a root failure, not that module's failure. The throw comes from `TestCommandRun`, from Mill's results or from the consolidation library, not from a task, runner or process of the module, so `../SPECIFICATION.md` R-072b does not attribute it to the module. Today `Consolidation.addModuleFailure` throws only once the consolidation has ended. Once feature 9 of `../ROADMAP.md` (§ 9. Progress output on Mill's console) is built, the consolidation builds its node tree as data arrives, so that it can report the current state. Attaching a module's failure then changes that tree while the consolidation is open, and can throw before the consolidated output is written. Where attaching a module's failure throws, `TestCommandRun` attaches no failure saying that the module's tests did not run, as that second attachment to the module could also throw. The module keeps what was attached to it before the throw.
 
@@ -129,13 +128,13 @@ A scenario of `MillPluginDocumentationSpec` (`dotty/consolidation/src/test/scala
 
 ### Making a root failure occur
 
-Each bullet below names one root failure that § `TestCommandRun` lists, and states how a test makes that root failure occur. Where no test can make it occur, the bullet states which test reaches the catch around the step that would throw it.
+Each bullet below names one root failure that § `TestCommandRun` lists, and states how a test makes that root failure occur. Where no test can make it occur, the bullet states which test, if any, reaches the catch around the step that would throw it.
 
 - Mill's evaluation throwing, as a `When` step or, in AC-017, as a `Given` step that it has thrown: the stub `run` throws the exception that the step names. Before it throws, the stub `run` enters the module run of each module whose tests the `Given` steps say have started, are running or have ended, and lets the body of each module whose tests have ended return. Before it throws, the stub `run` enters no module run of a module whose tests the `Given` steps say have not started.
 - `TestCommandRun` reading the evaluation's results, either:
   - the function that the stub `run` returns throws for one module when `TestCommandRun` calls it, as the `When` step of AC-020 states for `api.test`; or
   - the stub `run` returns while a module run that it entered on another thread is still running its body.
-- `TestCommandRun` attaching a module's failure: no test can make this occur today (§ `TestCommandRun`). A test could make the attachment throw only by ending the consolidation first, and `TestCommandRun` could then not attach the resulting root failure to the root either. `TestCommandRun` catches a throw from attaching a module's failure in the same per-module catch as a throw from reading that failure, so the test of AC-020 reaches that catch.
+- `TestCommandRun` attaching a module's failure: no test can make this occur today (§ `TestCommandRun`). A test could make the attachment throw only by ending the consolidation first, and `TestCommandRun` could then not attach the resulting root failure to the root either. No test reaches the catch around attaching a module's failure, in step 1 or in step 6.
 
 ### Holding a module's tests open, and entering a module run after the failure
 
