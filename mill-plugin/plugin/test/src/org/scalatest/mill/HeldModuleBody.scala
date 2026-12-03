@@ -43,7 +43,7 @@ private[mill] final class HeldModuleBody {
     this.checkTimeout = checkTimeout
     TestThreads.start("release of the held module's tests") {
       if (TestThreads.awaitCondition(condition))
-        released.countDown()
+        release()
     }
   }
 
