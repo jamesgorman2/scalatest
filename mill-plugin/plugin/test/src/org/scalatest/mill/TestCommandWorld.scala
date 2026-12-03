@@ -46,7 +46,7 @@ private[mill] final class TestCommandWorld private (
     changesToTheBuild = changesToTheBuild.andThen(change)
   }
 
-  /** Changes how the build evaluates the selected modules' tests by `change`, which takes the build once it is made. */
+  /** Applies `change` to the build once it is made, to change how it evaluates the selected modules' tests. */
   def changeEvaluation(change: TestCommandBuild[Unit] => TestCommandBuild[Unit]): Unit = {
     requireTheBuildNotMade()
     changesToTheEvaluation = changesToTheEvaluation.andThen(change)

@@ -7,8 +7,8 @@ import org.scalatest.consolidation.ModuleName
 /**
  * A build that:
  *
- *  - selects the given modules the module selectors name, in name order as Mill's module selection gives them, and
- *    resolves each selector to its module;
+ *  - selects the given modules that the module selectors name, in name order as Mill does, and resolves each selector
+ *    to its module;
  *  - checks each module as runnable unless told otherwise;
  *  - inside each module's `ModuleRun`, adds to the consolidation the run of the module's sample suites that the class
  *    globs keep or, for a module without sample suites, one line of its stdout;

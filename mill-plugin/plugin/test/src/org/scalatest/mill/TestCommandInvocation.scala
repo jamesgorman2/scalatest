@@ -4,7 +4,7 @@ import org.scalatest.consolidation.ModuleName
 
 /**
  * The test command of `world`, run on the modules that `selectors` name, writing its JSON output to `report`. Run it
- * once: running it fixes the build of `world`.
+ * once: running it freezes the build of `world`.
  */
 private[mill] final class TestCommandInvocation(world: TestCommandWorld, selectors: Seq[String], report: String) {
 

@@ -4,9 +4,10 @@ import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ModuleName
 
 /**
- * A build that selects and checks modules as `build` does, and whose run, as Mill's evaluation of the selected modules'
- * tests, starts no module's tests. Its run throws `evaluationThrows` where one is given. Otherwise it gives each
- * module's failure as `build` gives it, except that reading the failure of a module in `failureReadThrows` throws.
+ * A build that selects and checks modules as `build` does. Its run stands in for Mill's evaluation of the selected
+ * modules' tests and starts no module's tests. The run throws `evaluationThrows` where one is given. Otherwise it gives
+ * each module's failure as `build` does, except that reading the failure of a module in `failureReadThrows` throws the
+ * exception given for that module.
  */
 private[mill] final class ThrowingTestCommandBuild private (
     build: TestCommandBuild[Unit],
@@ -30,7 +31,7 @@ private[mill] object ThrowingTestCommandBuild {
   def evaluationThrowing(build: TestCommandBuild[Unit], thrown: Throwable): ThrowingTestCommandBuild =
     new ThrowingTestCommandBuild(build, Some(thrown), Map.empty)
 
-  /** A build whose evaluation returns, and from whose results reading the failure of `module` throws `thrown`. */
+  /** A build whose evaluation returns, but where reading the failure of `module` from its results throws `thrown`. */
   def failureReadThrowing(build: TestCommandBuild[Unit], module: ModuleName, thrown: Throwable): ThrowingTestCommandBuild =
     new ThrowingTestCommandBuild(build, None, Map(module -> thrown))
 }
