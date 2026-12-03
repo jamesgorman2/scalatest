@@ -82,6 +82,11 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
     atLeast(1, json.failureMessages) should include(text)
   }
 
+  protected def theRootShouldHaveAFailureAttachedThatNames(keyword: String => Unit, json: JsonOutputRoot, module: String): Unit = {
+    keyword(s"the root should have a failure attached that names `$module`")
+    atLeast(1, json.failureMessages) should include(module)
+  }
+
   /** @param description how the step describes the failure, which shows `text` */
   protected def moduleShouldHaveAFailureAttachedThatShows(keyword: String => Unit, json: JsonOutputRoot, module: String, description: String, text: String): Unit = {
     keyword(s"`$module` should have a failure attached that shows $description")

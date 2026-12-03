@@ -9,6 +9,7 @@ final class FailuresAttachedToTheRootSpec extends AnyFeatureSpec with GivenWhenT
   Feature("Failures attached to the root") {
     info("The root is the node of the consolidated output that stands for the test command as a whole. The root contains the test command's modules.")
     info("A root failure is an exception that the test command captures while the consolidation is open, and that cannot be attributed to a module, a run or a test.")
+    info("Mill's evaluation of the selected modules' tests returning while a module's tests are still running is also a root failure.")
     info("An example of a root failure is the exception that Mill's evaluation of the selected modules' tests throws.")
 
     info("Rule: The root has the outcome aborted when a failure is attached to it, and no outcome otherwise")

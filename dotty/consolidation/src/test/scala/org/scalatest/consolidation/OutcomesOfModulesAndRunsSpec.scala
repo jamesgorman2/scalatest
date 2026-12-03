@@ -8,6 +8,9 @@ import org.scalatest.matchers.should
 final class OutcomesOfModulesAndRunsSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with TestCommandSteps {
 
   Feature("The outcomes of modules and runs") {
+    info("A module of the consolidated output stands for one selected test module, and contains the runs of that module's tests.")
+    info("A run is one ScalaTest execution of tests, such as the execution of the tests in one test-worker JVM.")
+    info("An outcome says how a node of the consolidated output ended.")
 
     info("Rule: A module has the outcome aborted when a failure is attached to it, and no outcome otherwise")
 

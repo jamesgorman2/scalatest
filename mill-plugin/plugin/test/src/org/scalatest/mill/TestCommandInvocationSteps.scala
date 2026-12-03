@@ -54,6 +54,11 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
     invocation.runWhileTheEvaluationThrows(thrown)
   }
 
+  protected def whenMillsEvaluationReturns(invocation: TestCommandInvocation): Either[TestCommandFailure, Unit] = {
+    When("Mill's evaluation of the selected modules' tests returns")
+    invocation.run()
+  }
+
   protected def theTestIsRunning(keyword: String => Unit, invocation: TestCommandInvocation, test: String): Unit = {
     keyword(s"`$test` is running")
     invocation.holdTestRunning(test)
@@ -66,6 +71,11 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
 
   protected def theTestsOfTheModuleHaveStarted(keyword: String => Unit, invocation: TestCommandInvocation, module: String): Unit = {
     keyword(s"the tests of `$module` have started")
+    invocation.holdTestsStarted(ModuleName(module))
+  }
+
+  protected def theTestsOfTheModuleAreRunning(keyword: String => Unit, invocation: TestCommandInvocation, module: String): Unit = {
+    keyword(s"the tests of `$module` are running")
     invocation.holdTestsStarted(ModuleName(module))
   }
 

@@ -24,6 +24,7 @@ final class FailuresAttachedToTheRootSpec
   Feature("Failures attached to the root") {
     info("The root is the node of the consolidated output that stands for the test command as a whole. The root contains the test command's modules.")
     info("A root failure is an exception that the test command captures while the consolidation is open, and that cannot be attributed to a module, a run or a test.")
+    info("Mill's evaluation of the selected modules' tests returning while a module's tests are still running is also a root failure.")
     info("An example of a root failure is the exception that Mill's evaluation of the selected modules' tests throws.")
 
     info("Rule: A root failure is attached to the root")
@@ -46,6 +47,18 @@ final class FailuresAttachedToTheRootSpec
       }
 
       theTestCommandShouldWriteNoConsolidatedOutput(Then, world, report)
+    }
+
+    info("Rule: Where Mill's evaluation returns while a module's tests are still running, a failure naming that module is attached to the root")
+
+    Scenario("A module whose tests are still running when Mill's evaluation returns is named in the root's failure") {
+      val world = givenTheCoreTestBackground()
+      val invocation = priyaIsRunningTheTestCommandOn(Given, world, report, "core.test")
+      theTestsOfTheModuleAreRunning(And, invocation, "core.test")
+
+      whenMillsEvaluationReturns(invocation)
+
+      theRootShouldHaveAFailureAttachedThatNames(Then, world.outputFiles.jsonRoot(report), "core.test")
     }
 
     info("Rule: After a root failure, each test of a module whose tests started has an outcome")
@@ -130,6 +143,7 @@ final class FailuresAttachedToTheRootSpec
     }
 
     info("Rule: After a root failure, a module has a failure saying that its tests did not run only when its tests never started and it has no failure of its own attached")
+    info("A root failure that occurs while the test command attaches the modules' failures, once their tests have ended, gives no module a failure saying that its tests did not run.")
 
     Scenario("A module whose tests have not started at a root failure has a failure saying they did not run") {
       val world = givenTheCoreTestBackground()
@@ -161,6 +175,16 @@ final class FailuresAttachedToTheRootSpec
       whenMillsEvaluationThrows(invocation, "an exception", anException)
 
       moduleShouldHaveNoFailureAttachedThatSaysItsTestsDidNotRun(Then, world.outputFiles.jsonRoot(report), "api.test")
+    }
+
+    Scenario("A module that fails to compile has a failure saying its tests did not run when Mill's evaluation throws") {
+      val world = givenTheCoreTestBackground()
+      failsToCompile(Given, world, "core.test")
+      val invocation = priyaIsRunningTheTestCommandOn(And, world, report, "core.test")
+
+      whenMillsEvaluationThrows(invocation, "an exception", anException)
+
+      moduleShouldHaveAFailureAttachedThatSaysItsTestsDidNotRun(Then, world.outputFiles.jsonRoot(report), "core.test")
     }
 
     info("Rule: Mill's report that the test command failed names the root only when a failure is attached to it")
