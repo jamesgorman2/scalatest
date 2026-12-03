@@ -227,7 +227,7 @@ For example, `mill scalatest/test core.test util.test`.
 - **An `-f` with `H`, such as `-fH <path>` or `-fHP <path>`**: once every run has ended, the file at `<path>` holds the human-readable output as an `-o` with the same characters writes it to stdout, without Mill's prefix, such as `1] `. Colour is written as ANSI escape codes. Each line ends with the platform's line separator.
 - **`w`** on an `-o` or `-f` with `H`: the human-readable output has no colour of its own. Escape codes that the tests write, such as in a test's stdout or in a message, are still written as they are.
 - **`d`** on an `-o` or `-f` with `H`: the line of each node that has a duration ends with a space and the duration in parentheses, as ScalaTest's `-oD` prints a test's duration, such as `- pushes (12 milliseconds)`. A line that is omitted without `d` is also omitted with it. These nodes have a duration:
-  - the root, from when the test command starts the selected modules' tests to when every run has ended. After a root failure, it ends once every selected module whose tests started has ended its tests. The root's line, `Consolidated tests:`, is shown only where a failure is attached to the root ([JSON.md](JSON.md) § Root);
+  - the root, from when the test command starts consolidating the selected modules' results to when every run has ended. After a root failure, it ends once every selected module whose tests started has ended its tests. The root's line, `Consolidated tests:`, is shown only where a failure is attached to the root ([JSON.md](JSON.md) § Root);
   - a module whose tests started, from when the test command starts its tests to when the last of its test workers ends;
   - a run whose `RunCompleted`, `RunStopped` or `RunAborted` carries a duration, such as `Run 1: (850 milliseconds)`;
   - a suite or test whose closing event carries a duration;
@@ -307,7 +307,7 @@ The test command also fails when:
   - no selected module's tests start;
   - the test command waits until the tests of each selected module whose tests started have ended, then writes the consolidated output.
 
-  An exception that Scala's `NonFatal` does not match, such as an `OutOfMemoryError`, or that is thrown as the test command attaches a failure to the root, is not attached: it escapes the test command, which writes no consolidated output. After the test command has attached the modules' failures, an exception from writing an `-fH` or `-fJ` file fails the test command as a file that cannot be written (above). Any other exception thrown then, such as one from writing stdout, is not a root failure: it escapes the test command.
+  An exception that Scala's `NonFatal` does not match, such as an `OutOfMemoryError`, or that is thrown as the test command attaches a failure to the root, is not attached: it escapes the test command, which writes no consolidated output. After the test command has attached the modules' failures, a non-fatal exception from writing an `-fH` or `-fJ` file fails the test command as a file that cannot be written (above). Any other exception thrown then, such as one from writing stdout, is not a root failure: it escapes the test command.
 
 It also fails when one of the cases below happens to a selected module. The consolidated output is still written, and the module's node is aborted with a failure ([JSON.md](JSON.md) § Module). The other modules' tests still run, unless a root failure occurs.
 
