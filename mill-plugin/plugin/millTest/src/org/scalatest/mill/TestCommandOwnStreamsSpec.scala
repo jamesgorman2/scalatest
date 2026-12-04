@@ -49,7 +49,7 @@ final class TestCommandOwnStreamsSpec extends AnyFreeSpec with should.Matchers {
       val console = consoleAfterTheTestCommandRuns(() => SystemStreams.current.value.err.println("printed to stderr"))
       console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stderr, "printed to stderr" + System.lineSeparator()))
     }
-    "pass a line that a subprocess started with os.Inherit writes to its stdout to the capture as the test command's own stdout write" in {
+    "pass a subprocess's stdout line, under os.Inherit, to the capture as the test command's own stdout write" in {
       val console = consoleAfterTheTestCommandRuns { () =>
         val subprocessStdout = new os.SubProcess.OutputStream(new ByteArrayInputStream("written by a subprocess\n".getBytes(StandardCharsets.UTF_8)))
         os.Inherit.out.value.processOutput(subprocessStdout).foreach(_.run())

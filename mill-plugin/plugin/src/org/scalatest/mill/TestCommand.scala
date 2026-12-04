@@ -41,10 +41,13 @@ private[mill] object TestCommand {
     }.fold(failure => Result.Failure(failure.message), _ => Result.Success(()))
   }
 
-  // `System.out` and `System.err` write to `SystemStreams.current`, Scala's `println` to `Console`, and a subprocess
-  // started with `os.Inherit` to `os.Inherit`. `SystemStreamsUtils.withStreams` binds all three for this thread and the
-  // threads it starts, as Mill's executor binds them for work submitted from this thread. `System.setOut` would capture
-  // every thread in Mill's JVM.
+  // The test command's own output reaches:
+  // - `System.out` and `System.err`, which write to `SystemStreams.current`;
+  // - Scala's `println`, which writes to `Console`;
+  // - a subprocess started with `os.Inherit`, which writes to `os.Inherit`.
+  // `SystemStreamsUtils.withStreams` binds all three for this thread and the threads it starts, as Mill's executor binds
+  // them for work submitted from this thread. `System.setOut` is not used, because it would capture every thread in
+  // Mill's JVM.
   private[mill] def withOwnStreamsCaptured[A](capture: TaskOutputCapture, originalStreams: SystemStreams)(body: => A): A = {
     val charset = Charset.defaultCharset()
     val lineText = new TaskLineText(charset)

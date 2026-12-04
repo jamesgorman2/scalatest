@@ -81,7 +81,7 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
   Feature("The test command's own output is captured against the root") {
 
     // Mill writes a warning naming the input to `SystemStreams.current`'s stderr on the thread that evaluates the input.
-    // With one job, that is the test command's own thread, and the run evaluation, inside the consolidation, is the only
+    // With one job, that thread is the test command's own. The run evaluation, inside the consolidation, is the only
     // evaluation that reaches the module's `forkEnv`.
     val flakyValue = Seq(
       "final case class FlakyValue(value: String)",
@@ -101,7 +101,7 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
 
     Scenario("A line the test command's own thread writes to stderr while the consolidation is open is in the root's output", AreaTag.Capture) {
       val json = withFixtureBuild(FixtureName.capturedOutput) { build =>
-        Given("core.test has an input, flakyInput, whose value Mill warns about the first time it serializes it")
+        Given("core.test has an input, flakyInput, whose value Mill warns about the first time Mill serializes that value")
         build.addSuites("AddSuite")
         build.appendToBuild(flakyValue)
         build.addToTestModule(
