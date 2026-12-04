@@ -22,6 +22,42 @@ final class OutputCapturedOutsideARunSpec
     info("Mill runs the selected test modules' tests in an evaluation nested inside the test command. Before that evaluation, the test command checks each selected JVM test module in another nested evaluation, the check.")
     info("The output that a task of either evaluation, or the test command's own task, writes outside any run is captured against the most specific node it can be tied to.")
 
+    info("Rule: A task's output is captured against the one selected test module whose tests depend on the task")
+    info("A selected test module's tests depend on a task where the task is that module's own or is upstream of that module's tests.")
+    info("A module's own tasks include each task the test command builds to check or run that module's tests.")
+    info("The output that Mill's test runner writes for a module outside any run is output of the task that runs that module's tests.")
+    info("Where the tests of two or more selected test modules depend on the task, or the tests of none do, the task's output is captured against the root.")
+    info("The tests of no selected test module depend on the test command's own task.")
+
+    Scenario("Compiler output of a module upstream of one selected test module is captured against that test module") {
+      val world = givenTheAppAndLibBackground()
+      dependsOnTheModule(Given, world, "app.test", "app")
+      priyaIsRunningTheTestCommandOnOnly(And, world, "app.test")
+
+      whenCompilingWritesTheLine(world, "app", "[warn] unused import")
+
+      shouldHaveTheLineCapturedAgainstIt(Then, world, "app.test", "[warn] unused import")
+    }
+
+    Scenario("Output that Mill's test runner writes for a selected test module outside any run is captured against that module") {
+      val world = givenTheAppAndLibBackground()
+      priyaIsRunningTheTestCommandOn(Given, world.runTestCommandOn, "app.test")
+
+      whenMillsTestRunnerWritesTheLineOutsideAnyRun(world, "app.test", "starting 2 test workers")
+
+      shouldHaveTheLineCapturedAgainstIt(Then, world, "app.test", "starting 2 test workers")
+    }
+
+    Scenario("Compiler output of a module that two selected test modules depend on is captured against the root") {
+      val world = givenTheAppAndLibBackground()
+      bothDependOnTheModule(Given, world, "app.test", "lib.test", "core")
+      priyaIsRunningTheTestCommandOn(And, world.runTestCommandOn, "app.test", "lib.test")
+
+      whenCompilingWritesTheLine(world, "core", "[warn] deprecated API")
+
+      theRootShouldHaveTheLineCapturedAgainstIt(Then, world, "[warn] deprecated API")
+    }
+
     info("Rule: Output that the check writes before the consolidation starts is captured once the consolidation starts")
     info("The test command holds the check's output until the consolidation starts, then captures each line against the node that any other output of the same task is captured against.")
     info("Where the test command stops before the consolidation starts, the test command writes the check's output to Mill's console.")
@@ -67,6 +103,60 @@ final class OutputCapturedOutsideARunSpec
       whenTheTestCommandWritesTheLine(world, "closing 2 test workers")
 
       millsConsoleShouldShowTheLine(Then, world, "closing 2 test workers")
+    }
+
+    info("Rule: Mill's own lines reporting that a task of a nested evaluation failed are neither shown on Mill's console nor captured")
+    info("Mill writes the line `[error] <task> task failed`, such as `[error] app.test.compile task failed`, for each named task that fails in the check or in the evaluation of the tests.")
+
+    Scenario("Mill's line that a compile failed is withheld from Mill's console") {
+      val world = givenTheAppAndLibBackground()
+      priyaIsRunningTheTestCommandOn(Given, world.runTestCommandOn, "app.test")
+
+      whenCompilingFails(world, "app.test")
+      world.stopBeforeTheConsolidationStarts()
+
+      millsConsoleShouldNotShowTheLine(Then, world, "[error] app.test.compile task failed")
+    }
+
+    Scenario("Mill's line that a compile failed is not captured") {
+      val world = givenTheAppAndLibBackground()
+      priyaIsRunningTheTestCommandOn(Given, world.runTestCommandOn, "app.test")
+
+      whenCompilingFails(world, "app.test")
+
+      shouldNotHaveTheLineCapturedAgainstIt(Then, world, "app.test", "[error] app.test.compile task failed")
+    }
+
+    info("Rule: A captured line is the text that the task wrote")
+    info("Mill's console shows each line of a task's output after a prefix that Mill adds, such as `12] `, and Mill may colour the line.")
+    info("A task such as a compile may also write colour codes itself.")
+    info("A captured line keeps neither Mill's prefix nor any colour codes.")
+    info("A task such as a compile may write several lines in one write.")
+    info("Each `\\n` in a write ends a line of the write.")
+    info("Each line of a write is captured as a line of its own, in the order written.")
+    info("A captured line keeps the line ending it was written with, `\\n` or `\\r\\n`.")
+    info("Where the last line of a write has no `\\n`, that line is captured with no line ending.")
+    info("A line that the task wrote to stdout is captured as stdout output.")
+    info("A line that the task wrote to stderr, or logged through Mill's logger at any level, is captured as stderr output.")
+
+    Scenario("A coloured compile warning is captured as its plain text on stderr") {
+      val world = givenTheAppAndLibBackground()
+      priyaIsRunningTheTestCommandOn(Given, world.runTestCommandOn, "app.test")
+      millPrefixesEachLineThatCompilingWrites(And, "app.test", "12] ")
+
+      whenCompilingLogsTheWarningInYellow(world, "app.test", "warn", "unused import")
+
+      shouldHaveTheStderrLineCapturedAgainstIt(Then, world, "app.test", "[warn] unused import")
+    }
+
+    Scenario("Each line of a compile error written in one write is captured as a line of its own") {
+      val world = givenTheAppAndLibBackground()
+      priyaIsRunningTheTestCommandOn(Given, world.runTestCommandOn, "app.test")
+
+      whenCompilingLogsTheseLinesInOneWrite(world, "app.test", "[error] not found: value bar", "[error] one error found")
+
+      shouldHaveTheStderrLineCapturedAgainstIt(Then, world, "app.test", "[error] not found: value bar")
+      shouldHaveTheStderrLineCapturedAgainstItAfterTheLine(And, world, "app.test", "[error] one error found", "[error] not found: value bar")
     }
   }
 }

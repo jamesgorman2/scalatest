@@ -7,19 +7,50 @@ import org.scalatest.consolidation.ModuleSelector
 import scala.collection.immutable.ArraySeq
 import scala.collection.mutable
 
-/** A test command's `TaskOutputCapture`, over a real consolidation and a recording console. */
+/**
+ * A test command's `TaskOutputCapture`, over a real consolidation and a recording console, and the `NestedTaskLines`
+ * of its two nested evaluations, over an in-memory task graph.
+ *
+ * In that graph, a test module's goal tasks are its check task and the task that gives its tests their inputs, which
+ * takes the module's compile as its input. A module's compile takes the compile of each module it depends on.
+ */
 private[mill] final class TaskOutputWorld {
+
+  import TaskOutputWorld.*
 
   val console: RecordingTaskOutputConsole = new RecordingTaskOutputConsole
 
   val capture: TaskOutputCapture = new TaskOutputCapture(console)
 
   private val modulesOfTheBuild = mutable.LinkedHashSet.empty[ModuleName]
+  private val taskInputs = mutable.Map.empty[String, Vector[String]]
+  private val runEvaluationKeys = mutable.Map.empty[String, PromptKey]
   private var selection: Vector[ModuleName] = Vector.empty
   private var consolidation: Option[ConsolidationUnderTest] = None
   private var consolidationEnded: Boolean = false
 
+  /** The `TaskNodes` of the selected modules, built at its first use. */
+  lazy val taskNodes: TaskNodes[String] =
+    new TaskNodes(selection.map(module => module -> Seq(checkOf(module.value), testInputsOf(module.value))).toMap, inputsOf, identity)
+
+  /** The check's `NestedTaskLines`, built at its first use. */
+  lazy val checkEvaluation: NestedTaskLines = new NestedTaskLines(taskNodes, lineText, capture)
+
+  /** The run evaluation's `NestedTaskLines`, built at its first use. */
+  lazy val runEvaluation: NestedTaskLines =
+    new NestedTaskLines(taskNodes.withRunTasks(selection.map(module => module -> runOf(module.value)).toMap), lineText, capture)
+
   def addJvmTestModules(modules: Seq[String]): Unit = modulesOfTheBuild ++= modules.map(ModuleName(_))
+
+  def addModuleDependency(dependent: String, dependency: String): Unit =
+    taskInputs.update(compileOf(dependent), taskInputs.getOrElse(compileOf(dependent), Vector.empty) :+ compileOf(dependency))
+
+  /** The task labelled `label` writes `taskWrite` in the run evaluation, under the key whose prompt line shows that label. */
+  def taskOfTheRunWrites(label: String, taskWrite: TaskWrite): Unit = {
+    val key = runEvaluationKeys.getOrElseUpdate(label, PromptKey(Seq("1", (runEvaluationKeys.size + 1).toString)))
+    runEvaluation.promptLineSet(key, label)
+    runEvaluation.taskWrote(key, taskWrite)
+  }
 
   def runTestCommandOn(modules: Seq[String]): Unit = {
     val selected = modules.map(ModuleName(_)).toVector
@@ -78,12 +109,37 @@ private[mill] final class TaskOutputWorld {
 
   def consolidatedOutput: JsonOutputRoot = startedConsolidation.jsonOutput
 
+  private def inputsOf(task: String): Seq[String] =
+    task match {
+      case TestInputsTask(module) => Seq(compileOf(module))
+      case RunTask(module) => Seq(testInputsOf(module))
+      case other => taskInputs.getOrElse(other, Vector.empty)
+    }
+
   private def startedConsolidation: ConsolidationUnderTest = consolidation.getOrElse(throw new IllegalStateException("the consolidation has not started"))
 }
 
 private[mill] object TaskOutputWorld {
 
   val taskKey: PromptKey = PromptKey(Seq("1", "1"))
+
+  val lineText: TaskLineText = new TaskLineText(StandardCharsets.UTF_8)
+
+  private val TestInputsTask = "test inputs of (.+)".r
+
+  private val RunTask = "run of (.+)".r
+
+  def compileOf(module: String): String = s"$module.compile"
+
+  def checkOf(module: String): String = s"check of $module"
+
+  def testInputsOf(module: String): String = s"test inputs of $module"
+
+  def runOf(module: String): String = s"run of $module"
+
+  val yellow: String = "\u001b[33m"
+
+  val reset: String = "\u001b[0m"
 
   /** The write of `lines` as a task makes it, each line with its line terminator. */
   def taskWriteOf(lines: Seq[String], stream: LineStream): TaskWrite =
