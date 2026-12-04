@@ -121,6 +121,11 @@ Feature: Output captured outside a run
     Mill's console shows each line of a task's output after a prefix that Mill adds, such as `12] `, and Mill may colour the line.
     A task such as a compile may also write colour codes itself.
     A captured line keeps neither Mill's prefix nor any colour codes.
+    A task such as a compile may write several lines in one write.
+    Each `\n` in a write ends a line of the write.
+    Each line of a write is captured as a line of its own, in the order written.
+    A captured line keeps the line ending it was written with, `\n` or `\r\n`.
+    Where the last line of a write has no `\n`, that line is captured with no line ending.
     A line that the task wrote to stdout is captured as stdout output.
     A line that the task wrote to stderr, or logged through Mill's logger at any level, is captured as stderr output.
 
@@ -129,6 +134,16 @@ Feature: Output captured outside a run
       And Mill prefixes each line that compiling `app.test` writes with `12] `
       When compiling `app.test` logs the warning `[warn] unused import` with `warn` in yellow
       Then `app.test` should have the stderr line `[warn] unused import` captured against it
+
+    Scenario: AC-013 Each line of a compile error written in one write is captured as a line of its own
+      Given Priya is running the test command on `app.test`
+      When compiling `app.test` logs these lines in one write:
+        """
+        [error] not found: value bar
+        [error] one error found
+        """
+      Then `app.test` should have the stderr line `[error] not found: value bar` captured against it
+      And `app.test` should have the stderr line `[error] one error found` captured against it after the line `[error] not found: value bar`
 
   Rule: A line is captured only where Mill's console would have shown it
     Mill's log level decides which lines Mill's console would have shown.

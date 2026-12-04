@@ -1,6 +1,6 @@
 # Can the test command capture its nested tasks' output while keeping Mill's progress summary?
 
-Whether a logger the test command passes to its nested evaluations can see each line a task writes before Mill's prompt prints it, tell which task wrote it, keep it off Mill's console, and leave the progress summary working. Answers [Capture nested tasks' output while keeping Mill's progress summary](https://github.com/jamesgorman2/scalatest/issues/370). Read from source; nothing was run.
+Whether a logger the test command passes to its nested evaluations can see each line a task writes before Mill's prompt prints it, tell which task wrote it, keep it off Mill's console, and leave the progress summary working. Answers [Capture nested tasks' output while keeping Mill's progress summary](https://github.com/jamesgorman2/scalatest/issues/370). Read from source. Only the facts marked *Observed* were checked by running Mill.
 
 Three notes hold facts this one builds on and does not repeat:
 
@@ -14,7 +14,7 @@ Three notes hold facts this one builds on and does not repeat:
 - **The writer is known.** Before a task's body runs, Mill calls `setPromptLine(key, suffix, message)` on the same prompt, with `message = terminal.toString`. The wrapper can record key to task, and give each line to the task with the longest matching key (§ 3).
 - **Both nested evaluations are covered.** `MillTestCommandBuild.resultsOf` makes both `execute` calls, so passing the wrapper there covers the check and the test runs. A wrapper for the check can hold lines in memory until the consolidation starts, or release them to Mill's prompt (§ 4).
 - **Where the line is captured, Mill's prefix is absent, and so are Mill's own colour codes.** Colour codes that the task wrote itself are still there, among them Zinc's coloured diagnostics and the colour of `[warn]` and `[error]` tags. The plugin must strip them (§ 5).
-- **Limit: the wrapper must be compiled in a package inside `mill`.** `Logger.prompt`, `Logger.Upstream.unprefixedStreams` and the `Logger.Prompt` trait are `private[mill]`. Under Mill 1.1.10 such a class was observed working as a meta-build source, but not from a published jar. *Inferred:* Mill 1.3.1's build class loader loads a plugin jar's `mill.<x>` package (§ 6).
+- **Limit: the wrapper must be compiled in a package inside `mill`.** `Logger.prompt`, `Logger.Upstream.unprefixedStreams` and the `Logger.Prompt` trait are `private[mill]`. *Observed* on Mill 1.3.1: a `Logger` in package `mill.scalatest` loads from the published plugin jar (§ 6).
 - **Other limits** (§ 7): Mill's `<task> task failed` line arrives through the same call as the task's own lines, and only its text distinguishes it. A cached task writes nothing. A few Mill-level writes bypass the passed logger.
 
 ## Sources
@@ -66,6 +66,7 @@ So the passed logger's `prompt.logPrefixedLine` is the single point every nested
   - For a named task this is its segments, such as `app.compile` (`core/api/src/mill/api/Task.scala` line 471).
   - For a `Task.Anon` it is `Task.Anon@<identity hash>(<enclosing>)` (`Task.scala` lines 551–552). The plugin holds its own goal tasks, so it can compute their strings.
 - This call is made whether or not the ticker is on (`EX` line 298); Mill itself records the pair in `seenIdentifiers` (`PL` line 285).
+- *Observed* on Mill 1.3.1, with the ticker on and off: every `logPrefixedLine` call's key had an earlier `setPromptLine` for exactly that key, carrying the task's label.
 - Keys count from 1 in each `execute0Once` (`EX` lines 177, 282–287), so the two nested evaluations, and a retried one (`EX` lines 158–162), reuse keys. *Inferred:* the wrapper must take the mapping from the latest `setPromptLine` for a key, or use one wrapper per `execute`.
 - A line from a `fork.async` logger, under the key `<task key>-<label>`, belongs to the task with the longest key that prefixes its key (§ 1).
 - Which selected test module depends on that task needs the plan; mapping one to the other is outside this note.
@@ -82,7 +83,9 @@ So the passed logger's `prompt.logPrefixedLine` is the single point every nested
 
 - **Mill's line prefix: absent.** The key, `[n/total]` header and prefix colour are added inside `PromptLogger.logPrefixedLine` (`PL` lines 221–227, 248–270).
 - **Mill's continuation colour and trailing reset: absent.** Both are added there too (`PL` lines 195–211).
-- **Line ends: present.** Each call holds one line with its `\n`, `\r\n` or lone `\r` (`LBO` lines 40–55). An unterminated last line is passed only on `close()` (`LBO` lines 85–87). `flush()` passes nothing (`LBO` lines 79–83).
+- **Line ends: present.** A call from a task's streams holds one line with its `\n`, `\r\n` or lone `\r` (`LBO` lines 40–55). An unterminated last line is passed only on `close()` (`LBO` lines 85–87). `flush()` passes nothing (`LBO` lines 79–83).
+- **One call can hold several lines.** *Observed* on Mill 1.3.1: Zinc's compile error arrived as one call holding six `\n`-terminated lines. *Inferred:* a message logged through `Task.log` reaches the call whole, without passing through a `LineBufferingOutputStream`.
+- **Line terminators differ by source.** *Observed* on Mill 1.3.1 on Windows: a task's `System.out` and `System.err` lines end in `\r\n`, and `Task.log` lines end in `\n`.
 - **Colour the task wrote: present, with any other escape sequence.** Mill strips non-colour ANSI only when printing (`PL` lines 237–246).
   - `PrefixLogger.warn` and `error` wrap their tag in `prompt.warnColor` and `prompt.errorColor` (`PFX` lines 75–89). The wrapper's own prompt supplies those, so it can return the text unchanged.
   - Zinc's diagnostics are coloured when `log.prompt.colored` is true (`libs/javalib/worker/src/mill/javalib/worker/JvmWorkerImpl.scala` line 48; `libs/javalib/worker/src/mill/javalib/zinc/ZincWorker.scala` lines 404, 489–496, 535).
@@ -93,14 +96,15 @@ So the passed logger's `prompt.logPrefixedLine` is the single point every nested
 ## 6. Compiling the wrapper
 
 - `Logger.Upstream` declares the abstract members `prompt` and `unprefixedStreams` as `private[mill]`, and `Logger.Prompt` is a `private[mill]` trait with `private[mill]` abstract members (`LOG` lines 83–98, 180–214). A class outside package `mill` cannot implement them (`MCL` § 2.5).
-- Under Mill 1.1.10, a `Logger` and `Prompt` in package `mill.ntp`, compiled as a meta-build source, compiled and ran: `.planning/event-stream-reporting/research/mill-runner-progress-without-trait.md` § 5.1. From a published jar it was not tried (same note, § 9).
-- Mill 1.3.1 loads the build's classpath, plugin jars included, in a `MillURLClassLoader` that sends only `java.`, `javax.`, `scala.`, `mill.api.daemon` and `sbt.testing.` to the shared loader (`runner/daemon/src/mill/daemon/MillBuildBootstrap.scala` lines 501–506; `core/api/daemon/src/mill/api/daemon/MillURLClassLoader.scala` lines 28–40). *Inferred:* a plugin class in a package such as `mill.scalatest` is loaded from the plugin jar as any other plugin class is.
+- Under Mill 1.1.10, a `Logger` and `Prompt` in package `mill.ntp`, compiled as a meta-build source, compiled and ran: `.planning/event-stream-reporting/research/mill-runner-progress-without-trait.md` § 5.1.
+- Mill 1.3.1 loads the build's classpath, plugin jars included, in a `MillURLClassLoader` that sends only `java.`, `javax.`, `scala.`, `mill.api.daemon` and `sbt.testing.` to the shared loader (`runner/daemon/src/mill/daemon/MillBuildBootstrap.scala` lines 501–506; `core/api/daemon/src/mill/api/daemon/MillURLClassLoader.scala` lines 28–40). *Observed* on Mill 1.3.1: a `Logger` in package `mill.scalatest`, published in the plugin's jar and passed to `execute`, loaded through `MillURLClassLoader` once for each nested evaluation.
 - **Compatibility.** These members are not public API. Adding an abstract member to `Logger.Prompt` breaks the wrapper at link time. The plugin supports Mill 1.3.1 only (`[this] mill-plugin/README.md` § What it supports).
 
 ## 7. Limits
 
 - **Mill's `task failed` line.** Under fail-fast off, which `failFastOffEvaluator` sets, `executeGroup` calls `logger.error(s"$taskLabel task failed")` on the failed task's context logger after the task ends (`GE` lines 735–738). It reaches the wrapper through `logPrefixedLine`, under the failed task's key, as `[` + `errorColor("error")` + `] <task> task failed`.
   - Nothing but its text separates it from the task's own `error` output. With `errorColor` returning the text unchanged (§ 5), it is exactly `[error] <label> task failed`, where `<label>` is the key's `message` (§ 3).
+  - *Observed* on Mill 1.3.1, for a task that throws and for a failed compile: the line ends in `\n`, and its `<label>` is the label of the key's `setPromptLine`. With colour on, `error` is wrapped in ANSI escapes, and the text matches once they are removed. The line arrives before `removePromptLine` for its key.
   - It is written only where `executeGroup` is given a task label, on the path that also gives it the task's `paths`; the other path passes `None` (`GE` lines 456, 623). *Inferred:* only a named task gets the line.
   - A nested evaluation prints no formatted account of a failure: only the top-level evaluation does (`MCL` § 4.3).
 - **Cached tasks write nothing.** A task whose cached result is used runs no body. Its old log is replayed to `logger.streams.err` only when `replayLogs` is set (`GE` lines 363–366).
@@ -112,7 +116,7 @@ So the passed logger's `prompt.logPrefixedLine` is the single point every nested
 
 ## 8. What was not determined
 
-- Whether the route runs as read. Nothing here was run on Mill 1.3.1.
-- Whether a wrapper in a `mill` package compiles and loads from the plugin's published jar (§ 6).
+- Whether a wrapper that does not forward `logPrefixedLine` keeps the line off Mill's console while the progress summary keeps working (§ 2).
+- Whether a `Task.fork.async` logger's lines arrive under `<task key>-<label>` (§ 1, § 3).
 - Whether Zinc recompiles when only `-color:never` changes (§ 5).
 - Whether `NPC`'s observations at Mill 1.1.10 hold at 1.3.1. The `PrefixLogger` key and `withPromptUnpaused` code read here matches what `NPC` § 2 and § 6 cite.
