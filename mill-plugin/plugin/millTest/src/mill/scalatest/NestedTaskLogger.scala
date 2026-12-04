@@ -7,7 +7,7 @@ import org.scalatest.mill.TaskLabel
 
 /**
  * The logger of one task of a nested evaluation, as Mill's evaluation builds it over the logger passed to `execute`.
- * Each write is made while the task's prompt line is set, as Mill makes it while the task runs.
+ * It makes each write with the task's prompt line set, as Mill does while the task runs.
  */
 final class NestedTaskLogger(evaluationLogger: Logger, key: PromptKey, label: TaskLabel) {
 

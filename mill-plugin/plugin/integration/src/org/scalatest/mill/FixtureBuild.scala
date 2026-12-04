@@ -185,7 +185,7 @@ object FixtureBuild {
 
   def jobsArguments(jobs: Int): Seq[String] = Seq("-j", jobs.toString)
 
-  // Mill runs the tasks of one command line in turn where `+` separates them.
+  // Mill runs tasks that `+` separates on one command line in turn.
   private def oneCommandLineOf(tasks: Seq[String]): Seq[String] = tasks.take(1) ++ tasks.drop(1).flatMap(task => Seq("+", task))
 
   private val lineFeed: String = "\n"

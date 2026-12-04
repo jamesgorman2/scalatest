@@ -33,7 +33,7 @@ final class CapturingLoggerSpec extends AnyFreeSpec with should.Matchers {
 
   "The capturing logger" - {
     "when a nested task writes a line" - {
-      "passes the write to the nested task lines under the nested task's key" in {
+      "passes the write to `NestedTaskLines` under the nested task's key" in {
         val underTest = new LoggerUnderTest
         underTest.nestedTaskWrites("[warn] unused import\n")
         underTest.passedOn.writes.map((key, _) => key) shouldBe Seq(PromptKey(nestedTaskKey))

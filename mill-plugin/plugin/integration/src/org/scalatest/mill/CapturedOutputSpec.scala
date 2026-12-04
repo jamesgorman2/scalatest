@@ -137,7 +137,7 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
 
     val warning = "match may not be exhaustive"
 
-    Scenario("A compile warning of a module upstream of a selected test module is captured against that module", AreaTag.Capture) {
+    Scenario("A compile warning of a module upstream of a selected test module is captured against that test module", AreaTag.Capture) {
       val (result, json) = withFixtureBuild(FixtureName.capturedOutput) { build =>
         Given(s"the compile of the module lib warns that a $warning")
         build.addScalaModule("lib")

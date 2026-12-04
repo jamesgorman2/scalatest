@@ -30,8 +30,8 @@ private[mill] final class MillTestCommandBuild(
   def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[MillTestModule]] =
     MillModuleSelection.select(evaluator, moduleSelectors)
 
-  // Mill names an anonymous task by its identity, so each module's goal tasks are built once, here, and the check and
-  // run evaluations use the very tasks that `TaskNodes` holds.
+  // Mill names an anonymous task by its identity. Each module's goal tasks are therefore built once, here, so that the
+  // check and run evaluations use the same tasks that `TaskNodes` holds.
   def check(modules: Seq[SelectedModule[MillTestModule]]): SelectedModule[MillTestModule] => Either[String, ModuleCheck] = {
     val goalTasks = modules.map(module => module -> GoalTasks(ModuleCheckTask.of(module.handle), JvmTestModuleInputs.task(module.handle))).toMap
     val taskNodes = new TaskNodes[Task[?]](goalTasks.map((module, tasks) => module.name -> tasks.all), _.inputs, task => TaskLabel(task.toString))
