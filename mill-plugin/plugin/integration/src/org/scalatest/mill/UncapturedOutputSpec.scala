@@ -8,7 +8,7 @@ import org.scalatest.mill.tags.Capture
 final class UncapturedOutputSpec extends AnyFreeSpec with should.Matchers with CapturedOutputBuilds {
 
   "Output that the test command does not capture" - {
-    "reaches Mill's console after the check returns, when the check wrote it and the test command stopped before the consolidation started" in {
+    "reaches Mill's console when the check wrote it and the test command stopped before the consolidation started" in {
       val result = withCapturedOutputFixture { fixture =>
         fixture.checkWritesTheLineThenTheTestCommandStops("resolving core.test")
         fixture.runTestCommandOn("core.test")
@@ -19,7 +19,7 @@ final class UncapturedOutputSpec extends AnyFreeSpec with should.Matchers with C
       }
     }
 
-    "reaches Mill's stderr when Mill writes it to stderr for the test command before the consolidation starts" in {
+    "reaches Mill's stderr when Mill writes it for the test command before the consolidation starts" in {
       val result = withCapturedOutputFixture { fixture =>
         fixture.addInputThatMillWarnsAboutTheFirstTimeItSerializesTheValue()
         fixture.serializeTheInputFirstBeforeTheConsolidationStarts()

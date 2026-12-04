@@ -10,23 +10,28 @@ private[mill] final class CapturedOutputFixture private (build: FixtureBuild) {
 
   private var millsTickerArguments: Seq[String] = Nil
 
+  private var moduleWithTheConsolidationOpen: Option[String] = None
+
   def addInputThatMillWarnsAboutTheFirstTimeItSerializesTheValue(): Unit = {
     build.appendToBuild(flakyValue)
     build.addToTestModule("def flakyInput = Task.Input { FlakyValue(\"flaky\") }")
   }
 
-  // The check, before the consolidation starts, evaluates the module's `testArgsDefault`.
+  // The check evaluates the module's `testArgsDefault` before the consolidation starts.
   def serializeTheInputFirstBeforeTheConsolidationStarts(): Unit =
     build.addToTestModule("def testArgsDefault = Task { flakyInput(); Seq.empty[String] }")
 
-  // The run evaluation, inside the consolidation, is the only evaluation that reaches the module's `forkEnv`.
-  def runTestCommandSerializingTheInputFirstWhileTheConsolidationIsOpenOn(module: String): JsonNode = {
+  def openTheConsolidationOn(module: String): Unit = moduleWithTheConsolidationOpen = Some(module)
+
+  // Only the run evaluation, which runs while the consolidation is open, reaches the module's `forkEnv`.
+  def serializeTheInputFirst(): JsonNode = {
+    val module = moduleWithTheConsolidationOpen.getOrElse(throw new IllegalStateException("No module has the consolidation open"))
     build.addToTestModule("def forkEnv = Task { super.forkEnv() ++ Map(\"FLAKY\" -> flakyInput().value) }")
     runTestCommandWritingJsonOutputOn(module)._2
   }
 
-  // The check evaluates the module's `testArgsDefault`. The test command cannot run a module whose `testArgsDefault`
-  // ScalaTest does not recognise, so it stops before the consolidation starts.
+  // The check evaluates the module's `testArgsDefault`. ScalaTest does not recognise `--not-a-scalatest-argument`, so
+  // the test command cannot run the module and stops before the consolidation starts.
   def checkWritesTheLineThenTheTestCommandStops(line: String): Unit =
     build.addToTestModule(s"def testArgsDefault = Task { println(\"$line\"); Seq(\"--not-a-scalatest-argument\") }")
 
@@ -83,8 +88,8 @@ private[mill] object CapturedOutputFixture {
 }
 
 /**
- * Gives each scenario of a suite the one `captured-output` build that the suite's scenarios share, reset to the
- * fixture's build file and `core.test` sources with no JSON output.
+ * Gives each scenario of a suite the suite's shared `captured-output` build. Before each scenario, the build file and
+ * `core.test` sources are reset to the fixture's, and the JSON output file is removed.
  */
 private[mill] trait CapturedOutputBuilds extends SharedFixtureBuilds { this: Suite & should.Matchers =>
 

@@ -147,8 +147,8 @@ private[mill] object TaskOutputWorld {
   private final case class NestedEvaluations(check: NestedTaskLines, run: NestedTaskLines)
 
   /**
-   * A world whose test command stopped before the consolidation started and before any task wrote. Its console then
-   * records, unchanged, each write that the nested evaluations' `NestedTaskLines` pass on to the capture.
+   * A world whose capture passes each write it is given straight to the recording console, so the console records each
+   * write that the nested evaluations' `NestedTaskLines` pass on.
    */
   def showingEachNestedTaskWriteOnTheConsole(): TaskOutputWorld = new TaskOutputWorld(showsEachNestedTaskWriteOnTheConsole = true)
 

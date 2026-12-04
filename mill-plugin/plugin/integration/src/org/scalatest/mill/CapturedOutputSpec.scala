@@ -41,7 +41,7 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
     }
 
   Feature("Human-readable output of a run") {
-    info("The test command shows each run on Mill's console under its module's line, with the run's suites and tests and the lines that the run's worker wrote.")
+    info("The test command shows each run on Mill's console under its module's line. Under each run are its suites, its tests and the lines its worker wrote.")
 
     info("Rule: What a run's worker writes to stdout and stderr is shown under the run's heading, such as `Run 1:`")
 

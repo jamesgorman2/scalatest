@@ -35,10 +35,10 @@ final class OutputOutsideARunSpec extends AnyFeatureSpec with GivenWhenThen with
       val json = withCapturedOutputFixture { fixture =>
         Given("`core.test` has an input, `flakyInput`, whose value Mill warns about the first time it serializes the value")
         fixture.addInputThatMillWarnsAboutTheFirstTimeItSerializesTheValue()
-        // The When's run of the test command opens the consolidation before its run evaluation serializes `flakyInput`.
         And("the consolidation of Priya's test command on `core.test` is open")
+        fixture.openTheConsolidationOn("core.test")
         When("Mill first serializes `flakyInput`")
-        fixture.runTestCommandSerializingTheInputFirstWhileTheConsolidationIsOpenOn("core.test")
+        fixture.serializeTheInputFirst()
       }
 
       Then("the root should have the line naming `core.test.flakyInput` captured against it")
