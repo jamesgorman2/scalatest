@@ -6,7 +6,7 @@ private[mill] enum LineOrigin {
   case TestCommandStreams
 }
 
-/** Mill's console, which shows a line that is not captured. */
+/** Mill's console, which shows the lines that are not captured. */
 private[mill] trait TaskOutputConsole {
 
   def write(origin: LineOrigin, line: WrittenLine): Unit

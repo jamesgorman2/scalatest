@@ -29,7 +29,7 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
     world
   }
 
-  private def refusesTheConsolidationsEndWithoutRunningIt(world: TaskOutputWorld): Unit = {
+  private def refusesToEndTheConsolidationWithoutRunningTheEndAction(world: TaskOutputWorld): Unit = {
     var ended = false
     an[IllegalStateException] should be thrownBy world.capture.endConsolidation { ended = true }
     ended shouldBe false
@@ -42,7 +42,7 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
         world.nestedTaskWrites(appTest, "resolving app.test")
         world.console.written shouldBe empty
       }
-      "add the held lines in arrival order once the consolidation starts, then each later line as it arrives" in {
+      "capture the held lines in arrival order once the consolidation starts, then each later line as it arrives" in {
         val world = worldRunningOnAppTest()
         world.nestedTaskWrites(appTest, "first")
         world.nestedTaskWrites(appTest, "second", LineStream.Stderr)
@@ -50,7 +50,7 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
         world.nestedTaskWrites(appTest, "third")
         world.endTestCommand().capturedLinesOf(appTestName) shouldBe Seq(CapturedLine.Stdout("first\n"), CapturedLine.Stderr("second\n"), CapturedLine.Stdout("third\n"))
       }
-      "add a held line of the root to the root" in {
+      "capture a held line against the root when its node is the root" in {
         val world = worldRunningOnAppTest()
         world.nestedTaskWrites(OutputNode.Root, "resolving core")
         world.startConsolidation()
@@ -73,18 +73,18 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
     }
 
     "the consolidation has not started" should {
-      "refuse the consolidation's end, without running it" in {
-        refusesTheConsolidationsEndWithoutRunningIt(worldRunningOnAppTest())
+      "refuse to end the consolidation, without running the end action" in {
+        refusesToEndTheConsolidationWithoutRunningTheEndAction(worldRunningOnAppTest())
       }
     }
 
     "the consolidation is open" should {
-      "add a nested task's line of the root to the root" in {
+      "capture a nested task's line against the root when its node is the root" in {
         val world = worldWithAnOpenConsolidation()
         world.nestedTaskWrites(OutputNode.Root, "[warn] deprecated API", LineStream.Stderr)
         world.endTestCommand().capturedLines shouldBe Seq(CapturedLine.Stderr("[warn] deprecated API\n"))
       }
-      "add the test command's own line to the root, and not show it on the console" in {
+      "capture the test command's own line against the root, and not show it on the console" in {
         val world = worldWithAnOpenConsolidation()
         world.testCommandWrites("starting 2 test workers")
         world.console.written shouldBe empty
@@ -93,7 +93,7 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
     }
 
     "the test command stops before the consolidation starts" should {
-      "show each held line on the console in arrival order, with the origin, line and stream it arrived with" in {
+      "show each held line on the console in arrival order, with its origin and stream" in {
         val world = worldRunningOnAppTest()
         world.nestedTaskWrites(appTest, "resolving app.test", LineStream.Stdout, checkKey)
         world.nestedTaskWrites(OutputNode.Root, "[warn] deprecated API", LineStream.Stderr, compileKey)
@@ -114,15 +114,15 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
         world.stopBeforeTheConsolidationStarts()
         an[IllegalStateException] should be thrownBy world.startConsolidation()
       }
-      "refuse the consolidation's end, without running it" in {
+      "refuse to end the consolidation, without running the end action" in {
         val world = worldRunningOnAppTest()
         world.stopBeforeTheConsolidationStarts()
-        refusesTheConsolidationsEndWithoutRunningIt(world)
+        refusesToEndTheConsolidationWithoutRunningTheEndAction(world)
       }
     }
 
     "the consolidation has ended" should {
-      "show a nested task's line on the console, with the origin, line and stream it arrived with" in {
+      "show a nested task's line on the console, with its origin and stream" in {
         val world = worldWithAnOpenConsolidation()
         world.endConsolidation()
         world.nestedTaskWrites(appTest, "[warn] unused import", LineStream.Stderr, compileKey)
@@ -131,7 +131,7 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
     }
 
     "a line is written while the consolidation ends" should {
-      "show a line that the ending thread writes on the console, and not add it" in {
+      "show a line that the ending thread writes on the console, and not capture it" in {
         val world = worldWithAnOpenConsolidation()
         world.endConsolidation(whileEnding = world.nestedTaskWrites(appTest, "closing 2 test workers"))
         world.console.lines shouldBe Seq("closing 2 test workers")

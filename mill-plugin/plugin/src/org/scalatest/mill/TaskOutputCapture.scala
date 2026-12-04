@@ -6,10 +6,10 @@ import org.scalatest.mill.TaskOutputCapture.HeldLine
 import org.scalatest.mill.TaskOutputCapture.Phase
 
 /**
- * Decides, by the consolidation's phase, whether each line that the test command's nested tasks or its own streams
- * write is held, captured against its node, or shown on the console.
+ * Decides what happens to each line that the test command's nested tasks or its own streams write. By the
+ * consolidation's phase, the line is held, captured against its node, or shown on the console.
  *
- * Every method takes this capture's lock, before the consolidation's lock or the console's.
+ * Lock order: every method takes this capture's lock first, then the consolidation's or the console's.
  */
 private[mill] final class TaskOutputCapture(console: TaskOutputConsole) {
 
@@ -45,14 +45,14 @@ private[mill] final class TaskOutputCapture(console: TaskOutputConsole) {
     }
 
   /**
-   * Runs `end`, the action that ends the consolidation, once every later line goes to the console. A line written
-   * while `end` runs, by any thread, never reaches the consolidation.
+   * Sends every later line to the console, then runs `end`, the action that ends the consolidation. A line written
+   * while `end` runs, on any thread, goes to the console and never reaches the consolidation.
    */
   def endConsolidation[A](end: => A): A =
     synchronized {
       phase match {
         case Phase.Capturing(_) => phase = Phase.Console
-        case other => throw new IllegalStateException(s"the capture was given the consolidation's end while ${ other.description }")
+        case other => throw new IllegalStateException(s"the capture was asked to end the consolidation while ${ other.description }")
       }
       end
     }

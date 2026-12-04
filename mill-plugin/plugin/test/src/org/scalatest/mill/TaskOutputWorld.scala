@@ -23,7 +23,7 @@ private[mill] final class TaskOutputWorld {
 
   def runTestCommandOn(modules: Seq[String]): Unit = {
     val selected = modules.map(ModuleName(_)).toVector
-    require(selected.forall(modulesOfTheBuild.contains), s"the build has no module among ${ modules.mkString(", ") }")
+    require(selected.forall(modulesOfTheBuild.contains), s"the build has no module ${ selected.filterNot(modulesOfTheBuild.contains).map(_.value).mkString(", ") }")
     selection = selected
   }
 
