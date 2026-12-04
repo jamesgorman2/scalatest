@@ -47,7 +47,9 @@ Publish the fork and the library first (§ Publishing, step 1). Then, in `mill-p
 ./mill --no-daemon plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked
 ```
 
-`plugin.test` holds the in-process tests and the contract tests that write real files. The in-process tests include scenarios that run the test command over test doubles of Mill. Its classpath holds none of Mill's classes outside `mill-core-api-daemon` and the libraries it depends on, `mill-core-constants` and `mill-moduledefs`, and no os-lib class, so a class it tests that names such a type fails its tests. `plugin.millTest` holds the in-process tests of the classes in `mill.scalatest`, with the Mill classes that the plugin compiles against on its classpath. It cannot load `plugin.test`'s test helpers. `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.
+- `plugin.test` holds the in-process tests and the contract tests that write real files. The in-process tests include scenarios that run the test command over test doubles of Mill. Its classpath has no os-lib classes. Its only Mill classes are `mill-core-api-daemon` and that library's dependencies, `mill-core-constants` and `mill-moduledefs`. A test of a class that uses any other Mill type, or any os-lib type, fails.
+- `plugin.millTest` holds the in-process tests of the classes in `mill.scalatest`. Its classpath has the Mill classes that the plugin compiles against. It cannot use `plugin.test`'s test helpers.
+- `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.
 
 The contract tests that write real files are in `org.scalatest.mill.filesystem` and carry its `FilesystemTest` tag. `-l` leaves them out, and `-n` runs only them:
 
@@ -165,7 +167,7 @@ Run every test (`plugin.test.testForked + plugin.millTest.testForked + plugin.in
 - any library file the tables do not name, such as `Consolidation` or `TreeAssembler`;
 - the event-log format: `dotty/core/src/main/scala/org/scalatest/tools/TestEventLogEmitter.scala` and `dotty/core/src/main/scala/org/scalatest/events/TestEventLog*.scala`;
 - `jvm/core/src/main/scala/org/scalatest/tools/Framework.scala`, because every test worker enters ScalaTest through it and, while the event-log emitter is on, it gives a run's suites one shared `Stopper`, so a stop request stops the whole run;
-- in `mill-plugin/`: `.mill-version`, `mill`, `mill.bat`, and, in `build.mill`, the `Versions` object and the `plugin.test`, `plugin.millTest` and `plugin.integration` modules;
+- in `mill-plugin/`: `.mill-version`, `mill`, `mill.bat`, and, in `build.mill`, the `Versions` and `TestDependencies` objects and the `plugin.test`, `plugin.millTest` and `plugin.integration` modules;
 - the shared integration test helpers, which scenarios of every area use: `FixtureBuild`, `FixtureBuilds`, `FixtureName`, `IntegrationEnvironment`, `SharedFixtureBuilds`, `TestCommandResult` and `WorkspaceReset`;
 - the tags in `mill-plugin/plugin/integration/src/org/scalatest/mill/tags/`, because a wrong tag drops scenarios from a `-n` run;
 - the JSON output's keys or shape, because the scenarios of most areas read the `-fJ` output;
