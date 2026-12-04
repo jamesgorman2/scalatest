@@ -105,7 +105,7 @@ private[mill] final class TaskOutputWorld {
     nestedTaskWritesInOneWrite(node, Seq(text), stream, key)
 
   def nestedTaskWritesInOneWrite(node: OutputNode, lines: Seq[String], stream: LineStream = LineStream.Stdout, key: PromptKey = TaskOutputWorld.taskKey): Unit =
-    TaskOutputWorld.nestedTaskWritesTo(capture, node, lines, stream, key)
+    TaskOutputWorld.nestedTaskWritesInOneWriteTo(capture, node, lines, stream, key)
 
   def nestedTaskOfModuleWrites(module: String, text: String): Unit = nestedTaskWrites(OutputNode.Module(ModuleName(module)), text)
 
@@ -170,7 +170,7 @@ private[mill] object TaskOutputWorld {
 
   def capturedLinesOf(lines: Seq[String], stream: LineStream): Seq[CapturedLine] = lines.map(line => stream.capturedLineOf(s"$line\n"))
 
-  def nestedTaskWritesTo(capture: TaskOutputCapture, node: OutputNode, lines: Seq[String], stream: LineStream = LineStream.Stdout, key: PromptKey = taskKey): Unit =
+  def nestedTaskWritesInOneWriteTo(capture: TaskOutputCapture, node: OutputNode, lines: Seq[String], stream: LineStream = LineStream.Stdout, key: PromptKey = taskKey): Unit =
     capture.nestedTaskWrote(key, node, capturedLinesOf(lines, stream), taskWriteOf(lines, stream))
 
   def testCommandWritesTo(capture: TaskOutputCapture, text: String, stream: LineStream = LineStream.Stdout): Unit =

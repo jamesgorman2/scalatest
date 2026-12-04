@@ -87,7 +87,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
 
     val capture: TaskOutputCapture = new TaskOutputCapture(console)
 
-    def nestedTaskOfModuleWrites(module: String, line: String): Unit = TaskOutputWorld.nestedTaskWritesTo(capture, OutputNode.Module(ModuleName(module)), Seq(line))
+    def nestedTaskOfModuleWrites(module: String, line: String): Unit = TaskOutputWorld.nestedTaskWritesInOneWriteTo(capture, OutputNode.Module(ModuleName(module)), Seq(line))
 
     def testCommandWrites(line: String): Unit = TaskOutputWorld.testCommandWritesTo(capture, line)
 

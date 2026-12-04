@@ -2,6 +2,7 @@ package org.scalatest.mill
 
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.consolidation.CapturedLine
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
@@ -115,13 +116,17 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
 
     "another thread writes to it while a line is being passed" should {
       "let that thread write" in {
+        val otherWriterWrote = new AtomicBoolean(false)
         var otherWriterWroteWhileTheLineWasPassed = false
-        lazy val otherWriter: Thread = new Thread(() => testCommandStream.write(bytesOf("closing")))
+        lazy val otherWriter: Thread = new Thread(() => {
+          testCommandStream.write(bytesOf("closing"))
+          otherWriterWrote.set(true)
+        })
         lazy val testCommandStream: TestCommandStream = {
           val console = new ConsoleFirstDoing(() => {
             otherWriter.start()
             otherWriter.join(TimeUnit.SECONDS.toMillis(10))
-            otherWriterWroteWhileTheLineWasPassed = !otherWriter.isAlive
+            otherWriterWroteWhileTheLineWasPassed = otherWriterWrote.get
           })
           new TestCommandStream(LineStream.Stdout, TaskOutputWorld.lineText, new TaskOutputCapture(console))
         }
