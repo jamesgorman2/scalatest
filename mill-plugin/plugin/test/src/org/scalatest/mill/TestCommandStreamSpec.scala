@@ -115,16 +115,18 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
 
     "another thread writes to it while a line is being passed" should {
       "let that thread write" in {
+        var otherWriterWroteWhileTheLineWasPassed = false
         lazy val otherWriter: Thread = new Thread(() => testCommandStream.write(bytesOf("closing")))
         lazy val testCommandStream: TestCommandStream = {
           val console = new ConsoleFirstDoing(() => {
             otherWriter.start()
             otherWriter.join(TimeUnit.SECONDS.toMillis(10))
+            otherWriterWroteWhileTheLineWasPassed = !otherWriter.isAlive
           })
           new TestCommandStream(LineStream.Stdout, TaskOutputWorld.lineText, new TaskOutputCapture(console))
         }
         testCommandStream.write(bytesOf("starting\n"))
-        otherWriter.isAlive shouldBe false
+        otherWriterWroteWhileTheLineWasPassed shouldBe true
       }
     }
   }

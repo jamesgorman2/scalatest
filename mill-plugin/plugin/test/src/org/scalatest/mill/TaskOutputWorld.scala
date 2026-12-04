@@ -170,7 +170,6 @@ private[mill] object TaskOutputWorld {
 
   def capturedLinesOf(lines: Seq[String], stream: LineStream): Seq[CapturedLine] = lines.map(line => stream.capturedLineOf(s"$line\n"))
 
-  /** The nested task under `key`, of `node`, writes `lines` to `capture` in one write. */
   def nestedTaskWritesTo(capture: TaskOutputCapture, node: OutputNode, lines: Seq[String], stream: LineStream = LineStream.Stdout, key: PromptKey = taskKey): Unit =
     capture.nestedTaskWrote(key, node, capturedLinesOf(lines, stream), taskWriteOf(lines, stream))
 

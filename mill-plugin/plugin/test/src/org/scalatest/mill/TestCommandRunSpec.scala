@@ -72,15 +72,13 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     }
   }
 
-  private def jsonOutputOf(build: TestCommandBuild[Unit], modules: String*): JsonOutputRoot = jsonOutputOver(build, newTestCommandCapture, modules*)
+  private def jsonOutputOf(build: TestCommandBuild[Unit], modules: String*): JsonOutputRoot = jsonOutputOver(build, TestCommandUnderTest.newCaptureOverARecordingConsole, modules*)
 
   private def jsonOutputOver(build: TestCommandBuild[Unit], newCapture: () => TaskOutputCapture, modules: String*): JsonOutputRoot = {
     val outputTargets = new RecordingOutputTargets
     new TestCommandUnderTest(build, outputTargets.at, newCapture = newCapture).execute(modules ++ Seq("-fJ", "report.json")*)
     JsonOutputRoot.read(outputTargets.written(TestCommandUnderTest.workspaceRoot.resolve("report.json")))
   }
-
-  private val newTestCommandCapture: () => TaskOutputCapture = () => new TaskOutputCapture(new RecordingTaskOutputConsole)
 
   /** The capture of one run of the test command, over a recording console. */
   private final class CaptureOfOneRun {

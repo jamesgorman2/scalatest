@@ -16,7 +16,7 @@ private[mill] final class TestCommandUnderTest(
     clearedModuleFolder: ModuleName => Path = module => TestCommandUnderTest.modulesFolder.resolve(module.value),
     now: () => Instant = () => Instant.EPOCH,
     writeStdout: String => Unit = _ => (),
-    newCapture: () => TaskOutputCapture = () => new TaskOutputCapture(new RecordingTaskOutputConsole)
+    newCapture: () => TaskOutputCapture = TestCommandUnderTest.newCaptureOverARecordingConsole
 ) {
 
   private val stdoutLines = mutable.Buffer.empty[String]
@@ -57,4 +57,6 @@ private[mill] object TestCommandUnderTest {
   val modulesFolder: Path = workspaceRoot.resolve("out").resolve("modules")
 
   val lineSeparator: String = "\n"
+
+  val newCaptureOverARecordingConsole: () => TaskOutputCapture = () => new TaskOutputCapture(new RecordingTaskOutputConsole)
 }
