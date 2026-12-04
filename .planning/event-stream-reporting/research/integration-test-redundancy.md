@@ -504,7 +504,7 @@ The others:
 - **Consolidation methods with no unit test.** `Consolidation.modulesFailingTheTestCommand`, `hasEndedAbnormally` and `hasTestResult` are tested only by `C/ModulesFailingTheTestCommandSpec.scala`, `C/ModuleEndedAbnormallySpec.scala` and `C/ModuleTestResultSpec.scala`, all `AnyFeatureSpec`. The human-readable writer and `TreeAssembler` do not have an `AnyWordSpec`. The human-readable BDD specs (`C/HumanReadable*Spec.scala`, 200 scenarios) are their only tests.
   - So the Mill D rows in § 1.2 repeat BDD specs. Deleting the BDD twins too would leave that behaviour untested.
   - `C/ModuleEndedAbnormallySpec.scala:117` and `C/ModuleTestResultSpec.scala:180` both test the same blocking read, each with a thread and a 10 s `eventually`.
-- **The list called "what ScalaTest 3.2.20 tells them" is never compared with 3.2.20.** See § 4.1. The real R-001 check is `CT/UpstreamCompatibilitySpec.scala:51`, `:65`.
+- **The list called "what ScalaTest 3.2.20 tells them" is never compared with 3.2.20.** See § 4.1. The real R-151 check is `CT/UpstreamCompatibilitySpec.scala:51`, `:65`.
 - **Mill-typed plugin logic with no unit seam.** `TestCommand`, `ModuleSelection`, `EvaluatedTasks`, `SelectedTestModule` and the class body of `JvmTestModuleRun` take Mill types, so integration alone tests their logic today (§ 1.4). That includes:
   - the step order at `S/TestCommand.scala:124-133`
   - the per-module orchestration at `:27-72`, including the message choice at `:65-71`

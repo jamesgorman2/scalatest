@@ -34,7 +34,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 - Skipping such a module with a warning yields a report that looks complete when it is not.
 - Showing such a module with an outcome of its own (R-098e) lets the other modules run, but spends a whole test run on a command already bound to fail.
 
-**Reasoning** Every requirement then holds for every run in the consolidated output, and the failure comes before any time is spent on tests (`../SPECIFICATION.md` R-059).
+**Reasoning** Every requirement then holds for every run in the consolidated output, and the failure comes before any time is spent on tests (`../SPECIFICATION.md` R-167).
 
 **Costs** A build mixing test frameworks, or testing Scala.js modules in a JS environment other than `NodeJs` or `JsDom`, cannot use a bare `__.test` and must narrow its module selectors.
 
@@ -108,7 +108,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Reasoning** Of the Mill mechanisms examined, only an exclusive command that takes the `Evaluator` has a start, an end and the failure path (`../research/mill-command-lifetime.md` § 2, § 3). Confining the plugin's replacement of a module's test task to that command keeps `../SPECIFICATION.md` R-003 and R-060 without the replacement having to stand aside for other launches.
 
-**Costs** Users run a command other than `mill __.test`. That command is built on evaluator commands that Mill documents as experimental, and does not give consolidated output when an earlier goal on the command line fails without `--keep-going` (`../SPECIFICATION.md` R-062). `+` cannot join module selectors, one set of class globs and framework arguments applies to every module (R-055), and nothing covers `testLocal` or `testCached`.
+**Costs** Users run a command other than `mill __.test`, built on evaluator commands that Mill documents as experimental, and the test command does not give consolidated output when an earlier goal on the command line fails without `--keep-going` (`../SPECIFICATION.md` R-062). `+` cannot join module selectors, one set of class globs and framework arguments applies to every module (R-055), and nothing covers `testLocal` or `testCached`.
 
 **Settled by** [Which runs does one set of consolidated output cover, and how does the user start it?](https://github.com/jamesgorman2/scalatest/issues/35).
 
@@ -116,7 +116,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ## A test module's definition does not need to change for the test command to run it.
 
-**Alternatives** A plugin trait mixed into each test module, exposing the protected `testTask` and `aheadOfTimeDiscoveredTestClassesIfNeeded`, needs every module definition changed; a selected module without it would be neither run, as `../SPECIFICATION.md` § Scope requires, nor failed by R-059.
+**Alternatives** A plugin trait mixed into each test module, exposing the protected `testTask` and `aheadOfTimeDiscoveredTestClassesIfNeeded`, needs every module definition changed; a selected module without it would be neither run, as `../SPECIFICATION.md` § Scope requires, nor failed by R-167.
 
 **Reasoning** `../SPECIFICATION.md` § Scope and the entry "Only an explicit test command produces consolidated output…" have the test command run any test module its selectors name, so the plugin must reach each module's tests from outside it (R-092). Without a trait, evaluating the module's public `testForked` or `testOnly` with the plugin's own `TaskCtx` did so on every runtime, and driving Mill's test queue from the plugin did so on the JVM. Both kept each run's output off the console, gave it to the plugin (R-040, R-097a), and matched Mill's own task (R-053a, R-053b). Driving the test queue also held R-044 (`capture-and-console.md` "`../SPECIFICATION.md` R-040, R-097a and R-044 hold on every runtime, though meeting them needs Mill API that Mill does not keep stable.").
 
@@ -157,11 +157,11 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## On an unsupported Mill release, the test command warns on the console and in every file output, and its behaviour beyond the warning is undefined (`../SPECIFICATION.md` R-093).
+## On an unsupported Mill release, the test command warns on the console and in every file output, and its behaviour beyond the warning is undefined (`../SPECIFICATION.md` R-157, R-158).
 
 **Alternatives**
 
-- Failing before any test starts on every unsupported Mill release, as `../SPECIFICATION.md` R-059 does for an unsupported test module, blocks every Mill upgrade until a release of the fork lists the new one.
+- Failing before any test starts on every unsupported Mill release, as `../SPECIFICATION.md` R-167 does for an unsupported test module, blocks every Mill upgrade until a release of the fork lists the new one.
 - Failing the meta-build also breaks Mill's own test tasks and IDE and BSP import, which R-060 and R-003 require to work on every Mill release the plugin runs on.
 - A runtime check for the Mill internals the test command needs cannot show that R-044 and R-089 hold, since a Mill change can break them without a runtime failure.
 
@@ -192,7 +192,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## A test module's `testArgsDefault` arguments outside `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W` are suppressed (`../SPECIFICATION.md` R-142).
+## A test module's `testArgsDefault` arguments outside `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W` are suppressed (`../SPECIFICATION.md` R-161).
 
 **Alternatives**
 
@@ -218,5 +218,20 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 **Costs** A build with a canceled test passes under Mill's test task and ScalaTest 3.2.20 and fails under the test command.
 
 **Settled by** [How does the test command learn whether a run reported a failure, and whether its stream ended without a runEnded event?](https://github.com/jamesgorman2/scalatest/issues/103).
+
+---
+
+## A node fails where any of its children fails, though no node's outcome is rolled up from its children (`../SPECIFICATION.md` R-046c).
+
+**Alternatives**
+
+- Failing only on a node's own state leaves a suite, run or module not failed when a test below it failed, so the test command's result, `--halt-on-failure` and the modules the test command's failure names would each have to walk the tree itself.
+- Rolling failure into the outcome gives a node an outcome that no event carries, against R-098a–R-098e.
+
+**Reasoning** The test command's result, `--halt-on-failure` and the modules the test command's failure names all ask whether anything at or below a node failed (R-137, R-055). One rule that passes failure up the tree answers all three, and the human-readable and JSON outputs show its answer (R-148, R-149), so a reader does not walk the tree either.
+
+**Costs** Each node carries two facts that a reader can confuse: a suite that completed has no outcome and can still have failed.
+
+**Settled by** [When does a node fail?](https://github.com/jamesgorman2/scalatest/issues/358).
 
 ---

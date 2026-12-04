@@ -30,26 +30,31 @@ Risks:
 
 ## 19. Failed nodes
 
-The consolidation decides, for every node, whether the node failed, by one rule: a node fails when it has a failing outcome, when an error is attached to it, or when any of its children fails. The test command's result, `--halt-on-failure` and the modules the test command's failure names all rest on that rule. A suite, scope or test that ran and has no closing event is reported as aborted, which fixes [A test with no recorded outcome in a completed run passes the test command](https://github.com/jamesgorman2/scalatest/issues/357).
+The consolidation decides, for every node, whether the node failed (R-046c). The test command's result, `--halt-on-failure` and the modules the test command's failure names all rest on that. A suite, scope or test that ran and has no closing event, other than a pseudo-suite, is reported as aborted, which fixes [A test with no recorded outcome in a completed run passes the test command](https://github.com/jamesgorman2/scalatest/issues/357).
 
 - The JSON output shows, for each node, whether the node failed.
 - The human-readable output marks each printed line of a failed node as failed, in red where it prints in colour.
-- A run that reports that it completed while a suite, scope or test that ran in it has no closing event is aborted with reason *process failed*.
+- A run that reports that it completed while a suite, scope or test that ran in it, other than a pseudo-suite, has no closing event is aborted with reason *process failed*.
 
 Epic requirements:
 
-- R-046c A node fails when the node has a failing outcome, when an error, a compilation error included, is attached to the node, or when any of the node's children fails.
-- R-095b A suite, scope or test that ran and has no closing event is reported as aborted.
+- R-046c A node fails if, and only if:
+  - the node has a failing outcome;
+  - an error, a compilation error included, is attached to the node; or
+  - one of the node's children fails.
+- R-095b A suite, scope or test that ran and has no closing event is reported as aborted, unless it is a pseudo-suite.
 - R-102 A run is aborted with reason *process failed* where:
   - it does not finish;
   - it loses one of its processes; or
-  - it reports that it completed while a suite, scope or test that ran in it has no closing event.
+  - it reports that it completed while a suite, scope or test that ran in it, other than a pseudo-suite, has no closing event.
 - R-148 The JSON output shows, for each node, whether the node failed.
 - R-149 Human-readable output marks each printed line of a failed node as failed.
+- R-127b Human-readable and JSON output omit a scope that has not failed when all its children have been omitted by filtering characters or by this rule.
 
 Enables:
 
-- `ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library (Read the consolidation state; Read the modules that failed the test command), § Modules § Consolidation library (Runs that do not complete)
+- `ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library (Add a process that ended before any run existed in it: its failure; Read the consolidation state; Read the modules that failed the test command; Read the root: whether the root and each module failed), § Modules § Consolidation library (Runs that do not complete; Consolidation: whether each node failed, and R-095a and R-095b on every run once its event stream has ended; Writers: whether each node failed)
+- `../../mill-plugin/consolidated.schema.json` `$defs/testNode`, `outcome` (a node that ran with no closing event is aborted, whether or not it has a `SuiteStarting`, `ScopeOpened` or `TestStarting` event), and `$defs/run`, `reason` (*process failed* on a run that loses a process or reports that it completed while a node that ran in it has no closing event, not only on a run that does not finish)
 
 Settles:
 
@@ -75,18 +80,18 @@ Risks:
 
 ## 6. Supported Mill releases
 
-Each release of the fork lists the Mill releases its integration tests passed on. On any other Mill release the test command warns, naming the running Mill version, on the console and in each progress file before any test starts, and in each human-readable and JSON output (R-093). Any JSON root records that the release is unsupported. Beyond that warning, the test command's behaviour on such a release is undefined. Mill's test tasks and IDE launches behave as without the plugin on every Mill release it runs on. Builds on features 2 and 5. Every later feature delivers its behaviour on every supported release.
+Each release of the fork lists the Mill releases its integration tests passed on. On any other Mill release the test command warns, naming the running Mill version: on the console and in each progress file, before any test starts; and in each human-readable and JSON output (R-157). Any JSON root records that the release is unsupported. Beyond that warning, the test command's behaviour on such a release is undefined. Mill's test tasks and IDE launches behave as without the plugin on every Mill release it runs on. Builds on features 2 and 5. Every later feature delivers its behaviour on every supported release.
 
 Enables:
 
-- `SPECIFICATION.md` R-003 and R-060 (on unsupported Mill releases), R-093, § Scope (supported Mill releases)
+- `SPECIFICATION.md` R-003 and R-060 (on unsupported Mill releases), R-157, R-158, § Scope (supported Mill releases)
 - `../../mill-plugin/consolidated.schema.json` `$defs/root` (a key recording whether the running Mill release is supported, which the schema does not yet carry)
 - `ARCHITECTURE.md` § Modules § Mill plugin (integration tests under Mill's testkit; API confined to classes the test command alone loads), § APIs § The Mill plugin and the consolidation library (Start: support status and warning)
 
 Settles:
 
 - Where a release records its supported Mill releases, and how CI runs the integration tests on each.
-- The key and form in which the JSON root records whether the build tool's running version is a supported Mill release (R-093).
+- The key and form in which the JSON root records whether the build tool's running version is a supported Mill release (R-157).
 
 Risks:
 
@@ -115,8 +120,8 @@ Risks:
 
 When a JVM worker dies, the consolidated output still contains everything the run handed to the operating system:
 
-- the run, and each node it left open, aborted; every scope and test a constructed suite registered shown; the test that ended the process shown;
-- the output captured from the streams of a worker that dies before its first task, or before any run exists in it, attached to the most specific node that can be identified (R-076);
+- the run aborted, and each suite, scope and test that ran in it and has no closing event aborted; every scope and test a constructed suite registered shown; the test that ended the process shown;
+- the output captured from the streams of a worker that dies before its first task, or before any run exists in it, attached to the most specific node that can be identified (R-097b);
 - the test command compiles each module's test manifest from Mill's queue and claim files and does not write a file of its own; with each run, and each process in which no run existed, it gives the library its worker's assigned test classes, tied to the worker by its `processFolder`: those the worker's `claim.log` records or, where the module sets `testBatchFrameworkTasks`, the class list the test command gave the worker;
 - each test class assigned to a run that did not finish, or to a process in which no run existed, and not reported as a suite by any run, shown once by class name;
 - test classes left in a fork group's queue when its last worker ended shown as not run;
@@ -126,16 +131,16 @@ Builds on features 2 and 3.
 
 Enables:
 
-- `SPECIFICATION.md` R-095b, R-102, R-095a (suites, scopes and tests of a run that does not finish; test classes no run reported; test classes a stopped run never ran), R-130c and R-105 (test classes aborted with reason *not run*), R-106c (on a run that does not finish), R-073, R-076, R-144 (a run whose worker died)
-- `ARCHITECTURE.md` § Modules § Consolidation library (Runs that do not complete), § Modules § Mill plugin (Test command: compiles each module's test manifest; Test manifest, on the JVM), § APIs § The emitter and the Mill plugin (a `processFolder` without an event log file is a worker in which no run existed), § APIs § The Mill plugin and the consolidation library (Add a run and Add a process that ended before any run existed in it: the test classes the process was assigned; Add a test class), § Data flow (the module's test classes, on the JVM; failure path)
+- `SPECIFICATION.md` R-095b, R-102, R-095a (suites, scopes and tests of a run that does not finish; test classes no run reported; test classes a stopped run never ran), R-130c and R-105 (test classes aborted with reason *not run*), R-106c (on a run that does not finish), R-073, R-097b (a process that ended before any run existed in it), R-144 (a run whose worker died)
+- `ARCHITECTURE.md` § Modules § Consolidation library (Runs that do not complete; Consolidation: R-095a and R-095b on a run that does not finish), § Modules § Mill plugin (Test command: compiles each module's test manifest; Test manifest, on the JVM), § APIs § The emitter and the Mill plugin (a `processFolder` without an event log file is a worker in which no run existed), § APIs § The Mill plugin and the consolidation library (Add a run and Add a process that ended before any run existed in it: the test classes the process was assigned; Add a test class), § Data flow (the module's test classes, on the JVM; failure path)
 
 Settles:
 
 - Whether a suite that has no events, and that a run was to execute, is written inside that run's node or as a child of its module (R-095a).
 - Whether the `name` of a suite scheduled to run that has no events is its simple or its fully qualified class name (R-095a).
 - Whether an assigned test class that a ScalaTest argument such as `-m` or `-w` keeps from running counts as scheduled to be run, and so is shown as not run (R-095a).
-- How a module records a process that ended before any run existed in it, and the output captured from that process's stdout and stderr (R-076).
-- The reason, if any, that an unfinished run's open suites, scopes and tests carry (R-095b aborts them and does not state a reason; R-102 gives the run *process failed*, and R-095a gives registered suites, scopes and tests that have no events *not run*).
+- How a module records a process that ended before any run existed in it, and the output captured from that process's stdout and stderr (R-097b).
+- The reason, if any, that an unfinished run's suites, scopes and tests that ran and have no closing event carry (R-095b aborts them and does not state a reason; R-102 gives the run *process failed*, and R-095a gives registered suites, scopes and tests that have no events *not run*).
 
 Risks:
 
@@ -156,7 +161,7 @@ Builds on features 5, 8 and 16.
 
 Enables:
 
-- `SPECIFICATION.md` R-048 (`P`), R-049a (`-fP`), R-090a–R-090e, R-089, R-091, R-020 (progress with JSON; progress on stdout and in a file), R-077, R-145, R-146 and R-147 (a progress file), R-050a (the nested tasks' prefix)
+- `SPECIFICATION.md` R-048 (`P`), R-049a (`-fP`), R-090a–R-090e, R-089, R-091, R-153 (progress with JSON; progress on stdout and in a file), R-077, R-163, R-164, R-165, R-166 and R-147 (a progress file), R-050a (the nested tasks' prefix)
 - `ARCHITECTURE.md` § Modules § Consolidation library (Writers: progress), § APIs § The Mill plugin and the consolidation library (Start: the summary's sink on stdout; a progress file's sink), § Data flow (progress output on stdout through the test command's Mill logging; each output a `-f` names: progress)
 
 Settles:
@@ -198,14 +203,14 @@ The test command runs Scala.js modules whose JS environment is `NodeJs`, and fai
 
 - core's structure wrapper, emitter and encoder on Scala.js; the `runStarted` event carries the VM's PID; the test event log is the module's one event log file, named by the runner argument and written with Node's synchronous `fs`;
 - the plugin's Scala.js launcher (a C program in a job object on Windows, built by the plugin's Mill build and shipped in its jar; a `/bin/sh` script that `exec`s on Linux and macOS) swapped into `jsEnvConfig` in the plugin's own evaluation of the module's test task;
-- the launcher's header gives each VM's PID and start time, ending the run's stream on the VM's exit and tying its stdout and stderr files to the run; a VM that dies before any run exists in it is shown as R-076 states;
+- the launcher's header gives each VM's PID and start time, ending the run's stream on the VM's exit and tying its stdout and stderr files to the run; a VM that dies before any run exists in it is shown as R-097b states;
 - the module's test manifest: the test classes the test command learns before it evaluates the module's test task and keeps in memory, all assigned to the module's one process and shown as feature 8 shows a JVM worker's.
 
 Builds on features 5 and 8.
 
 Enables:
 
-- `SPECIFICATION.md` R-059 (JS environment), § Scope (Scala 3 on Scala.js), and on Scala.js under `NodeJs`: R-001, R-002, R-051, R-063, R-011, R-074a, R-073, R-095a, R-076, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-110, R-047
+- `SPECIFICATION.md` R-167 to R-169 (JS environment), § Scope (Scala 3 on Scala.js), and on Scala.js under `NodeJs`: R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-095a, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-159, R-160, R-047
 - `ARCHITECTURE.md` § Modules § ScalaTest core (Structure wrapper, Emitter, Codec encoder, on Scala.js), § Modules § Mill plugin (Scala.js launcher; launcher written once per command and swapped in; Event log reading and Process capture from launchers' files; Test manifest, on Scala.js), § APIs § The emitter and the Mill plugin (the runner argument and the `runStarted` event under `NodeJs`; the module's one event log file under `NodeJs`; launcher folder created afresh; end of the event stream from the launcher's header; each pair tied to its run by PID), § APIs § The Mill plugin and the consolidation library (the test classes the process was assigned, on Scala.js), § Data flow (Scala.js and Native bullet: `testOnly` or `testForked`, `jsEnvConfig` and `testReportXml`; the module's test classes, on Scala.js), § External systems (Scala.js test adapter; `destroyForcibly()`)
 
 Settles:
@@ -234,7 +239,7 @@ The test command also runs Scala.js modules whose JS environment is `JsDom`. Eac
 
 Enables:
 
-- `SPECIFICATION.md` R-059 (`JsDom` accepted), and under `JsDom`: R-001, R-002, R-051, R-063, R-011, R-074a, R-073, R-076, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-110, R-047
+- `SPECIFICATION.md` R-167 to R-169 (`JsDom` accepted), and under `JsDom`: R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-159, R-160, R-047
 - `ARCHITECTURE.md` § Modules § Mill plugin (Event log reading of launchers' stdout files), § APIs § The emitter and the Mill plugin (runner argument's prefix and nonce; the `runStarted` event under `JsDom`; framed lines; a pair tied to its run by its events), § APIs § The Mill plugin and the consolidation library (Build the runner argument: prefix and nonce), § External systems (`JsDom` window code does not have `require` or `process`)
 
 Settles:
@@ -260,7 +265,7 @@ Builds on features 8 and 11.
 
 Enables:
 
-- `SPECIFICATION.md` § Scope (Scala 3 on Native), and on Native: R-001, R-002, R-051, R-063, R-011, R-074a, R-073, R-095a, R-076, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-046c, R-137, R-053a, R-053b, R-110, R-047
+- `SPECIFICATION.md` § Scope (Scala 3 on Native), and on Native: R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-095a, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-046c, R-137, R-053a, R-053b, R-159, R-160, R-047
 - `ARCHITECTURE.md` § Modules § ScalaTest core (Structure wrapper, Emitter, Codec encoder, on Native), § Modules § Mill plugin (Native launcher; launcher written once per command and swapped in; Test manifest, on Native), § APIs § The emitter and the Mill plugin (the runner argument and the `runStarted` event on Native; the module's one event log file on Native; header and the `runStarted` event carrying the same PID and start time), § APIs § The Mill plugin and the consolidation library (the test classes the process was assigned, on Native), § Data flow (Scala.js and Native bullet: `testOnly` or `testForked`, `nativeLink` and `testReportXml`; the module's test classes, on Native), § External systems (Native test adapter; `inheritIO()`)
 
 Settles:
@@ -309,6 +314,7 @@ Risks:
 
 ## Deferred
 
+- A marker trait that lets users declare their own pseudo-suites (`SPECIFICATION.md` § Outcomes and durations). Only the suites ScalaTest itself creates to run another suite's tests are pseudo-suites.
 - Showing a test that ran more than once, such as one a retry wrapper reruns, as one line in the human-readable output. Each time it ran is shown as its own line.
 - Mill retrying the test command's nested evaluation of the modules' tests, as where another launcher shares the daemon (`decisions/architecture-running-tests.md`). The retried tests run a second time into the same consolidation.
 - Distinguishing suites that share a suite name but have different IDs, and relating runs of one suite ID under different suite names, in both the human-readable and JSON outputs. Siblings are ordered by suite name (R-105), so the former interleave indistinguishably by start order and the latter are not recognisable as the same suite.

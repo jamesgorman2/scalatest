@@ -32,7 +32,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
   - the *filtering characters*, which omit nodes and messages from human-readable and JSON output.
 - A module a build defines to preset a test command's arguments.
 
-The emitter, the consolidation library and the Mill plugin cover runs on the JVM, Scala.js and Native, in test modules on Scala 3.3 or later. On Scala.js, they also cover only test modules on Scala.js 1.20.2 or later. The fork does not publish Scala 2 artifacts. On Scala.js, the fork meets § Constraints in every JS environment, but the emitter, the consolidated output and the test command cover only runs in the `NodeJs` and `JsDom` JS environments. The fork meets every requirement below on each runtime, and in each JS environment that the requirement covers.
+The emitter, the consolidation library and the Mill plugin cover runs on the JVM, Scala.js and Native, in test modules on Scala 3.3 or later. On Scala.js, they cover only test modules on Scala.js 1.20.2 or later. The fork does not publish Scala 2 artifacts. On Scala.js, the fork meets § Constraints in every JS environment, but the emitter, the consolidated output and the test command cover only runs in the `NodeJs` and `JsDom` JS environments. The fork meets every requirement below on each runtime, and in each JS environment that the requirement covers.
 
 The Mill plugin runs on Mill 1.x releases no older than the one it is built against; older releases and other Mill major versions are out of scope. Every release of the Mill plugin is a release of this fork. Each release of the Mill plugin lists the Mill releases on which its integration tests passed. Each release of the Mill plugin supports exactly the Mill releases it lists, its *supported Mill releases*.
 
@@ -64,8 +64,10 @@ This fork follows upstream ScalaTest's 3.2 line and is based on its release 3.2.
 
 A throwable is compared on its class, its message and its chain of causes, and, where it records the file and line of the code that failed, on that file name and line number. A throwable's stack frames, and where among those frames the failed code lies, are not compared.
 
-- R-001 A run with the emitter off uses the reporters ScalaTest 3.2.20 uses. Each reporter that the run uses receives what 3.2.20 sends. The build tool receives the test-interface events 3.2.20 sends.
-- R-002 With the emitter on, ScalaTest only prints exceptional output.
+- R-150 A run with the emitter off uses the reporters ScalaTest 3.2.20 uses.
+- R-151 With the emitter off, each reporter that a run uses receives what 3.2.20 sends.
+- R-152 With the emitter off, the build tool receives the test-interface events 3.2.20 sends.
+- R-002 With the emitter on, ScalaTest prints only output that cannot reach the consolidated output if captured, such as an error in the arguments that capture depends on.
 - R-051 With the emitter on, the build tool still receives the test-interface events 3.2.20 sends.
 - R-004 Each artefact of the fork that ScalaTest 3.2.20 also publishes stays binary compatible with ScalaTest 3.2.x, checked by MiMa against 3.2.20's.
 
@@ -81,7 +83,6 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 
 - R-063 Neither the emitter nor the Mill plugin changes its output based on any ScalaTest reporter configuration.
 - R-011 The test event log and the consolidated output carry each captured value verbatim.
-- R-074a The JSON output shows whether each run completed, stopped or aborted.
 
 ## Test structure
 
@@ -98,31 +99,45 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 - R-130c The node tree contains each node that was registered and/or executed.
 - R-130d The node tree is organised by the registration and execution hierarchy.
 - R-130e A suite, scope or test that is executed more than once appears once for each execution, in the structure of that execution.
-- R-130f Within one run, where the execution hierarchy does not match the registered hierarchy, none of these registered nodes is reported as aborted with reason *not run*:
-  - each registered test that can be attributed to an executed test;
-  - each registered suite or scope whose registered tests can all be attributed to executed tests.
 - R-104 All nodes are identified by their position in the node tree
 - R-105 The node tree is ordered by declaration order, when known, otherwise alphanumeric by label, then execution order where two siblings have identical labels
 - R-097a All output is captured and attached to a node. Output is stdio, and `info`, `alert`, `note` and `markup` messages.
 - R-097b All output is attached to the most specific identifiable node.
 - R-043 All captured output keeps its order within a node, whatever its source.
-- R-076 Output captured from a forked execution, before any Runner is constructed, is associated with the most specific node that can be identified.
 - R-072a A runner that is not a run, such as Mill's discovery runner, does not create a node.
-- R-072b An error that no run, suite, scope or test records is attached to the node of the one selected test module it can be attributed to, such as the module whose discovery runner failed. Such an error that cannot be attributed to one selected test module is attached to the root.
+- R-155 An error that no run, suite, scope or test records, and that can be attributed to one selected test module, is attached to that module's node, as where the module's discovery runner failed.
+- R-156 An error that no run, suite, scope or test records, and that cannot be attributed to one selected test module, is attached to the root.
 
 ### Outcomes and durations
 
-A suite, scope or test *ran* where an event that ScalaTest sends reports it or a node below it. A suite, scope or test is *opened* where a `SuiteStarting`, `ScopeOpened` or `TestStarting` reports it. A node's *closing event* is the event that reports how that node ended.
+The requirements below use these terms:
+
+- A suite, scope or test *ran* where an event that ScalaTest sends to its reporters reports it or a node below it.
+- A node's *closing event* is the event that reports how that node ended.
+- A *pseudo-suite* is a suite that ScalaTest creates only to run another suite's tests, such as `DistributedTestRunnerSuite`, the instance that `ConfigMapWrapperSuite` wraps, or the per-test instance that `OneInstancePerTest`, `RandomTestOrder` or `ParallelTestExecution` creates. A suite that user code runs itself is not a pseudo-suite.
+- Within a run whose execution hierarchy does not match its registration hierarchy, a registered test that never ran is *attributed* where a test that ran in the same run has the same ScalaTest test name and belongs to a suite with the same `suiteId`. A registered suite or scope that never ran is *attributed* where it has registered tests below it and all of them are attributed.
+
+Requirements:
 
 - R-098a Every test has a recorded outcome. 
 - R-098b An execution of a scope has an outcome only when that execution is pending or aborted.
 - R-098c An execution of a suite has an outcome only when that execution is aborted. 
 - R-098d A run has an outcome only when the run is aborted or stopped. 
-- R-098e A module has an outcome only when an error is attached to it.
-- R-098f The root has an outcome only when an error is attached to it.
-- R-095a A suite that was scheduled to be run, or a suite, scope or test that a structure event records, is reported as aborted with reason *not run* where it never ran.
-- R-095b A suite, scope or test that ran and has no closing event is reported as aborted.
+- R-098e A module or the root has an outcome only when an error is attached to it.
+- R-095a A suite, scope or test that never ran and is not attributed is reported as aborted with reason *not run* where it is:
+  - the suite of an assigned test class that no run ran; or
+  - recorded in its run's test structure.
+- R-095b A suite, scope or test that ran and has no closing event is reported as aborted, unless it is a pseudo-suite.
 - R-103 A node's duration is measured from that node's own start and end, and a node whose start or end was not measured does not have a duration.
+
+### Failed nodes
+
+A *failing outcome* is any outcome other than succeeded, ignored or pending.
+
+- R-046c A node fails if, and only if:
+  - the node has a failing outcome;
+  - an error, a compilation error included, is attached to the node; or
+  - one of the node's children fails.
 
 ## The consolidation library
 
@@ -146,7 +161,8 @@ A suite, scope or test *ran* where an event that ScalaTest sends reports it or a
 
 ### ScalaTest Arguments
 
-- R-142 A test module's `testArgsDefault` arguments outside `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W` are suppressed and not passed to ScalaTest. An argument ScalaTest does not recognise fails the test command before any test starts, naming the argument.
+- R-161 A test module's `testArgsDefault` arguments outside `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W` are suppressed and not passed to ScalaTest.
+- R-162 An argument in a test module's `testArgsDefault` that ScalaTest does not recognise fails the test command before any test starts, naming the argument.
 
 ### Running the tests
 
@@ -155,19 +171,18 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-053a When class globs are provided, the test command runs each selected test module's tests as Mill's `testOnly` with the provided globs
 - R-053b When no class globs are provided, the test command runs each selected test module's tests as Mill's `testForked`
 - R-056b A selected test module may compile and run without waiting for any other test module whose compilation it does not depend on
-- R-110 The test command gives each selected test module a module folder. Every file Mill's `testOnly` or `testForked` would write in its task folder, other than its JUnit XML report, is written at the same relative path in the module folder instead.
+- R-159 The test command gives each selected test module a module folder.
+- R-160 Every file Mill's `testOnly` or `testForked` would write in a selected test module's task folder, other than its JUnit XML report, is written at the same relative path in that module's module folder instead.
 - R-092 The test command does not require any additional annotation of existing mill test modules. 
 
 ### Failure
 
-A *failing outcome* is failed, canceled or aborted for a test; aborted for a scope, suite, module or root; and aborted or stopped for a run. Whether a node failed is a yes-or-no fact about the node, separate from its outcome.
-
-- R-046c A node fails when the node has a failing outcome, when an error, a compilation error included, is attached to the node, or when any of the node's children fails.
 - R-137 The test command fails if any node has failed.
 
 ### Test command outputs
 
-- R-020 Any combination of outputs may be configured. All configured outputs use the same node tree
+- R-153 Any combination of outputs may be configured.
+- R-154 All configured outputs use the same node tree.
 - R-027 Human-readable and JSON output are written after the last run has ended.
 - R-106h The test command writes its output on stdout through Mill, with Mill's line prefix.
 - R-047 The test command does not write a JUnit XML report.
@@ -193,20 +208,22 @@ A *failing outcome* is failed, canceled or aborted for a test; aborted for a sco
 - R-138 each `-o` and `-f` may be provided with filtering and formatting characters
 - R-139 filtering and formatting characters are local to the argument to which they are attached
 - R-127a For each filtering character given, human-readable and JSON output omit what that character names: `c` succeeded tests, `x` ignored tests, `e` pending tests, `o` info, `m` markup and `r` pending scopes.
-- R-127b Human-readable and JSON output omit a scope when all its children have been omitted by filtering characters. This is recursive.
+- R-127b Human-readable and JSON output omit a scope that has not failed when all its children have been omitted by filtering characters or by this rule.
 - R-077 When the test command starts, before any test starts, the test command deletes or empties each existing file that it will write consolidated output to.
-- R-145 IF a file an `-f` names cannot be deleted or emptied before any test starts, as where a folder is at its path, THEN the test command fails before any test starts, naming the path, and does not produce any consolidated output.
-- R-146 IF a file an `-f` names cannot be written, THEN the test command fails, naming the file, and still writes every other output.
+- R-163 IF a file an `-f` names cannot be deleted or emptied before any test starts, as where a folder is at its path, THEN the test command fails before any test starts, naming the path.
+- R-164 IF a file an `-f` names cannot be deleted or emptied before any test starts, THEN the test command does not produce any consolidated output.
+- R-165 IF a file an `-f` names cannot be written, THEN the test command fails, naming the file.
+- R-166 IF a file an `-f` names cannot be written, THEN the test command still writes every other output.
 - R-147 The test command attempts to delete each file an `-f` names whose output it could not write whole.
 - R-087 Worker output is captured against a run, module or root.
 
 ### Human-readable output
 
-- R-106a Human-readable output prints each node's label as either the ScalaTest formatted name, or the name of the node.
+- R-106a Human-readable output prints each node's label, or the node's name where the node has no label.
 - R-106b Human-readable output prints the node tree with each child indented from its parent.
 - R-106c Human-readable output prints every module, suite, scope and test of the node tree, except:
   - where a filtering character removes nodes
-  - where a subtree contains identical aborted messages, only the subtree's top node is printed
+  - where a suite or scope is reported as aborted and none of its children ran, no node below it is printed
 - R-106d Human-readable output prints each node's outcome and outcome message.
 - R-106e Human-readable output prints the output attached to each node, less what the filtering characters given omit
 - R-106f Human-readable output prints in colour, unless the `w` formatting character is given
@@ -221,6 +238,7 @@ A *failing outcome* is failed, canceled or aborted for a test; aborted for a sco
 
 - R-028 JSON output encodes the node tree, per the JSON schema `../../mill-plugin/consolidated.schema.json`.
 - R-084 The JSON output records the release of this fork that wrote it.
+- R-074a The JSON output shows whether each run completed, stopped or aborted.
 - R-148 The JSON output shows, for each node, whether the node failed.
 
 ### Progress output
@@ -237,14 +255,14 @@ A *failing outcome* is failed, canceled or aborted for a test; aborted for a sco
 
 ### A stopped run
 
-- R-101 Where a run is stopped, only the run is stopped.
+- R-101 Where a run is stopped, no node other than the run has the outcome stopped.
 
-### A run whose process failed
+### An aborted run
 
 - R-102 A run is aborted with reason *process failed* where:
   - it does not finish;
   - it loses one of its processes; or
-  - it reports that it completed while a suite, scope or test that ran in it has no closing event.
+  - it reports that it completed while a suite, scope or test that ran in it, other than a pseudo-suite, has no closing event.
 - R-073 When a run's process dies, the consolidated output holds every event and all output that the run handed to the operating system before the process died.
 
 ### The test command does not run
@@ -254,7 +272,16 @@ A *failing outcome* is failed, canceled or aborted for a test; aborted for a sco
 
 ### A test module the test command cannot run
 
-- R-059 IF a module selector resolves to a test module that does not test with the release of this fork that the Mill plugin belongs to, or to a Scala.js test module whose JS environment is not `NodeJs` or `JsDom`, THEN the test command fails before any test starts, naming each such module, and does not produce any consolidated output. Examples of such a test module are a module that tests with MUnit, uTest, upstream ScalaTest 3.2.20 or another release of this fork. Each file the test command was to write consolidated output to is left deleted or emptied.
+A *test module the test command cannot run* is either of:
+
+- a test module that does not test with the release of this fork that the Mill plugin belongs to, such as one that tests with MUnit, uTest, upstream ScalaTest 3.2.20 or another release of this fork;
+- a Scala.js test module whose JS environment is not `NodeJs` or `JsDom`.
+
+Requirements:
+
+- R-167 IF a module selector resolves to a test module the test command cannot run, THEN the test command fails before any test starts, naming each such module.
+- R-168 IF a module selector resolves to a test module the test command cannot run, THEN the test command does not produce any consolidated output.
+- R-169 IF a module selector resolves to a test module the test command cannot run, THEN each file the test command was to write consolidated output to is left deleted or emptied.
 
 ## An interrupted test command
 
@@ -262,4 +289,5 @@ A *failing outcome* is failed, canceled or aborted for a test; aborted for a sco
 
 ## An unsupported Mill release
 
-- R-093 When the running Mill release is not a supported Mill release, the test command warns, naming the running Mill version, on the console and in each progress file before any test starts, and in each human-readable and JSON output. Beyond this warning, the test command's behaviour on that Mill release is undefined.
+- R-157 When the running Mill release is not a supported Mill release, the test command warns, naming the running Mill version: on the console and in each progress file, before any test starts; and in each human-readable and JSON output.
+- R-158 When the running Mill release is not a supported Mill release, the test command's behaviour, other than its warning that the release is not supported, is undefined.

@@ -41,7 +41,12 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 
 **Reasoning** Without R-040, R-097a and R-044, the plugin adds a consolidated report beside the console output it was meant to replace. On the JVM with the module unchanged (R-092), the plugin drives Mill's test queue itself (`architecture-running-tests.md` "The plugin runs a module's test discovery itself…"), so none of Mill's code that draws the runner's progress runs (R-044).
 
-**Costs** The plugin needs Mill API marked `@experimental`, with `@internal` API and reflection on the JVM, and on Scala.js and Native evaluates Mill's test task under a `TaskCtx` Mill did not build. A new Mill release may break these routes without a compile error, and the fix then needs a code change and a release of the fork. On Native it compiles a launcher for each module (`architecture-running-tests.md` "Every Native test binary starts through a launcher…").
+**Costs**
+
+- The plugin needs Mill API marked `@experimental` and, on the JVM, `@internal` API and reflection.
+- On Scala.js and Native, the plugin evaluates Mill's test task under a `TaskCtx` that Mill did not build.
+- The plugin compiles a launcher for each Native module (`architecture-running-tests.md` "Every Native test binary starts through a launcher…").
+- A new Mill release may break these routes without a compile error, and the fix then needs a code change and a release of the fork.
 
 **Settled by**
 
@@ -86,7 +91,7 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 
 **Reasoning** `Task.log.ticker` and `Task.log` are public and not annotated: Mill rewrites the ticker's detail in place on the test command's own prompt line, and clears and redraws its prompt around `Task.log` lines without leaving a stale prompt. The test command runs every selected module's tests in one evaluation nested inside it, and the summary survives that evaluation only when the evaluation logs through the command's `Task.log`, which keys every nested task's prompt line to sort after the command's. Logged otherwise, nested tasks' lines hide the summary or take the command's prompt line, against `../SPECIFICATION.md` R-089 and R-091.
 
-**Costs** The summary is cut to the console width and gone once that evaluation returns, while event streams may still be ending. Mill has also lost a `Task.log` line in some runs under Windows pseudo-consoles, for an unknown cause, against R-091. R-089 rests on prompt ordering in `mill.internal`, which is outside Mill's compatibility promise, and logging that evaluation through `Task.log` prefixes its tasks' console lines `1-<n>]` instead of `<n>]` (R-050a).
+**Costs** The summary is cut to the console width and is gone once the nested evaluation returns, and under Windows pseudo-consoles Mill has lost `Task.log` lines in some runs, against R-091. R-089 rests on prompt ordering in `mill.internal`, outside Mill's compatibility promise, and the console lines of the nested evaluation's tasks carry the prefix `1-<n>]` instead of `<n>]` (R-050a).
 
 **Settled by**
 

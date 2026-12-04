@@ -226,7 +226,7 @@ These are outside the issue's list. They are recorded because they bear on the r
   - `1.1.10` is the last release of a line that `1.3` has superseded.
 - **`1.3.1`,** the newest stable 1.x.
   - Floor `1.3.1`, Scala `3.9.0`.
-  - Costs: the queue `MRP` § 3 observed must be re-run there, and `Execution` re-copied (§ 6). Users on `1.1.x` are below the floor, where nothing holds (`.planning/event-stream-reporting/SPECIFICATION.md` R-093).
+  - Costs: the queue `MRP` § 3 observed must be re-run there, and `Execution` re-copied (§ 6). Users on `1.1.x` are below the floor, where nothing holds (`.planning/event-stream-reporting/SPECIFICATION.md` R-158).
   - The scheduling copy must follow `testSubprocessCount` and handle `testBatchFrameworkTasks` (§ 5).
 - **`1.4.0-M2`.**
   - Costs: a milestone, with `millBinPlatform` still `1`, but no stability promise; its `testargs` path mapping is new (§ 5).

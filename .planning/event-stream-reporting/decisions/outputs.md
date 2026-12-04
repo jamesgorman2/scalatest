@@ -14,7 +14,7 @@ The JSON output's layout has its own decisions, in `../JSON-LAYOUT-DECISIONS.md`
 **Alternatives**
 
 - Showing only the last execution hides a failure where a later execution of the same test succeeded (`../SPECIFICATION.md` R-130e).
-- One line with a rolled-up outcome gives a node an outcome no event carries. R-098a–R-098f leave rolling up outcomes to readers, and such a line is deferred (`../ROADMAP.md` § Deferred).
+- One line with a rolled-up outcome gives a node an outcome no event carries; R-098a–R-098e leave rolling up outcomes to readers (`../ROADMAP.md` § Deferred).
 
 **Reasoning** ScalaTest 3.2.20 prints every execution of a test with its own outcome, failure and messages, so showing each execution keeps that output's content (R-130e).
 

@@ -66,7 +66,7 @@ Decisions behind `../ARCHITECTURE.md` on how each event's place in the test stru
 
 ## A suite instance run where no invocation context is set is not registered, and its events are assigned by their own data.
 
-**Alternatives** Registering such an instance as its run starts needs a process-wide map of instances, which every run in the JVM consults, `../SPECIFICATION.md` R-001 runs included.
+**Alternatives** Registering such an instance as its run starts needs a process-wide map of instances, which every run in the JVM consults, runs with the emitter off (`../SPECIFICATION.md` R-150 to R-152) included.
 
 **Reasoning** The only place a context is not set is where user code runs an instance on a thread it started or on an `ExecutionContext` it supplied, which the engine cannot see into. Such an instance's events still reach the structure wrapper of the enclosing suite or test through `args.reporter`. That wrapper assigns them at or below its own node, as it assigns the events user code builds.
 

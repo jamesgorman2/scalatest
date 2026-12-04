@@ -18,7 +18,7 @@ Decisions behind `../SPECIFICATION.md` on which node an error or a discovery run
 
 ---
 
-## An error that no run, suite, scope or test records, and that the test command can attribute to one selected test module, is attached to that module's node, not to the root (`../SPECIFICATION.md` R-072b).
+## An error that no run, suite, scope or test records, and that the test command can attribute to one selected test module, is attached to that module's node, not to the root (`../SPECIFICATION.md` R-155).
 
 **Alternatives**
 

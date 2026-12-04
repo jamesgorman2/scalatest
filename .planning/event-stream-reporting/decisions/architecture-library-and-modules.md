@@ -4,7 +4,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 ## The consolidation library takes each run's event stream, not its test event log.
 
-**Alternatives** Reading test event logs, live or as recorded files, ties the library to the transport, and recording an event log outside Mill needs a supported way to turn the emitter on there: new public surface on `Runner` and the `Framework`, bound by `../SPECIFICATION.md` R-001 and R-004.
+**Alternatives** Reading test event logs, live or as recorded files, ties the library to the transport, and recording an event log outside Mill needs a supported way to turn the emitter on there: new public surface on `Runner` and the `Framework`, bound by `../SPECIFICATION.md` R-150 to R-152 and R-004.
 
 **Reasoning** Separating decoding from consolidation lets any front end in this fork, live under Mill or reading files, feed the same library, so the library never knows whether an event log was live or recorded.
 
@@ -32,7 +32,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 **Reasoning** Core's formatting is what produces ScalaTest's formatted names, so sharing it keeps the human-readable output's labels as R-106a requires.
 
-**Costs** Core's formatting must serve decoded events as well as live ones, and the existing reporters' output must stay unchanged through that change (`../SPECIFICATION.md` R-001).
+**Costs** Core's formatting must serve decoded events as well as live ones, and the existing reporters' output must stay unchanged through that change (`../SPECIFICATION.md` R-151).
 
 **Settled by** [What are the epic's components, and how does data flow between them?](https://github.com/jamesgorman2/scalatest/issues/31).
 
@@ -57,7 +57,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 - Keeping `org.scalatest` gives a fork release the coordinates of upstream's release of that version, such as `org.scalatest:scalatest` 3.2.20, so a build cannot tell which of the two it resolved. Against any other upstream version, conflict resolution silently evicts one of the two.
 - Renaming the artifacts under `org.scalatest` also separates the coordinates, but publishes under a group this fork does not own, which Maven Central refuses.
 
-**Reasoning** A test module must test with this fork's release for the test command to run it (`../SPECIFICATION.md` R-059). Under a group of its own, the fork's artifacts stay on a module's resolved classpath whatever else the module resolves, and their coordinates alone tell them from upstream's.
+**Reasoning** A test module must test with this fork's release for the test command to run it (`../SPECIFICATION.md` R-167). Under a group of its own, the fork's artifacts stay on a module's resolved classpath whatever else the module resolves, and their coordinates alone tell them from upstream's.
 
 **Costs** A build that also resolves upstream ScalaTest gets both jars on one classpath, and each class of their shared `org.scalatest` packages loads from whichever jar comes first.
 
@@ -69,7 +69,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 **Alternatives** Having the **Decode** handle expose each event's facts, so that the plugin derives the result, repeats in the plugin the rules by which the library decides how each run ended (`../SPECIFICATION.md` R-098d, R-102), and widens what the plugin sees of core's events.
 
-**Reasoning** For its output the library already decides what `../SPECIFICATION.md` R-046c and R-137 turn on: which events report a failure, how each run ended and which did not finish. It is also told of each process in which no run existed and each module whose tests did not start. Deciding R-137 there keeps one reading of those rules, so the test command's result cannot disagree with the output, and the plugin does not derive a result from any event.
+**Reasoning** For its output the library already decides whether each node failed (`../SPECIFICATION.md` R-046c), which is all that R-137 turns on. Deciding R-137 there keeps one reading of the rule by which a node fails, so the test command's result cannot disagree with the output, and the plugin does not derive a result from any event.
 
 **Costs** The library does more than write output, and the test command's result rests on library state the plugin cannot inspect.
 
@@ -139,29 +139,35 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 ---
 
-## Consolidation decides each node's outcome as it builds the node, and the writers only write that outcome.
+## Consolidation decides each node's outcome, and whether the node failed, as it builds the node, and the writers only write them.
 
-**Alternatives** Leaving the writers to derive the outcome from a node's failures states the outcome rule once in each writer and leaves a caller nothing to read but an output.
+**Alternatives** Leaving the writers to derive the outcome from a node's failures, and whether a node failed from the nodes below it, states each rule once in each writer and leaves a caller nothing to read but an output.
 
-**Reasoning** The outcome rule then has one owner, so every output shows the outcome that the node carries. A caller can read that same outcome from the tree that every output is written from.
+**Reasoning** Each rule then has one owner, so every output shows the node's outcome and whether the node failed as the node carries them, and the test command's result rests on the same record of whether the node failed (`../SPECIFICATION.md` R-046c, R-137). A caller can read both from the tree that every output is written from.
 
 **Costs** A run's outcome moves off core's `RunOutcome` onto `NodeOutcome`, which gains `Stopped`, a value that only a run takes.
 
-**Settled by** [Which acceptance criteria that existing tests already prove does the spec keep?](https://github.com/jamesgorman2/scalatest/issues/356).
+**Settled by**
+
+- [Which acceptance criteria that existing tests already prove does the spec keep?](https://github.com/jamesgorman2/scalatest/issues/356).
+- [When does a node fail?](https://github.com/jamesgorman2/scalatest/issues/358).
 
 ---
 
-## A caller reads the outcome of the root and of each module from **Read the root**.
+## A caller reads the outcome of the root and of each module, and whether each failed, from **Read the root**.
 
 **Alternatives**
 
-- A separate read of the outcome on the consolidation states the outcome rule a second time, so the outcome read could differ from the outcome written.
-- Reading the JSON output proves the JSON writer, which library tests already prove, not the consolidation's state that `../SPECIFICATION.md` R-098e and R-098f govern.
+- A separate read on the consolidation states the outcome rule and the rule by which a node fails a second time, so what a caller reads could differ from what is written.
+- Reading the JSON output proves the JSON writer, which library tests already prove, not the consolidation's state that `../SPECIFICATION.md` R-098e and R-046c govern.
 
-**Reasoning** **Read the root** already builds the one tree that every output is written from, and each node in that tree carries the outcome that Consolidation decides. The outcome a caller reads is therefore the outcome the outputs show.
+**Reasoning** **Read the root** already builds the one tree that every output is written from, and each node in that tree carries its outcome, and whether it failed, as Consolidation decides them. What a caller reads is therefore what the outputs show.
 
 **Costs** `ConsolidatedRoot`, `ConsolidatedModule` and `NodeOutcome` join the library's public API. That API then fixes every node's outcome values, `NodeOutcome.NotRun` and `NodeOutcome.Stopped` included, and not only those of the root and a module.
 
-**Settled by** [Which acceptance criteria that existing tests already prove does the spec keep?](https://github.com/jamesgorman2/scalatest/issues/356).
+**Settled by**
+
+- [Which acceptance criteria that existing tests already prove does the spec keep?](https://github.com/jamesgorman2/scalatest/issues/356).
+- [When does a node fail?](https://github.com/jamesgorman2/scalatest/issues/358).
 
 ---

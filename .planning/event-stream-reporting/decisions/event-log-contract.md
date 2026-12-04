@@ -20,7 +20,7 @@ Decisions behind `../SPECIFICATION.md` on what a test event log carries, who may
 
 **Reasoning** The emitter and its reader ship in the same release, so the format can change in any release without any reader decoding more than one.
 
-**Costs** A test module on another release of the fork fails the test command (`../SPECIFICATION.md` R-059).
+**Costs** A test module on another release of the fork fails the test command (`../SPECIFICATION.md` R-167).
 
 **Settled by** [What is the contract between the emitter and the consolidation library?](https://github.com/jamesgorman2/scalatest/issues/24).
 
@@ -60,7 +60,7 @@ Decisions behind `../SPECIFICATION.md` on what a test event log carries, who may
 
 **Alternatives** A separate plugin release, reading the event logs of the fork release it extends, adds a second version line and ships the reader apart from its emitter.
 
-**Reasoning** The emitter always ships with its event logs' reader, under one version, so a test module needs only the fork release that holds the plugin (`../SPECIFICATION.md` R-059).
+**Reasoning** The emitter always ships with its event logs' reader, under one version, so a test module needs only the fork release that holds the plugin (`../SPECIFICATION.md` R-167).
 
 **Costs** Supporting each new Mill release moves every test module's ScalaTest dependency to a new fork release.
 

@@ -74,9 +74,13 @@ How a node ended. Succeeded, failed, canceled and ignored belong to tests alone;
 _Avoid_: Result, status, verdict
 
 **Failed node**:
-A node that has a failing outcome or an attached error, or that has a failed node among its children. A failing outcome is failed, canceled or aborted for a test, aborted for any other node, or stopped for a run. Whether a node failed is a yes-or-no fact about it, separate from its outcome: a suite can fail without having any outcome.
+A node that has a failing outcome or an attached error, or that has a failed node among its children. A failing outcome is any outcome other than succeeded, ignored or pending. Whether a node failed is a yes-or-no fact about it, separate from its outcome: a suite can fail without having any outcome.
 _Avoid_: Red node, node with failures, rolled-up outcome
 _Context_: A node of the test structure; not the test outcome *failed*, which is one failing outcome
+
+**Pseudo-suite**:
+A suite that ScalaTest creates only to run another suite's tests, such as `DistributedTestRunnerSuite` or the per-test instance that `OneInstancePerTest` creates. A suite that user code runs itself is not a pseudo-suite.
+_Avoid_: Wrapper suite, helper suite, synthetic suite
 
 **Declared order**:
 The order in which a sequential run reports a node's children, except that the tests of a suite mixing in `RandomTestOrder` keep the order in which the suite registers them. For top-level suites that never start, it is the order in which the run would have started them.
