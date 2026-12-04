@@ -9,15 +9,19 @@ import scala.collection.immutable.ArraySeq
  * Splits a write into captured lines, in the order written. Each `\n` ends a line, and a line keeps its line ending, `\n`
  * or `\r\n`. Each line is decoded with `charset`, and its ANSI escape sequences are removed.
  */
-private[mill] final class TaskLineText(charset: Charset) {
+private[mill] final class TaskLineText(val charset: Charset) {
 
   def capturedLinesOf(taskWrite: TaskWrite): Seq[CapturedLine] =
     linesOf(taskWrite.bytes).map(lineBytes => taskWrite.stream.capturedLineOf(textOf(lineBytes)))
 
   // Bytes are split before they are decoded, so a split never cuts a character.
   private def linesOf(bytes: ArraySeq[Byte]): Seq[ArraySeq[Byte]] = {
-    val ends = bytes.indices.filter(bytes(_) == '\n').map(_ + 1)
-    (0 +: ends).zip(ends :+ bytes.length).collect { case (start, end) if start < end => bytes.slice(start, end) }
+    def endOfLineStartingAt(start: Int): Int = {
+      val lineEnding = bytes.indexOf('\n'.toByte, start)
+      if (lineEnding < 0) bytes.length else lineEnding + 1
+    }
+    val lineStarts = Iterator.iterate(0)(endOfLineStartingAt).takeWhile(_ < bytes.length)
+    lineStarts.map(start => bytes.slice(start, endOfLineStartingAt(start))).toVector
   }
 
   private def textOf(lineBytes: ArraySeq[Byte]): String =

@@ -2,14 +2,14 @@ package org.scalatest.mill
 
 import mill.api.Logger
 import mill.api.TaskCtx
+import mill.scalatest.TickerDroppingLogger
 import scala.concurrent.Future
 
-private[mill] final class WorkerTaskCtx(ctx: TaskCtx, workerLog: Logger, capture: OutputCapture, workerStarting: () => Unit)
+private[mill] final class WorkerTaskCtx(ctx: TaskCtx, workerLog: TickerDroppingLogger, capture: OutputCapture, workerStarting: () => Unit)
     extends DelegatingTaskCtx(ctx) {
 
   // The module run task's own log, so the lines Mill's test runner writes outside any run are that task's output.
-  // Mill's test queue names each worker's current test class through this log's ticker. The log must drop its ticker,
-  // as `TickerDroppingLogger` does, to keep the name off the console.
+  // Mill's test queue names each worker's current test class through this log's ticker.
   override def log: Logger = workerLog
 
   private def capturing[T](body: => T): T =

@@ -7,7 +7,8 @@ import scala.collection.mutable
 
 /**
  * One of the test command's own streams. Passes `capture` each whole line written to it as one write, with its line
- * ending. `end` passes a last line that has no line ending. After `end`, each write is passed on at once as one write,
+ * ending. `passPartialLine` passes the bytes written since the last line ending, and bytes written after it start a new
+ * line. `end` passes a last line that has no line ending. After `end`, each write is passed on at once as one write,
  * so a pool thread or subprocess that writes after the test command's body has ended loses no bytes.
  *
  * Lines are split under this stream's lock and passed to `capture` after it is released, so no thread holds this
@@ -22,6 +23,8 @@ private[mill] final class TestCommandStream(stream: LineStream, lineText: TaskLi
   override def write(byte: Int): Unit = write(Array(byte.toByte), 0, 1)
 
   override def write(bytes: Array[Byte], offset: Int, length: Int): Unit = pass(writesOf(Arrays.copyOfRange(bytes, offset, offset + length)))
+
+  def passPartialLine(): Unit = pass(synchronized(splitter.takeRest().toSeq))
 
   def end(): Unit =
     pass(synchronized {

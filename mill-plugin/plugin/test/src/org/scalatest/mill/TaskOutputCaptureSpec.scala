@@ -82,6 +82,18 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
       "refuse to end the consolidation, without running the end action" in {
         refusesToEndTheConsolidationWithoutRunningTheEndAction(worldRunningOnAppTest())
       }
+      "refuse to be told that the test command stopped with the consolidation open" in {
+        an[IllegalStateException] should be thrownBy worldRunningOnAppTest().capture.testCommandStoppedWithTheConsolidationOpen()
+      }
+    }
+
+    "the test command stops with the consolidation open" should {
+      "show a nested task's later write on the console" in {
+        val world = worldWithAnOpenConsolidation()
+        world.capture.testCommandStoppedWithTheConsolidationOpen()
+        world.nestedTaskWrites(appTest, "closing 2 test workers", LineStream.Stderr, compileKey)
+        world.console.written shouldBe Seq((WriteOrigin.NestedTask(compileKey), taskWriteOf(Seq("closing 2 test workers"), LineStream.Stderr)))
+      }
     }
 
     "the consolidation is open" should {

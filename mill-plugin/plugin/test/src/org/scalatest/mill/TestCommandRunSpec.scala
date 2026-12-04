@@ -1,7 +1,9 @@
 package org.scalatest.mill
 
+import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 import org.scalatest.Inside
+import org.scalatest.consolidation.CapturedLine
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.matchers.should
@@ -72,11 +74,12 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     }
   }
 
-  private def jsonOutputOf(build: TestCommandBuild[Unit], modules: String*): JsonOutputRoot = jsonOutputOver(build, TestCommandUnderTest.newCaptureOverARecordingConsole, modules*)
+  private def jsonOutputOf(build: TestCommandBuild[Unit], modules: String*): JsonOutputRoot =
+    jsonOutputOver(outputTargets => new TestCommandUnderTest(build, outputTargets.at), modules*)
 
-  private def jsonOutputOver(build: TestCommandBuild[Unit], newCapture: () => TaskOutputCapture, modules: String*): JsonOutputRoot = {
+  private def jsonOutputOver(testCommandWritingTo: RecordingOutputTargets => TestCommandUnderTest, modules: String*): JsonOutputRoot = {
     val outputTargets = new RecordingOutputTargets
-    new TestCommandUnderTest(build, outputTargets.at, newCapture = newCapture).execute(modules ++ Seq("-fJ", "report.json")*)
+    testCommandWritingTo(outputTargets).execute(modules ++ Seq("-fJ", "report.json")*)
     JsonOutputRoot.read(outputTargets.written(TestCommandUnderTest.workspaceRoot.resolve("report.json")))
   }
 
@@ -91,10 +94,19 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
 
     def testCommandWrites(line: String): Unit = TaskOutputWorld.testCommandWritesTo(capture, line)
 
-    def testCommandOver(build: TestCommandBuild[Unit], writeStdout: String => Unit = _ => ()): TestCommandUnderTest =
-      new TestCommandUnderTest(build, writeStdout = writeStdout, newCapture = () => capture)
+    private val ownStdout: TestCommandStream = new TestCommandStream(LineStream.Stdout, TaskOutputWorld.lineText, capture)
 
-    def jsonOutputOf(build: TestCommandBuild[Unit], module: String): JsonOutputRoot = jsonOutputOver(build, () => capture, module)
+    /** The test command writes `text` to its own stdout, which passes on each line once it is whole. */
+    def testCommandPrints(text: String): Unit = ownStdout.write(text.getBytes(StandardCharsets.UTF_8))
+
+    def testCommandOver(
+        build: TestCommandBuild[Unit],
+        outputTargets: RecordingOutputTargets = new RecordingOutputTargets,
+        writeStdout: String => Unit = _ => ()
+    ): TestCommandUnderTest =
+      new TestCommandUnderTest(build, outputTargets.at, writeStdout = writeStdout, newCapture = () => capture, passPartialLines = () => ownStdout.passPartialLine())
+
+    def jsonOutputOf(build: TestCommandBuild[Unit], module: String): JsonOutputRoot = jsonOutputOver(testCommandOver(build, _), module)
   }
 
   private def testCommandRecording(steps: RecordedSteps): TestCommandUnderTest = {
@@ -347,6 +359,50 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
         )
         run.testCommandOver(build, writeStdout = _ => run.testCommandWrites("closing 2 test workers")).execute("core.test")
         run.console.lines should contain("closing 2 test workers")
+      }
+    }
+
+    "the test command's own line is unfinished when the consolidation starts" should {
+      "show the part written before the start on the console" in {
+        val run = new CaptureOfOneRun
+        run.testCommandOver(new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withCheckFirstDoing(run.testCommandPrints("resolving ")))
+          .execute("core.test")
+        run.console.lines shouldBe Seq("resolving ")
+      }
+      "capture the rest of the line against the root as a line of its own" in {
+        val run = new CaptureOfOneRun
+        val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test")))
+          .withCheckFirstDoing(run.testCommandPrints("resolving "))
+          .withTestsFirstDoing(ModuleName("core.test"))(run.testCommandPrints("core.test\n"))
+        run.jsonOutputOf(build, "core.test").capturedLines shouldBe Seq(CapturedLine.Stdout("core.test\n"))
+      }
+    }
+
+    "the test command's own line is unfinished when the consolidation ends" should {
+      "capture the part written before the end against the root, with no line ending" in {
+        val run = new CaptureOfOneRun
+        val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withTestsFirstDoing(ModuleName("core.test"))(run.testCommandPrints("waiting"))
+        run.jsonOutputOf(build, "core.test").capturedLines shouldBe Seq(CapturedLine.Stdout("waiting"))
+      }
+      "show the rest of the line on the console" in {
+        val run = new CaptureOfOneRun
+        val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withTestsFirstDoing(ModuleName("core.test"))(run.testCommandPrints("waiting"))
+        run.testCommandOver(build).execute("core.test")
+        run.testCommandPrints(" for 2 test workers\n")
+        run.console.lines shouldBe Seq(" for 2 test workers")
+      }
+    }
+
+    "the build's run throws after the test command's own line is left unfinished while the consolidation is open" should {
+      "not pass that part of the line on" in {
+        val run = new CaptureOfOneRun
+        val build = ThrowingTestCommandBuild.evaluationThrowing(
+          new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withTestsFirstDoing(ModuleName("core.test"))(run.testCommandPrints("waiting")),
+          modulesWhoseTestsEnd = Set(ModuleName("core.test")),
+          thrown = new InterruptedException("evaluation interrupted")
+        )
+        an[InterruptedException] should be thrownBy run.testCommandOver(build).execute("core.test")
+        run.console.written shouldBe empty
       }
     }
 

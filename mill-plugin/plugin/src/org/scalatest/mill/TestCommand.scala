@@ -25,19 +25,20 @@ private[mill] object TestCommand {
     val stdout = ctx.log.streams.out
     val originalStreams = SystemStreams.current.value
     val capture = new TaskOutputCapture(new MillTaskOutputConsole(ctx.log, originalStreams))
-    val testCommandRun = new TestCommandRun(
-      new MillTestCommandBuild(evaluator, ctx, systemProperty, capture),
-      capture,
-      BuildCtx.workspaceRoot.toNIO,
-      ConsolidatedOutputFile(_, _),
-      module => ModuleFolder.cleared((ctx.dest / os.up / "modules").toNIO, module),
-      line => stdout.println(line),
-      BuildTool("Mill", BuildInfo.millVersion),
-      System.lineSeparator(),
-      now
-    )
-    withOwnStreamsCaptured(capture, originalStreams) {
-      testCommandRun.execute(arguments)
+    val lineText = new TaskLineText(Charset.defaultCharset())
+    withOwnStreamsCaptured(capture, lineText, originalStreams) { passPartialLines =>
+      new TestCommandRun(
+        new MillTestCommandBuild(evaluator, ctx, systemProperty, capture, lineText),
+        capture,
+        passPartialLines,
+        BuildCtx.workspaceRoot.toNIO,
+        ConsolidatedOutputFile(_, _),
+        module => ModuleFolder.cleared((ctx.dest / os.up / "modules").toNIO, module),
+        line => stdout.println(line),
+        BuildTool("Mill", BuildInfo.millVersion),
+        System.lineSeparator(),
+        now
+      ).execute(arguments)
     }.fold(failure => Result.Failure(failure.message), _ => Result.Success(()))
   }
 
@@ -48,14 +49,22 @@ private[mill] object TestCommand {
   // `SystemStreamsUtils.withStreams` binds all three for this thread and the threads it starts, as Mill's executor binds
   // them for work submitted from this thread. `System.setOut` is not used, because it would capture every thread in
   // Mill's JVM.
-  private[mill] def withOwnStreamsCaptured[A](capture: TaskOutputCapture, originalStreams: SystemStreams)(body: => A): A = {
-    val charset = Charset.defaultCharset()
-    val lineText = new TaskLineText(charset)
+  //
+  // `body` is given the function that passes on both streams' partial lines.
+  private[mill] def withOwnStreamsCaptured[A](capture: TaskOutputCapture, lineText: TaskLineText, originalStreams: SystemStreams)(body: (() => Unit) => A): A = {
     val ownStdout = new TestCommandStream(LineStream.Stdout, lineText, capture)
     val ownStderr = new TestCommandStream(LineStream.Stderr, lineText, capture)
-    val ownStreams = new SystemStreams(new PrintStream(ownStdout, false, charset), new PrintStream(ownStderr, false, charset), originalStreams.in)
+    val ownStreams = new SystemStreams(
+      new PrintStream(ownStdout, false, lineText.charset),
+      new PrintStream(ownStderr, false, lineText.charset),
+      originalStreams.in
+    )
+    val passPartialLines = () => {
+      ownStdout.passPartialLine()
+      ownStderr.passPartialLine()
+    }
     try {
-      SystemStreamsUtils.withStreams(ownStreams)(body)
+      SystemStreamsUtils.withStreams(ownStreams)(body(passPartialLines))
     } finally {
       ownStdout.end()
       ownStderr.end()

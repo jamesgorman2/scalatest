@@ -124,6 +124,7 @@ No integration scenario reads `mill-plugin/consolidated.schema.json`, `mill-plug
 | | `withOwnStreamsCaptured` | `Capture` |
 | `TestCommandRun.scala` | `execute` | `Arguments`, `Modules`, `Json` |
 | | `checkAndRunTests`, `CheckedModule`, `ModuleWithRunArguments` | `Modules` |
+| | `CapturedConsolidation`, `ConsolidationPhase` | `Capture` |
 | | `runTests`, `SelectedModulesRun`, `failureOf`, `ModuleFailureRead`, `testsDidNotRunFailure`, `stillRunningFailure`, `RootFailureAttached` | `Capture`, `Modules`, `Json`, `HumanReadable`, `Workers` |
 | `JvmTestModuleRun.scala` | `execute`, `layOutWorkers`, `runWorkers`, `WorkerSettings`, `filesystemIgnoresCase`, `forkGroupLauncherOrReportFailure`, `layOutForkGroups` | `Workers` |
 | | `discoveredTestClasses`, `attachingDiscoveryOutput`, `startWorker`, `eventLogFileName` | `Capture` |

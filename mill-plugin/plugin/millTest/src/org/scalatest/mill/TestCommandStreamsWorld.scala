@@ -48,7 +48,7 @@ private[mill] final class TestCommandStreamsWorld extends TaskOutputDriver {
     // `SystemStreams.current`, so a binding of the test command's own streams that replaced `System.out` would capture
     // this write.
     SystemStreamsUtils.withTopLevelSystemStreamProxy {
-      TestCommand.withOwnStreamsCaptured(capture, millsStreams)(compile.writes(lines))
+      TestCommand.withOwnStreamsCaptured(capture, new TaskLineText(StandardCharsets.UTF_8), millsStreams)(_ => compile.writes(lines))
     }
   }
 

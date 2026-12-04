@@ -18,9 +18,10 @@ final class TestCommandOwnStreamsSpec extends AnyFreeSpec with should.Matchers {
       writes :+= ConsoleWrite(origin, taskWrite.stream, new String(taskWrite.bytes.toArray, StandardCharsets.UTF_8))
   }
 
-  private def runTestCommand(console: RecordingConsole)(body: () => Unit): Unit = {
-    TestCommand.withOwnStreamsCaptured(new TaskOutputCapture(console), DiscardingSystemStreams())(body())
-  }
+  private def runTestCommand(console: RecordingConsole)(body: () => Unit): Unit = runTestCommandPassingPartialLines(console)(_ => body())
+
+  private def runTestCommandPassingPartialLines(console: RecordingConsole)(body: (() => Unit) => Unit): Unit =
+    TestCommand.withOwnStreamsCaptured(new TaskOutputCapture(console), new TaskLineText(StandardCharsets.UTF_8), DiscardingSystemStreams())(body)
 
   private def consoleAfterTheTestCommandRuns(body: () => Unit): RecordingConsole = {
     val console = new RecordingConsole
@@ -55,6 +56,20 @@ final class TestCommandOwnStreamsSpec extends AnyFreeSpec with should.Matchers {
     "pass a last line that has no line ending to the capture when the test command ends" in {
       val console = consoleAfterTheTestCommandRuns(() => print("closing"))
       console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "closing"))
+    }
+    "pass both streams' partial lines to the capture when the test command calls the function it is given" in {
+      val console = new RecordingConsole
+      runTestCommandPassingPartialLines(console) { passPartialLines =>
+        print("wait")
+        Console.err.print("clos")
+        passPartialLines()
+        print("ing\n")
+      }
+      console.writes shouldBe Vector(
+        ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "wait"),
+        ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stderr, "clos"),
+        ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "ing\n")
+      )
     }
     "when the test command throws" - {
       val failure = new IllegalStateException("the test command failed")

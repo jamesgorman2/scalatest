@@ -16,7 +16,8 @@ private[mill] final class MillTestCommandBuild(
     evaluator: Evaluator,
     ctx: TaskCtx,
     systemProperty: String => Option[String],
-    capture: TaskOutputCapture
+    capture: TaskOutputCapture,
+    lineText: TaskLineText
 ) extends TestCommandBuild[MillTestModule] {
 
   import MillTestCommandBuild.*
@@ -24,20 +25,18 @@ private[mill] final class MillTestCommandBuild(
   // Fail-fast off lets every module's tests run, whatever happens to the others' tasks.
   private lazy val failFastOffEvaluator: Evaluator = FailFastOffEvaluator.from(evaluator)
 
-  private val lineText: TaskLineText = new TaskLineText(Charset.defaultCharset())
-
   private var checkedModules: Option[CheckedModules] = None
 
   def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[MillTestModule]] =
     MillModuleSelection.select(evaluator, moduleSelectors)
 
-  // Mill names an anonymous task by its identity. Each module's goal tasks are therefore built once, here, so that the
+  // Mill names an anonymous task by its identity. Each module's own tasks are therefore built once, here, so that the
   // check and run evaluations use the same tasks that `TaskNodes` holds.
   def check(modules: Seq[SelectedModule[MillTestModule]]): SelectedModule[MillTestModule] => Either[String, ModuleCheck] = {
-    val goalTasks = modules.map(module => module -> GoalTasks(ModuleCheckTask.of(module.handle), JvmTestModuleInputs.task(module.handle))).toMap
-    val taskNodes = new TaskNodes[Task[?]](goalTasks.map((module, tasks) => module.name -> tasks.all), _.inputs, task => TaskLabel(task.toString))
-    checkedModules = Some(CheckedModules(goalTasks.map((module, tasks) => module.name -> tasks.inputs), taskNodes))
-    resultsOf(modules, taskNodes)(module => goalTasks(module).check)
+    val ownTasks = modules.map(module => module -> OwnTasks(ModuleCheckTask.of(module.handle), JvmTestModuleInputs.task(module.handle))).toMap
+    val taskNodes = new TaskNodes[Task[?]](ownTasks.map((module, tasks) => module.name -> tasks.all), _.inputs, task => TaskLabel(task.toString))
+    checkedModules = Some(CheckedModules(ownTasks.map((module, tasks) => module.name -> tasks.inputs), taskNodes))
+    resultsOf(modules, taskNodes)(module => ownTasks(module).check)
   }
 
   def run(
@@ -108,7 +107,7 @@ private[mill] final class MillTestCommandBuild(
 
 private object MillTestCommandBuild {
 
-  private final case class GoalTasks(check: Task[ModuleCheck], inputs: Task[JvmTestModuleInputs]) {
+  private final case class OwnTasks(check: Task[ModuleCheck], inputs: Task[JvmTestModuleInputs]) {
     def all: Seq[Task[?]] = Seq(check, inputs)
   }
 

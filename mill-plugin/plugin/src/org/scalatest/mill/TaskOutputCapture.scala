@@ -51,11 +51,20 @@ private[mill] final class TaskOutputCapture(console: TaskOutputConsole) {
    */
   def endConsolidation[A](end: => A): A =
     synchronized {
-      phase match {
-        case Phase.Capturing(_) => phase = Phase.Console
-        case other => throw new IllegalStateException(s"the capture was asked to end the consolidation while ${ other.description }")
-      }
+      stopCapturing("asked to end the consolidation")
       end
+    }
+
+  /** Sends every later write to the console, and leaves the consolidation open. */
+  def testCommandStoppedWithTheConsolidationOpen(): Unit =
+    synchronized {
+      stopCapturing("told that the test command stopped with the consolidation open")
+    }
+
+  private def stopCapturing(event: String): Unit =
+    phase match {
+      case Phase.Capturing(_) => phase = Phase.Console
+      case other => throw new IllegalStateException(s"the capture was $event while ${ other.description }")
     }
 
   private def heldWrites(event: String): Vector[HeldWrite] =

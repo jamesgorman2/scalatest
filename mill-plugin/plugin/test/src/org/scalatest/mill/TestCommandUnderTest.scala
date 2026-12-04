@@ -9,6 +9,7 @@ import scala.collection.mutable
 /**
  * @param writeStdout receives each stdout line once it is recorded, and can throw
  * @param newCapture gives the capture of each run of the test command
+ * @param passPartialLines passes on the partial lines of the test command's own streams
  */
 private[mill] final class TestCommandUnderTest(
     build: TestCommandBuild[Unit],
@@ -16,7 +17,8 @@ private[mill] final class TestCommandUnderTest(
     clearedModuleFolder: ModuleName => Path = module => TestCommandUnderTest.modulesFolder.resolve(module.value),
     now: () => Instant = () => Instant.EPOCH,
     writeStdout: String => Unit = _ => (),
-    newCapture: () => TaskOutputCapture = TestCommandUnderTest.newCaptureOverARecordingConsole
+    newCapture: () => TaskOutputCapture = TestCommandUnderTest.newCaptureOverARecordingConsole,
+    passPartialLines: () => Unit = () => ()
 ) {
 
   private val stdoutLines = mutable.Buffer.empty[String]
@@ -27,6 +29,7 @@ private[mill] final class TestCommandUnderTest(
     new TestCommandRun(
       build,
       newCapture(),
+      passPartialLines,
       TestCommandUnderTest.workspaceRoot,
       outputTargetAt,
       clearedModuleFolder,

@@ -12,12 +12,15 @@ import scala.util.control.NonFatal
 
 /**
  * @param capture the test command's capture of its tasks' output, whose phase this run drives
+ * @param passPartialLines passes on the bytes written since the last line ending to each of the test command's own
+ *                         streams. Called holding no lock, as each stream takes its own lock before the capture's.
  * @param workspaceRoot the folder a relative output file path resolves against
  * @param clearedModuleFolder removes a module's folder with all it holds, creates it again, empty, and gives its path
  */
 private[mill] final class TestCommandRun[M](
     build: TestCommandBuild[M],
     capture: TaskOutputCapture,
+    passPartialLines: () => Unit,
     workspaceRoot: Path,
     outputTargetAt: (Path, OutputLetter) => ConsolidatedOutputTarget,
     clearedModuleFolder: ModuleName => Path,
@@ -28,17 +31,17 @@ private[mill] final class TestCommandRun[M](
 ) {
 
   def execute(arguments: Seq[String]): Either[TestCommandFailure, Unit] = {
-    val capturePhase = new TestCommandRun.CapturePhase(capture)
+    val capturedConsolidation = new TestCommandRun.CapturedConsolidation(capture, passPartialLines)
     try {
       for {
         commandArguments <- TestCommandArguments.parse(arguments, workspaceRoot)
         outputFiles = new ConsolidatedOutputFiles(commandArguments.outputFiles, outputTargetAt, lineSeparator, write => build.allowingWritesAnywhere(write))
         _ <- build.allowingWritesAnywhere(outputFiles.delete())
         selection <- build.select(commandArguments.moduleSelectors)
-        _ <- checkAndRunTests(commandArguments, outputFiles, selection, capturePhase)
+        _ <- checkAndRunTests(commandArguments, outputFiles, selection, capturedConsolidation)
       } yield ()
     } finally {
-      capturePhase.executionEnded()
+      capturedConsolidation.executionEnded()
     }
   }
 
@@ -46,7 +49,7 @@ private[mill] final class TestCommandRun[M](
       commandArguments: TestCommandArguments,
       outputFiles: ConsolidatedOutputFiles,
       selection: SelectedModules[M],
-      capturePhase: TestCommandRun.CapturePhase
+      capturedConsolidation: TestCommandRun.CapturedConsolidation
   ): Either[TestCommandFailure, Unit] = {
     val (jvmModules, otherModules) = selection.all.partition(_.isJvm)
     val checkResults = build.check(jvmModules)
@@ -58,7 +61,7 @@ private[mill] final class TestCommandRun[M](
     if (cannotRunReasons.nonEmpty)
       Left(TestCommandFailure.CannotRunModules(cannotRunReasons.sortBy(_.module.value), failedChecks.sortBy(_.module.value)))
     else
-      runTests(commandArguments, outputFiles, selection, modulesWithRunArguments, failedChecks, capturePhase)
+      runTests(commandArguments, outputFiles, selection, modulesWithRunArguments, failedChecks, capturedConsolidation)
   }
 
   private def runTests(
@@ -67,12 +70,12 @@ private[mill] final class TestCommandRun[M](
       selection: SelectedModules[M],
       modulesWithRunArguments: Seq[TestCommandRun.ModuleWithRunArguments[M]],
       failedChecks: Seq[FailedModuleCheck],
-      capturePhase: TestCommandRun.CapturePhase
+      capturedConsolidation: TestCommandRun.CapturedConsolidation
   ): Either[TestCommandFailure, Unit] = {
     val moduleFolders = build.allowingWritesAnywhere(selection.all.map(module => module.name -> clearedModuleFolder(module.name)).toMap)
     val stdoutCharacters = commandArguments.stdoutCharacters
     val stdoutWriter = Option.when(stdoutCharacters.writesHumanReadableOutput)(stdoutCharacters.humanReadableWriter(stdout))
-    val consolidation = capturePhase.startConsolidation(selection.moduleSelectors, buildTool, now)
+    val consolidation = capturedConsolidation.start(selection.moduleSelectors, buildTool, now)
     val selectedModulesRun =
       new TestCommandRun.SelectedModulesRun(consolidation, modulesWithRunArguments.map(module => module.runnableIn(moduleFolders(module.name))))
     selectedModulesRun.attachCheckFailures(failedChecks)
@@ -80,7 +83,7 @@ private[mill] final class TestCommandRun[M](
     selectedModulesRun.attachStillRunningFailures(runReturned = runFailures.isDefined)
     selectedModulesRun.awaitStartedModuleRuns()
     selectedModulesRun.attachModuleRunFailures(runFailures)
-    val ended = capturePhase.endConsolidation(consolidation)
+    val ended = capturedConsolidation.end(consolidation)
     // The files come first: a file's writer records its own failure and lets the next writer run, but an exception
     // from the stdout writer stops every writer after it. Mill's console writes never throw, so such an exception is a
     // defect and escapes uncaught.
@@ -97,25 +100,30 @@ private[mill] final class TestCommandRun[M](
 private[mill] object TestCommandRun {
 
   /**
-   * Tells the capture, for one execution, when the consolidation starts and ends.
+   * For one execution, starts and ends the consolidation, and tells the capture when it does.
+   *
+   * The partial lines of the test command's own streams are passed on just before the capture is told, so the part of
+   * a line written before the start reaches the console, and the part written before the end is captured.
    *
    * Where the execution returns or throws before the consolidation starts, the capture sends the writes it holds to the
    * console. Where it throws after the consolidation starts and before it ends, the capture sends every later write to
    * the console. The consolidation is then left open and never written, because ending it could throw in place of what
    * the execution threw.
    */
-  private final class CapturePhase(capture: TaskOutputCapture) {
+  private final class CapturedConsolidation(capture: TaskOutputCapture, passPartialLines: () => Unit) {
 
     private var phase: ConsolidationPhase = ConsolidationPhase.NotStarted
 
-    def startConsolidation(moduleSelectors: Seq[ModuleSelector], buildTool: BuildTool, now: () => Instant): Consolidation = {
+    def start(moduleSelectors: Seq[ModuleSelector], buildTool: BuildTool, now: () => Instant): Consolidation = {
       val consolidation = Consolidation.start(moduleSelectors, buildTool, now)
+      passPartialLines()
       capture.consolidationStarted(consolidation)
       phase = ConsolidationPhase.Started
       consolidation
     }
 
-    def endConsolidation(consolidation: Consolidation): EndedConsolidation = {
+    def end(consolidation: Consolidation): EndedConsolidation = {
+      passPartialLines()
       phase = ConsolidationPhase.Ended
       capture.endConsolidation(consolidation.end())
     }
@@ -123,7 +131,7 @@ private[mill] object TestCommandRun {
     def executionEnded(): Unit =
       phase match {
         case ConsolidationPhase.NotStarted => capture.testCommandStoppedBeforeTheConsolidationStarted()
-        case ConsolidationPhase.Started => capture.endConsolidation(())
+        case ConsolidationPhase.Started => capture.testCommandStoppedWithTheConsolidationOpen()
         case ConsolidationPhase.Ended => ()
       }
   }

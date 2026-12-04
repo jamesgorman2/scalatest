@@ -86,6 +86,28 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
+    "its partial line is passed on" should {
+      "pass the bytes written since the last line ending, with no line ending" in {
+        val stream = new StreamBeforeTheConsolidation
+        stream.write("starting\nclos")
+        stream.testCommandStream.passPartialLine()
+        stream.console.written shouldBe Seq(consoleWriteOf("starting\n"), consoleWriteOf("clos"))
+      }
+      "start a new line with the bytes written afterwards" in {
+        val stream = new StreamBeforeTheConsolidation
+        stream.write("clos")
+        stream.testCommandStream.passPartialLine()
+        stream.write("ing\n")
+        stream.console.written shouldBe Seq(consoleWriteOf("clos"), consoleWriteOf("ing\n"))
+      }
+      "pass nothing where every line has ended" in {
+        val stream = new StreamBeforeTheConsolidation
+        stream.write("starting\n")
+        stream.testCommandStream.passPartialLine()
+        stream.console.written shouldBe Seq(consoleWriteOf("starting\n"))
+      }
+    }
+
     "it ends holding no bytes" should {
       "pass nothing" in {
         val stream = new StreamBeforeTheConsolidation

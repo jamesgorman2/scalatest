@@ -1,12 +1,12 @@
 package org.scalatest.mill
 
 import java.io.PrintStream
-import mill.api.Logger
 import mill.api.Result
 import mill.api.SystemStreams
 import mill.api.TaskCtx
 import mill.javalib.TestModuleUtil
 import mill.javalib.api.internal.ZincOp
+import mill.scalatest.TickerDroppingLogger
 import org.scalatest.events.TestClassName
 import scala.concurrent.Await
 import scala.concurrent.ExecutionContext
@@ -19,7 +19,7 @@ private[mill] final class MillWorkerLauncher(
     classGlobs: Seq[ClassGlob],
     moduleFolder: os.Path,
     taskCtx: TaskCtx,
-    workerLog: Logger
+    workerLog: TickerDroppingLogger
 ) extends WorkerLauncher {
 
   // An anonymous task's context has no `dest`, and in Mill 1.3.1 test discovery reads `dest`. This context gives
