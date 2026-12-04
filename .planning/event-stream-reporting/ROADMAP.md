@@ -14,11 +14,11 @@ The filtering characters on a `-fJ` argument omit nodes and messages from the JS
 Enables:
 
 - `SPECIFICATION.md` R-127a and R-127b (on JSON output), R-138 and R-139 (filtering characters on a `-fJ`), R-028 (the tree less what filtering characters omit)
-- `ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library (Write: the JSON writer)
+- `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Write: the JSON writer)
 
 Settles:
 
-- Where a `-fJ`'s filtering characters are applied (`ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library, Write: the JSON writer does not take characters).
+- Where a `-fJ`'s filtering characters are applied (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Write: the JSON writer does not take characters).
 - Whether the JSON output records which filtering characters were applied, or that a node's `contents` had nodes or messages omitted (`../../mill-plugin/consolidated.schema.json` `$defs/testNode` and `$defs/message` are silent).
 - Where the output captured against an omitted test or scope goes (R-127a and R-127b are silent; R-097b attaches output to the most specific identifiable node).
 - Whether a scope is omitted when its tests and scopes are all omitted but a message remains in its `contents`, or output is captured against it (R-127b speaks of its children).
@@ -53,7 +53,7 @@ Epic requirements:
 
 Enables:
 
-- `ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library (Add a process that ended before any run existed in it: its failure; Read the consolidation state; Read the modules that failed the test command; Read the root: whether the root and each module failed), § Modules § Consolidation library (Runs that do not complete; Consolidation: whether each node failed, and R-095a and R-095b on every run once its event stream has ended; Writers: whether each node failed)
+- `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Add a process that ended before any run existed in it: its failure; Read the consolidation state; Read the modules that failed the test command; Read the root: whether the root and each module failed), `ARCHITECTURE-MODULES.md` § Consolidation library (Runs that do not complete; Consolidation: whether each node failed, and R-095a and R-095b on every run once its event stream has ended; Writers: whether each node failed)
 - `../../mill-plugin/consolidated.schema.json` `$defs/testNode`, `outcome` (a node that ran with no closing event is aborted, whether or not it has a `SuiteStarting`, `ScopeOpened` or `TestStarting` event), and `$defs/run`, `reason` (*process failed* on a run that loses a process or reports that it completed while a node that ran in it has no closing event, not only on a run that does not finish)
 
 Settles:
@@ -86,7 +86,7 @@ Enables:
 
 - `SPECIFICATION.md` R-003 and R-060 (on unsupported Mill releases), R-157, R-158, § Scope (supported Mill releases)
 - `../../mill-plugin/consolidated.schema.json` `$defs/root` (a key recording whether the running Mill release is supported, which the schema does not yet carry)
-- `ARCHITECTURE.md` § Modules § Mill plugin (integration tests under Mill's testkit; API confined to classes the test command alone loads), § APIs § The Mill plugin and the consolidation library (Start: support status and warning)
+- `ARCHITECTURE-MODULES.md` § Mill plugin (integration tests under Mill's testkit; API confined to classes the test command alone loads), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Start: support status and warning)
 
 Settles:
 
@@ -106,7 +106,7 @@ Under `--halt-on-failure`, once any node has failed (R-046c), the test command d
 Enables:
 
 - `SPECIFICATION.md` R-055 (`--halt-on-failure`), R-056a (its exception under `--halt-on-failure`)
-- `ARCHITECTURE.md` § APIs § The Mill plugin and the consolidation library (Add a module whose tests did not start: *not run*; Read the consolidation state: *open, failed* before each module starts), § Data flow (`--halt-on-failure` withholds modules not yet started)
+- `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Add a module whose tests did not start: *not run*; Read the consolidation state: *open, failed* before each module starts), `ARCHITECTURE-DATA-FLOW.md` (`--halt-on-failure` withholds modules not yet started)
 
 Settles:
 
@@ -132,7 +132,7 @@ Builds on features 2 and 3.
 Enables:
 
 - `SPECIFICATION.md` R-095b, R-102, R-095a (suites, scopes and tests of a run that does not finish; test classes no run reported; test classes a stopped run never ran), R-130c and R-105 (test classes aborted with reason *not run*), R-106c (on a run that does not finish), R-073, R-097b (a process that ended before any run existed in it), R-144 (a run whose worker died)
-- `ARCHITECTURE.md` § Modules § Consolidation library (Runs that do not complete; Consolidation: R-095a and R-095b on a run that does not finish), § Modules § Mill plugin (Test command: compiles each module's test manifest; Test manifest, on the JVM), § APIs § The emitter and the Mill plugin (a `processFolder` without an event log file is a worker in which no run existed), § APIs § The Mill plugin and the consolidation library (Add a run and Add a process that ended before any run existed in it: the test classes the process was assigned; Add a test class), § Data flow (the module's test classes, on the JVM; failure path)
+- `ARCHITECTURE-MODULES.md` § Consolidation library (Runs that do not complete; Consolidation: R-095a and R-095b on a run that does not finish), `ARCHITECTURE-MODULES.md` § Mill plugin (Test command: compiles each module's test manifest; Test manifest, on the JVM), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (a `processFolder` without an event log file is a worker in which no run existed), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Add a run and Add a process that ended before any run existed in it: the test classes the process was assigned; Add a test class), `ARCHITECTURE-DATA-FLOW.md` (the module's test classes, on the JVM; failure path)
 
 Settles:
 
@@ -162,7 +162,7 @@ Builds on features 5, 8 and 16.
 Enables:
 
 - `SPECIFICATION.md` R-048 (`P`), R-049a (`-fP`), R-090a–R-090e, R-089, R-091, R-153 (progress with JSON; progress on stdout and in a file), R-077, R-163, R-164, R-165, R-166 and R-147 (a progress file), R-050a (the nested tasks' prefix)
-- `ARCHITECTURE.md` § Modules § Consolidation library (Writers: progress), § APIs § The Mill plugin and the consolidation library (Start: the summary's sink on stdout; a progress file's sink), § Data flow (progress output on stdout through the test command's Mill logging; each output a `-f` names: progress)
+- `ARCHITECTURE-MODULES.md` § Consolidation library (Writers: progress), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Start: the summary's sink on stdout; a progress file's sink), `ARCHITECTURE-DATA-FLOW.md` (progress output on stdout through the test command's Mill logging; each output a `-f` names: progress)
 
 Settles:
 
@@ -188,7 +188,7 @@ Enables:
 
 - `SPECIFICATION.md` R-097a and R-097b (output captured against a node), R-043, R-087, R-011 (captured output)
 - `../../mill-plugin/consolidated.schema.json` `$defs/testNode`, `output` (output captured against a suite, scope or test, among its messages, which the schema carries and the JSON writer does not yet write; each piece of output a process wrote written at most once, even where it was captured both against a node and from the process's stdout or stderr)
-- `ARCHITECTURE.md` § Modules § ScalaTest core (Test output capture, on the JVM)
+- `ARCHITECTURE-MODULES.md` § ScalaTest core (Test output capture, on the JVM)
 
 Settles:
 
@@ -212,14 +212,14 @@ Builds on features 5 and 8.
 Enables:
 
 - `SPECIFICATION.md` R-167 to R-169 (JS environment), § Scope (Scala 3 on Scala.js), and on Scala.js under `NodeJs`: R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-095a, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-159, R-160, R-047
-- `ARCHITECTURE.md` § Modules § ScalaTest core (Structure wrapper, Emitter, Codec encoder, on Scala.js), § Modules § Mill plugin (Scala.js launcher; launcher written once per command and swapped in; Event log reading and Process capture from launchers' files; Test manifest, on Scala.js), § APIs § The emitter and the Mill plugin (the runner argument and the `runStarted` event under `NodeJs`; the module's one event log file under `NodeJs`; launcher folder created afresh; end of the event stream from the launcher's header; each pair tied to its run by PID), § APIs § The Mill plugin and the consolidation library (the test classes the process was assigned, on Scala.js), § Data flow (Scala.js and Native bullet: `testOnly` or `testForked`, `jsEnvConfig` and `testReportXml`; the module's test classes, on Scala.js), § External systems (Scala.js test adapter; `destroyForcibly()`)
+- `ARCHITECTURE-MODULES.md` § ScalaTest core (Structure wrapper, Emitter, Codec encoder, on Scala.js), `ARCHITECTURE-MODULES.md` § Mill plugin (Scala.js launcher; launcher written once per command and swapped in; Event log reading and Process capture from launchers' files; Test manifest, on Scala.js), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (the runner argument and the `runStarted` event under `NodeJs`; the module's one event log file under `NodeJs`; launcher folder created afresh; end of the event stream from the launcher's header; each pair tied to its run by PID), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (the test classes the process was assigned, on Scala.js), `ARCHITECTURE-DATA-FLOW.md` (Scala.js and Native bullet: `testOnly` or `testForked`, `jsEnvConfig` and `testReportXml`; the module's test classes, on Scala.js), `ARCHITECTURE-EXTERNAL-SYSTEMS.md` (Scala.js test adapter; `destroyForcibly()`)
 
 Settles:
 
 - How the test command meets R-044 under Mill's own test task run with the plugin's `TaskCtx`, on Scala.js and, in feature 13, Native (`ARCHITECTURE.md` is silent; `research/native-stdio-wrapper.md` § 4 records Mill's own results line).
 - The C toolchain that cross-compiles the Windows launcher (`decisions/architecture-library-and-modules.md` "The Mill plugin is built by its own Mill build in this repo." Costs).
 - The names of each launcher's file pair in the launcher folder.
-- How the test command learns a Scala.js module's test classes before it evaluates Mill's test task, so that they are the classes that task runs (`ARCHITECTURE.md` § Data flow: "from test classes it learns itself"). Unproven: if no way is found, R-095a cannot be met on Scala.js, and `SPECIFICATION.md` § Scope needs that exception.
+- How the test command learns a Scala.js module's test classes before it evaluates Mill's test task, so that they are the classes that task runs (`ARCHITECTURE-DATA-FLOW.md`: "from test classes it learns itself"). Unproven: if no way is found, R-095a cannot be met on Scala.js, and `SPECIFICATION.md` § Scope needs that exception.
 - Whether class globs that select no test fail the test command on Scala.js. Mill's own Scala.js `testOnly` does not check for a matching test and passes (`mill.scalajslib.ScalaJSModule`'s `testTask` in `com.lihaoyi:mill-libs-scalajslib_3:1.3.1`).
 
 Risks:
@@ -241,7 +241,7 @@ The test command also runs Scala.js modules whose JS environment is `JsDom`. Eac
 Enables:
 
 - `SPECIFICATION.md` R-167 to R-169 (`JsDom` accepted), and under `JsDom`: R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-159, R-160, R-047
-- `ARCHITECTURE.md` § Modules § Mill plugin (Event log reading of launchers' stdout files), § APIs § The emitter and the Mill plugin (runner argument's prefix and nonce; the `runStarted` event under `JsDom`; framed lines; a pair tied to its run by its events), § APIs § The Mill plugin and the consolidation library (Build the runner argument: prefix and nonce), § External systems (`JsDom` window code does not have `require` or `process`)
+- `ARCHITECTURE-MODULES.md` § Mill plugin (Event log reading of launchers' stdout files), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (runner argument's prefix and nonce; the `runStarted` event under `JsDom`; framed lines; a pair tied to its run by its events), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Build the runner argument: prefix and nonce), `ARCHITECTURE-EXTERNAL-SYSTEMS.md` (`JsDom` window code does not have `require` or `process`)
 
 Settles:
 
@@ -267,12 +267,12 @@ Builds on features 8 and 11.
 Enables:
 
 - `SPECIFICATION.md` § Scope (Scala 3 on Native), and on Native: R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-095a, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-046c, R-137, R-053a, R-053b, R-159, R-160, R-047
-- `ARCHITECTURE.md` § Modules § ScalaTest core (Structure wrapper, Emitter, Codec encoder, on Native), § Modules § Mill plugin (Native launcher; launcher written once per command and swapped in; Test manifest, on Native), § APIs § The emitter and the Mill plugin (the runner argument and the `runStarted` event on Native; the module's one event log file on Native; header and the `runStarted` event carrying the same PID and start time), § APIs § The Mill plugin and the consolidation library (the test classes the process was assigned, on Native), § Data flow (Scala.js and Native bullet: `testOnly` or `testForked`, `nativeLink` and `testReportXml`; the module's test classes, on Native), § External systems (Native test adapter; `inheritIO()`)
+- `ARCHITECTURE-MODULES.md` § ScalaTest core (Structure wrapper, Emitter, Codec encoder, on Native), `ARCHITECTURE-MODULES.md` § Mill plugin (Native launcher; launcher written once per command and swapped in; Test manifest, on Native), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (the runner argument and the `runStarted` event on Native; the module's one event log file on Native; header and the `runStarted` event carrying the same PID and start time), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (the test classes the process was assigned, on Native), `ARCHITECTURE-DATA-FLOW.md` (Scala.js and Native bullet: `testOnly` or `testForked`, `nativeLink` and `testReportXml`; the module's test classes, on Native), `ARCHITECTURE-EXTERNAL-SYSTEMS.md` (Native test adapter; `inheritIO()`)
 
 Settles:
 
-- Whether a module's compiled launcher is reused across test commands (`decisions/architecture-running-tests.md` "Every Native test binary starts through a launcher…" Costs). Any reuse still writes the launcher into the module's launcher folder, which the test command creates afresh for each test command (`ARCHITECTURE.md` § APIs § The emitter and the Mill plugin).
-  - How the test command learns a Native module's test classes before it evaluates Mill's test task, so that they are the classes that task runs (`ARCHITECTURE.md` § Data flow: "from test classes it learns itself"). Unproven: if no way is found, R-095a cannot be met on Native, and `SPECIFICATION.md` § Scope needs that exception.
+- Whether a module's compiled launcher is reused across test commands (`decisions/architecture-running-tests.md` "Every Native test binary starts through a launcher…" Costs). Any reuse still writes the launcher into the module's launcher folder, which the test command creates afresh for each test command (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin).
+  - How the test command learns a Native module's test classes before it evaluates Mill's test task, so that they are the classes that task runs (`ARCHITECTURE-DATA-FLOW.md`: "from test classes it learns itself"). Unproven: if no way is found, R-095a cannot be met on Native, and `SPECIFICATION.md` § Scope needs that exception.
 - Whether class globs that select no test fail the test command on Native. Mill's own Native `testOnly` does not check for a matching test and passes (`mill.scalanativelib.ScalaNativeModule`'s `testTask` in `com.lihaoyi:mill-libs-scalanativelib_3:1.3.1`).
 
 Risks:
@@ -293,7 +293,7 @@ As feature 10, on Scala.js under `NodeJs` and `JsDom`: writes through `console` 
 Enables:
 
 - `SPECIFICATION.md` R-011, R-097a, R-097b, R-043, R-087, and `../../mill-plugin/consolidated.schema.json` `$defs/testNode`, `output` (output captured against a node, as feature 10 adds it), on Scala.js
-- `ARCHITECTURE.md` § Modules § ScalaTest core (Test output capture, on Scala.js)
+- `ARCHITECTURE-MODULES.md` § ScalaTest core (Test output capture, on Scala.js)
 
 Risks:
 
@@ -306,7 +306,7 @@ As feature 10, on Native: writes through `System.out` and `System.err` are captu
 Enables:
 
 - `SPECIFICATION.md` R-011, R-097a, R-097b, R-043, R-087, and `../../mill-plugin/consolidated.schema.json` `$defs/testNode`, `output` (output captured against a node, as feature 10 adds it), on Native
-- `ARCHITECTURE.md` § Modules § ScalaTest core (Test output capture, on Native)
+- `ARCHITECTURE-MODULES.md` § ScalaTest core (Test output capture, on Native)
 
 Risks:
 

@@ -7,7 +7,7 @@ Decisions behind `../ARCHITECTURE.md` on how each event's place in the test stru
 **Alternatives**
 
 - A tree of the whole run built before the run starts cannot be built under the test-interface, which gives a runner one task per top-level class and no run-wide view; a JVM worker under Mill claims its classes one at a time (`../research/mill-test-worker-args.md` § 1.2).
-- Inferring each node's parent from `Ordinal` prefixes, as IntelliJ's reporter does (`../ARCHITECTURE.md` § External systems), fails under the `Framework`, where every task of a run shares one linear ordinal tracker.
+- Inferring each node's parent from `Ordinal` prefixes, as IntelliJ's reporter does (`../ARCHITECTURE-EXTERNAL-SYSTEMS.md`), fails under the `Framework`, where every task of a run shares one linear ordinal tracker.
 - Handing only the events core sends to the emitter misses the events user code builds and sends itself, and those of an instance run where no invocation context is set.
 
 **Reasoning** An event without an origin carries only the `suiteId` and test name it names, which are ambiguous across a run, and nothing names its node once the events of different suites and tests merge. A structure wrapper on each suite, nested suite and test receives such an event before that merge and hands it to the emitter with the wrapper's own node. The event's data then names the event's node at or below the wrapper's node. This keeps the structure without changing any event, so the build tool still receives ScalaTest's test-interface events for what runs (`../SPECIFICATION.md` R-051).
@@ -98,7 +98,7 @@ Decisions behind `../ARCHITECTURE.md` on how each event's place in the test stru
 - An ID the emitter mints for each suite instance needs a process-wide map of instances, which every run in the JVM pays for, and makes the emitter hold an instance's events until the emitter learns the instance's place in the test structure.
 - An ID from the `suiteId` alone merges the helper suites of two tests into one place with two parents.
 
-**Reasoning** The engine sets the invocation context (the node path and execution path the code on a thread runs in) around each site `../ARCHITECTURE.md` § Modules § ScalaTest core, Emitter lists. An instance therefore knows its parent as it starts. Its node path then follows from the parent's node path and its own place under it, and the `structure` that contains a node path is written before the first event at it.
+**Reasoning** The engine sets the invocation context (the node path and execution path the code on a thread runs in) around each site `../ARCHITECTURE-MODULES.md` § ScalaTest core, Emitter lists. An instance therefore knows its parent as it starts. Its node path then follows from the parent's node path and its own place under it, and the `structure` that contains a node path is written before the first event at it.
 
 **Costs** Node paths grow with nesting, and a helper suite that two tests run is at two node paths.
 

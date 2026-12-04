@@ -44,7 +44,8 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 ```gherkin
 Feature: Output captured outside a run
   Mill runs the selected test modules' tests in an evaluation nested inside the test command. Before that evaluation, the test command checks each selected JVM test module in another nested evaluation, the check.
-  The output that a task of either evaluation, or the test command's own task, writes outside any run is captured against the most specific node it can be tied to.
+  The test command's own output is what is written on the test command's own thread, or in work that the thread hands to Mill's task pool, outside a task of either evaluation.
+  The output that a task of either evaluation writes outside any run, and the test command's own output, are captured against the most specific node they can be tied to.
 
   Background:
     Given the build has the JVM test modules `app.test` and `lib.test`
@@ -87,7 +88,9 @@ Feature: Output captured outside a run
       When the test command stops before the consolidation starts
       Then Mill's console should show the line `resolving app.test`
 
-  Rule: Output of the test command's own task is captured against the root
+  Rule: The test command's own output is captured against the root
+    The test command's own output includes the output of the test command's own task.
+    The test command's own output also includes what Mill writes to standard output or standard error rather than through its logger.
 
     Scenario: AC-014 Output of the test command's own task is captured against the root
       Given the consolidation of Priya's test command on `app.test` is open
@@ -107,7 +110,11 @@ Feature: Output captured outside a run
     The consolidation starts once the test command has checked each selected JVM test module, before any test starts.
     The consolidation ends once every run has ended, before the test command writes the consolidated output.
     Captured output is withheld from Mill's console.
-    Output that the test command's own task writes before the consolidation starts is not captured, and reaches Mill's console.
+    The test command's own output written before the consolidation starts is not captured, and reaches Mill's console.
+    Where a line of the test command's own output is unfinished when the consolidation starts, the part of the line written before the start reaches Mill's console.
+    The rest of that line is captured as a line of its own.
+    Where a line of the test command's own output is unfinished when the consolidation ends, the part of the line written before the end is captured with no line ending.
+    The rest of that line reaches Mill's console.
     Output that any task writes after the consolidation ends is not captured, and reaches Mill's console.
 
     Scenario: AC-004 A compile warning written while the consolidation is open is withheld from Mill's console
@@ -137,11 +144,12 @@ Feature: Output captured outside a run
     Mill's console shows each line of a task's output after a prefix that Mill adds, such as `12] `, and Mill may colour the line.
     A task such as a compile may also write colour codes itself.
     A captured line keeps neither Mill's prefix nor any colour codes.
-    A task such as a compile may write several lines in one write.
-    Each `\n` in a write ends a line of the write.
-    Each line of a write is captured as a line of its own, in the order written.
+    A task of either evaluation, such as a compile, may write several lines in one write.
+    Each `\n` in such a write ends a line of the write.
+    Each line of such a write is captured as a line of its own, in the order written.
+    Where the last line of such a write has no `\n`, that line is captured with no line ending.
+    In the test command's own output, each `\n` ends a line, whichever writes the line spans.
     A captured line keeps the line ending it was written with, `\n` or `\r\n`.
-    Where the last line of a write has no `\n`, that line is captured with no line ending.
     A line that the task wrote to stdout is captured as stdout output.
     A line that the task wrote to stderr, or logged through Mill's logger at any level, is captured as stderr output.
 
@@ -180,7 +188,7 @@ Feature: Output captured outside a run
 
 | Epic requirement | Covered by                                     |
 |------------------|------------------------------------------------|
-| R-050a           | AC-015                                         |
+| R-050a           | AC-014, AC-015                                 |
 | R-087            | AC-002                                         |
 | R-097a           | AC-001, AC-002, AC-003, AC-004, AC-005, AC-014 |
 | R-097b           | AC-001, AC-002, AC-003, AC-005, AC-014         |

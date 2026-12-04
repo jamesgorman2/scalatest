@@ -6,7 +6,7 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 
 **Alternatives**
 
-- `withBaseLogger(wrapper)` would also route the planning logger and the lock-wait message through the wrapper. Both are Mill's own output written through Mill's logger rather than the test command's own streams, and the specification leaves such output on the console.
+- `withBaseLogger(wrapper)` would also capture Mill's planning logger and lock-wait message, which the specification leaves on Mill's console.
 
 **Reasoning** Every nested task's logger is a `PrefixLogger` over the logger passed to `execute`, so that argument alone reaches every line a nested task writes and nothing else.
 
@@ -59,11 +59,11 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 - `System.setOut` and `System.setErr` replace the streams of every thread in Mill's JVM, including other commands' and the daemon's.
 - Leaving the test command's own streams uncaptured leaves their output outside the consolidated output, against the specification's Scope.
 - Setting `SystemStreams.current` alone leaves Scala's `println` and `Console` writes going to the `Console` that Mill bound for the test command's task, so they never reach the capture.
-- Setting `SystemStreams.current` and `Console` only, leaving `os.Inherit` as Mill bound it, binds the test command's thread differently from its pool work. Mill's executor runs that pool work with `os.Inherit` bound to the test command's streams anyway.
+- Setting `SystemStreams.current` and `Console` only binds the test command's thread differently from its pool work, which Mill's executor runs with `os.Inherit` bound to the test command's streams.
 
 **Reasoning** Mill's process-wide `System.out` and `System.err` write to `SystemStreams.current`, which the plugin already sets to capture test discovery's writes. `SystemStreamsUtils.withStreams` affects only the test command's thread and the threads started from it. Binding the test command's thread this way binds the work that the thread hands to Mill's task pool the same way.
 
-**Costs** A subprocess that the test command's body or its pool work starts with `os.Inherit` pipes its output through the test command's streams for as long as the subprocess runs. That output is captured against the root while the consolidation is open. Anything Mill itself writes to `System.out`, `System.err` or `Console` on the test command's thread or in its pool work, outside a nested task's body, is captured against the root while the consolidation is open.
+**Costs** A subprocess that the test command's body or its pool work starts with `os.Inherit` pipes its output through the test command's streams for as long as the subprocess runs. Anything Mill itself writes to `System.out`, `System.err` or `Console` on the test command's thread or in its pool work, outside a nested task's body, leaves Mill's console while the consolidation is open.
 
 **Settled by**
 
@@ -84,7 +84,7 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 - A contract test bound to a line that the run task writes itself tests only the run task's log, because that line never passes through the `TickerDroppingLogger`.
 - Checking on the console, under `--ticker true`, that no test class name shows on the run task's prompt line is flaky, because Mill draws its prompt on a timer.
 
-**Reasoning** On the worker log, Mill 1.3.1's test runner calls only `ticker`, the prompt's `highlightColor`, `colored` and the Chrome-profile members. None of these calls writes a console line. The worker JVM's own output goes through `os.Inherit`, which the worker's `TaskCtx` already captures. No code of a fixture build runs on the worker's thread with the worker's `TaskCtx`, so no contract test can send a real line through the worker log. In-process tests cover `TickerDroppingLogger`, over Mill's real `PrefixLogger`, and the run task's node in `TaskNodes`.
+**Reasoning** On the worker log, Mill 1.3.1's test runner calls only `ticker`, the prompt's `highlightColor`, `colored` and the Chrome-profile members, none of which writes a console line. The worker JVM's own output goes through `os.Inherit`, which the worker's `TaskCtx` already captures. No code of a fixture build runs on the worker's thread with the worker's `TaskCtx`, so no contract test can send a real line through the worker log. In-process tests cover `TickerDroppingLogger`, over Mill's real `PrefixLogger`, and the run task's node in `TaskNodes`.
 
 **Costs** No test notices if the run task stops passing the `TickerDroppingLogger` to Mill's test runner, or if a later Mill writes lines through the worker log.
 

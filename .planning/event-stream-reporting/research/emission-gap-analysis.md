@@ -107,7 +107,7 @@ On Scala.js and Native the chain has neither a sorting reporter nor a distributo
 
 ## 2. Identity
 
-**Need.** No node holds another run's events (`ESR` R-097b). Each run writes one test event log (`.planning/event-stream-reporting/ARCHITECTURE.md` § APIs § The emitter and the Mill plugin), and the consolidation library adds each run under its module, which tells apart runs on different runtimes (`ESR` R-096a, R-135). An event therefore does not need to name its run, its runtime or its process. Nodes that share a name are never merged (`ESR` R-104).
+**Need.** No node holds another run's events (`ESR` R-097b). Each run writes one test event log (`.planning/event-stream-reporting/ARCHITECTURE-APIS.md` § The emitter and the Mill plugin), and the consolidation library adds each run under its module, which tells apart runs on different runtimes (`ESR` R-096a, R-135). An event therefore does not need to name its run, its runtime or its process. Nodes that share a name are never merged (`ESR` R-104).
 
 **In memory and `toJson`.**
 

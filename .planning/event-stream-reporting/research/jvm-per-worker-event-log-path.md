@@ -1,6 +1,6 @@
 # Giving each JVM test worker its own event log path when test sandboxing is off
 
-At Mill `1.1.10`, with `testSandboxWorkingDir` off, every test worker of a module runs in `forkWorkingDir`, so one relative path no longer names a file in each worker's `processFolder`. This note establishes how each worker can learn its own event log path when the test command drives Mill's test queue itself, what else differs per worker inside the worker JVM, what a module-level folder would lose, and whether one mechanism serves sandboxing on and off. It feeds `.planning/event-stream-reporting/ARCHITECTURE.md` § APIs § The emitter and the Mill plugin (the runner argument; the event log file on the JVM). Facts only; no design is chosen.
+At Mill `1.1.10`, with `testSandboxWorkingDir` off, every test worker of a module runs in `forkWorkingDir`, so one relative path no longer names a file in each worker's `processFolder`. This note establishes how each worker can learn its own event log path when the test command drives Mill's test queue itself, what else differs per worker inside the worker JVM, what a module-level folder would lose, and whether one mechanism serves sandboxing on and off. It feeds `.planning/event-stream-reporting/ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (the runner argument; the event log file on the JVM). Facts only; no design is chosen.
 
 Notes this one builds on and does not repeat:
 
@@ -139,8 +139,8 @@ With sandboxing off, the working directory, environment, JVM arguments and frame
 Not run. The earlier design, and `JFC`'s spike, gave every worker of a module one absolute folder, in which each run creates a file named by its run ID (`JFC` § 1). That does not need a per-worker value, with sandboxing on or off. Against the `processFolder` design it changes:
 
 - **The worker tie.** The plugin holds, per worker it started, the `processFolder`, the claims and the captured stdout and stderr; it does not hold a PID (§ 3). *Inference:* the PID in a file's `runStarted` event matches nothing the plugin holds, so a file is tied to its worker only by § 3's rows: `sun.java.command` written into the `runStarted` event, or the classes run against `claim.log`.
-- **A worker that dies before the `runStarted` event.** *Inference:* the plugin sees one file fewer than the workers it started. Which worker has none is known only if every other file is tied to its worker. `ARCHITECTURE.md` § APIs § The emitter and the Mill plugin's "a `processFolder` with no event log file is … a worker in which no run existed" no longer follows from the folder alone.
-- **Captured output.** `ARCHITECTURE.md`'s "a worker's stdout and stderr belong to the run whose event log file is in the worker's `processFolder`" needs the same tie.
+- **A worker that dies before the `runStarted` event.** *Inference:* the plugin sees one file fewer than the workers it started. Which worker has none is known only if every other file is tied to its worker. `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin's "a `processFolder` with no event log file is … a worker in which no run existed" no longer follows from the folder alone.
+- **Captured output.** `ARCHITECTURE-APIS.md`'s "a worker's stdout and stderr belong to the run whose event log file is in the worker's `processFolder`" needs the same tie.
 - **The file's name.** A fixed name guarded by Mill's one-JVM-per-`processFolder` (`MILL` § 2.3) becomes a name the run must make unique.
 - **Live reading.** The plugin lists a folder for new files (`JFC` § 1) instead of opening a path it knew before it started the worker.
 

@@ -38,7 +38,7 @@ Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's
 
 **Reasoning** `../SPECIFICATION.md` R-072a does not give the discovery runner a node. With the argument withheld from discovery, no discovery file appeared, while the workers received it and ran the same classes with the same results.
 
-**Costs** On the JVM the plugin must drive Mill's test queue itself, since evaluating the module's own test task passes discovery the same arguments as the workers. That route depends on the Mill internals for running a JVM module's discovery and test queue that `../ARCHITECTURE.md` § External systems lists, any of which a Mill release can break at run time, not compile time.
+**Costs** On the JVM the plugin must drive Mill's test queue itself, since evaluating the module's own test task passes discovery the same arguments as the workers. That route depends on the Mill internals for running a JVM module's discovery and test queue that `../ARCHITECTURE-EXTERNAL-SYSTEMS.md` lists, any of which a Mill release can break at run time, not compile time.
 
 **Settled by** [Does a file per run carry a JVM worker's event stream to the Mill plugin live, and keep every byte written when the worker dies?](https://github.com/jamesgorman2/scalatest/issues/50).
 
@@ -83,7 +83,7 @@ Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's
 
 **Reasoning** Both are named tasks upstream of the tasks the plugin evaluates, so the plugin can put its own value in their place while the module's definition stays unchanged (R-092). Mill's own test body then runs, producing its results and JUnit XML. Tests ran under the launcher in 112 of 112 Scala.js module runs, and on Native the exit status and JUnit XML test cases matched Mill's own task.
 
-**Costs** The swap relies on Mill's test task using each value only as `../ARCHITECTURE.md` § External systems describes, so a Mill change there breaks it at run time, not compile time. Mill's own test body also writes the module's JUnit XML report into the task folder of that evaluation, which is the module folder, so the plugin must also replace `testReportXml`'s value with `None` there (`../SPECIFICATION.md` R-047).
+**Costs** The swap relies on Mill's test task using each value only as `../ARCHITECTURE-EXTERNAL-SYSTEMS.md` describes, so a Mill change there breaks it at run time, not compile time. Mill's own test body also writes the module's JUnit XML report into the task folder of that evaluation, which is the module folder, so the plugin must also replace `testReportXml`'s value with `None` there (`../SPECIFICATION.md` R-047).
 
 **Settled by**
 
