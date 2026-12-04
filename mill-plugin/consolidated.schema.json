@@ -482,7 +482,7 @@
           "enum": ["stdout", "stderr"]
         },
         "text": {
-          "description": "The line's text, with its line ending where it has one. Under the test command, a line captured outside a run, other than Mill's test discovery output, has its colour codes removed (mill-plugin/README.md § Running the test command).",
+          "description": "The line's text, with its line ending where it has one. Under the test command, a line captured outside a run, other than what Mill's test discovery writes to stdout or stderr, has its colour codes removed (mill-plugin/README.md § Running the test command).",
           "type": "string"
         }
       },

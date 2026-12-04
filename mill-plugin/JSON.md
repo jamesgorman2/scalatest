@@ -163,7 +163,7 @@ One captured line, as an item of an `output`. Joined in order, the `text` of one
 
 - `kind` — string, always `stdio`.
 - `stream` — string: the stream the line is captured as, `stdout` or `stderr`.
-- `text` — string: the line's text, with its line ending where it has one. Under the test command, a line captured outside a run, other than Mill's test discovery output, has its colour codes removed ([README.md](README.md) § Running the test command).
+- `text` — string: the line's text, with its line ending where it has one. Under the test command, a line captured outside a run, other than what Mill's test discovery writes to stdout or stderr, has its colour codes removed ([README.md](README.md) § Running the test command).
 
 ## Throwable
 
