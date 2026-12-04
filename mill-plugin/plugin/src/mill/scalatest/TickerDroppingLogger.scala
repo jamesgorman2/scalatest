@@ -3,10 +3,10 @@ package mill.scalatest
 import mill.api.Logger
 
 /**
- * A task's log with its ticker dropped. Mill's test queue names the test class each worker runs through its log's
- * `ticker`, and a logger that Mill builds over this one, such as a `Task.fork.async` body's, through the prompt's
- * `setPromptDetail`. Dropping both keeps test class names off Mill's console. Every other member delegates to `log`, so
- * the lines written through this logger are the task's own output.
+ * A task's log with its ticker dropped. Mill's test queue names each worker's current test class through the log's
+ * `ticker`. A logger Mill builds over this one, such as a `Task.fork.async` body's, names it through the prompt's
+ * `setPromptDetail` instead. Dropping both keeps test class names off Mill's console. The rest passes through to `log`
+ * as `DelegatingLogger` passes it, so the lines written through this logger are the task's own output.
  *
  * Not API: in this package only to implement Mill's `private[mill]` logger members.
  */

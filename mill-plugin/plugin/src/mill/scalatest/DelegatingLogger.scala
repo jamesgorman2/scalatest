@@ -7,8 +7,8 @@ import mill.api.SystemStreams
  * A logger that passes every member except `prompt` to `log`. A logger of this package overrides only the members it
  * changes, and gives its own prompt.
  *
- * `withRedirectOutToErr` and `withOutStream` keep Mill's default of returning this logger, so that a logger they return
- * keeps this logger's changes.
+ * `withRedirectOutToErr` and `withOutStream` are not overridden. Mill's defaults return this logger, so its changes
+ * are kept.
  *
  * Not API: in this package only to implement Mill's `private[mill]` logger members.
  */

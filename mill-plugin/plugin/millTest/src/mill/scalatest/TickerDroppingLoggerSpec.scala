@@ -10,7 +10,7 @@ final class TickerDroppingLoggerSpec extends AnyWordSpec with should.Matchers {
 
     val millsPrompt: RecordingPrompt = new RecordingPrompt(debugOutput)
 
-    // As Mill builds a nested task's log, under the key `4-7`. Its ticker sets the detail on the task's prompt line.
+    // Built as Mill builds a nested task's log, under the key `4-7`. Its ticker sets the detail on the task's prompt line.
     private val runTaskLog: PrefixLogger = PrefixLogger(new TestCommandLog(millsPrompt), Seq("7"), message = "Task.Anon")
 
     val logger: TickerDroppingLogger = new TickerDroppingLogger(runTaskLog)
@@ -20,7 +20,7 @@ final class TickerDroppingLoggerSpec extends AnyWordSpec with should.Matchers {
 
   "The ticker-dropping logger" when {
     "Mill's test queue names a test class through its ticker" should {
-      "pass the name to nothing" in {
+      "drop the name" in {
         val underTest = new LoggerUnderTest
         underTest.logger.ticker("samples.QueueFlatSpec")
         underTest.millsPrompt.promptDetails shouldBe empty
@@ -28,7 +28,7 @@ final class TickerDroppingLoggerSpec extends AnyWordSpec with should.Matchers {
     }
 
     "a logger built over it sets its prompt line's detail" should {
-      "pass the detail to nothing" in {
+      "drop the detail" in {
         val underTest = new LoggerUnderTest
         underTest.logger.prompt.setPromptDetail(runTaskKey :+ "0", "samples.QueueFlatSpec")
         underTest.millsPrompt.promptDetails shouldBe empty
@@ -36,7 +36,7 @@ final class TickerDroppingLoggerSpec extends AnyWordSpec with should.Matchers {
     }
 
     "a line is written through its prompt" should {
-      "pass the line to the task's log's prompt" in {
+      "pass the line to the task log's prompt" in {
         val underTest = new LoggerUnderTest
         underTest.logger.prompt.logPrefixedLine(runTaskKey, LogMessage.from("starting 2 test workers\n"), true)
         underTest.millsPrompt.prefixedLines shouldBe Seq(PrefixedLineCall(runTaskKey, "starting 2 test workers\n", logToOut = true))
@@ -44,7 +44,7 @@ final class TickerDroppingLoggerSpec extends AnyWordSpec with should.Matchers {
     }
 
     "a prompt line is set through its prompt" should {
-      "pass the prompt line to the task's log's prompt" in {
+      "pass the prompt line to the task log's prompt" in {
         val underTest = new LoggerUnderTest
         underTest.logger.prompt.setPromptLine(runTaskKey :+ "0", "", "")
         underTest.millsPrompt.promptLines shouldBe Seq(PromptLineCall(runTaskKey :+ "0", "", ""))
