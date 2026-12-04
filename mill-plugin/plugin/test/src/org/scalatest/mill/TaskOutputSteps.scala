@@ -32,7 +32,7 @@ private[mill] trait TaskOutputSteps { this: GivenWhenThen & should.Matchers =>
 
   protected def shouldHaveTheLineCapturedAgainstIt(keyword: String => Unit, world: TaskOutputWorld, module: String, line: String): Unit = {
     keyword(s"`$module` should have the line `$line` captured against it")
-    world.linesCapturedAgainst(module) should contain(line)
+    world.endTestCommandAndReadLinesCapturedAgainst(module) should contain(line)
   }
 
   protected def millsConsoleShouldShowTheLine(keyword: String => Unit, world: TaskOutputWorld, line: String): Unit = {

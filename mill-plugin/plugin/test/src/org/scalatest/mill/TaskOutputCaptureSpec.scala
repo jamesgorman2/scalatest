@@ -29,6 +29,12 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
     world
   }
 
+  private def refusesTheConsolidationsEndWithoutRunningIt(world: TaskOutputWorld): Unit = {
+    var ended = false
+    an[IllegalStateException] should be thrownBy world.capture.endConsolidation { ended = true }
+    ended shouldBe false
+  }
+
   "A task output capture" when {
     "a nested task writes before the consolidation starts" should {
       "show none of its lines on the console" in {
@@ -68,10 +74,7 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
 
     "the consolidation has not started" should {
       "refuse the consolidation's end, without running it" in {
-        val world = worldRunningOnAppTest()
-        var ended = false
-        an[IllegalStateException] should be thrownBy world.capture.endConsolidation { ended = true }
-        ended shouldBe false
+        refusesTheConsolidationsEndWithoutRunningIt(worldRunningOnAppTest())
       }
     }
 
@@ -114,9 +117,7 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
       "refuse the consolidation's end, without running it" in {
         val world = worldRunningOnAppTest()
         world.stopBeforeTheConsolidationStarts()
-        var ended = false
-        an[IllegalStateException] should be thrownBy world.capture.endConsolidation { ended = true }
-        ended shouldBe false
+        refusesTheConsolidationsEndWithoutRunningIt(world)
       }
     }
 

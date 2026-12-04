@@ -71,7 +71,7 @@ private[mill] final class TaskOutputWorld {
     consolidatedOutput
   }
 
-  def linesCapturedAgainst(module: String): Seq[String] = endTestCommand().capturedLinesOf(ModuleName(module)).map(TaskOutputWorld.textOf)
+  def endTestCommandAndReadLinesCapturedAgainst(module: String): Seq[String] = endTestCommand().capturedLinesOf(ModuleName(module)).map(TaskOutputWorld.textOf)
 
   def consolidatedOutput: JsonOutputRoot = startedConsolidation.jsonOutput
 
