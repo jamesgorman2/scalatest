@@ -44,10 +44,10 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
       }
       "capture each line of the held writes in arrival order once the consolidation starts, then each line of a later write as it arrives" in {
         val world = worldRunningOnAppTest()
-        world.nestedTaskWritesTheLines(appTest, Seq("first", "second"))
+        world.nestedTaskWritesInOneWrite(appTest, Seq("first", "second"))
         world.nestedTaskWrites(appTest, "third", LineStream.Stderr)
         world.startConsolidation()
-        world.nestedTaskWritesTheLines(appTest, Seq("fourth", "fifth"))
+        world.nestedTaskWritesInOneWrite(appTest, Seq("fourth", "fifth"))
         world.endTestCommand().capturedLinesOf(appTestName) shouldBe Seq(
           CapturedLine.Stdout("first\n"),
           CapturedLine.Stdout("second\n"),
@@ -68,7 +68,7 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
       "show the line on the console at once" in {
         val world = worldRunningOnAppTest()
         world.testCommandWrites("resolving modules")
-        world.console.written shouldBe Seq((LineOrigin.TestCommandStreams, taskWriteOf(Seq("resolving modules"), LineStream.Stdout)))
+        world.console.written shouldBe Seq((WriteOrigin.TestCommandStreams, taskWriteOf(Seq("resolving modules"), LineStream.Stdout)))
       }
       "not capture the line once the consolidation starts" in {
         val world = worldRunningOnAppTest()
@@ -102,18 +102,18 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
       "show each held write on the console once, whole, in arrival order, with its origin and stream" in {
         val world = worldRunningOnAppTest()
         world.nestedTaskWrites(appTest, "resolving app.test", LineStream.Stdout, checkKey)
-        world.nestedTaskWritesTheLines(OutputNode.Root, Seq("[error] not found: value bar", "[error] one error found"), LineStream.Stderr, compileKey)
+        world.nestedTaskWritesInOneWrite(OutputNode.Root, Seq("[error] not found: value bar", "[error] one error found"), LineStream.Stderr, compileKey)
         world.stopBeforeTheConsolidationStarts()
         world.console.written shouldBe Seq(
-          (LineOrigin.NestedTask(checkKey), taskWriteOf(Seq("resolving app.test"), LineStream.Stdout)),
-          (LineOrigin.NestedTask(compileKey), taskWriteOf(Seq("[error] not found: value bar", "[error] one error found"), LineStream.Stderr))
+          (WriteOrigin.NestedTask(checkKey), taskWriteOf(Seq("resolving app.test"), LineStream.Stdout)),
+          (WriteOrigin.NestedTask(compileKey), taskWriteOf(Seq("[error] not found: value bar", "[error] one error found"), LineStream.Stderr))
         )
       }
       "show a nested task's later write on the console" in {
         val world = worldRunningOnAppTest()
         world.stopBeforeTheConsolidationStarts()
         world.nestedTaskWrites(appTest, "resolving app.test", LineStream.Stderr, checkKey)
-        world.console.written shouldBe Seq((LineOrigin.NestedTask(checkKey), taskWriteOf(Seq("resolving app.test"), LineStream.Stderr)))
+        world.console.written shouldBe Seq((WriteOrigin.NestedTask(checkKey), taskWriteOf(Seq("resolving app.test"), LineStream.Stderr)))
       }
       "refuse to be told afterwards that the consolidation started" in {
         val world = worldRunningOnAppTest()
@@ -131,8 +131,8 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
       "show a nested task's write on the console once, whole, with its origin and stream" in {
         val world = worldWithAnOpenConsolidation()
         world.endConsolidation()
-        world.nestedTaskWritesTheLines(appTest, Seq("[error] not found: value bar", "[error] one error found"), LineStream.Stderr, compileKey)
-        world.console.written shouldBe Seq((LineOrigin.NestedTask(compileKey), taskWriteOf(Seq("[error] not found: value bar", "[error] one error found"), LineStream.Stderr)))
+        world.nestedTaskWritesInOneWrite(appTest, Seq("[error] not found: value bar", "[error] one error found"), LineStream.Stderr, compileKey)
+        world.console.written shouldBe Seq((WriteOrigin.NestedTask(compileKey), taskWriteOf(Seq("[error] not found: value bar", "[error] one error found"), LineStream.Stderr)))
       }
     }
 

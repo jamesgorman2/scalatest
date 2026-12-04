@@ -21,7 +21,7 @@ private[mill] final class TaskOutputCapture(console: TaskOutputConsole) {
       phase match {
         case Phase.Holding(held) => phase = Phase.Holding(held :+ HeldWrite(key, node, capturedLines, taskWrite))
         case Phase.Capturing(consolidation) => node.addTo(consolidation, capturedLines)
-        case Phase.Console => console.write(LineOrigin.NestedTask(key), taskWrite)
+        case Phase.Console => console.write(WriteOrigin.NestedTask(key), taskWrite)
       }
     }
 
@@ -29,7 +29,7 @@ private[mill] final class TaskOutputCapture(console: TaskOutputConsole) {
     synchronized {
       phase match {
         case Phase.Capturing(consolidation) => OutputNode.Root.addTo(consolidation, capturedLines)
-        case Phase.Holding(_) | Phase.Console => console.write(LineOrigin.TestCommandStreams, taskWrite)
+        case Phase.Holding(_) | Phase.Console => console.write(WriteOrigin.TestCommandStreams, taskWrite)
       }
     }
 
@@ -41,7 +41,7 @@ private[mill] final class TaskOutputCapture(console: TaskOutputConsole) {
 
   def testCommandStoppedBeforeTheConsolidationStarted(): Unit =
     synchronized {
-      heldWrites("told that the test command stopped before the consolidation started").foreach(held => console.write(LineOrigin.NestedTask(held.key), held.taskWrite))
+      heldWrites("told that the test command stopped before the consolidation started").foreach(held => console.write(WriteOrigin.NestedTask(held.key), held.taskWrite))
       phase = Phase.Console
     }
 
