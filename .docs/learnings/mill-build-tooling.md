@@ -1,6 +1,6 @@
 ---
 kind: mill-build-tooling
-description: How Mill 1.x, its bootstrap scripts, testkit, test runners, BSP server and plugin API misbehave or constrain a build. Read before running Mill from GitBash on Windows, writing a Mill plugin or its integration tests, tuning a parallel test run or trusting its failures, driving Mill's BSP server, or inspecting a meta-build's classpath.
+description: How Mill 1.x, its bootstrap scripts, testkit, test runners, BSP server and plugin API misbehave or constrain a build. Read before running Mill from GitBash on Windows, writing a Mill plugin or its integration tests, tuning a parallel test run or trusting its failures, driving Mill's BSP server, reading a nested evaluation's logger calls, probing Mill internals, or inspecting a meta-build's classpath.
 ---
 
 <learning>
@@ -341,4 +341,24 @@ date: 2026-12-02
 In Mill 1.3.1 a task cannot detect a failed write to its console. `Task.log.streams.out` is a `PrintStream` over a `LineBufferingOutputStream`, which hands each line to the prompt logger. The prompt logger writes it to a second, inner `PrintStream` that a separate pumper thread drains to the real console (`mill/internal/PrefixLogger.scala`, `mill/internal/PromptLogger.scala`, `mill/internal/BspLogger.scala`). An I/O failure stops at the inner stream: the task's stream neither throws nor sets `checkError()`.
 
 So do not design error handling for a failed console write in a plugin; an exception from code that writes to the task's stdout is a defect. Put anything that must survive such a defect, such as report files, before the console write. A unit test that puts a `PrintStream` over a failing `OutputStream` does not model Mill's stream.
+</learning>
+
+<learning>
+date: 2026-12-04
+---
+In Mill 1.3.1, a logger passed to a nested `Evaluator.execute` receives each task's console output through its prompt's `logPrefixedLine(key, bytes, ...)`, and the calls do not map one to one onto lines:
+
+- One call can carry several `\n`-terminated lines. A Zinc compile error arrived as one call holding six lines. Split each call's bytes on line breaks; never treat a call as one line.
+- On Windows, a line the task writes to `System.out` or `System.err` arrives ending in `\r\n`; a line written through `Task.log` ends in `\n`. Strip a trailing `\r` before comparing or re-prefixing a line.
+- Mill's own `[error] <task label> task failed` line arrives through `logPrefixedLine` under the failing task's key, after `setPromptLine` and before `removePromptLine` for that key. With colour on, `error` is wrapped in ANSI escapes, so match it with the escapes removed.
+
+A recording logger that assumes one line per call, `\n` endings, or that Mill's failure line comes from elsewhere will mis-split, mis-match or misattribute that output.
+</learning>
+
+<learning>
+date: 2026-12-04
+---
+To observe Mill internals, such as which logger calls a nested evaluation makes, from inside a real build rather than from reading Mill's source: add a probe class in package `mill.scalatest` to the plugin, publish the plugin to `~/.ivy2/local` under a throwaway version such as `3.2.20-probeNNN`, and point a scratch build at that version. Under Mill 1.3.1 the class loads through `mill.api.daemon.MillURLClassLoader`, like the rest of the plugin.
+
+Delete the throwaway version's folder from `~/.ivy2/local` afterwards, so no later build resolves it.
 </learning>
