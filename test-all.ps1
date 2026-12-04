@@ -90,7 +90,7 @@ if ($Compat) {
 
 # The plugin's Mill build resolves the fork from the local repository.
 if (Invoke-Stage 'publish-local' $root $Sbt @('scalatestCompatible/publishLocal', 'scalacticDotty/publishLocal', 'scalatestDotty/publishLocal')) {
-  $null = Invoke-Stage 'mill-plugin' (Join-Path $root 'mill-plugin') (Join-Path $root 'mill-plugin\mill.bat') @('--no-daemon', 'plugin.test.testForked', '+', 'plugin.integration.testForked')
+  $null = Invoke-Stage 'mill-plugin' (Join-Path $root 'mill-plugin') (Join-Path $root 'mill-plugin\mill.bat') @('--no-daemon', 'plugin.test.testForked', '+', 'plugin.millTest.testForked', '+', 'plugin.integration.testForked')
 } else {
   Write-Summary 'EXIT skipped  mill-plugin (publish-local failed)'
 }

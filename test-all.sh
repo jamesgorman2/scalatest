@@ -71,7 +71,7 @@ fi
 if run_stage publish-local "$sbt" scalatestCompatible/publishLocal scalacticDotty/publishLocal scalatestDotty/publishLocal; then
   mill_launcher="./mill"
   case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) mill_launcher="./mill.bat" ;; esac
-  run_stage mill-plugin bash -c "cd mill-plugin && $mill_launcher --no-daemon plugin.test.testForked + plugin.integration.testForked"
+  run_stage mill-plugin bash -c "cd mill-plugin && $mill_launcher --no-daemon plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked"
 else
   echo "EXIT skipped  mill-plugin (publish-local failed)" | tee -a "$logs/summary.txt"
 fi
