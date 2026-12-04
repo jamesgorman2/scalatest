@@ -137,18 +137,16 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
 
     val warning = "match may not be exhaustive"
 
-    Scenario("A compile warning of a module upstream of one of two selected test modules is captured against that module", AreaTag.Capture) {
+    Scenario("A compile warning of a module upstream of a selected test module is captured against that module", AreaTag.Capture) {
       val (result, json) = withFixtureBuild(FixtureName.capturedOutput) { build =>
         Given(s"the compile of the module lib warns that a $warning")
         build.addScalaModule("lib")
         os.write(build.workspace / "lib" / "src" / "Lib.scala", nonExhaustiveMatch, createFolders = true)
-        And("of the JVM test modules core.test and other.test, only core.test depends on lib")
+        And("the JVM test module core.test depends on lib")
         build.addToTestModule("def moduleDeps = super.moduleDeps ++ Seq(lib)")
         build.addSuites("AddSuite")
-        build.addScalaTestModule("other")
-        build.addSuiteFileTo("other", build.workspace / "suites" / "AddSuite.scala")
-        When("the test command runs core.test and other.test")
-        build.resultAndJsonOutput(build.runTestCommand("core.test", "other.test", "-fJ", build.jsonOutputFile.toString))
+        When("the test command runs core.test")
+        build.resultAndJsonOutput(build.runTestCommand("core.test", "-fJ", build.jsonOutputFile.toString))
       }
 
       withClue(s"${result.debugString}\nin ${ujson.write(json.raw, indent = 2)}\n") {

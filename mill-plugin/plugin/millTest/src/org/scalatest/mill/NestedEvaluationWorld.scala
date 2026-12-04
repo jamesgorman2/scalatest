@@ -14,10 +14,6 @@ import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.ModuleSelector
 import scala.collection.mutable
 
-/**
- * A test command whose nested evaluation's logger is a `CapturingLogger` over the test command's log. Each selected
- * module's compile is a task its tests depend on.
- */
 private[mill] final class NestedEvaluationWorld {
 
   import NestedEvaluationWorld.*
