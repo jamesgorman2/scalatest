@@ -24,10 +24,9 @@ final class OutputCapturedOutsideARunSpec
 
     info("Rule: A task's output is captured against the one selected test module whose tests depend on the task")
     info("A selected test module's tests depend on a task where the task is that module's own or is upstream of that module's tests.")
-    info("A module's own tasks include each task the test command builds to check or run that module's tests.")
+    info("A module's own tasks include the check of that module and each task that runs that module's tests.")
     info("The output that Mill's test runner writes for a module outside any run is output of the task that runs that module's tests.")
     info("Where the tests of two or more selected test modules depend on the task, or the tests of none do, the task's output is captured against the root.")
-    info("The tests of no selected test module depend on the test command's own task.")
 
     Scenario("Compiler output of a module upstream of one selected test module is captured against that test module") {
       val world = givenTheAppAndLibBackground()
@@ -58,15 +57,6 @@ final class OutputCapturedOutsideARunSpec
       theRootShouldHaveTheLineCapturedAgainstIt(Then, world, "[warn] deprecated API")
     }
 
-    Scenario("Output of the test command's own task is captured against the root") {
-      val world = givenTheAppAndLibBackground()
-      theConsolidationIsOpen(Given, world, "app.test")
-
-      whenTheTestCommandsOwnTaskWritesTheLine(world, "waiting for 2 test workers")
-
-      theRootShouldHaveTheLineCapturedAgainstIt(Then, world, "waiting for 2 test workers")
-    }
-
     info("Rule: Output that the check writes before the consolidation starts is captured once the consolidation starts")
     info("The test command holds the check's output until the consolidation starts, then captures each line against the node that any other output of the same task is captured against.")
     info("Where the test command stops before the consolidation starts, the test command writes the check's output to Mill's console.")
@@ -90,11 +80,24 @@ final class OutputCapturedOutsideARunSpec
       millsConsoleShouldShowTheLine(Then, world, "resolving app.test")
     }
 
-    info("Rule: Captured output is withheld from Mill's console")
+    info("Rule: Output of the test command's own task is captured against the root")
+
+    Scenario("Output of the test command's own task is captured against the root") {
+      val world = givenTheAppAndLibBackground()
+      theConsolidationIsOpen(Given, world, "app.test")
+
+      whenTheTestCommandsOwnTaskWritesTheLine(world, "waiting for 2 test workers")
+
+      theRootShouldHaveTheLineCapturedAgainstIt(Then, world, "waiting for 2 test workers")
+    }
+
+    info("Rule: Output is captured, and withheld from Mill's console, only until the consolidation ends")
     info("The consolidation starts once the test command has checked each selected JVM test module, before any test starts.")
     info("The consolidation ends once every run has ended, before the test command writes the consolidated output.")
+    info("Captured output is withheld from Mill's console.")
     info("Output that the test command's own task writes before the consolidation starts is not captured, and reaches Mill's console.")
-    info("Output written after the consolidation ends is not captured, and reaches Mill's console.")
+    info("Output that any task writes after the consolidation ends is not captured, and reaches Mill's console.")
+    info("Output that another task named on the same `mill` command line writes is not captured, and reaches Mill's console.")
 
     Scenario("A compile warning written while the consolidation is open is withheld from Mill's console") {
       val world = givenTheAppAndLibBackground()

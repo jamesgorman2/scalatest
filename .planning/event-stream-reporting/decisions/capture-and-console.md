@@ -106,3 +106,37 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 - `../research/nested-prompt-console.md` § 2–6.
 
 ---
+
+## Mill's line `[error] <task> task failed` for a task that the test command runs is dropped, neither shown on the console nor captured (`../SPECIFICATION.md` R-170).
+
+**Alternatives**
+
+- Capturing each line against the task's node repeats the failure that the test command already attaches to the module, which names the same task and adds its error.
+- Leaving each line on Mill's console puts it among Mill's progress lines and outside the consolidated output, which this epic exists to stop.
+
+**Reasoning** Each line reports only that a named task failed. The test command attaches a failure, naming the task and holding its error, to the module whose check or tests the failed task stopped, so dropping Mill's line loses nothing that the consolidated output does not already hold.
+
+**Costs** A task that writes the exact text of Mill's line itself loses that line. A reader of Mill's console no longer sees which task failed until the consolidated output is written.
+
+**Settled by** [Mill's per-task failure lines in the nested evaluation](https://github.com/jamesgorman2/scalatest/issues/371).
+
+**See** `../root-output/research/mill-task-failure-lines.md` § 2, § 3.
+
+---
+
+## Mill's own output written, while the consolidation is open, on the test command's own thread or in work that the thread hands to Mill's task pool is captured against the root (`../SPECIFICATION.md` R-050a).
+
+**Alternatives**
+
+- Leaving the test command's own writes on those threads uncaptured keeps Mill's output on the console, but leaves the test command's own output outside the consolidated output (R-097a).
+- Telling Mill's writes apart from the test command's own is impossible: both reach the same `System.out`, `System.err` and `Console` on the same threads.
+
+**Reasoning** Capturing the test command's own output on those threads captures everything written on them, and the root is the only node that the test command's own output can be tied to.
+
+**Costs** Mill's own output on those threads leaves Mill's console and appears only under the root, once the consolidated output is written.
+
+**Settled by** per conversation
+
+**See** `../root-output/TECHNICAL-DESIGN-DECISIONS.md` § The test command captures its own `System.out`, `System.err`, Scala `Console` and `os.Inherit` writes by running its body under Mill's `SystemStreamsUtils.withStreams`.
+
+---

@@ -61,9 +61,9 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 - Setting `SystemStreams.current` alone leaves Scala's `println` and `Console` writes going to the `Console` that Mill bound for the test command's task, so they never reach the capture.
 - Setting `SystemStreams.current` and `Console` only, leaving `os.Inherit` as Mill bound it, binds the test command's thread differently from its pool work, which Mill's executor runs with `os.Inherit` bound to the test command's streams anyway.
 
-**Reasoning** Mill's process-wide `System.out` and `System.err` write to `SystemStreams.current`, which the plugin already sets to capture test discovery's writes. `SystemStreamsUtils.withStreams` affects only the test command's thread and the threads started from it. Mill 1.3.1's executor runs each job that the test command's thread hands it under `SystemStreamsUtils.withStreams` of that thread's `Console`, so the test command's thread and its pool work get the same binding.
+**Reasoning** Mill's process-wide `System.out` and `System.err` write to `SystemStreams.current`, which the plugin already sets to capture test discovery's writes. `SystemStreamsUtils.withStreams` affects only the test command's thread and the threads started from it. Binding the test command's thread this way binds the work that the thread hands to Mill's task pool the same way.
 
-**Costs** A subprocess that the body or its pool work starts with `os.Inherit` pipes its output through the test command's streams for as long as the subprocess runs, captured against the root while the consolidation is open. Anything Mill itself writes to `System.out`, `System.err` or `Console` in pool work, outside a nested task's body, is captured against the root.
+**Costs** A subprocess that the body or its pool work starts with `os.Inherit` pipes its output through the test command's streams for as long as the subprocess runs, captured against the root while the consolidation is open. Anything Mill itself writes to `System.out`, `System.err` or `Console` on the test command's thread or in its pool work, outside a nested task's body, is captured against the root while the consolidation is open.
 
 **Settled by**
 

@@ -13,7 +13,7 @@ Without this feature, the output that Mill's tasks write while the test command 
 ## Spec documents
 
 - [../SPECIFICATION.md](../SPECIFICATION.md) — the epic's specification. The epic coverage table in § Acceptance criteria cites its requirements.
-- [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — why a task's output is captured against the selected test module whose tests depend on the task, and why Mill's lines reporting a failed task are withheld.
+- [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — why a task's output is captured against the selected test module whose tests depend on the task.
 - [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how the test command intercepts its nested tasks' lines on Mill's prompt and its own streams, and routes each line to a node or the console.
 
 Terms are defined in `.docs/ubiquitous-language.md`.
@@ -28,6 +28,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 - Capturing each line as the task wrote it, without Mill's line prefix or any colour codes, and only where Mill's console would have shown it at Mill's log level.
 - Withholding captured output from Mill's console, so it appears once, in the consolidated output.
 - Withholding from Mill's console, without capturing them, Mill's own lines reporting that a task of a nested evaluation failed.
+- Capturing against the root the output that Mill itself writes, while the consolidation is open, on the test command's own thread or in work that the thread hands to Mill's task pool.
 - `mill-plugin/JSON.md` § Root states, in its entry for `output`, which output the test command captures against the root.
 - `mill-plugin/README.md` § Running the test command states that the human-readable output shows the root's line, `Consolidated tests:`, where a failure is attached to the root or output is captured against the root.
 - `mill-plugin/README.md` § Running the test command states which output the test command captures against the root, and points to § Runs in the human-readable output for the output captured against a module.
@@ -35,7 +36,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 
 ### Out of scope
 
-- Mill's own output other than its lines reporting that a task of a nested evaluation failed, such as its prompt.
+- Any of Mill's own output that § Scope does not name, such as its prompt.
 - The output of other tasks named on the same `mill` command line.
 
 ## Acceptance criteria
@@ -50,10 +51,9 @@ Feature: Output captured outside a run
 
   Rule: A task's output is captured against the one selected test module whose tests depend on the task
     A selected test module's tests depend on a task where the task is that module's own or is upstream of that module's tests.
-    A module's own tasks include each task the test command builds to check or run that module's tests.
+    A module's own tasks include the check of that module and each task that runs that module's tests.
     The output that Mill's test runner writes for a module outside any run is output of the task that runs that module's tests.
     Where the tests of two or more selected test modules depend on the task, or the tests of none do, the task's output is captured against the root.
-    The tests of no selected test module depend on the test command's own task.
 
     Scenario: AC-001 Compiler output of a module upstream of one selected test module is captured against that test module
       Given `app.test` depends on the module `app`
@@ -72,11 +72,6 @@ Feature: Output captured outside a run
       When compiling `core` writes the line `[warn] deprecated API`
       Then the root should have the line `[warn] deprecated API` captured against it
 
-    Scenario: AC-014 Output of the test command's own task is captured against the root
-      Given the consolidation of Priya's test command on `app.test` is open
-      When the test command's own task writes the line `waiting for 2 test workers`
-      Then the root should have the line `waiting for 2 test workers` captured against it
-
   Rule: Output that the check writes before the consolidation starts is captured once the consolidation starts
     The test command holds the check's output until the consolidation starts, then captures each line against the node that any other output of the same task is captured against.
     Where the test command stops before the consolidation starts, the test command writes the check's output to Mill's console.
@@ -92,11 +87,20 @@ Feature: Output captured outside a run
       When the test command stops before the consolidation starts
       Then Mill's console should show the line `resolving app.test`
 
-  Rule: Captured output is withheld from Mill's console
+  Rule: Output of the test command's own task is captured against the root
+
+    Scenario: AC-014 Output of the test command's own task is captured against the root
+      Given the consolidation of Priya's test command on `app.test` is open
+      When the test command's own task writes the line `waiting for 2 test workers`
+      Then the root should have the line `waiting for 2 test workers` captured against it
+
+  Rule: Output is captured, and withheld from Mill's console, only until the consolidation ends
     The consolidation starts once the test command has checked each selected JVM test module, before any test starts.
     The consolidation ends once every run has ended, before the test command writes the consolidated output.
+    Captured output is withheld from Mill's console.
     Output that the test command's own task writes before the consolidation starts is not captured, and reaches Mill's console.
-    Output written after the consolidation ends is not captured, and reaches Mill's console.
+    Output that any task writes after the consolidation ends is not captured, and reaches Mill's console.
+    Output that another task named on the same `mill` command line writes is not captured, and reaches Mill's console.
 
     Scenario: AC-004 A compile warning written while the consolidation is open is withheld from Mill's console
       Given the consolidation of Priya's test command on `app.test` is open
@@ -107,6 +111,12 @@ Feature: Output captured outside a run
       Given the consolidation of Priya's test command on `app.test` has ended
       When the test command's own task writes the line `closing 2 test workers`
       Then Mill's console should show the line `closing 2 test workers`
+
+    Scenario: AC-015 Output of another task named on the same `mill` command line reaches Mill's console
+      Given Priya named the task `lib.compile` on the same `mill` command line as the test command on `app.test`
+      And the consolidation of Priya's test command on `app.test` is open
+      When compiling `lib` writes the line `[warn] deprecated API`
+      Then Mill's console should show the line `[warn] deprecated API`
 
   Rule: Mill's own lines reporting that a task of a nested evaluation failed are neither shown on Mill's console nor captured
     Mill writes the line `[error] <task> task failed`, such as `[error] app.test.compile task failed`, for each named task that fails in the check or in the evaluation of the tests.
@@ -166,9 +176,10 @@ Feature: Output captured outside a run
 
 ### Epic coverage
 
-| Epic requirement | Covered by                                             |
-|------------------|--------------------------------------------------------|
-| R-050a           | AC-008                                                 |
-| R-087            | AC-002                                                 |
-| R-097a           | AC-001, AC-002, AC-003, AC-004, AC-005, AC-009, AC-014 |
-| R-097b           | AC-001, AC-002, AC-003, AC-005                         |
+| Epic requirement | Covered by                                     |
+|------------------|------------------------------------------------|
+| R-050a           | AC-015                                         |
+| R-087            | AC-002                                         |
+| R-097a           | AC-001, AC-002, AC-003, AC-004, AC-005, AC-014 |
+| R-097b           | AC-001, AC-002, AC-003, AC-005, AC-014         |
+| R-170            | AC-008, AC-009                                 |

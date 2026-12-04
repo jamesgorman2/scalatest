@@ -101,7 +101,7 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 - R-130e A suite, scope or test that is executed more than once appears once for each execution, in the structure of that execution.
 - R-104 All nodes are identified by their position in the node tree
 - R-105 The node tree is ordered by declaration order, when known, otherwise alphanumeric by label, then execution order where two siblings have identical labels
-- R-097a All output is captured and attached to a node, except Mill's line `[error] <task> task failed` for a task that the test command runs, which the test command drops. Output is stdio, and `info`, `alert`, `note` and `markup` messages.
+- R-097a All output, other than Mill's line `[error] <task> task failed` for a task that the test command runs, is captured and attached to a node. Output is stdio, and `info`, `alert`, `note` and `markup` messages.
 - R-097b All output is attached to the most specific identifiable node.
 - R-043 All captured output keeps its order within a node, whatever its source.
 - R-072a A runner that is not a run, such as Mill's discovery runner, does not create a node.
@@ -188,7 +188,8 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-047 The test command does not write a JUnit XML report.
 - R-040 Nothing written to stdout or stderr by a run that a test command starts reaches the console except through the consolidated output.
 - R-129 No line that Mill's test runner writes for a test class it runs, such as `Running Test Class <name>`, is captured from the processes of a run a test command starts.
-- R-050a the test command neither captures nor changes the output of other tasks named on the same `mill` command line, or Mill's own output other than Mill's line `[error] <task> task failed` for a task that the test command runs, which the test command drops
+- R-050a The test command neither captures nor changes the output of other tasks named on the same `mill` command line, nor Mill's own output other than Mill's line `[error] <task> task failed` for a task that the test command runs and what Mill writes, while the consolidation is open, on the test command's own thread or in work that the thread hands to Mill's task pool.
+- R-170 The test command drops Mill's line `[error] <task> task failed` for each task that the test command runs, from the console and from captured output.
 - R-050b when the test command is run with other tasks, or run multiple times within a single invocation of `mill`, it may interleave output
 - R-044 For each run a test command starts, the console does not show the following outside the consolidated output:
   - Mill's list of failed tests;
@@ -198,7 +199,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
   - no `-o` argument and `-oHP` are equivalent, and produce progress and human-readable output
   - `-oH` human-readable output only
   - `-oP` progress output only
-  - `-o` no console output. Mill output not part of the consolidated tests will still be output
+  - `-o` no console output
 - R-049a File output is set with the `-f[JHP] <file>` argument, which takes at least one output letter, as below:
   - `-fJ` JSON output
   - `-fH` human-readable output only
