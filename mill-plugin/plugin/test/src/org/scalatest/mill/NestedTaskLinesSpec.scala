@@ -50,7 +50,7 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where a write's key shares only the first characters of a recorded key's last part" - {
+    "where a write's key, such as `1-12`, starts with the text of a recorded key, such as `1-1`, but not with its parts" - {
       "capture the write against the root" in {
         val world = worldRunningOnAppTestAndLibTest()
         world.runTaskLines.promptLineSet(key("1", "1"), appTestCompile)
@@ -79,7 +79,7 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where Mill's line reporting a failed task has no colour and ends in a carriage return and a line end" - {
+    "where Mill's uncoloured line reporting a failed task ends in `\\r\\n`" - {
       "drop it" in {
         val world = worldRunningOnAppTestAndLibTest()
         world.runTaskLines.promptLineSet(key("1", "1"), appTestCompile)

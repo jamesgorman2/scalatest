@@ -8,8 +8,8 @@ import scala.collection.immutable.ArraySeq
 import scala.collection.mutable
 
 /**
- * A test command's `TaskOutputCapture`, over a real consolidation and a recording console, and the `NestedTaskLines`
- * of its two nested evaluations, over an in-memory task graph.
+ * A test command's `TaskOutputCapture`, over a real consolidation and a recording console. Also holds the
+ * `NestedTaskLines` of the check and run evaluations, over an in-memory task graph.
  */
 private[mill] final class TaskOutputWorld {
 
@@ -42,22 +42,22 @@ private[mill] final class TaskOutputWorld {
     tasks.addModuleDependency(dependents.map(ModuleName(_)), ModuleName(dependency))
   }
 
-  /** Mill shows the lines that compiling `module` writes in the run evaluation after `prefix`, such as `12] `, which is its key. */
+  /** In the run evaluation, Mill prefixes each line that compiling `module` writes with `prefix`, such as `12] `. The prefix without `] ` is the compile's prompt key. */
   def millPrefixesEachLineThatCompilingWrites(module: String, prefix: String): Unit =
     runTaskLinesKeys.update(Compile(ModuleName(module)), PromptKey(prefix.stripSuffix("] ").split('-').toSeq))
 
   /** Compiling `module` writes `lines` to stderr in one write, in the run evaluation. */
-  def compilingWrites(module: String, lines: Seq[String]): Unit = taskOfTheRunWrites(Compile(ModuleName(module)), lines)
+  def compilingWrites(module: String, lines: Seq[String]): Unit = taskOfTheRunEvaluationWrites(Compile(ModuleName(module)), lines)
 
   def compilingLogsTheWarningInYellow(module: String, tag: String, message: String): Unit = compilingWrites(module, Seq(s"[$yellow$tag$reset] $message"))
 
   /** Compiling `module` fails, and Mill writes its line reporting that the compile failed. */
   def compilingFails(module: String): Unit = {
     val compile = Compile(ModuleName(module))
-    taskOfTheRunWrites(compile, Seq(taskFailedLineOf(compile.label)))
+    taskOfTheRunEvaluationWrites(compile, Seq(taskFailedLineOf(compile.label)))
   }
 
-  def millsTestRunnerWritesOutsideAnyRun(module: String, line: String): Unit = taskOfTheRunWrites(Run(ModuleName(module)), Seq(line))
+  def millsTestRunnerWritesOutsideAnyRun(module: String, line: String): Unit = taskOfTheRunEvaluationWrites(Run(ModuleName(module)), Seq(line))
 
   def runTestCommandOn(modules: Seq[String]): Unit = {
     if (nestedEvaluations.isDefined) {
@@ -136,7 +136,7 @@ private[mill] final class TaskOutputWorld {
   private def startedNestedEvaluations: NestedEvaluations = nestedEvaluations.getOrElse(throw new IllegalStateException("the test command is not running"))
 
   /** The task writes `lines` to stderr in one write, under the key whose prompt line shows its label. */
-  private def taskOfTheRunWrites(task: InMemoryTask, lines: Seq[String]): Unit = {
+  private def taskOfTheRunEvaluationWrites(task: InMemoryTask, lines: Seq[String]): Unit = {
     val key = runTaskLinesKeys.getOrElseUpdate(task, PromptKey(Seq("1", (runTaskLinesKeys.size + 1).toString)))
     runTaskLines.promptLineSet(key, task.label)
     runTaskLines.taskWrote(key, taskWriteOf(lines, LineStream.Stderr))
@@ -158,7 +158,7 @@ private[mill] object TaskOutputWorld {
   /** Mill's uncoloured line reporting that the task with `label` failed. */
   def taskFailedLineOf(label: TaskLabel): String = s"[error] ${ label.value } task failed"
 
-  /** The write of `lines` as a task makes it, each line with its line terminator. */
+  /** The write of `lines` as a task makes it, each line with its line ending. */
   def taskWriteOf(lines: Seq[String], stream: LineStream): TaskWrite =
     TaskWrite(ArraySeq.unsafeWrapArray(lines.map(line => s"$line\n").mkString.getBytes(StandardCharsets.UTF_8)), stream)
 

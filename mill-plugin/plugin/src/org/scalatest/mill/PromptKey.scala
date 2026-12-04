@@ -9,7 +9,7 @@ private[mill] object PromptKey {
 
   extension (key: PromptKey) {
 
-    /** This key, then each key whose parts are this key's first parts, longest first: `1-3-x`, `1-3`, `1`. */
+    /** This key, then each of its prefixes, longest first: for `1-3-x`, `1-3-x`, `1-3`, `1`. */
     def leadingKeys: Seq[PromptKey] = (key.length to 1 by -1).map(key.take)
   }
 }

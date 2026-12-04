@@ -14,5 +14,5 @@ private[mill] enum LineStream {
     }
 }
 
-/** One write as a task made it, before any capture changed it: one or more lines, each with its line terminator where it has one. */
+/** One write by a task, unchanged: zero or more lines, the last of which may have no line ending. */
 private[mill] final case class TaskWrite(bytes: ArraySeq[Byte], stream: LineStream)

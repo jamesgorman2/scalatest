@@ -19,14 +19,14 @@ final class TaskLineTextSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "given a write whose last line has no line end" should {
+    "given a write whose last line has no line ending" should {
       "capture that line with no line ending" in {
         capturedLinesOf("first\nlast") shouldBe Seq(CapturedLine.Stderr("first\n"), CapturedLine.Stderr("last"))
       }
     }
 
-    "given a write that is only a line end" should {
-      "capture one empty line with its line end" in {
+    "given a write that is only a line ending" should {
+      "capture one empty line with its line ending" in {
         capturedLinesOf("\n") shouldBe Seq(CapturedLine.Stderr("\n"))
       }
     }
@@ -43,8 +43,8 @@ final class TaskLineTextSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "given a multi-byte character next to a line end" should {
-      "decode the character whole on each side of the line end" in {
+    "given a multi-byte character next to a line ending" should {
+      "decode the character whole on each side of the line ending" in {
         capturedLinesOf("café\n€uro\n") shouldBe Seq(CapturedLine.Stderr("café\n"), CapturedLine.Stderr("€uro\n"))
       }
     }

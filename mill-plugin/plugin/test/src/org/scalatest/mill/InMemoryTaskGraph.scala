@@ -19,9 +19,12 @@ private[mill] enum InMemoryTask {
 }
 
 /**
- * A build's tasks. A test module's goal tasks are its check task and the task that gives its tests their inputs, which
- * takes the module's compile as its input. A module's run task takes that task as its input. A module's compile takes
- * the compile of each module it depends on.
+ * A build's tasks, and each task's inputs:
+ *  - a test module's goal tasks are its check task and its test inputs task;
+ *  - a check task has no inputs;
+ *  - a test inputs task takes the module's compile;
+ *  - a run task takes the module's test inputs task;
+ *  - a compile takes the compile of each module the module depends on.
  */
 private[mill] final class InMemoryTaskGraph {
 

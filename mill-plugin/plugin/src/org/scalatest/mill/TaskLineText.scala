@@ -6,9 +6,8 @@ import org.scalatest.consolidation.CapturedLine
 import scala.collection.immutable.ArraySeq
 
 /**
- * Turns a write into its captured lines, one for each line, in the order written. Each `\n` ends a line, which keeps
- * the terminator it was written with, `\n` or `\r\n`. Each line is decoded with `charset` and loses every ANSI escape
- * sequence.
+ * Splits a write into captured lines, in the order written. Each `\n` ends a line, and a line keeps its line ending, `\n`
+ * or `\r\n`. Each line is decoded with `charset`, and its ANSI escape sequences are removed.
  */
 private[mill] final class TaskLineText(charset: Charset) {
 
