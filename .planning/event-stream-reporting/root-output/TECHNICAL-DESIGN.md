@@ -8,7 +8,7 @@ Decisions behind this design are in [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DE
 
 ## Components
 
-Every unit and value type below, except `MillTestCommandBuild`, `TestCommand` and the classes in `mill.scalatest`, names no Mill or os-lib type, so the plugin's in-process tests can load it (`.docs/learnings/mill-build-tooling.md`, learning of 2026-11-27). Every unit and value type that this feature adds outside `mill.scalatest` is in `org.scalatest.mill`.
+Every unit and value type below, except `MillTestCommandBuild`, `TestCommand` and the classes in `mill.scalatest`, names no Mill or os-lib type, so `plugin.test` can load it (`mill-plugin/README.md` § Testing the plugin). Every unit and value type that this feature adds outside `mill.scalatest` is in `org.scalatest.mill`.
 
 A write passes through these units both as one `TaskWrite` and as the `CapturedLine`s of its lines. The units use these value types:
 
@@ -98,4 +98,4 @@ The ending thread runs `end` under `TaskOutputCapture`'s lock. That thread's `Sy
 
 `TestCommandRun`'s calls to `TaskOutputCapture` are reachable in process through `RecordingTestCommandBuild`.
 
-`CapturingLogger` is tested in memory over a stub parent logger, with debug output on and off. `MillTaskOutputConsole` is tested in memory with a recording parent prompt, for passing a nested task's key, copied bytes and stream to `logPrefixedLine`. Both need Mill's classes, which `plugin.test` does not have (`.docs/learnings/mill-build-tooling.md`, learning of 2026-11-27).
+`CapturingLogger` is tested in process over a stub parent logger, with debug output on and off. An in-process test with a recording parent prompt checks that `MillTaskOutputConsole` passes a nested task's key, copied bytes and stream to `logPrefixedLine`. Both units need Mill's classes, so their tests are in `plugin.millTest`, not `plugin.test` (`mill-plugin/README.md` § Testing the plugin).
