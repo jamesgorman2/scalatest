@@ -470,7 +470,7 @@
       "additionalProperties": false
     },
     "capturedOutput": {
-      "description": "A piece of captured output: one captured line, as an item of an `output`. Joined in order, the `text` of one stream's items in an `output` is what was captured as that stream.",
+      "description": "A piece of captured output: one captured line, as an item of an `output`. Joined in order, the `text` of one stream's items in an `output` is everything captured for that stream.",
       "type": "object",
       "properties": {
         "kind": {
@@ -482,7 +482,7 @@
           "enum": ["stdout", "stderr"]
         },
         "text": {
-          "description": "The line's text, with its line terminator where it has one. Under the test command, a line captured outside a run can differ from what was written (mill-plugin/README.md § Running the test command).",
+          "description": "The line's text, with its line ending where it has one. Under the test command, a line captured outside a run, other than Mill's test discovery output, has its colour codes removed (mill-plugin/README.md § Running the test command).",
           "type": "string"
         }
       },

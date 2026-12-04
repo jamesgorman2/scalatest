@@ -274,22 +274,19 @@ Each worker receives the environment that a worker of Mill's own `testOnly` or `
 
 Where `propagateEnv` is on, each worker receives the variables that the `mill` launcher set for the test command's own `mill` command line, not those of the command that started a running Mill daemon. For example, on Windows `mill.bat` sets `MILL_PARAMS` to that command line's arguments, omitting a leading launcher option such as `--no-daemon`.
 
-The test command captures the output that the tasks it runs write outside any run, such as a compile's warnings, and withholds it from Mill's console. A task's output is captured:
+The test command captures the output that the tasks it runs write outside any run, such as a compile's warnings, and withholds it from Mill's console. A task's output is captured against:
 
-- against the one selected test module whose tests depend on the task, such as that module's compile, or the compile of a module that no other selected test module depends on. What Mill's test runner writes for a module outside any run is captured against that module. The human-readable output shows this output as the module's own output (§ Runs in the human-readable output);
-- otherwise, against the root.
+- the selected test module whose tests depend on the task, where exactly one does, such as that module's own compile or the compile of a module that only its tests depend on. What Mill's test runner writes for a module outside any run, such as Mill's test discovery output, is also captured against that module.
+- the root, for:
+  - a task that the tests of two or more selected test modules depend on, or that no selected test module's tests depend on;
+  - the test command's own task;
+  - what Mill writes directly to stdout or stderr, rather than through its logger, on the test command's thread or in work that thread hands to Mill's task pool.
 
-The test command captures against the root:
+The human-readable output shows a module's captured output as the module's own output (§ Runs in the human-readable output), and the root's output after its modules, with the same prefixes and colour.
 
-- the output of a task that the tests of two or more selected test modules depend on, or the tests of none do, such as the compile of a module that two selected test modules depend on;
-- the output of the test command's own task;
-- what Mill itself writes to stdout or stderr, rather than through its logger, on the test command's own thread or in work that the thread hands to Mill's task pool.
+Output is captured from when the test command starts consolidating the selected modules' results until every run has ended. Output that the tasks it runs write earlier, such as a compile's while the test command checks that it can run each selected test module, is held and captured once consolidating starts. If the test command stops before then, that output goes to Mill's console. All other output goes to Mill's console, including the test command's own task's earlier output, what Mill writes directly to stdout or stderr earlier, and the output of other tasks named on the same `mill` command line.
 
-The human-readable output shows the root's output after its modules, each line prefixed as a module's own output is.
-
-Output is captured only from when the test command starts consolidating the selected modules' results to when every run has ended. The output that tasks write before then, while the test command checks that it can run each selected test module, such as a compile's, is held and captured once consolidating starts. Where the test command stops before then, that output goes to Mill's console. Any other output written outside that time goes to Mill's console, as does the output of other tasks named on the same `mill` command line.
-
-Each captured line is the text the task wrote, without Mill's prefix or any colour codes, and is captured only where Mill's console would have shown it at Mill's log level. A line written to stdout is captured as stdout. A line written to stderr, or logged through Mill's logger at any level, is captured as stderr. Mill's line `[error] <task> task failed`, for a task the test command runs, is neither captured nor shown on Mill's console.
+Each captured line is the text the task wrote, without Mill's prefix. Other than in Mill's test discovery output, colour codes are removed, and a line is captured only where Mill's console would have shown it at Mill's log level. A line written to stdout is captured as stdout. A line written to stderr, or logged through Mill's logger at any level, is captured as stderr. Mill's line `[error] <task> task failed`, for a task the test command runs, is neither captured nor shown on Mill's console.
 
 The test command fails before any test starts, and writes no consolidated output, in the cases below. It leaves the file at each `-fH` and `-fJ` path as it was when:
 
@@ -377,7 +374,7 @@ The output is laid out as:
 
 - The suites of every run whose line is not shown form one list directly under the module's line, ordered by name. A suite that ran in several runs appears once for each, in order of the runs' numbers.
 - Each run whose line is shown follows that list, in order of number, so `Run 10:` follows `Run 2:`. It holds its own suites, then its output, then `*** RUN ABORTED ***` or `*** RUN STOPPED ***` where the run aborted or stopped.
-- The module's own output follows its runs, at the same indent as their lines: each line of all the output captured against the module (§ Running the test command), such as the output of a compile that the module's tests depend on, not only what Mill's test discovery wrote for the module. Each line is prefixed with `[stdout] `, or with `[stderr] ` and the whole line in yellow.
+- The module's own output follows its runs, at the same indent as their lines: each line captured against the module (§ Running the test command), such as Mill's test discovery output or the warnings of a compile that only this module's tests depend on. Each line is prefixed with `[stdout] `, or with `[stderr] ` and the whole line in yellow.
 - Where the module has failures, `*** MODULE ABORTED ***` comes last, in red, at the same indent. Each line of each failure follows it, in red, indented one level more.
 
 For example, fork group 0 runs `Zeta`, whose test writes `hello` to stdout, and fork group 1 runs `Alpha`. Run 1 has output of its own, so its line is shown. Run 2's line is not. The output, without its summary line, is:
