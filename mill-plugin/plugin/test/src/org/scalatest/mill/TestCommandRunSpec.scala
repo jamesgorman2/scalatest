@@ -99,6 +99,12 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     /** The test command writes `text` to its own stdout, which passes on each line once it is whole. */
     def testCommandPrints(text: String): Unit = ownStdout.write(text.getBytes(StandardCharsets.UTF_8))
 
+    def buildWhoseCheckPrints(text: String): RecordingTestCommandBuild =
+      new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withCheckFirstDoing(testCommandPrints(text))
+
+    def buildWhoseTestsPrint(text: String): RecordingTestCommandBuild =
+      new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withTestsFirstDoing(ModuleName("core.test"))(testCommandPrints(text))
+
     def testCommandOver(
         build: TestCommandBuild[Unit],
         outputTargets: RecordingOutputTargets = new RecordingOutputTargets,
@@ -365,14 +371,12 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     "the test command's own line is unfinished when the consolidation starts" should {
       "show the part written before the start on the console" in {
         val run = new CaptureOfOneRun
-        run.testCommandOver(new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withCheckFirstDoing(run.testCommandPrints("resolving ")))
-          .execute("core.test")
+        run.testCommandOver(run.buildWhoseCheckPrints("resolving ")).execute("core.test")
         run.console.lines shouldBe Seq("resolving ")
       }
       "capture the rest of the line against the root as a line of its own" in {
         val run = new CaptureOfOneRun
-        val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test")))
-          .withCheckFirstDoing(run.testCommandPrints("resolving "))
+        val build = run.buildWhoseCheckPrints("resolving ")
           .withTestsFirstDoing(ModuleName("core.test"))(run.testCommandPrints("core.test\n"))
         run.jsonOutputOf(build, "core.test").capturedLines shouldBe Seq(CapturedLine.Stdout("core.test\n"))
       }
@@ -381,13 +385,11 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     "the test command's own line is unfinished when the consolidation ends" should {
       "capture the part written before the end against the root, with no line ending" in {
         val run = new CaptureOfOneRun
-        val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withTestsFirstDoing(ModuleName("core.test"))(run.testCommandPrints("waiting"))
-        run.jsonOutputOf(build, "core.test").capturedLines shouldBe Seq(CapturedLine.Stdout("waiting"))
+        run.jsonOutputOf(run.buildWhoseTestsPrint("waiting"), "core.test").capturedLines shouldBe Seq(CapturedLine.Stdout("waiting"))
       }
       "show the rest of the line on the console" in {
         val run = new CaptureOfOneRun
-        val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withTestsFirstDoing(ModuleName("core.test"))(run.testCommandPrints("waiting"))
-        run.testCommandOver(build).execute("core.test")
+        run.testCommandOver(run.buildWhoseTestsPrint("waiting")).execute("core.test")
         run.testCommandPrints(" for 2 test workers\n")
         run.console.lines shouldBe Seq(" for 2 test workers")
       }
@@ -397,7 +399,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       "not pass that part of the line on" in {
         val run = new CaptureOfOneRun
         val build = ThrowingTestCommandBuild.evaluationThrowing(
-          new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withTestsFirstDoing(ModuleName("core.test"))(run.testCommandPrints("waiting")),
+          run.buildWhoseTestsPrint("waiting"),
           modulesWhoseTestsEnd = Set(ModuleName("core.test")),
           thrown = new InterruptedException("evaluation interrupted")
         )

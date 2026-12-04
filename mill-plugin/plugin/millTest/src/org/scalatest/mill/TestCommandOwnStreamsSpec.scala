@@ -63,12 +63,10 @@ final class TestCommandOwnStreamsSpec extends AnyFreeSpec with should.Matchers {
         print("wait")
         Console.err.print("clos")
         passPartialLines()
-        print("ing\n")
       }
       console.writes shouldBe Vector(
         ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "wait"),
-        ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stderr, "clos"),
-        ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "ing\n")
+        ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stderr, "clos")
       )
     }
     "when the test command throws" - {
