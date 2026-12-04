@@ -18,8 +18,14 @@ private[mill] object TestCommand {
       systemProperty: String => Option[String]
   ): Result[Unit] = {
     val output = ctx.log.streams.out
+    val console: TaskOutputConsole = (_, taskWrite) =>
+      taskWrite.stream match {
+        case LineStream.Stdout => output.write(taskWrite.bytes.toArray)
+        case LineStream.Stderr => ctx.log.streams.err.write(taskWrite.bytes.toArray)
+      }
     val testCommandRun = new TestCommandRun(
       new MillTestCommandBuild(evaluator, ctx, systemProperty),
+      new TaskOutputCapture(console),
       BuildCtx.workspaceRoot.toNIO,
       ConsolidatedOutputFile(_, _),
       module => ModuleFolder.cleared((ctx.dest / os.up / "modules").toNIO, module),

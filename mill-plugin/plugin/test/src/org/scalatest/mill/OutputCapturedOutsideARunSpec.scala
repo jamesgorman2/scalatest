@@ -85,6 +85,7 @@ final class OutputCapturedOutsideARunSpec
     info("The consolidation starts once the test command has checked each selected JVM test module, before any test starts.")
     info("The consolidation ends once every run has ended, before the test command writes the consolidated output.")
     info("Output that the test command's own task writes before the consolidation starts is not captured, and reaches Mill's console.")
+    info("Output that the test command's own task writes on a thread that existed before the test command started, such as a thread of Mill's task pool, is not captured, and reaches Mill's console.")
     info("Output written after the consolidation ends is not captured, and reaches Mill's console.")
 
     Scenario("A compile warning written while the consolidation is open is withheld from Mill's console") {

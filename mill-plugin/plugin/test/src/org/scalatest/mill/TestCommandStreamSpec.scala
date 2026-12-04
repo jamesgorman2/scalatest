@@ -1,0 +1,131 @@
+package org.scalatest.mill
+
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.TimeUnit
+import org.scalatest.consolidation.CapturedLine
+import org.scalatest.matchers.should
+import org.scalatest.wordspec.AnyWordSpec
+import scala.collection.immutable.ArraySeq
+
+final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
+
+  private def bytesOf(text: String): Array[Byte] = text.getBytes(StandardCharsets.UTF_8)
+
+  private def taskWriteOf(text: String, stream: LineStream = LineStream.Stdout): (WriteOrigin, TaskWrite) =
+    WriteOrigin.TestCommandStreams -> TaskWrite(ArraySeq.unsafeWrapArray(bytesOf(text)), stream)
+
+  /** A test command stream over a capture whose consolidation has not started, so every line reaches `console`. */
+  private final class StreamBeforeTheConsolidation(stream: LineStream = LineStream.Stdout) {
+
+    val console: RecordingTaskOutputConsole = new RecordingTaskOutputConsole
+
+    val testCommandStream: TestCommandStream = new TestCommandStream(stream, TaskOutputWorld.lineText, new TaskOutputCapture(console))
+
+    def write(text: String): Unit = testCommandStream.write(bytesOf(text))
+  }
+
+  /** A console that, on its first write, first does what `effect` does. */
+  private final class ConsoleFirstDoing(effect: () => Unit) extends TaskOutputConsole {
+
+    private var effectDone = false
+
+    override def write(origin: WriteOrigin, taskWrite: TaskWrite): Unit =
+      if (!effectDone) {
+        effectDone = true
+        effect()
+      }
+  }
+
+  "A test command stream" when {
+    "a line is split across writes" should {
+      "pass the line once it is whole" in {
+        val stream = new StreamBeforeTheConsolidation
+        stream.write("starting ")
+        stream.write("2 test workers\n")
+        stream.console.written shouldBe Seq(taskWriteOf("starting 2 test workers\n"))
+      }
+    }
+
+    "one write holds several lines" should {
+      "pass each line as a write of its own, in the order written" in {
+        val stream = new StreamBeforeTheConsolidation
+        stream.write("starting\nclosing\n")
+        stream.console.written shouldBe Seq(taskWriteOf("starting\n"), taskWriteOf("closing\n"))
+      }
+    }
+
+    "a line ends in \\r\\n" should {
+      "pass the line with its \\r\\n" in {
+        val stream = new StreamBeforeTheConsolidation
+        stream.write("starting\r\n")
+        stream.console.written shouldBe Seq(taskWriteOf("starting\r\n"))
+      }
+    }
+
+    "a write is part of an array" should {
+      "pass only the bytes of that part" in {
+        val stream = new StreamBeforeTheConsolidation
+        stream.testCommandStream.write(bytesOf("[starting\n]"), 1, 9)
+        stream.console.written shouldBe Seq(taskWriteOf("starting\n"))
+      }
+    }
+
+    "the last line has no line ending" should {
+      "pass nothing before the stream ends" in {
+        val stream = new StreamBeforeTheConsolidation
+        stream.write("closing")
+        stream.console.written shouldBe empty
+      }
+
+      "pass the line, with no line ending, when the stream ends" in {
+        val stream = new StreamBeforeTheConsolidation
+        stream.write("closing")
+        stream.testCommandStream.end()
+        stream.console.written shouldBe Seq(taskWriteOf("closing"))
+      }
+    }
+
+    "it ends holding no bytes" should {
+      "pass nothing" in {
+        val stream = new StreamBeforeTheConsolidation
+        stream.write("starting\n")
+        stream.testCommandStream.end()
+        stream.console.written shouldBe Seq(taskWriteOf("starting\n"))
+      }
+    }
+
+    "it is stderr" should {
+      "pass each line on stderr" in {
+        val stream = new StreamBeforeTheConsolidation(LineStream.Stderr)
+        stream.write("starting\n")
+        stream.console.written shouldBe Seq(taskWriteOf("starting\n", LineStream.Stderr))
+      }
+    }
+
+    "the consolidation is open" should {
+      "capture each line against the root as one captured line, with its line ending" in {
+        val world = new TaskOutputWorld
+        world.addJvmTestModules(Seq("app.test"))
+        world.openConsolidationOn("app.test")
+        val stream = new TestCommandStream(LineStream.Stderr, TaskOutputWorld.lineText, world.capture)
+        stream.write(bytesOf("starting\r\n"))
+        world.endTestCommand().capturedLines shouldBe Seq(CapturedLine.Stderr("starting\r\n"))
+      }
+    }
+
+    "another thread writes to it while a line is being passed" should {
+      "let that thread write" in {
+        lazy val otherWriter: Thread = new Thread(() => testCommandStream.write(bytesOf("closing")))
+        lazy val testCommandStream: TestCommandStream = {
+          val console = new ConsoleFirstDoing(() => {
+            otherWriter.start()
+            otherWriter.join(TimeUnit.SECONDS.toMillis(10))
+          })
+          new TestCommandStream(LineStream.Stdout, TaskOutputWorld.lineText, new TaskOutputCapture(console))
+        }
+        testCommandStream.write(bytesOf("starting\n"))
+        otherWriter.isAlive shouldBe false
+      }
+    }
+  }
+}
