@@ -28,7 +28,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 - Capturing each line as the task wrote it, without Mill's line prefix or any colour codes, and only where Mill's console would have shown it at Mill's log level.
 - Withholding captured output from Mill's console, so it appears once, in the consolidated output.
 - Withholding from Mill's console, without capturing them, Mill's own lines reporting that a task of a nested evaluation failed.
-- Capturing against the root the output that Mill itself writes, while the consolidation is open, on the test command's own thread or in work that the thread hands to Mill's task pool.
+- Capturing against the root the output that Mill itself writes to standard output or standard error, rather than through its logger, while the consolidation is open, on the test command's own thread or in work that the thread hands to Mill's task pool.
 - `mill-plugin/JSON.md` § Root states, in its entry for `output`, which output the test command captures against the root.
 - `mill-plugin/README.md` § Running the test command states that the human-readable output shows the root's line, `Consolidated tests:`, where a failure is attached to the root or output is captured against the root.
 - `mill-plugin/README.md` § Running the test command states which output the test command captures against the root, and points to § Runs in the human-readable output for the output captured against a module.

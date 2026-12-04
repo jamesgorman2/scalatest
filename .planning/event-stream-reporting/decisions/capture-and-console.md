@@ -124,7 +124,7 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 
 ---
 
-## While the consolidation is open, Mill's own output on the test command's own thread, or in work that the thread hands to Mill's task pool, is captured against the root (`../SPECIFICATION.md` R-050a).
+## While the consolidation is open, what Mill writes to standard output or standard error on the test command's own thread, or in work that the thread hands to Mill's task pool, is captured against the root (`../SPECIFICATION.md` R-050a).
 
 **Alternatives**
 
@@ -133,7 +133,7 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 
 **Reasoning** Capturing the test command's own output on the test command's own thread and its pool work captures everything written there. The root is the only node that the test command's own output can be tied to.
 
-**Costs** Mill's own output on the test command's own thread and its pool work leaves Mill's console and appears only under the root, once the consolidated output is written.
+**Costs** What Mill writes to standard output or standard error on the test command's own thread and its pool work leaves Mill's console and appears only under the root, once the consolidated output is written.
 
 **Settled by** per conversation
 

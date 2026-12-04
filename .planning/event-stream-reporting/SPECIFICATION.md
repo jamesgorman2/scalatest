@@ -192,7 +192,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
   - the output of other tasks named on the same `mill` command line;
   - Mill's own output, except:
     - Mill's line `[error] <task> task failed` for a task that the test command runs;
-    - what Mill writes, while the consolidation is open, on the test command's own thread or in work that the thread hands to Mill's task pool.
+    - what Mill writes to standard output or standard error, rather than through its logger, while the consolidation is open, on the test command's own thread or in work that the thread hands to Mill's task pool.
 - R-170 The test command drops Mill's line `[error] <task> task failed` for each task that the test command runs, from the console and from captured output.
 - R-050b when the test command is run with other tasks, or run multiple times within a single invocation of `mill`, it may interleave output
 - R-044 For each run a test command starts, the console does not show the following outside the consolidated output:
