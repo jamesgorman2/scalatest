@@ -159,11 +159,11 @@ One `info`, `alert`, `note` or `markup` call's `InfoProvided`, `AlertProvided`, 
 
 ## Captured output
 
-One line captured from stdout or stderr, as an item of an `output`. Joined in order, the `text` of one stream's items in an `output` is what was captured from that stream.
+One captured line, as an item of an `output`. Joined in order, the `text` of one stream's items in an `output` is what was captured as that stream.
 
 - `kind` — string, always `stdio`.
-- `stream` — string: the stream the line was captured from, `stdout` or `stderr`.
-- `text` — string: the line as it was written, with its line terminator where it has one.
+- `stream` — string: the stream the line is captured as, `stdout` or `stderr`.
+- `text` — string: the line's text, with its line terminator where it has one. Under the test command, a line captured outside a run can differ from what was written ([README.md](README.md) § Running the test command).
 
 ## Throwable
 
