@@ -53,7 +53,7 @@
           "items": { "$ref": "#/$defs/module" }
         },
         "output": {
-          "description": "The output captured against the root rather than against any module or run, in the order it was written. Absent where there is none.",
+          "description": "The output captured against the root rather than against any module or run, in the order it was written. Under the test command, this is the output of each task that the tests of two or more selected test modules depend on, or that no selected test module's tests depend on, such as a compile; the output of the test command's own task, while the consolidation is open; and what Mill writes directly to stdout or stderr, rather than through its logger, on the test command's thread or in work that thread hands to Mill's task pool, while the consolidation is open. Absent where there is none.",
           "type": "array",
           "minItems": 1,
           "items": { "$ref": "#/$defs/capturedOutput" }

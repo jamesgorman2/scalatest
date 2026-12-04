@@ -122,9 +122,9 @@ No integration scenario reads `mill-plugin/consolidated.schema.json`, `mill-plug
 |---|---|---|
 | `TestCommand.scala` | `TestCommand.run` | `Arguments`, `Capture`, `Modules`, `Json`, `HumanReadable`, `Workers` |
 | | `withOwnStreamsCaptured` | `Capture` |
-| `TestCommandRun.scala` | `execute` | `Arguments`, `Modules`, `Json` |
+| `TestCommandRun.scala` | `execute` | `Arguments`, `Capture`, `Modules`, `Json` |
 | | `checkAndRunTests`, `CheckedModule`, `ModuleWithRunArguments` | `Modules` |
-| | `CapturedConsolidation`, `ConsolidationPhase` | `Capture` |
+| | `CapturedConsolidation`, `ConsolidationPhase` | `Arguments`, `Capture`, `Modules` |
 | | `runTests`, `SelectedModulesRun`, `failureOf`, `ModuleFailureRead`, `testsDidNotRunFailure`, `stillRunningFailure`, `RootFailureAttached` | `Capture`, `Modules`, `Json`, `HumanReadable`, `Workers` |
 | `JvmTestModuleRun.scala` | `execute`, `layOutWorkers`, `runWorkers`, `WorkerSettings`, `filesystemIgnoresCase`, `forkGroupLauncherOrReportFailure`, `layOutForkGroups` | `Workers` |
 | | `discoveredTestClasses`, `attachingDiscoveryOutput`, `startWorker`, `eventLogFileName` | `Capture` |
@@ -276,7 +276,7 @@ Each worker receives the environment that a worker of Mill's own `testOnly` or `
 
 Where `propagateEnv` is on, each worker receives the variables that the `mill` launcher set for the test command's own `mill` command line, not those of the command that started a running Mill daemon. For example, on Windows `mill.bat` sets `MILL_PARAMS` to that command line's arguments, omitting a leading launcher option such as `--no-daemon`.
 
-The test command captures the output that the tasks it runs write outside any run, such as a compile's warnings, and withholds it from Mill's console. A task's output is captured against:
+The test command captures the output that the tasks it runs write outside any run, such as a compile's warnings, other than the consolidated output itself, and withholds it from Mill's console. A task's output is captured against:
 
 - the selected test module whose tests depend on the task, where exactly one does, such as that module's own compile or the compile of a module that only its tests depend on. What Mill's test runner writes for a module outside any run, such as Mill's test discovery output, is also captured against that module.
 - the root, for:
@@ -287,6 +287,8 @@ The test command captures the output that the tasks it runs write outside any ru
 The human-readable output shows a module's captured output as the module's own output (§ Runs in the human-readable output), and the root's output after its modules, with the same prefixes and colour.
 
 Output is captured from when the test command starts consolidating the selected modules' results until every run has ended. Output that the tasks it runs write earlier, such as a compile's while the test command checks that it can run each selected test module, is held and captured once consolidating starts. If the test command stops before then, that output goes to Mill's console. All other output goes to Mill's console, including the test command's own task's earlier output, what Mill writes directly to stdout or stderr earlier, and the output of other tasks named on the same `mill` command line.
+
+The test command's own output is the output of its own task and what Mill writes directly to stdout or stderr on its thread or in work that thread hands to Mill's task pool. In it, each `\n` ends a line, whichever writes the line spans. Where a line of it is unfinished when consolidating starts, the part written before then goes to Mill's console, and the rest is captured as a line of its own. Where a line of it is unfinished when every run has ended, the part written before then is captured with no line ending, and the rest goes to Mill's console.
 
 Each captured line is the text the task wrote, without Mill's prefix. Except in what Mill's test discovery writes to stdout or stderr, colour codes are removed, and a line is captured only where Mill's console would have shown it at Mill's log level. A line written to stdout is captured as stdout. A line written to stderr, or logged through Mill's logger at any level, is captured as stderr. Mill's line `[error] <task> task failed`, for a task the test command runs, is neither captured nor shown on Mill's console.
 

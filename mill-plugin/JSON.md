@@ -18,7 +18,12 @@ The consolidation as a whole, holding its modules.
 - `endedAt` — integer, epoch milliseconds: the time at which the consolidation ended, by the same clock.
 - `duration` — integer, milliseconds: `endedAt` less `startedAt`.
 - `contents` — array of [Module](#module) objects: the root's modules. Empty where there are none.
-- `output` — array of one or more [Captured output](#captured-output) items: the output captured against the root rather than against any module or run, in the order it was written. Under the test command, this includes the output of a compile that the tests of two or more selected test modules depend on ([README.md](README.md) § Running the test command). Absent where there is none.
+- `output` — array of one or more [Captured output](#captured-output) items: the output captured against the root rather than against any module or run, in the order it was written. Under the test command, this is ([README.md](README.md) § Running the test command):
+  - the output of each task that the tests of two or more selected test modules depend on, or that no selected test module's tests depend on, such as a compile;
+  - the output of the test command's own task, while the consolidation is open;
+  - what Mill writes directly to stdout or stderr, rather than through its logger, on the test command's thread or in work that thread hands to Mill's task pool, while the consolidation is open.
+
+  Absent where there is none.
 
 ## Build tool
 
