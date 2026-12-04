@@ -12,12 +12,12 @@ final class TaskNodesSpec extends AnyWordSpec with should.Matchers {
 
   /** Tasks labelled by their names; a task missing from `inputs` has none. */
   private def taskNodes(goalTasks: Map[ModuleName, Seq[String]], inputs: Map[String, Seq[String]] = Map.empty): TaskNodes[String] =
-    new TaskNodes(goalTasks, inputs.getOrElse(_, Nil), identity)
+    new TaskNodes(goalTasks, inputs.getOrElse(_, Nil), TaskLabel(_))
 
   "Task nodes" when {
     "a task is one of a selected module's goal tasks" should {
       "map it to that module" in {
-        taskNodes(Map(appTest -> Seq("check of app.test"))).nodeOf("check of app.test") shouldBe OutputNode.Module(appTest)
+        taskNodes(Map(appTest -> Seq("check of app.test"))).of(TaskLabel("check of app.test")) shouldBe OutputNode.Module(appTest)
       }
     }
 
@@ -27,16 +27,16 @@ final class TaskNodesSpec extends AnyWordSpec with should.Matchers {
           Map(appTest -> Seq("check of app.test", "test inputs of app.test")),
           Map("check of app.test" -> Seq("app.resolvedMvnDeps"), "test inputs of app.test" -> Seq("app.compile"), "app.compile" -> Seq("app.resolvedMvnDeps"))
         )
-        nodes.nodeOf("app.resolvedMvnDeps") shouldBe OutputNode.Module(appTest)
+        nodes.of(TaskLabel("app.resolvedMvnDeps")) shouldBe OutputNode.Module(appTest)
       }
     }
 
     "no selected module's goal tasks reach a task" should {
       "not hold its label" in {
-        taskNodes(Map(appTest -> Seq("check of app.test"))).holds("lib.compile") shouldBe false
+        taskNodes(Map(appTest -> Seq("check of app.test"))).holds(TaskLabel("lib.compile")) shouldBe false
       }
       "map its label to the root" in {
-        taskNodes(Map(appTest -> Seq("check of app.test"))).nodeOf("lib.compile") shouldBe OutputNode.Root
+        taskNodes(Map(appTest -> Seq("check of app.test"))).of(TaskLabel("lib.compile")) shouldBe OutputNode.Root
       }
     }
 
@@ -46,7 +46,7 @@ final class TaskNodesSpec extends AnyWordSpec with should.Matchers {
           Map(appTest -> Seq("test inputs of app.test"), libTest -> Seq("test inputs of lib.test")),
           Map("test inputs of app.test" -> Seq("core.compile"), "test inputs of lib.test" -> Seq("core.compile"))
         )
-        nodes.holds("core.compile") shouldBe true
+        nodes.holds(TaskLabel("core.compile")) shouldBe true
       }
     }
 
@@ -57,10 +57,10 @@ final class TaskNodesSpec extends AnyWordSpec with should.Matchers {
       "leave the original without the run task" in {
         val original = taskNodes(goalTasks)
         original.withRunTasks(runTasks)
-        original.holds("run of app.test") shouldBe false
+        original.holds(TaskLabel("run of app.test")) shouldBe false
       }
       "keep each goal task's node" in {
-        taskNodes(goalTasks).withRunTasks(runTasks).nodeOf("test inputs of app.test") shouldBe OutputNode.Module(appTest)
+        taskNodes(goalTasks).withRunTasks(runTasks).of(TaskLabel("test inputs of app.test")) shouldBe OutputNode.Module(appTest)
       }
     }
   }

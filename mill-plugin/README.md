@@ -103,7 +103,7 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 | `Arguments` | `TestCommandArguments`, `OutputArgumentKind`, `OutputCharacters`, `OutputLetter`, `OutputFile`, `AllowedFlag`, `FrameworkArguments`, `ClassGlob`, `RunArguments`, `ModuleScalaTestArguments`, `ModuleSelectorArgument`; `ScalaTestArgument` in the library |
 | `Modules` | `ModuleSelection`, `MillModuleSelection`, `ModuleCheck`, `ModuleCheckTask`, `CannotRunReason`, `ResolvedDependency`, `Organization`, `ArtifactName`, `LibraryVersion`, `FailFastOffEvaluator`, `MillExecution`, `EvaluatedTasks`, `MillEvaluatedTasks`, `FailedTask`, `FailedModuleCheck`, `ModuleSelectorFailure`, `TaskName` |
 | `Workers` | `WorkerLauncher`, `WorkerLayout`, `ForkGroupLabel`, `PaddedIndex`, `PathUnderModule`, `WorkerRun`, `WorkerProcess`, `ProcessExit`, `DelegatingTaskCtx`, `ModuleFolder`, `Folder`, `ModuleFolderTaskCtx` |
-| `Capture` | `OutputCapture`, `LineSplitter`, `StreamLines`, `EventLogReader`, `EventLogFile`, `EventLogLines`, `WorkerTaskCtx`, `WorkerLogLevel`, `TaskOutputCapture`, `TaskOutputConsole`, `TaskWrite`, `OutputNode`, `PromptKey`, `TaskNodes`, `TaskLineText`, `NestedTaskLines` |
+| `Capture` | `OutputCapture`, `LineSplitter`, `StreamLines`, `EventLogReader`, `EventLogFile`, `EventLogLines`, `WorkerTaskCtx`, `WorkerLogLevel`, `TaskOutputCapture`, `TaskOutputConsole`, `TaskWrite`, `OutputNode`, `PromptKey`, `TaskNodes`, `TaskLabel`, `TaskLineText`, `NestedTaskLines` |
 | `Workers`, `Capture` | `JvmTestModuleInputs`, `MillWorkerLauncher` |
 | `Capture`, `Modules` | `ThrownException`, `UpstreamTasks` |
 | `HumanReadable` | `HumanReadableOutput`, `HumanReadableWriter`, `FormattingCharacter`, `FilteringCharacter` and `ConsolidationState` in the library |

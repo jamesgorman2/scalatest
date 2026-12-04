@@ -10,9 +10,6 @@ import scala.collection.mutable
 /**
  * A test command's `TaskOutputCapture`, over a real consolidation and a recording console, and the `NestedTaskLines`
  * of its two nested evaluations, over an in-memory task graph.
- *
- * In that graph, a test module's goal tasks are its check task and the task that gives its tests their inputs, which
- * takes the module's compile as its input. A module's compile takes the compile of each module it depends on.
  */
 private[mill] final class TaskOutputWorld {
 
@@ -22,34 +19,33 @@ private[mill] final class TaskOutputWorld {
 
   val capture: TaskOutputCapture = new TaskOutputCapture(console)
 
+  val tasks: InMemoryTaskGraph = new InMemoryTaskGraph
+
   private val modulesOfTheBuild = mutable.LinkedHashSet.empty[ModuleName]
-  private val taskInputs = mutable.Map.empty[String, Vector[String]]
-  private val runEvaluationKeys = mutable.Map.empty[String, PromptKey]
+  private val runTaskLinesKeys = mutable.Map.empty[TaskLabel, PromptKey]
   private var selection: Vector[ModuleName] = Vector.empty
   private var consolidation: Option[ConsolidationUnderTest] = None
   private var consolidationEnded: Boolean = false
 
-  /** The `TaskNodes` of the selected modules, built at its first use. */
-  lazy val taskNodes: TaskNodes[String] =
-    new TaskNodes(selection.map(module => module -> Seq(checkOf(module.value), testInputsOf(module.value))).toMap, inputsOf, identity)
+  private lazy val taskNodes: TaskNodes[TaskLabel] = tasks.taskNodesOf(selection)
 
-  /** The check's `NestedTaskLines`, built at its first use. */
-  lazy val checkEvaluation: NestedTaskLines = new NestedTaskLines(taskNodes, lineText, capture)
+  /** The check's task lines. Use it only after `runTestCommandOn` and every module dependency. */
+  lazy val checkTaskLines: NestedTaskLines = new NestedTaskLines(taskNodes, lineText, capture)
 
-  /** The run evaluation's `NestedTaskLines`, built at its first use. */
-  lazy val runEvaluation: NestedTaskLines =
-    new NestedTaskLines(taskNodes.withRunTasks(selection.map(module => module -> runOf(module.value)).toMap), lineText, capture)
+  /** The run evaluation's task lines. Use it only after `runTestCommandOn` and every module dependency. */
+  lazy val runTaskLines: NestedTaskLines = new NestedTaskLines(taskNodes.withRunTasks(tasks.runTasksOf(selection)), lineText, capture)
 
   def addJvmTestModules(modules: Seq[String]): Unit = modulesOfTheBuild ++= modules.map(ModuleName(_))
 
-  def addModuleDependency(dependent: String, dependency: String): Unit =
-    taskInputs.update(compileOf(dependent), taskInputs.getOrElse(compileOf(dependent), Vector.empty) :+ compileOf(dependency))
+  /** Mill shows the lines of the run evaluation's task labelled `label` after `prefix`, such as `12] `, which is its key. */
+  def millPrefixesTheLinesOf(label: TaskLabel, prefix: String): Unit =
+    runTaskLinesKeys.update(label, PromptKey(prefix.stripSuffix("] ").split('-').toSeq))
 
   /** The task labelled `label` writes `taskWrite` in the run evaluation, under the key whose prompt line shows that label. */
-  def taskOfTheRunWrites(label: String, taskWrite: TaskWrite): Unit = {
-    val key = runEvaluationKeys.getOrElseUpdate(label, PromptKey(Seq("1", (runEvaluationKeys.size + 1).toString)))
-    runEvaluation.promptLineSet(key, label)
-    runEvaluation.taskWrote(key, taskWrite)
+  def taskOfTheRunWrites(label: TaskLabel, taskWrite: TaskWrite): Unit = {
+    val key = runTaskLinesKeys.getOrElseUpdate(label, PromptKey(Seq("1", (runTaskLinesKeys.size + 1).toString)))
+    runTaskLines.promptLineSet(key, label)
+    runTaskLines.taskWrote(key, taskWrite)
   }
 
   def runTestCommandOn(modules: Seq[String]): Unit = {
@@ -107,14 +103,12 @@ private[mill] final class TaskOutputWorld {
 
   def endTestCommandAndReadLinesCapturedAgainst(module: String): Seq[String] = endTestCommand().capturedLinesOf(ModuleName(module)).map(TaskOutputWorld.textOf)
 
-  def consolidatedOutput: JsonOutputRoot = startedConsolidation.jsonOutput
+  def endTestCommandAndReadStderrLinesCapturedAgainst(module: String): Seq[String] =
+    endTestCommand().capturedLinesOf(ModuleName(module)).collect { case line: CapturedLine.Stderr => TaskOutputWorld.textOf(line) }
 
-  private def inputsOf(task: String): Seq[String] =
-    task match {
-      case TestInputsTask(module) => Seq(compileOf(module))
-      case RunTask(module) => Seq(testInputsOf(module))
-      case other => taskInputs.getOrElse(other, Vector.empty)
-    }
+  def endTestCommandAndReadLinesCapturedAgainstTheRoot(): Seq[String] = endTestCommand().capturedLines.map(TaskOutputWorld.textOf)
+
+  def consolidatedOutput: JsonOutputRoot = startedConsolidation.jsonOutput
 
   private def startedConsolidation: ConsolidationUnderTest = consolidation.getOrElse(throw new IllegalStateException("the consolidation has not started"))
 }
@@ -124,18 +118,6 @@ private[mill] object TaskOutputWorld {
   val taskKey: PromptKey = PromptKey(Seq("1", "1"))
 
   val lineText: TaskLineText = new TaskLineText(StandardCharsets.UTF_8)
-
-  private val TestInputsTask = "test inputs of (.+)".r
-
-  private val RunTask = "run of (.+)".r
-
-  def compileOf(module: String): String = s"$module.compile"
-
-  def checkOf(module: String): String = s"check of $module"
-
-  def testInputsOf(module: String): String = s"test inputs of $module"
-
-  def runOf(module: String): String = s"run of $module"
 
   val yellow: String = "\u001b[33m"
 
@@ -152,11 +134,5 @@ private[mill] object TaskOutputWorld {
       case CapturedLine.Stderr(text) => text.stripLineEnd
     }
 
-  def capturedLinesOf(lines: Seq[String], stream: LineStream): Seq[CapturedLine] = lines.map(capturedLineOf(_, stream))
-
-  private def capturedLineOf(text: String, stream: LineStream): CapturedLine =
-    stream match {
-      case LineStream.Stdout => CapturedLine.Stdout(s"$text\n")
-      case LineStream.Stderr => CapturedLine.Stderr(s"$text\n")
-    }
+  def capturedLinesOf(lines: Seq[String], stream: LineStream): Seq[CapturedLine] = lines.map(line => stream.capturedLineOf(s"$line\n"))
 }

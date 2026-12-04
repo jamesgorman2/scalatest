@@ -11,18 +11,18 @@ import org.scalatest.consolidation.ModuleName
  * @param label     the label that Mill's prompt shows for a task
  * @tparam T the build's handle on a task
  */
-private[mill] final class TaskNodes[T](goalTasks: Map[ModuleName, Seq[T]], inputs: T => Seq[T], label: T => String) {
+private[mill] final class TaskNodes[T](goalTasks: Map[ModuleName, Seq[T]], inputs: T => Seq[T], label: T => TaskLabel) {
 
-  private val nodesByLabel: Map[String, OutputNode] =
+  private val nodesByLabel: Map[TaskLabel, OutputNode] =
     goalTasks.toSeq
       .flatMap((module, tasks) => UpstreamTasks.atOrUpstreamOf(tasks, inputs).toSeq.map(task => label(task) -> module))
       .groupMap((taskLabel, _) => taskLabel)((_, module) => module)
-      .map((taskLabel, modules) => taskLabel -> TaskNodes.nodeOf(modules.toSet))
+      .map((taskLabel, modules) => taskLabel -> TaskNodes.onlyModuleOrRoot(modules.toSet))
 
   /** Whether the tests of any selected test module depend on the task with this label. */
-  def holds(taskLabel: String): Boolean = nodesByLabel.contains(taskLabel)
+  def holds(taskLabel: TaskLabel): Boolean = nodesByLabel.contains(taskLabel)
 
-  def nodeOf(taskLabel: String): OutputNode = nodesByLabel.getOrElse(taskLabel, OutputNode.Root)
+  def of(taskLabel: TaskLabel): OutputNode = nodesByLabel.getOrElse(taskLabel, OutputNode.Root)
 
   /** A copy that also holds each module's run task as that module's own task. */
   def withRunTasks(runTasks: Map[ModuleName, T]): TaskNodes[T] = {
@@ -33,7 +33,7 @@ private[mill] final class TaskNodes[T](goalTasks: Map[ModuleName, Seq[T]], input
 
 private object TaskNodes {
 
-  private def nodeOf(modules: Set[ModuleName]): OutputNode =
+  private def onlyModuleOrRoot(modules: Set[ModuleName]): OutputNode =
     if (modules.size == 1)
       OutputNode.Module(modules.head)
     else

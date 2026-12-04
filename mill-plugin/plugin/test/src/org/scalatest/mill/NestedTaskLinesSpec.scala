@@ -2,12 +2,13 @@ package org.scalatest.mill
 
 import org.scalatest.consolidation.CapturedLine
 import org.scalatest.consolidation.ModuleName
+import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
-import org.scalatest.mill.TaskOutputWorld.compileOf
+import org.scalatest.mill.InMemoryTaskGraph.checkOf
+import org.scalatest.mill.InMemoryTaskGraph.compileOf
 import org.scalatest.mill.TaskOutputWorld.taskWriteOf
-import org.scalatest.wordspec.AnyWordSpec
 
-final class NestedTaskLinesSpec extends AnyWordSpec with should.Matchers {
+final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
 
   private val appTest: ModuleName = ModuleName("app.test")
 
@@ -22,82 +23,81 @@ final class NestedTaskLinesSpec extends AnyWordSpec with should.Matchers {
 
   private def key(parts: String*): PromptKey = PromptKey(parts)
 
-  private def writesTheLine(evaluation: NestedTaskLines, key: PromptKey, line: String): Unit =
-    evaluation.taskWrote(key, taskWriteOf(Seq(line), LineStream.Stderr))
+  private def writesTheLine(taskLines: NestedTaskLines, key: PromptKey, line: String): Unit =
+    taskLines.taskWrote(key, taskWriteOf(Seq(line), LineStream.Stderr))
 
   private def neitherShownNorCaptured(world: TaskOutputWorld): Unit = {
     world.stopBeforeTheConsolidationStarts()
     world.console.written shouldBe empty
   }
 
-  "A nested evaluation's task lines" when {
-    "a write's key starts with several recorded keys" should {
+  "A nested evaluation's task lines" - {
+    "where a write's key starts with several recorded keys" - {
       "capture the write against the node of the longest one whose label is a task's" in {
         val world = worldRunningOnAppTestAndLibTest()
-        world.runEvaluation.promptLineSet(key("1"), compileOf("lib.test"))
-        world.runEvaluation.promptLineSet(key("1", "3"), compileOf("app.test"))
-        world.runEvaluation.promptLineSet(key("1", "3", "zinc"), "zinc")
-        writesTheLine(world.runEvaluation, key("1", "3", "zinc"), "compiling 3 Scala sources")
+        world.runTaskLines.promptLineSet(key("1"), compileOf("lib.test"))
+        world.runTaskLines.promptLineSet(key("1", "3"), compileOf("app.test"))
+        world.runTaskLines.promptLineSet(key("1", "3", "zinc"), TaskLabel("zinc"))
+        writesTheLine(world.runTaskLines, key("1", "3", "zinc"), "compiling 3 Scala sources")
         world.endTestCommandAndReadLinesCapturedAgainst("app.test") shouldBe Seq("compiling 3 Scala sources")
       }
     }
 
-    "a write's key shares only the first characters of a recorded key's last part" should {
+    "where a write's key shares only the first characters of a recorded key's last part" - {
       "capture the write against the root" in {
         val world = worldRunningOnAppTestAndLibTest()
-        world.runEvaluation.promptLineSet(key("1", "1"), compileOf("app.test"))
-        writesTheLine(world.runEvaluation, key("1", "12"), "compiling 3 Scala sources")
-        world.endTestCommand().capturedLines.map(TaskOutputWorld.textOf) shouldBe Seq("compiling 3 Scala sources")
+        world.runTaskLines.promptLineSet(key("1", "1"), compileOf("app.test"))
+        writesTheLine(world.runTaskLines, key("1", "12"), "compiling 3 Scala sources")
+        world.endTestCommandAndReadLinesCapturedAgainstTheRoot() shouldBe Seq("compiling 3 Scala sources")
       }
     }
 
-    "a key's label is recorded again" should {
+    "where a key's label is recorded again" - {
       "capture a later write against the node of the latest label" in {
         val world = worldRunningOnAppTestAndLibTest()
-        world.runEvaluation.promptLineSet(key("1", "1"), compileOf("lib.test"))
-        world.runEvaluation.promptLineSet(key("1", "1"), compileOf("app.test"))
-        writesTheLine(world.runEvaluation, key("1", "1"), "compiling 3 Scala sources")
+        world.runTaskLines.promptLineSet(key("1", "1"), compileOf("lib.test"))
+        world.runTaskLines.promptLineSet(key("1", "1"), compileOf("app.test"))
+        writesTheLine(world.runTaskLines, key("1", "1"), "compiling 3 Scala sources")
         world.endTestCommandAndReadLinesCapturedAgainst("app.test") shouldBe Seq("compiling 3 Scala sources")
       }
     }
 
-    "a task of the check fails" should {
+    "where a task of the check fails" - {
       "drop Mill's line reporting it, whatever its colour" in {
         val world = worldRunningOnAppTestAndLibTest()
-        val check = TaskOutputWorld.checkOf("app.test")
-        world.checkEvaluation.promptLineSet(key("1", "1"), check)
-        writesTheLine(world.checkEvaluation, key("1", "1"), s"[${ red }error${ TaskOutputWorld.reset }] $check task failed")
+        val check = checkOf("app.test")
+        world.checkTaskLines.promptLineSet(key("1", "1"), check)
+        writesTheLine(world.checkTaskLines, key("1", "1"), s"[${ red }error${ TaskOutputWorld.reset }] ${ check.value } task failed")
         neitherShownNorCaptured(world)
       }
     }
 
-    "Mill's line reporting a failed task has no colour and ends in a carriage return and a line end" should {
+    "where Mill's line reporting a failed task has no colour and ends in a carriage return and a line end" - {
       "drop it" in {
         val world = worldRunningOnAppTestAndLibTest()
-        world.runEvaluation.promptLineSet(key("1", "1"), compileOf("app.test"))
-        writesTheLine(world.runEvaluation, key("1", "1"), s"[error] ${ compileOf("app.test") } task failed\r")
+        world.runTaskLines.promptLineSet(key("1", "1"), compileOf("app.test"))
+        writesTheLine(world.runTaskLines, key("1", "1"), s"[error] ${ compileOf("app.test").value } task failed\r")
         neitherShownNorCaptured(world)
       }
     }
 
-    "a write of several lines starts with the text of Mill's line reporting that its task failed" should {
+    "where a write of several lines starts with the text of Mill's line reporting that its task failed" - {
       "capture every line" in {
         val world = worldRunningOnAppTestAndLibTest()
-        world.runEvaluation.promptLineSet(key("1", "1"), compileOf("app.test"))
-        world.runEvaluation.taskWrote(key("1", "1"), taskWriteOf(Seq(s"[error] ${ compileOf("app.test") } task failed", "[error] one error found"), LineStream.Stderr))
-        world.endTestCommand().capturedLinesOf(appTest) shouldBe Seq(
-          CapturedLine.Stderr(s"[error] ${ compileOf("app.test") } task failed\n"),
-          CapturedLine.Stderr("[error] one error found\n")
-        )
+        val failedLine = s"[error] ${ compileOf("app.test").value } task failed"
+        world.runTaskLines.promptLineSet(key("1", "1"), compileOf("app.test"))
+        world.runTaskLines.taskWrote(key("1", "1"), taskWriteOf(Seq(failedLine, "[error] one error found"), LineStream.Stderr))
+        world.endTestCommand().capturedLinesOf(appTest) shouldBe Seq(CapturedLine.Stderr(s"$failedLine\n"), CapturedLine.Stderr("[error] one error found\n"))
       }
     }
 
-    "a line reports that a task other than the writing task failed" should {
+    "where a line reports that a task other than the writing task failed" - {
       "capture it" in {
         val world = worldRunningOnAppTestAndLibTest()
-        world.runEvaluation.promptLineSet(key("1", "1"), compileOf("app.test"))
-        writesTheLine(world.runEvaluation, key("1", "1"), s"[error] ${ compileOf("lib.test") } task failed")
-        world.endTestCommandAndReadLinesCapturedAgainst("app.test") shouldBe Seq(s"[error] ${ compileOf("lib.test") } task failed")
+        val otherTaskFailed = s"[error] ${ compileOf("lib.test").value } task failed"
+        world.runTaskLines.promptLineSet(key("1", "1"), compileOf("app.test"))
+        writesTheLine(world.runTaskLines, key("1", "1"), otherTaskFailed)
+        world.endTestCommandAndReadLinesCapturedAgainst("app.test") shouldBe Seq(otherTaskFailed)
       }
     }
   }

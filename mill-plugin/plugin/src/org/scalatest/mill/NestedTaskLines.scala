@@ -9,10 +9,10 @@ import scala.collection.concurrent.TrieMap
  */
 private[mill] final class NestedTaskLines(taskNodes: TaskNodes[?], lineText: TaskLineText, capture: TaskOutputCapture) {
 
-  private val labels = TrieMap.empty[PromptKey, String]
+  private val labels = TrieMap.empty[PromptKey, TaskLabel]
 
   /** Records the label of the task whose lines Mill's prompt shows under `key`, replacing any earlier label. */
-  def promptLineSet(key: PromptKey, label: String): Unit = labels.update(key, label)
+  def promptLineSet(key: PromptKey, label: TaskLabel): Unit = labels.update(key, label)
 
   def taskWrote(key: PromptKey, taskWrite: TaskWrite): Unit = {
     val capturedLines = lineText.capturedLinesOf(taskWrite)
@@ -23,13 +23,13 @@ private[mill] final class NestedTaskLines(taskNodes: TaskNodes[?], lineText: Tas
 
   private def isMillsTaskFailedLine(key: PromptKey, capturedLines: Seq[CapturedLine]): Boolean =
     capturedLines match {
-      case Seq(line) => labels.get(key).exists(label => NestedTaskLines.textWithoutTerminator(line) == s"[error] $label task failed")
+      case Seq(line) => labels.get(key).exists(label => NestedTaskLines.textWithoutTerminator(line) == s"[error] ${ label.value } task failed")
       case _ => false
     }
 
   // A Task.fork.async logger writes under `<task key>-<label>`, and its own prompt line can record a label that is not a task.
   private def nodeOfTheTaskWritingUnder(key: PromptKey): OutputNode =
-    key.leadingKeys.iterator.flatMap(labels.get).find(taskNodes.holds).fold(OutputNode.Root)(taskNodes.nodeOf)
+    key.leadingKeys.iterator.flatMap(labels.get).find(taskNodes.holds).fold(OutputNode.Root)(taskNodes.of)
 }
 
 private object NestedTaskLines {

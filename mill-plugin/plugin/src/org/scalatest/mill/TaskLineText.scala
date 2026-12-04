@@ -13,7 +13,7 @@ import scala.collection.immutable.ArraySeq
 private[mill] final class TaskLineText(charset: Charset) {
 
   def capturedLinesOf(taskWrite: TaskWrite): Seq[CapturedLine] =
-    linesOf(taskWrite.bytes).map(lineBytes => TaskLineText.capturedLineOf(textOf(lineBytes), taskWrite.stream))
+    linesOf(taskWrite.bytes).map(lineBytes => taskWrite.stream.capturedLineOf(textOf(lineBytes)))
 
   // Bytes are split before they are decoded, so a split never cuts a character.
   private def linesOf(bytes: ArraySeq[Byte]): Seq[ArraySeq[Byte]] = {
@@ -29,10 +29,4 @@ private object TaskLineText {
 
   /** A control sequence such as a colour, an operating system command such as a hyperlink, or any other escape sequence. */
   private val escapeSequence: Pattern = Pattern.compile("\u001b(?:\\[[0-?]*[ -/]*[@-~]|\\][^\u0007\u001b]*(?:\u0007|\u001b\\\\)|[ -/]*[0-~])")
-
-  private def capturedLineOf(text: String, stream: LineStream): CapturedLine =
-    stream match {
-      case LineStream.Stdout => CapturedLine.Stdout(text)
-      case LineStream.Stderr => CapturedLine.Stderr(text)
-    }
 }

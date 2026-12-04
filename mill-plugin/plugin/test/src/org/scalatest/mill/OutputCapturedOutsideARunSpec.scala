@@ -142,7 +142,7 @@ final class OutputCapturedOutsideARunSpec
     Scenario("A coloured compile warning is captured as its plain text on stderr") {
       val world = givenTheAppAndLibBackground()
       priyaIsRunningTheTestCommandOn(Given, world.runTestCommandOn, "app.test")
-      millPrefixesEachLineThatCompilingWrites(And, "app.test", "12] ")
+      millPrefixesEachLineThatCompilingWrites(And, world, "app.test", "12] ")
 
       whenCompilingLogsTheWarningInYellow(world, "app.test", "warn", "unused import")
 

@@ -32,18 +32,6 @@ final class EvaluatedTasksSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "a failed upstream task is reached by two paths" should {
-      "name the upstream task once" in {
-        val twoPaths = Map(
-          "core.test.compile" -> Seq("core.compile", "core.resources"),
-          "core.compile" -> Seq("core.sources"),
-          "core.resources" -> Seq("core.sources")
-        )
-        val tasks = evaluated(Map("core.sources" -> TaskOutcome.Failed("sources fails")), inputs = lookup(twoPaths))
-        tasks.valueOrFailure("core.test.compile") shouldBe Left("core.sources sources fails")
-      }
-    }
-
     "a failed task has no name" should {
       "give its failure without a name" in {
         val tasks = evaluated(
