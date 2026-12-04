@@ -6,11 +6,11 @@ import scala.collection.immutable.ArraySeq
 import scala.collection.mutable
 
 /**
- * One of the test command's own streams. Passes each whole line written to it to `capture` as one write, keeping its
- * line ending, and passes a last line with no line ending at `end`.
+ * One of the test command's own streams. Passes `capture` each whole line written to it as one write, with its line
+ * ending. `end` passes a last line that has no line ending.
  *
- * Lines are split under this stream's lock and passed to `capture` after it is released. A thread that holds the
- * capture's lock can then write to this stream while another thread's line is being passed.
+ * Lines are split under this stream's lock and passed to `capture` after it is released, so a thread that holds the
+ * capture's lock can write to this stream while another thread's line is being passed.
  */
 private[mill] final class TestCommandStream(stream: LineStream, lineText: TaskLineText, capture: TaskOutputCapture) extends OutputStream {
 

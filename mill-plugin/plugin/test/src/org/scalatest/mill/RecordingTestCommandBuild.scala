@@ -10,7 +10,7 @@ import org.scalatest.consolidation.ModuleName
  *
  *  - selects the given modules that the module selectors name, in name order as Mill does, and resolves each selector
  *    to its module;
- *  - checks each module as runnable unless told otherwise, after first doing what its check is told to do first;
+ *  - first does what the check is told to do first, then checks each module as runnable unless told otherwise;
  *  - inside each module's `ModuleRun`:
  *     - first does what the module's tests are told to do first;
  *     - then throws what they are told to throw, if anything;

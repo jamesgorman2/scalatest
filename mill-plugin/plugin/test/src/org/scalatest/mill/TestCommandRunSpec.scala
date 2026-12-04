@@ -309,7 +309,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     }
 
     "the check writes a line, then throws" should {
-      "show the line on the console as what the check threw escapes" in {
+      "show the line on the console and let what the check threw escape" in {
         val run = new CaptureOfOneRun
         val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withCheckFirstDoing {
           run.nestedTaskOfModuleWrites("core.test", "resolving core.test")
@@ -350,7 +350,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       }
     }
 
-    "the build's run throws what is not a root failure, once the consolidation has started" should {
+    "the build's run throws an exception that is not a root failure after the consolidation starts" should {
       def buildInterrupted: TestCommandBuild[Unit] =
         ThrowingTestCommandBuild.evaluationThrowing(
           new RecordingTestCommandBuild(Seq(jvmModule("core.test"))),

@@ -100,9 +100,9 @@ private[mill] object TestCommandRun {
    * Tells the capture, for one execution, when the consolidation starts and ends.
    *
    * Where the execution returns or throws before the consolidation starts, the capture sends the writes it holds to the
-   * console. Where it throws once the consolidation has started and before the consolidation ends, the capture sends
-   * every later write to the console and the consolidation is left open: it is never written, and ending it could throw
-   * in place of what the execution threw.
+   * console. Where it throws after the consolidation starts and before it ends, the capture sends every later write to
+   * the console. The consolidation is then left open and never written, because ending it could throw in place of what
+   * the execution threw.
    */
   private final class CapturePhase(capture: TaskOutputCapture) {
 
