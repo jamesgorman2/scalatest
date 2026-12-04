@@ -12,8 +12,8 @@ import scala.util.control.NonFatal
 
 /**
  * @param capture the test command's capture of its tasks' output, whose phase this run drives
- * @param passPartialLines passes on the bytes written since the last line ending to each of the test command's own
- *                         streams. Called holding no lock, as each stream takes its own lock before the capture's.
+ * @param passPartialLines passes on the partial line of each of the test command's own streams. Call it holding no
+ *                         lock: each stream takes its own lock before the capture's.
  * @param workspaceRoot the folder a relative output file path resolves against
  * @param clearedModuleFolder removes a module's folder with all it holds, creates it again, empty, and gives its path
  */

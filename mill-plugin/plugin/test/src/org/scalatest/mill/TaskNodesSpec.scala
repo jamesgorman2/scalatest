@@ -65,7 +65,7 @@ final class TaskNodesSpec extends AnyWordSpec with should.Matchers {
         original.withRunTasks(runTasks)
         original.holds(TaskLabel("run of app.test")) shouldBe false
       }
-      "keep each own task's node" in {
+      "keep the node of each of the module's own tasks" in {
         taskNodes(ownTasks).withRunTasks(runTasks).of(Some(TaskLabel("test inputs of app.test"))) shouldBe OutputNode.Module(appTest)
       }
     }

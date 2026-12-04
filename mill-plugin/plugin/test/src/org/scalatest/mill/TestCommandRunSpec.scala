@@ -368,8 +368,8 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       }
     }
 
-    "the test command's own line is unfinished when the consolidation starts" should {
-      "show the part written before the start on the console" in {
+    "the test command's own stdout holds a partial line when the consolidation starts" should {
+      "show the partial line on the console" in {
         val run = new CaptureOfOneRun
         run.testCommandOver(run.buildWhoseCheckPrints("resolving ")).execute("core.test")
         run.console.lines shouldBe Seq("resolving ")
@@ -382,8 +382,8 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       }
     }
 
-    "the test command's own line is unfinished when the consolidation ends" should {
-      "capture the part written before the end against the root, with no line ending" in {
+    "the test command's own stdout holds a partial line when the consolidation ends" should {
+      "capture the partial line against the root, with no line ending" in {
         val run = new CaptureOfOneRun
         run.jsonOutputOf(run.buildWhoseTestsPrint("waiting"), "core.test").capturedLines shouldBe Seq(CapturedLine.Stdout("waiting"))
       }
@@ -395,8 +395,8 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       }
     }
 
-    "the build's run throws after the test command's own line is left unfinished while the consolidation is open" should {
-      "not pass that part of the line on" in {
+    "the build's run throws while the test command's own stdout holds a partial line" should {
+      "not pass the partial line on" in {
         val run = new CaptureOfOneRun
         val build = ThrowingTestCommandBuild.evaluationThrowing(
           run.buildWhoseTestsPrint("waiting"),

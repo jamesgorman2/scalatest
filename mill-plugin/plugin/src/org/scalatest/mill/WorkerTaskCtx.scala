@@ -9,7 +9,6 @@ private[mill] final class WorkerTaskCtx(ctx: TaskCtx, workerLog: TickerDroppingL
     extends DelegatingTaskCtx(ctx) {
 
   // The module run task's own log, so the lines Mill's test runner writes outside any run are that task's output.
-  // Mill's test queue names each worker's current test class through this log's ticker.
   override def log: Logger = workerLog
 
   private def capturing[T](body: => T): T =

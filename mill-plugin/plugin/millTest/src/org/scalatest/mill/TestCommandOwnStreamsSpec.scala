@@ -57,14 +57,16 @@ final class TestCommandOwnStreamsSpec extends AnyFreeSpec with should.Matchers {
       val console = consoleAfterTheTestCommandRuns(() => print("closing"))
       console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "closing"))
     }
-    "pass both streams' partial lines to the capture when the test command calls the function it is given" in {
+    "pass both streams' partial lines to the capture when the test command asks" in {
       val console = new RecordingConsole
+      var writesBeforeTheTestCommandEnds = Vector.empty[ConsoleWrite]
       runTestCommandPassingPartialLines(console) { passPartialLines =>
         print("wait")
         Console.err.print("clos")
         passPartialLines()
+        writesBeforeTheTestCommandEnds = console.writes
       }
-      console.writes shouldBe Vector(
+      writesBeforeTheTestCommandEnds shouldBe Vector(
         ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "wait"),
         ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stderr, "clos")
       )

@@ -4,7 +4,7 @@ import scala.annotation.tailrec
 
 private[mill] object UpstreamTasks {
 
-  /** A task reached by several paths is visited once. */
+  /** Each of `tasks` and every task upstream of them, each walked once however many paths reach it. */
   def atOrUpstreamOf[T](tasks: Seq[T], inputs: T => Seq[T]): Set[T] = walk(tasks.toList, inputs, Set.empty)
 
   @tailrec
