@@ -27,7 +27,7 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 
 **Reasoning** The line's text is exactly `[error] ` + the task's label + ` task failed` once colour codes are removed, and the label is known from the key's `setPromptLine`.
 
-**Costs** A task that writes that exact text itself loses the line. A Mill release that rewords the line puts it back in the captured output with no error.
+**Costs** A Mill release that rewords the line puts it back in the captured output with no error.
 
 **Settled by** [Mill's per-task failure lines in the nested evaluation](https://github.com/jamesgorman2/scalatest/issues/371).
 
@@ -52,23 +52,6 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 
 ---
 
-## Mill's test runner writes through the module run task's own log, with its ticker dropped.
-
-**Alternatives**
-
-- The test command's own logger, which Mill's test runner writes through without this feature, reaches Mill's prompt without passing through `CapturingLogger`, so its lines are never captured.
-- A logger bound to the module, writing its lines straight to `TaskOutputCapture`, needs its own line splitting and its own log-level check, which would give the log-level rule a second owner.
-
-**Reasoning** Through the run task's log, Mill's test runner's lines take the path every other nested line takes: `TaskNodes` places them, `NestedTaskLines` builds them, and Mill applies the log level. Dropping the ticker keeps test class names off the console, which is what the test command's own logger achieved.
-
-**Costs** A line that reaches the console after the consolidation ends carries the anonymous run task's prefix, not the test command's. Any progress detail that Mill's test runner sets is lost from the prompt.
-
-**Settled by** [Plan: Root output](https://github.com/jamesgorman2/scalatest/issues/369).
-
-**See** `.docs/learnings/mill-build-tooling.md`, learning of 2026-11-26.
-
----
-
 ## The test command captures its own `System.out`, `System.err` and Scala `Console` writes by setting `SystemStreams.current` and `Console` around its body.
 
 **Alternatives**
@@ -76,16 +59,20 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 - `System.setOut` and `System.setErr` replace the streams of every thread in Mill's JVM, including other commands' and the daemon's.
 - Leaving the test command's own streams uncaptured leaves their output outside the consolidated output, against the specification's Scope.
 - Setting `SystemStreams.current` alone leaves Scala's `println` and `Console` writes going to the `Console` that Mill bound for the test command's task, so they never reach the capture.
+- `SystemStreamsUtils.withStreams` around the body would also bind `os.Inherit` on the body's own thread, so a subprocess that the body starts would write through the test command's streams for the rest of the subprocess's life.
 
-**Reasoning** Mill's process-wide `System.out` and `System.err` write to `SystemStreams.current`, which the plugin already sets to capture test discovery's writes. Setting `SystemStreams.current` and `Console` affects only the test command's thread and the threads started from it, and Mill's executor runs each job under the `Console` of the thread that submitted it.
+**Reasoning** Mill's process-wide `System.out` and `System.err` write to `SystemStreams.current`, which the plugin already sets to capture test discovery's writes. Setting `SystemStreams.current` and `Console` affects only the test command's thread and the threads started from it. Mill 1.3.1's executor runs each job that the test command's thread hands it under `SystemStreamsUtils.withStreams` of that thread's `Console`, so such work writes to the test command's streams too.
 
-**Costs** A write to `System.out` or `System.err` from a thread that existed before the test command started, such as a thread of Mill's task pool, is not captured and reaches Mill's console.
+**Costs** Work that the body hands to Mill's task pool runs with `os.Inherit` bound to the test command's streams, so a subprocess that such work starts with `os.Inherit` has its output captured against the root while the consolidation is open, and shown on Mill's console otherwise. Anything Mill itself writes to `System.out`, `System.err` or `Console` in such work, outside a nested task's body, is captured against the root.
 
 **Settled by**
 
 - [Plan: Root output](https://github.com/jamesgorman2/scalatest/issues/369).
 - per conversation
 
-**See** `mill-plugin/plugin/src/org/scalatest/mill/MillWorkerLauncher.scala`, `MillWorkerLauncher.discover`.
+**See**
+
+- `mill-plugin/plugin/src/org/scalatest/mill/MillWorkerLauncher.scala`, `MillWorkerLauncher.discover`.
+- `com.lihaoyi:mill-core-exec_3:1.3.1`, `mill.exec.ExecutionContexts.ThreadPool.execute` and `mill.exec.TaskThreadContext.bind`.
 
 ---

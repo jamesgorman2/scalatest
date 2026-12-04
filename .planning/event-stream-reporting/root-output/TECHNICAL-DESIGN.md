@@ -2,7 +2,7 @@
 
 ## Summary
 
-The test command must capture each line that a task of its two nested evaluations writes. It captures the line against the writing task's node before Mill's prompt prints the line, without stopping Mill's progress summary. Every such line crosses `logPrefixedLine` on the `private[mill]` prompt of the logger passed to `Evaluator.execute`, so the code that intercepts it must live in a package inside `mill` (`research/nested-task-output-capture.md` § 1, § 2). A unit that names no Mill type owns every Rule except "A line is captured only where Mill's console would have shown it", which Mill's own log-level check decides. The test command's own writes to `System.out`, `System.err` and Scala's `Console` never cross that prompt, so the test command captures them separately.
+The test command must capture each line that a task of its two nested evaluations writes. It captures the line against the writing task's node before Mill's prompt prints the line, without stopping Mill's progress summary. Every such line crosses `logPrefixedLine` on the `private[mill]` prompt of the logger passed to `Evaluator.execute`, so the code that intercepts it must live in a package inside `mill` (`research/nested-task-output-capture.md` § 1, § 2). Each Rule except "A line is captured only where Mill's console would have shown it", which Mill's own log-level check decides, is owned by a unit that names no Mill type. The wiring in § Seams brings each line to those units. The test command's own writes to `System.out`, `System.err` and Scala's `Console` never cross that prompt, so the test command captures them separately.
 
 Decisions behind this design are in [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md).
 
@@ -16,53 +16,56 @@ A write passes through these units both as one `TaskWrite` and as the `CapturedL
 - A `CapturedLine` is one line as captured: its decoded text, with the line terminator it was written with where it has one, tagged with its stream.
 - A write's `WriteOrigin` is either a nested task, named by its `PromptKey`, or the test command's own streams.
 - A `PromptKey` is the key under which Mill's prompt shows a task's lines, such as `1-3`, held as its `-`-separated parts.
+- A `TaskLabel` is the name under which Mill's prompt shows a task: the message of the task's `setPromptLine` call, such as `app.test.compile`.
 - An `OutputNode` is the node a write's lines are captured against: a module or the root.
 
-- **`TaskNodes`** — one for each test command. It answers, for a task label, the `OutputNode` that the task's output is captured against.
+- **`TaskNodes`** — one for each test command. It answers, for a `TaskLabel`, the `OutputNode` that the task's output is captured against.
   - `MillTestCommandBuild` builds it from each selected JVM test module's goal tasks, a function giving a task's inputs, and a function giving a task's label. A module's goal tasks are its check task and the task that gives its tests their inputs. A module whose check fails keeps its goal tasks, as it is still selected.
-  - The check evaluation and the run evaluation use one `TaskNodes`, built once for the test command, so a task in both evaluations maps to the same node. The run evaluation uses a copy of that `TaskNodes` that also holds each module's run task as that module's own task.
+  - The check evaluation and the run evaluation use one `TaskNodes`, built once for the test command, so a task in both evaluations maps to the same node. The run evaluation uses a copy of that `TaskNodes` that also holds each module's run task as that module's own task. That copy maps to the module the lines that Mill's test runner writes outside any run, which are the run task's output (`.planning/event-stream-reporting/ARCHITECTURE.md` § Modules § Mill plugin, Process capture).
   - `TaskNodes` walks each goal task's inputs transitively, as `EvaluatedTasks` walks them for failures. A task reached from exactly one module's goal tasks maps to that module. A task reached from two or more modules' goal tasks maps to the root. A label that `TaskNodes` does not hold maps to the root.
   - `TaskNodes` is generic over the task handle, as `EvaluatedTasks` is. `MillTestCommandBuild` supplies `Task.inputs` and `toString`. `toString` is the label because Mill's `setPromptLine` message is `terminal.toString`, for named and anonymous tasks alike (`research/nested-task-output-capture.md` § 3).
   - `TaskNodes` owns the Rule "A task's output is captured against the one selected test module whose tests depend on the task".
   - The test command stops before the consolidation starts when the selection holds a Scala.js or Native module. No line of such a selection is captured, so `TaskNodes` holds only JVM modules' tasks.
-- **`TaskLineText`** — turns a `TaskWrite`, from a nested task or from the test command's own streams, into its `CapturedLine`s, one for each line, in the order written. It is the only unit that splits a `TaskWrite` into lines or decodes a line.
+- **`TaskLineText`** — turns a `TaskWrite`, from a nested task or from the test command's own streams, into its `CapturedLine`s, one for each line, in the order written. `TaskLineText` is the only unit that splits a `TaskWrite` into lines or decodes a line. `TestCommandStream` cuts a byte stream into `TaskWrite`s, but never splits a `TaskWrite`.
   - It splits the bytes after each `\n`, before decoding, so a split never cuts a character. Each line keeps the terminator it was written with, `\n` or `\r\n`, as `mill-plugin/JSON.md` § Captured output requires. A last line with no `\n` becomes a `CapturedLine` with no terminator.
   - It decodes each line with Mill's JVM's default charset, as discovery's capture decodes, and removes every ANSI escape sequence.
   - A line written to stdout becomes `CapturedLine.Stdout`; any other line becomes `CapturedLine.Stderr`. Mill's own prefix and colours are not in the bytes; the colours the task wrote, such as Zinc's diagnostics, are. `TaskLineText` owns the Rule "A captured line is the text that the task wrote".
 - **`NestedTaskLines`** — one for each nested evaluation, since Mill numbers prompt keys from 1 in each `execute`. It receives the two prompt calls as plain values.
-  - From a prompt line, it receives a `PromptKey` and a label, and records the label for the key, replacing any earlier label for that key.
-  - From a write, it receives a `PromptKey` and a `TaskWrite`. It names the writing task, withholds Mill's failure line, and hands each other write to `TaskOutputCapture`. § Critical code paths gives the steps.
+  - From a prompt line, `NestedTaskLines` receives a `PromptKey` and a `TaskLabel`, and records the label for the key, replacing any earlier label for that key.
+  - From a write, `NestedTaskLines` receives a `PromptKey` and a `TaskWrite`. `NestedTaskLines` names the writing task, withholds Mill's failure line, and hands every other write to `TaskOutputCapture`. § Critical code paths gives the steps.
   - `NestedTaskLines` owns the Rule "Mill's own lines reporting that a task of a nested evaluation failed are neither shown on Mill's console nor captured".
-- **`TaskOutputCapture`** — one for each test command. It receives each write as both its `CapturedLine`s and its `TaskWrite`. `TaskOutputCapture` decides from the consolidation's phase whether a write is captured or sent to the console. It decides once for the whole write, never line by line. It adds a captured write's `CapturedLine`s to the consolidation in order without releasing its lock, so no other write's lines fall between them. It sends a write that is not captured to the console port as its `TaskWrite`, so the write reaches Mill's console byte for byte as written.
+- **`TaskOutputCapture`** — one for each test command. It receives each write as both its `CapturedLine`s and its `TaskWrite`. `TaskOutputCapture` decides from the consolidation's phase whether a write is captured or sent to the console. `TaskOutputCapture` decides once for the whole write, never line by line. `TaskOutputCapture` adds a captured write's `CapturedLine`s to the consolidation in order without releasing its lock, so no other write's lines fall between them. `TaskOutputCapture` sends a write that is not captured to the console port as its `TaskWrite`, so the write reaches Mill's console byte for byte as written.
   - `nestedTaskWrote` receives a nested task's write with its `PromptKey` and `OutputNode`. `testCommandWrote` receives a write of the test command's own streams, whose node is the root.
-  - Before the consolidation starts, it holds each nested task's write in memory, with all the write's `CapturedLine`s. It sends each of the test command's own writes to the console port immediately.
+  - Before the consolidation starts, `TaskOutputCapture` holds each nested task's write in memory, with all the write's `CapturedLine`s. `TaskOutputCapture` sends each of the test command's own writes to the console port immediately.
   - `consolidationStarted`, given the consolidation, adds the held writes' lines in arrival order, then adds each later write's lines as the write arrives: `addModuleOutput` for a module, `addRootOutput` for the root.
-  - `endConsolidation` is given `end`, the action that ends the consolidation. It switches to the console, then runs `end` under `TaskOutputCapture`'s lock, so no line is added while the consolidation ends or after it has ended. Every write after the switch goes to the console port.
+  - `endConsolidation` is given `end`, the action that ends the consolidation. `endConsolidation` switches to the console, then runs `end` under `TaskOutputCapture`'s lock, so no line is added while the consolidation ends or after it has ended. Every write after the switch goes to the console port.
   - `testCommandStoppedBeforeTheConsolidationStarted` sends the held writes to the console port in arrival order and switches to the console.
   - Every call takes one lock, because writes arrive from many task threads at once.
-  - `TaskOutputCapture` owns the Rule "Output that the check writes before the consolidation starts is captured once the consolidation starts" and the Rule "Captured output is withheld from Mill's console".
+  - `TaskOutputCapture` owns the Rule "Captured output is withheld from Mill's console".
   - **Port**: `TaskOutputConsole`, Mill's console. It takes a write's `WriteOrigin` and `TaskWrite`. `MillTaskOutputConsole` implements it.
 - **`TestCommandStream`** — an `OutputStream` for one `LineStream` of the test command's own streams.
-  - An `OutputStream` write can end mid-line, so `TestCommandStream` splits its bytes into whole lines before any line becomes a `TaskWrite`. It splits with the existing `LineSplitter` and puts the `\n` back, so each line keeps its terminator. Its `end` passes on a last line that has no terminator.
-  - It turns each line into one `TaskWrite` on its `LineStream`. It passes that `TaskWrite`, with the one `CapturedLine` that `TaskLineText` makes of it, to `TaskOutputCapture.testCommandWrote`. `LineSplitter` splits on `\n` only, so a line written with `\r\n` keeps its `\r`, as a line that `TaskLineText` splits keeps it.
+  - An `OutputStream` write can end mid-line, so `TestCommandStream` buffers its bytes and cuts them after each `\n` into one `TaskWrite` per whole line, on its `LineStream`. `TestCommandStream` cuts with the existing `LineSplitter` and puts the `\n` back. `LineSplitter` cuts on `\n` only, so a line written with `\r\n` keeps its `\r`, as a line that `TaskLineText` splits keeps it.
+  - `TestCommandStream` passes each `TaskWrite`, with the one `CapturedLine` that `TaskLineText` makes of it, to `TaskOutputCapture.testCommandWrote`.
+  - `TestCommandStream`'s `end` passes on a last line that has no terminator. After `end`, `TestCommandStream` buffers nothing: it passes each later write's bytes on at once as one `TaskWrite`, so no bytes are left unpassed when a subprocess or a pool thread writes after the test command's body has ended.
   - § Consolidation end gives its locking.
 - **`TestCommandRun`** (changed) — takes the `TaskOutputCapture` and drives its phase. It calls `consolidationStarted` immediately after `Consolidation.start`, ends the consolidation through `endConsolidation`, and calls `testCommandStoppedBeforeTheConsolidationStarted` whenever `execute` returns or throws without having started the consolidation.
+  - `TestCommandRun` owns the Rule "Output that the check writes before the consolidation starts is captured once the consolidation starts", because `TestCommandRun` decides whether the consolidation starts. `TaskOutputCapture` releases the held writes as `TestCommandRun` directs.
 - **`MillTestCommandBuild`** (changed) — builds, once for each selected JVM test module, the task that gives the module's tests their inputs, and uses that one task both in `TaskNodes` and in the module's run task. Each call to `JvmTestModuleInputs.task` builds a new anonymous task with a new label, so a second one would be missing from `TaskNodes`.
   - `check` builds the `TaskNodes` from the modules it is given and keeps it for `run`.
   - `resultsOf` builds a `NestedTaskLines` for each `execute` and passes a `CapturingLogger` over `ctx.log` as `execute`'s `logger` argument.
-  - The module run task gives its `MillWorkerLauncher`, as `workerLog`, a `TickerDroppingLogger` over the run task's own log. Mill's test runner's lines then reach `CapturingLogger` under the run task's key, and `TaskNodes` maps them to the module.
+  - The module run task gives its `MillWorkerLauncher`, as `workerLog`, a `TickerDroppingLogger` over the run task's own log, the worker log that `.planning/event-stream-reporting/ARCHITECTURE.md` § Modules § Mill plugin, Process capture, requires.
 - **`TestCommand`** (changed) — creates the `TaskOutputCapture` with a `MillTaskOutputConsole`. It builds two plain `PrintStream`s, one over a `TestCommandStream` for stdout and one over a `TestCommandStream` for stderr, each encoding with the charset that `TaskLineText` decodes with. It runs the test command's body with `SystemStreams.current`, `Console.out` and `Console.err` set to them, and ends both `TestCommandStream`s when the body ends.
-  - Mill's executor runs each job under the `Console` of the thread that submitted it, so the binding of `Console` also reaches work that the body hands to Mill's task pool.
-  - `TestCommand` sets the three itself, not through `SystemStreamsUtils.withStreams`. That method also binds `os.Inherit`, which would send a subprocess's output into the capture for the rest of the subprocess's life.
+  - On the body's own thread, `TestCommand` leaves `os.Inherit` as Mill bound it.
+  - Mill 1.3.1's executor runs each job that a thread hands it under `SystemStreamsUtils.withStreams` of that thread's `Console.out` and `Console.err` (`mill.exec.ExecutionContexts.ThreadPool.execute`, `mill.exec.TaskThreadContext`). Work that the body hands to Mill's task pool therefore runs with `SystemStreams.current`, `Console` and `os.Inherit` all bound to the test command's own streams. A nested task's body runs under its own logger's streams, which Mill binds over these.
 - **`mill.scalatest.CapturingLogger`** — a `Logger` over `ctx.log`. It is the inbound seam from Mill's prompt.
   - Its `logKey`, `streams`, `unprefixedStreams` and every `Logger` member delegate to `ctx.log`.
   - Its `prompt` delegates every member to `ctx.log.prompt` except two. `setPromptLine` passes the key and message to `NestedTaskLines`, then to Mill. `logPrefixedLine` copies the bytes into a `TaskWrite` with the write's stream, passes the `PromptKey` and the `TaskWrite` to `NestedTaskLines`, and does not forward to Mill.
-  - It delegates `colored`, `debugEnabled`, `warnColor` and `errorColor`. Reporting `colored = false` would add `-color:never` to a Scala 3 compile's options (`research/nested-task-output-capture.md` § 5). Delegating `debugEnabled` applies Mill's log level, which `PrefixLogger.debug` checks before it calls `logPrefixedLine`.
-  - `CapturingLogger` owns the Rule "A line is captured only where Mill's console would have shown it". The rule holds through that delegation, with no logic of the plugin's. Every nested line, the worker log's included, passes through a `PrefixLogger` over `CapturingLogger`.
+  - It delegates `colored`, `debugEnabled`, `warnColor` and `errorColor`. Reporting `colored = false` would add `-color:never` to a Scala 3 compile's options (`research/nested-task-output-capture.md` § 5). Delegating `debugEnabled` applies Mill's log level, which `PrefixLogger.debug` checks before `PrefixLogger.debug` calls `logPrefixedLine`.
+  - `CapturingLogger` owns the Rule "A line is captured only where Mill's console would have shown it". `CapturingLogger`'s delegation of `debugEnabled` holds the Rule, with no logic of the plugin's. Every nested line, the worker log's included, passes through a `PrefixLogger` over `CapturingLogger`.
 - **`mill.scalatest.MillTaskOutputConsole`** — the `TaskOutputConsole`, over `ctx.log` and the streams that `SystemStreams.current` held before the test command's body ran. `TestCommand` creates it once, so it serves every nested evaluation and the time after each has returned.
   - It sends a nested task's write by passing the write's `PromptKey`, bytes and stream to `ctx.log.prompt.logPrefixedLine`. Mill then prints the write's lines under the original task's prefix and colours (`research/nested-task-output-capture.md` § 4).
   - It sends a write of the test command's own streams, byte for byte, to the original stream of the write's `LineStream`.
-- **`mill.scalatest.TickerDroppingLogger`** — a `Logger` over a task's log. It drops `ticker` and delegates every other member. Its prompt drops `setPromptDetail` and delegates every other member. Mill's test queue names each test class it starts through the ticker of its `TaskCtx`'s logger (`.docs/learnings/mill-build-tooling.md`, learning of 2026-11-26). The run task has a line on Mill's prompt, so the ticker would put test class names on the console.
+- **`mill.scalatest.TickerDroppingLogger`** — a `Logger` over a task's log. It drops `ticker` and delegates every other member. Its prompt drops `setPromptDetail` and delegates every other member.
 
 `CapturingLogger`, `MillTaskOutputConsole` and `TickerDroppingLogger` are in package `mill.scalatest` because `Logger.prompt`, `Logger.Upstream.unprefixedStreams` and `Logger.Prompt` are `private[mill]`. Each of the three classes is public in bytecode, because no qualified `private` can reach both `mill.scalatest` and `org.scalatest.mill`.
 
@@ -71,8 +74,6 @@ Every `org.scalatest.mill` type that a `mill.scalatest` class names, and every m
 No public class or type in `mill.scalatest` or `org.scalatest.mill` that this feature adds is public API: `mill-plugin/README.md` documents none of them. Only the test command loads these classes and types, as `.planning/event-stream-reporting/ARCHITECTURE.md` § Modules § Mill plugin requires of `private[mill]` API.
 
 The consolidated output, and progress output, are never captured. The test command writes both through `ctx.log.streams`, which neither the nested evaluations' logger nor the test command's own streams pass through.
-
-The changes to `mill-plugin/JSON.md` and `mill-plugin/README.md` that `SPECIFICATION.md` § Scope lists are part of this feature.
 
 ### Seams
 
@@ -92,24 +93,30 @@ The changes to `mill-plugin/JSON.md` and `mill-plugin/README.md` that `SPECIFICA
 
 ### Consolidation end
 
-Mill's executor can start a nested task after the run evaluation has returned (`TestCommandRun.SelectedModulesRun.runTests`), so a write can race `endConsolidation`. `addModuleOutput` and `addRootOutput` throw once the consolidation has ended. A write that loses the race goes to the console whole, so no task thread throws.
+Mill's executor can start a nested task after the run evaluation has returned, so a write can race `endConsolidation`. `addModuleOutput` and `addRootOutput` throw once the consolidation has ended. A write that loses the race goes to the console whole, so no task thread throws.
 
 Locks are taken in this order:
 
-1. the locks of `System.out` and `System.err`, which are Mill's JVM-wide proxies (Mill 1.3.1 `SystemStreamsUtils.ThreadLocalStreams.Out` and `Err`): `PrintStream` subclasses that hold their own lock while they forward a write to the thread's current stream. The lock of any other `PrintStream` that a write passes through, such as those that `TestCommand` binds, is taken at this step too;
+1. the locks of `System.out` and `System.err`, which are Mill's JVM-wide proxies (Mill 1.3.1 `SystemStreamsUtils.ThreadLocalStreams.Out` and `Err`): `PrintStream` subclasses that hold their own lock while they forward a write to the thread's current stream. The locks of the two `PrintStream`s that `TestCommand` binds are taken at this step too;
 2. the locks of a nested task's own streams: `PrefixLogger.streams` are `PrintStream`s over `LineBufferingOutputStream`s, and a nested task's thread that writes through them holds their locks while `CapturingLogger` passes its write on (`research/nested-task-output-capture.md` § 1). A `TestCommandStream`'s lock is taken at this step too; it splits under that lock and releases it before it calls `testCommandWrote`;
 3. `TaskOutputCapture`'s lock;
 4. the consolidation's lock;
-5. Mill's prompt, or the test command's original streams.
+5. the locks of Mill's prompt, of the test command's original streams, and of each stream or file that a progress sink writes to when `end` hands the sink its last progress output.
 
-Code run under `TaskOutputCapture`'s lock writes only to `ctx.log.prompt`, which is Mill's own prompt and never the `CapturingLogger`'s, and to the original streams that `TestCommand` read before it bound the test command's own streams. It never writes to `System.out`, `System.err`, Scala's `Console`, `SystemStreams.current` or a nested task's logger, so it never takes a lock from steps 1 or 2, and no cycle can form. On a thread that does not already hold `TaskOutputCapture`'s lock, no call made under the consolidation's lock or Mill's prompt reaches `TaskOutputCapture`.
+Code run under `TaskOutputCapture`'s lock writes only to these:
 
-One thread's lines on a stream reach `TaskOutputCapture` in the order written. Lines that two threads complete on one stream can reach it in either order.
+- `ctx.log.prompt`, which is Mill's own prompt and never the `CapturingLogger`'s;
+- the original streams that `TestCommand` read before it bound the test command's own streams;
+- through `end`, the streams and files of the progress sinks, which the test command reaches through `ctx.log.streams` and the output files.
+
+Code run under `TaskOutputCapture`'s lock never writes to `System.out`, `System.err`, Scala's `Console`, `SystemStreams.current` or a nested task's logger, so that code never takes a lock from steps 1 or 2, and no cycle can form. On a thread that does not already hold `TaskOutputCapture`'s lock, no call made under the consolidation's lock, or while holding Mill's prompt's lock, reaches `TaskOutputCapture`.
+
+One thread's lines on a stream reach `TaskOutputCapture` in the order written. Lines that two threads complete on one stream can reach `TaskOutputCapture` in either order.
 
 ## Testing
 
 `TaskNodes`, `TaskLineText`, `NestedTaskLines`, `TestCommandStream` and `TaskOutputCapture` are tested in process. `TaskOutputCapture` is tested through a recording `TaskOutputConsole`. The acceptance criteria whose steps name Mill's console are bound at their owning unit with that recording console.
 
-`TestCommandRun`'s calls to `TaskOutputCapture` are reachable in process through `RecordingTestCommandBuild`.
+`TestCommandRun` is tested in process through `RecordingTestCommandBuild`, with a real `TaskOutputCapture` over a recording `TaskOutputConsole`.
 
-`CapturingLogger` is tested in process over a stub parent logger, with debug output on and off. An in-process test with a recording parent prompt checks that `MillTaskOutputConsole` passes a nested task's key, copied bytes and stream to `logPrefixedLine`. `TestCommand`'s binding of the test command's own streams is tested in process, in `TestCommandOwnStreamsSpec`, over a recording `TaskOutputConsole`. These three units need Mill's classes, so their tests are in `plugin.millTest`, not `plugin.test` (`mill-plugin/README.md` § Testing the plugin).
+`CapturingLogger` is tested in process over a stub parent logger, with debug output on and off. An in-process test with a recording parent prompt checks that `MillTaskOutputConsole` passes a nested task's key, copied bytes and stream to `logPrefixedLine`. `TestCommand`'s binding of the test command's own streams is tested in process over a recording `TaskOutputConsole`. These three units need Mill's classes, so their tests are in `plugin.millTest`, not `plugin.test` (`mill-plugin/README.md` § Testing the plugin).

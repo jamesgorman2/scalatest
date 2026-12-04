@@ -4,9 +4,7 @@ Decisions behind `SPECIFICATION.md`, oldest first.
 
 ## A task's output is captured against the one selected test module whose tests depend on the task, and otherwise against the root.
 
-**Alternatives**
-
-- Capturing a task's output against the module that defines it is stable whatever the selection, but a production module is not a selected test module, so most production compile output, including the compile errors that stop a module's tests, is captured against the root.
+**Alternatives** Capturing a task's output against the module that defines it puts most production compile output on the root, because a production module is never a selected test module.
 
 **Reasoning** A selected test module's tests depend on its production module's compile, so that compile's output, and its errors above all, explains the test module's result. Capturing it against the test module puts it on the most specific node that the output can be tied to. Where several selected test modules depend on the task, or none do, no one module explains it, and the root is the most specific node.
 

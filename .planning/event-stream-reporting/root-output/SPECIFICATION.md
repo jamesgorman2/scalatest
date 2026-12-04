@@ -4,7 +4,7 @@ Scale: feature.
 
 ## Summary
 
-While the test command runs the selected test modules' tests, the output that Mill's tasks write reaches Mill's console, apart from what each run's processes write and what a module's test discovery writes. Compiler output, for example, interleaves on the console with Mill's progress lines and is missing from the consolidated output. The test command never captures output against the root.
+Without this feature, the output that Mill's tasks write while the test command runs the selected test modules' tests reaches Mill's console, apart from what each run's processes write and what a module's test discovery writes. Compiler output, for example, interleaves on the console with Mill's progress lines and is missing from the consolidated output. No output is captured against the root.
 
 ## Plan
 
@@ -21,7 +21,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 ## Scope
 
 - Capturing the output that these write, other than the consolidated output itself:
-  - the test command's own task, on its own thread, on the threads that thread starts and, through Scala's `Console`, on the threads of Mill's task pool that run work the test command hands to the pool, while the consolidation is open;
+  - the test command's own task;
   - each task of the evaluation of the selected modules' tests that Mill runs nested inside the test command, such as a selected module's compile and the task that runs the module's tests;
   - each task of the check that the test command makes of each selected JVM test module before the consolidation starts.
 - Capturing the output of each such task against the one selected test module whose tests depend on the task, and otherwise against the root.
@@ -72,6 +72,11 @@ Feature: Output captured outside a run
       When compiling `core` writes the line `[warn] deprecated API`
       Then the root should have the line `[warn] deprecated API` captured against it
 
+    Scenario: AC-014 Output of the test command's own task is captured against the root
+      Given the consolidation of Priya's test command on `app.test` is open
+      When the test command's own task writes the line `waiting for 2 test workers`
+      Then the root should have the line `waiting for 2 test workers` captured against it
+
   Rule: Output that the check writes before the consolidation starts is captured once the consolidation starts
     The test command holds the check's output until the consolidation starts, then captures each line against the node that any other output of the same task is captured against.
     Where the test command stops before the consolidation starts, the test command writes the check's output to Mill's console.
@@ -91,8 +96,6 @@ Feature: Output captured outside a run
     The consolidation starts once the test command has checked each selected JVM test module, before any test starts.
     The consolidation ends once every run has ended, before the test command writes the consolidated output.
     Output that the test command's own task writes before the consolidation starts is not captured, and reaches Mill's console.
-    Output that the test command's own task writes to `System.out` or `System.err` on a thread that existed before the test command started, such as a thread of Mill's task pool, is not captured, and reaches Mill's console.
-    Output that the test command's own task writes through Scala's `Console` while the consolidation is open is captured, including on a thread of Mill's task pool that runs work the test command handed to the pool.
     Output written after the consolidation ends is not captured, and reaches Mill's console.
 
     Scenario: AC-004 A compile warning written while the consolidation is open is withheld from Mill's console
@@ -102,7 +105,7 @@ Feature: Output captured outside a run
 
     Scenario: AC-007 Output written after the consolidation ends reaches Mill's console
       Given the consolidation of Priya's test command on `app.test` has ended
-      When the test command writes the line `closing 2 test workers`
+      When the test command's own task writes the line `closing 2 test workers`
       Then Mill's console should show the line `closing 2 test workers`
 
   Rule: Mill's own lines reporting that a task of a nested evaluation failed are neither shown on Mill's console nor captured
@@ -163,8 +166,8 @@ Feature: Output captured outside a run
 
 ### Epic coverage
 
-| Epic requirement | Covered by                             |
-|------------------|----------------------------------------|
-| R-087            | AC-002                                 |
-| R-097a           | AC-001, AC-002, AC-003, AC-004, AC-005 |
-| R-097b           | AC-001, AC-002, AC-003, AC-005         |
+| Epic requirement | Covered by                                     |
+|------------------|------------------------------------------------|
+| R-087            | AC-002                                         |
+| R-097a           | AC-001, AC-002, AC-003, AC-004, AC-005, AC-014 |
+| R-097b           | AC-001, AC-002, AC-003, AC-005                 |
