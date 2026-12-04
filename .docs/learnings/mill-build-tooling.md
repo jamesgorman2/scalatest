@@ -243,7 +243,7 @@ In Mill 1.3.1 with the ticker on (`--ticker true`) and output that is not a term
 - An exclusive command gets no prompt line. A `ticker` call on its logger prints nothing, even inside a nested `Evaluator.execute`.
 - `TestModuleUtil.runTestFuture`, where it runs a worker on the calling thread, calls `ticker` with each test class the worker claims, on the logger of the `TaskCtx` it was built with.
 
-To keep test class names off the console, a plugin that runs Mill's test workers inside an anonymous task of its exclusive command must build `TestModuleUtil` with a `TaskCtx` whose logger is the exclusive command's, not the anonymous task's.
+To keep test class names off the console, a plugin that runs Mill's test workers inside an anonymous task of its exclusive command must build `TestModuleUtil` with a `TaskCtx` whose logger drops `ticker`, and whose prompt drops `setPromptDetail`, which a logger Mill builds over it, such as a `Task.fork.async` body's, calls instead. This repository's plugin gives it the anonymous task's own log wrapped in `TickerDroppingLogger`, so the lines Mill's test runner writes through that log are the anonymous task's output, and test class names stay off the console.
 </learning>
 
 <learning>

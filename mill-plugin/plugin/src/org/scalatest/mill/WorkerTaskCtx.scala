@@ -7,8 +7,9 @@ import scala.concurrent.Future
 private[mill] final class WorkerTaskCtx(ctx: TaskCtx, workerLog: Logger, capture: OutputCapture, workerStarting: () => Unit)
     extends DelegatingTaskCtx(ctx) {
 
-  // Mill's test queue names a worker's current test class through this logger's ticker. Given a logger with no line on
-  // Mill's prompt, such as the exclusive command's, the name stays off the console.
+  // The module run task's own log, so the lines Mill's test runner writes outside any run are that task's output. Mill's
+  // test queue names a worker's current test class through this logger's ticker, so the log must drop its ticker, as
+  // `TickerDroppingLogger` does, to keep the name off the console.
   override def log: Logger = workerLog
 
   private def capturing[T](body: => T): T =
