@@ -16,6 +16,10 @@ object Versions {
   val bsp4j: String = "2.2.0-M2"
 }
 
+object TestDependencies {
+  val scalatest: Dep = mvn"com.edc::scalatest::${Versions.fork}"
+}
+
 object ScalacOptions {
   val all: Seq[String] = Seq(
     "-no-indent",
@@ -59,24 +63,24 @@ object plugin extends PluginScalaModule, PublishModule {
     // The plugin depends on Mill compile-only, so the unit tests, which build Mill's `Result.SerializedException`, add
     // `mill-core-api-daemon` themselves.
     def mvnDeps: T[Seq[Dep]] = Seq(
-      mvn"com.edc::scalatest::${Versions.fork}",
+      TestDependencies.scalatest,
       mvn"com.lihaoyi::mill-core-api-daemon::${Versions.mill}"
     )
   }
 
   // The tests of the classes in `mill.scalatest`, which need the Mill classes that the plugin compiles against.
   // They are kept out of `plugin.test`, so that a test there of a class that must name no Mill or os-lib type fails
-  // when the class names one outside `mill-core-api-daemon`.
+  // when the class names one outside `mill-core-api-daemon` and the libraries it depends on.
   object millTest extends ScalaTests, TestModule.ScalaTest {
     def mvnDeps: T[Seq[Dep]] = Task {
-      plugin.compileMvnDeps() ++ Seq(mvn"com.edc::scalatest::${Versions.fork}")
+      plugin.compileMvnDeps() ++ Seq(TestDependencies.scalatest)
     }
   }
 
   object integration extends ScalaTests, TestModule.ScalaTest {
     def mvnDeps: T[Seq[Dep]] = Seq(
       mvn"com.lihaoyi::mill-testkit::${Versions.mill}",
-      mvn"com.edc::scalatest::${Versions.fork}",
+      TestDependencies.scalatest,
       mvn"org.scala-sbt:test-interface:${Versions.testInterface}",
       mvn"ch.epfl.scala:bsp4j:${Versions.bsp4j}"
     )
