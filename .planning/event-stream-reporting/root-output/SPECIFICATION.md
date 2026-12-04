@@ -94,13 +94,21 @@ Feature: Output captured outside a run
       When the test command's own task writes the line `waiting for 2 test workers`
       Then the root should have the line `waiting for 2 test workers` captured against it
 
+  Rule: Output of another task named on the same `mill` command line is not captured
+    That output reaches Mill's console, even while the consolidation is open.
+
+    Scenario: AC-015 Output of another task named on the same `mill` command line reaches Mill's console
+      Given Priya is compiling `lib` on the same `mill` command line as the test command on `app.test`
+      And the consolidation of Priya's test command on `app.test` is open
+      When compiling `lib` writes the line `[warn] deprecated API`
+      Then Mill's console should show the line `[warn] deprecated API`
+
   Rule: Output is captured, and withheld from Mill's console, only until the consolidation ends
     The consolidation starts once the test command has checked each selected JVM test module, before any test starts.
     The consolidation ends once every run has ended, before the test command writes the consolidated output.
     Captured output is withheld from Mill's console.
     Output that the test command's own task writes before the consolidation starts is not captured, and reaches Mill's console.
     Output that any task writes after the consolidation ends is not captured, and reaches Mill's console.
-    Output that another task named on the same `mill` command line writes is not captured, and reaches Mill's console.
 
     Scenario: AC-004 A compile warning written while the consolidation is open is withheld from Mill's console
       Given the consolidation of Priya's test command on `app.test` is open
@@ -111,12 +119,6 @@ Feature: Output captured outside a run
       Given the consolidation of Priya's test command on `app.test` has ended
       When the test command's own task writes the line `closing 2 test workers`
       Then Mill's console should show the line `closing 2 test workers`
-
-    Scenario: AC-015 Output of another task named on the same `mill` command line reaches Mill's console
-      Given Priya named the task `lib.compile` on the same `mill` command line as the test command on `app.test`
-      And the consolidation of Priya's test command on `app.test` is open
-      When compiling `lib` writes the line `[warn] deprecated API`
-      Then Mill's console should show the line `[warn] deprecated API`
 
   Rule: Mill's own lines reporting that a task of a nested evaluation failed are neither shown on Mill's console nor captured
     Mill writes the line `[error] <task> task failed`, such as `[error] app.test.compile task failed`, for each named task that fails in the check or in the evaluation of the tests.

@@ -2,7 +2,7 @@
 
 ## Summary
 
-The test command must capture each line that a task of its two nested evaluations writes. It captures the line against the writing task's node before Mill's prompt prints the line, without stopping Mill's progress summary. Every such line crosses `logPrefixedLine` on the `private[mill]` prompt of the logger passed to `Evaluator.execute`, so the code that intercepts it must live in a package inside `mill` (`research/nested-task-output-capture.md` § 1, § 2). Each Rule except "A line is captured only where Mill's console would have shown it", which Mill's own log-level check decides, is owned by a unit that names no Mill type. The wiring in § Seams brings each line to those units. The test command's own writes to `System.out`, `System.err`, Scala's `Console` and `os.Inherit` never cross Mill's prompt, so the test command captures them separately.
+The test command must capture each line that a task of its two nested evaluations writes. It captures the line against the writing task's node before Mill's prompt prints the line, without stopping Mill's progress summary. Every such line crosses `logPrefixedLine` on the `private[mill]` prompt of the logger passed to `Evaluator.execute`, so the code that intercepts it must live in a package inside `mill` (`research/nested-task-output-capture.md` § 1, § 2). Each Rule except "A line is captured only where Mill's console would have shown it", which Mill's own log-level check decides, and "Output of another task named on the same `mill` command line is not captured", which the seams hold, is owned by a unit that names no Mill type. The wiring in § Seams brings each line to those units. The test command's own writes to `System.out`, `System.err`, Scala's `Console` and `os.Inherit` never cross Mill's prompt, so the test command captures them separately.
 
 Decisions behind this design are in [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md).
 
@@ -41,7 +41,7 @@ A write passes through these units both as one `TaskWrite` and as the `CapturedL
   - `endConsolidation` is given `end`, the action that ends the consolidation. `endConsolidation` switches to the console, then runs `end` under `TaskOutputCapture`'s lock, so no line is added while the consolidation ends or after it has ended. Every write after the switch goes to the console port.
   - `testCommandStoppedBeforeTheConsolidationStarted` sends the held writes to the console port in arrival order and switches to the console.
   - Every call takes one lock, because writes arrive from many task threads at once.
-  - `TaskOutputCapture` owns the Rule "Output is captured, and withheld from Mill's console, only until the consolidation ends". The seams, not `TaskOutputCapture`, keep another task named on the same `mill` command line out of the capture: that task's logger does not sit over the `CapturingLogger`, and Mill does not run that task on the test command's own thread or in work that the thread hands to Mill's task pool.
+  - `TaskOutputCapture` owns the Rule "Output is captured, and withheld from Mill's console, only until the consolidation ends".
   - **Port**: `TaskOutputConsole`, Mill's console. It takes a write's `WriteOrigin` and `TaskWrite`. `MillTaskOutputConsole` implements it.
 - **`TestCommandStream`** — an `OutputStream` for one `LineStream` of the test command's own streams.
   - An `OutputStream` write can end mid-line, so `TestCommandStream` buffers its bytes and cuts them after each `\n` into one `TaskWrite` per whole line, on its `LineStream`. `TestCommandStream` cuts with the existing `LineSplitter` and puts the `\n` back. `LineSplitter` cuts on `\n` only, so a line written with `\r\n` keeps its `\r`, as a line that `TaskLineText` splits keeps it.
@@ -82,6 +82,8 @@ The consolidated output, and progress output, are never captured. The test comma
 - **The worker log**, in the module run task: whether Mill's test runner writes through the `TickerDroppingLogger` over the run task's log, and whether test class names stay off the console. `.planning/event-stream-reporting/ARCHITECTURE.md` § Modules § Mill plugin, Process capture, states what the worker's `TaskCtx` delegates.
 - **The test command's own streams**: the `SystemStreamsUtils.withStreams` binding that `TestCommand` runs its body under, and `MillTaskOutputConsole`'s writes of the test command's own output to the original streams.
 
+The seams, not any unit, own the Rule "Output of another task named on the same `mill` command line is not captured". That task's logger does not sit over the `CapturingLogger`, and Mill does not run that task on the test command's own thread or in work that the thread hands to Mill's task pool.
+
 ## Critical code paths
 
 ### A write, in `NestedTaskLines`
@@ -119,4 +121,4 @@ One thread's lines on a stream reach `TaskOutputCapture` in the order written. L
 
 `TestCommandRun` is tested in process through `RecordingTestCommandBuild`, with a real `TaskOutputCapture` over a recording `TaskOutputConsole`.
 
-`CapturingLogger` is tested in process over a stub parent logger, with debug output on and off. An in-process test with a recording parent prompt checks that `MillTaskOutputConsole` passes a nested task's key, copied bytes and stream to `logPrefixedLine`. `TestCommand`'s binding of the test command's own streams is tested in process over a recording `TaskOutputConsole`. AC-015 is bound there, through a write from a thread that the test command's body did not start. These three units need Mill's classes, so their tests are in `plugin.millTest`, not `plugin.test` (`mill-plugin/README.md` § Testing the plugin).
+`CapturingLogger` is tested in process over a stub parent logger, with debug output on and off. An in-process test with a recording parent prompt checks that `MillTaskOutputConsole` passes a nested task's key, copied bytes and stream to `logPrefixedLine`. `TestCommand`'s binding of the test command's own streams is tested in process over a recording `TaskOutputConsole`. AC-015, of the Rule "Output of another task named on the same `mill` command line is not captured", is bound there, through a write from a thread that the test command's body did not start. These three units need Mill's classes, so their tests are in `plugin.millTest`, not `plugin.test` (`mill-plugin/README.md` § Testing the plugin).
