@@ -95,6 +95,16 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
+    "it has ended" should {
+      "pass each later write at once as one write" in {
+        val stream = new StreamBeforeTheConsolidation
+        stream.testCommandStream.end()
+        stream.write("closing\nworker 1")
+        stream.write("closed")
+        stream.console.written shouldBe Seq(consoleWriteOf("closing\nworker 1"), consoleWriteOf("closed"))
+      }
+    }
+
     "it is stderr" should {
       "pass each line on stderr" in {
         val stream = new StreamBeforeTheConsolidation(LineStream.Stderr)

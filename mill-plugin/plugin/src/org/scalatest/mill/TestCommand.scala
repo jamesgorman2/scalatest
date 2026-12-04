@@ -8,6 +8,7 @@ import mill.api.BuildInfo
 import mill.api.Evaluator
 import mill.api.Result
 import mill.api.SystemStreams
+import mill.api.SystemStreamsUtils
 import mill.api.TaskCtx
 import mill.scalatest.MillTaskOutputConsole
 import org.scalatest.consolidation.BuildTool
@@ -40,10 +41,10 @@ private[mill] object TestCommand {
     }.fold(failure => Result.Failure(failure.message), _ => Result.Success(()))
   }
 
-  // `System.out` and `System.err` write to `SystemStreams.current`, and Scala's `println` to `Console`. Both reach this
-  // thread and the threads it starts, and Mill's executor runs work submitted from this thread under its `Console`.
-  // `System.setOut` would capture every thread in Mill's JVM. `SystemStreamsUtils.withStreams` would also bind
-  // `os.Inherit`, and so send a subprocess's output into the capture for the rest of the subprocess's life.
+  // `System.out` and `System.err` write to `SystemStreams.current`, Scala's `println` to `Console`, and a subprocess
+  // started with `os.Inherit` to `os.Inherit`. `SystemStreamsUtils.withStreams` binds all three for this thread and the
+  // threads it starts, as Mill's executor binds them for work submitted from this thread. `System.setOut` would capture
+  // every thread in Mill's JVM.
   private[mill] def withOwnStreamsCaptured[A](capture: TaskOutputCapture, originalStreams: SystemStreams)(body: => A): A = {
     val charset = Charset.defaultCharset()
     val lineText = new TaskLineText(charset)
@@ -51,11 +52,7 @@ private[mill] object TestCommand {
     val ownStderr = new TestCommandStream(LineStream.Stderr, lineText, capture)
     val ownStreams = new SystemStreams(new PrintStream(ownStdout, false, charset), new PrintStream(ownStderr, false, charset), originalStreams.in)
     try {
-      SystemStreams.current.withValue(ownStreams) {
-        Console.withOut(ownStreams.out) {
-          Console.withErr(ownStreams.err)(body)
-        }
-      }
+      SystemStreamsUtils.withStreams(ownStreams)(body)
     } finally {
       ownStdout.end()
       ownStderr.end()

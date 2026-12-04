@@ -70,8 +70,8 @@ private[mill] trait TaskOutputSteps { this: GivenWhenThen & should.Matchers =>
     world.stopBeforeTheConsolidationStarts()
   }
 
-  protected def whenTheTestCommandWritesTheLine(world: TaskOutputWorld, line: String): Unit = {
-    When(s"the test command writes the line `$line`")
+  protected def whenTheTestCommandsOwnTaskWritesTheLine(world: TaskOutputWorld, line: String): Unit = {
+    When(s"the test command's own task writes the line `$line`")
     world.testCommandWrites(line)
   }
 

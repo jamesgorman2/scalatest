@@ -1,5 +1,6 @@
 package org.scalatest.mill
 
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.PrintStream
@@ -47,6 +48,13 @@ final class TestCommandOwnStreamsSpec extends AnyFreeSpec with should.Matchers {
     "pass a line that the test command prints to SystemStreams.current's stderr to the capture as its own stderr write" in {
       val console = consoleAfterTheTestCommandRuns(() => SystemStreams.current.value.err.println("printed to stderr"))
       console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stderr, "printed to stderr" + System.lineSeparator()))
+    }
+    "pass a line that a subprocess started with os.Inherit writes to its stdout to the capture as the test command's own stdout write" in {
+      val console = consoleAfterTheTestCommandRuns { () =>
+        val subprocessStdout = new os.SubProcess.OutputStream(new ByteArrayInputStream("written by a subprocess\n".getBytes(StandardCharsets.UTF_8)))
+        os.Inherit.out.value.processOutput(subprocessStdout).foreach(_.run())
+      }
+      console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "written by a subprocess\n"))
     }
     "pass a last line that has no line ending to the capture when the test command ends" in {
       val console = consoleAfterTheTestCommandRuns(() => print("closing"))

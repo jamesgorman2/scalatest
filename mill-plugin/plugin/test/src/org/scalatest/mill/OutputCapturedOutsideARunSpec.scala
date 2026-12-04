@@ -58,6 +58,15 @@ final class OutputCapturedOutsideARunSpec
       theRootShouldHaveTheLineCapturedAgainstIt(Then, world, "[warn] deprecated API")
     }
 
+    Scenario("Output of the test command's own task is captured against the root") {
+      val world = givenTheAppAndLibBackground()
+      theConsolidationIsOpen(Given, world, "app.test")
+
+      whenTheTestCommandsOwnTaskWritesTheLine(world, "waiting for 2 test workers")
+
+      theRootShouldHaveTheLineCapturedAgainstIt(Then, world, "waiting for 2 test workers")
+    }
+
     info("Rule: Output that the check writes before the consolidation starts is captured once the consolidation starts")
     info("The test command holds the check's output until the consolidation starts, then captures each line against the node that any other output of the same task is captured against.")
     info("Where the test command stops before the consolidation starts, the test command writes the check's output to Mill's console.")
@@ -100,7 +109,7 @@ final class OutputCapturedOutsideARunSpec
       val world = givenTheAppAndLibBackground()
       theConsolidationHasEnded(Given, world, "app.test")
 
-      whenTheTestCommandWritesTheLine(world, "closing 2 test workers")
+      whenTheTestCommandsOwnTaskWritesTheLine(world, "closing 2 test workers")
 
       millsConsoleShouldShowTheLine(Then, world, "closing 2 test workers")
     }
