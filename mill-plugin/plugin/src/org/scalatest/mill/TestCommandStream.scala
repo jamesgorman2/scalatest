@@ -9,8 +9,8 @@ import scala.collection.mutable
  * One of the test command's own streams. Passes `capture` each whole line written to it as one write, with its line
  * ending. `end` passes a last line that has no line ending.
  *
- * Lines are split under this stream's lock and passed to `capture` after it is released, so a thread that holds the
- * capture's lock can write to this stream while another thread's line is being passed.
+ * Lines are split under this stream's lock and passed to `capture` after it is released, so no thread holds this
+ * stream's lock while it waits for the capture's lock. Nothing run under the capture's lock writes to this stream.
  */
 private[mill] final class TestCommandStream(stream: LineStream, lineText: TaskLineText, capture: TaskOutputCapture) extends OutputStream {
 

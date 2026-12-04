@@ -20,10 +20,14 @@ final class TestCommandOwnStreamsSpec extends AnyFreeSpec with should.Matchers {
       writes :+= ConsoleWrite(origin, taskWrite.stream, new String(taskWrite.bytes.toArray, StandardCharsets.UTF_8))
   }
 
-  private def consoleAfterTheTestCommandRuns(body: () => Unit): RecordingConsole = {
-    val console = new RecordingConsole
+  private def runTestCommand(console: RecordingConsole)(body: () => Unit): Unit = {
     val originalStreams = new SystemStreams(new PrintStream(new ByteArrayOutputStream), new PrintStream(new ByteArrayOutputStream), InputStream.nullInputStream())
     TestCommand.withOwnStreamsCaptured(new TaskOutputCapture(console), originalStreams)(body())
+  }
+
+  private def consoleAfterTheTestCommandRuns(body: () => Unit): RecordingConsole = {
+    val console = new RecordingConsole
+    runTestCommand(console)(body)
     console
   }
 
@@ -35,6 +39,33 @@ final class TestCommandOwnStreamsSpec extends AnyFreeSpec with should.Matchers {
     "pass a line that the test command prints to Scala's Console.err to the capture as its own stderr write" in {
       val console = consoleAfterTheTestCommandRuns(() => Console.err.println("printed to Console.err"))
       console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stderr, "printed to Console.err" + System.lineSeparator()))
+    }
+    "pass a line that the test command prints to SystemStreams.current's stdout to the capture as its own stdout write" in {
+      val console = consoleAfterTheTestCommandRuns(() => SystemStreams.current.value.out.println("printed to stdout"))
+      console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "printed to stdout" + System.lineSeparator()))
+    }
+    "pass a line that the test command prints to SystemStreams.current's stderr to the capture as its own stderr write" in {
+      val console = consoleAfterTheTestCommandRuns(() => SystemStreams.current.value.err.println("printed to stderr"))
+      console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stderr, "printed to stderr" + System.lineSeparator()))
+    }
+    "pass a last line that has no line ending to the capture when the test command ends" in {
+      val console = consoleAfterTheTestCommandRuns(() => print("closing"))
+      console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "closing"))
+    }
+    "when the test command throws" - {
+      val failure = new IllegalStateException("the test command failed")
+      def testCommandThatPrintsAndThrows(): Unit = {
+        print("closing")
+        throw failure
+      }
+      "let the exception escape" in {
+        the[IllegalStateException] thrownBy consoleAfterTheTestCommandRuns(() => testCommandThatPrintsAndThrows()) shouldBe failure
+      }
+      "pass a last line that has no line ending to the capture" in {
+        val console = new RecordingConsole
+        an[IllegalStateException] should be thrownBy runTestCommand(console)(() => testCommandThatPrintsAndThrows())
+        console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "closing"))
+      }
     }
   }
 }

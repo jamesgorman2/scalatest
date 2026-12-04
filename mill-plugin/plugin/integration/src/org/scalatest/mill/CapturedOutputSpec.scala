@@ -80,17 +80,16 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
 
   Feature("The test command's own output is captured against the root") {
 
-    // The first serialization of `flakyInput`'s value throws, so Mill writes a warning naming the input to
-    // `SystemStreams.current`'s stderr on the thread that evaluates the input. With one job, that is the test command's
-    // own thread, and the run evaluation, inside the consolidation, is the only evaluation that reaches the module's
-    // `forkEnv`.
+    // Mill writes a warning naming the input to `SystemStreams.current`'s stderr on the thread that evaluates the input.
+    // With one job, that is the test command's own thread, and the run evaluation, inside the consolidation, is the only
+    // evaluation that reaches the module's `forkEnv`.
     val flakyValue = Seq(
       "final case class FlakyValue(value: String)",
       "",
       "object FlakyValue {",
       "  private val serializations = new java.util.concurrent.atomic.AtomicInteger(0)",
       "",
-      "  given flakyValueReadWriter: upickle.ReadWriter[FlakyValue] =upickle.readwriter[String].bimap[FlakyValue](",
+      "  given flakyValueReadWriter: upickle.ReadWriter[FlakyValue] = upickle.readwriter[String].bimap[FlakyValue](",
       "    flaky => {",
       "      if (serializations.getAndIncrement() == 0) throw new IllegalStateException(\"not yet serializable\")",
       "      flaky.value",
@@ -102,7 +101,7 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
 
     Scenario("A line the test command's own thread writes to stderr while the consolidation is open is in the root's output", AreaTag.Capture) {
       val json = withFixtureBuild(FixtureName.capturedOutput) { build =>
-        Given("the test command's own task writes a line naming core.test.flakyInput to stderr while the consolidation is open")
+        Given("core.test has an input, flakyInput, whose value Mill warns about the first time it serializes it")
         build.addSuites("AddSuite")
         build.appendToBuild(flakyValue)
         build.addToTestModule(
