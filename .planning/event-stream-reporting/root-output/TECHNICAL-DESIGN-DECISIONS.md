@@ -76,3 +76,20 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 - `com.lihaoyi:mill-core-exec_3:1.3.1`, `mill.exec.ExecutionContexts.ThreadPool.execute` and `mill.exec.TaskThreadContext.bind`.
 
 ---
+
+## The worker log has no contract test.
+
+**Alternatives**
+
+- Binding a contract test to a line that the run task writes itself tests the run task's log, not the `TickerDroppingLogger`, since that line never passes through the `TickerDroppingLogger`.
+- Checking on the console, under `--ticker true`, that no test class name shows on the run task's prompt line is flaky, because Mill draws its prompt on a timer.
+
+**Reasoning** Mill 1.3.1's test runner writes through the worker log only `ticker`, the prompt's `highlightColor`, `colored` and the Chrome-profile calls, and none of these writes a console line. The worker JVM's own output goes through `os.Inherit`, which the worker's `TaskCtx` already captures. No code of a fixture build runs on the worker's thread with the worker's `TaskCtx`, so no contract test can send a real line through the worker log. The in-process tests of `TickerDroppingLogger` over Mill's real `PrefixLogger`, and of `TaskNodes`, cover what the worker log does.
+
+**Costs** If a later Mill writes lines through the worker log, no integration test notices.
+
+**Settled by** per conversation
+
+**See** Mill 1.3.1, `TestModuleUtil`, `Jvm.spawnProcess` and `ExecutionContexts`' `fork.async`.
+
+---
