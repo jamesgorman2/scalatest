@@ -8,7 +8,9 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
 
-  private val appTest: OutputNode = OutputNode.Module(ModuleName("app.test"))
+  private val appTestName: ModuleName = ModuleName("app.test")
+
+  private val appTest: OutputNode = OutputNode.Module(appTestName)
 
   private val checkKey: PromptKey = PromptKey(Seq("1", "2"))
 
@@ -16,8 +18,8 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
 
   private def worldRunningOnAppTest(): TaskOutputWorld = {
     val world = new TaskOutputWorld
-    world.addModules("app.test")
-    world.runTestCommandOn("app.test")
+    world.addJvmTestModules(Seq("app.test"))
+    world.runTestCommandOn(Seq("app.test"))
     world
   }
 
@@ -40,13 +42,13 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
         world.nestedTaskWrites(appTest, "second", LineStream.Stderr)
         world.startConsolidation()
         world.nestedTaskWrites(appTest, "third")
-        world.linesCapturedAgainst("app.test") shouldBe Seq(CapturedLine.Stdout("first\n"), CapturedLine.Stderr("second\n"), CapturedLine.Stdout("third\n"))
+        world.endTestCommand().capturedLinesOf(appTestName) shouldBe Seq(CapturedLine.Stdout("first\n"), CapturedLine.Stderr("second\n"), CapturedLine.Stdout("third\n"))
       }
       "add a held line of the root to the root" in {
         val world = worldRunningOnAppTest()
         world.nestedTaskWrites(OutputNode.Root, "resolving core")
         world.startConsolidation()
-        world.linesCapturedAgainstTheRoot shouldBe Seq(CapturedLine.Stdout("resolving core\n"))
+        world.endTestCommand().capturedLines shouldBe Seq(CapturedLine.Stdout("resolving core\n"))
       }
     }
 
@@ -60,7 +62,7 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
         val world = worldRunningOnAppTest()
         world.testCommandWrites("resolving modules")
         world.startConsolidation()
-        world.linesCapturedAgainstTheRoot shouldBe empty
+        world.endTestCommand().capturedLines shouldBe empty
       }
     }
 
@@ -68,18 +70,18 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
       "add a nested task's line of a module to that module" in {
         val world = worldWithAnOpenConsolidation()
         world.nestedTaskWrites(appTest, "[warn] unused import", LineStream.Stderr)
-        world.linesCapturedAgainst("app.test") shouldBe Seq(CapturedLine.Stderr("[warn] unused import\n"))
+        world.endTestCommand().capturedLinesOf(appTestName) shouldBe Seq(CapturedLine.Stderr("[warn] unused import\n"))
       }
       "add a nested task's line of the root to the root" in {
         val world = worldWithAnOpenConsolidation()
         world.nestedTaskWrites(OutputNode.Root, "[warn] deprecated API", LineStream.Stderr)
-        world.linesCapturedAgainstTheRoot shouldBe Seq(CapturedLine.Stderr("[warn] deprecated API\n"))
+        world.endTestCommand().capturedLines shouldBe Seq(CapturedLine.Stderr("[warn] deprecated API\n"))
       }
       "add the test command's own line to the root, and not show it on the console" in {
         val world = worldWithAnOpenConsolidation()
         world.testCommandWrites("starting 2 test workers")
         world.console.written shouldBe empty
-        world.linesCapturedAgainstTheRoot shouldBe Seq(CapturedLine.Stdout("starting 2 test workers\n"))
+        world.endTestCommand().capturedLines shouldBe Seq(CapturedLine.Stdout("starting 2 test workers\n"))
       }
     }
 
@@ -121,7 +123,7 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
         val world = worldWithAnOpenConsolidation()
         world.endConsolidation(whileEnding = world.nestedTaskWrites(appTest, "closing 2 test workers"))
         world.console.lines shouldBe Seq("closing 2 test workers")
-        world.linesCapturedAgainst("app.test") shouldBe empty
+        world.consolidatedOutput.capturedLinesOf(appTestName) shouldBe empty
       }
       "show a line that another thread writes on the console, without that thread throwing" in {
         val world = worldWithAnOpenConsolidation()
@@ -141,7 +143,7 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
         writer.foreach(_.join(TestThreads.timeout.toMillis))
         thrown shouldBe None
         world.console.lines shouldBe Seq("compiled 3 sources")
-        world.linesCapturedAgainst("app.test") shouldBe empty
+        world.consolidatedOutput.capturedLinesOf(appTestName) shouldBe empty
       }
     }
   }

@@ -36,6 +36,9 @@ private[mill] final class JsonOutputRoot private (node: JsonOutputNode) {
 
   def capturedLines: Seq[CapturedLine] = node.capturedLines
 
+  /** The lines captured against the module, none where the root holds no node for it. */
+  def capturedLinesOf(module: ModuleName): Seq[CapturedLine] = node.contents.filter(_.name == module.value).flatMap(_.capturedLines)
+
   def holds(key: String): Boolean = node.holds(key)
 
   def keysHeld(keys: String*): Seq[String] = node.keysHeld(keys*)

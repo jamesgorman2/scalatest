@@ -12,7 +12,6 @@ private[mill] final class RecordingTaskOutputConsole extends TaskOutputConsole {
       recorded += ((origin, line))
     }
 
-  /** Each line written, with its origin, in the order written. */
   def written: Seq[(LineOrigin, WrittenLine)] =
     synchronized {
       recorded.toSeq

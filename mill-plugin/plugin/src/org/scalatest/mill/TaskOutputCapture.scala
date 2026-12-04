@@ -15,32 +15,32 @@ private[mill] final class TaskOutputCapture(console: TaskOutputConsole) {
 
   private var phase: Phase = Phase.Holding(Vector.empty)
 
-  def nestedTaskWrote(key: PromptKey, node: OutputNode, line: CapturedLine, written: WrittenLine): Unit =
+  def nestedTaskWrote(key: PromptKey, node: OutputNode, capturedLine: CapturedLine, writtenLine: WrittenLine): Unit =
     synchronized {
       phase match {
-        case Phase.Holding(held) => phase = Phase.Holding(held :+ HeldLine(key, node, line, written))
-        case Phase.Capturing(consolidation) => TaskOutputCapture.add(consolidation, node, line)
-        case Phase.Console => console.write(LineOrigin.NestedTask(key), written)
+        case Phase.Holding(held) => phase = Phase.Holding(held :+ HeldLine(key, node, capturedLine, writtenLine))
+        case Phase.Capturing(consolidation) => node.addTo(consolidation, capturedLine)
+        case Phase.Console => console.write(LineOrigin.NestedTask(key), writtenLine)
       }
     }
 
-  def testCommandWrote(line: CapturedLine, written: WrittenLine): Unit =
+  def testCommandWrote(capturedLine: CapturedLine, writtenLine: WrittenLine): Unit =
     synchronized {
       phase match {
-        case Phase.Capturing(consolidation) => consolidation.addRootOutput(line)
-        case Phase.Holding(_) | Phase.Console => console.write(LineOrigin.TestCommandStreams, written)
+        case Phase.Capturing(consolidation) => consolidation.addRootOutput(capturedLine)
+        case Phase.Holding(_) | Phase.Console => console.write(LineOrigin.TestCommandStreams, writtenLine)
       }
     }
 
   def consolidationStarted(consolidation: Consolidation): Unit =
     synchronized {
-      heldLines("told that the consolidation started").foreach(held => TaskOutputCapture.add(consolidation, held.node, held.line))
+      heldLines("told that the consolidation started").foreach(held => held.node.addTo(consolidation, held.capturedLine))
       phase = Phase.Capturing(consolidation)
     }
 
   def testCommandStoppedBeforeTheConsolidationStarted(): Unit =
     synchronized {
-      heldLines("told that the test command stopped before the consolidation started").foreach(held => console.write(LineOrigin.NestedTask(held.key), held.written))
+      heldLines("told that the test command stopped before the consolidation started").foreach(held => console.write(LineOrigin.NestedTask(held.key), held.writtenLine))
       phase = Phase.Console
     }
 
@@ -66,17 +66,11 @@ private[mill] final class TaskOutputCapture(console: TaskOutputConsole) {
 
 private[mill] object TaskOutputCapture {
 
-  private final case class HeldLine(key: PromptKey, node: OutputNode, line: CapturedLine, written: WrittenLine)
+  private final case class HeldLine(key: PromptKey, node: OutputNode, capturedLine: CapturedLine, writtenLine: WrittenLine)
 
   private enum Phase(val description: String) {
     case Holding(held: Vector[HeldLine]) extends Phase("holding lines")
     case Capturing(consolidation: Consolidation) extends Phase("capturing lines")
     case Console extends Phase("showing lines on the console")
   }
-
-  private def add(consolidation: Consolidation, node: OutputNode, line: CapturedLine): Unit =
-    node match {
-      case OutputNode.Module(module) => consolidation.addModuleOutput(module, line)
-      case OutputNode.Root => consolidation.addRootOutput(line)
-    }
 }
