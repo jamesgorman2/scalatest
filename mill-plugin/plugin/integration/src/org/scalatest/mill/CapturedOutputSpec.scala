@@ -78,6 +78,48 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
     }
   }
 
+  Feature("The test command's own output is captured against the root") {
+
+    // Mill writes this warning to `SystemStreams.current`'s stderr on the thread that evaluates the task. With one job,
+    // that is the test command's own thread, and the run evaluation, inside the consolidation, is the only evaluation
+    // that reaches the module's `forkEnv`.
+    val flakyValue = Seq(
+      "final case class FlakyValue(value: String)",
+      "",
+      "object FlakyValue {",
+      "  private val serializations = new java.util.concurrent.atomic.AtomicInteger(0)",
+      "",
+      "  given upickle.ReadWriter[FlakyValue] = upickle.readwriter[String].bimap[FlakyValue](",
+      "    flaky => {",
+      "      if (serializations.getAndIncrement() == 0) throw new IllegalStateException(\"not yet serializable\")",
+      "      flaky.value",
+      "    },",
+      "    FlakyValue(_)",
+      "  )",
+      "}"
+    ).mkString("\n")
+
+    Scenario("A line the test command's own thread writes to stderr while the consolidation is open is in the root's output", AreaTag.Capture) {
+      val json = withFixtureBuild(FixtureName.capturedOutput) { build =>
+        Given("AddSuite in core.test, whose forkEnv reads the input flakyInput, whose value cannot be serialized the first time")
+        build.addSuites("AddSuite")
+        build.appendToBuild(flakyValue)
+        build.addToTestModule(
+          "def flakyInput = Task.Input { FlakyValue(\"flaky\") }",
+          "def forkEnv = Task { super.forkEnv() ++ Map(\"FLAKY\" -> flakyInput().value) }"
+        )
+        When("the test command runs core.test with one job, writing the JSON output")
+        val result = build.runTestCommandWithMillArguments(FixtureBuild.jobsArguments(1))("core.test", "-fJ", build.jsonOutputFile.toString)
+        build.resultAndJsonOutput(result)._2
+      }
+
+      Then("the root's output holds, on stderr, Mill's warning that it failed to serialize core.test.flakyInput")
+      withClue(s"in ${ujson.write(json.raw, indent = 2)}\n") {
+        json.stderrLines.filter(_.startsWith("Warning: failed to serialize core.test.flakyInput")) should have size 1
+      }
+    }
+  }
+
   Feature("A run reaches the console only through the human-readable output") {
 
     Scenario("A task named before the test command keeps its output on the console, outside the human-readable output", AreaTag.Capture) {

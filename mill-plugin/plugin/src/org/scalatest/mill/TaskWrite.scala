@@ -3,7 +3,7 @@ package org.scalatest.mill
 import org.scalatest.consolidation.CapturedLine
 import scala.collection.immutable.ArraySeq
 
-private[mill] enum LineStream {
+enum LineStream {
   case Stdout
   case Stderr
 
@@ -15,4 +15,4 @@ private[mill] enum LineStream {
 }
 
 /** One write by a task, unchanged: zero or more lines, the last of which may have no line ending. */
-private[mill] final case class TaskWrite(bytes: ArraySeq[Byte], stream: LineStream)
+final case class TaskWrite(bytes: ArraySeq[Byte], stream: LineStream)
