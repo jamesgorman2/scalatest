@@ -1,7 +1,6 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
-import org.scalatest.consolidation.ModuleName
 import org.scalatest.matchers.should
 
 private[mill] trait TaskOutputSteps { this: GivenWhenThen & should.Matchers =>
@@ -16,10 +15,9 @@ private[mill] trait TaskOutputSteps { this: GivenWhenThen & should.Matchers =>
     world.endConsolidationOn(module)
   }
 
-  /** @param task how the step names the nested task, such as `checking` */
-  protected def nestedTaskWritesTheLine(keyword: String => Unit, world: TaskOutputWorld, task: String, module: String, verb: String, line: String): Unit = {
-    keyword(s"$task `$module` $verb the line `$line`")
-    world.nestedTaskWrites(OutputNode.Module(ModuleName(module)), line)
+  protected def nestedTaskWritesTheLine(keyword: String => Unit, world: TaskOutputWorld, taskActivity: String, module: String, verb: String, line: String): Unit = {
+    keyword(s"$taskActivity `$module` $verb the line `$line`")
+    world.nestedTaskOfModuleWrites(module, line)
   }
 
   protected def whenTheTestCommandStopsBeforeTheConsolidationStarts(world: TaskOutputWorld): Unit = {
@@ -34,7 +32,7 @@ private[mill] trait TaskOutputSteps { this: GivenWhenThen & should.Matchers =>
 
   protected def shouldHaveTheLineCapturedAgainstIt(keyword: String => Unit, world: TaskOutputWorld, module: String, line: String): Unit = {
     keyword(s"`$module` should have the line `$line` captured against it")
-    world.endTestCommand().capturedLinesOf(ModuleName(module)).map(TaskOutputWorld.textOf) should contain(line)
+    world.linesCapturedAgainst(module) should contain(line)
   }
 
   protected def millsConsoleShouldShowTheLine(keyword: String => Unit, world: TaskOutputWorld, line: String): Unit = {

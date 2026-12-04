@@ -17,6 +17,7 @@ private[mill] final class TaskOutputWorld {
   private val modulesOfTheBuild = mutable.LinkedHashSet.empty[ModuleName]
   private var selection: Vector[ModuleName] = Vector.empty
   private var consolidation: Option[ConsolidationUnderTest] = None
+  private var consolidationEnded: Boolean = false
 
   def addJvmTestModules(modules: Seq[String]): Unit = modulesOfTheBuild ++= modules.map(ModuleName(_))
 
@@ -47,6 +48,7 @@ private[mill] final class TaskOutputWorld {
       whileEnding
       startedConsolidation.end()
     }
+    consolidationEnded = true
   }
 
   def stopBeforeTheConsolidationStarts(): Unit = capture.testCommandStoppedBeforeTheConsolidationStarted()
@@ -54,17 +56,22 @@ private[mill] final class TaskOutputWorld {
   def nestedTaskWrites(node: OutputNode, text: String, stream: LineStream = LineStream.Stdout, key: PromptKey = TaskOutputWorld.taskKey): Unit =
     capture.nestedTaskWrote(key, node, TaskOutputWorld.capturedLineOf(text, stream), TaskOutputWorld.writtenLineOf(text, stream))
 
+  def nestedTaskOfModuleWrites(module: String, text: String): Unit = nestedTaskWrites(OutputNode.Module(ModuleName(module)), text)
+
   def testCommandWrites(text: String, stream: LineStream = LineStream.Stdout): Unit =
     capture.testCommandWrote(TaskOutputWorld.capturedLineOf(text, stream), TaskOutputWorld.writtenLineOf(text, stream))
 
-  /** Starts the consolidation where it has not started, then ends it, and returns the consolidated output. */
   def endTestCommand(): JsonOutputRoot = {
     if (consolidation.isEmpty) {
       startConsolidation()
     }
-    endConsolidation()
+    if (!consolidationEnded) {
+      endConsolidation()
+    }
     consolidatedOutput
   }
+
+  def linesCapturedAgainst(module: String): Seq[String] = endTestCommand().capturedLinesOf(ModuleName(module)).map(TaskOutputWorld.textOf)
 
   def consolidatedOutput: JsonOutputRoot = startedConsolidation.jsonOutput
 

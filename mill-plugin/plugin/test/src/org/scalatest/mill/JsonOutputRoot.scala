@@ -36,18 +36,16 @@ private[mill] final class JsonOutputRoot private (node: JsonOutputNode) {
 
   def capturedLines: Seq[CapturedLine] = node.capturedLines
 
-  /** The lines captured against the module, none where the root holds no node for it. */
-  def capturedLinesOf(module: ModuleName): Seq[CapturedLine] = node.contents.filter(_.name == module.value).flatMap(_.capturedLines)
+  def capturedLinesOf(module: ModuleName): Seq[CapturedLine] = moduleNodesNamed(module).flatMap(_.capturedLines)
 
   def holds(key: String): Boolean = node.holds(key)
 
   def keysHeld(keys: String*): Seq[String] = node.keysHeld(keys*)
 
   def moduleNode(name: ModuleName): JsonOutputNode =
-    node.contents.find(_.name == name.value).getOrElse(throw new IllegalArgumentException(s"the root holds no module node ${name.value}"))
+    moduleNodesNamed(name).headOption.getOrElse(throw new IllegalArgumentException(s"the root holds no module node ${name.value}"))
 
-  /** The run nodes of the module, none where the root holds no node for it. */
-  def runsOf(module: ModuleName): Seq[JsonOutputNode] = node.contents.filter(_.name == module.value).flatMap(_.runs)
+  def runsOf(module: ModuleName): Seq[JsonOutputNode] = moduleNodesNamed(module).flatMap(_.runs)
 
   /** The one test node named `name`, in any module. */
   def testNode(name: String): JsonOutputNode =
@@ -55,6 +53,9 @@ private[mill] final class JsonOutputRoot private (node: JsonOutputNode) {
       case Seq(test) => test
       case tests => throw new IllegalArgumentException(s"the root holds ${tests.size} test nodes named $name, not one")
     }
+
+  /** The module's node, or none where the root holds no node for it. */
+  private def moduleNodesNamed(module: ModuleName): Seq[JsonOutputNode] = node.contents.filter(_.name == module.value)
 }
 
 private[mill] object JsonOutputRoot {

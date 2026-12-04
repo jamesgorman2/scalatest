@@ -66,12 +66,16 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "the consolidation is open" should {
-      "add a nested task's line of a module to that module" in {
-        val world = worldWithAnOpenConsolidation()
-        world.nestedTaskWrites(appTest, "[warn] unused import", LineStream.Stderr)
-        world.endTestCommand().capturedLinesOf(appTestName) shouldBe Seq(CapturedLine.Stderr("[warn] unused import\n"))
+    "the consolidation has not started" should {
+      "refuse the consolidation's end, without running it" in {
+        val world = worldRunningOnAppTest()
+        var ended = false
+        an[IllegalStateException] should be thrownBy world.capture.endConsolidation { ended = true }
+        ended shouldBe false
       }
+    }
+
+    "the consolidation is open" should {
       "add a nested task's line of the root to the root" in {
         val world = worldWithAnOpenConsolidation()
         world.nestedTaskWrites(OutputNode.Root, "[warn] deprecated API", LineStream.Stderr)
@@ -106,6 +110,13 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
         val world = worldRunningOnAppTest()
         world.stopBeforeTheConsolidationStarts()
         an[IllegalStateException] should be thrownBy world.startConsolidation()
+      }
+      "refuse the consolidation's end, without running it" in {
+        val world = worldRunningOnAppTest()
+        world.stopBeforeTheConsolidationStarts()
+        var ended = false
+        an[IllegalStateException] should be thrownBy world.capture.endConsolidation { ended = true }
+        ended shouldBe false
       }
     }
 
