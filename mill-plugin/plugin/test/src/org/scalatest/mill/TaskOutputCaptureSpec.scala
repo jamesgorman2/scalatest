@@ -3,7 +3,7 @@ package org.scalatest.mill
 import org.scalatest.consolidation.CapturedLine
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.matchers.should
-import org.scalatest.mill.TaskOutputWorld.writtenLineOf
+import org.scalatest.mill.TaskOutputWorld.taskWriteOf
 import org.scalatest.wordspec.AnyWordSpec
 
 final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
@@ -42,13 +42,19 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
         world.nestedTaskWrites(appTest, "resolving app.test")
         world.console.written shouldBe empty
       }
-      "capture the held lines in arrival order once the consolidation starts, then each later line as it arrives" in {
+      "capture each line of the held writes in arrival order once the consolidation starts, then each line of a later write as it arrives" in {
         val world = worldRunningOnAppTest()
-        world.nestedTaskWrites(appTest, "first")
-        world.nestedTaskWrites(appTest, "second", LineStream.Stderr)
+        world.nestedTaskWritesTheLines(appTest, Seq("first", "second"))
+        world.nestedTaskWrites(appTest, "third", LineStream.Stderr)
         world.startConsolidation()
-        world.nestedTaskWrites(appTest, "third")
-        world.endTestCommand().capturedLinesOf(appTestName) shouldBe Seq(CapturedLine.Stdout("first\n"), CapturedLine.Stderr("second\n"), CapturedLine.Stdout("third\n"))
+        world.nestedTaskWritesTheLines(appTest, Seq("fourth", "fifth"))
+        world.endTestCommand().capturedLinesOf(appTestName) shouldBe Seq(
+          CapturedLine.Stdout("first\n"),
+          CapturedLine.Stdout("second\n"),
+          CapturedLine.Stderr("third\n"),
+          CapturedLine.Stdout("fourth\n"),
+          CapturedLine.Stdout("fifth\n")
+        )
       }
       "capture a held line against the root when its node is the root" in {
         val world = worldRunningOnAppTest()
@@ -62,7 +68,7 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
       "show the line on the console at once" in {
         val world = worldRunningOnAppTest()
         world.testCommandWrites("resolving modules")
-        world.console.written shouldBe Seq((LineOrigin.TestCommandStreams, writtenLineOf("resolving modules", LineStream.Stdout)))
+        world.console.written shouldBe Seq((LineOrigin.TestCommandStreams, taskWriteOf(Seq("resolving modules"), LineStream.Stdout)))
       }
       "not capture the line once the consolidation starts" in {
         val world = worldRunningOnAppTest()
@@ -93,21 +99,21 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
     }
 
     "the test command stops before the consolidation starts" should {
-      "show each held line on the console in arrival order, with its origin and stream" in {
+      "show each held write on the console once, whole, in arrival order, with its origin and stream" in {
         val world = worldRunningOnAppTest()
         world.nestedTaskWrites(appTest, "resolving app.test", LineStream.Stdout, checkKey)
-        world.nestedTaskWrites(OutputNode.Root, "[warn] deprecated API", LineStream.Stderr, compileKey)
+        world.nestedTaskWritesTheLines(OutputNode.Root, Seq("[error] not found: value bar", "[error] one error found"), LineStream.Stderr, compileKey)
         world.stopBeforeTheConsolidationStarts()
         world.console.written shouldBe Seq(
-          (LineOrigin.NestedTask(checkKey), writtenLineOf("resolving app.test", LineStream.Stdout)),
-          (LineOrigin.NestedTask(compileKey), writtenLineOf("[warn] deprecated API", LineStream.Stderr))
+          (LineOrigin.NestedTask(checkKey), taskWriteOf(Seq("resolving app.test"), LineStream.Stdout)),
+          (LineOrigin.NestedTask(compileKey), taskWriteOf(Seq("[error] not found: value bar", "[error] one error found"), LineStream.Stderr))
         )
       }
-      "show a nested task's later line on the console" in {
+      "show a nested task's later write on the console" in {
         val world = worldRunningOnAppTest()
         world.stopBeforeTheConsolidationStarts()
         world.nestedTaskWrites(appTest, "resolving app.test", LineStream.Stderr, checkKey)
-        world.console.written shouldBe Seq((LineOrigin.NestedTask(checkKey), writtenLineOf("resolving app.test", LineStream.Stderr)))
+        world.console.written shouldBe Seq((LineOrigin.NestedTask(checkKey), taskWriteOf(Seq("resolving app.test"), LineStream.Stderr)))
       }
       "refuse to be told afterwards that the consolidation started" in {
         val world = worldRunningOnAppTest()
@@ -122,11 +128,11 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
     }
 
     "the consolidation has ended" should {
-      "show a nested task's line on the console, with its origin and stream" in {
+      "show a nested task's write on the console once, whole, with its origin and stream" in {
         val world = worldWithAnOpenConsolidation()
         world.endConsolidation()
-        world.nestedTaskWrites(appTest, "[warn] unused import", LineStream.Stderr, compileKey)
-        world.console.written shouldBe Seq((LineOrigin.NestedTask(compileKey), writtenLineOf("[warn] unused import", LineStream.Stderr)))
+        world.nestedTaskWritesTheLines(appTest, Seq("[error] not found: value bar", "[error] one error found"), LineStream.Stderr, compileKey)
+        world.console.written shouldBe Seq((LineOrigin.NestedTask(compileKey), taskWriteOf(Seq("[error] not found: value bar", "[error] one error found"), LineStream.Stderr)))
       }
     }
 

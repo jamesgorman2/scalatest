@@ -54,12 +54,16 @@ private[mill] final class TaskOutputWorld {
   def stopBeforeTheConsolidationStarts(): Unit = capture.testCommandStoppedBeforeTheConsolidationStarted()
 
   def nestedTaskWrites(node: OutputNode, text: String, stream: LineStream = LineStream.Stdout, key: PromptKey = TaskOutputWorld.taskKey): Unit =
-    capture.nestedTaskWrote(key, node, TaskOutputWorld.capturedLineOf(text, stream), TaskOutputWorld.writtenLineOf(text, stream))
+    nestedTaskWritesTheLines(node, Seq(text), stream, key)
+
+  /** A nested task writes `lines` in one write. */
+  def nestedTaskWritesTheLines(node: OutputNode, lines: Seq[String], stream: LineStream = LineStream.Stdout, key: PromptKey = TaskOutputWorld.taskKey): Unit =
+    capture.nestedTaskWrote(key, node, TaskOutputWorld.capturedLinesOf(lines, stream), TaskOutputWorld.taskWriteOf(lines, stream))
 
   def nestedTaskOfModuleWrites(module: String, text: String): Unit = nestedTaskWrites(OutputNode.Module(ModuleName(module)), text)
 
   def testCommandWrites(text: String, stream: LineStream = LineStream.Stdout): Unit =
-    capture.testCommandWrote(TaskOutputWorld.capturedLineOf(text, stream), TaskOutputWorld.writtenLineOf(text, stream))
+    capture.testCommandWrote(TaskOutputWorld.capturedLinesOf(Seq(text), stream), TaskOutputWorld.taskWriteOf(Seq(text), stream))
 
   def endTestCommand(): JsonOutputRoot = {
     if (consolidation.isEmpty) {
@@ -82,8 +86,9 @@ private[mill] object TaskOutputWorld {
 
   val taskKey: PromptKey = PromptKey(Seq("1", "1"))
 
-  /** The line as a task writes it, with its line terminator. */
-  def writtenLineOf(text: String, stream: LineStream): WrittenLine = WrittenLine(ArraySeq.unsafeWrapArray(s"$text\n".getBytes(StandardCharsets.UTF_8)), stream)
+  /** The write of `lines` as a task makes it, each line with its line terminator. */
+  def taskWriteOf(lines: Seq[String], stream: LineStream): TaskWrite =
+    TaskWrite(ArraySeq.unsafeWrapArray(lines.map(line => s"$line\n").mkString.getBytes(StandardCharsets.UTF_8)), stream)
 
   /** The text of the captured line, without its line terminator. */
   def textOf(line: CapturedLine): String =
@@ -92,7 +97,9 @@ private[mill] object TaskOutputWorld {
       case CapturedLine.Stderr(text) => text.stripLineEnd
     }
 
-  def capturedLineOf(text: String, stream: LineStream): CapturedLine =
+  def capturedLinesOf(lines: Seq[String], stream: LineStream): Seq[CapturedLine] = lines.map(capturedLineOf(_, stream))
+
+  private def capturedLineOf(text: String, stream: LineStream): CapturedLine =
     stream match {
       case LineStream.Stdout => CapturedLine.Stdout(s"$text\n")
       case LineStream.Stderr => CapturedLine.Stderr(s"$text\n")

@@ -9,9 +9,9 @@ private[mill] enum OutputNode {
   case Module(name: ModuleName)
   case Root
 
-  def addTo(consolidation: Consolidation, capturedLine: CapturedLine): Unit =
+  def addTo(consolidation: Consolidation, capturedLines: Seq[CapturedLine]): Unit =
     this match {
-      case Module(module) => consolidation.addModuleOutput(module, capturedLine)
-      case Root => consolidation.addRootOutput(capturedLine)
+      case Module(module) => capturedLines.foreach(consolidation.addModuleOutput(module, _))
+      case Root => capturedLines.foreach(consolidation.addRootOutput)
     }
 }

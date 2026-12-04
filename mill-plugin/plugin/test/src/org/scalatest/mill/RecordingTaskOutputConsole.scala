@@ -5,18 +5,18 @@ import scala.collection.mutable
 
 private[mill] final class RecordingTaskOutputConsole extends TaskOutputConsole {
 
-  private val recorded = mutable.ArrayBuffer.empty[(LineOrigin, WrittenLine)]
+  private val recorded = mutable.ArrayBuffer.empty[(LineOrigin, TaskWrite)]
 
-  override def write(origin: LineOrigin, line: WrittenLine): Unit =
+  override def write(origin: LineOrigin, taskWrite: TaskWrite): Unit =
     synchronized {
-      recorded += ((origin, line))
+      recorded += ((origin, taskWrite))
     }
 
-  def written: Seq[(LineOrigin, WrittenLine)] =
+  def written: Seq[(LineOrigin, TaskWrite)] =
     synchronized {
       recorded.toSeq
     }
 
-  /** The text of each line written, without its line terminator, in the order written. */
-  def lines: Seq[String] = written.map((_, line) => new String(line.bytes.toArray, StandardCharsets.UTF_8).stripLineEnd)
+  /** The text of each line of each write, without its line terminator, in the order written. */
+  def lines: Seq[String] = written.flatMap((_, taskWrite) => new String(taskWrite.bytes.toArray, StandardCharsets.UTF_8).linesIterator)
 }
