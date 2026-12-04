@@ -166,8 +166,9 @@ Feature: Output captured outside a run
 
 ### Epic coverage
 
-| Epic requirement | Covered by                                     |
-|------------------|------------------------------------------------|
-| R-087            | AC-002                                         |
-| R-097a           | AC-001, AC-002, AC-003, AC-004, AC-005, AC-014 |
-| R-097b           | AC-001, AC-002, AC-003, AC-005                 |
+| Epic requirement | Covered by                                             |
+|------------------|--------------------------------------------------------|
+| R-050a           | AC-008                                                 |
+| R-087            | AC-002                                                 |
+| R-097a           | AC-001, AC-002, AC-003, AC-004, AC-005, AC-009, AC-014 |
+| R-097b           | AC-001, AC-002, AC-003, AC-005                         |

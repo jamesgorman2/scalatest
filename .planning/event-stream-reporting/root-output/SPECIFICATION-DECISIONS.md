@@ -21,7 +21,7 @@ Decisions behind `SPECIFICATION.md`, oldest first.
 - Capturing each line against the task's node repeats the failure that the test command already attaches to the module. That failure names the same task and adds its error.
 - Leaving each line on Mill's console puts it among Mill's progress lines and outside the consolidated output, which the specification exists to stop.
 
-**Reasoning** Each line reports only that a named task failed. The test command attaches a failure to the module whose check or tests the failed task stopped. That failure names the task and holds its error, so dropping Mill's line loses nothing that the consolidated output does not already hold.
+**Reasoning** Each line reports only that a named task failed. The test command attaches a failure to the module whose check or tests the failed task stopped. That failure names the task and holds its error, so dropping Mill's line loses nothing that the consolidated output does not already hold. `../SPECIFICATION.md` R-050a and R-097a both except this line, from the Mill output that the test command leaves unchanged and from the output that it captures.
 
 **Costs** A task that writes the exact text of Mill's line itself loses that line. A reader of Mill's console no longer sees which task failed until the consolidated output is written.
 

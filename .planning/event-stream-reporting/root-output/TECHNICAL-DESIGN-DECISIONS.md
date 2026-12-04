@@ -52,18 +52,18 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 
 ---
 
-## The test command captures its own `System.out`, `System.err` and Scala `Console` writes by setting `SystemStreams.current` and `Console` around its body.
+## The test command captures its own `System.out`, `System.err`, Scala `Console` and `os.Inherit` writes by running its body under Mill's `SystemStreamsUtils.withStreams`.
 
 **Alternatives**
 
 - `System.setOut` and `System.setErr` replace the streams of every thread in Mill's JVM, including other commands' and the daemon's.
 - Leaving the test command's own streams uncaptured leaves their output outside the consolidated output, against the specification's Scope.
 - Setting `SystemStreams.current` alone leaves Scala's `println` and `Console` writes going to the `Console` that Mill bound for the test command's task, so they never reach the capture.
-- `SystemStreamsUtils.withStreams` around the body would also bind `os.Inherit` on the body's own thread, so a subprocess that the body starts would write through the test command's streams for the rest of the subprocess's life.
+- Setting `SystemStreams.current` and `Console` only, leaving `os.Inherit` as Mill bound it, binds the test command's thread differently from its pool work, which Mill's executor runs with `os.Inherit` bound to the test command's streams anyway.
 
-**Reasoning** Mill's process-wide `System.out` and `System.err` write to `SystemStreams.current`, which the plugin already sets to capture test discovery's writes. Setting `SystemStreams.current` and `Console` affects only the test command's thread and the threads started from it. Mill 1.3.1's executor runs each job that the test command's thread hands it under `SystemStreamsUtils.withStreams` of that thread's `Console`, so such work writes to the test command's streams too.
+**Reasoning** Mill's process-wide `System.out` and `System.err` write to `SystemStreams.current`, which the plugin already sets to capture test discovery's writes. `SystemStreamsUtils.withStreams` affects only the test command's thread and the threads started from it. Mill 1.3.1's executor runs each job that the test command's thread hands it under `SystemStreamsUtils.withStreams` of that thread's `Console`, so the test command's thread and its pool work get the same binding.
 
-**Costs** Work that the body hands to Mill's task pool runs with `os.Inherit` bound to the test command's streams, so a subprocess that such work starts with `os.Inherit` has its output captured against the root while the consolidation is open, and shown on Mill's console otherwise. Anything Mill itself writes to `System.out`, `System.err` or `Console` in such work, outside a nested task's body, is captured against the root.
+**Costs** A subprocess that the body or its pool work starts with `os.Inherit` pipes its output through the test command's streams for as long as the subprocess runs, captured against the root while the consolidation is open. Anything Mill itself writes to `System.out`, `System.err` or `Console` in pool work, outside a nested task's body, is captured against the root.
 
 **Settled by**
 
