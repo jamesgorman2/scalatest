@@ -6,15 +6,15 @@ import java.io.PrintStream
 import java.nio.charset.StandardCharsets
 import mill.api.Logger
 import mill.api.SystemStreams
+import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.LineStream
 import org.scalatest.mill.PromptKey
 import org.scalatest.mill.TaskWrite
 import org.scalatest.mill.WriteOrigin
-import org.scalatest.wordspec.AnyWordSpec
 import scala.collection.immutable.ArraySeq
 
-final class MillTaskOutputConsoleSpec extends AnyWordSpec with should.Matchers {
+final class MillTaskOutputConsoleSpec extends AnyFreeSpec with should.Matchers {
 
   private final case class PrefixedLineCall(key: Seq[String], text: String, logToOut: Boolean)
 
@@ -63,33 +63,33 @@ final class MillTaskOutputConsoleSpec extends AnyWordSpec with should.Matchers {
 
   private val nestedTaskKey: PromptKey = PromptKey(Seq("4", "12"))
 
-  "Mill's task output console" when {
-    "a nested task's write is on stdout" should {
-      "pass the write to Mill's prompt under the nested task's key, with its bytes, on stdout" in {
+  "Mill's task output console" - {
+    "when a nested task writes to stdout" - {
+      "passes the write to Mill's prompt under the nested task's key, with its bytes, on stdout" in {
         val underTest = new ConsoleUnderTest
         underTest.console.write(WriteOrigin.NestedTask(nestedTaskKey), taskWrite("[warn] unused import\n", LineStream.Stdout))
         underTest.prompt.calls shouldBe Seq(PrefixedLineCall(Seq("4", "12"), "[warn] unused import\n", logToOut = true))
       }
     }
 
-    "a nested task's write is on stderr" should {
-      "pass the write to Mill's prompt on stderr" in {
+    "when a nested task writes to stderr" - {
+      "passes the write to Mill's prompt on stderr" in {
         val underTest = new ConsoleUnderTest
         underTest.console.write(WriteOrigin.NestedTask(nestedTaskKey), taskWrite("[error] cannot compile\n", LineStream.Stderr))
         underTest.prompt.calls shouldBe Seq(PrefixedLineCall(Seq("4", "12"), "[error] cannot compile\n", logToOut = false))
       }
     }
 
-    "a nested task's write holds several lines" should {
-      "pass the whole write to Mill's prompt in one call" in {
+    "when a nested task's write holds several lines" - {
+      "passes the whole write to Mill's prompt in one call" in {
         val underTest = new ConsoleUnderTest
         underTest.console.write(WriteOrigin.NestedTask(nestedTaskKey), taskWrite("[error] one\n[error] two\r\n[error] three", LineStream.Stderr))
         underTest.prompt.calls shouldBe Seq(PrefixedLineCall(Seq("4", "12"), "[error] one\n[error] two\r\n[error] three", logToOut = false))
       }
     }
 
-    "the test command's own stdout writes" should {
-      "write the bytes to the original stdout only" in {
+    "when the test command writes to its own stdout" - {
+      "writes the bytes to the original stdout only" in {
         val underTest = new ConsoleUnderTest
         underTest.console.write(WriteOrigin.TestCommandStreams, taskWrite("résumé\r\n", LineStream.Stdout))
         (underTest.originalStdout.toByteArray.toSeq, underTest.originalStderr.size, underTest.prompt.calls) shouldBe
@@ -97,8 +97,8 @@ final class MillTaskOutputConsoleSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "the test command's own stderr writes" should {
-      "write the bytes to the original stderr only" in {
+    "when the test command writes to its own stderr" - {
+      "writes the bytes to the original stderr only" in {
         val underTest = new ConsoleUnderTest
         underTest.console.write(WriteOrigin.TestCommandStreams, taskWrite("Warning: failed\n", LineStream.Stderr))
         (underTest.originalStderr.toByteArray.toSeq, underTest.originalStdout.size, underTest.prompt.calls) shouldBe

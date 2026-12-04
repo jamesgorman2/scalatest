@@ -48,7 +48,7 @@ Publish the fork and the library first (§ Publishing, step 1). Then, in `mill-p
 ```
 
 - `plugin.test` holds the in-process tests and the contract tests that write real files. The in-process tests include scenarios that run the test command over test doubles of Mill. Its classpath has no os-lib classes. Its only Mill classes are `mill-core-api-daemon` and that library's dependencies, `mill-core-constants` and `mill-moduledefs`. A test of a class that uses any other Mill type, or any os-lib type, fails.
-- `plugin.millTest` holds the in-process tests of the classes in `mill.scalatest`. Its classpath has the Mill classes that the plugin compiles against. It cannot use `plugin.test`'s test helpers.
+- `plugin.millTest` holds the in-process tests of the classes in `mill.scalatest` and of `TestCommand`'s binding of the test command's own streams. Its classpath has the Mill classes that the plugin compiles against. It cannot use `plugin.test`'s test helpers.
 - `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.
 
 The contract tests that write real files are in `org.scalatest.mill.filesystem` and carry its `FilesystemTest` tag. `-l` leaves them out, and `-n` runs only them:
@@ -103,7 +103,7 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 | `Arguments` | `TestCommandArguments`, `OutputArgumentKind`, `OutputCharacters`, `OutputLetter`, `OutputFile`, `AllowedFlag`, `FrameworkArguments`, `ClassGlob`, `RunArguments`, `ModuleScalaTestArguments`, `ModuleSelectorArgument`; `ScalaTestArgument` in the library |
 | `Modules` | `ModuleSelection`, `MillModuleSelection`, `ModuleCheck`, `ModuleCheckTask`, `CannotRunReason`, `ResolvedDependency`, `Organization`, `ArtifactName`, `LibraryVersion`, `FailFastOffEvaluator`, `MillExecution`, `EvaluatedTasks`, `MillEvaluatedTasks`, `FailedTask`, `FailedModuleCheck`, `ModuleSelectorFailure`, `TaskName` |
 | `Workers` | `WorkerLauncher`, `WorkerLayout`, `ForkGroupLabel`, `PaddedIndex`, `PathUnderModule`, `WorkerRun`, `WorkerProcess`, `ProcessExit`, `DelegatingTaskCtx`, `ModuleFolder`, `Folder`, `ModuleFolderTaskCtx` |
-| `Capture` | `OutputCapture`, `LineSplitter`, `StreamLines`, `EventLogReader`, `EventLogFile`, `EventLogLines`, `WorkerTaskCtx`, `WorkerLogLevel`, `TaskOutputCapture`, `TaskOutputConsole`, `TaskWrite`, `OutputNode`, `PromptKey`, `TaskNodes`, `TaskLabel`, `TaskLineText`, `NestedTaskLines`, `TestCommandStream`, `UnlockedPrintStream`; `MillTaskOutputConsole` in `mill-plugin/plugin/src/mill/scalatest/` |
+| `Capture` | `OutputCapture`, `LineSplitter`, `StreamLines`, `EventLogReader`, `EventLogFile`, `EventLogLines`, `WorkerTaskCtx`, `WorkerLogLevel`, `TaskOutputCapture`, `TaskOutputConsole`, `TaskWrite`, `OutputNode`, `PromptKey`, `TaskNodes`, `TaskLabel`, `TaskLineText`, `NestedTaskLines`, `TestCommandStream`; `MillTaskOutputConsole` in `mill-plugin/plugin/src/mill/scalatest/` |
 | `Workers`, `Capture` | `JvmTestModuleInputs`, `MillWorkerLauncher` |
 | `Capture`, `Modules` | `ThrownException`, `UpstreamTasks` |
 | `HumanReadable` | `HumanReadableOutput`, `HumanReadableWriter`, `FormattingCharacter`, `FilteringCharacter` and `ConsolidationState` in the library |
