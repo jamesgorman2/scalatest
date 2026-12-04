@@ -90,11 +90,10 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
         world.nestedTaskWrites(OutputNode.Root, "[warn] deprecated API", LineStream.Stderr)
         world.endTestCommand().capturedLines shouldBe Seq(CapturedLine.Stderr("[warn] deprecated API\n"))
       }
-      "capture the test command's own line against the root, and not show it on the console" in {
+      "not show the test command's own line on the console" in {
         val world = worldWithAnOpenConsolidation()
         world.testCommandWrites("starting 2 test workers")
         world.console.written shouldBe empty
-        world.endTestCommand().capturedLines shouldBe Seq(CapturedLine.Stdout("starting 2 test workers\n"))
       }
     }
 

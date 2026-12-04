@@ -40,12 +40,12 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
   }
 
   protected def priyaIsRunningTheTestCommandOn[A](keyword: String => Unit, runTestCommandOn: Seq[String] => A, modules: String*): A = {
-    keyword(s"Priya is running the test command on ${BuildSteps.named(modules)}")
+    keyword(s"Priya is running the test command on ${JvmTestModulesSteps.named(modules)}")
     runTestCommandOn(modules)
   }
 
   protected def whenPriyaRunsTheTestCommandOn(world: TestCommandWorld, report: String, modules: String*): Either[TestCommandFailure, Unit] = {
-    When(s"Priya runs the test command on ${BuildSteps.named(modules)}")
+    When(s"Priya runs the test command on ${JvmTestModulesSteps.named(modules)}")
     new TestCommandInvocation(world, modules, report).run()
   }
 

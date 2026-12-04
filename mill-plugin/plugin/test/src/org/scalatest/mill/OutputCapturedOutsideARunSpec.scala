@@ -97,7 +97,6 @@ final class OutputCapturedOutsideARunSpec
     info("Captured output is withheld from Mill's console.")
     info("Output that the test command's own task writes before the consolidation starts is not captured, and reaches Mill's console.")
     info("Output that any task writes after the consolidation ends is not captured, and reaches Mill's console.")
-    info("Output that another task named on the same `mill` command line writes is not captured, and reaches Mill's console.")
 
     Scenario("A compile warning written while the consolidation is open is withheld from Mill's console") {
       val world = givenTheAppAndLibBackground()

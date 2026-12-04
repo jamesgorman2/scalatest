@@ -10,9 +10,11 @@ import mill.api.SystemStreams
 import mill.api.SystemStreamsUtils
 import org.scalatest.consolidation.BuildTool
 import org.scalatest.consolidation.Consolidation
+import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.ModuleSelector
+import scala.collection.mutable
 
-/** The test command's own streams, bound over Mill's console, with another task running on a thread of its own. */
-private[mill] final class TestCommandStreamsWorld {
+private[mill] final class TestCommandStreamsWorld extends TaskOutputDriver {
 
   private val millsStdout = new ByteArrayOutputStream
 
@@ -26,18 +28,32 @@ private[mill] final class TestCommandStreamsWorld {
 
   private val capture = new TaskOutputCapture((_, taskWrite) => millsStreamOf(taskWrite.stream).write(taskWrite.bytes.toArray))
 
-  @volatile private var anotherTask: Option[AnotherTask] = None
+  private val modulesOfTheBuild = mutable.LinkedHashSet.empty[ModuleName]
 
-  def nameAnotherTask(): Unit = anotherTask = Some(new AnotherTask)
+  private val tasksOnTheSameCommandLine = mutable.Map.empty[String, CompileOnTheSameCommandLine]
 
-  def openConsolidation(): Unit = capture.consolidationStarted(Consolidation.start(Vector.empty, BuildTool("Mill", "1.3.1"), () => Instant.EPOCH))
+  override def addJvmTestModules(modules: Seq[String]): Unit = modulesOfTheBuild ++= modules.map(ModuleName(_))
 
-  def anotherTaskWritesWhileTheTestCommandRuns(line: String): Unit = {
-    val task = anotherTask.getOrElse(throw new IllegalStateException("no other task was named"))
-    TestCommand.withOwnStreamsCaptured(capture, millsStreams)(task.writes(line))
+  def compileOnTheSameCommandLine(module: String): Unit = tasksOnTheSameCommandLine.update(module, new CompileOnTheSameCommandLine)
+
+  override def openConsolidationOn(module: String): Unit = {
+    val testModule = ModuleName(module)
+    require(modulesOfTheBuild.contains(testModule), s"the build has no module $module")
+    capture.consolidationStarted(Consolidation.start(Vector(ModuleSelector(module, Vector(testModule))), BuildTool("Mill", "1.3.1"), () => Instant.EPOCH))
   }
 
-  def millsConsoleLines: Seq[String] = Seq(millsStdout, millsStderr).flatMap(_.toString(StandardCharsets.UTF_8).linesIterator)
+  /** Compiling `module`, on the same `mill` command line, writes `lines` to `System.out` while the test command's body runs. */
+  override def compilingWrites(module: String, lines: Seq[String]): Unit = {
+    val compile = tasksOnTheSameCommandLine.getOrElse(module, throw new IllegalStateException(s"`$module` is not compiling on the same command line"))
+    // Mill replaces `System.out` and `System.err` for its whole JVM with proxies to each thread's
+    // `SystemStreams.current`, so a binding of the test command's own streams that replaced `System.out` would capture
+    // this write.
+    SystemStreamsUtils.withTopLevelSystemStreamProxy {
+      TestCommand.withOwnStreamsCaptured(capture, millsStreams)(compile.writes(lines))
+    }
+  }
+
+  override def millsConsoleLines: Seq[String] = Seq(millsStdout, millsStderr).flatMap(_.toString(StandardCharsets.UTF_8).linesIterator)
 
   private def millsStreamOf(stream: LineStream): ByteArrayOutputStream =
     stream match {
@@ -46,17 +62,16 @@ private[mill] final class TestCommandStreamsWorld {
     }
 
   /** Runs on a thread that the test command did not start, with Mill's streams bound, as Mill's executor runs a task. */
-  private final class AnotherTask {
+  private final class CompileOnTheSameCommandLine {
 
-    private val line = new CompletableFuture[String]
+    private val linesToWrite = new CompletableFuture[Seq[String]]
 
-    // Mill's `System.out` forwards each write to the writing thread's `SystemStreams.current`.
-    private val thread = new Thread(() => SystemStreamsUtils.withStreams(millsStreams)(SystemStreams.current.value.out.println(line.get())))
+    private val thread = new Thread(() => SystemStreamsUtils.withStreams(millsStreams)(linesToWrite.get().foreach(line => System.out.println(line))))
 
     thread.start()
 
-    def writes(text: String): Unit = {
-      line.complete(text)
+    def writes(lines: Seq[String]): Unit = {
+      linesToWrite.complete(lines)
       thread.join()
     }
   }

@@ -11,7 +11,7 @@ import scala.collection.mutable
  * A test command's `TaskOutputCapture`, over a real consolidation and a recording console. Also holds the
  * `NestedTaskLines` of the check and run evaluations, over an in-memory task graph.
  */
-private[mill] final class TaskOutputWorld {
+private[mill] final class TaskOutputWorld extends TaskOutputDriver {
 
   import InMemoryTask.*
   import TaskOutputWorld.*
@@ -33,7 +33,9 @@ private[mill] final class TaskOutputWorld {
 
   def runTaskLines: NestedTaskLines = startedNestedEvaluations.run
 
-  def addJvmTestModules(modules: Seq[String]): Unit = modulesOfTheBuild ++= modules.map(ModuleName(_))
+  override def millsConsoleLines: Seq[String] = console.lines
+
+  override def addJvmTestModules(modules: Seq[String]): Unit = modulesOfTheBuild ++= modules.map(ModuleName(_))
 
   def addModuleDependency(dependents: Seq[String], dependency: String): Unit = {
     if (nestedEvaluations.isDefined) {
@@ -47,7 +49,7 @@ private[mill] final class TaskOutputWorld {
     runTaskLinesKeys.update(Compile(ModuleName(module)), PromptKey(prefix.stripSuffix("] ").split('-').toSeq))
 
   /** Compiling `module` writes `lines` to stderr in one write, in the run evaluation. */
-  def compilingWrites(module: String, lines: Seq[String]): Unit = taskOfTheRunEvaluationWrites(Compile(ModuleName(module)), lines)
+  override def compilingWrites(module: String, lines: Seq[String]): Unit = taskOfTheRunEvaluationWrites(Compile(ModuleName(module)), lines)
 
   def compilingLogsTheWarningInYellow(module: String, tag: String, message: String): Unit = compilingWrites(module, Seq(s"[$yellow$tag$reset] $message"))
 
@@ -81,7 +83,7 @@ private[mill] final class TaskOutputWorld {
     capture.consolidationStarted(started.consolidation)
   }
 
-  def openConsolidationOn(module: String): Unit = {
+  override def openConsolidationOn(module: String): Unit = {
     runTestCommandOn(Seq(module))
     startConsolidation()
   }

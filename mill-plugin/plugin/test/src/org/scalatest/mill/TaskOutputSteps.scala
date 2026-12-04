@@ -3,12 +3,7 @@ package org.scalatest.mill
 import org.scalatest.GivenWhenThen
 import org.scalatest.matchers.should
 
-private[mill] trait TaskOutputSteps { this: GivenWhenThen & should.Matchers =>
-
-  protected def theConsolidationIsOpen(keyword: String => Unit, world: TaskOutputWorld, module: String): Unit = {
-    keyword(s"the consolidation of Priya's test command on `$module` is open")
-    world.openConsolidationOn(module)
-  }
+private[mill] trait TaskOutputSteps extends TaskOutputDriverSteps { this: GivenWhenThen & should.Matchers =>
 
   protected def theConsolidationHasEnded(keyword: String => Unit, world: TaskOutputWorld, module: String): Unit = {
     keyword(s"the consolidation of Priya's test command on `$module` has ended")
@@ -38,11 +33,6 @@ private[mill] trait TaskOutputSteps { this: GivenWhenThen & should.Matchers =>
   protected def millPrefixesEachLineThatCompilingWrites(keyword: String => Unit, world: TaskOutputWorld, module: String, prefix: String): Unit = {
     keyword(s"Mill prefixes each line that compiling `$module` writes with `$prefix`")
     world.millPrefixesEachLineThatCompilingWrites(module, prefix)
-  }
-
-  protected def whenCompilingWritesTheLine(world: TaskOutputWorld, module: String, line: String): Unit = {
-    When(s"compiling `$module` writes the line `$line`")
-    world.compilingWrites(module, Seq(line))
   }
 
   protected def whenMillsTestRunnerWritesTheLineOutsideAnyRun(world: TaskOutputWorld, module: String, line: String): Unit = {
@@ -102,16 +92,11 @@ private[mill] trait TaskOutputSteps { this: GivenWhenThen & should.Matchers =>
 
   protected def millsConsoleShouldNotShowTheLine(keyword: String => Unit, world: TaskOutputWorld, line: String): Unit = {
     keyword(s"Mill's console should not show the line `$line`")
-    world.console.lines should not contain line
-  }
-
-  protected def millsConsoleShouldShowTheLine(keyword: String => Unit, world: TaskOutputWorld, line: String): Unit = {
-    keyword(s"Mill's console should show the line `$line`")
-    world.console.lines should contain(line)
+    world.millsConsoleLines should not contain line
   }
 
   protected def millsConsoleShouldNotShowTheLineOutsideTheConsolidatedOutput(keyword: String => Unit, world: TaskOutputWorld, line: String): Unit = {
     keyword(s"Mill's console should not show the line `$line` outside the consolidated output")
-    world.console.lines should not contain line
+    world.millsConsoleLines should not contain line
   }
 }

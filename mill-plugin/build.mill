@@ -59,7 +59,15 @@ object plugin extends PluginScalaModule, PublishModule {
     developers = Seq()
   )
 
-  object test extends ScalaTests, TestModule.ScalaTest {
+  // The step definitions that scenarios in both `plugin.test` and `plugin.millTest` use, each over a driver that the
+  // module implements, so that a step has one definition.
+  trait SharedStepsTests extends ScalaTests, TestModule.ScalaTest {
+    def sharedSteps: T[Seq[PathRef]] = Task.Sources(plugin.moduleDir / "testSteps" / "src")
+
+    def sources: T[Seq[PathRef]] = Task { super.sources() ++ sharedSteps() }
+  }
+
+  object test extends SharedStepsTests {
     // The plugin depends on Mill compile-only, so the unit tests, which build Mill's `Result.SerializedException`, add
     // `mill-core-api-daemon` themselves.
     def mvnDeps: T[Seq[Dep]] = Seq(
@@ -71,7 +79,7 @@ object plugin extends PluginScalaModule, PublishModule {
   // Tests of the classes in `mill.scalatest`, which need the Mill classes that the plugin compiles against.
   // They are kept out of `plugin.test`, whose classpath has no os-lib and no Mill beyond `mill-core-api-daemon` and its
   // dependencies. A class tested there that uses another Mill type, or any os-lib type, then fails its tests.
-  object millTest extends ScalaTests, TestModule.ScalaTest {
+  object millTest extends SharedStepsTests {
     def mvnDeps: T[Seq[Dep]] = Task {
       plugin.compileMvnDeps() ++ Seq(TestDependencies.scalatest)
     }
