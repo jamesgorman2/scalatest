@@ -22,12 +22,12 @@ private[mill] trait TaskOutputSteps { this: GivenWhenThen & should.Matchers =>
 
   protected def dependsOnTheModule(keyword: String => Unit, world: TaskOutputWorld, dependent: String, dependency: String): Unit = {
     keyword(s"`$dependent` depends on the module `$dependency`")
-    world.tasks.addDependency(Seq(dependent), dependency)
+    world.addModuleDependency(Seq(dependent), dependency)
   }
 
   protected def bothDependOnTheModule(keyword: String => Unit, world: TaskOutputWorld, first: String, second: String, dependency: String): Unit = {
     keyword(s"`$first` and `$second` both depend on the module `$dependency`")
-    world.tasks.addDependency(Seq(first, second), dependency)
+    world.addModuleDependency(Seq(first, second), dependency)
   }
 
   protected def priyaIsRunningTheTestCommandOnOnly(keyword: String => Unit, world: TaskOutputWorld, module: String): Unit = {
@@ -37,34 +37,32 @@ private[mill] trait TaskOutputSteps { this: GivenWhenThen & should.Matchers =>
 
   protected def millPrefixesEachLineThatCompilingWrites(keyword: String => Unit, world: TaskOutputWorld, module: String, prefix: String): Unit = {
     keyword(s"Mill prefixes each line that compiling `$module` writes with `$prefix`")
-    world.millPrefixesTheLinesOf(InMemoryTaskGraph.compileOf(module), prefix)
+    world.millPrefixesEachLineThatCompilingWrites(module, prefix)
   }
 
   protected def whenCompilingWritesTheLine(world: TaskOutputWorld, module: String, line: String): Unit = {
     When(s"compiling `$module` writes the line `$line`")
-    world.taskOfTheRunWrites(InMemoryTaskGraph.compileOf(module), TaskOutputWorld.taskWriteOf(Seq(line), LineStream.Stderr))
+    world.compilingWrites(module, Seq(line))
   }
 
   protected def whenMillsTestRunnerWritesTheLineOutsideAnyRun(world: TaskOutputWorld, module: String, line: String): Unit = {
     When(s"Mill's test runner writes the line `$line` for `$module` outside any run")
-    world.taskOfTheRunWrites(InMemoryTaskGraph.runOf(module), TaskOutputWorld.taskWriteOf(Seq(line), LineStream.Stderr))
+    world.millsTestRunnerWritesOutsideAnyRun(module, line)
   }
 
   protected def whenCompilingFails(world: TaskOutputWorld, module: String): Unit = {
     When(s"compiling `$module` fails")
-    val compile = InMemoryTaskGraph.compileOf(module)
-    world.taskOfTheRunWrites(compile, TaskOutputWorld.taskWriteOf(Seq(s"[error] ${ compile.value } task failed"), LineStream.Stderr))
+    world.compilingFails(module)
   }
 
   protected def whenCompilingLogsTheWarningInYellow(world: TaskOutputWorld, module: String, tag: String, message: String): Unit = {
     When(s"compiling `$module` logs the warning `[$tag] $message` with `$tag` in yellow")
-    val colouredWarning = s"[${ TaskOutputWorld.yellow }$tag${ TaskOutputWorld.reset }] $message"
-    world.taskOfTheRunWrites(InMemoryTaskGraph.compileOf(module), TaskOutputWorld.taskWriteOf(Seq(colouredWarning), LineStream.Stderr))
+    world.compilingLogsTheWarningInYellow(module, tag, message)
   }
 
   protected def whenCompilingLogsTheseLinesInOneWrite(world: TaskOutputWorld, module: String, lines: String*): Unit = {
     When((s"compiling `$module` logs these lines in one write:" +: lines.map(line => s"  $line")).mkString("\n"))
-    world.taskOfTheRunWrites(InMemoryTaskGraph.compileOf(module), TaskOutputWorld.taskWriteOf(lines, LineStream.Stderr))
+    world.compilingWrites(module, lines)
   }
 
   protected def whenTheTestCommandStopsBeforeTheConsolidationStarts(world: TaskOutputWorld): Unit = {

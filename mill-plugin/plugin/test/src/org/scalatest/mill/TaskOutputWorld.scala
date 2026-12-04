@@ -13,45 +13,66 @@ import scala.collection.mutable
  */
 private[mill] final class TaskOutputWorld {
 
+  import InMemoryTask.*
   import TaskOutputWorld.*
 
   val console: RecordingTaskOutputConsole = new RecordingTaskOutputConsole
 
   val capture: TaskOutputCapture = new TaskOutputCapture(console)
 
-  val tasks: InMemoryTaskGraph = new InMemoryTaskGraph
+  private val tasks: InMemoryTaskGraph = new InMemoryTaskGraph
 
   private val modulesOfTheBuild = mutable.LinkedHashSet.empty[ModuleName]
-  private val runTaskLinesKeys = mutable.Map.empty[TaskLabel, PromptKey]
+  private val runTaskLinesKeys = mutable.Map.empty[InMemoryTask, PromptKey]
   private var selection: Vector[ModuleName] = Vector.empty
+  private var nestedEvaluations: Option[NestedEvaluations] = None
   private var consolidation: Option[ConsolidationUnderTest] = None
   private var consolidationEnded: Boolean = false
 
-  private lazy val taskNodes: TaskNodes[TaskLabel] = tasks.taskNodesOf(selection)
+  def checkTaskLines: NestedTaskLines = startedNestedEvaluations.check
 
-  /** The check's task lines. Use it only after `runTestCommandOn` and every module dependency. */
-  lazy val checkTaskLines: NestedTaskLines = new NestedTaskLines(taskNodes, lineText, capture)
-
-  /** The run evaluation's task lines. Use it only after `runTestCommandOn` and every module dependency. */
-  lazy val runTaskLines: NestedTaskLines = new NestedTaskLines(taskNodes.withRunTasks(tasks.runTasksOf(selection)), lineText, capture)
+  def runTaskLines: NestedTaskLines = startedNestedEvaluations.run
 
   def addJvmTestModules(modules: Seq[String]): Unit = modulesOfTheBuild ++= modules.map(ModuleName(_))
 
-  /** Mill shows the lines of the run evaluation's task labelled `label` after `prefix`, such as `12] `, which is its key. */
-  def millPrefixesTheLinesOf(label: TaskLabel, prefix: String): Unit =
-    runTaskLinesKeys.update(label, PromptKey(prefix.stripSuffix("] ").split('-').toSeq))
-
-  /** The task labelled `label` writes `taskWrite` in the run evaluation, under the key whose prompt line shows that label. */
-  def taskOfTheRunWrites(label: TaskLabel, taskWrite: TaskWrite): Unit = {
-    val key = runTaskLinesKeys.getOrElseUpdate(label, PromptKey(Seq("1", (runTaskLinesKeys.size + 1).toString)))
-    runTaskLines.promptLineSet(key, label)
-    runTaskLines.taskWrote(key, taskWrite)
+  def addModuleDependency(dependents: Seq[String], dependency: String): Unit = {
+    if (nestedEvaluations.isDefined) {
+      throw new IllegalStateException("a module dependency must be added before the test command runs")
+    }
+    tasks.addModuleDependency(dependents.map(ModuleName(_)), ModuleName(dependency))
   }
 
+  /** Mill shows the lines that compiling `module` writes in the run evaluation after `prefix`, such as `12] `, which is its key. */
+  def millPrefixesEachLineThatCompilingWrites(module: String, prefix: String): Unit =
+    runTaskLinesKeys.update(Compile(ModuleName(module)), PromptKey(prefix.stripSuffix("] ").split('-').toSeq))
+
+  /** Compiling `module` writes `lines` to stderr in one write, in the run evaluation. */
+  def compilingWrites(module: String, lines: Seq[String]): Unit = taskOfTheRunWrites(Compile(ModuleName(module)), lines)
+
+  def compilingLogsTheWarningInYellow(module: String, tag: String, message: String): Unit = compilingWrites(module, Seq(s"[$yellow$tag$reset] $message"))
+
+  /** Compiling `module` fails, and Mill writes its line reporting that the compile failed. */
+  def compilingFails(module: String): Unit = {
+    val compile = Compile(ModuleName(module))
+    taskOfTheRunWrites(compile, Seq(s"[error] ${ compile.label.value } task failed"))
+  }
+
+  def millsTestRunnerWritesOutsideAnyRun(module: String, line: String): Unit = taskOfTheRunWrites(Run(ModuleName(module)), Seq(line))
+
   def runTestCommandOn(modules: Seq[String]): Unit = {
+    if (nestedEvaluations.isDefined) {
+      throw new IllegalStateException("the test command is already running")
+    }
     val selected = modules.map(ModuleName(_)).toVector
     require(selected.forall(modulesOfTheBuild.contains), s"the build has no module ${ selected.filterNot(modulesOfTheBuild.contains).map(_.value).mkString(", ") }")
     selection = selected
+    val taskNodes = tasks.taskNodesOf(selected)
+    nestedEvaluations = Some(
+      NestedEvaluations(
+        check = new NestedTaskLines(taskNodes, lineText, capture),
+        run = new NestedTaskLines(taskNodes.withRunTasks(tasks.runTasksOf(selected)), lineText, capture)
+      )
+    )
   }
 
   def startConsolidation(): Unit = {
@@ -111,9 +132,20 @@ private[mill] final class TaskOutputWorld {
   def consolidatedOutput: JsonOutputRoot = startedConsolidation.jsonOutput
 
   private def startedConsolidation: ConsolidationUnderTest = consolidation.getOrElse(throw new IllegalStateException("the consolidation has not started"))
+
+  private def startedNestedEvaluations: NestedEvaluations = nestedEvaluations.getOrElse(throw new IllegalStateException("the test command is not running"))
+
+  /** The task writes `lines` to stderr in one write, under the key whose prompt line shows its label. */
+  private def taskOfTheRunWrites(task: InMemoryTask, lines: Seq[String]): Unit = {
+    val key = runTaskLinesKeys.getOrElseUpdate(task, PromptKey(Seq("1", (runTaskLinesKeys.size + 1).toString)))
+    runTaskLines.promptLineSet(key, task.label)
+    runTaskLines.taskWrote(key, taskWriteOf(lines, LineStream.Stderr))
+  }
 }
 
 private[mill] object TaskOutputWorld {
+
+  private final case class NestedEvaluations(check: NestedTaskLines, run: NestedTaskLines)
 
   val taskKey: PromptKey = PromptKey(Seq("1", "1"))
 
