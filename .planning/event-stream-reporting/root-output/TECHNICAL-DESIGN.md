@@ -14,7 +14,7 @@ A write passes through these units both as one `TaskWrite` and as the `CapturedL
 
 - A `TaskWrite` is one write as it reached the test command: its bytes and its `LineStream`, stdout or stderr. The bytes hold one or more lines, each with its line terminator where it has one. One `logPrefixedLine` call can carry several lines, such as the lines of a compile error (`research/nested-task-output-capture.md` § 5). A `TaskWrite` from `TestCommandStream` holds one line.
 - A `CapturedLine` is one line as captured: its decoded text, with the line terminator it was written with where it has one, tagged with its stream.
-- A write's `LineOrigin` is either a nested task, named by its `PromptKey`, or the test command's own streams.
+- A write's `WriteOrigin` is either a nested task, named by its `PromptKey`, or the test command's own streams.
 - A `PromptKey` is the key under which Mill's prompt shows a task's lines, such as `1-3`, held as its `-`-separated parts.
 - An `OutputNode` is the node a write's lines are captured against: a module or the root.
 
@@ -41,7 +41,7 @@ A write passes through these units both as one `TaskWrite` and as the `CapturedL
   - `testCommandStoppedBeforeTheConsolidationStarted` sends the held writes to the console port in arrival order and switches to the console.
   - Every call takes one lock, because writes arrive from many task threads at once.
   - `TaskOutputCapture` owns the Rule "Output that the check writes before the consolidation starts is captured once the consolidation starts" and the Rule "Captured output is withheld from Mill's console".
-  - **Port**: `TaskOutputConsole`, Mill's console. It takes a write's `LineOrigin` and `TaskWrite`. `MillTaskOutputConsole` implements it.
+  - **Port**: `TaskOutputConsole`, Mill's console. It takes a write's `WriteOrigin` and `TaskWrite`. `MillTaskOutputConsole` implements it.
 - **`TestCommandStream`** — an `OutputStream` for one `LineStream` of the test command's own streams.
   - An `OutputStream` write can end mid-line, so `TestCommandStream` splits its bytes into whole lines before any line becomes a `TaskWrite`. It splits with the existing `LineSplitter` and puts the `\n` back, so each line keeps its terminator. Its `end` passes on a last line that has no terminator.
   - It turns each line into one `TaskWrite` on its `LineStream`. It passes that `TaskWrite`, with the one `CapturedLine` that `TaskLineText` makes of it, to `TaskOutputCapture.testCommandWrote`. `LineSplitter` splits on `\n` only, so a line written with `\r\n` keeps its `\r`, as a line that `TaskLineText` splits keeps it.
