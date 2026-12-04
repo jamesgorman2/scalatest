@@ -72,11 +72,15 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     }
   }
 
-  private def jsonOutputOf(build: TestCommandBuild[Unit], modules: String*): JsonOutputRoot = {
+  private def jsonOutputOf(build: TestCommandBuild[Unit], modules: String*): JsonOutputRoot = jsonOutputOver(build, newTestCommandCapture, modules*)
+
+  private def jsonOutputOver(build: TestCommandBuild[Unit], newCapture: () => TaskOutputCapture, modules: String*): JsonOutputRoot = {
     val outputTargets = new RecordingOutputTargets
-    new TestCommandUnderTest(build, outputTargets.at).execute(modules ++ Seq("-fJ", "report.json")*)
+    new TestCommandUnderTest(build, outputTargets.at, newCapture = newCapture).execute(modules ++ Seq("-fJ", "report.json")*)
     JsonOutputRoot.read(outputTargets.written(TestCommandUnderTest.workspaceRoot.resolve("report.json")))
   }
+
+  private val newTestCommandCapture: () => TaskOutputCapture = () => new TaskOutputCapture(new RecordingTaskOutputConsole)
 
   /** The capture of one run of the test command, over a recording console. */
   private final class CaptureOfOneRun {
@@ -85,26 +89,14 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
 
     val capture: TaskOutputCapture = new TaskOutputCapture(console)
 
-    def nestedTaskOfModuleWrites(module: String, line: String): Unit =
-      capture.nestedTaskWrote(
-        TaskOutputWorld.taskKey,
-        OutputNode.Module(ModuleName(module)),
-        TaskOutputWorld.capturedLinesOf(Seq(line), LineStream.Stdout),
-        TaskOutputWorld.taskWriteOf(Seq(line), LineStream.Stdout)
-      )
+    def nestedTaskOfModuleWrites(module: String, line: String): Unit = TaskOutputWorld.nestedTaskWritesTo(capture, OutputNode.Module(ModuleName(module)), Seq(line))
 
-    def testCommandWrites(line: String): Unit =
-      capture.testCommandWrote(TaskOutputWorld.capturedLinesOf(Seq(line), LineStream.Stdout), TaskOutputWorld.taskWriteOf(Seq(line), LineStream.Stdout))
+    def testCommandWrites(line: String): Unit = TaskOutputWorld.testCommandWritesTo(capture, line)
 
     def testCommandOver(build: TestCommandBuild[Unit], writeStdout: String => Unit = _ => ()): TestCommandUnderTest =
       new TestCommandUnderTest(build, writeStdout = writeStdout, newCapture = () => capture)
 
-    def linesCapturedAgainst(module: String, build: TestCommandBuild[Unit]): Seq[String] = {
-      val outputTargets = new RecordingOutputTargets
-      new TestCommandUnderTest(build, outputTargets.at, newCapture = () => capture).execute(module, "-fJ", "report.json")
-      val json = JsonOutputRoot.read(outputTargets.written(TestCommandUnderTest.workspaceRoot.resolve("report.json")))
-      json.capturedLinesOf(ModuleName(module)).map(TaskOutputWorld.textOf)
-    }
+    def jsonOutputOf(build: TestCommandBuild[Unit], module: String): JsonOutputRoot = jsonOutputOver(build, () => capture, module)
   }
 
   private def testCommandRecording(steps: RecordedSteps): TestCommandUnderTest = {
@@ -304,7 +296,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       "capture the line against the module once the consolidation starts" in {
         val run = new CaptureOfOneRun
         val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withCheckFirstDoing(run.nestedTaskOfModuleWrites("core.test", "resolving core.test"))
-        run.linesCapturedAgainst("core.test", build) should contain("resolving core.test")
+        run.jsonOutputOf(build, "core.test").capturedLinesOf(ModuleName("core.test")).map(TaskOutputWorld.textOf) should contain("resolving core.test")
       }
     }
 
@@ -330,13 +322,13 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       }
     }
 
-    "a module's tests write a line" should {
-      "capture the line, as the consolidation started before the tests" in {
+    "the test command writes a line while a module's tests run" should {
+      "capture the line against the root, as the consolidation started before the tests" in {
         val run = new CaptureOfOneRun
         val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withTestsFirstDoing(ModuleName("core.test"))(
-          run.nestedTaskOfModuleWrites("core.test", "starting 2 test workers")
+          run.testCommandWrites("starting 2 test workers")
         )
-        run.linesCapturedAgainst("core.test", build) should contain("starting 2 test workers")
+        run.jsonOutputOf(build, "core.test").capturedLines.map(TaskOutputWorld.textOf) shouldBe Seq("starting 2 test workers")
       }
     }
 

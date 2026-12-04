@@ -105,12 +105,11 @@ private[mill] final class TaskOutputWorld {
     nestedTaskWritesInOneWrite(node, Seq(text), stream, key)
 
   def nestedTaskWritesInOneWrite(node: OutputNode, lines: Seq[String], stream: LineStream = LineStream.Stdout, key: PromptKey = TaskOutputWorld.taskKey): Unit =
-    capture.nestedTaskWrote(key, node, TaskOutputWorld.capturedLinesOf(lines, stream), TaskOutputWorld.taskWriteOf(lines, stream))
+    TaskOutputWorld.nestedTaskWritesTo(capture, node, lines, stream, key)
 
   def nestedTaskOfModuleWrites(module: String, text: String): Unit = nestedTaskWrites(OutputNode.Module(ModuleName(module)), text)
 
-  def testCommandWrites(text: String, stream: LineStream = LineStream.Stdout): Unit =
-    capture.testCommandWrote(TaskOutputWorld.capturedLinesOf(Seq(text), stream), TaskOutputWorld.taskWriteOf(Seq(text), stream))
+  def testCommandWrites(text: String, stream: LineStream = LineStream.Stdout): Unit = TaskOutputWorld.testCommandWritesTo(capture, text, stream)
 
   def endTestCommand(): JsonOutputRoot = {
     if (consolidation.isEmpty) {
@@ -170,4 +169,11 @@ private[mill] object TaskOutputWorld {
     }
 
   def capturedLinesOf(lines: Seq[String], stream: LineStream): Seq[CapturedLine] = lines.map(line => stream.capturedLineOf(s"$line\n"))
+
+  /** The nested task under `key`, of `node`, writes `lines` to `capture` in one write. */
+  def nestedTaskWritesTo(capture: TaskOutputCapture, node: OutputNode, lines: Seq[String], stream: LineStream = LineStream.Stdout, key: PromptKey = taskKey): Unit =
+    capture.nestedTaskWrote(key, node, capturedLinesOf(lines, stream), taskWriteOf(lines, stream))
+
+  def testCommandWritesTo(capture: TaskOutputCapture, text: String, stream: LineStream = LineStream.Stdout): Unit =
+    capture.testCommandWrote(capturedLinesOf(Seq(text), stream), taskWriteOf(Seq(text), stream))
 }

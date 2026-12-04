@@ -11,7 +11,7 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
 
   private def bytesOf(text: String): Array[Byte] = text.getBytes(StandardCharsets.UTF_8)
 
-  private def taskWriteOf(text: String, stream: LineStream = LineStream.Stdout): (WriteOrigin, TaskWrite) =
+  private def consoleWriteOf(text: String, stream: LineStream = LineStream.Stdout): (WriteOrigin, TaskWrite) =
     WriteOrigin.TestCommandStreams -> TaskWrite(ArraySeq.unsafeWrapArray(bytesOf(text)), stream)
 
   /** A test command stream over a capture whose consolidation has not started, so every line reaches `console`. */
@@ -42,7 +42,7 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
         val stream = new StreamBeforeTheConsolidation
         stream.write("starting ")
         stream.write("2 test workers\n")
-        stream.console.written shouldBe Seq(taskWriteOf("starting 2 test workers\n"))
+        stream.console.written shouldBe Seq(consoleWriteOf("starting 2 test workers\n"))
       }
     }
 
@@ -50,7 +50,7 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
       "pass each line as a write of its own, in the order written" in {
         val stream = new StreamBeforeTheConsolidation
         stream.write("starting\nclosing\n")
-        stream.console.written shouldBe Seq(taskWriteOf("starting\n"), taskWriteOf("closing\n"))
+        stream.console.written shouldBe Seq(consoleWriteOf("starting\n"), consoleWriteOf("closing\n"))
       }
     }
 
@@ -58,7 +58,7 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
       "pass the line with its \\r\\n" in {
         val stream = new StreamBeforeTheConsolidation
         stream.write("starting\r\n")
-        stream.console.written shouldBe Seq(taskWriteOf("starting\r\n"))
+        stream.console.written shouldBe Seq(consoleWriteOf("starting\r\n"))
       }
     }
 
@@ -66,7 +66,7 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
       "pass only the bytes of that part" in {
         val stream = new StreamBeforeTheConsolidation
         stream.testCommandStream.write(bytesOf("[starting\n]"), 1, 9)
-        stream.console.written shouldBe Seq(taskWriteOf("starting\n"))
+        stream.console.written shouldBe Seq(consoleWriteOf("starting\n"))
       }
     }
 
@@ -81,7 +81,7 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
         val stream = new StreamBeforeTheConsolidation
         stream.write("closing")
         stream.testCommandStream.end()
-        stream.console.written shouldBe Seq(taskWriteOf("closing"))
+        stream.console.written shouldBe Seq(consoleWriteOf("closing"))
       }
     }
 
@@ -90,7 +90,7 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
         val stream = new StreamBeforeTheConsolidation
         stream.write("starting\n")
         stream.testCommandStream.end()
-        stream.console.written shouldBe Seq(taskWriteOf("starting\n"))
+        stream.console.written shouldBe Seq(consoleWriteOf("starting\n"))
       }
     }
 
@@ -98,7 +98,7 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
       "pass each line on stderr" in {
         val stream = new StreamBeforeTheConsolidation(LineStream.Stderr)
         stream.write("starting\n")
-        stream.console.written shouldBe Seq(taskWriteOf("starting\n", LineStream.Stderr))
+        stream.console.written shouldBe Seq(consoleWriteOf("starting\n", LineStream.Stderr))
       }
     }
 

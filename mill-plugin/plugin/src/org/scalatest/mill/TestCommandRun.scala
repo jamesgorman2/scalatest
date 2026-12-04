@@ -106,26 +106,32 @@ private[mill] object TestCommandRun {
    */
   private final class CapturePhase(capture: TaskOutputCapture) {
 
-    private var consolidationStarted = false
-    private var consolidationEnded = false
+    private var phase: ConsolidationPhase = ConsolidationPhase.NotStarted
 
     def startConsolidation(moduleSelectors: Seq[ModuleSelector], buildTool: BuildTool, now: () => Instant): Consolidation = {
       val consolidation = Consolidation.start(moduleSelectors, buildTool, now)
       capture.consolidationStarted(consolidation)
-      consolidationStarted = true
+      phase = ConsolidationPhase.Started
       consolidation
     }
 
     def endConsolidation(consolidation: Consolidation): EndedConsolidation = {
-      consolidationEnded = true
+      phase = ConsolidationPhase.Ended
       capture.endConsolidation(consolidation.end())
     }
 
     def executionEnded(): Unit =
-      if (!consolidationStarted)
-        capture.testCommandStoppedBeforeTheConsolidationStarted()
-      else if (!consolidationEnded)
-        capture.endConsolidation(())
+      phase match {
+        case ConsolidationPhase.NotStarted => capture.testCommandStoppedBeforeTheConsolidationStarted()
+        case ConsolidationPhase.Started => capture.endConsolidation(())
+        case ConsolidationPhase.Ended => ()
+      }
+  }
+
+  private enum ConsolidationPhase {
+    case NotStarted
+    case Started
+    case Ended
   }
 
   // Every root failure reaches the root through `attachRootFailure`, so `rootFailed` knows whether the root has a
