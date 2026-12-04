@@ -64,6 +64,15 @@ object plugin extends PluginScalaModule, PublishModule {
     )
   }
 
+  // The tests of the classes in `mill.scalatest`, which need the Mill classes that the plugin compiles against.
+  // They are kept out of `plugin.test`, so that a test there of a class that must name no Mill or os-lib type fails
+  // when the class names one outside `mill-core-api-daemon`.
+  object millTest extends ScalaTests, TestModule.ScalaTest {
+    def mvnDeps: T[Seq[Dep]] = Task {
+      plugin.compileMvnDeps() ++ Seq(mvn"com.edc::scalatest::${Versions.fork}")
+    }
+  }
+
   object integration extends ScalaTests, TestModule.ScalaTest {
     def mvnDeps: T[Seq[Dep]] = Seq(
       mvn"com.lihaoyi::mill-testkit::${Versions.mill}",

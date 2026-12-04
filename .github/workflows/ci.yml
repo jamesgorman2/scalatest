@@ -117,4 +117,4 @@ jobs:
       run: sbt scalatestCompatible/publishLocal scalacticDotty/publishLocal scalatestDotty/publishLocal
     - name: Test the Mill plugin
       working-directory: mill-plugin
-      run: ./mill --no-daemon plugin.test.testForked + plugin.integration.testForked
+      run: ./mill --no-daemon plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked

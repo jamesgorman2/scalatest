@@ -44,10 +44,10 @@ Every artifact is published only to the local Ivy repository, `~/.ivy2/local`. P
 Publish the fork and the library first (§ Publishing, step 1). Then, in `mill-plugin/`:
 
 ```
-./mill --no-daemon plugin.test.testForked + plugin.integration.testForked
+./mill --no-daemon plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked
 ```
 
-`plugin.test` holds the in-process tests and the contract tests that write real files. The in-process tests include scenarios that run the test command over test doubles of Mill. `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.
+`plugin.test` holds the in-process tests and the contract tests that write real files. The in-process tests include scenarios that run the test command over test doubles of Mill. Its classpath holds none of Mill's classes outside `mill-core-api-daemon`, and no os-lib class, so a class it tests that names such a type fails its tests. `plugin.millTest` holds the in-memory tests of the classes in `mill.scalatest`, with the Mill classes that the plugin compiles against on its classpath. It cannot load `plugin.test`'s test helpers. `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.
 
 The contract tests that write real files are in `org.scalatest.mill.filesystem` and carry its `FilesystemTest` tag. `-l` leaves them out, and `-n` runs only them:
 
@@ -70,10 +70,10 @@ The core set holds every test tagged `Core`:
 
 `test-all.sh`, `test-all.ps1` and CI run every scenario.
 
-For a change to one area, run `plugin.test`, the core set and that area's tag. Each `-n` adds a tag's scenarios to the run:
+For a change to one area, run `plugin.test`, `plugin.millTest`, the core set and that area's tag. Each `-n` adds a tag's scenarios to the run:
 
 ```
-./mill --no-daemon plugin.test.testForked + plugin.integration.testForked -n org.scalatest.mill.tags.Core -n org.scalatest.mill.tags.Workers
+./mill --no-daemon plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked -n org.scalatest.mill.tags.Core -n org.scalatest.mill.tags.Workers
 ```
 
 The core set alone:
@@ -156,7 +156,7 @@ For a change to one of these, run the tags of every suite that uses it, directly
 | `result` | `Workers`, `HumanReadable` |
 | `several-modules` | `Arguments`, `Modules`, `Capture` |
 
-Run every test (`plugin.test.testForked + plugin.integration.testForked`) when any of these change:
+Run every test (`plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked`) when any of these change:
 
 - in `TestCommand.scala` or `TestCommandRun.scala`, anything that cuts across members, such as a class's constructor parameters or a member's signature that other members or `TestCommandModule` call;
 - `TestCommandBuild.scala`, `ModuleRun.scala` and `ModuleRunGate.scala`: the `TestCommandBuild` trait and the types passed through it (`SelectedModules`, `SelectedModule`, `RunnableModule`, `ModuleRun`, and the `ModuleRunGate` that each `ModuleRun` holds);
@@ -165,7 +165,7 @@ Run every test (`plugin.test.testForked + plugin.integration.testForked`) when a
 - any library file the tables do not name, such as `Consolidation` or `TreeAssembler`;
 - the event-log format: `dotty/core/src/main/scala/org/scalatest/tools/TestEventLogEmitter.scala` and `dotty/core/src/main/scala/org/scalatest/events/TestEventLog*.scala`;
 - `jvm/core/src/main/scala/org/scalatest/tools/Framework.scala`, because every test worker enters ScalaTest through it and, while the event-log emitter is on, it gives a run's suites one shared `Stopper`, so a stop request stops the whole run;
-- in `mill-plugin/`: `.mill-version`, `mill`, `mill.bat`, and, in `build.mill`, the `Versions` object and the `plugin.test` and `plugin.integration` modules;
+- in `mill-plugin/`: `.mill-version`, `mill`, `mill.bat`, and, in `build.mill`, the `Versions` object and the `plugin.test`, `plugin.millTest` and `plugin.integration` modules;
 - the shared integration test helpers, which scenarios of every area use: `FixtureBuild`, `FixtureBuilds`, `FixtureName`, `IntegrationEnvironment`, `SharedFixtureBuilds`, `TestCommandResult` and `WorkspaceReset`;
 - the tags in `mill-plugin/plugin/integration/src/org/scalatest/mill/tags/`, because a wrong tag drops scenarios from a `-n` run;
 - the JSON output's keys or shape, because the scenarios of most areas read the `-fJ` output;
