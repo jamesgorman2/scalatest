@@ -197,7 +197,7 @@ Statements marked *inferred* follow from the cited source and were not observed.
 - A prompt header with the count of completed tasks and `N failing`, then `SUCCESS` or `N FAILED` (`EX` lines 197–204, 369–375, 438–450).
 - One prompt line per running task (`EX` lines 264–273). Each test worker's line shows, as its `ticker` detail, the class it is running with its seconds. The test task's line shows `N/M completed.`, counted by class, with `, K failures` before the full stop when K > 0 (`TMU` lines 329, 357–359, 619–620).
 - On failure of the top-level evaluation, the formatted failure of every failing task, to stderr (`Watching.scala` lines 48–50, 66–68; `BOOT` lines 428–433).
-- Under `--keep-going`, `"<task> task failed"` per failed task (`GE` lines 570–573).
+- Where fail-fast is off, `"<task> task failed"` per failed named task (`GE` lines 570–573). `--keep-going` turns fail-fast off for the top-level evaluation; the test command turns it off for its nested evaluation.
 
 ## 5. User interrupt
 

@@ -14,6 +14,7 @@ While the test command runs the selected test modules' tests, the output that Mi
 
 - [../SPECIFICATION.md](../SPECIFICATION.md) — the epic's specification. The epic coverage table in § Acceptance criteria cites its requirements.
 - [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — why a task's output is captured against the selected test module whose tests depend on the task.
+- [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how the test command intercepts its nested tasks' lines on Mill's prompt and routes each to a node or the console.
 
 Terms are defined in `.docs/ubiquitous-language.md`.
 
@@ -24,7 +25,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
   - each task of Mill's evaluation of the selected modules' tests, which runs nested inside the test command. A selected module's compile and the task that runs the module's tests are examples of such tasks.
   - each task of the check that the test command makes of each selected JVM test module before the consolidation starts. The test command holds this output until the consolidation starts. Where the test command stops before the consolidation starts, it writes this output to Mill's console.
 - Capturing that output against the one selected test module whose tests depend on the task, and otherwise against the root. Output that a module's test discovery writes is still captured against that module.
-- Capturing each line as the task wrote it, without Mill's line prefix or colour codes, and only where Mill's console would have shown it at Mill's log level.
+- Capturing each line as the task wrote it, without Mill's line prefix or any colour codes, and only where Mill's console would have shown it at Mill's log level.
 - Withholding captured output from Mill's console, so it appears once, in the consolidated output.
 - Withholding from Mill's console, without capturing them, Mill's own lines reporting that a task of the nested evaluation failed.
 - `mill-plugin/JSON.md` § Root states, in its entry for `output`, which output the test command captures against the root.
@@ -95,8 +96,8 @@ Feature: Output captured outside a run
       Then Mill's console should show the line `closing 2 test workers`
 
   Rule: Mill's own lines reporting that a task of the nested evaluation failed are neither shown on Mill's console nor captured
-    Such lines include `app.test.compile task failed` and Mill's formatted account of that failure.
-    The failure attached to the module carries what those lines report.
+    Mill writes one such line, such as `app.test.compile task failed`, for each named task of the nested evaluation that fails.
+    The failure attached to the module carries what that line reports.
 
     Scenario: AC-008 Mill's line that a compile failed is withheld from Mill's console
       Given Priya is running the test command on `app.test`
@@ -110,7 +111,8 @@ Feature: Output captured outside a run
 
   Rule: A captured line is the text that the task wrote
     Mill's console shows each line of a task's output after a prefix naming the task, such as `[12/40] app.compile`, and may colour the line.
-    A captured line keeps neither Mill's prefix nor Mill's colour codes.
+    A task such as a compile may also write colour codes itself.
+    A captured line keeps neither Mill's prefix nor any colour codes.
 
     Scenario: AC-002 A line that Mill's test runner writes outside any run is captured without Mill's prefix
       Given Priya is running the test command on `app.test`
