@@ -42,7 +42,7 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
         world.nestedTaskWrites(appTest, "resolving app.test")
         world.console.written shouldBe empty
       }
-      "capture each line of the held writes in arrival order once the consolidation starts, then each line of a later write as it arrives" in {
+      "capture held writes line by line in arrival order once the consolidation starts, then each later write as it arrives" in {
         val world = worldRunningOnAppTest()
         world.nestedTaskWritesInOneWrite(appTest, Seq("first", "second"))
         world.nestedTaskWrites(appTest, "third", LineStream.Stderr)
