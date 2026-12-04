@@ -140,6 +140,15 @@ Its own components are:
     - The test command gives each worker a `TaskCtx` that delegates to the module's `TaskCtx` in everything except `log` and `fork.async`. Its `log` is the anonymous task's own log with its ticker dropped. The lines Mill's test runner writes outside any run are therefore the anonymous task's output. Because the ticker is dropped, Mill's test queue cannot show a test class name on the anonymous task's prompt line where a worker runs on that task's thread. Its `fork.async` calls Mill's `fork.async` and sets `os.Inherit.out` and `os.Inherit.err` to the worker's capture inside the async body. Mill resets them around each async body, so setting them outside it has no effect. Where a worker runs on the calling thread, the test command sets them around that call (`research/mill-parallel-worker-capture.md` § Short answer, Route A).
     - The test command runs each worker at a `testLogLevel` of `Info` or above, raising the module's own `testLogLevel` where that level is lower, so Mill's test runner does not write a `Running Test Class <name>` line to the worker's streams (`SPECIFICATION.md` R-129).
   - On Scala.js and Native it takes them from launchers' files, each tied to its run by its header (§ APIs § The emitter and the Mill plugin), so that R-040 and R-097a are met there (`decisions/architecture-running-tests.md` "Every Scala.js VM starts through a launcher…" and "Every Native test binary starts through a launcher…"). Mill's test runner runs in Mill's JVM there, not in the run's process, so the lines it writes do not reach a launcher's files (R-129).
+- **Test command output capture** — captures the output written in Mill's JVM outside any run while the test command runs (`SPECIFICATION.md` R-097a):
+  - each line that a task of the test command's two nested evaluations writes, which reaches the capture through the prompt of the logger that the test command passes to those evaluations;
+  - each write to the test command's own streams (`System.out`, `System.err`, Scala's `Console` and `os.Inherit`), which the test command binds for its own thread and for the work that thread hands to Mill's task pool.
+
+  It attaches a nested task's output to the one selected module whose tests depend on the task, or to the root where no one module's tests do, and the test command's own output to the root (§ APIs § The Mill plugin and the consolidation library, **Attach output or a failure to a module** and **Attach output or a failure to the root**).
+  - Before **Start**, it holds a nested task's output and sends the test command's own output to the console. From **Start** it adds the held output, then captures each write as it arrives and withholds it from the console. From the moment the test command ends the consolidation, every write reaches the console.
+  - Locks are taken in this order: the locks of the streams that a write passes through before it reaches the capture, and Mill's prompt's `logLock`; the capture's lock; the consolidation's lock; then the locks that Mill's prompt takes inside `logPrefixedLine`, and the locks of the streams and files that output is written to. Mill's `PrefixLogger` holds `logLock` while it logs a nested task's line, so that line reaches the capture's lock under `logLock`.
+  - Code that runs under the consolidation's lock, such as a progress sink or a writer's sink, therefore reaches the console only through Mill's prompt's `logPrefixedLine`, as the test command's own log streams do, or through a raw write to a stream or file. Such code never calls `logLock` or a `Logger` action, such as `info`, `warn`, `error`, `debug` or `ticker`, on a Mill logger. Such code never writes to `System.out`, `System.err`, Scala's `Console`, `SystemStreams.current` or a nested task's logger.
+  - [`root-output/TECHNICAL-DESIGN.md`](root-output/TECHNICAL-DESIGN.md) § Components and § Critical code paths § Consolidation end give the capture's units and its full lock order.
 - **Scala.js launcher** — starts every Scala.js VM, under `NodeJs` and `JsDom` alike, in place of the `executable` in the module's `jsEnvConfig`. It carries the module's launcher folder and the original `executable`, which it starts with the arguments and environment it receives: the config's `args` and `env`.
   - The Scala.js launcher writes the VM's stdout and stderr to its own pair of files in the module's launcher folder. The stdout file's first line is a header that carries the VM's PID and a start time that matches `ProcessHandle`'s.
   - On Windows it is a small C program that runs the executable in a job object, so killing the launcher kills the VM. The plugin's own Mill build compiles it for x86-64 and ships it as a resource in the plugin jar; Windows on ARM64 runs it under emulation.
@@ -376,6 +385,8 @@ flowchart LR
     CAP[Process capture]
     LIB[Consolidation library]
     LOG["Test command's Mill logging"]
+    NT["Tasks of the nested evaluations"]
+    OCAP[Test command output capture]
   end
   PROC -- "claims, in the worker's processFolder (JVM)" --> CMD
   CMD -- "writes (Scala.js, Native)" --> LCH["Launcher"]
@@ -391,7 +402,11 @@ flowchart LR
   PROC -- "stdout and stderr (JVM), less output captured against a node" --> CAP
   DEC -- "event stream, live" --> LIB
   CAP -- "output captured against the run" --> LIB
-  CMD -- "each run's module, selectors, test classes each process was assigned, modules not started, test classes left in a queue, processes with no run, output and failures for each module, Mill's name and version, a clock, when each module starts and ends" --> LIB
+  NT -- "lines, through Mill's prompt of the nested evaluations' logger" --> OCAP
+  CMD -- "writes to the test command's own streams" --> OCAP
+  OCAP -- "output for a module or the root, from Start until the consolidation ends" --> LIB
+  OCAP -- "output not captured" --> CON
+  CMD -- "each run's module, selectors, test classes each process was assigned, modules not started, test classes left in a queue, processes with no run, output and failures for each module and the root, Mill's name and version, a clock, when each module starts and ends" --> LIB
   LIB -- "ScalaTest arguments grouped by flag; runner argument; consolidation state; whether a module has a test result; whether a module has ended abnormally; the modules that failed the test command; the version the library was built at" --> CMD
   LIB -- "on stdout: progress summary, redrawn as events arrive; human-readable, once every stream has ended" --> LOG --> CON[Console]
   LIB -- "each output a -f names: progress as events arrive; human-readable and JSON once every stream has ended" --> OUT["Files the test command's arguments name"]
