@@ -1,0 +1,94 @@
+package org.scalatest.mill
+
+import java.nio.charset.StandardCharsets
+import org.scalatest.consolidation.CapturedLine
+import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.ModuleSelector
+import scala.collection.immutable.ArraySeq
+import scala.collection.mutable
+
+/** A test command's `TaskOutputCapture`, over a real consolidation and a recording console. */
+private[mill] final class TaskOutputWorld {
+
+  val console: RecordingTaskOutputConsole = new RecordingTaskOutputConsole
+
+  val capture: TaskOutputCapture = new TaskOutputCapture(console)
+
+  private val modulesOfTheBuild = mutable.LinkedHashSet.empty[ModuleName]
+  private var selection: Vector[ModuleName] = Vector.empty
+  private var consolidation: Option[ConsolidationUnderTest] = None
+  private var consolidationEnded = false
+
+  def addModules(modules: String*): Unit = modulesOfTheBuild ++= modules.map(ModuleName(_))
+
+  def runTestCommandOn(modules: String*): Unit = {
+    val selected = modules.map(ModuleName(_)).toVector
+    require(selected.forall(modulesOfTheBuild.contains), s"the build has no module among ${ modules.mkString(", ") }")
+    selection = selected
+  }
+
+  def startConsolidation(): Unit = {
+    val started = new ConsolidationUnderTest(moduleSelectors = selection.map(module => ModuleSelector(module.value, Vector(module))))
+    consolidation = Some(started)
+    capture.consolidationStarted(started.consolidation)
+  }
+
+  /** Ends the consolidation through the capture, doing what `whileEnding` does first, as part of ending it. */
+  def endConsolidation(whileEnding: => Unit = ()): Unit = {
+    capture.endConsolidation {
+      whileEnding
+      startedConsolidation.end()
+    }
+    consolidationEnded = true
+  }
+
+  def stopBeforeTheConsolidationStarts(): Unit = capture.testCommandStoppedBeforeTheConsolidationStarted()
+
+  def nestedTaskWrites(node: OutputNode, text: String, stream: LineStream = LineStream.Stdout, key: PromptKey = TaskOutputWorld.taskKey): Unit =
+    capture.nestedTaskWrote(key, node, TaskOutputWorld.capturedLineOf(text, stream), TaskOutputWorld.writtenLineOf(text, stream))
+
+  def testCommandWrites(text: String, stream: LineStream = LineStream.Stdout): Unit =
+    capture.testCommandWrote(TaskOutputWorld.capturedLineOf(text, stream), TaskOutputWorld.writtenLineOf(text, stream))
+
+  /** The lines captured against the module, once the test command has run to its end. */
+  def linesCapturedAgainst(module: String): Seq[CapturedLine] = {
+    val root = consolidatedOutput
+    if (root.moduleNodeNames.contains(module)) root.moduleNode(ModuleName(module)).capturedLines else Nil
+  }
+
+  /** The lines captured against the root, once the test command has run to its end. */
+  def linesCapturedAgainstTheRoot: Seq[CapturedLine] = consolidatedOutput.capturedLines
+
+  private def consolidatedOutput: JsonOutputRoot = {
+    if (consolidation.isEmpty) {
+      startConsolidation()
+    }
+    if (!consolidationEnded) {
+      endConsolidation()
+    }
+    startedConsolidation.jsonOutput
+  }
+
+  private def startedConsolidation: ConsolidationUnderTest = consolidation.getOrElse(throw new IllegalStateException("the consolidation has not started"))
+}
+
+private[mill] object TaskOutputWorld {
+
+  val taskKey: PromptKey = PromptKey(Seq("1", "1"))
+
+  /** The line as a task writes it, with its line terminator. */
+  def writtenLineOf(text: String, stream: LineStream): WrittenLine = WrittenLine(ArraySeq.unsafeWrapArray(s"$text\n".getBytes(StandardCharsets.UTF_8)), stream)
+
+  /** The text of the captured line, without its line terminator. */
+  def textOf(line: CapturedLine): String =
+    line match {
+      case CapturedLine.Stdout(text) => text.stripLineEnd
+      case CapturedLine.Stderr(text) => text.stripLineEnd
+    }
+
+  def capturedLineOf(text: String, stream: LineStream): CapturedLine =
+    stream match {
+      case LineStream.Stdout => CapturedLine.Stdout(s"$text\n")
+      case LineStream.Stderr => CapturedLine.Stderr(s"$text\n")
+    }
+}

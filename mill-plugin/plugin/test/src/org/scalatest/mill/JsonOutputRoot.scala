@@ -1,6 +1,7 @@
 package org.scalatest.mill
 
 import org.scalatest.consolidation.BuildTool
+import org.scalatest.consolidation.CapturedLine
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.ModuleSelector
 import org.scalatest.events.JsonReader
@@ -32,6 +33,8 @@ private[mill] final class JsonOutputRoot private (node: JsonOutputNode) {
   def duration: Long = node.duration
 
   def failureMessages: Seq[String] = node.failureMessages
+
+  def capturedLines: Seq[CapturedLine] = node.capturedLines
 
   def holds(key: String): Boolean = node.holds(key)
 
