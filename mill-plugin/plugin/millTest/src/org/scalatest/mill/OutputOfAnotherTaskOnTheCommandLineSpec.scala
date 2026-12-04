@@ -9,7 +9,10 @@ final class OutputOfAnotherTaskOnTheCommandLineSpec
     with GivenWhenThen
     with should.Matchers
     with JvmTestModulesSteps
-    with TestCommandStreamsSteps {
+    with ConsolidationSteps
+    with CompilingSteps
+    with MillsConsoleSteps
+    with SameCommandLineSteps {
 
   private def givenTheAppAndLibBackground(): TestCommandStreamsWorld = {
     val world = new TestCommandStreamsWorld

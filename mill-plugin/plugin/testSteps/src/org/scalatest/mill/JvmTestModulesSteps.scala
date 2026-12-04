@@ -1,9 +1,8 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
-import org.scalatest.matchers.should
 
-private[mill] trait JvmTestModulesSteps { this: GivenWhenThen & should.Matchers =>
+private[mill] trait JvmTestModulesSteps { this: GivenWhenThen =>
 
   protected def theBuildHasTheJvmTestModules(keyword: String => Unit, addJvmTestModules: Seq[String] => Unit, modules: String*): Unit = {
     keyword(s"the build has the JVM test module${ if (modules.size == 1) "" else "s" } ${ JvmTestModulesSteps.named(modules) }")
