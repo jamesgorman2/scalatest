@@ -10,14 +10,20 @@ import scala.collection.mutable
  * A test command's `TaskOutputCapture`, over a real consolidation and a recording console. Also holds the
  * `NestedTaskLines` of the check and run evaluations, over an in-memory task graph.
  */
-private[mill] final class TaskOutputWorld extends TaskOutputDriver with JvmTestModulesDriver {
+private[mill] final class TaskOutputWorld private (showsEachNestedTaskWriteOnTheConsole: Boolean) extends TaskOutputDriver with JvmTestModulesDriver {
 
   import InMemoryTask.*
   import TaskOutputWorld.*
 
+  def this() = this(showsEachNestedTaskWriteOnTheConsole = false)
+
   val console: RecordingTaskOutputConsole = new RecordingTaskOutputConsole
 
   val capture: TaskOutputCapture = new TaskOutputCapture(console)
+
+  if (showsEachNestedTaskWriteOnTheConsole) {
+    capture.testCommandStoppedBeforeTheConsolidationStarted()
+  }
 
   private val tasks: InMemoryTaskGraph = new InMemoryTaskGraph
 
@@ -98,11 +104,6 @@ private[mill] final class TaskOutputWorld extends TaskOutputDriver with JvmTestM
 
   def stopBeforeTheConsolidationStarts(): Unit = capture.testCommandStoppedBeforeTheConsolidationStarted()
 
-  def millsConsoleShowingEveryHeldWrite(): MillsConsoleDriver = {
-    stopBeforeTheConsolidationStarts()
-    this
-  }
-
   def nestedTaskWrites(node: OutputNode, text: String, stream: LineStream = LineStream.Stdout, key: PromptKey = TaskOutputWorld.taskKey): Unit =
     nestedTaskWritesInOneWrite(node, Seq(text), stream, key)
 
@@ -144,6 +145,12 @@ private[mill] final class TaskOutputWorld extends TaskOutputDriver with JvmTestM
 private[mill] object TaskOutputWorld {
 
   private final case class NestedEvaluations(check: NestedTaskLines, run: NestedTaskLines)
+
+  /**
+   * A world whose test command stopped before the consolidation started and before any task wrote. Its console then
+   * records, unchanged, each write that the nested evaluations' `NestedTaskLines` pass on to the capture.
+   */
+  def showingEachNestedTaskWriteOnTheConsole(): TaskOutputWorld = new TaskOutputWorld(showsEachNestedTaskWriteOnTheConsole = true)
 
   val taskKey: PromptKey = PromptKey(Seq("1", "1"))
 

@@ -95,9 +95,6 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def appendToBuild(definition: String): Unit = editBuild(build => s"$build\n$definition\n")
 
-  def addScalaModule(module: String): Unit =
-    appendToBuild(Seq(s"object $module extends ScalaModule {", s"  def scalaVersion = \"$scalaVersion\"", "}").mkString("\n"))
-
   def addScalaTestModule(module: String, testModuleMembers: String*): Unit =
     appendToBuild(
       (Seq(

@@ -43,7 +43,7 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
   Feature("Human-readable output of a run") {
     info("The test command shows each run on Mill's console under its module's line, with the run's suites and tests and the lines that the run's worker wrote.")
 
-    info("Rule: A run's line holds what its worker wrote to stdout and stderr")
+    info("Rule: What a run's worker writes to stdout and stderr is shown under the run's heading, such as `Run 1:`")
 
     Scenario("A test's stdout line is shown under Run 1:, with Mill's daemon", AreaTag.Capture) {
       val result = withSuitesUnderMillsDaemon("CalculatorSuite") { build =>
