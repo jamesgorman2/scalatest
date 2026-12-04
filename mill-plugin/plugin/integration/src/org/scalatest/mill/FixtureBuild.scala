@@ -95,6 +95,9 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def appendToBuild(definition: String): Unit = editBuild(build => s"$build\n$definition\n")
 
+  def addScalaModule(module: String): Unit =
+    appendToBuild(Seq(s"object $module extends ScalaModule {", s"  def scalaVersion = \"$scalaVersion\"", "}").mkString("\n"))
+
   def addScalaTestModule(module: String, testModuleMembers: String*): Unit =
     appendToBuild(
       (Seq(
@@ -163,7 +166,7 @@ final class FixtureBuild(tester: IntegrationTester) {
    * against them.
    */
   def compileTestModules(modules: String*): Unit =
-    requireCompiled(tester.eval(modules.map(module => s"$module.compile").flatMap(Seq("+", _)).drop(1)))
+    requireCompiled(tester.eval(FixtureBuild.oneCommandLineOf(modules.map(module => s"$module.compile"))))
 
   private val compilingArguments: Seq[String] = Seq("resolve", "_")
 
@@ -181,6 +184,9 @@ final class FixtureBuild(tester: IntegrationTester) {
 object FixtureBuild {
 
   def jobsArguments(jobs: Int): Seq[String] = Seq("-j", jobs.toString)
+
+  // Mill runs the tasks of one command line in turn where `+` separates them.
+  private def oneCommandLineOf(tasks: Seq[String]): Seq[String] = tasks.take(1) ++ tasks.drop(1).flatMap(task => Seq("+", task))
 
   private val lineFeed: String = "\n"
 

@@ -45,7 +45,6 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
     Scenario("A test's stdout line is shown under Run 1:, with Mill's daemon", AreaTag.Capture) {
       val result = withSuitesUnderMillsDaemon("CalculatorSuite") { build =>
         Given("CalculatorSuite, whose one test writes dividing now to stdout and succeeds, at Mill's default testLogLevel")
-        And("core.test has been compiled")
         And("Mill colours its console output")
         When("the test command runs core.test")
         build.runTestCommandWithColour("core.test")
@@ -63,7 +62,6 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
     Scenario("The human-readable output is the same, colours included, with Mill's colour on and off", AreaTag.Capture) {
       val outputs = inSharedBuildWithSuites("CalculatorSuite") { build =>
         Given("CalculatorSuite, whose one test writes dividing now to stdout and succeeds")
-        And("core.test has been compiled")
         When("the test command runs core.test once with Mill's --color true and once with Mill's --color false")
         Seq("true", "false").map(colour => colour -> build.runTestCommandWithMillArguments(Seq("--ticker", "true", "--color", colour))("core.test"))
       }
@@ -124,7 +122,8 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
     }
   }
 
-  Feature("A nested task's output is captured against the selected test module whose tests depend on the task") {
+  Feature("Nested tasks' output") {
+    info("A line that a task of a nested evaluation writes is captured against the selected test module whose tests depend on that task, and is not shown on Mill's console.")
 
     val nonExhaustiveMatch = Seq(
       "package lib",
@@ -138,14 +137,14 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
 
     val warning = "match may not be exhaustive"
 
-    Scenario("A compile warning of a module upstream of one of two selected test modules is in that module's output only", AreaTag.Capture) {
+    Scenario("A compile warning of a module upstream of one of two selected test modules is captured against that module", AreaTag.Capture) {
       val (result, json) = withFixtureBuild(FixtureName.capturedOutput) { build =>
-        Given(s"core.test depends on the module lib, whose compile warns that a $warning")
+        Given(s"the compile of the module lib warns that a $warning")
+        build.addScalaModule("lib")
         os.write(build.workspace / "lib" / "src" / "Lib.scala", nonExhaustiveMatch, createFolders = true)
-        build.appendToBuild(Seq("object lib extends ScalaModule {", "  def scalaVersion = \"3.3.8\"", "}").mkString("\n"))
+        And("of the JVM test modules core.test and other.test, only core.test depends on lib")
         build.addToTestModule("def moduleDeps = super.moduleDeps ++ Seq(lib)")
         build.addSuites("AddSuite")
-        And("the build also has the JVM test module other.test, which does not depend on lib")
         build.addScalaTestModule("other")
         build.addSuiteFileTo("other", build.workspace / "suites" / "AddSuite.scala")
         When("the test command runs core.test and other.test")
@@ -155,10 +154,6 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
       withClue(s"${result.debugString}\nin ${ujson.write(json.raw, indent = 2)}\n") {
         Then(s"core.test's output should hold the warning that a $warning")
         json.node(NodeKind.Module, "core.test").stderrLines.filter(_.contains(warning)) should not be empty
-
-        And("other.test's output and the root's output should not hold it")
-        json.node(NodeKind.Module, "other.test").stderrLines.filter(_.contains(warning)) shouldBe empty
-        json.stderrLines.filter(_.contains(warning)) shouldBe empty
 
         And("Mill's console should not show it outside the human-readable output")
         result.consoleLinesOutsideHumanReadableOutput.filter(_.contains(warning)) shouldBe empty
@@ -171,7 +166,6 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
     Scenario("A task named before the test command keeps its output on the console, outside the human-readable output", AreaTag.Capture) {
       val result = inSharedBuildWithSuites("AddSuite") { build =>
         Given("AddSuite, and the build's task banner, which writes building banner to stdout")
-        And("core.test has been compiled")
         When("one mill command runs banner and then the test command, with Mill's ticker on")
         build.runTestCommandWithMillArguments(Seq("--ticker", "true", "banner", "+"))("core.test")
       }

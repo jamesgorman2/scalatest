@@ -8,7 +8,6 @@ final case class PrefixedLineCall(key: Seq[String], text: String, logToOut: Bool
 
 final case class PromptLineCall(key: Seq[String], keySuffix: String, message: String)
 
-/** Mill's prompt, at a log level that shows debug lines or not, recording the task lines and prompt lines it is given. */
 final class RecordingPrompt(override val debugEnabled: Boolean = false) extends Logger.Prompt.NoOp {
 
   @volatile var prefixedLines: Vector[PrefixedLineCall] = Vector.empty

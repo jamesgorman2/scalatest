@@ -18,7 +18,7 @@ final class AddingThePluginSpec extends AnyFeatureSpec with GivenWhenThen with s
         And("the run writes nothing to stdout or stderr, sends no message outside a suite, and completes")
         build.buildText.linesIterator.filter(_.startsWith("//|")).toSeq shouldBe empty
 
-        When("a header line //| mvnDeps: holding the one entry com.edc::scalatest-mill, at the release of this fork that core.test tests with, is added to its build.mill, with nothing else in the build changed, core.test is compiled, and the test command runs the module")
+        When("a header line //| mvnDeps: holding the one entry com.edc::scalatest-mill, at the release of this fork that core.test tests with, is added to its build.mill, with nothing else in the build changed, and the test command runs the module")
         build.addPlugin()
         build.compileTestModules("core.test")
         val result = build.runTestCommand("core.test")

@@ -3,7 +3,6 @@ package mill.scalatest
 import mill.api.Logger
 import mill.api.SystemStreams
 
-/** The test command's own log, `ctx.log`, over Mill's prompt. */
 final class TestCommandLog(recordingPrompt: RecordingPrompt) extends Logger {
 
   def streams: SystemStreams = Logger.DummyLogger.streams

@@ -1,9 +1,6 @@
 package org.scalatest.mill
 
 import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.InputStream
-import java.io.PrintStream
 import java.nio.charset.StandardCharsets
 import mill.api.SystemStreams
 import org.scalatest.freespec.AnyFreeSpec
@@ -22,8 +19,7 @@ final class TestCommandOwnStreamsSpec extends AnyFreeSpec with should.Matchers {
   }
 
   private def runTestCommand(console: RecordingConsole)(body: () => Unit): Unit = {
-    val originalStreams = new SystemStreams(new PrintStream(new ByteArrayOutputStream), new PrintStream(new ByteArrayOutputStream), InputStream.nullInputStream())
-    TestCommand.withOwnStreamsCaptured(new TaskOutputCapture(console), originalStreams)(body())
+    TestCommand.withOwnStreamsCaptured(new TaskOutputCapture(console), DiscardingSystemStreams())(body())
   }
 
   private def consoleAfterTheTestCommandRuns(body: () => Unit): RecordingConsole = {

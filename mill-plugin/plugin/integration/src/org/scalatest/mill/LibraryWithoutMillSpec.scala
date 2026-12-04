@@ -82,7 +82,7 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
 
     Scenario("Outside Mill, the library writes the same human-readable output as the test command for the same run", AreaTag.HumanReadable) {
       withFixtureBuild(FixtureName.libraryWithoutMill) { build =>
-        Given("the test command, invoked as mill scalatest/test core.test, has run core.test, a module holding CalculatorSuite, after core.test was compiled")
+        Given("the test command, invoked as mill scalatest/test core.test, has run core.test, a module holding CalculatorSuite")
         build.compileTestModules("core.test")
         val testCommand = build.runTestCommandWithTicker("core.test")
         shouldSucceed(testCommand)
