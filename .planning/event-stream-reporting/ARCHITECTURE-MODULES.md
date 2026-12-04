@@ -144,7 +144,7 @@ Its own components are:
     2. the `logLock` of Mill's prompt (`ARCHITECTURE-EXTERNAL-SYSTEMS.md`);
     3. the capture's lock;
     4. the consolidation's lock;
-    5. the locks that Mill's prompt takes inside `logPrefixedLine`, and the locks of the streams and files that output is written to.
+    5. the locks that Mill's prompt takes inside `logPrefixedLine`, and the locks of the streams and files that the capture and the consolidation write output to.
   - Code that runs under the consolidation's lock, such as a progress sink or a writer's sink, reaches the console only through Mill's prompt's `logPrefixedLine`, as the test command's own log streams do, or through a raw write to a stream or file.
   - Code that runs under the consolidation's lock never takes `logLock`, and never calls a `Logger` action, such as `info`, `warn`, `error`, `debug` or `ticker`, on a Mill logger.
   - Code that runs under the consolidation's lock never writes to `System.out`, `System.err`, Scala's `Console`, `SystemStreams.current` or a nested task's logger.

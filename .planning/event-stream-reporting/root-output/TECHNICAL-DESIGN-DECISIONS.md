@@ -59,11 +59,11 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 - `System.setOut` and `System.setErr` replace the streams of every thread in Mill's JVM, including other commands' and the daemon's.
 - Leaving the test command's own streams uncaptured leaves their output outside the consolidated output, against the specification's Scope.
 - Setting `SystemStreams.current` alone leaves Scala's `println` and `Console` writes going to the `Console` that Mill bound for the test command's task, so they never reach the capture.
-- Setting `SystemStreams.current` and `Console` only binds the test command's thread differently from its pool work, which Mill's executor runs with `os.Inherit` bound to the test command's streams.
+- Setting only `SystemStreams.current` and `Console` binds the test command's thread differently from its pool work, which Mill's executor runs with `os.Inherit` bound to the test command's streams.
 
 **Reasoning** Mill's process-wide `System.out` and `System.err` write to `SystemStreams.current`, which the plugin already sets to capture test discovery's writes. `SystemStreamsUtils.withStreams` affects only the test command's thread and the threads started from it. Binding the test command's thread this way binds the work that the thread hands to Mill's task pool the same way.
 
-**Costs** A subprocess that the test command's body or its pool work starts with `os.Inherit` pipes its output through the test command's streams for as long as the subprocess runs. Anything Mill itself writes to `System.out`, `System.err` or `Console` on the test command's thread or in its pool work, outside a nested task's body, leaves Mill's console while the consolidation is open.
+**Costs** A subprocess that the test command's body or its pool work starts with `os.Inherit` pipes its output through the test command's streams for as long as the subprocess runs. Anything Mill itself writes to `System.out`, `System.err` or `Console` on the test command's thread or in its pool work, outside a nested task's body, while the consolidation is open, is captured against the root and not shown on Mill's console until the consolidated output is written.
 
 **Settled by**
 
