@@ -14,9 +14,14 @@ final class TickerDroppingLoggerSpec extends AnyWordSpec with should.Matchers {
     private val runTaskLog: PrefixLogger = PrefixLogger(new TestCommandLog(millsPrompt), Seq("7"), message = "Task.Anon")
 
     val logger: TickerDroppingLogger = new TickerDroppingLogger(runTaskLog)
+
+    // Built as Mill builds a `Task.fork.async` body's log over the logger.
+    val forkBodyLog: PrefixLogger = PrefixLogger(logger, Seq("0"), message = "Task.fork.async")
   }
 
   private val runTaskKey: Seq[String] = Seq("4", "7")
+
+  private val forkBodyKey: Seq[String] = runTaskKey :+ "0"
 
   "The ticker-dropping logger" when {
     "Mill's test queue names a test class through its ticker" should {
@@ -30,24 +35,24 @@ final class TickerDroppingLoggerSpec extends AnyWordSpec with should.Matchers {
     "a logger built over it sets its prompt line's detail" should {
       "drop the detail" in {
         val underTest = new LoggerUnderTest
-        underTest.logger.prompt.setPromptDetail(runTaskKey :+ "0", "samples.QueueFlatSpec")
+        underTest.forkBodyLog.ticker("samples.QueueFlatSpec")
         underTest.millsPrompt.promptDetails shouldBe empty
       }
     }
 
-    "a line is written through its prompt" should {
-      "pass the line to the task log's prompt" in {
+    "a logger built over it logs a line" should {
+      "show the line on Mill's prompt under that logger's key" in {
         val underTest = new LoggerUnderTest
-        underTest.logger.prompt.logPrefixedLine(runTaskKey, LogMessage.from("starting 2 test workers\n"), true)
-        underTest.millsPrompt.prefixedLines shouldBe Seq(PrefixedLineCall(runTaskKey, "starting 2 test workers\n", logToOut = true))
+        underTest.forkBodyLog.info("starting 2 test workers")
+        underTest.millsPrompt.prefixedLines shouldBe Seq(PrefixedLineCall(forkBodyKey, "starting 2 test workers\n", logToOut = false))
       }
     }
 
-    "a prompt line is set through its prompt" should {
-      "pass the prompt line to the task log's prompt" in {
+    "a logger built over it runs with its prompt line" should {
+      "show that logger's prompt line on Mill's prompt" in {
         val underTest = new LoggerUnderTest
-        underTest.logger.prompt.setPromptLine(runTaskKey :+ "0", "", "")
-        underTest.millsPrompt.promptLines shouldBe Seq(PromptLineCall(runTaskKey :+ "0", "", ""))
+        underTest.forkBodyLog.withPromptLine(())
+        underTest.millsPrompt.promptLines shouldBe Seq(PromptLineCall(forkBodyKey, "", "Task.fork.async"))
       }
     }
 

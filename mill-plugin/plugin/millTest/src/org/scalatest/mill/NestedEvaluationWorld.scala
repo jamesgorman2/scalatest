@@ -1,17 +1,13 @@
 package org.scalatest.mill
 
 import java.nio.charset.StandardCharsets
-import java.time.Instant
 import mill.scalatest.CapturingLogger
 import mill.scalatest.MillTaskOutputConsole
 import mill.scalatest.NestedTaskLogger
 import mill.scalatest.RecordingPrompt
 import mill.scalatest.TestCommandLog
-import org.scalatest.consolidation.BuildTool
-import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.JsonWriter
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.ModuleSelector
 import scala.collection.mutable
 
 private[mill] final class NestedEvaluationWorld {
@@ -52,7 +48,7 @@ private object NestedEvaluationWorld {
 
     private val evaluationLogger = new CapturingLogger(testCommandLog, new NestedTaskLines(taskNodes, new TaskLineText(StandardCharsets.UTF_8), capture))
 
-    private val consolidation = Consolidation.start(Vector(ModuleSelector(selected.value, Vector(selected))), BuildTool("Mill", "1.3.1"), () => Instant.EPOCH)
+    private val consolidation = SelectedModulesConsolidation.start(Seq(selected))
 
     private lazy val consolidatedJson: ujson.Value = {
       capture.consolidationStarted(consolidation)

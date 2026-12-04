@@ -40,7 +40,7 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
       test(build)
     }
 
-  Feature("A run's line holds what its worker wrote to stdout and stderr") {
+  Feature("Human-readable output of a run") {
 
     Scenario("A test's stdout line is shown under Run 1:, with Mill's daemon", AreaTag.Capture) {
       val result = withSuitesUnderMillsDaemon("CalculatorSuite") { build =>
@@ -55,9 +55,6 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
         result.treeLines shouldBe calculatorSuiteOutput
       }
     }
-  }
-
-  Feature("Human-readable output on stdout is coloured whether or not Mill colours its own console output") {
 
     Scenario("The human-readable output is the same, colours included, with Mill's colour on and off", AreaTag.Capture) {
       val outputs = inSharedBuildWithSuites("CalculatorSuite") { build =>
@@ -76,111 +73,6 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
         withClue(result.debugString) {
           result.colourMarkedTreeLines shouldBe colourMarkedCalculatorSuiteOutput
         }
-      }
-    }
-  }
-
-  Feature("The test command's own output is captured against the root") {
-
-    // Mill writes a warning naming the input to `SystemStreams.current`'s stderr on the thread that evaluates the input.
-    // With one job, that thread is the test command's own. The run evaluation, inside the consolidation, is the only
-    // evaluation that reaches the module's `forkEnv`.
-    val flakyValue = Seq(
-      "final case class FlakyValue(value: String)",
-      "",
-      "object FlakyValue {",
-      "  private val serializations = new java.util.concurrent.atomic.AtomicInteger(0)",
-      "",
-      "  given flakyValueReadWriter: upickle.ReadWriter[FlakyValue] = upickle.readwriter[String].bimap[FlakyValue](",
-      "    flaky => {",
-      "      if (serializations.getAndIncrement() == 0) throw new IllegalStateException(\"not yet serializable\")",
-      "      flaky.value",
-      "    },",
-      "    FlakyValue(_)",
-      "  )",
-      "}"
-    ).mkString("\n")
-
-    Scenario("A line the test command's own thread writes to stderr while the consolidation is open is in the root's output", AreaTag.Capture) {
-      val json = withFixtureBuild(FixtureName.capturedOutput) { build =>
-        Given("core.test has an input, flakyInput, whose value Mill warns about the first time Mill serializes that value")
-        build.addSuites("AddSuite")
-        build.appendToBuild(flakyValue)
-        build.addToTestModule(
-          "def flakyInput = Task.Input { FlakyValue(\"flaky\") }",
-          "def forkEnv = Task { super.forkEnv() ++ Map(\"FLAKY\" -> flakyInput().value) }"
-        )
-        When("the test command runs core.test")
-        val result = build.runTestCommandWithMillArguments(FixtureBuild.jobsArguments(1))("core.test", "-fJ", build.jsonOutputFile.toString)
-        build.resultAndJsonOutput(result)._2
-      }
-
-      Then("the root's output should hold the line naming core.test.flakyInput on stderr")
-      withClue(s"in ${ujson.write(json.raw, indent = 2)}\n") {
-        json.stderrLines.filter(_.contains("core.test.flakyInput")) should have size 1
-      }
-    }
-  }
-
-  Feature("Nested tasks' output") {
-    info("A line that a task of a nested evaluation writes is captured against the selected test module whose tests depend on that task, and is not shown on Mill's console.")
-
-    val nonExhaustiveMatch = Seq(
-      "package lib",
-      "",
-      "object Lib {",
-      "  def first(value: Option[Int]): Int = value match {",
-      "    case Some(number) => number",
-      "  }",
-      "}"
-    ).mkString("\n")
-
-    val warning = "match may not be exhaustive"
-
-    Scenario("A compile warning of a module upstream of a selected test module is captured against that test module", AreaTag.Capture) {
-      val (result, json) = withFixtureBuild(FixtureName.capturedOutput) { build =>
-        Given(s"the compile of the module lib warns that a $warning")
-        build.addScalaModule("lib")
-        os.write(build.workspace / "lib" / "src" / "Lib.scala", nonExhaustiveMatch, createFolders = true)
-        And("the JVM test module core.test depends on lib")
-        build.addToTestModule("def moduleDeps = super.moduleDeps ++ Seq(lib)")
-        build.addSuites("AddSuite")
-        When("the test command runs core.test")
-        build.resultAndJsonOutput(build.runTestCommand("core.test", "-fJ", build.jsonOutputFile.toString))
-      }
-
-      withClue(s"${result.debugString}\nin ${ujson.write(json.raw, indent = 2)}\n") {
-        Then(s"core.test's output should hold the warning that a $warning")
-        json.node(NodeKind.Module, "core.test").stderrLines.filter(_.contains(warning)) should not be empty
-
-        And("Mill's console should not show it outside the human-readable output")
-        result.consoleLinesOutsideHumanReadableOutput.filter(_.contains(warning)) shouldBe empty
-      }
-    }
-  }
-
-  Feature("A run reaches the console only through the human-readable output") {
-
-    Scenario("A task named before the test command keeps its output on the console, outside the human-readable output", AreaTag.Capture) {
-      val result = inSharedBuildWithSuites("AddSuite") { build =>
-        Given("AddSuite, and the build's task banner, which writes building banner to stdout")
-        When("one mill command runs banner and then the test command, with Mill's ticker on")
-        build.runTestCommandWithMillArguments(Seq("--ticker", "true", "banner", "+"))("core.test")
-      }
-
-      Then("the console holds building banner outside the human-readable output, with Mill's prefix")
-      val bannerLines = result.consoleLinesOutsideHumanReadableOutput.filter(_.endsWith("building banner"))
-      withClue(result.debugString) {
-        bannerLines should have size 1
-        TestCommandResult.millPrefix.findPrefixOf(bannerLines.head) shouldBe defined
-      }
-
-      And("the human-readable output is the module's line with AddSuite and its test under it, then the summary line")
-      withClue(result.debugString) {
-        result.treeLines shouldBe Seq("[core.test]", "  AddSuite:", "    - adds")
-        result.summaryLine shouldBe Some(
-          "Suites: 1 of 1 completed, 0 aborted. Tests: 1 of 1 run: succeeded 1, failed 0, canceled 0, ignored 0, pending 0"
-        )
       }
     }
   }

@@ -79,6 +79,12 @@ final class CapturingLoggerSpec extends AnyFreeSpec with should.Matchers {
         underTest.logger.prompt.setPromptLine(nestedTaskKey, "/57", "app.test.compile")
         underTest.millsPrompt.promptLines shouldBe Seq(PromptLineCall(nestedTaskKey, "/57", "app.test.compile"))
       }
+      "records the task's label, so Mill's line that the task failed is withheld" in {
+        val underTest = new LoggerUnderTest
+        underTest.logger.prompt.setPromptLine(nestedTaskKey, "/57", "app.test.compile")
+        underTest.nestedTaskWrites("[error] app.test.compile task failed\n")
+        underTest.passedOn.writes shouldBe empty
+      }
     }
   }
 }

@@ -17,6 +17,5 @@ private[mill] final class RecordingTaskOutputConsole extends TaskOutputConsole {
       recorded.toSeq
     }
 
-  /** The text of each line of each write, without its line terminator, in the order written. */
   def lines: Seq[String] = written.flatMap((_, taskWrite) => new String(taskWrite.bytes.toArray, StandardCharsets.UTF_8).linesIterator)
 }

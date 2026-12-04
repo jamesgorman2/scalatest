@@ -10,17 +10,24 @@ final class OutputCapturedOutsideARunSpec
     with should.Matchers
     with BuildSteps
     with TestCommandInvocationSteps
-    with TaskOutputSteps {
+    with TaskOutputSteps
+    with CheckingSteps {
 
-  private def givenTheAppAndLibBackground(): TaskOutputWorld = {
-    val world = new TaskOutputWorld
+  private def givenTheAppAndLibBackground(world: TaskOutputWorld = new TaskOutputWorld): TaskOutputWorld = {
+    theBuildHasTheJvmTestModules(Given, world.addJvmTestModules, "app.test", "lib.test")
+    world
+  }
+
+  private def givenTheAppAndLibBackgroundOfTheCheck(): CheckOutputWorld = {
+    val world = new CheckOutputWorld
     theBuildHasTheJvmTestModules(Given, world.addJvmTestModules, "app.test", "lib.test")
     world
   }
 
   Feature("Output captured outside a run") {
     info("Mill runs the selected test modules' tests in an evaluation nested inside the test command. Before that evaluation, the test command checks each selected JVM test module in another nested evaluation, the check.")
-    info("The output that a task of either evaluation, or the test command's own task, writes outside any run is captured against the most specific node it can be tied to.")
+    info("The test command's own output is what is written on the test command's own thread, or in work that the thread hands to Mill's task pool, outside a task of either evaluation.")
+    info("The output that a task of either evaluation writes outside any run, and the test command's own output, are captured against the most specific node they can be tied to.")
 
     info("Rule: A task's output is captured against the one selected test module whose tests depend on the task")
     info("A selected test module's tests depend on a task where the task is that module's own or is upstream of that module's tests.")
@@ -62,25 +69,27 @@ final class OutputCapturedOutsideARunSpec
     info("Where the test command stops before the consolidation starts, the test command writes the check's output to Mill's console.")
 
     Scenario("Output of the check of a selected test module is captured against that module") {
-      val world = givenTheAppAndLibBackground()
+      val world = givenTheAppAndLibBackgroundOfTheCheck()
       priyaIsRunningTheTestCommandOn(Given, world.runTestCommandOn, "app.test")
 
-      nestedTaskWritesTheLine(When, world, "checking", "app.test", "writes", "resolving app.test")
+      whenCheckingWritesTheLine(world, "app.test", "resolving app.test")
 
-      shouldHaveTheLineCapturedAgainstIt(Then, world.endTestCommandAndReadLinesCapturedAgainst, "app.test", "resolving app.test")
+      shouldHaveTheLineCapturedAgainstIt(Then, world.linesCapturedAgainst, "app.test", "resolving app.test")
     }
 
     Scenario("Output of the check reaches Mill's console where the test command stops before the consolidation starts") {
-      val world = givenTheAppAndLibBackground()
+      val world = givenTheAppAndLibBackgroundOfTheCheck()
       priyaIsRunningTheTestCommandOn(Given, world.runTestCommandOn, "app.test")
-      nestedTaskWritesTheLine(And, world, "checking", "app.test", "wrote", "resolving app.test")
+      checkingWroteTheLine(And, world, "app.test", "resolving app.test")
 
       whenTheTestCommandStopsBeforeTheConsolidationStarts(world)
 
       millsConsoleShouldShowTheLine(Then, world, "resolving app.test")
     }
 
-    info("Rule: Output of the test command's own task is captured against the root")
+    info("Rule: The test command's own output is captured against the root")
+    info("The test command's own output includes the output of the test command's own task.")
+    info("The test command's own output also includes what Mill writes to standard output or standard error rather than through its logger.")
 
     Scenario("Output of the test command's own task is captured against the root") {
       val world = givenTheAppAndLibBackground()
@@ -95,14 +104,18 @@ final class OutputCapturedOutsideARunSpec
     info("The consolidation starts once the test command has checked each selected JVM test module, before any test starts.")
     info("The consolidation ends once every run has ended, before the test command writes the consolidated output.")
     info("Captured output is withheld from Mill's console.")
-    info("Output that the test command's own task writes before the consolidation starts is not captured, and reaches Mill's console.")
+    info("The test command's own output written before the consolidation starts is not captured, and reaches Mill's console.")
+    info("Where a line of the test command's own output is unfinished when the consolidation starts, the part of the line written before the start reaches Mill's console.")
+    info("The rest of that line is captured as a line of its own.")
+    info("Where a line of the test command's own output is unfinished when the consolidation ends, the part of the line written before the end is captured with no line ending.")
+    info("The rest of that line reaches Mill's console.")
     info("Output that any task writes after the consolidation ends is not captured, and reaches Mill's console.")
 
     Scenario("A compile warning written while the consolidation is open is withheld from Mill's console") {
       val world = givenTheAppAndLibBackground()
       theConsolidationIsOpen(Given, world, "app.test")
 
-      nestedTaskWritesTheLine(When, world, "compiling", "app.test", "writes", "[warn] unused import")
+      whenCompilingWritesTheLine(world, "app.test", "[warn] unused import")
 
       millsConsoleShouldNotShowTheLineOutsideTheConsolidatedOutput(Then, world, "[warn] unused import")
     }
@@ -120,11 +133,10 @@ final class OutputCapturedOutsideARunSpec
     info("Mill writes the line `[error] <task> task failed`, such as `[error] app.test.compile task failed`, for each named task that fails in the check or in the evaluation of the tests.")
 
     Scenario("Mill's line that a compile failed is withheld from Mill's console") {
-      val world = givenTheAppAndLibBackground()
+      val world = givenTheAppAndLibBackground(TaskOutputWorld.showingEveryWriteOnTheConsole())
       priyaIsRunningTheTestCommandOn(Given, world.runTestCommandOn, "app.test")
 
       whenCompilingFails(world, "app.test")
-      world.stopBeforeTheConsolidationStarts()
 
       millsConsoleShouldNotShowTheLine(Then, world, "[error] app.test.compile task failed")
     }
@@ -142,11 +154,12 @@ final class OutputCapturedOutsideARunSpec
     info("Mill's console shows each line of a task's output after a prefix that Mill adds, such as `12] `, and Mill may colour the line.")
     info("A task such as a compile may also write colour codes itself.")
     info("A captured line keeps neither Mill's prefix nor any colour codes.")
-    info("A task such as a compile may write several lines in one write.")
-    info("Each `\\n` in a write ends a line of the write.")
-    info("Each line of a write is captured as a line of its own, in the order written.")
+    info("A task of either evaluation, such as a compile, may write several lines in one write.")
+    info("Each `\\n` in such a write ends a line of the write.")
+    info("Each line of such a write is captured as a line of its own, in the order written.")
+    info("Where the last line of such a write has no `\\n`, that line is captured with no line ending.")
+    info("In the test command's own output, each `\\n` ends a line, whichever writes the line spans.")
     info("A captured line keeps the line ending it was written with, `\\n` or `\\r\\n`.")
-    info("Where the last line of a write has no `\\n`, that line is captured with no line ending.")
     info("A line that the task wrote to stdout is captured as stdout output.")
     info("A line that the task wrote to stderr, or logged through Mill's logger at any level, is captured as stderr output.")
 

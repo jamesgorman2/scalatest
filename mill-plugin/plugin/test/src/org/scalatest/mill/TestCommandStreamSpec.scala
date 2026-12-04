@@ -1,8 +1,8 @@
 package org.scalatest.mill
 
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 import org.scalatest.consolidation.CapturedLine
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
@@ -148,19 +148,18 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
 
     "another thread writes to it while a line is being passed" should {
       "let that thread write" in {
-        val otherWriterWrote = new AtomicBoolean(false)
+        val lineBeingPassed = new CountDownLatch(1)
+        val otherWriterWrote = new CountDownLatch(1)
         var otherWriterWroteWhileTheLineWasPassed = false
-        lazy val otherWriter: Thread = new Thread(() => {
-          testCommandStream.write(bytesOf("closing"))
-          otherWriterWrote.set(true)
+        val console = new ConsoleFirstDoing(() => {
+          lineBeingPassed.countDown()
+          otherWriterWroteWhileTheLineWasPassed = otherWriterWrote.await(TestThreads.timeout.toMillis, TimeUnit.MILLISECONDS)
         })
-        lazy val testCommandStream: TestCommandStream = {
-          val console = new ConsoleFirstDoing(() => {
-            otherWriter.start()
-            otherWriter.join(TimeUnit.SECONDS.toMillis(10))
-            otherWriterWroteWhileTheLineWasPassed = otherWriterWrote.get
-          })
-          new TestCommandStream(LineStream.Stdout, TaskOutputWorld.lineText, new TaskOutputCapture(console))
+        val testCommandStream = new TestCommandStream(LineStream.Stdout, TaskOutputWorld.lineText, new TaskOutputCapture(console))
+        TestThreads.start("other writer") {
+          TestThreads.await(lineBeingPassed, "the line was never passed")
+          testCommandStream.write(bytesOf("closing"))
+          otherWriterWrote.countDown()
         }
         testCommandStream.write(bytesOf("starting\n"))
         otherWriterWroteWhileTheLineWasPassed shouldBe true

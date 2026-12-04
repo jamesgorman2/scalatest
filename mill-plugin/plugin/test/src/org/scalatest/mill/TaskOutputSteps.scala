@@ -10,11 +10,6 @@ private[mill] trait TaskOutputSteps extends ConsolidationSteps with CompilingSte
     world.endConsolidationOn(module)
   }
 
-  protected def nestedTaskWritesTheLine(keyword: String => Unit, world: TaskOutputWorld, taskActivity: String, module: String, verb: String, line: String): Unit = {
-    keyword(s"$taskActivity `$module` $verb the line `$line`")
-    world.nestedTaskOfModuleWrites(module, line)
-  }
-
   protected def dependsOnTheModule(keyword: String => Unit, world: TaskOutputWorld, dependent: String, dependency: String): Unit = {
     keyword(s"`$dependent` depends on the module `$dependency`")
     world.addModuleDependency(Seq(dependent), dependency)
@@ -48,11 +43,6 @@ private[mill] trait TaskOutputSteps extends ConsolidationSteps with CompilingSte
   protected def whenCompilingLogsTheWarningInYellow(world: TaskOutputWorld, module: String, tag: String, message: String): Unit = {
     When(s"compiling `$module` logs the warning `[$tag] $message` with `$tag` in yellow")
     world.compilingLogsTheWarningInYellow(module, tag, message)
-  }
-
-  protected def whenTheTestCommandStopsBeforeTheConsolidationStarts(world: TaskOutputWorld): Unit = {
-    When("the test command stops before the consolidation starts")
-    world.stopBeforeTheConsolidationStarts()
   }
 
   protected def whenTheTestCommandsOwnTaskWritesTheLine(world: TaskOutputWorld, line: String): Unit = {

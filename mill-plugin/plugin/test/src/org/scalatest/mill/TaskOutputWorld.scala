@@ -3,7 +3,6 @@ package org.scalatest.mill
 import java.nio.charset.StandardCharsets
 import org.scalatest.consolidation.CapturedLine
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.ModuleSelector
 import scala.collection.immutable.ArraySeq
 import scala.collection.mutable
 
@@ -78,7 +77,7 @@ private[mill] final class TaskOutputWorld extends TaskOutputDriver {
   }
 
   def startConsolidation(): Unit = {
-    val started = new ConsolidationUnderTest(moduleSelectors = selection.map(module => ModuleSelector(module.value, Vector(module))))
+    val started = new ConsolidationUnderTest(moduleSelectors = SelectedModulesConsolidation.moduleSelectorsOf(selection))
     consolidation = Some(started)
     capture.consolidationStarted(started.consolidation)
   }
@@ -109,9 +108,7 @@ private[mill] final class TaskOutputWorld extends TaskOutputDriver {
   def nestedTaskWritesInOneWrite(node: OutputNode, lines: Seq[String], stream: LineStream = LineStream.Stdout, key: PromptKey = TaskOutputWorld.taskKey): Unit =
     TaskOutputWorld.nestedTaskWritesInOneWriteTo(capture, node, lines, stream, key)
 
-  def nestedTaskOfModuleWrites(module: String, text: String): Unit = nestedTaskWrites(OutputNode.Module(ModuleName(module)), text)
-
-  def testCommandWrites(text: String, stream: LineStream = LineStream.Stdout): Unit = TaskOutputWorld.testCommandWritesTo(capture, text, stream)
+  def testCommandWrites(text: String): Unit = TaskOutputWorld.testCommandWritesTo(capture, text)
 
   def endTestCommand(): JsonOutputRoot = {
     if (consolidation.isEmpty) {
@@ -123,12 +120,13 @@ private[mill] final class TaskOutputWorld extends TaskOutputDriver {
     consolidatedOutput
   }
 
-  def endTestCommandAndReadLinesCapturedAgainst(module: String): Seq[String] = endTestCommand().capturedLinesOf(ModuleName(module)).map(TaskOutputWorld.textOf)
+  def endTestCommandAndReadLinesCapturedAgainst(module: String): Seq[String] =
+    endTestCommand().capturedLinesOf(ModuleName(module)).map(TaskLineText.textWithoutLineEnding)
 
   def endTestCommandAndReadStderrLinesCapturedAgainst(module: String): Seq[String] =
-    endTestCommand().capturedLinesOf(ModuleName(module)).collect { case line: CapturedLine.Stderr => TaskOutputWorld.textOf(line) }
+    endTestCommand().capturedLinesOf(ModuleName(module)).collect { case line: CapturedLine.Stderr => TaskLineText.textWithoutLineEnding(line) }
 
-  def endTestCommandAndReadLinesCapturedAgainstTheRoot(): Seq[String] = endTestCommand().capturedLines.map(TaskOutputWorld.textOf)
+  def endTestCommandAndReadLinesCapturedAgainstTheRoot(): Seq[String] = endTestCommand().capturedLines.map(TaskLineText.textWithoutLineEnding)
 
   def consolidatedOutput: JsonOutputRoot = startedConsolidation.jsonOutput
 
@@ -136,11 +134,9 @@ private[mill] final class TaskOutputWorld extends TaskOutputDriver {
 
   private def startedNestedEvaluations: NestedEvaluations = nestedEvaluations.getOrElse(throw new IllegalStateException("the test command is not running"))
 
-  /** The task writes `lines` to stderr in one write, under the key whose prompt line shows its label. */
   private def taskOfTheRunEvaluationWrites(task: InMemoryTask, lines: Seq[String]): Unit = {
     val key = runTaskLinesKeys.getOrElseUpdate(task, PromptKey(Seq("1", (runTaskLinesKeys.size + 1).toString)))
-    runTaskLines.promptLineSet(key, task.label)
-    runTaskLines.taskWrote(key, taskWriteOf(lines, LineStream.Stderr))
+    TaskOutputWorld.taskWrites(runTaskLines, key, task, lines)
   }
 }
 
@@ -163,18 +159,24 @@ private[mill] object TaskOutputWorld {
   def taskWriteOf(lines: Seq[String], stream: LineStream): TaskWrite =
     TaskWrite(ArraySeq.unsafeWrapArray(lines.map(line => s"$line\n").mkString.getBytes(StandardCharsets.UTF_8)), stream)
 
-  /** The text of the captured line, without its line terminator. */
-  def textOf(line: CapturedLine): String =
-    line match {
-      case CapturedLine.Stdout(text) => text.stripLineEnd
-      case CapturedLine.Stderr(text) => text.stripLineEnd
-    }
-
   def capturedLinesOf(lines: Seq[String], stream: LineStream): Seq[CapturedLine] = lines.map(line => stream.capturedLineOf(s"$line\n"))
 
   def nestedTaskWritesInOneWriteTo(capture: TaskOutputCapture, node: OutputNode, lines: Seq[String], stream: LineStream = LineStream.Stdout, key: PromptKey = taskKey): Unit =
     capture.nestedTaskWrote(key, node, capturedLinesOf(lines, stream), taskWriteOf(lines, stream))
 
-  def testCommandWritesTo(capture: TaskOutputCapture, text: String, stream: LineStream = LineStream.Stdout): Unit =
-    capture.testCommandWrote(capturedLinesOf(Seq(text), stream), taskWriteOf(Seq(text), stream))
+  def testCommandWritesTo(capture: TaskOutputCapture, text: String): Unit =
+    capture.testCommandWrote(capturedLinesOf(Seq(text), LineStream.Stdout), taskWriteOf(Seq(text), LineStream.Stdout))
+
+  /** The task writes `lines` to stderr in one write, under `key`, whose prompt line shows the task's label. */
+  def taskWrites(taskLines: NestedTaskLines, key: PromptKey, task: InMemoryTask, lines: Seq[String]): Unit = {
+    taskLines.promptLineSet(key, task.label)
+    taskLines.taskWrote(key, taskWriteOf(lines, LineStream.Stderr))
+  }
+
+  /** A world whose capture shows each write on the console as it arrives, as after the test command stops before the consolidation starts. */
+  def showingEveryWriteOnTheConsole(): TaskOutputWorld = {
+    val world = new TaskOutputWorld
+    world.capture.testCommandStoppedBeforeTheConsolidationStarted()
+    world
+  }
 }

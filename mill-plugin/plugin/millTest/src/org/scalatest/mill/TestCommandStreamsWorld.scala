@@ -4,14 +4,13 @@ import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.PrintStream
 import java.nio.charset.StandardCharsets
-import java.time.Instant
 import java.util.concurrent.CompletableFuture
 import mill.api.SystemStreams
 import mill.api.SystemStreamsUtils
-import org.scalatest.consolidation.BuildTool
-import org.scalatest.consolidation.Consolidation
+import mill.scalatest.MillTaskOutputConsole
+import mill.scalatest.RecordingPrompt
+import mill.scalatest.TestCommandLog
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.ModuleSelector
 import scala.collection.mutable
 
 private[mill] final class TestCommandStreamsWorld extends TaskOutputDriver {
@@ -26,7 +25,7 @@ private[mill] final class TestCommandStreamsWorld extends TaskOutputDriver {
     InputStream.nullInputStream()
   )
 
-  private val capture = new TaskOutputCapture((_, taskWrite) => millsStreamOf(taskWrite.stream).write(taskWrite.bytes.toArray))
+  private val capture = new TaskOutputCapture(new MillTaskOutputConsole(new TestCommandLog(new RecordingPrompt), millsStreams))
 
   private val modulesOfTheBuild = mutable.LinkedHashSet.empty[ModuleName]
 
@@ -39,7 +38,7 @@ private[mill] final class TestCommandStreamsWorld extends TaskOutputDriver {
   override def openConsolidationOn(module: String): Unit = {
     val testModule = ModuleName(module)
     require(modulesOfTheBuild.contains(testModule), s"the build has no module $module")
-    capture.consolidationStarted(Consolidation.start(Vector(ModuleSelector(module, Vector(testModule))), BuildTool("Mill", "1.3.1"), () => Instant.EPOCH))
+    capture.consolidationStarted(SelectedModulesConsolidation.start(Seq(testModule)))
   }
 
   override def compilingWrites(module: String, lines: Seq[String]): Unit = {
@@ -53,12 +52,6 @@ private[mill] final class TestCommandStreamsWorld extends TaskOutputDriver {
   }
 
   override def millsConsoleLines: Seq[String] = Seq(millsStdout, millsStderr).flatMap(_.toString(StandardCharsets.UTF_8).linesIterator)
-
-  private def millsStreamOf(stream: LineStream): ByteArrayOutputStream =
-    stream match {
-      case LineStream.Stdout => millsStdout
-      case LineStream.Stderr => millsStderr
-    }
 
   /** Runs on a thread that the test command did not start, with Mill's streams bound, as Mill's executor runs a task. */
   private final class CompileOnTheSameCommandLine {

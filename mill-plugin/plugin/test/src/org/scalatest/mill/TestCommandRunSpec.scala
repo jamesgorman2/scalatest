@@ -308,24 +308,6 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
   }
 
   "A test command run's capture of its tasks' output" when {
-    "the check writes a line, and every selected module can run" should {
-      "capture the line against the module once the consolidation starts" in {
-        val run = new CaptureOfOneRun
-        val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withCheckFirstDoing(run.nestedTaskOfModuleWrites("core.test", "resolving core.test"))
-        run.jsonOutputOf(build, "core.test").capturedLinesOf(ModuleName("core.test")).map(TaskOutputWorld.textOf) should contain("resolving core.test")
-      }
-    }
-
-    "the check writes a line, and a selected module cannot run" should {
-      "show the line on the console" in {
-        val run = new CaptureOfOneRun
-        val build = new RecordingTestCommandBuild(Seq(scalaJsModule("js.test"), jvmModule("core.test")))
-          .withCheckFirstDoing(run.nestedTaskOfModuleWrites("core.test", "resolving core.test"))
-        run.testCommandOver(build).execute("js.test", "core.test")
-        run.console.lines shouldBe Seq("resolving core.test")
-      }
-    }
-
     "the check writes a line, then throws" should {
       "show the line on the console and let what the check threw escape" in {
         val run = new CaptureOfOneRun
@@ -344,7 +326,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
         val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withTestsFirstDoing(ModuleName("core.test"))(
           run.testCommandWrites("starting 2 test workers")
         )
-        run.jsonOutputOf(build, "core.test").capturedLines.map(TaskOutputWorld.textOf) shouldBe Seq("starting 2 test workers")
+        run.jsonOutputOf(build, "core.test").capturedLines.map(TaskLineText.textWithoutLineEnding) shouldBe Seq("starting 2 test workers")
       }
     }
 

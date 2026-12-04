@@ -23,7 +23,7 @@ final class NestedTaskLines(taskNodes: TaskNodes[?], lineText: TaskLineText, cap
 
   private def isMillsTaskFailedLine(key: PromptKey, capturedLines: Seq[CapturedLine]): Boolean =
     capturedLines match {
-      case Seq(line) => labels.get(key).exists(label => NestedTaskLines.textWithoutLineEnding(line) == s"[error] ${ label.value } task failed")
+      case Seq(line) => labels.get(key).exists(label => TaskLineText.textWithoutLineEnding(line) == s"[error] ${ label.value } task failed")
       case _ => false
     }
 
@@ -31,18 +31,4 @@ final class NestedTaskLines(taskNodes: TaskNodes[?], lineText: TaskLineText, cap
   // its prompt line records a label that is not a task.
   private def labelOfTheTaskWritingUnder(key: PromptKey): Option[TaskLabel] =
     key.leadingKeys.iterator.flatMap(labels.get).find(taskNodes.holds)
-}
-
-private object NestedTaskLines {
-
-  private def textWithoutLineEnding(line: CapturedLine): String = {
-    val text = line match {
-      case CapturedLine.Stdout(text) => text
-      case CapturedLine.Stderr(text) => text
-    }
-    if (text.endsWith("\r\n"))
-      text.dropRight(2)
-    else
-      text.stripSuffix("\n")
-  }
 }

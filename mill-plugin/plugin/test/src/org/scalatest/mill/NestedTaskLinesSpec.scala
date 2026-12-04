@@ -2,14 +2,14 @@ package org.scalatest.mill
 
 import org.scalatest.consolidation.CapturedLine
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.InMemoryTask.Check
 import org.scalatest.mill.InMemoryTask.Compile
 import org.scalatest.mill.TaskOutputWorld.taskFailedLineOf
 import org.scalatest.mill.TaskOutputWorld.taskWriteOf
+import org.scalatest.wordspec.AnyWordSpec
 
-final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
+final class NestedTaskLinesSpec extends AnyWordSpec with should.Matchers {
 
   private val appTest: ModuleName = ModuleName("app.test")
 
@@ -38,8 +38,8 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
     world.console.written shouldBe empty
   }
 
-  "A nested evaluation's task lines" - {
-    "where a write's key starts with several recorded keys" - {
+  "A nested evaluation's task lines" when {
+    "a write's key starts with several recorded keys" should {
       "capture the write against the node of the longest one whose label is a task's" in {
         val world = worldRunningOnAppTestAndLibTest()
         world.runTaskLines.promptLineSet(key("1"), libTestCompile)
@@ -50,7 +50,7 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where a write's key, such as `1-12`, starts with the text of a recorded key, such as `1-1`, but not with its parts" - {
+    "a write's key, such as `1-12`, starts with the text of a recorded key, such as `1-1`, but not with its parts" should {
       "capture the write against the root" in {
         val world = worldRunningOnAppTestAndLibTest()
         world.runTaskLines.promptLineSet(key("1", "1"), appTestCompile)
@@ -59,7 +59,7 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where a key's label is recorded again" - {
+    "a key's label is recorded again" should {
       "capture a later write against the node of the latest label" in {
         val world = worldRunningOnAppTestAndLibTest()
         world.runTaskLines.promptLineSet(key("1", "1"), libTestCompile)
@@ -69,7 +69,7 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where a task of the check fails" - {
+    "a task of the check fails" should {
       "drop Mill's line reporting it, whatever its colour" in {
         val world = worldRunningOnAppTestAndLibTest()
         val check = Check(appTest).label
@@ -79,7 +79,7 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where Mill's uncoloured line reporting a failed task ends in `\\r\\n`" - {
+    "Mill's uncoloured line reporting a failed task ends in `\\r\\n`" should {
       "drop it" in {
         val world = worldRunningOnAppTestAndLibTest()
         world.runTaskLines.promptLineSet(key("1", "1"), appTestCompile)
@@ -88,7 +88,7 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where a write of several lines starts with the text of Mill's line reporting that its task failed" - {
+    "a write of several lines starts with the text of Mill's line reporting that its task failed" should {
       "capture every line" in {
         val world = worldRunningOnAppTestAndLibTest()
         val failedLine = taskFailedLineOf(appTestCompile)
@@ -98,7 +98,7 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where Mill's line reporting that a task failed is written under a longer key than the task's" - {
+    "Mill's line reporting that a task failed is written under a longer key than the task's" should {
       "capture it" in {
         val world = worldRunningOnAppTestAndLibTest()
         val failedLine = taskFailedLineOf(appTestCompile)
@@ -108,7 +108,7 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where a line reports that a task other than the writing task failed" - {
+    "a line reports that a task other than the writing task failed" should {
       "capture it" in {
         val world = worldRunningOnAppTestAndLibTest()
         val otherTaskFailed = taskFailedLineOf(libTestCompile)
