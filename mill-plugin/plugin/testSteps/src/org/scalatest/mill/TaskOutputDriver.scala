@@ -4,8 +4,6 @@ package org.scalatest.mill
 // this names no Mill type.
 private[mill] trait TaskOutputDriver {
 
-  def addJvmTestModules(modules: Seq[String]): Unit
-
   def openConsolidationOn(module: String): Unit
 
   def compilingWrites(module: String, lines: Seq[String]): Unit

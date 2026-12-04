@@ -49,7 +49,7 @@ Publish the fork and the library first (§ Publishing, step 1). Then, in `mill-p
 
 - `plugin.test` holds the in-process tests and the contract tests that write real files. The in-process tests include scenarios that run the test command over test doubles of Mill. Its classpath has no os-lib classes. Its only Mill classes are `mill-core-api-daemon` and that library's dependencies, `mill-core-constants` and `mill-moduledefs`. A test of a class that uses any other Mill type, or any os-lib type, fails.
 - `plugin.millTest` holds the in-process tests of the classes in `mill.scalatest` and of `TestCommand`'s binding of the test command's own streams. Its classpath has the Mill classes that the plugin compiles against. It cannot use `plugin.test`'s test helpers.
-- `plugin/testSteps/src/` holds the step definitions that scenarios in both `plugin.test` and `plugin.millTest` use, each over a driver that the module implements. Both modules compile it, so it names no Mill type.
+- `plugin/testSteps/src/` holds the step definitions that scenarios in both `plugin.test` and `plugin.millTest` can use, one file per domain concept, each step over a driver or function that the module supplies. Both modules compile it, so it names no Mill type.
 - `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.
 
 The contract tests that write real files are in `org.scalatest.mill.filesystem` and carry its `FilesystemTest` tag. `-l` leaves them out, and `-n` runs only them:

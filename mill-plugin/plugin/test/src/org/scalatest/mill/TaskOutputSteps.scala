@@ -3,7 +3,7 @@ package org.scalatest.mill
 import org.scalatest.GivenWhenThen
 import org.scalatest.matchers.should
 
-private[mill] trait TaskOutputSteps extends TaskOutputDriverSteps { this: GivenWhenThen & should.Matchers =>
+private[mill] trait TaskOutputSteps extends ConsolidationSteps with CompilingSteps with MillsConsoleSteps { this: GivenWhenThen & should.Matchers =>
 
   protected def theConsolidationHasEnded(keyword: String => Unit, world: TaskOutputWorld, module: String): Unit = {
     keyword(s"the consolidation of Priya's test command on `$module` has ended")
@@ -50,11 +50,6 @@ private[mill] trait TaskOutputSteps extends TaskOutputDriverSteps { this: GivenW
     world.compilingLogsTheWarningInYellow(module, tag, message)
   }
 
-  protected def whenCompilingLogsTheseLinesInOneWrite(world: TaskOutputWorld, module: String, lines: String*): Unit = {
-    When((s"compiling `$module` logs these lines in one write:" +: lines.map(line => s"  $line")).mkString("\n"))
-    world.compilingWrites(module, lines)
-  }
-
   protected def whenTheTestCommandStopsBeforeTheConsolidationStarts(world: TaskOutputWorld): Unit = {
     When("the test command stops before the consolidation starts")
     world.stopBeforeTheConsolidationStarts()
@@ -88,15 +83,5 @@ private[mill] trait TaskOutputSteps extends TaskOutputDriverSteps { this: GivenW
   protected def shouldHaveTheStderrLineCapturedAgainstItAfterTheLine(keyword: String => Unit, world: TaskOutputWorld, module: String, line: String, earlierLine: String): Unit = {
     keyword(s"`$module` should have the stderr line `$line` captured against it after the line `$earlierLine`")
     world.endTestCommandAndReadStderrLinesCapturedAgainst(module) should contain inOrder (earlierLine, line)
-  }
-
-  protected def millsConsoleShouldNotShowTheLine(keyword: String => Unit, world: TaskOutputWorld, line: String): Unit = {
-    keyword(s"Mill's console should not show the line `$line`")
-    world.millsConsoleLines should not contain line
-  }
-
-  protected def millsConsoleShouldNotShowTheLineOutsideTheConsolidatedOutput(keyword: String => Unit, world: TaskOutputWorld, line: String): Unit = {
-    keyword(s"Mill's console should not show the line `$line` outside the consolidated output")
-    world.millsConsoleLines should not contain line
   }
 }

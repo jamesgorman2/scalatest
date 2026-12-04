@@ -32,7 +32,7 @@ private[mill] final class TestCommandStreamsWorld extends TaskOutputDriver {
 
   private val tasksOnTheSameCommandLine = mutable.Map.empty[String, CompileOnTheSameCommandLine]
 
-  override def addJvmTestModules(modules: Seq[String]): Unit = modulesOfTheBuild ++= modules.map(ModuleName(_))
+  def addJvmTestModules(modules: Seq[String]): Unit = modulesOfTheBuild ++= modules.map(ModuleName(_))
 
   def compileOnTheSameCommandLine(module: String): Unit = tasksOnTheSameCommandLine.update(module, new CompileOnTheSameCommandLine)
 
@@ -42,7 +42,6 @@ private[mill] final class TestCommandStreamsWorld extends TaskOutputDriver {
     capture.consolidationStarted(Consolidation.start(Vector(ModuleSelector(module, Vector(testModule))), BuildTool("Mill", "1.3.1"), () => Instant.EPOCH))
   }
 
-  /** Compiling `module`, on the same `mill` command line, writes `lines` to `System.out` while the test command's body runs. */
   override def compilingWrites(module: String, lines: Seq[String]): Unit = {
     val compile = tasksOnTheSameCommandLine.getOrElse(module, throw new IllegalStateException(s"`$module` is not compiling on the same command line"))
     // Mill replaces `System.out` and `System.err` for its whole JVM with proxies to each thread's

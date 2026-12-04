@@ -35,7 +35,7 @@ private[mill] final class TaskOutputWorld extends TaskOutputDriver {
 
   override def millsConsoleLines: Seq[String] = console.lines
 
-  override def addJvmTestModules(modules: Seq[String]): Unit = modulesOfTheBuild ++= modules.map(ModuleName(_))
+  def addJvmTestModules(modules: Seq[String]): Unit = modulesOfTheBuild ++= modules.map(ModuleName(_))
 
   def addModuleDependency(dependents: Seq[String], dependency: String): Unit = {
     if (nestedEvaluations.isDefined) {
