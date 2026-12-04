@@ -5,38 +5,61 @@ import mill.api.BuildCtx
 import mill.api.Evaluator
 import mill.api.Task
 import mill.api.TaskCtx
+import mill.scalatest.CapturingLogger
 import org.scalatest.consolidation.Consolidation
+import org.scalatest.consolidation.ModuleName
 import scala.concurrent.duration.DurationInt
 
 /** The Mill build that the test command runs in. */
-private[mill] final class MillTestCommandBuild(evaluator: Evaluator, ctx: TaskCtx, systemProperty: String => Option[String])
-    extends TestCommandBuild[MillTestModule] {
+private[mill] final class MillTestCommandBuild(
+    evaluator: Evaluator,
+    ctx: TaskCtx,
+    systemProperty: String => Option[String],
+    capture: TaskOutputCapture
+) extends TestCommandBuild[MillTestModule] {
+
+  import MillTestCommandBuild.*
 
   // Fail-fast off lets every module's tests run, whatever happens to the others' tasks.
   private lazy val failFastOffEvaluator: Evaluator = FailFastOffEvaluator.from(evaluator)
 
+  private val lineText: TaskLineText = new TaskLineText(Charset.defaultCharset())
+
+  private var checkedModules: Option[CheckedModules] = None
+
   def select(moduleSelectors: Seq[ModuleSelectorArgument]): Either[TestCommandFailure, SelectedModules[MillTestModule]] =
     MillModuleSelection.select(evaluator, moduleSelectors)
 
-  def check(modules: Seq[SelectedModule[MillTestModule]]): SelectedModule[MillTestModule] => Either[String, ModuleCheck] =
-    resultsOf(modules)(module => ModuleCheckTask.of(module.handle))
+  // Mill names an anonymous task by its identity, so each module's goal tasks are built once, here, and the check and
+  // run evaluations use the very tasks that `TaskNodes` holds.
+  def check(modules: Seq[SelectedModule[MillTestModule]]): SelectedModule[MillTestModule] => Either[String, ModuleCheck] = {
+    val goalTasks = modules.map(module => module -> GoalTasks(ModuleCheckTask.of(module.handle), JvmTestModuleInputs.task(module.handle))).toMap
+    val taskNodes = new TaskNodes[Task[?]](goalTasks.map((module, tasks) => module.name -> tasks.all), _.inputs, task => TaskLabel(task.toString))
+    checkedModules = Some(CheckedModules(goalTasks.map((module, tasks) => module.name -> tasks.inputs), taskNodes))
+    resultsOf(modules, taskNodes)(module => goalTasks(module).check)
+  }
 
   def run(
       moduleRuns: Seq[ModuleRun[MillTestModule]],
       classGlobs: Seq[ClassGlob],
       consolidation: Consolidation
   ): ModuleRun[MillTestModule] => Option[String] = {
+    val checked = checkedModules.getOrElse(throw new IllegalStateException("the modules' tests are run before the modules are checked"))
     val workerCharset = OutputCapture.workerCharset(systemProperty)
-    val runResults = resultsOf(moduleRuns)(moduleRun => moduleRunTask(moduleRun, classGlobs, consolidation, workerCharset))
+    val runResults = resultsOf(moduleRuns, checked.taskNodes) { moduleRun =>
+      moduleRunTask(moduleRun, checked.inputsTasks(moduleRun.module.name), classGlobs, consolidation, workerCharset)
+    }
     moduleRun => runResults(moduleRun).left.toOption
   }
 
   // Mill's filesystem checker refuses writes outside this task's `dest`, such as to the files the -f arguments name.
   def allowingWritesAnywhere[A](write: => A): A = BuildCtx.withFilesystemCheckerDisabled(write)
 
-  private def resultsOf[M, V](modules: Seq[M])(taskOf: M => Task[V]): M => Either[String, V] = {
+  // Mill numbers prompt keys from 1 in each evaluation, so each has its own `NestedTaskLines`.
+  private def resultsOf[M, V](modules: Seq[M], taskNodes: TaskNodes[Task[?]])(taskOf: M => Task[V]): M => Either[String, V] = {
     val tasks = modules.map(module => module -> taskOf(module)).toMap
-    val results = MillEvaluatedTasks.of(failFastOffEvaluator.execute(modules.map(tasks), logger = ctx.log))
+    val logger = new CapturingLogger(ctx.log, new NestedTaskLines(taskNodes, lineText, capture))
+    val results = MillEvaluatedTasks.of(failFastOffEvaluator.execute(modules.map(tasks), logger = logger))
     module => results.valueOrFailure(tasks(module))
   }
 
@@ -45,12 +68,12 @@ private[mill] final class MillTestCommandBuild(evaluator: Evaluator, ctx: TaskCt
   // succeeds.
   private def moduleRunTask(
       moduleRun: ModuleRun[MillTestModule],
+      inputsTask: Task[JvmTestModuleInputs],
       classGlobs: Seq[ClassGlob],
       consolidation: Consolidation,
       workerCharset: Charset
   ): Task[Unit] = {
     val runnable = moduleRun.module
-    val inputsTask = JvmTestModuleInputs.task(runnable.handle)
     val moduleFolder = os.Path(runnable.folder)
     Task.Anon {
       val inputs = inputsTask()
@@ -77,4 +100,13 @@ private[mill] final class MillTestCommandBuild(evaluator: Evaluator, ctx: TaskCt
       }
     }
   }
+}
+
+private object MillTestCommandBuild {
+
+  private final case class GoalTasks(check: Task[ModuleCheck], inputs: Task[JvmTestModuleInputs]) {
+    def all: Seq[Task[?]] = Seq(check, inputs)
+  }
+
+  private final case class CheckedModules(inputsTasks: Map[ModuleName, Task[JvmTestModuleInputs]], taskNodes: TaskNodes[Task[?]])
 }

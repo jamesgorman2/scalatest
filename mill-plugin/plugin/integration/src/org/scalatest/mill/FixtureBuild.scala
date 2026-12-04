@@ -158,6 +158,13 @@ final class FixtureBuild(tester: IntegrationTester) {
   // `resolve _` compiles the build, so a later command's output holds no compile messages.
   def compile(): Unit = requireCompiled(tester.eval(compilingArguments))
 
+  /**
+   * Compiles the test modules, so that a test command run after it compiles nothing and captures no compiler output
+   * against them.
+   */
+  def compileTestModules(modules: String*): Unit =
+    requireCompiled(tester.eval(modules.map(module => s"$module.compile").flatMap(Seq("+", _)).drop(1)))
+
   private val compilingArguments: Seq[String] = Seq("resolve", "_")
 
   private def requireCompiled(result: IntegrationTester.EvalResult): Unit =

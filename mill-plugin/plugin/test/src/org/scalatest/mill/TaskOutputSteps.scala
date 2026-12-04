@@ -3,7 +3,7 @@ package org.scalatest.mill
 import org.scalatest.GivenWhenThen
 import org.scalatest.matchers.should
 
-private[mill] trait TaskOutputSteps extends ConsolidationSteps with CompilingSteps with MillsConsoleSteps { this: GivenWhenThen & should.Matchers =>
+private[mill] trait TaskOutputSteps extends ConsolidationSteps with CompilingSteps with MillsConsoleSteps with CapturedOutputSteps { this: GivenWhenThen & should.Matchers =>
 
   protected def theConsolidationHasEnded(keyword: String => Unit, world: TaskOutputWorld, module: String): Unit = {
     keyword(s"the consolidation of Priya's test command on `$module` has ended")
@@ -58,16 +58,6 @@ private[mill] trait TaskOutputSteps extends ConsolidationSteps with CompilingSte
   protected def whenTheTestCommandsOwnTaskWritesTheLine(world: TaskOutputWorld, line: String): Unit = {
     When(s"the test command's own task writes the line `$line`")
     world.testCommandWrites(line)
-  }
-
-  protected def shouldHaveTheLineCapturedAgainstIt(keyword: String => Unit, world: TaskOutputWorld, module: String, line: String): Unit = {
-    keyword(s"`$module` should have the line `$line` captured against it")
-    world.endTestCommandAndReadLinesCapturedAgainst(module) should contain(line)
-  }
-
-  protected def shouldNotHaveTheLineCapturedAgainstIt(keyword: String => Unit, world: TaskOutputWorld, module: String, line: String): Unit = {
-    keyword(s"`$module` should not have the line `$line` captured against it")
-    world.endTestCommandAndReadLinesCapturedAgainst(module) should not contain line
   }
 
   protected def theRootShouldHaveTheLineCapturedAgainstIt(keyword: String => Unit, world: TaskOutputWorld, line: String): Unit = {

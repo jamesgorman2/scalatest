@@ -26,7 +26,7 @@ private[mill] object TestCommand {
     val originalStreams = SystemStreams.current.value
     val capture = new TaskOutputCapture(new MillTaskOutputConsole(ctx.log, originalStreams))
     val testCommandRun = new TestCommandRun(
-      new MillTestCommandBuild(evaluator, ctx, systemProperty),
+      new MillTestCommandBuild(evaluator, ctx, systemProperty, capture),
       capture,
       BuildCtx.workspaceRoot.toNIO,
       ConsolidatedOutputFile(_, _),

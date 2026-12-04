@@ -7,7 +7,7 @@ import scala.collection.concurrent.TrieMap
  * Handles one nested evaluation's prompt calls. Captures each write against the node of the task that made it, except
  * Mill's line reporting that the task failed, which it drops.
  */
-private[mill] final class NestedTaskLines(taskNodes: TaskNodes[?], lineText: TaskLineText, capture: TaskOutputCapture) {
+final class NestedTaskLines(taskNodes: TaskNodes[?], lineText: TaskLineText, capture: TaskOutputCapture) {
 
   private val labels = TrieMap.empty[PromptKey, TaskLabel]
 

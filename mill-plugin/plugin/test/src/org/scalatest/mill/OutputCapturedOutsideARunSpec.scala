@@ -35,7 +35,7 @@ final class OutputCapturedOutsideARunSpec
 
       whenCompilingWritesTheLine(world, "app", "[warn] unused import")
 
-      shouldHaveTheLineCapturedAgainstIt(Then, world, "app.test", "[warn] unused import")
+      shouldHaveTheLineCapturedAgainstIt(Then, world.endTestCommandAndReadLinesCapturedAgainst, "app.test", "[warn] unused import")
     }
 
     Scenario("Output that Mill's test runner writes for a selected test module outside any run is captured against that module") {
@@ -44,7 +44,7 @@ final class OutputCapturedOutsideARunSpec
 
       whenMillsTestRunnerWritesTheLineOutsideAnyRun(world, "app.test", "starting 2 test workers")
 
-      shouldHaveTheLineCapturedAgainstIt(Then, world, "app.test", "starting 2 test workers")
+      shouldHaveTheLineCapturedAgainstIt(Then, world.endTestCommandAndReadLinesCapturedAgainst, "app.test", "starting 2 test workers")
     }
 
     Scenario("Compiler output of a module that two selected test modules depend on is captured against the root") {
@@ -67,7 +67,7 @@ final class OutputCapturedOutsideARunSpec
 
       nestedTaskWritesTheLine(When, world, "checking", "app.test", "writes", "resolving app.test")
 
-      shouldHaveTheLineCapturedAgainstIt(Then, world, "app.test", "resolving app.test")
+      shouldHaveTheLineCapturedAgainstIt(Then, world.endTestCommandAndReadLinesCapturedAgainst, "app.test", "resolving app.test")
     }
 
     Scenario("Output of the check reaches Mill's console where the test command stops before the consolidation starts") {
@@ -135,7 +135,7 @@ final class OutputCapturedOutsideARunSpec
 
       whenCompilingFails(world, "app.test")
 
-      shouldNotHaveTheLineCapturedAgainstIt(Then, world, "app.test", "[error] app.test.compile task failed")
+      shouldNotHaveTheLineCapturedAgainstIt(Then, world.endTestCommandAndReadLinesCapturedAgainst, "app.test", "[error] app.test.compile task failed")
     }
 
     info("Rule: A captured line is the text that the task wrote")
