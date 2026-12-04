@@ -1,6 +1,6 @@
 # Mill's per-task failure lines in the nested evaluation
 
-This note covers, at Mill `1.3.1`, the release the plugin supports (`mill-plugin/README.md` line 9; `mill-plugin/.mill-version`):
+This note covers, at Mill `1.3.1`, the release the plugin supports (`mill-plugin/README.md` § What it supports; `mill-plugin/.mill-version`):
 
 - which lines Mill prints when a task of the test command's nested evaluation fails;
 - whether the failure the plugin attaches to the module carries what those lines report, stack trace included;
@@ -22,7 +22,7 @@ What Mill prints for a test run is in `.planning/event-stream-reporting/research
 | Tag | Source | Version |
 |---|---|---|
 | `[mill]` | <https://github.com/com-lihaoyi/mill> | tag `1.3.1` (`e5e91a4fac1edbfa1c8c96a3cf1c5f474579132f`) |
-| `[plugin]` | `mill-plugin/plugin/src/org/scalatest/mill/` in this repository | as committed on `feature/event-stream-reporting--root-output` |
+| `[plugin]` | `mill-plugin/plugin/src/org/scalatest/mill/` in this repository | branch `feature/event-stream-reporting--root-output` at `c49498d5c` |
 | `MCL` | `.planning/event-stream-reporting/research/mill-command-lifetime.md` | as committed |
 | `EPS` | `.planning/event-stream-reporting/research/emitter-plugin-spike.md` | as committed |
 | `MNMR` | `.planning/event-stream-reporting/research/mill-nested-module-run.md` | as committed |

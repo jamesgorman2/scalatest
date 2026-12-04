@@ -21,7 +21,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 ## Scope
 
 - Capturing the output that these write, other than the consolidated output itself:
-  - the test command's own task, while the consolidation is open;
+  - the test command's own task, on its own thread and on the threads that thread starts, while the consolidation is open;
   - each task of the evaluation of the selected modules' tests that Mill runs nested inside the test command, such as a selected module's compile and the task that runs the module's tests;
   - each task of the check that the test command makes of each selected JVM test module before the consolidation starts.
 - Capturing the output of each such task against the one selected test module whose tests depend on the task, and otherwise against the root.
@@ -29,7 +29,9 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 - Withholding captured output from Mill's console, so it appears once, in the consolidated output.
 - Withholding from Mill's console, without capturing them, Mill's own lines reporting that a task of a nested evaluation failed.
 - `mill-plugin/JSON.md` § Root states, in its entry for `output`, which output the test command captures against the root.
-- `mill-plugin/README.md` § Running the test command states that the human-readable output shows the root's line, `Consolidated tests:`, where a failure is attached to the root or output is captured against the root. It also states which output the test command captures against a module and which against the root.
+- `mill-plugin/README.md` § Running the test command states that the human-readable output shows the root's line, `Consolidated tests:`, where a failure is attached to the root or output is captured against the root.
+- `mill-plugin/README.md` § Running the test command states which output the test command captures against the root, and points to § Runs in the human-readable output for the output captured against a module.
+- `mill-plugin/JSON.md` § Module, in its entry for `output`, and `mill-plugin/README.md` § Runs in the human-readable output state that a module's own output is all the output captured against the module, such as the output of a compile that the module's tests depend on, not only what Mill's test discovery wrote.
 
 ### Out of scope
 
@@ -89,6 +91,7 @@ Feature: Output captured outside a run
     The consolidation starts once the test command has checked each selected JVM test module, before any test starts.
     The consolidation ends once every run has ended, before the test command writes the consolidated output.
     Output that the test command's own task writes before the consolidation starts is not captured, and reaches Mill's console.
+    Output that the test command's own task writes on a thread that existed before the test command started, such as a thread of Mill's task pool, is not captured, and reaches Mill's console.
     Output written after the consolidation ends is not captured, and reaches Mill's console.
 
     Scenario: AC-004 A compile warning written while the consolidation is open is withheld from Mill's console
