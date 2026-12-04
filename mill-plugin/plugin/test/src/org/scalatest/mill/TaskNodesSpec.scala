@@ -17,7 +17,7 @@ final class TaskNodesSpec extends AnyWordSpec with should.Matchers {
   "Task nodes" when {
     "a task is one of a selected module's goal tasks" should {
       "map it to that module" in {
-        taskNodes(Map(appTest -> Seq("check of app.test"))).of(TaskLabel("check of app.test")) shouldBe OutputNode.Module(appTest)
+        taskNodes(Map(appTest -> Seq("check of app.test"))).of(Some(TaskLabel("check of app.test"))) shouldBe OutputNode.Module(appTest)
       }
     }
 
@@ -27,7 +27,7 @@ final class TaskNodesSpec extends AnyWordSpec with should.Matchers {
           Map(appTest -> Seq("check of app.test", "test inputs of app.test")),
           Map("check of app.test" -> Seq("app.resolvedMvnDeps"), "test inputs of app.test" -> Seq("app.compile"), "app.compile" -> Seq("app.resolvedMvnDeps"))
         )
-        nodes.of(TaskLabel("app.resolvedMvnDeps")) shouldBe OutputNode.Module(appTest)
+        nodes.of(Some(TaskLabel("app.resolvedMvnDeps"))) shouldBe OutputNode.Module(appTest)
       }
     }
 
@@ -36,7 +36,13 @@ final class TaskNodesSpec extends AnyWordSpec with should.Matchers {
         taskNodes(Map(appTest -> Seq("check of app.test"))).holds(TaskLabel("lib.compile")) shouldBe false
       }
       "map its label to the root" in {
-        taskNodes(Map(appTest -> Seq("check of app.test"))).of(TaskLabel("lib.compile")) shouldBe OutputNode.Root
+        taskNodes(Map(appTest -> Seq("check of app.test"))).of(Some(TaskLabel("lib.compile"))) shouldBe OutputNode.Root
+      }
+    }
+
+    "given no label" should {
+      "map it to the root" in {
+        taskNodes(Map(appTest -> Seq("check of app.test"))).of(None) shouldBe OutputNode.Root
       }
     }
 
@@ -60,7 +66,7 @@ final class TaskNodesSpec extends AnyWordSpec with should.Matchers {
         original.holds(TaskLabel("run of app.test")) shouldBe false
       }
       "keep each goal task's node" in {
-        taskNodes(goalTasks).withRunTasks(runTasks).of(TaskLabel("test inputs of app.test")) shouldBe OutputNode.Module(appTest)
+        taskNodes(goalTasks).withRunTasks(runTasks).of(Some(TaskLabel("test inputs of app.test"))) shouldBe OutputNode.Module(appTest)
       }
     }
   }

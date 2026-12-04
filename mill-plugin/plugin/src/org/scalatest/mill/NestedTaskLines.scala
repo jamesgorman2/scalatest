@@ -17,7 +17,7 @@ private[mill] final class NestedTaskLines(taskNodes: TaskNodes[?], lineText: Tas
   def taskWrote(key: PromptKey, taskWrite: TaskWrite): Unit = {
     val capturedLines = lineText.capturedLinesOf(taskWrite)
     if (!isMillsTaskFailedLine(key, capturedLines)) {
-      capture.nestedTaskWrote(key, nodeOfTheTaskWritingUnder(key), capturedLines, taskWrite)
+      capture.nestedTaskWrote(key, taskNodes.of(labelOfTheTaskWritingUnder(key)), capturedLines, taskWrite)
     }
   }
 
@@ -29,8 +29,8 @@ private[mill] final class NestedTaskLines(taskNodes: TaskNodes[?], lineText: Tas
 
   // Uses the longest leading key whose label is a task's: a Task.fork.async logger writes under `<task key>-<label>`, and
   // its prompt line records a label that is not a task.
-  private def nodeOfTheTaskWritingUnder(key: PromptKey): OutputNode =
-    key.leadingKeys.iterator.flatMap(labels.get).find(taskNodes.holds).fold(OutputNode.Root)(taskNodes.of)
+  private def labelOfTheTaskWritingUnder(key: PromptKey): Option[TaskLabel] =
+    key.leadingKeys.iterator.flatMap(labels.get).find(taskNodes.holds)
 }
 
 private object NestedTaskLines {
