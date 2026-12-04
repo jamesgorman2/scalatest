@@ -10,7 +10,7 @@ import scala.collection.mutable
  * A test command's `TaskOutputCapture`, over a real consolidation and a recording console. Also holds the
  * `NestedTaskLines` of the check and run evaluations, over an in-memory task graph.
  */
-private[mill] final class TaskOutputWorld extends TaskOutputDriver {
+private[mill] final class TaskOutputWorld extends TaskOutputDriver with JvmTestModulesDriver {
 
   import InMemoryTask.*
   import TaskOutputWorld.*
@@ -21,7 +21,6 @@ private[mill] final class TaskOutputWorld extends TaskOutputDriver {
 
   private val tasks: InMemoryTaskGraph = new InMemoryTaskGraph
 
-  private val modulesOfTheBuild = mutable.LinkedHashSet.empty[ModuleName]
   private val runTaskLinesKeys = mutable.Map.empty[InMemoryTask, PromptKey]
   private var selection: Vector[ModuleName] = Vector.empty
   private var nestedEvaluations: Option[NestedEvaluations] = None
@@ -33,8 +32,6 @@ private[mill] final class TaskOutputWorld extends TaskOutputDriver {
   def runTaskLines: NestedTaskLines = startedNestedEvaluations.run
 
   override def millsConsoleLines: Seq[String] = console.lines
-
-  def addJvmTestModules(modules: Seq[String]): Unit = modulesOfTheBuild ++= modules.map(ModuleName(_))
 
   def addModuleDependency(dependents: Seq[String], dependency: String): Unit = {
     if (nestedEvaluations.isDefined) {
@@ -64,8 +61,7 @@ private[mill] final class TaskOutputWorld extends TaskOutputDriver {
     if (nestedEvaluations.isDefined) {
       throw new IllegalStateException("the test command is already running")
     }
-    val selected = modules.map(ModuleName(_)).toVector
-    require(selected.forall(modulesOfTheBuild.contains), s"the build has no module ${ selected.filterNot(modulesOfTheBuild.contains).map(_.value).mkString(", ") }")
+    val selected = modules.map(jvmTestModuleOfTheBuild).toVector
     selection = selected
     val taskNodes = tasks.taskNodesOf(selected)
     nestedEvaluations = Some(
@@ -102,6 +98,11 @@ private[mill] final class TaskOutputWorld extends TaskOutputDriver {
 
   def stopBeforeTheConsolidationStarts(): Unit = capture.testCommandStoppedBeforeTheConsolidationStarted()
 
+  def millsConsoleShowingEveryHeldWrite(): MillsConsoleDriver = {
+    stopBeforeTheConsolidationStarts()
+    this
+  }
+
   def nestedTaskWrites(node: OutputNode, text: String, stream: LineStream = LineStream.Stdout, key: PromptKey = TaskOutputWorld.taskKey): Unit =
     nestedTaskWritesInOneWrite(node, Seq(text), stream, key)
 
@@ -121,12 +122,12 @@ private[mill] final class TaskOutputWorld extends TaskOutputDriver {
   }
 
   def endTestCommandAndReadLinesCapturedAgainst(module: String): Seq[String] =
-    endTestCommand().capturedLinesOf(ModuleName(module)).map(TaskLineText.textWithoutLineEnding)
+    endTestCommand().capturedLinesOf(ModuleName(module)).map(_.textWithoutLineEnding)
 
   def endTestCommandAndReadStderrLinesCapturedAgainst(module: String): Seq[String] =
-    endTestCommand().capturedLinesOf(ModuleName(module)).collect { case line: CapturedLine.Stderr => TaskLineText.textWithoutLineEnding(line) }
+    endTestCommand().capturedLinesOf(ModuleName(module)).collect { case line: CapturedLine.Stderr => line.textWithoutLineEnding }
 
-  def endTestCommandAndReadLinesCapturedAgainstTheRoot(): Seq[String] = endTestCommand().capturedLines.map(TaskLineText.textWithoutLineEnding)
+  def endTestCommandAndReadLinesCapturedAgainstTheRoot(): Seq[String] = endTestCommand().capturedLines.map(_.textWithoutLineEnding)
 
   def consolidatedOutput: JsonOutputRoot = startedConsolidation.jsonOutput
 
@@ -167,16 +168,8 @@ private[mill] object TaskOutputWorld {
   def testCommandWritesTo(capture: TaskOutputCapture, text: String): Unit =
     capture.testCommandWrote(capturedLinesOf(Seq(text), LineStream.Stdout), taskWriteOf(Seq(text), LineStream.Stdout))
 
-  /** The task writes `lines` to stderr in one write, under `key`, whose prompt line shows the task's label. */
   def taskWrites(taskLines: NestedTaskLines, key: PromptKey, task: InMemoryTask, lines: Seq[String]): Unit = {
     taskLines.promptLineSet(key, task.label)
     taskLines.taskWrote(key, taskWriteOf(lines, LineStream.Stderr))
-  }
-
-  /** A world whose capture shows each write on the console as it arrives, as after the test command stops before the consolidation starts. */
-  def showingEveryWriteOnTheConsole(): TaskOutputWorld = {
-    val world = new TaskOutputWorld
-    world.capture.testCommandStoppedBeforeTheConsolidationStarted()
-    world
   }
 }

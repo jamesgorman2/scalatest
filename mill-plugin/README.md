@@ -141,7 +141,7 @@ For a change to one of these, run the tags of every suite that uses it, directly
 | Helper | Tags |
 |---|---|
 | `BspClientSession`, `BuildComparison`, `Durations`, `MillConsole` | `MillCoexistence` |
-| `CapturedOutputFixture` | `Capture` |
+| `CapturedOutputBuilds`, `CapturedOutputFixture` | `Capture` |
 | `CoreTestCommandStep`, `HumanReadableOutputFile`, `StackSuiteFixture` | `Json`, `HumanReadable` |
 | `EveryWorkerFixture`, `JUnitXmlReports`, `SingleModuleFixture`, `StepTable`, `WorkerLaunchRun` | `Workers` |
 | `SeveralModulesFixture` | `Arguments`, `Modules`, `Capture` |

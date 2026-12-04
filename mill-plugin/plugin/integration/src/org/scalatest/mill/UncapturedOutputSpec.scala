@@ -5,13 +5,10 @@ import org.scalatest.matchers.should
 import org.scalatest.mill.tags.Capture
 
 @Capture
-final class UncapturedOutputSpec extends AnyFreeSpec with should.Matchers with FixtureBuilds {
-
-  private def withCapturedOutputFixture[A](test: CapturedOutputFixture => A): A =
-    withFixtureBuild(FixtureName.capturedOutput)(build => test(CapturedOutputFixture(build)))
+final class UncapturedOutputSpec extends AnyFreeSpec with should.Matchers with CapturedOutputBuilds {
 
   "Output that the test command does not capture" - {
-    "reaches Mill's console after its nested evaluation has returned, where it is the check's and the test command stops before the consolidation starts" in {
+    "reaches Mill's console after the check returns, when the check wrote it and the test command stopped before the consolidation started" in {
       val result = withCapturedOutputFixture { fixture =>
         fixture.checkWritesTheLineThenTheTestCommandStops("resolving core.test")
         fixture.runTestCommandOn("core.test")
@@ -22,7 +19,7 @@ final class UncapturedOutputSpec extends AnyFreeSpec with should.Matchers with F
       }
     }
 
-    "reaches Mill's stderr where Mill writes it to stderr for the test command before the consolidation starts" in {
+    "reaches Mill's stderr when Mill writes it to stderr for the test command before the consolidation starts" in {
       val result = withCapturedOutputFixture { fixture =>
         fixture.addInputThatMillWarnsAboutTheFirstTimeItSerializesTheValue()
         fixture.serializeTheInputFirstBeforeTheConsolidationStarts()

@@ -1,13 +1,12 @@
 package org.scalatest.mill
 
 import org.scalatest.consolidation.ModuleName
-import scala.collection.mutable
 
 /**
  * A run of the test command over a build whose check writes through the check evaluation's `NestedTaskLines`, with a
  * real `TaskOutputCapture` over a recording console.
  */
-private[mill] final class CheckOutputWorld extends MillsConsoleDriver {
+private[mill] final class CheckOutputWorld extends MillsConsoleDriver with JvmTestModulesDriver {
 
   private val console = new RecordingTaskOutputConsole
 
@@ -17,36 +16,27 @@ private[mill] final class CheckOutputWorld extends MillsConsoleDriver {
 
   private val outputTargets = new RecordingOutputTargets
 
-  private val modulesOfTheBuild = mutable.LinkedHashSet.empty[ModuleName]
-
   private var selection: Vector[ModuleName] = Vector.empty
 
   private var checkWrites: Vector[(ModuleName, String)] = Vector.empty
 
   override def millsConsoleLines: Seq[String] = console.lines
 
-  def addJvmTestModules(modules: Seq[String]): Unit = modulesOfTheBuild ++= modules.map(ModuleName(_))
+  def selectTestModules(modules: Seq[String]): Unit = selection = modules.map(jvmTestModuleOfTheBuild).toVector
 
-  def runTestCommandOn(modules: Seq[String]): Unit = {
-    val selected = modules.map(ModuleName(_)).toVector
-    require(selected.forall(modulesOfTheBuild.contains), s"the build has no module ${ selected.filterNot(modulesOfTheBuild.contains).map(_.value).mkString(", ") }")
-    selection = selected
-  }
+  def addCheckWrite(module: String, line: String): Unit = checkWrites :+= ModuleName(module) -> line
 
-  def checkingWrote(module: String, line: String): Unit = checkWrites :+= ModuleName(module) -> line
-
-  /** Runs the test command, whose check of `module` writes `line`, to its end. */
-  def checkingWrites(module: String, line: String): Unit = {
-    checkingWrote(module, line)
+  def runTestCommandWhoseCheckWrites(module: String, line: String): Unit = {
+    addCheckWrite(module, line)
     execute(buildOfTheModules)
   }
 
-  /** Runs the test command, which stops before the consolidation starts, as the check finds that no selected module can run. */
-  def stopBeforeTheConsolidationStarts(): Unit =
+  /** The check finds that no selected module can run. */
+  def runTestCommandThatStopsBeforeTheConsolidationStarts(): Unit =
     execute(new RecordingTestCommandBuild(selectedJvmModules, checks = selection.map(_ -> CheckOutputWorld.checkWithoutThisRelease).toMap))
 
   def linesCapturedAgainst(module: String): Seq[String] =
-    JsonOutputRoot.read(outputTargets.written(TestCommandUnderTest.workspaceRoot.resolve(CheckOutputWorld.report))).capturedLinesOf(ModuleName(module)).map(TaskLineText.textWithoutLineEnding)
+    JsonOutputRoot.read(outputTargets.written(TestCommandUnderTest.workspaceRoot.resolve(CheckOutputWorld.report))).capturedLinesOf(ModuleName(module)).map(_.textWithoutLineEnding)
 
   private def buildOfTheModules: RecordingTestCommandBuild = new RecordingTestCommandBuild(selectedJvmModules)
 

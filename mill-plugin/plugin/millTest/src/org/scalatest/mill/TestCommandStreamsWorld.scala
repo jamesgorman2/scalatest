@@ -10,10 +10,9 @@ import mill.api.SystemStreamsUtils
 import mill.scalatest.MillTaskOutputConsole
 import mill.scalatest.RecordingPrompt
 import mill.scalatest.TestCommandLog
-import org.scalatest.consolidation.ModuleName
 import scala.collection.mutable
 
-private[mill] final class TestCommandStreamsWorld extends TaskOutputDriver {
+private[mill] final class TestCommandStreamsWorld extends TaskOutputDriver with JvmTestModulesDriver {
 
   private val millsStdout = new ByteArrayOutputStream
 
@@ -27,19 +26,12 @@ private[mill] final class TestCommandStreamsWorld extends TaskOutputDriver {
 
   private val capture = new TaskOutputCapture(new MillTaskOutputConsole(new TestCommandLog(new RecordingPrompt), millsStreams))
 
-  private val modulesOfTheBuild = mutable.LinkedHashSet.empty[ModuleName]
-
   private val tasksOnTheSameCommandLine = mutable.Map.empty[String, CompileOnTheSameCommandLine]
-
-  def addJvmTestModules(modules: Seq[String]): Unit = modulesOfTheBuild ++= modules.map(ModuleName(_))
 
   def compileOnTheSameCommandLine(module: String): Unit = tasksOnTheSameCommandLine.update(module, new CompileOnTheSameCommandLine)
 
-  override def openConsolidationOn(module: String): Unit = {
-    val testModule = ModuleName(module)
-    require(modulesOfTheBuild.contains(testModule), s"the build has no module $module")
-    capture.consolidationStarted(SelectedModulesConsolidation.start(Seq(testModule)))
-  }
+  override def openConsolidationOn(module: String): Unit =
+    capture.consolidationStarted(SelectedModulesConsolidation.start(Seq(jvmTestModuleOfTheBuild(module))))
 
   override def compilingWrites(module: String, lines: Seq[String]): Unit = {
     val compile = tasksOnTheSameCommandLine.getOrElse(module, throw new IllegalStateException(s"`$module` is not compiling on the same command line"))

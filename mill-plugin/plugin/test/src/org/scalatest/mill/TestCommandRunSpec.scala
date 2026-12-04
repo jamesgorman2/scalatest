@@ -326,7 +326,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
         val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withTestsFirstDoing(ModuleName("core.test"))(
           run.testCommandWrites("starting 2 test workers")
         )
-        run.jsonOutputOf(build, "core.test").capturedLines.map(TaskLineText.textWithoutLineEnding) shouldBe Seq("starting 2 test workers")
+        run.jsonOutputOf(build, "core.test").capturedLines.map(_.textWithoutLineEnding) shouldBe Seq("starting 2 test workers")
       }
     }
 

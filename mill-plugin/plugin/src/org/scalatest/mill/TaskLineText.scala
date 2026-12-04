@@ -28,9 +28,9 @@ private[mill] final class TaskLineText(val charset: Charset) {
     TaskLineText.escapeSequence.matcher(new String(lineBytes.toArray, charset)).replaceAll("")
 }
 
-private[mill] object TaskLineText {
+extension (line: CapturedLine) {
 
-  def textWithoutLineEnding(line: CapturedLine): String = {
+  private[mill] def textWithoutLineEnding: String = {
     val text = line match {
       case CapturedLine.Stdout(text) => text
       case CapturedLine.Stderr(text) => text
@@ -40,6 +40,9 @@ private[mill] object TaskLineText {
     else
       text.stripSuffix("\n")
   }
+}
+
+private[mill] object TaskLineText {
 
   /** A control sequence such as a colour, an operating system command such as a hyperlink, or any other escape sequence. */
   private val escapeSequence: Pattern = Pattern.compile("\u001b(?:\\[[0-?]*[ -/]*[@-~]|\\][^\u0007\u001b]*(?:\u0007|\u001b\\\\)|[ -/]*[0-~])")

@@ -23,7 +23,7 @@ final class NestedTaskLines(taskNodes: TaskNodes[?], lineText: TaskLineText, cap
 
   private def isMillsTaskFailedLine(key: PromptKey, capturedLines: Seq[CapturedLine]): Boolean =
     capturedLines match {
-      case Seq(line) => labels.get(key).exists(label => TaskLineText.textWithoutLineEnding(line) == s"[error] ${ label.value } task failed")
+      case Seq(line) => labels.get(key).exists(label => line.textWithoutLineEnding == s"[error] ${ label.value } task failed")
       case _ => false
     }
 

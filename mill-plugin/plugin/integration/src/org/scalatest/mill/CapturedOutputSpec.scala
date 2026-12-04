@@ -41,6 +41,9 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
     }
 
   Feature("Human-readable output of a run") {
+    info("The test command shows each run on Mill's console under its module's line, with the run's suites and tests and the lines that the run's worker wrote.")
+
+    info("Rule: A run's line holds what its worker wrote to stdout and stderr")
 
     Scenario("A test's stdout line is shown under Run 1:, with Mill's daemon", AreaTag.Capture) {
       val result = withSuitesUnderMillsDaemon("CalculatorSuite") { build =>
@@ -55,6 +58,8 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
         result.treeLines shouldBe calculatorSuiteOutput
       }
     }
+
+    info("Rule: The human-readable output on stdout is coloured whether or not Mill colours its own console output")
 
     Scenario("The human-readable output is the same, colours included, with Mill's colour on and off", AreaTag.Capture) {
       val outputs = inSharedBuildWithSuites("CalculatorSuite") { build =>

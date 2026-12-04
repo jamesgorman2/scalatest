@@ -8,21 +8,15 @@ import mill.scalatest.RecordingPrompt
 import mill.scalatest.TestCommandLog
 import org.scalatest.consolidation.JsonWriter
 import org.scalatest.consolidation.ModuleName
-import scala.collection.mutable
 
-private[mill] final class NestedEvaluationWorld {
+private[mill] final class NestedEvaluationWorld extends JvmTestModulesDriver {
 
   import NestedEvaluationWorld.*
 
-  private val modulesOfTheBuild = mutable.LinkedHashSet.empty[ModuleName]
-
   private var testCommand: Option[RunningTestCommand] = None
 
-  def addJvmTestModules(modules: Seq[String]): Unit = modulesOfTheBuild ++= modules.map(ModuleName(_))
-
   def runTestCommandOn(module: String, debugOutput: Boolean): Unit = {
-    val testModule = ModuleName(module)
-    require(modulesOfTheBuild.contains(testModule), s"the build has no module $module")
+    val testModule = jvmTestModuleOfTheBuild(module)
     require(testCommand.isEmpty, "the test command is already running")
     testCommand = Some(new RunningTestCommand(testModule, debugOutput))
   }
