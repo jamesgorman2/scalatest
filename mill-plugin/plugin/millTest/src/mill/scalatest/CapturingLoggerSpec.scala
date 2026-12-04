@@ -1,6 +1,5 @@
 package mill.scalatest
 
-import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
@@ -18,18 +17,12 @@ final class CapturingLoggerSpec extends AnyFreeSpec with should.Matchers {
 
     val logger: CapturingLogger = new CapturingLogger(new TestCommandLog(millsPrompt), passedOn.nestedTaskLines)
 
-    def nestedTaskWrites(text: String, logToOut: Boolean = false): Unit = logger.prompt.logPrefixedLine(nestedTaskKey, bytesOf(text), logToOut)
+    def nestedTaskWrites(text: String, logToOut: Boolean = false): Unit = logger.prompt.logPrefixedLine(nestedTaskKey, LogMessage.from(text), logToOut)
 
     def textsPassedOn: Seq[String] = passedOn.writes.map((_, taskWrite) => new String(taskWrite.bytes.toArray, StandardCharsets.UTF_8))
   }
 
   private val nestedTaskKey: Seq[String] = Seq("4", "12")
-
-  private def bytesOf(text: String): ByteArrayOutputStream = {
-    val bytes = new ByteArrayOutputStream
-    bytes.write(text.getBytes(StandardCharsets.UTF_8))
-    bytes
-  }
 
   "The capturing logger" - {
     "when a nested task writes a line" - {
@@ -72,7 +65,7 @@ final class CapturingLoggerSpec extends AnyFreeSpec with should.Matchers {
     "when the bytes of a write change after the call" - {
       "passes on the bytes as they were written" in {
         val underTest = new LoggerUnderTest
-        val bytes = bytesOf("[warn] unused import\n")
+        val bytes = LogMessage.from("[warn] unused import\n")
         underTest.logger.prompt.logPrefixedLine(nestedTaskKey, bytes, false)
         bytes.reset()
         bytes.write("reused by Mill\n".getBytes(StandardCharsets.UTF_8))

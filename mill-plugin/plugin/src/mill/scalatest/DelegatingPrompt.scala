@@ -4,11 +4,11 @@ import java.io.ByteArrayOutputStream
 import mill.api.Logger
 
 /**
- * A prompt that passes every member to `parent`. A logger of this package overrides only the members it changes.
+ * A prompt that passes every member to `parent`. A prompt of this package overrides only the members it changes.
  *
  * Not API: in this package only to implement Mill's `private[mill]` prompt members.
  */
-class DelegatingPrompt(parent: Logger.Prompt) extends Logger.Prompt {
+abstract class DelegatingPrompt(parent: Logger.Prompt) extends Logger.Prompt {
 
   def logLock[T](block: => T): T = parent.logLock(block)
 
