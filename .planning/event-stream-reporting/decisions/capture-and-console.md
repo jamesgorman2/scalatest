@@ -111,10 +111,10 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 
 **Alternatives**
 
-- Capturing each line against the task's node repeats the failure that the test command already attaches to the module, which names the same task and adds its error.
-- Leaving each line on Mill's console puts it among Mill's progress lines and outside the consolidated output, which this epic exists to stop.
+- Capturing each line against the task's node repeats the failure that the test command already attaches to the module. That failure names the same task and adds its error.
+- Leaving each line on Mill's console puts it among Mill's progress lines and outside the consolidated output. This epic exists to keep output out of Mill's console.
 
-**Reasoning** Each line reports only that a named task failed. The test command attaches a failure, naming the task and holding its error, to the module whose check or tests the failed task stopped, so dropping Mill's line loses nothing that the consolidated output does not already hold.
+**Reasoning** Each line reports only that a named task failed. The test command attaches a failure to the module whose check or tests the failed task stopped. That failure names the task and holds its error. Dropping Mill's line therefore loses nothing that the consolidated output does not already hold.
 
 **Costs** A task that writes the exact text of Mill's line itself loses that line. A reader of Mill's console no longer sees which task failed until the consolidated output is written.
 
@@ -124,16 +124,16 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 
 ---
 
-## Mill's own output written, while the consolidation is open, on the test command's own thread or in work that the thread hands to Mill's task pool is captured against the root (`../SPECIFICATION.md` R-050a).
+## While the consolidation is open, Mill's own output on the test command's own thread, or in work that the thread hands to Mill's task pool, is captured against the root (`../SPECIFICATION.md` R-050a).
 
 **Alternatives**
 
-- Leaving the test command's own writes on those threads uncaptured keeps Mill's output on the console, but leaves the test command's own output outside the consolidated output (R-097a).
+- Leaving the test command's own writes on the test command's own thread and its pool work uncaptured keeps Mill's output on the console, but leaves the test command's own output outside the consolidated output (`../SPECIFICATION.md` R-097a).
 - Telling Mill's writes apart from the test command's own is impossible: both reach the same `System.out`, `System.err` and `Console` on the same threads.
 
-**Reasoning** Capturing the test command's own output on those threads captures everything written on them, and the root is the only node that the test command's own output can be tied to.
+**Reasoning** Capturing the test command's own output on the test command's own thread and its pool work captures everything written there. The root is the only node that the test command's own output can be tied to.
 
-**Costs** Mill's own output on those threads leaves Mill's console and appears only under the root, once the consolidated output is written.
+**Costs** Mill's own output on the test command's own thread and its pool work leaves Mill's console and appears only under the root, once the consolidated output is written.
 
 **Settled by** per conversation
 
