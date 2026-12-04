@@ -21,7 +21,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 ## Scope
 
 - Capturing the output that these write, other than the consolidated output itself:
-  - the test command's own task, on its own thread and on the threads that thread starts, while the consolidation is open;
+  - the test command's own task, on its own thread, on the threads that thread starts and, through Scala's `Console`, on the threads of Mill's task pool that run work the test command hands to the pool, while the consolidation is open;
   - each task of the evaluation of the selected modules' tests that Mill runs nested inside the test command, such as a selected module's compile and the task that runs the module's tests;
   - each task of the check that the test command makes of each selected JVM test module before the consolidation starts.
 - Capturing the output of each such task against the one selected test module whose tests depend on the task, and otherwise against the root.
@@ -91,7 +91,8 @@ Feature: Output captured outside a run
     The consolidation starts once the test command has checked each selected JVM test module, before any test starts.
     The consolidation ends once every run has ended, before the test command writes the consolidated output.
     Output that the test command's own task writes before the consolidation starts is not captured, and reaches Mill's console.
-    Output that the test command's own task writes on a thread that existed before the test command started, such as a thread of Mill's task pool, is not captured, and reaches Mill's console.
+    Output that the test command's own task writes to `System.out` or `System.err` on a thread that existed before the test command started, such as a thread of Mill's task pool, is not captured, and reaches Mill's console.
+    Output that the test command's own task writes through Scala's `Console` while the consolidation is open is captured, including on a thread of Mill's task pool that runs work the test command handed to the pool.
     Output written after the consolidation ends is not captured, and reaches Mill's console.
 
     Scenario: AC-004 A compile warning written while the consolidation is open is withheld from Mill's console

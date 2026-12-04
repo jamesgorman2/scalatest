@@ -69,18 +69,22 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 
 ---
 
-## The test command captures its own `System.out` and `System.err` by setting `SystemStreams.current` around its body.
+## The test command captures its own `System.out`, `System.err` and Scala `Console` writes by setting `SystemStreams.current` and `Console` around its body.
 
 **Alternatives**
 
 - `System.setOut` and `System.setErr` replace the streams of every thread in Mill's JVM, including other commands' and the daemon's.
 - Leaving the test command's own streams uncaptured leaves their output outside the consolidated output, against the specification's Scope.
+- Setting `SystemStreams.current` alone leaves Scala's `println` and `Console` writes going to the `Console` that Mill bound for the test command's task, so they never reach the capture.
 
-**Reasoning** Mill's process-wide `System.out` and `System.err` write to `SystemStreams.current`, which the plugin already sets to capture test discovery's writes. Setting `SystemStreams.current` affects only the test command's thread and the threads started from it.
+**Reasoning** Mill's process-wide `System.out` and `System.err` write to `SystemStreams.current`, which the plugin already sets to capture test discovery's writes. Setting `SystemStreams.current` and `Console` affects only the test command's thread and the threads started from it, and Mill's executor runs each job under the `Console` of the thread that submitted it.
 
-**Costs** A write from a thread that existed before the test command started, such as a pooled thread running the test command's callback, is not captured and reaches Mill's console.
+**Costs** A write to `System.out` or `System.err` from a thread that existed before the test command started, such as a thread of Mill's task pool, is not captured and reaches Mill's console.
 
-**Settled by** [Plan: Root output](https://github.com/jamesgorman2/scalatest/issues/369).
+**Settled by**
+
+- [Plan: Root output](https://github.com/jamesgorman2/scalatest/issues/369).
+- per conversation
 
 **See** `mill-plugin/plugin/src/org/scalatest/mill/MillWorkerLauncher.scala`, `MillWorkerLauncher.discover`.
 
