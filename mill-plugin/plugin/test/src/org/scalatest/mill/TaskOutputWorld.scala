@@ -54,7 +54,7 @@ private[mill] final class TaskOutputWorld {
   /** Compiling `module` fails, and Mill writes its line reporting that the compile failed. */
   def compilingFails(module: String): Unit = {
     val compile = Compile(ModuleName(module))
-    taskOfTheRunWrites(compile, Seq(s"[error] ${ compile.label.value } task failed"))
+    taskOfTheRunWrites(compile, Seq(taskFailedLineOf(compile.label)))
   }
 
   def millsTestRunnerWritesOutsideAnyRun(module: String, line: String): Unit = taskOfTheRunWrites(Run(ModuleName(module)), Seq(line))
@@ -154,6 +154,9 @@ private[mill] object TaskOutputWorld {
   val yellow: String = "\u001b[33m"
 
   val reset: String = "\u001b[0m"
+
+  /** Mill's uncoloured line reporting that the task with `label` failed. */
+  def taskFailedLineOf(label: TaskLabel): String = s"[error] ${ label.value } task failed"
 
   /** The write of `lines` as a task makes it, each line with its line terminator. */
   def taskWriteOf(lines: Seq[String], stream: LineStream): TaskWrite =

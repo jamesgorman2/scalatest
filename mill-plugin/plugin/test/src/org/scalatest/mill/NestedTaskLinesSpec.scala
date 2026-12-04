@@ -6,6 +6,7 @@ import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.InMemoryTask.Check
 import org.scalatest.mill.InMemoryTask.Compile
+import org.scalatest.mill.TaskOutputWorld.taskFailedLineOf
 import org.scalatest.mill.TaskOutputWorld.taskWriteOf
 
 final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
@@ -13,6 +14,10 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
   private val appTest: ModuleName = ModuleName("app.test")
 
   private val libTest: ModuleName = ModuleName("lib.test")
+
+  private val appTestCompile: TaskLabel = Compile(appTest).label
+
+  private val libTestCompile: TaskLabel = Compile(libTest).label
 
   private val red: String = "\u001b[31m"
 
@@ -37,8 +42,8 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
     "where a write's key starts with several recorded keys" - {
       "capture the write against the node of the longest one whose label is a task's" in {
         val world = worldRunningOnAppTestAndLibTest()
-        world.runTaskLines.promptLineSet(key("1"), Compile(libTest).label)
-        world.runTaskLines.promptLineSet(key("1", "3"), Compile(appTest).label)
+        world.runTaskLines.promptLineSet(key("1"), libTestCompile)
+        world.runTaskLines.promptLineSet(key("1", "3"), appTestCompile)
         world.runTaskLines.promptLineSet(key("1", "3", "zinc"), TaskLabel("zinc"))
         writesTheLine(world.runTaskLines, key("1", "3", "zinc"), "compiling 3 Scala sources")
         world.endTestCommandAndReadLinesCapturedAgainst("app.test") shouldBe Seq("compiling 3 Scala sources")
@@ -48,7 +53,7 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
     "where a write's key shares only the first characters of a recorded key's last part" - {
       "capture the write against the root" in {
         val world = worldRunningOnAppTestAndLibTest()
-        world.runTaskLines.promptLineSet(key("1", "1"), Compile(appTest).label)
+        world.runTaskLines.promptLineSet(key("1", "1"), appTestCompile)
         writesTheLine(world.runTaskLines, key("1", "12"), "compiling 3 Scala sources")
         world.endTestCommandAndReadLinesCapturedAgainstTheRoot() shouldBe Seq("compiling 3 Scala sources")
       }
@@ -57,8 +62,8 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
     "where a key's label is recorded again" - {
       "capture a later write against the node of the latest label" in {
         val world = worldRunningOnAppTestAndLibTest()
-        world.runTaskLines.promptLineSet(key("1", "1"), Compile(libTest).label)
-        world.runTaskLines.promptLineSet(key("1", "1"), Compile(appTest).label)
+        world.runTaskLines.promptLineSet(key("1", "1"), libTestCompile)
+        world.runTaskLines.promptLineSet(key("1", "1"), appTestCompile)
         writesTheLine(world.runTaskLines, key("1", "1"), "compiling 3 Scala sources")
         world.endTestCommandAndReadLinesCapturedAgainst("app.test") shouldBe Seq("compiling 3 Scala sources")
       }
@@ -77,8 +82,8 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
     "where Mill's line reporting a failed task has no colour and ends in a carriage return and a line end" - {
       "drop it" in {
         val world = worldRunningOnAppTestAndLibTest()
-        world.runTaskLines.promptLineSet(key("1", "1"), Compile(appTest).label)
-        writesTheLine(world.runTaskLines, key("1", "1"), s"[error] ${ Compile(appTest).label.value } task failed\r")
+        world.runTaskLines.promptLineSet(key("1", "1"), appTestCompile)
+        writesTheLine(world.runTaskLines, key("1", "1"), s"${ taskFailedLineOf(appTestCompile) }\r")
         neitherShownNorCaptured(world)
       }
     }
@@ -86,8 +91,8 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
     "where a write of several lines starts with the text of Mill's line reporting that its task failed" - {
       "capture every line" in {
         val world = worldRunningOnAppTestAndLibTest()
-        val failedLine = s"[error] ${ Compile(appTest).label.value } task failed"
-        world.runTaskLines.promptLineSet(key("1", "1"), Compile(appTest).label)
+        val failedLine = taskFailedLineOf(appTestCompile)
+        world.runTaskLines.promptLineSet(key("1", "1"), appTestCompile)
         world.runTaskLines.taskWrote(key("1", "1"), taskWriteOf(Seq(failedLine, "[error] one error found"), LineStream.Stderr))
         world.endTestCommand().capturedLinesOf(appTest) shouldBe Seq(CapturedLine.Stderr(s"$failedLine\n"), CapturedLine.Stderr("[error] one error found\n"))
       }
@@ -96,8 +101,8 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
     "where Mill's line reporting that a task failed is written under a longer key than the task's" - {
       "capture it" in {
         val world = worldRunningOnAppTestAndLibTest()
-        val failedLine = s"[error] ${ Compile(appTest).label.value } task failed"
-        world.runTaskLines.promptLineSet(key("1", "1"), Compile(appTest).label)
+        val failedLine = taskFailedLineOf(appTestCompile)
+        world.runTaskLines.promptLineSet(key("1", "1"), appTestCompile)
         writesTheLine(world.runTaskLines, key("1", "1", "zinc"), failedLine)
         world.endTestCommandAndReadLinesCapturedAgainst("app.test") shouldBe Seq(failedLine)
       }
@@ -106,8 +111,8 @@ final class NestedTaskLinesSpec extends AnyFreeSpec with should.Matchers {
     "where a line reports that a task other than the writing task failed" - {
       "capture it" in {
         val world = worldRunningOnAppTestAndLibTest()
-        val otherTaskFailed = s"[error] ${ Compile(libTest).label.value } task failed"
-        world.runTaskLines.promptLineSet(key("1", "1"), Compile(appTest).label)
+        val otherTaskFailed = taskFailedLineOf(libTestCompile)
+        world.runTaskLines.promptLineSet(key("1", "1"), appTestCompile)
         writesTheLine(world.runTaskLines, key("1", "1"), otherTaskFailed)
         world.endTestCommandAndReadLinesCapturedAgainst("app.test") shouldBe Seq(otherTaskFailed)
       }

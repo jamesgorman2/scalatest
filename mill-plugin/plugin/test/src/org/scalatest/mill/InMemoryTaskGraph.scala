@@ -3,7 +3,6 @@ package org.scalatest.mill
 import org.scalatest.consolidation.ModuleName
 import scala.collection.mutable
 
-/** A task of a build held in an `InMemoryTaskGraph`. */
 private[mill] enum InMemoryTask {
   case Compile(module: ModuleName)
   case Check(module: ModuleName)
