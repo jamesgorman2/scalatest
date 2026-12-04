@@ -64,7 +64,7 @@ So the passed logger's `prompt.logPrefixedLine` is the single point every nested
 
 - `contextLogger.withPromptLine` calls `prompt.setPromptLine(logKey, keySuffix, message)` before the task body runs (`LOG` lines 27–31; `EX` lines 289–298). `message` is `terminal.toString`.
   - For a named task this is its segments, such as `app.compile` (`core/api/src/mill/api/Task.scala` line 471).
-  - For a `Task.Anon` it is `Task.Anon@<identity hash>(<enclosing>)` (`Task.scala` lines 551–552). The plugin holds its own goal tasks, so it can compute their strings.
+  - For a `Task.Anon` it is `Task.Anon@<identity hash>(<enclosing>)` (`Task.scala` lines 551–552). The plugin holds each module's own tasks, so it can compute their strings.
 - This call is made whether or not the ticker is on (`EX` line 298); Mill itself records the pair in `seenIdentifiers` (`PL` line 285).
 - *Observed* on Mill 1.3.1, with the ticker on and off: every `logPrefixedLine` call's key had an earlier `setPromptLine` for exactly that key, carrying the task's label.
 - Keys count from 1 in each `execute0Once` (`EX` lines 177, 282–287), so the two nested evaluations, and a retried one (`EX` lines 158–162), reuse keys. *Inferred:* the wrapper must take the mapping from the latest `setPromptLine` for a key, or use one wrapper per `execute`.
