@@ -120,7 +120,7 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 
 **Settled by** [Mill's per-task failure lines in the nested evaluation](https://github.com/jamesgorman2/scalatest/issues/371).
 
-**See** `../root-output/research/mill-task-failure-lines.md` § 2, § 3.
+**See** `../research/mill-task-failure-lines.md` § 2, § 3.
 
 ---
 
@@ -137,6 +137,6 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 
 **Settled by** per conversation
 
-**See** `../root-output/TECHNICAL-DESIGN-DECISIONS.md` § The test command captures its own `System.out`, `System.err`, Scala `Console` and `os.Inherit` writes by running its body under Mill's `SystemStreamsUtils.withStreams`.
+**See** `TestCommand.withOwnStreamsCaptured` in `mill-plugin/plugin/src/org/scalatest/mill/TestCommand.scala`. It runs the test command's body under Mill's `SystemStreamsUtils.withStreams`, which binds `System.out`, `System.err`, Scala `Console` and `os.Inherit` for the test command's thread and for the work that thread hands to Mill's task pool.
 
 ---
