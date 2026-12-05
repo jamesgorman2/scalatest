@@ -55,7 +55,7 @@ Pass `--compat` to either script to also run the Dotty compatibility test suites
 
 This should be run in the foreground.
 
-For a change to one area of the Mill plugin, run `plugin.test`, the core set and that area's tag instead. Some changes need every plugin test.
+For a change to one area of the Mill plugin, run `plugin.test`, `plugin.millTest`, the core set and that area's tag instead. Some changes need every plugin test.
 
 Before any plugin test, republish the fork and the library if you changed `build.sbt` or anything under `dotty/`, `jvm/`, `project/` or `scalatest-doc/`.
 

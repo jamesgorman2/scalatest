@@ -158,6 +158,13 @@ final class FixtureBuild(tester: IntegrationTester) {
   // `resolve _` compiles the build, so a later command's output holds no compile messages.
   def compile(): Unit = requireCompiled(tester.eval(compilingArguments))
 
+  /**
+   * Compiles the test modules, so that a test command run after it compiles nothing and captures no compiler output
+   * against them.
+   */
+  def compileTestModules(modules: String*): Unit =
+    requireCompiled(tester.eval(FixtureBuild.oneCommandLineOf(modules.map(module => s"$module.compile"))))
+
   private val compilingArguments: Seq[String] = Seq("resolve", "_")
 
   private def requireCompiled(result: IntegrationTester.EvalResult): Unit =
@@ -174,6 +181,9 @@ final class FixtureBuild(tester: IntegrationTester) {
 object FixtureBuild {
 
   def jobsArguments(jobs: Int): Seq[String] = Seq("-j", jobs.toString)
+
+  // Mill runs tasks that `+` separates on one command line in turn.
+  private def oneCommandLineOf(tasks: Seq[String]): Seq[String] = tasks.take(1) ++ tasks.drop(1).flatMap(task => Seq("+", task))
 
   private val lineFeed: String = "\n"
 

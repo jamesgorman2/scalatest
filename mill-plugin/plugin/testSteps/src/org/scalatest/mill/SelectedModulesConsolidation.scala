@@ -1,0 +1,15 @@
+package org.scalatest.mill
+
+import java.time.Instant
+import org.scalatest.consolidation.BuildTool
+import org.scalatest.consolidation.Consolidation
+import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.ModuleSelector
+
+/** The consolidation of a test command whose module selectors each name one selected test module. */
+private[mill] object SelectedModulesConsolidation {
+
+  def moduleSelectorsOf(modules: Seq[ModuleName]): Vector[ModuleSelector] = modules.map(module => ModuleSelector(module.value, Vector(module))).toVector
+
+  def start(modules: Seq[ModuleName]): Consolidation = Consolidation.start(moduleSelectorsOf(modules), BuildTool("Mill", "1.3.1"), () => Instant.EPOCH)
+}

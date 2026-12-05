@@ -28,7 +28,7 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 - The exit of a Scala.js VM's launcher on Windows was signalled up to 16 ms before the VM's.
 - The run's own last line ends only a run that finishes.
 
-**Reasoning** `ProcessHandle.onExit` signalled the end of every JVM worker, Node VM and native binary on Windows and on Linux, under `NodeJs` and `JsDom`, after a normal exit, a halt or self-kill, and a forced kill alike. It needs only the process's PID and start time, not how the run ended. The launcher's header, written before the VM or binary runs, gives the PID and start time on Scala.js and for a Native binary that dies before any run exists in it. In 24 Scala.js runs the reader was still behind at the exit, though no byte reached a file after it, so after the exit the plugin reads to the end of the file. On Scala.js and Native, Mill's test task gives each process one run (`../ARCHITECTURE.md` § External systems), so its exit is that run's end.
+**Reasoning** `ProcessHandle.onExit` signalled the end of every JVM worker, Node VM and native binary on Windows and on Linux, under `NodeJs` and `JsDom`, after a normal exit, a halt or self-kill, and a forced kill alike. It needs only the process's PID and start time, not how the run ended. The launcher's header, written before the VM or binary runs, gives the PID and start time on Scala.js and for a Native binary that dies before any run exists in it. In 24 Scala.js runs the reader was still behind at the exit, though no byte reached a file after it, so after the exit the plugin reads to the end of the file. On Scala.js and Native, Mill's test task gives each process one run (`../ARCHITECTURE-EXTERNAL-SYSTEMS.md`), so its exit is that run's end.
 
 **Costs** It relies on every run's process running on the same machine as Mill's process, and on the start time to tell the run's process from a later one that reuses its PID. A JVM worker that dies before the `runStarted` event does not give a PID, so the plugin takes that worker's end from the return of `callTestRunnerSubprocess`, a second signal on the JVM. The Scala.js and Native adapters can host several runs in one process. No path in Mill was found that does so, but if one did, a run's stream would end only when that process exits, after every run it hosts.
 
@@ -115,7 +115,7 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 
 **Alternatives** Folding the run events into the `runStarted` and `runEnded` events needs a new kind of consolidator event for `RunStarting`, which, where a runner sends it, follows the `runStarted` event.
 
-**Reasoning** The run events already reach the emitter by the hand-off for events sent outside every structure wrapper (`architecture-test-structure.md` "Events sent outside every structure wrapper reach the emitter…"), so the emitter writes them like any other ScalaTest event assigned to the run. The `runEnded` event does not need a run event, so a run whose runner sends none still ends (`../ARCHITECTURE.md` § APIs § The emitter and the Mill plugin).
+**Reasoning** The run events already reach the emitter by the hand-off for events sent outside every structure wrapper (`architecture-test-structure.md` "Events sent outside every structure wrapper reach the emitter…"), so the emitter writes them like any other ScalaTest event assigned to the run. The `runEnded` event does not need a run event, so a run whose runner sends none still ends (`../ARCHITECTURE-APIS.md` § The emitter and the Mill plugin).
 
 **Costs** A run whose event stream contains its closing run event but no `runEnded` event does not finish, though that event says how it ended. This happens when the `runEnded` event is torn or the process dies between the two writes.
 
@@ -130,7 +130,7 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 - Round-trip tests in one build pass even where the builds of core that write and read an event log disagree, and never feed the decoder a torn last line.
 - End-to-end tests alone cannot produce a torn last line on demand, and a failure does not say which side drifted.
 
-**Reasoning** The encoder runs in the run's process, on core's build for the module's runtime, and the decoder in Mill's JVM on core's JVM build (`../ARCHITECTURE.md` § Modules § Mill plugin), so within one release they are separate components whose only interface is the format. Testing each side against expected text in that format covers every pairing of those builds, and lets the decoder's tests feed it what a dying run leaves.
+**Reasoning** The encoder runs in the run's process, on core's build for the module's runtime, and the decoder in Mill's JVM on core's JVM build (`../ARCHITECTURE-MODULES.md` § Mill plugin), so within one release they are separate components whose only interface is the format. Testing each side against expected text in that format covers every pairing of those builds, and lets the decoder's tests feed it what a dying run leaves.
 
 **Costs** The format must be written down, and every change to it updates the expected text of both sides' tests.
 
@@ -159,7 +159,7 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 
 **Reasoning** A shared `Stopper` keeps the suites not yet started from starting, as `Runner` does, and lets `done` send `RunStopped`, which the emitter writes as a stopped run. `../SPECIFICATION.md` R-051 requires only that the build tool still receives test-interface events with the emitter on, not that they are the events it receives with the emitter off. With the emitter off each suite keeps its own `Stopper`, so `../SPECIFICATION.md` R-150 to R-152 hold.
 
-**Costs** After a stop, the build tool does not receive test-interface events for the run's suites that had not started. A JVM worker whose run was stopped goes on claiming classes from Mill's test queue and runs none of them, so the library must report each such class as not run (`../ARCHITECTURE.md` § Modules § Consolidation library, Runs that do not complete).
+**Costs** After a stop, the build tool does not receive test-interface events for the run's suites that had not started. A JVM worker whose run was stopped goes on claiming classes from Mill's test queue and runs none of them, so the library must report each such class as not run (`../ARCHITECTURE-MODULES.md` § Consolidation library, Runs that do not complete).
 
 **Settled by** [Formatting, filtering and human-readable output to a file](https://github.com/jamesgorman2/scalatest/issues/269).
 

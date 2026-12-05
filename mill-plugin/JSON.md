@@ -18,7 +18,12 @@ The consolidation as a whole, holding its modules.
 - `endedAt` — integer, epoch milliseconds: the time at which the consolidation ended, by the same clock.
 - `duration` — integer, milliseconds: `endedAt` less `startedAt`.
 - `contents` — array of [Module](#module) objects: the root's modules. Empty where there are none.
-- `output` — array of one or more [Captured output](#captured-output) items: the output captured against the root rather than against any module or run, in the order it was written. The test command captures none against the root. Absent where there is none.
+- `output` — array of one or more [Captured output](#captured-output) items: the output captured against the root rather than against any module or run, in the order it was written. Under the test command ([README.md](README.md) § Running the test command), this is:
+  - the output of each task, such as a compile, that the tests of two or more selected test modules depend on, or that no selected test module's tests depend on;
+  - the output of the test command's own task, while the consolidation is open;
+  - what Mill writes directly to stdout or stderr, rather than through its logger, on the test command's thread or in work that thread hands to Mill's task pool, while the consolidation is open.
+
+  Absent where there is none.
 
 ## Build tool
 
@@ -52,7 +57,7 @@ A build tool's unit of build, holding the runs its tests produced.
 - `endedAt` — integer, epoch milliseconds: the time at which the caller last ended the module, by the same clock. Absent where the caller did not end it after last starting it.
 - `duration` — integer, milliseconds: `endedAt` less `startedAt`. Present exactly when both `startedAt` and `endedAt` are.
 - `contents` — array of [Run node](#run-node) objects, one for each of the module's runs. Empty where it has none, as where its tests did not start.
-- `output` — array of one or more [Captured output](#captured-output) items: the output captured against the module rather than against any of its runs, in the order it was written. Under the test command, this is what Mill's test discovery wrote for the module. Absent where there is none.
+- `output` — array of one or more [Captured output](#captured-output) items: the output captured against the module rather than against any of its runs, in the order it was written. Under the test command, this includes Mill's test discovery output for the module and the output of a compile that only this module's tests depend on ([README.md](README.md) § Running the test command). Absent where there is none.
 
 ## Run node
 
@@ -159,11 +164,11 @@ One `info`, `alert`, `note` or `markup` call's `InfoProvided`, `AlertProvided`, 
 
 ## Captured output
 
-One line captured from a process's stdout or stderr, as an item of an `output`. Joined in order, the `text` of one stream's items in an `output` is what was captured from that stream.
+One captured line, as an item of an `output`. Joined in order, the `text` of one stream's items in an `output` is everything captured for that stream.
 
 - `kind` — string, always `stdio`.
-- `stream` — string: the stream the line was captured from, `stdout` or `stderr`.
-- `text` — string: the line as the process wrote it, with its line terminator where it has one.
+- `stream` — string: the stream the line is captured as, `stdout` or `stderr`.
+- `text` — string: the line's text, with its line ending where it has one. Under the test command, a line captured outside a run, other than what Mill's test discovery writes to stdout or stderr, has its colour codes removed ([README.md](README.md) § Running the test command).
 
 ## Throwable
 

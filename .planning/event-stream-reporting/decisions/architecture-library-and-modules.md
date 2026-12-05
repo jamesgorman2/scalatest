@@ -42,7 +42,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 **Alternatives** An sbt subproject of the existing build keeps one build, but no known Mill 1.x plugin is built with sbt, and Mill's testkit, its `Task` and `Discover` macros and its plugin artifact naming are untried under sbt.
 
-**Reasoning** A Mill build meets the Scala version and testkit needs in `../ARCHITECTURE.md` § Modules § Mill plugin the way every known Mill 1.x plugin does.
+**Reasoning** A Mill build meets the Scala version and testkit needs in `../ARCHITECTURE-MODULES.md` § Mill plugin the way every known Mill 1.x plugin does.
 
 **Costs** Two builds are kept in step, and a release must publish scalatest-core and the consolidation library before it builds the plugin. The plugin's build also compiles the Windows Scala.js launcher, with a C toolchain that targets Windows, to ship in the plugin jar.
 

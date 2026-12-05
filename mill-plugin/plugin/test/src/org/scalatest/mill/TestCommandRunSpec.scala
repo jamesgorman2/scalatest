@@ -1,7 +1,9 @@
 package org.scalatest.mill
 
+import java.nio.charset.StandardCharsets
 import java.nio.file.Path
 import org.scalatest.Inside
+import org.scalatest.consolidation.CapturedLine
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.matchers.should
@@ -72,10 +74,56 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     }
   }
 
-  private def jsonOutputOf(build: TestCommandBuild[Unit], modules: String*): JsonOutputRoot = {
+  private def jsonOutputOf(build: TestCommandBuild[Unit], modules: String*): JsonOutputRoot =
+    jsonOutputOver(outputTargets => new TestCommandUnderTest(build, outputTargets.at), modules*)
+
+  private def jsonOutputOver(testCommandWritingTo: RecordingOutputTargets => TestCommandUnderTest, modules: String*): JsonOutputRoot = {
     val outputTargets = new RecordingOutputTargets
-    new TestCommandUnderTest(build, outputTargets.at).execute(modules ++ Seq("-fJ", "report.json")*)
+    testCommandWritingTo(outputTargets).execute(modules ++ Seq("-fJ", "report.json")*)
     JsonOutputRoot.read(outputTargets.written(TestCommandUnderTest.workspaceRoot.resolve("report.json")))
+  }
+
+  /** The capture of one run of the test command, over a recording console. */
+  private final class CaptureOfOneRun {
+
+    val console: RecordingTaskOutputConsole = new RecordingTaskOutputConsole
+
+    val capture: TaskOutputCapture = new TaskOutputCapture(console)
+
+    def nestedTaskOfModuleWrites(module: String, line: String): Unit = TaskOutputWorld.nestedTaskWritesInOneWriteTo(capture, OutputNode.Module(ModuleName(module)), Seq(line))
+
+    def testCommandWrites(line: String): Unit = TaskOutputWorld.testCommandWritesTo(capture, line)
+
+    private val ownStdout: TestCommandStream = new TestCommandStream(LineStream.Stdout, TaskOutputWorld.lineText, capture)
+
+    private val ownStderr: TestCommandStream = new TestCommandStream(LineStream.Stderr, TaskOutputWorld.lineText, capture)
+
+    /** The test command writes `text` to its own stdout, which passes on each line once it is whole. */
+    def testCommandPrints(text: String): Unit = ownStdout.write(text.getBytes(StandardCharsets.UTF_8))
+
+    /** The test command ends its own stdout, as it does once its body has returned or thrown. */
+    def testCommandEndsItsStdout(): Unit = ownStdout.end()
+
+    def buildWhoseCheckPrints(text: String): RecordingTestCommandBuild =
+      new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withCheckFirstDoing(testCommandPrints(text))
+
+    def buildWhoseTestsPrint(text: String): RecordingTestCommandBuild =
+      new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withTestsFirstDoing(ModuleName("core.test"))(testCommandPrints(text))
+
+    def testCommandOver(
+        build: TestCommandBuild[Unit],
+        outputTargets: RecordingOutputTargets = new RecordingOutputTargets,
+        writeStdout: String => Unit = _ => ()
+    ): TestCommandUnderTest =
+      new TestCommandUnderTest(
+        build,
+        outputTargets.at,
+        writeStdout = writeStdout,
+        newCapture = () => capture,
+        withPartialLinesPassed = [A] => (action: () => A) => TestCommandStream.withPartialLinesPassed(ownStdout, ownStderr)(action())
+      )
+
+    def jsonOutputOf(build: TestCommandBuild[Unit], module: String): JsonOutputRoot = jsonOutputOver(testCommandOver(build, _), module)
   }
 
   private def testCommandRecording(steps: RecordedSteps): TestCommandUnderTest = {
@@ -266,6 +314,112 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     "no module fails, and the outputs are written" should {
       "succeed" in {
         new TestCommandUnderTest(new RecordingTestCommandBuild(Seq(jvmModule("alpha.test")))).execute("alpha.test", "-fJ", "report.json") shouldBe Right(())
+      }
+    }
+  }
+
+  "A test command run's capture of its tasks' output" when {
+    "the check writes a line, then throws" should {
+      "show the line on the console and let what the check threw escape" in {
+        val run = new CaptureOfOneRun
+        val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withCheckFirstDoing {
+          run.nestedTaskOfModuleWrites("core.test", "resolving core.test")
+          throw new IllegalStateException("the check broke")
+        }
+        the[IllegalStateException] thrownBy run.testCommandOver(build).execute("core.test") should have message "the check broke"
+        run.console.lines shouldBe Seq("resolving core.test")
+      }
+    }
+
+    "the test command writes a line while a module's tests run" should {
+      "capture the line against the root, as the consolidation started before the tests" in {
+        val run = new CaptureOfOneRun
+        val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withTestsFirstDoing(ModuleName("core.test"))(
+          run.testCommandWrites("starting 2 test workers")
+        )
+        run.jsonOutputOf(build, "core.test").capturedLines.map(_.textWithoutLineEnding) shouldBe Seq("starting 2 test workers")
+      }
+    }
+
+    "the test command writes a line as it writes the consolidated output" should {
+      "show the line on the console, as the consolidation has ended" in {
+        val run = new CaptureOfOneRun
+        run.testCommandOver(new RecordingTestCommandBuild(Seq(jvmModule("core.test"))), writeStdout = _ => run.testCommandWrites("closing 2 test workers"))
+          .execute("core.test")
+        run.console.lines should contain("closing 2 test workers")
+      }
+
+      "show the line on the console after a root failure" in {
+        val run = new CaptureOfOneRun
+        val build = ThrowingTestCommandBuild.evaluationThrowing(
+          new RecordingTestCommandBuild(Seq(jvmModule("core.test"))),
+          modulesWhoseTestsEnd = Set.empty,
+          thrown = new IllegalStateException("evaluator lost")
+        )
+        run.testCommandOver(build, writeStdout = _ => run.testCommandWrites("closing 2 test workers")).execute("core.test")
+        run.console.lines should contain("closing 2 test workers")
+      }
+    }
+
+    "the test command's own stdout holds a partial line when the consolidation starts" should {
+      "show the partial line on the console" in {
+        val run = new CaptureOfOneRun
+        run.testCommandOver(run.buildWhoseCheckPrints("resolving ")).execute("core.test")
+        run.console.lines shouldBe Seq("resolving ")
+      }
+      "capture the rest of the line against the root as a line of its own" in {
+        val run = new CaptureOfOneRun
+        val build = run.buildWhoseCheckPrints("resolving ")
+          .withTestsFirstDoing(ModuleName("core.test"))(run.testCommandPrints("core.test\n"))
+        run.jsonOutputOf(build, "core.test").capturedLines shouldBe Seq(CapturedLine.Stdout("core.test\n"))
+      }
+    }
+
+    "the test command's own stdout holds a partial line when the consolidation ends" should {
+      "capture the partial line against the root, with no line ending" in {
+        val run = new CaptureOfOneRun
+        run.jsonOutputOf(run.buildWhoseTestsPrint("waiting"), "core.test").capturedLines shouldBe Seq(CapturedLine.Stdout("waiting"))
+      }
+      "show the rest of the line on the console" in {
+        val run = new CaptureOfOneRun
+        run.testCommandOver(run.buildWhoseTestsPrint("waiting")).execute("core.test")
+        run.testCommandPrints(" for 2 test workers\n")
+        run.console.lines shouldBe Seq(" for 2 test workers")
+      }
+    }
+
+    "the build's run throws while the test command's own stdout holds a partial line" should {
+      "show the partial line on the console once the test command ends its stdout" in {
+        val run = new CaptureOfOneRun
+        val build = ThrowingTestCommandBuild.evaluationThrowing(
+          run.buildWhoseTestsPrint("waiting"),
+          modulesWhoseTestsEnd = Set(ModuleName("core.test")),
+          thrown = new InterruptedException("evaluation interrupted")
+        )
+        an[InterruptedException] should be thrownBy run.testCommandOver(build).execute("core.test")
+        run.testCommandEndsItsStdout()
+        run.console.lines shouldBe Seq("waiting")
+      }
+    }
+
+    "the build's run throws an exception that is not a root failure after the consolidation starts" should {
+      def buildInterrupted: TestCommandBuild[Unit] =
+        ThrowingTestCommandBuild.evaluationThrowing(
+          new RecordingTestCommandBuild(Seq(jvmModule("core.test"))),
+          modulesWhoseTestsEnd = Set.empty,
+          thrown = new InterruptedException("evaluation interrupted")
+        )
+
+      "let what the run threw escape" in {
+        val run = new CaptureOfOneRun
+        the[InterruptedException] thrownBy run.testCommandOver(buildInterrupted).execute("core.test") should have message "evaluation interrupted"
+      }
+
+      "show a line written afterwards on the console" in {
+        val run = new CaptureOfOneRun
+        an[InterruptedException] should be thrownBy run.testCommandOver(buildInterrupted).execute("core.test")
+        run.testCommandWrites("closing 2 test workers")
+        run.console.lines shouldBe Seq("closing 2 test workers")
       }
     }
   }

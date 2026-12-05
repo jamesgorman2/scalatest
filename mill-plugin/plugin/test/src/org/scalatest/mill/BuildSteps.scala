@@ -4,7 +4,7 @@ import org.scalatest.GivenWhenThen
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.matchers.should
 
-private[mill] trait BuildSteps { this: GivenWhenThen & should.Matchers =>
+private[mill] trait BuildSteps extends JvmTestModulesSteps { this: GivenWhenThen & should.Matchers =>
 
   protected val unresolvedDependency: String = "com.example:absent_3:0.0.1"
 
@@ -30,11 +30,6 @@ private[mill] trait BuildSteps { this: GivenWhenThen & should.Matchers =>
   protected def givenCoreTestHoldsCalculatorSuite(): TestCommandWorld = {
     Given("core.test holds CalculatorSuite, whose test adds two numbers writes dividing now to stdout")
     TestCommandWorld.withSuites("core.test" -> Seq(SampleSuite.calculatorSuite))
-  }
-
-  protected def theBuildHasTheJvmTestModule(keyword: String => Unit, world: TestCommandWorld, module: String): Unit = {
-    keyword(s"the build has the JVM test module `$module`")
-    world.add(Nil, module -> Nil)
   }
 
   protected def hasTheTestWhichSucceeds(keyword: String => Unit, world: TestCommandWorld, module: String, test: String): Unit = {

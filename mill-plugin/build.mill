@@ -16,6 +16,10 @@ object Versions {
   val bsp4j: String = "2.2.0-M2"
 }
 
+object TestDependencies {
+  val scalatest: Dep = mvn"com.edc::scalatest::${Versions.fork}"
+}
+
 object ScalacOptions {
   val all: Seq[String] = Seq(
     "-no-indent",
@@ -55,19 +59,37 @@ object plugin extends PluginScalaModule, PublishModule {
     developers = Seq()
   )
 
-  object test extends ScalaTests, TestModule.ScalaTest {
+  // The step definitions that `plugin.test` and `plugin.millTest` share, so that each step has one definition
+  // (`mill-plugin/README.md` § Testing the plugin).
+  trait SharedStepsTests extends ScalaTests, TestModule.ScalaTest {
+    def sharedSteps: T[Seq[PathRef]] = Task.Sources(plugin.moduleDir / "testSteps" / "src")
+
+    def sources: T[Seq[PathRef]] = Task { super.sources() ++ sharedSteps() }
+  }
+
+  object test extends SharedStepsTests {
     // The plugin depends on Mill compile-only, so the unit tests, which build Mill's `Result.SerializedException`, add
     // `mill-core-api-daemon` themselves.
     def mvnDeps: T[Seq[Dep]] = Seq(
-      mvn"com.edc::scalatest::${Versions.fork}",
+      TestDependencies.scalatest,
       mvn"com.lihaoyi::mill-core-api-daemon::${Versions.mill}"
     )
+  }
+
+  // Tests of the classes in `mill.scalatest` and of `TestCommand`'s binding of the test command's own streams, which
+  // need the Mill classes that the plugin compiles against. They are kept out of `plugin.test`, whose classpath has no
+  // os-lib and no Mill beyond `mill-core-api-daemon` and its dependencies. A class tested there that uses another Mill type, or any os-lib type, then fails its tests.
+  // `mill-core-internal` gives the tests Mill's `PrefixLogger`, which Mill's evaluation puts over the logger it is passed.
+  object millTest extends SharedStepsTests {
+    def mvnDeps: T[Seq[Dep]] = Task {
+      plugin.compileMvnDeps() ++ Seq(TestDependencies.scalatest, mvn"com.lihaoyi::mill-core-internal::${Versions.mill}")
+    }
   }
 
   object integration extends ScalaTests, TestModule.ScalaTest {
     def mvnDeps: T[Seq[Dep]] = Seq(
       mvn"com.lihaoyi::mill-testkit::${Versions.mill}",
-      mvn"com.edc::scalatest::${Versions.fork}",
+      TestDependencies.scalatest,
       mvn"org.scala-sbt:test-interface:${Versions.testInterface}",
       mvn"ch.epfl.scala:bsp4j:${Versions.bsp4j}"
     )

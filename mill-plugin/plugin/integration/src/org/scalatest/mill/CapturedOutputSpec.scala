@@ -26,6 +26,7 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
   private def withSuitesUnderMillsDaemon[A](suites: String*)(test: FixtureBuild => A): A =
     withFixtureBuild(FixtureName.capturedOutput, daemonMode = true) { build =>
       build.addSuites(suites*)
+      build.compileTestModules("core.test")
       test(build)
     }
 
@@ -35,10 +36,14 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
   private def inSharedBuildWithSuites[A](suites: String*)(test: FixtureBuild => A): A =
     sharedCapturedOutputBuild.use { build =>
       build.addSuites(suites*)
+      build.compileTestModules("core.test")
       test(build)
     }
 
-  Feature("A run's line holds what its worker wrote to stdout and stderr") {
+  Feature("Human-readable output of a run") {
+    info("The test command shows each run on Mill's console under its module's line. Under each run are its suites, its tests and the lines its worker wrote.")
+
+    info("Rule: What a run's worker writes to stdout and stderr is shown under the run's heading, such as `Run 1:`")
 
     Scenario("A test's stdout line is shown under Run 1:, with Mill's daemon", AreaTag.Capture) {
       val result = withSuitesUnderMillsDaemon("CalculatorSuite") { build =>
@@ -53,9 +58,8 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
         result.treeLines shouldBe calculatorSuiteOutput
       }
     }
-  }
 
-  Feature("Human-readable output on stdout is coloured whether or not Mill colours its own console output") {
+    info("Rule: The human-readable output on stdout is coloured whether or not Mill colours its own console output")
 
     Scenario("The human-readable output is the same, colours included, with Mill's colour on and off", AreaTag.Capture) {
       val outputs = inSharedBuildWithSuites("CalculatorSuite") { build =>
@@ -74,32 +78,6 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with sh
         withClue(result.debugString) {
           result.colourMarkedTreeLines shouldBe colourMarkedCalculatorSuiteOutput
         }
-      }
-    }
-  }
-
-  Feature("A run reaches the console only through the human-readable output") {
-
-    Scenario("A task named before the test command keeps its output on the console, outside the human-readable output", AreaTag.Capture) {
-      val result = inSharedBuildWithSuites("AddSuite") { build =>
-        Given("AddSuite, and the build's task banner, which writes building banner to stdout")
-        When("one mill command runs banner and then the test command, with Mill's ticker on")
-        build.runTestCommandWithMillArguments(Seq("--ticker", "true", "banner", "+"))("core.test")
-      }
-
-      Then("the console holds building banner outside the human-readable output, with Mill's prefix")
-      val bannerLines = result.consoleLinesOutsideHumanReadableOutput.filter(_.endsWith("building banner"))
-      withClue(result.debugString) {
-        bannerLines should have size 1
-        TestCommandResult.millPrefix.findPrefixOf(bannerLines.head) shouldBe defined
-      }
-
-      And("the human-readable output is the module's line with AddSuite and its test under it, then the summary line")
-      withClue(result.debugString) {
-        result.treeLines shouldBe Seq("[core.test]", "  AddSuite:", "    - adds")
-        result.summaryLine shouldBe Some(
-          "Suites: 1 of 1 completed, 0 aborted. Tests: 1 of 1 run: succeeded 1, failed 0, canceled 0, ignored 0, pending 0"
-        )
       }
     }
   }

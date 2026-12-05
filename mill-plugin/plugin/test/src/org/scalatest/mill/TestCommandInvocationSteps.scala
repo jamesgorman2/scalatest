@@ -39,13 +39,13 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
     testCommand.executeWritingJsonOutput(outputFiles.pathOf(report), selectors, arguments)
   }
 
-  protected def priyaIsRunningTheTestCommandOn(keyword: String => Unit, world: TestCommandWorld, report: String, modules: String*): TestCommandInvocation = {
-    keyword(s"Priya is running the test command on ${TestCommandInvocationSteps.named(modules)}")
-    new TestCommandInvocation(world, modules, report)
+  protected def priyaIsRunningTheTestCommandOn[A](keyword: String => Unit, runTestCommandOn: Seq[String] => A, modules: String*): A = {
+    keyword(s"Priya is running the test command on ${JvmTestModulesSteps.named(modules)}")
+    runTestCommandOn(modules)
   }
 
   protected def whenPriyaRunsTheTestCommandOn(world: TestCommandWorld, report: String, modules: String*): Either[TestCommandFailure, Unit] = {
-    When(s"Priya runs the test command on ${TestCommandInvocationSteps.named(modules)}")
+    When(s"Priya runs the test command on ${JvmTestModulesSteps.named(modules)}")
     new TestCommandInvocation(world, modules, report).run()
   }
 
@@ -144,9 +144,4 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
     val message = failureMessageOf(result)
     texts.foreach(text => message should include(text))
   }
-}
-
-private object TestCommandInvocationSteps {
-
-  private def named(modules: Seq[String]): String = EnglishList.of(modules.map(module => s"`$module`"))
 }

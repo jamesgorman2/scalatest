@@ -10,7 +10,7 @@ import org.scalatest.consolidation.ModuleName
  *
  *  - selects the given modules that the module selectors name, in name order as Mill does, and resolves each selector
  *    to its module;
- *  - checks each module as runnable unless told otherwise;
+ *  - first does what the check is told to do first, then checks each module as runnable unless told otherwise;
  *  - inside each module's `ModuleRun`:
  *     - first does what the module's tests are told to do first;
  *     - then throws what they are told to throw, if anything;
@@ -24,6 +24,7 @@ private[mill] final class RecordingTestCommandBuild(
     suites: Map[ModuleName, Seq[SampleSuite]] = Map.empty,
     checkFailures: Map[ModuleName, String] = Map.empty,
     checks: Map[ModuleName, ModuleCheck] = Map.empty,
+    checkFirstDoing: () => Unit = () => (),
     upstreamFailures: Map[ModuleName, String] = Map.empty,
     testsFirstDoing: Map[ModuleName, () => Unit] = Map.empty,
     testsThrowing: Map[ModuleName, Throwable] = Map.empty,
@@ -51,6 +52,7 @@ private[mill] final class RecordingTestCommandBuild(
   }
 
   def check(modules: Seq[SelectedModule[Unit]]): SelectedModule[Unit] => Either[String, ModuleCheck] = {
+    checkFirstDoing()
     modules.foreach(module => steps.take(s"check ${module.name.value}"))
     module => checkFailures.get(module.name).toLeft(checks.getOrElse(module.name, RecordingTestCommandBuild.runnableCheck))
   }
@@ -92,12 +94,13 @@ private[mill] final class RecordingTestCommandBuild(
       suites: Map[ModuleName, Seq[SampleSuite]] = this.suites,
       checkFailures: Map[ModuleName, String] = this.checkFailures,
       checks: Map[ModuleName, ModuleCheck] = this.checks,
+      checkFirstDoing: () => Unit = this.checkFirstDoing,
       upstreamFailures: Map[ModuleName, String] = this.upstreamFailures,
       testsFirstDoing: Map[ModuleName, () => Unit] = this.testsFirstDoing,
       testsThrowing: Map[ModuleName, Throwable] = this.testsThrowing,
       eventClock: Option[() => Instant] = this.eventClock
   ): RecordingTestCommandBuild =
-    new RecordingTestCommandBuild(modules, suites, checkFailures, checks, upstreamFailures, testsFirstDoing, testsThrowing, eventClock, steps)
+    new RecordingTestCommandBuild(modules, suites, checkFailures, checks, checkFirstDoing, upstreamFailures, testsFirstDoing, testsThrowing, eventClock, steps)
 
   /** This build, also holding the module, which its check gives `check`. */
   def withModule(module: SelectedModule[Unit], check: ModuleCheck): RecordingTestCommandBuild =
@@ -114,6 +117,9 @@ private[mill] final class RecordingTestCommandBuild(
   /** This build, in which the check of `module` fails with `message`. */
   def withCheckFailing(module: ModuleName, message: String): RecordingTestCommandBuild =
     copy(checkFailures = checkFailures.updated(module, message))
+
+  /** This build, whose check first does what `effect` does. */
+  def withCheckFirstDoing(effect: => Unit): RecordingTestCommandBuild = copy(checkFirstDoing = () => effect)
 
   /** This build, also holding the JVM module `name`, whose tests depend on a task that fails with `failure`. */
   def withModuleFailingUpstreamOfItsTests(name: String, failure: String): RecordingTestCommandBuild =

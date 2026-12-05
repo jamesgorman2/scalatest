@@ -4,10 +4,6 @@ package build
 import mill.*
 import mill.scalalib.*
 
-def banner() = Task.Command {
-  println("building banner")
-}
-
 object core extends ScalaModule {
   def scalaVersion = "3.3.8"
 

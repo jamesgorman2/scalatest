@@ -217,7 +217,7 @@ Times in ms, as minimum / median / maximum.
 | (p) `PipeOutputThread` end | not seen: it wrote nothing, so the plugin never learned its thread | | | |
 
 - **The PID-based end held for every VM.** The header's start time equalled `ProcessHandle`'s in 112 of 112 VMs, each checked 0–17 ms after the header was read, with every VM still alive. In every run the files' size at (x) equalled their final size: no byte reached a file after the VM's exit. At (x) the reader was behind in 24 runs, by up to 2.79 MB in the paused ones. Reading every file to its end after (x) gave every byte (§ 5).
-  - This is the end `ARCHITECTURE.md` § APIs § The emitter and the Mill plugin gives the JVM, `NodeJs` and Native. The PID and start time come from the launcher's header, not from the `runStarted` event, and the start time is the launcher's on both platforms.
+  - This is the end `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin gives the JVM, `NodeJs` and Native. The PID and start time come from the launcher's header, not from the `runStarted` event, and the start time is the launcher's on both platforms.
 - **(l) on Windows** fired from 16 ms before to 3 ms after (x). The launcher waits for the VM before it exits (`LW` lines 121–135). *Inference:* the order reflects the JDK's waiter threads, not the order of the exits. When the launcher was killed in mode `nojob`, (l) came up to 30 s before (x) (§ 3.3).
 - **(e)** came within 1 ms before a normal exit, and 3–40 ms after the exit hook of a VM that ended by `process.exit(1)` or an uncaught load error. At (e) the reader was behind in 28 runs, so the task's return does not end the stream.
 

@@ -1,7 +1,5 @@
 package org.scalatest.mill
 
-import scala.annotation.tailrec
-
 /**
  * @param outcomes the outcome of each task that succeeded or failed; a task the evaluation skipped has none
  * @tparam T the build's handle on a task
@@ -17,17 +15,9 @@ private[mill] final class EvaluatedTasks[T](outcomes: Map[T, TaskOutcome], input
 
   private def failedAtOrUpstreamOf(task: T): Seq[FailedTask] =
     for {
-      upstream <- atOrUpstreamOf(List(task), Set.empty).toSeq
+      upstream <- UpstreamTasks.atOrUpstreamOf(Seq(task), inputs).toSeq
       error <- outcomes.get(upstream).collect { case TaskOutcome.Failed(error) => error }
     } yield FailedTask(name(upstream), error)
-
-  @tailrec
-  private def atOrUpstreamOf(pending: List[T], found: Set[T]): Set[T] =
-    pending match {
-      case Nil => found
-      case task :: rest if found.contains(task) => atOrUpstreamOf(rest, found)
-      case task :: rest => atOrUpstreamOf(inputs(task).toList ++ rest, found + task)
-    }
 }
 
 private[mill] enum TaskOutcome {

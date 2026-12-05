@@ -43,6 +43,10 @@ private[mill] final class TestCommandWorld private (
     suitesOfTheBuild ++= suites.map((module, moduleSuites) => ModuleName(module) -> moduleSuites)
   }
 
+  def addJvmTestModules(modules: Seq[String]): Unit = add(Nil, modules.map(_ -> Nil)*)
+
+  def invocationWritingTo(report: String)(selectors: Seq[String]): TestCommandInvocation = new TestCommandInvocation(this, selectors, report)
+
   /** Changes the build by `change` when it is made. */
   def changeBuild(change: RecordingTestCommandBuild => RecordingTestCommandBuild): Unit = {
     requireTheBuildNotMade()

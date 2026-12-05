@@ -6,13 +6,18 @@ import org.scalatest.consolidation.BuildTool
 import org.scalatest.consolidation.ModuleName
 import scala.collection.mutable
 
-/** @param writeStdout receives each stdout line once it is recorded, and can throw */
+/**
+ * @param writeStdout receives each stdout line once it is recorded, and can throw
+ * @param newCapture gives the capture of each run of the test command
+ */
 private[mill] final class TestCommandUnderTest(
     build: TestCommandBuild[Unit],
     outputTargetAt: (Path, OutputLetter) => ConsolidatedOutputTarget = new RecordingOutputTargets().at,
     clearedModuleFolder: ModuleName => Path = module => TestCommandUnderTest.modulesFolder.resolve(module.value),
     now: () => Instant = () => Instant.EPOCH,
-    writeStdout: String => Unit = _ => ()
+    writeStdout: String => Unit = _ => (),
+    newCapture: () => TaskOutputCapture = TestCommandUnderTest.newCaptureOverARecordingConsole,
+    withPartialLinesPassed: [A] => (() => A) => A = [A] => (action: () => A) => action()
 ) {
 
   private val stdoutLines = mutable.Buffer.empty[String]
@@ -22,6 +27,8 @@ private[mill] final class TestCommandUnderTest(
     stdoutLines.clear()
     new TestCommandRun(
       build,
+      newCapture(),
+      withPartialLinesPassed,
       TestCommandUnderTest.workspaceRoot,
       outputTargetAt,
       clearedModuleFolder,
@@ -52,4 +59,6 @@ private[mill] object TestCommandUnderTest {
   val modulesFolder: Path = workspaceRoot.resolve("out").resolve("modules")
 
   val lineSeparator: String = "\n"
+
+  val newCaptureOverARecordingConsole: () => TaskOutputCapture = () => new TaskOutputCapture(new RecordingTaskOutputConsole)
 }

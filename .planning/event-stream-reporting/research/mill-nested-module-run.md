@@ -155,7 +155,7 @@ With every fixture module's compile reused except `broken.test`'s, the four modu
   - `batch.test` ran one batch worker per fork group, each forked through `fork.async` (`[plugin]` `JvmTestModuleRun.scala` line 217).
 - **The console** held only Mill's compile lines, the compile error, `broken.test.compile task failed` where § 3.1 says, and the launcher's lines.
 - **Mill's log files.** No file under `out/` held a worker's line. Each forked queue worker's `worker-<n>.log` held only Mill's ticker, the class name, as `MPW` § 3 saw.
-- **The plugin's own checks.** The plugin adds a root failure when a worker's output went to the console or a worker failed to start (`[plugin]` `WorkerRun.scala`). No run's output held one.
+- **The plugin's own checks.** The plugin adds a module failure when a worker's output went to the console or a worker failed to start (`[plugin]` `WorkerRun.scala`). No run's output held one.
 
 ## 5. What changes when the module run is a task body
 

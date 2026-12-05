@@ -175,6 +175,7 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
         )
         And("gamma.test also holds the object samples.Fast, which extends org.scalatest.Tag with the name samples.Fast and is not a test class")
         addGammaTest(build)
+        build.compileTestModules("alpha.test", "beta.test", "gamma.test")
         val (result, json) = whenTheTestCommandIsInvokedWithClassGlobsParsingJsonOutput(build)("alpha.test", "beta.test", "gamma.test")
 
         withClue(result.debugString) {

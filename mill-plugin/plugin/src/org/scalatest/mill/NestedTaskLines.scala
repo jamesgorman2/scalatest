@@ -1,0 +1,34 @@
+package org.scalatest.mill
+
+import org.scalatest.consolidation.CapturedLine
+import scala.collection.concurrent.TrieMap
+
+/**
+ * Handles one nested evaluation's prompt calls. Captures each write against the node of the task that made it, except
+ * Mill's line reporting that the task failed, which it drops.
+ */
+final class NestedTaskLines(taskNodes: TaskNodes[?], lineText: TaskLineText, capture: TaskOutputCapture) {
+
+  private val labels = TrieMap.empty[PromptKey, TaskLabel]
+
+  /** Records the label of the task whose lines Mill's prompt shows under `key`, replacing any earlier label. */
+  def promptLineSet(key: PromptKey, label: TaskLabel): Unit = labels.update(key, label)
+
+  def taskWrote(key: PromptKey, taskWrite: TaskWrite): Unit = {
+    val capturedLines = lineText.capturedLinesOf(taskWrite)
+    if (!isMillsTaskFailedLine(key, capturedLines)) {
+      capture.nestedTaskWrote(key, taskNodes.of(labelOfTheTaskWritingUnder(key)), capturedLines, taskWrite)
+    }
+  }
+
+  private def isMillsTaskFailedLine(key: PromptKey, capturedLines: Seq[CapturedLine]): Boolean =
+    capturedLines match {
+      case Seq(line) => labels.get(key).exists(label => line.textWithoutLineEnding == s"[error] ${ label.value } task failed")
+      case _ => false
+    }
+
+  // Uses the longest leading key whose label is a task's: a Task.fork.async logger writes under `<task key>-<label>`, and
+  // its prompt line records a label that is not a task.
+  private def labelOfTheTaskWritingUnder(key: PromptKey): Option[TaskLabel] =
+    key.leadingKeys.iterator.flatMap(labels.get).find(taskNodes.holds)
+}

@@ -129,7 +129,7 @@ Output from the test harness executing a run, such as a JVM warning or what the 
 _Avoid_: Other output, raw output, leftover output
 
 **Captured against**:
-How captured output relates to a node: output is captured against a suite, scope or test when the means that captured it ties it to that node, and against the run when that means ties it only to the run.
+How captured output relates to a node: output is captured against the most specific node that the means which captured the output ties it to: a suite, scope or test, a run, a module, or the root.
 
 **Captured from**:
 How captured output relates to a process's stdout or stderr: output is captured from that stream when it is read from the stream from outside the process.

@@ -1,0 +1,34 @@
+package org.scalatest.mill
+
+import org.scalatest.freespec.AnyFreeSpec
+import org.scalatest.matchers.should
+import org.scalatest.mill.tags.Capture
+
+@Capture
+final class UncapturedOutputSpec extends AnyFreeSpec with should.Matchers with CapturedOutputBuilds {
+
+  "Output that the test command does not capture" - {
+    "reaches Mill's console when the check wrote it and the test command stopped before the consolidation started" in {
+      val result = withCapturedOutputFixture { fixture =>
+        fixture.checkWritesTheLineThenTheTestCommandStops("resolving core.test")
+        fixture.runTestCommandOn("core.test")
+      }
+
+      withClue(result.debugString) {
+        result.consoleLines.filter(_.endsWith("resolving core.test")) should have size 1
+      }
+    }
+
+    "reaches Mill's stderr when Mill writes it for the test command before the consolidation starts" in {
+      val result = withCapturedOutputFixture { fixture =>
+        fixture.addInputThatMillWarnsAboutTheFirstTimeItSerializesTheValue()
+        fixture.serializeTheInputFirstBeforeTheConsolidationStarts()
+        fixture.runTestCommandOn("core.test")
+      }
+
+      withClue(result.debugString) {
+        result.stderrLines.filter(_.contains("core.test.flakyInput")) should have size 1
+      }
+    }
+  }
+}

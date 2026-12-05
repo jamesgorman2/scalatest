@@ -44,10 +44,13 @@ Every artifact is published only to the local Ivy repository, `~/.ivy2/local`. P
 Publish the fork and the library first (§ Publishing, step 1). Then, in `mill-plugin/`:
 
 ```
-./mill --no-daemon plugin.test.testForked + plugin.integration.testForked
+./mill --no-daemon plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked
 ```
 
-`plugin.test` holds the in-process tests and the contract tests that write real files. The in-process tests include scenarios that run the test command over test doubles of Mill. `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.
+- `plugin.test` holds the in-process tests and the contract tests that write real files. The in-process tests include scenarios that run the test command over test doubles of Mill. Its classpath has no os-lib classes. Its only Mill classes are `mill-core-api-daemon` and that library's dependencies, `mill-core-constants` and `mill-moduledefs`. A test of a class that uses any other Mill type, or any os-lib type, fails.
+- `plugin.millTest` holds the in-process tests of the classes in `mill.scalatest` and of `TestCommand`'s binding of the test command's own streams. Its classpath has the Mill classes that the plugin compiles against, and Mill's `mill-core-internal`, which holds the `PrefixLogger` that Mill puts over a nested evaluation's logger. It cannot use `plugin.test`'s test helpers.
+- `plugin/testSteps/src/` holds the step definitions, one file per domain concept, and the driver traits and test helpers that both `plugin.test` and `plugin.millTest` use. Each step calls a driver or function that the module supplies. Both modules compile it, so it names no Mill type.
+- `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.
 
 The contract tests that write real files are in `org.scalatest.mill.filesystem` and carry its `FilesystemTest` tag. `-l` leaves them out, and `-n` runs only them:
 
@@ -70,10 +73,10 @@ The core set holds every test tagged `Core`:
 
 `test-all.sh`, `test-all.ps1` and CI run every scenario.
 
-For a change to one area, run `plugin.test`, the core set and that area's tag. Each `-n` adds a tag's scenarios to the run:
+For a change to one area, run `plugin.test`, `plugin.millTest`, the core set and that area's tag. Each `-n` adds a tag's scenarios to the run:
 
 ```
-./mill --no-daemon plugin.test.testForked + plugin.integration.testForked -n org.scalatest.mill.tags.Core -n org.scalatest.mill.tags.Workers
+./mill --no-daemon plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked -n org.scalatest.mill.tags.Core -n org.scalatest.mill.tags.Workers
 ```
 
 The core set alone:
@@ -101,9 +104,9 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 | `Arguments` | `TestCommandArguments`, `OutputArgumentKind`, `OutputCharacters`, `OutputLetter`, `OutputFile`, `AllowedFlag`, `FrameworkArguments`, `ClassGlob`, `RunArguments`, `ModuleScalaTestArguments`, `ModuleSelectorArgument`; `ScalaTestArgument` in the library |
 | `Modules` | `ModuleSelection`, `MillModuleSelection`, `ModuleCheck`, `ModuleCheckTask`, `CannotRunReason`, `ResolvedDependency`, `Organization`, `ArtifactName`, `LibraryVersion`, `FailFastOffEvaluator`, `MillExecution`, `EvaluatedTasks`, `MillEvaluatedTasks`, `FailedTask`, `FailedModuleCheck`, `ModuleSelectorFailure`, `TaskName` |
 | `Workers` | `WorkerLauncher`, `WorkerLayout`, `ForkGroupLabel`, `PaddedIndex`, `PathUnderModule`, `WorkerRun`, `WorkerProcess`, `ProcessExit`, `DelegatingTaskCtx`, `ModuleFolder`, `Folder`, `ModuleFolderTaskCtx` |
-| `Capture` | `OutputCapture`, `LineSplitter`, `StreamLines`, `EventLogReader`, `EventLogFile`, `EventLogLines`, `WorkerTaskCtx`, `WorkerLogLevel` |
-| `Workers`, `Capture` | `JvmTestModuleInputs`, `MillWorkerLauncher` |
-| `Capture`, `Modules` | `ThrownException` |
+| `Capture` | `OutputCapture`, `LineSplitter`, `StreamLines`, `EventLogReader`, `EventLogFile`, `EventLogLines`, `WorkerTaskCtx`, `WorkerLogLevel`, `TaskOutputCapture`, `TaskOutputConsole`, `TaskWrite`, `OutputNode`, `PromptKey`, `TaskNodes`, `TaskLabel`, `TaskLineText`, `NestedTaskLines`, `TestCommandStream`; `MillTaskOutputConsole` and `CapturingLogger` in `mill-plugin/plugin/src/mill/scalatest/` |
+| `Workers`, `Capture` | `JvmTestModuleInputs`, `MillWorkerLauncher`; `TickerDroppingLogger`, `DelegatingLogger` and `DelegatingPrompt` in `mill-plugin/plugin/src/mill/scalatest/` |
+| `Capture`, `Modules` | `ThrownException`, `UpstreamTasks` |
 | `HumanReadable` | `HumanReadableOutput`, `HumanReadableWriter`, `FormattingCharacter`, `FilteringCharacter` and `ConsolidationState` in the library |
 | `Json` | `JsonOutput`, `JsonWriter`, `JsonValues` and `AppendableChunkedWriter` in the library |
 | `Json`, `HumanReadable` | `ConsolidatedOutputFile`, `ConsolidatedOutputFiles`, `ConsolidatedOutputTarget`; `ConsolidatedWriter` in the library |
@@ -117,9 +120,11 @@ No integration scenario reads `mill-plugin/consolidated.schema.json`, `mill-plug
 
 | File | Member | Tags |
 |---|---|---|
-| `TestCommand.scala` | `TestCommand.run` | `Arguments`, `Modules`, `Json`, `HumanReadable`, `Workers` |
-| `TestCommandRun.scala` | `execute` | `Arguments`, `Modules`, `Json` |
+| `TestCommand.scala` | `TestCommand.run` | `Arguments`, `Capture`, `Modules`, `Json`, `HumanReadable`, `Workers` |
+| | `withOwnStreamsCaptured` | `Capture` |
+| `TestCommandRun.scala` | `execute` | `Arguments`, `Capture`, `Modules`, `Json` |
 | | `checkAndRunTests`, `CheckedModule`, `ModuleWithRunArguments` | `Modules` |
+| | `CapturedConsolidation`, `ConsolidationPhase` | `Arguments`, `Capture`, `Modules` |
 | | `runTests`, `SelectedModulesRun`, `failureOf`, `ModuleFailureRead`, `testsDidNotRunFailure`, `stillRunningFailure`, `RootFailureAttached` | `Capture`, `Modules`, `Json`, `HumanReadable`, `Workers` |
 | `JvmTestModuleRun.scala` | `execute`, `layOutWorkers`, `runWorkers`, `WorkerSettings`, `filesystemIgnoresCase`, `forkGroupLauncherOrReportFailure`, `layOutForkGroups` | `Workers` |
 | | `discoveredTestClasses`, `attachingDiscoveryOutput`, `startWorker`, `eventLogFileName` | `Capture` |
@@ -136,6 +141,7 @@ For a change to one of these, run the tags of every suite that uses it, directly
 | Helper | Tags |
 |---|---|
 | `BspClientSession`, `BuildComparison`, `Durations`, `MillConsole` | `MillCoexistence` |
+| `CapturedOutputBuilds`, `CapturedOutputFixture` | `Capture` |
 | `CoreTestCommandStep`, `HumanReadableOutputFile`, `StackSuiteFixture` | `Json`, `HumanReadable` |
 | `EveryWorkerFixture`, `JUnitXmlReports`, `SingleModuleFixture`, `StepTable`, `WorkerLaunchRun` | `Workers` |
 | `SeveralModulesFixture` | `Arguments`, `Modules`, `Capture` |
@@ -156,7 +162,7 @@ For a change to one of these, run the tags of every suite that uses it, directly
 | `result` | `Workers`, `HumanReadable` |
 | `several-modules` | `Arguments`, `Modules`, `Capture` |
 
-Run every test (`plugin.test.testForked + plugin.integration.testForked`) when any of these change:
+Run every test (`plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked`) when any of these change:
 
 - in `TestCommand.scala` or `TestCommandRun.scala`, anything that cuts across members, such as a class's constructor parameters or a member's signature that other members or `TestCommandModule` call;
 - `TestCommandBuild.scala`, `ModuleRun.scala` and `ModuleRunGate.scala`: the `TestCommandBuild` trait and the types passed through it (`SelectedModules`, `SelectedModule`, `RunnableModule`, `ModuleRun`, and the `ModuleRunGate` that each `ModuleRun` holds);
@@ -165,7 +171,7 @@ Run every test (`plugin.test.testForked + plugin.integration.testForked`) when a
 - any library file the tables do not name, such as `Consolidation` or `TreeAssembler`;
 - the event-log format: `dotty/core/src/main/scala/org/scalatest/tools/TestEventLogEmitter.scala` and `dotty/core/src/main/scala/org/scalatest/events/TestEventLog*.scala`;
 - `jvm/core/src/main/scala/org/scalatest/tools/Framework.scala`, because every test worker enters ScalaTest through it and, while the event-log emitter is on, it gives a run's suites one shared `Stopper`, so a stop request stops the whole run;
-- in `mill-plugin/`: `.mill-version`, `mill`, `mill.bat`, and, in `build.mill`, the `Versions` object and the `plugin.test` and `plugin.integration` modules;
+- in `mill-plugin/`: `.mill-version`, `mill`, `mill.bat`, and, in `build.mill`, the `Versions` and `TestDependencies` objects and the `plugin.test`, `plugin.millTest` and `plugin.integration` modules;
 - the shared integration test helpers, which scenarios of every area use: `FixtureBuild`, `FixtureBuilds`, `FixtureName`, `IntegrationEnvironment`, `SharedFixtureBuilds`, `TestCommandResult` and `WorkspaceReset`;
 - the tags in `mill-plugin/plugin/integration/src/org/scalatest/mill/tags/`, because a wrong tag drops scenarios from a `-n` run;
 - the JSON output's keys or shape, because the scenarios of most areas read the `-fJ` output;
@@ -227,7 +233,7 @@ For example, `mill scalatest/test core.test util.test`.
 - **An `-f` with `H`, such as `-fH <path>` or `-fHP <path>`**: once every run has ended, the file at `<path>` holds the human-readable output as an `-o` with the same characters writes it to stdout, without Mill's prefix, such as `1] `. Colour is written as ANSI escape codes. Each line ends with the platform's line separator.
 - **`w`** on an `-o` or `-f` with `H`: the human-readable output has no colour of its own. Escape codes that the tests write, such as in a test's stdout or in a message, are still written as they are.
 - **`d`** on an `-o` or `-f` with `H`: the line of each node that has a duration ends with a space and the duration in parentheses, as ScalaTest's `-oD` prints a test's duration, such as `- pushes (12 milliseconds)`. A line that is omitted without `d` is also omitted with it. These nodes have a duration:
-  - the root, from when the test command starts consolidating the selected modules' results to when every run has ended. After a root failure, it ends once every selected module whose tests started has ended its tests. The root's line, `Consolidated tests:`, is shown only where a failure is attached to the root ([JSON.md](JSON.md) § Root);
+  - the root, from when the test command starts consolidating the selected modules' results to when every run has ended. After a root failure, it ends once every selected module whose tests started has ended its tests. The root's line, `Consolidated tests:`, is shown only where a failure is attached to the root ([JSON.md](JSON.md) § Root) or output is captured against the root (below);
   - a module whose tests started, from when the test command starts its tests to when the last of its test workers ends;
   - a run whose `RunCompleted`, `RunStopped` or `RunAborted` carries a duration, such as `Run 1: (850 milliseconds)`;
   - a suite or test whose closing event carries a duration;
@@ -269,6 +275,22 @@ Each worker receives the environment that a worker of Mill's own `testOnly` or `
 - where it is off, the module's `allForkEnv` alone.
 
 Where `propagateEnv` is on, each worker receives the variables that the `mill` launcher set for the test command's own `mill` command line, not those of the command that started a running Mill daemon. For example, on Windows `mill.bat` sets `MILL_PARAMS` to that command line's arguments, omitting a leading launcher option such as `--no-daemon`.
+
+The test command captures the output that the tasks it runs write outside any run, such as a compile's warnings, and withholds it from Mill's console. It does not capture the consolidated output itself. A task's output is captured against:
+
+- the selected test module whose tests depend on the task, where exactly one does, such as that module's own compile or the compile of a module that only its tests depend on. What Mill's test runner writes for a module outside any run, such as Mill's test discovery output, is also captured against that module.
+- the root, for:
+  - a task that the tests of two or more selected test modules depend on, or that no selected test module's tests depend on;
+  - the test command's own task;
+  - what Mill writes directly to stdout or stderr, rather than through its logger, on the test command's thread or in work that thread hands to Mill's task pool.
+
+The human-readable output shows a module's captured output as the module's own output (§ Runs in the human-readable output), and the root's output after its modules, with the same prefixes and colour.
+
+Output is captured from when the test command starts consolidating the selected modules' results until every run has ended. Output that the tasks it runs write earlier, such as a compile's while the test command checks that it can run each selected test module, is held and captured once consolidating starts. If the test command stops before then, that output goes to Mill's console. All other output goes to Mill's console, including the test command's own task's earlier output, what Mill writes directly to stdout or stderr earlier, and the output of other tasks named on the same `mill` command line.
+
+The test command's own output is the output of its own task and what Mill writes directly to stdout or stderr on its thread or in work that thread hands to Mill's task pool. In it, each `\n` ends a line, whichever writes the line spans. Where a line of it is unfinished when consolidating starts, the part written before then goes to Mill's console, and the rest is captured as a line of its own. Where a line of it is unfinished when every run has ended, the part written before then is captured with no line ending, and the rest goes to Mill's console.
+
+Each captured line is the text the task wrote, without Mill's prefix. Except in what Mill's test discovery writes to stdout or stderr, colour codes are removed, and a line is captured only where Mill's console would have shown it at Mill's log level. A line written to stdout is captured as stdout. A line written to stderr, or logged through Mill's logger at any level, is captured as stderr. Mill's line `[error] <task> task failed`, for a task the test command runs, is neither captured nor shown on Mill's console.
 
 The test command fails before any test starts, and writes no consolidated output, in the cases below. It leaves the file at each `-fH` and `-fJ` path as it was when:
 
@@ -356,7 +378,7 @@ The output is laid out as:
 
 - The suites of every run whose line is not shown form one list directly under the module's line, ordered by name. A suite that ran in several runs appears once for each, in order of the runs' numbers.
 - Each run whose line is shown follows that list, in order of number, so `Run 10:` follows `Run 2:`. It holds its own suites, then its output, then `*** RUN ABORTED ***` or `*** RUN STOPPED ***` where the run aborted or stopped.
-- The module's own output follows its runs, at the same indent as their lines: each line Mill's test discovery wrote for the module, prefixed with `[stdout] `, or with `[stderr] ` and the whole line in yellow.
+- The module's own output follows its runs, at the same indent as their lines: each line captured against the module (§ Running the test command), such as Mill's test discovery output or the warnings of a compile that only this module's tests depend on. Each line is prefixed with `[stdout] `, or with `[stderr] ` and the whole line in yellow.
 - Where the module has failures, `*** MODULE ABORTED ***` comes last, in red, at the same indent. Each line of each failure follows it, in red, indented one level more.
 
 For example, fork group 0 runs `Zeta`, whose test writes `hello` to stdout, and fork group 1 runs `Alpha`. Run 1 has output of its own, so its line is shown. Run 2's line is not. The output, without its summary line, is:
