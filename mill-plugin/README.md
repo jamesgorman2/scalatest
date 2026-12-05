@@ -276,7 +276,7 @@ Each worker receives the environment that a worker of Mill's own `testOnly` or `
 
 Where `propagateEnv` is on, each worker receives the variables that the `mill` launcher set for the test command's own `mill` command line, not those of the command that started a running Mill daemon. For example, on Windows `mill.bat` sets `MILL_PARAMS` to that command line's arguments, omitting a leading launcher option such as `--no-daemon`.
 
-The test command captures the output that the tasks it runs write outside any run, such as a compile's warnings, other than the consolidated output itself, and withholds it from Mill's console. A task's output is captured against:
+The test command captures the output that the tasks it runs write outside any run, such as a compile's warnings, and withholds it from Mill's console. It does not capture the consolidated output itself. A task's output is captured against:
 
 - the selected test module whose tests depend on the task, where exactly one does, such as that module's own compile or the compile of a module that only its tests depend on. What Mill's test runner writes for a module outside any run, such as Mill's test discovery output, is also captured against that module.
 - the root, for:
