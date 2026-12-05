@@ -12,15 +12,16 @@ import scala.util.control.NonFatal
 
 /**
  * @param capture the test command's capture of its tasks' output, whose phase this run drives
- * @param passPartialLines passes on the partial line of each of the test command's own streams. Call it holding no
- *                         lock: each stream takes its own lock before the capture's.
+ * @param withPartialLinesPassed passes on the partial lines of the test command's own streams, then runs the action it
+ *                               is given, as `TestCommandStream.withPartialLinesPassed` does. Call it holding no lock:
+ *                               each stream's lock comes before the capture's.
  * @param workspaceRoot the folder a relative output file path resolves against
  * @param clearedModuleFolder removes a module's folder with all it holds, creates it again, empty, and gives its path
  */
 private[mill] final class TestCommandRun[M](
     build: TestCommandBuild[M],
     capture: TaskOutputCapture,
-    passPartialLines: () => Unit,
+    withPartialLinesPassed: [A] => (() => A) => A,
     workspaceRoot: Path,
     outputTargetAt: (Path, OutputLetter) => ConsolidatedOutputTarget,
     clearedModuleFolder: ModuleName => Path,
@@ -31,7 +32,7 @@ private[mill] final class TestCommandRun[M](
 ) {
 
   def execute(arguments: Seq[String]): Either[TestCommandFailure, Unit] = {
-    val capturedConsolidation = new TestCommandRun.CapturedConsolidation(capture, passPartialLines)
+    val capturedConsolidation = new TestCommandRun.CapturedConsolidation(capture, withPartialLinesPassed)
     try {
       for {
         commandArguments <- TestCommandArguments.parse(arguments, workspaceRoot)
@@ -102,30 +103,29 @@ private[mill] object TestCommandRun {
   /**
    * For one execution, starts and ends the consolidation, and tells the capture when it does.
    *
-   * The partial lines of the test command's own streams are passed on just before the capture is told, so the part of
-   * a line written before the start reaches the console, and the part written before the end is captured.
+   * The capture is told under the locks of the test command's own streams, just after their partial lines are passed
+   * on. The part of a line written before the start therefore reaches the console, and the part written before the end
+   * is captured. No other write of those streams reaches the capture between the partial lines and the phase change.
    *
    * Where the execution returns or throws before the consolidation starts, the capture sends the writes it holds to the
    * console. Where it throws after the consolidation starts and before it ends, the capture sends every later write to
    * the console. The consolidation is then left open and never written, because ending it could throw in place of what
    * the execution threw.
    */
-  private final class CapturedConsolidation(capture: TaskOutputCapture, passPartialLines: () => Unit) {
+  private final class CapturedConsolidation(capture: TaskOutputCapture, withPartialLinesPassed: [A] => (() => A) => A) {
 
     private var phase: ConsolidationPhase = ConsolidationPhase.NotStarted
 
     def start(moduleSelectors: Seq[ModuleSelector], buildTool: BuildTool, now: () => Instant): Consolidation = {
       val consolidation = Consolidation.start(moduleSelectors, buildTool, now)
-      passPartialLines()
-      capture.consolidationStarted(consolidation)
+      withPartialLinesPassed(() => capture.consolidationStarted(consolidation))
       phase = ConsolidationPhase.Started
       consolidation
     }
 
     def end(consolidation: Consolidation): EndedConsolidation = {
-      passPartialLines()
       phase = ConsolidationPhase.Ended
-      capture.endConsolidation(consolidation.end())
+      withPartialLinesPassed(() => capture.endConsolidation(consolidation.end()))
     }
 
     def executionEnded(): Unit =

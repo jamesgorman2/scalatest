@@ -17,7 +17,7 @@ private[mill] final class TestCommandUnderTest(
     now: () => Instant = () => Instant.EPOCH,
     writeStdout: String => Unit = _ => (),
     newCapture: () => TaskOutputCapture = TestCommandUnderTest.newCaptureOverARecordingConsole,
-    passPartialLines: () => Unit = () => ()
+    withPartialLinesPassed: [A] => (() => A) => A = [A] => (action: () => A) => action()
 ) {
 
   private val stdoutLines = mutable.Buffer.empty[String]
@@ -28,7 +28,7 @@ private[mill] final class TestCommandUnderTest(
     new TestCommandRun(
       build,
       newCapture(),
-      passPartialLines,
+      withPartialLinesPassed,
       TestCommandUnderTest.workspaceRoot,
       outputTargetAt,
       clearedModuleFolder,

@@ -96,6 +96,8 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
 
     private val ownStdout: TestCommandStream = new TestCommandStream(LineStream.Stdout, TaskOutputWorld.lineText, capture)
 
+    private val ownStderr: TestCommandStream = new TestCommandStream(LineStream.Stderr, TaskOutputWorld.lineText, capture)
+
     /** The test command writes `text` to its own stdout, which passes on each line once it is whole. */
     def testCommandPrints(text: String): Unit = ownStdout.write(text.getBytes(StandardCharsets.UTF_8))
 
@@ -113,7 +115,13 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
         outputTargets: RecordingOutputTargets = new RecordingOutputTargets,
         writeStdout: String => Unit = _ => ()
     ): TestCommandUnderTest =
-      new TestCommandUnderTest(build, outputTargets.at, writeStdout = writeStdout, newCapture = () => capture, passPartialLines = () => ownStdout.passPartialLine())
+      new TestCommandUnderTest(
+        build,
+        outputTargets.at,
+        writeStdout = writeStdout,
+        newCapture = () => capture,
+        withPartialLinesPassed = [A] => (action: () => A) => TestCommandStream.withPartialLinesPassed(ownStdout, ownStderr)(action())
+      )
 
     def jsonOutputOf(build: TestCommandBuild[Unit], module: String): JsonOutputRoot = jsonOutputOver(testCommandOver(build, _), module)
   }

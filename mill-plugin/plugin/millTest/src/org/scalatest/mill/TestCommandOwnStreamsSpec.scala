@@ -20,7 +20,7 @@ final class TestCommandOwnStreamsSpec extends AnyFreeSpec with should.Matchers {
 
   private def runTestCommand(console: RecordingConsole)(body: () => Unit): Unit = runTestCommandPassingPartialLines(console)(_ => body())
 
-  private def runTestCommandPassingPartialLines(console: RecordingConsole)(body: (() => Unit) => Unit): Unit =
+  private def runTestCommandPassingPartialLines(console: RecordingConsole)(body: ([A] => (() => A) => A) => Unit): Unit =
     TestCommand.withOwnStreamsCaptured(new TaskOutputCapture(console), new TaskLineText(StandardCharsets.UTF_8), DiscardingSystemStreams())(body)
 
   private def consoleAfterTheTestCommandRuns(body: () => Unit): RecordingConsole = {
@@ -57,16 +57,15 @@ final class TestCommandOwnStreamsSpec extends AnyFreeSpec with should.Matchers {
       val console = consoleAfterTheTestCommandRuns(() => print("closing"))
       console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "closing"))
     }
-    "pass both streams' partial lines to the capture when the test command asks" in {
+    "pass both streams' partial lines to the capture before running an action that the test command gives" in {
       val console = new RecordingConsole
-      var writesBeforeTheTestCommandEnds = Vector.empty[ConsoleWrite]
-      runTestCommandPassingPartialLines(console) { passPartialLines =>
+      var writesBeforeTheAction = Vector.empty[ConsoleWrite]
+      runTestCommandPassingPartialLines(console) { withPartialLinesPassed =>
         print("wait")
         Console.err.print("clos")
-        passPartialLines()
-        writesBeforeTheTestCommandEnds = console.writes
+        withPartialLinesPassed(() => writesBeforeTheAction = console.writes)
       }
-      writesBeforeTheTestCommandEnds shouldBe Vector(
+      writesBeforeTheAction shouldBe Vector(
         ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "wait"),
         ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stderr, "clos")
       )

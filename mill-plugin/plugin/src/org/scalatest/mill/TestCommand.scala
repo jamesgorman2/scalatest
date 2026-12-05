@@ -26,11 +26,11 @@ private[mill] object TestCommand {
     val originalStreams = SystemStreams.current.value
     val capture = new TaskOutputCapture(new MillTaskOutputConsole(ctx.log, originalStreams))
     val lineText = new TaskLineText(Charset.defaultCharset())
-    withOwnStreamsCaptured(capture, lineText, originalStreams) { passPartialLines =>
+    withOwnStreamsCaptured(capture, lineText, originalStreams) { withPartialLinesPassed =>
       new TestCommandRun(
         new MillTestCommandBuild(evaluator, ctx, systemProperty, capture, lineText),
         capture,
-        passPartialLines,
+        withPartialLinesPassed,
         BuildCtx.workspaceRoot.toNIO,
         ConsolidatedOutputFile(_, _),
         module => ModuleFolder.cleared((ctx.dest / os.up / "modules").toNIO, module),
@@ -50,8 +50,11 @@ private[mill] object TestCommand {
   // them for work submitted from this thread. `System.setOut` is not used, because it would capture every thread in
   // Mill's JVM.
   //
-  // `body` is given the function that passes on both streams' partial lines.
-  private[mill] def withOwnStreamsCaptured[A](capture: TaskOutputCapture, lineText: TaskLineText, originalStreams: SystemStreams)(body: (() => Unit) => A): A = {
+  // `body` is given the function that passes on both streams' partial lines, then runs an action, as
+  // `TestCommandStream.withPartialLinesPassed` does.
+  private[mill] def withOwnStreamsCaptured[A](capture: TaskOutputCapture, lineText: TaskLineText, originalStreams: SystemStreams)(
+      body: ([B] => (() => B) => B) => A
+  ): A = {
     val ownStdout = new TestCommandStream(LineStream.Stdout, lineText, capture)
     val ownStderr = new TestCommandStream(LineStream.Stderr, lineText, capture)
     val ownStreams = new SystemStreams(
@@ -59,12 +62,9 @@ private[mill] object TestCommand {
       new PrintStream(ownStderr, false, lineText.charset),
       originalStreams.in
     )
-    val passPartialLines = () => {
-      ownStdout.passPartialLine()
-      ownStderr.passPartialLine()
-    }
+    val withPartialLinesPassed = [B] => (action: () => B) => TestCommandStream.withPartialLinesPassed(ownStdout, ownStderr)(action())
     try {
-      SystemStreamsUtils.withStreams(ownStreams)(body(passPartialLines))
+      SystemStreamsUtils.withStreams(ownStreams)(body(withPartialLinesPassed))
     } finally {
       ownStdout.end()
       ownStderr.end()

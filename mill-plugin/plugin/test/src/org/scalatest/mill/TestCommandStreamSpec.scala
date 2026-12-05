@@ -1,8 +1,8 @@
 package org.scalatest.mill
 
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.ConcurrentLinkedQueue
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import org.scalatest.consolidation.CapturedLine
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
@@ -15,27 +15,63 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
   private def consoleWriteOf(text: String, stream: LineStream = LineStream.Stdout): (WriteOrigin, TaskWrite) =
     WriteOrigin.TestCommandStreams -> TaskWrite(ArraySeq.unsafeWrapArray(bytesOf(text)), stream)
 
-  /** A test command stream over a capture whose consolidation has not started, so every line reaches `console`. */
-  private final class StreamBeforeTheConsolidation(stream: LineStream = LineStream.Stdout) {
+  /**
+   * The test command's stdout and stderr streams over a capture whose consolidation has not started, so every line
+   * reaches `console`.
+   */
+  private final class StreamsBeforeTheConsolidation(console: TaskOutputConsole) {
+
+    private val capture = new TaskOutputCapture(console)
+
+    val stdout: TestCommandStream = new TestCommandStream(LineStream.Stdout, TaskOutputWorld.lineText, capture)
+
+    val stderr: TestCommandStream = new TestCommandStream(LineStream.Stderr, TaskOutputWorld.lineText, capture)
+
+    def withPartialLinesPassed[A](action: => A): A = TestCommandStream.withPartialLinesPassed(stdout, stderr)(action)
+  }
+
+  /** The stdout stream of `StreamsBeforeTheConsolidation`, over a recording console. */
+  private final class StreamBeforeTheConsolidation {
 
     val console: RecordingTaskOutputConsole = new RecordingTaskOutputConsole
 
-    val testCommandStream: TestCommandStream = new TestCommandStream(stream, TaskOutputWorld.lineText, new TaskOutputCapture(console))
+    private val streams = new StreamsBeforeTheConsolidation(console)
+
+    val testCommandStream: TestCommandStream = streams.stdout
+
+    val stderr: TestCommandStream = streams.stderr
 
     def write(text: String): Unit = testCommandStream.write(bytesOf(text))
+
+    def passPartialLines(): Unit = streams.withPartialLinesPassed(())
   }
 
-  /** A console that, on its first write, first does what `effect` does. */
-  private final class ConsoleFirstDoing(effect: () => Unit) extends TaskOutputConsole {
+  /**
+   * A console that, on its first write, tells `writeStarted`, then waits for `writeMayEnd` before it records the write.
+   * It records each write, and each event the test adds, in `events`.
+   */
+  private final class ConsoleHoldingItsFirstWrite extends TaskOutputConsole {
 
-    private var effectDone = false
+    val writeStarted: CountDownLatch = new CountDownLatch(1)
 
-    override def write(origin: WriteOrigin, taskWrite: TaskWrite): Unit =
-      if (!effectDone) {
-        effectDone = true
-        effect()
+    val writeMayEnd: CountDownLatch = new CountDownLatch(1)
+
+    private val recorded = new ConcurrentLinkedQueue[String]
+
+    override def write(origin: WriteOrigin, taskWrite: TaskWrite): Unit = {
+      if (writeStarted.getCount > 0) {
+        writeStarted.countDown()
+        TestThreads.await(writeMayEnd, "the first write was never let end")
       }
+      recorded.add(new String(taskWrite.bytes.toArray, StandardCharsets.UTF_8))
+    }
+
+    def add(event: String): Unit = recorded.add(event)
+
+    def events: Seq[String] = recorded.toArray(Array.empty[String]).toSeq
   }
+
+  private def isBlockedOrEnded(thread: Thread): Boolean = Set(Thread.State.BLOCKED, Thread.State.TERMINATED).contains(thread.getState)
 
   "A test command stream" when {
     "a line is split across writes" should {
@@ -90,20 +126,20 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
       "pass the bytes written since the last line ending, with no line ending" in {
         val stream = new StreamBeforeTheConsolidation
         stream.write("starting\nclos")
-        stream.testCommandStream.passPartialLine()
+        stream.passPartialLines()
         stream.console.written shouldBe Seq(consoleWriteOf("starting\n"), consoleWriteOf("clos"))
       }
       "start a new line with the bytes written afterwards" in {
         val stream = new StreamBeforeTheConsolidation
         stream.write("clos")
-        stream.testCommandStream.passPartialLine()
+        stream.passPartialLines()
         stream.write("ing\n")
         stream.console.written shouldBe Seq(consoleWriteOf("clos"), consoleWriteOf("ing\n"))
       }
       "pass nothing where every line has ended" in {
         val stream = new StreamBeforeTheConsolidation
         stream.write("starting\n")
-        stream.testCommandStream.passPartialLine()
+        stream.passPartialLines()
         stream.console.written shouldBe Seq(consoleWriteOf("starting\n"))
       }
     }
@@ -129,8 +165,8 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
 
     "it is stderr" should {
       "pass each line on stderr" in {
-        val stream = new StreamBeforeTheConsolidation(LineStream.Stderr)
-        stream.write("starting\n")
+        val stream = new StreamBeforeTheConsolidation
+        stream.stderr.write(bytesOf("starting\n"))
         stream.console.written shouldBe Seq(consoleWriteOf("starting\n", LineStream.Stderr))
       }
     }
@@ -146,23 +182,39 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "another thread writes to it while a line is being passed" should {
-      "let that thread write" in {
-        val lineBeingPassed = new CountDownLatch(1)
-        val otherWriterWrote = new CountDownLatch(1)
-        var otherWriterWroteWhileTheLineWasPassed = false
-        val console = new ConsoleFirstDoing(() => {
-          lineBeingPassed.countDown()
-          otherWriterWroteWhileTheLineWasPassed = otherWriterWrote.await(TestThreads.timeout.toMillis, TimeUnit.MILLISECONDS)
-        })
-        val testCommandStream = new TestCommandStream(LineStream.Stdout, TaskOutputWorld.lineText, new TaskOutputCapture(console))
-        TestThreads.start("other writer") {
-          TestThreads.await(lineBeingPassed, "the line was never passed")
-          testCommandStream.write(bytesOf("closing"))
-          otherWriterWrote.countDown()
+    "a line cut on another thread is still being passed when the partial lines are asked for" should {
+      "run the action only once every line of that write has been passed" in {
+        val console = new ConsoleHoldingItsFirstWrite
+        val streams = new StreamsBeforeTheConsolidation(console)
+        val writer = TestThreads.start("writer")(streams.stdout.write(bytesOf("starting\nclosing\n")))
+        TestThreads.await(console.writeStarted, "the line was never passed")
+        val actionRunner = TestThreads.start("action runner")(streams.withPartialLinesPassed(console.add("action ran")))
+        TestThreads.awaitCondition(actionRunner.getState == Thread.State.BLOCKED || console.events.contains("action ran"))
+        console.writeMayEnd.countDown()
+        Seq(writer, actionRunner).foreach(_.join(TestThreads.timeout.toMillis))
+        console.events shouldBe Seq("starting\n", "closing\n", "action ran")
+      }
+    }
+
+    "another thread writes to either stream while the action runs" should {
+      "make that write wait until the action returns" in {
+        val console = new RecordingTaskOutputConsole
+        val streams = new StreamsBeforeTheConsolidation(console)
+        val writers = Seq(streams.stdout, streams.stderr)
+        val writes = new CountDownLatch(writers.size)
+        var writesWhileTheActionRan = Seq.empty[(WriteOrigin, TaskWrite)]
+        streams.withPartialLinesPassed {
+          val writerThreads = writers.map { stream =>
+            TestThreads.start("writer") {
+              stream.write(bytesOf("closing\n"))
+              writes.countDown()
+            }
+          }
+          TestThreads.awaitCondition(writerThreads.forall(isBlockedOrEnded))
+          writesWhileTheActionRan = console.written
         }
-        testCommandStream.write(bytesOf("starting\n"))
-        otherWriterWroteWhileTheLineWasPassed shouldBe true
+        TestThreads.await(writes, "a write never ended")
+        writesWhileTheActionRan shouldBe empty
       }
     }
   }
