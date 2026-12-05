@@ -99,6 +99,9 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     /** The test command writes `text` to its own stdout, which passes on each line once it is whole. */
     def testCommandPrints(text: String): Unit = ownStdout.write(text.getBytes(StandardCharsets.UTF_8))
 
+    /** The test command ends its own stdout, as it does once its body has returned or thrown. */
+    def testCommandEndsItsStdout(): Unit = ownStdout.end()
+
     def buildWhoseCheckPrints(text: String): RecordingTestCommandBuild =
       new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withCheckFirstDoing(testCommandPrints(text))
 
@@ -378,7 +381,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     }
 
     "the build's run throws while the test command's own stdout holds a partial line" should {
-      "not pass the partial line on" in {
+      "show the partial line on the console once the test command ends its stdout" in {
         val run = new CaptureOfOneRun
         val build = ThrowingTestCommandBuild.evaluationThrowing(
           run.buildWhoseTestsPrint("waiting"),
@@ -386,7 +389,8 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
           thrown = new InterruptedException("evaluation interrupted")
         )
         an[InterruptedException] should be thrownBy run.testCommandOver(build).execute("core.test")
-        run.console.written shouldBe empty
+        run.testCommandEndsItsStdout()
+        run.console.lines shouldBe Seq("waiting")
       }
     }
 
