@@ -28,39 +28,6 @@ Risks:
 
 - `../../mill-plugin/consolidated.schema.json` `$defs/testNode` ("No node's outcome is rolled up from its children."): a reader rolling up a filtered tree counts only the nodes left.
 
-## 19. Failed nodes
-
-The consolidation decides, for every node, whether the node failed (R-046c). The test command's result, `--halt-on-failure` and the modules the test command's failure names all rest on that. A suite, scope or test that ran and has no closing event, other than a pseudo-suite, is reported as aborted, which fixes [A test with no recorded outcome in a completed run passes the test command](https://github.com/jamesgorman2/scalatest/issues/357).
-
-- The JSON output shows, for each node, whether the node failed.
-- The human-readable output marks each printed line of a failed node as failed, in red where it prints in colour.
-- A run that reports that it completed while a suite, scope or test that ran in it, other than a pseudo-suite, has no closing event is aborted with reason *process failed*.
-
-Epic requirements:
-
-- R-046c A node fails if, and only if:
-  - the node has a failing outcome;
-  - an error, a compilation error included, is attached to the node; or
-  - one of the node's children fails.
-- R-095b A suite, scope or test that ran and has no closing event is reported as aborted, unless it is a pseudo-suite.
-- R-102 A run is aborted with reason *process failed* where:
-  - it does not finish;
-  - it loses one of its processes; or
-  - it reports that it completed while a suite, scope or test that ran in it, other than a pseudo-suite, has no closing event.
-- R-148 The JSON output shows, for each node, whether the node failed.
-- R-149 Human-readable output marks each printed line of a failed node as failed.
-- R-127b Human-readable and JSON output omit a scope that has not failed when all its children have been omitted by filtering characters or by this rule.
-
-Enables:
-
-- `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Add a process that ended before any run existed in it: its failure; Read the consolidation state; Read the modules that failed the test command; Read the root: whether the root and each module failed), `ARCHITECTURE-MODULES.md` § Consolidation library (Runs that do not complete; Consolidation: whether each node failed, and R-095a and R-095b on every run once its event stream has ended; Writers: whether each node failed)
-- `../../mill-plugin/consolidated.schema.json` `$defs/testNode`, `outcome` (a node that ran with no closing event is aborted, whether or not it has a `SuiteStarting`, `ScopeOpened` or `TestStarting` event), and `$defs/run`, `reason` (*process failed* on a run that loses a process or reports that it completed while a node that ran in it has no closing event, not only on a run that does not finish)
-
-Settles:
-
-- How the human-readable output marks a failed node's line where the `w` formatting character is given (R-149).
-- How `../../mill-plugin/consolidated.schema.json` and `../../mill-plugin/JSON.md` record whether a node failed (R-148).
-
 ## 17. A module that presets a test command's arguments
 
 A build defines a module that presets a test command's arguments, such as module selectors and tags, so that a `mill` command naming only that module, such as `mill performanceTests` or `mill integrationTests`, runs that test command (R-126). The build, not the user, then knows which modules and tags make up a kind of test run. Builds on features 4 and 5.
