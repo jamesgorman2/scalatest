@@ -53,8 +53,8 @@ private[mill] final class WorkerRun(
 
   def abandon(): Unit = {
     closeReader()
-    // The test command stops waiting for the worker once its start has thrown or before it has ended, so its reader
-    // adds no process that ended before any run existed in it.
+    // The test command stops waiting for the worker. Where the reader does not yet know how the worker ended, it adds no
+    // process that ended before any run existed in it. A reader already told of the worker's end keeps that end.
     reader.workerEndIsUnknown()
     stopCapturing()
   }
