@@ -87,19 +87,19 @@ Risks:
 
 When a JVM worker dies, the consolidated output still contains everything the run handed to the operating system:
 
-- the run aborted, and each suite, scope and test that ran in it and has no closing event aborted; every scope and test a constructed suite registered shown; the test that ended the process shown;
+- every scope and test a constructed suite registered shown; the test that ended the process shown;
 - the output captured from the streams of a worker that dies before its first task, or before any run exists in it, attached to the most specific node that can be identified (R-097b);
 - the test command compiles each module's test manifest from Mill's queue and claim files and does not write a file of its own; with each run, and each process in which no run existed, it gives the library its worker's assigned test classes, tied to the worker by its `processFolder`: those the worker's `claim.log` records or, where the module sets `testBatchFrameworkTasks`, the class list the test command gave the worker;
 - each test class assigned to a run that did not finish, or to a process in which no run existed, and not reported as a suite by any run, shown once by class name;
 - test classes left in a fork group's queue when its last worker ended shown as not run;
 - each test class a stopped run's worker claimed, and that no run reported as a suite, shown once by class name, as where the worker goes on claiming classes from Mill's test queue after its run was stopped.
 
-Builds on features 2 and 3.
+Builds on features 2 and 3, and on [Failed nodes](https://github.com/jamesgorman2/scalatest/issues/390), which aborts a run that does not finish with reason *process failed*, and aborts each suite, scope and test that ran in it and has no closing event.
 
 Enables:
 
-- `SPECIFICATION.md` R-095b, R-102, R-095a (suites, scopes and tests of a run that does not finish; test classes no run reported; test classes a stopped run never ran), R-130c and R-105 (test classes aborted with reason *not run*), R-106c (on a run that does not finish), R-073, R-097b (a process that ended before any run existed in it), R-144 (a run whose worker died)
-- `ARCHITECTURE-MODULES.md` § Consolidation library (Runs that do not complete; Consolidation: R-095a and R-095b on a run that does not finish), `ARCHITECTURE-MODULES.md` § Mill plugin (Test command: compiles each module's test manifest; Test manifest, on the JVM), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (a `processFolder` without an event log file is a worker in which no run existed), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Add a run and Add a process that ended before any run existed in it: the test classes the process was assigned; Add a test class), `ARCHITECTURE-DATA-FLOW.md` (the module's test classes, on the JVM; failure path)
+- `SPECIFICATION.md` R-102 (a run that loses one of its processes), R-095a (suites, scopes and tests of a run that does not finish; test classes no run reported; test classes a stopped run never ran), R-130c and R-105 (test classes aborted with reason *not run*), R-106c (on a run that does not finish), R-073, R-097b (a process that ended before any run existed in it), R-144 (a run whose worker died)
+- `ARCHITECTURE-MODULES.md` § Consolidation library (Runs that do not complete: a run that loses one of its processes; Consolidation: R-095a on a run that does not finish), `ARCHITECTURE-MODULES.md` § Mill plugin (Test command: compiles each module's test manifest; Test manifest, on the JVM), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (a `processFolder` without an event log file is a worker in which no run existed), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Add a run and Add a process that ended before any run existed in it: the test classes the process was assigned; Add a test class), `ARCHITECTURE-DATA-FLOW.md` (the module's test classes, on the JVM; failure path)
 
 Settles:
 
@@ -125,6 +125,8 @@ Progress output is written while the runs execute, as new data reaches it. It re
 - in the file `-fP <path>` names.
 
 Builds on features 5, 8 and 16.
+
+The summary line and progress output have no count for aborted tests. A test aborted for having no closing event, or aborted with reason *not run*, is counted only in `<tests expected>`.
 
 Enables:
 
