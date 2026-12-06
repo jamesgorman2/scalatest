@@ -114,7 +114,7 @@ The requirements below use these terms:
 
 - A suite, scope or test *ran* where an event that ScalaTest sends to its reporters reports it or a node below it.
 - A node's *closing event* is the event that reports how that node ended.
-- A suite, scope or test is *opened* where an event that ScalaTest sends to its reporters reports that the node started. A suite whose `run` user code calls directly, such as a suite that a test runs, ran and was never opened.
+- A suite, scope or test is *opened* where an event that ScalaTest sends to its reporters reports that the node started. A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened.
 - A *pseudo-suite* is a suite that ScalaTest creates only to run another suite's tests, such as `DistributedTestRunnerSuite`, the instance that `ConfigMapWrapperSuite` wraps, or the per-test instance that `OneInstancePerTest`, `RandomTestOrder` or `ParallelTestExecution` creates. A suite that user code runs itself is not a pseudo-suite.
 - Within a run whose execution hierarchy does not match its registration hierarchy, a registered test that never ran is *attributed* where a test that ran in the same run has the same ScalaTest test name and belongs to a suite with the same `suiteId`. A registered suite or scope that never ran is *attributed* where it has registered tests below it and all of them are attributed.
 

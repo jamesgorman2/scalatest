@@ -70,7 +70,6 @@ Its own components are:
   - A node the latest structure lacks stays at the place it last had, whether or not it has events (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin, "What the run sends").
 - **Runs that do not complete** — applies `SPECIFICATION.md` R-102 to each run.
   - A run does not finish where its event stream ends without its `runEnded` event (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin, "What the library takes").
-  - A suite was opened where its run's event stream holds a `SuiteStarting` for the suite.
   - **Runs that do not complete** gives each run that R-102 aborts the outcome `Aborted`, even where the run's `runEnded` event records the run as completed.
 - **Consolidation** — builds the one node tree every output uses (`SPECIFICATION.md` R-154, R-096a) from each run's event stream, each process's assigned test classes, and what the caller adds of the test command's own execution (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library). It builds the root, each module under the root, and each run under its module.
   - A run is one execution of `Runner`, so each module whose tests start has at least one run (`.docs/ubiquitous-language.md` **Run**).

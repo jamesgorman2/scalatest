@@ -27,7 +27,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 - The consolidation aborts suites, scopes, tests and runs as the Features **Nodes that ran without a closing event** and **Runs aborted with reason process failed** state.
 - The JSON output records whether each node failed as the key `failed`, a boolean present on the root, every module, every run node and every suite, scope and test. `mill-plugin/consolidated.schema.json` and `mill-plugin/JSON.md` gain the key.
 - `mill-plugin/JSON.md` § Test node, `outcome`, states the outcomes that this feature writes on suites, scopes and tests, and what `mill-plugin/consolidated.schema.json` accepts.
-- `mill-plugin/consolidated.schema.json` `$defs/testNode`, `outcome`, accepts `aborted` on every suite, scope or test that ran and has no closing event, whether or not the node's start was reported.
+- `mill-plugin/consolidated.schema.json` `$defs/testNode`, `outcome`, accepts `aborted` on every suite, scope or test that ran and has no closing event, whether or not the node was opened.
 - `mill-plugin/JSON.md` § Run node gains a `reason` entry. The `outcome` and `reason` entries of `mill-plugin/JSON.md` § Run node, and `mill-plugin/consolidated.schema.json` `$defs/run`, `reason`, state the outcomes and reasons that this feature writes on runs.
 - The human-readable output follows the Rule **A failed node's own lines are red where the human-readable output prints in colour**, and `mill-plugin/README.md` § Running the test command states the rule beside the `w` formatting character.
 - The human-readable output follows the Rule **A scope that has failed is kept where filtering characters omit all its children**, and `mill-plugin/README.md` § Running the test command states the rule beside its other filtering rules.
@@ -120,8 +120,8 @@ Feature: Failed nodes
 
 ```gherkin
 Feature: Nodes that ran without a closing event
-  A suite, scope or test ran where an event that ScalaTest sends reports it or a node below it. A node's closing event is the event that reports how that node ended.
-  A suite, scope or test that ran and has no closing event, other than a pseudo-suite, is aborted once its run's event stream has ended, whether or not the node's start was reported.
+  A suite, scope or test ran where an event that ScalaTest sends reports it or a node below it. A suite, scope or test is opened where an event that ScalaTest sends reports that the node started. A node's closing event is the event that reports how that node ended.
+  A suite, scope or test that ran and has no closing event, other than a pseudo-suite, is aborted once its run's event stream has ended, whether or not the node was opened.
   Whether a run completed, aborted, stopped or does not finish does not change which of its suites, scopes and tests are aborted for having no closing event.
 
   Scenario: AC-006 A test that ran by sending only a message is aborted in a run that completed
@@ -156,7 +156,7 @@ Feature: Nodes that ran without a closing event
 ```gherkin
 Feature: Runs aborted with reason process failed
   A suite, scope or test ran where an event that ScalaTest sends reports it or a node below it. A node's closing event is the event that reports how that node ended.
-  A suite, scope or test is opened where an event that ScalaTest sends reports that the node started. A suite whose `run` user code calls directly, such as a suite that a test runs, ran and was never opened.
+  A suite, scope or test is opened where an event that ScalaTest sends reports that the node started. A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened.
 
   Rule: A run that does not finish is aborted with reason process failed
 
@@ -175,24 +175,10 @@ Feature: Runs aborted with reason process failed
       When the run's event stream ends
       Then the run should be aborted with reason process failed
 
-    Scenario: AC-020 A run that reported that it completed while only a pseudo-suite has no closing event is not aborted
-      Given the run of `core.test` reported that it completed
-      And each test of suite `StackSpec` ran in a per-test instance that `OneInstancePerTest` created and that has no closing event
-      And suite `StackSpec` completed
-      When the run's event stream ends
-      Then the run should not be aborted
-
     Scenario: AC-025 A run that reported that it completed while a started test has no closing event is not aborted where the test's suite aborted
       Given the run of `core.test` reported that it completed
       And suite `StackSpec` aborted in that run while its test `pops` was running
       And test `pops` has no closing event
-      When the run's event stream ends
-      Then the run should not be aborted
-
-    Scenario: AC-026 A run that reported that it completed while a suite that a test ran has no closing event is not aborted
-      Given the run of `core.test` reported that it completed
-      And test `runs the helper` of suite `OuterSpec` ran suite `HelperSpec`
-      And suite `HelperSpec` has no closing event
       When the run's event stream ends
       Then the run should not be aborted
 
@@ -210,17 +196,18 @@ Feature: Error for class globs that reached no test result
   A test result is a report, in an event that ScalaTest sends, of a test as succeeded, failed, ignored, pending or canceled, or of a suite as aborted. A suite or test that is aborted for having no closing event is not a test result.
   The error for class globs that reached no test result is left out where a test worker ended without writing its result while a run of the worker's module is aborted or stopped. The error is left out whatever aborted that run, including a run aborted with reason process failed after it reported that it completed.
 
-  Scenario: AC-016 Class globs that reached no test result add no error where a run that reported that it completed was aborted with reason process failed
+  Background:
     Given Priya's test command was given the class glob `samples.StackSpec`
     And no run of `core.test` reported a test result
-    And a run of `core.test` was aborted with reason process failed after it reported that it completed
+
+  Scenario: AC-016 Class globs that reached no test result add no error where a run that reported that it completed was aborted with reason process failed
+    Given a run of `core.test` was aborted with reason process failed after it reported that it completed
     When the last test worker of `core.test` ends without writing its result
     Then `core.test` should not hold the error for class globs that reached no test result
 
   Scenario: AC-021 Class globs that reached no test result add an error where no run of the module is aborted or stopped
-    Given Priya's test command was given the class glob `samples.StackSpec`
-    And no run of `core.test` reported a test result
-    And no run of `core.test` is aborted or stopped
+    Given no run of `core.test` is aborted or stopped
+    And no error is attached to `core.test`
     When the last test worker of `core.test` ends without writing its result
     Then `core.test` should hold the error for class globs that reached no test result
 ```
@@ -282,11 +269,11 @@ Feature: Failed nodes in the JSON output
 
 ### Epic coverage
 
-| Epic requirement | Covered by                                     |
-|------------------|------------------------------------------------|
-| R-046c           | AC-001, AC-002, AC-014, AC-004                 |
-| R-095b           | AC-006, AC-007, AC-008, AC-019                 |
-| R-102            | AC-015, AC-009, AC-020, AC-025, AC-026, AC-024 |
-| R-148            | AC-013                                         |
-| R-149            | AC-011, AC-017, AC-018                         |
-| R-127b           | AC-012, AC-023                                 |
+| Epic requirement | Covered by                     |
+|------------------|--------------------------------|
+| R-046c           | AC-001, AC-002, AC-014, AC-004 |
+| R-095b           | AC-006, AC-007, AC-008, AC-019 |
+| R-102            | AC-015, AC-009, AC-025, AC-024 |
+| R-148            | AC-013                         |
+| R-149            | AC-011, AC-017, AC-018         |
+| R-127b           | AC-012, AC-023                 |

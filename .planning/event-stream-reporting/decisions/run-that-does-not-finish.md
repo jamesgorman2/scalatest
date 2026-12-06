@@ -1,6 +1,6 @@
 # Decisions: a run that does not finish
 
-Decisions behind `../SPECIFICATION.md` on what the consolidated output shows when a run or the test command does not finish, oldest first.
+Decisions behind `../SPECIFICATION.md` on what counts as a run, what the consolidated output holds when a run's process dies or the test command is interrupted, and which nodes with no closing event abort a run that reported that it completed, oldest first.
 
 ## When a run's process dies, the consolidated output holds everything the run handed to the operating system before it died.
 
@@ -83,14 +83,14 @@ Decisions behind `../SPECIFICATION.md` on what the consolidated output shows whe
 
 ## A suite that ran and was never opened does not abort its completed run with reason *process failed* (`../SPECIFICATION.md` R-102).
 
-**Alternatives** Aborting the run with reason *process failed* reports a lost process where none was lost, in every module where a test runs a suite with the run's `Args` or a suite runs another suite directly rather than through `runNestedSuites`.
+**Alternatives** Aborting the run with reason *process failed* reports a lost process where none was lost, in every module where a test runs a suite with the run's `Args` or a suite, such as a `DocSpec`, runs its nested suites directly.
 
-**Reasoning** ScalaTest sends no `SuiteStarting` or `SuiteCompleted` for a suite whose `run` user code calls directly, so that suite's missing closing event is ordinary ScalaTest behaviour, not a lost process. Where the process does die while such a suite runs, the test or suite that ran it also has no closing event, so R-102 still aborts the run through that node. The suite itself is still reported as aborted (`../SPECIFICATION.md` R-095b).
+**Reasoning** ScalaTest sends no `SuiteStarting` or `SuiteCompleted` for a suite whose `run` is called directly, so that suite's missing closing event is ordinary ScalaTest behaviour, not a lost process. A run whose process dies while such a suite runs still does not finish or loses that process. In a run that reported that it completed, the test or suite that ran such a suite has a closing event of its own, whose absence still aborts the run.
 
-**Costs** R-102 gains a second exemption beside the pseudo-suite, so the consolidation must tell whether each suite with no closing event was opened.
+**Costs** R-102 gains a second exemption beside the pseudo-suite, so the consolidation must tell whether each suite with no closing event was opened. Such a suite is still reported as aborted (`../SPECIFICATION.md` R-095b), so it still fails its module and the test command.
 
 **Settled by** [Does a suite that a test ran abort its completed run with reason process failed?](https://github.com/jamesgorman2/scalatest/issues/403).
 
-**See** `../../../jvm/core/src/main/scala/org/scalatest/DocSpecLike.scala`, `DocSpecLike.runNestedSuites`, which runs its nested suites directly.
+**See** `../../../jvm/core/src/main/scala/org/scalatest/DocSpecLike.scala`, `DocSpecLike.runNestedSuites`.
 
 ---
