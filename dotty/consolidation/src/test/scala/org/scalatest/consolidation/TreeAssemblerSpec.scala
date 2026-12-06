@@ -17,8 +17,7 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
   private def nodesNamed(name: String, eventLog: String): Vector[AssembledNode] =
     topLevelSuitesFrom(eventLog).flatMap(_.withDescendants).filter(_.name == name)
 
-  private def nodeNamed(name: String, eventLog: String): AssembledNode =
-    nodesNamed(name, eventLog).headOption.getOrElse(fail(s"the assembled tree holds no node named $name"))
+  private def nodeNamed(name: String, eventLog: String): AssembledNode = nodeNamedAmong(topLevelSuitesFrom(eventLog), name)
 
   private def outcomeOf(name: String, eventLog: String): Option[NodeOutcome] = nodeNamed(name, eventLog).execution.outcome
 

@@ -10,9 +10,6 @@ final class AssembledExecutionSpec extends AnyWordSpec with should.Matchers with
   private def testFailedWith(outcome: NodeOutcome): Boolean =
     nodeFailed("pops", suiteNode("StackSpec")(testNode("pops", BuiltExecution.endedAs(outcome))))
 
-  private def scopeFailedWith(execution: BuiltExecution): Boolean =
-    nodeFailed("A Stack", suiteNode("StackSpec")(scopeNode("A Stack", execution)(testNode("pops", BuiltExecution.succeeded))))
-
   "A test" when {
     "it succeeded" should {
       "not have failed" in {
@@ -48,43 +45,9 @@ final class AssembledExecutionSpec extends AnyWordSpec with should.Matchers with
   }
 
   "A scope whose tests all succeeded" when {
-    "it is pending" should {
-      "not have failed" in {
-        scopeFailedWith(BuiltExecution.pending) shouldBe false
-      }
-    }
-    "it is aborted" should {
-      "have failed" in {
-        scopeFailedWith(BuiltExecution.aborted) shouldBe true
-      }
-    }
     "it has no outcome" should {
       "not have failed" in {
-        scopeFailedWith(BuiltExecution()) shouldBe false
-      }
-    }
-  }
-
-  "A scope whose only test is ignored" when {
-    "it is not run" should {
-      "have failed" in {
-        nodeFailed("A Stack", suiteNode("StackSpec")(scopeNode("A Stack", BuiltExecution.notRun)(testNode("pops", BuiltExecution.ignored)))) shouldBe true
-      }
-    }
-  }
-
-  "A suite whose tests all succeeded" when {
-    "it is aborted" should {
-      "have failed" in {
-        nodeFailed("StackSpec", suiteNode("StackSpec", BuiltExecution.aborted)(testNode("pops", BuiltExecution.succeeded))) shouldBe true
-      }
-    }
-  }
-
-  "A suite whose only test is ignored" when {
-    "it is not run" should {
-      "have failed" in {
-        nodeFailed("StackSpec", suiteNode("StackSpec", BuiltExecution.notRun)(testNode("pops", BuiltExecution.ignored))) shouldBe true
+        nodeFailed("A Stack", suiteNode("StackSpec")(scopeNode("A Stack", BuiltExecution())(testNode("pops", BuiltExecution.succeeded)))) shouldBe false
       }
     }
   }

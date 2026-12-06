@@ -131,10 +131,20 @@ object NodeOutcome {
   private[consolidation] def notRunWhere(eventStreamEnded: Boolean): Option[NodeOutcome] = Option.when(eventStreamEnded)(NotRun)
 }
 
-private[consolidation] object FailedNode {
+/** A node of the consolidated tree: the root, a module, a run, or a suite, scope or test. */
+private[consolidation] trait ConsolidatedNode {
 
-  def whether(outcome: Option[NodeOutcome], errorAttached: Boolean, childFailed: Boolean): Boolean =
-    outcome.exists(_.isFailing) || errorAttached || childFailed
+  def outcome: Option[NodeOutcome]
+
+  protected def errorAttached: Boolean
+
+  protected def childFailed: Boolean
+
+  /**
+   * True where the node has a failing outcome, has an error attached, or has a child that failed. Every outcome other
+   * than `Succeeded`, `Ignored` and `Pending` is failing.
+   */
+  final lazy val failed: Boolean = outcome.exists(_.isFailing) || errorAttached || childFailed
 }
 
 private[consolidation] final case class OrderedChildren(inDeclaredOrder: Vector[StructureNode], unplacedSuites: Vector[StructureNode])
@@ -151,9 +161,11 @@ private[consolidation] final case class AssembledExecution(
   abortsACompletedRun: Boolean,
   messages: Vector[PlacedMessage],
   children: Vector[AssembledNode]
-) {
+) extends ConsolidatedNode {
 
-  val failed: Boolean = FailedNode.whether(outcome, errorAttached = false, childFailed = children.exists(_.failed))
+  protected def errorAttached: Boolean = false
+
+  protected def childFailed: Boolean = children.exists(_.failed)
 
   def started: Boolean = index.nonEmpty || children.exists(_.started)
 
