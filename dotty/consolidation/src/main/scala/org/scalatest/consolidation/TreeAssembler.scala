@@ -155,7 +155,8 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
       closing,
       Option.when(abortedWithoutClosingEvent)(abortTime(abortedSuiteAround)).flatten,
       // No process failed where a node has no closing event because the `SuiteAborted` of a suite above it ended it, or
-      // because it is a suite whose `run` was called directly, such as one a test runs, which sends no `SuiteStarting`.
+      // because it is a suite that was never opened: its `run` was called directly, such as by a test, so nothing sent a
+      // `SuiteStarting` for it.
       abortsACompletedRun = abortedWithoutClosingEvent && abortedSuiteAround.isEmpty && !isSuiteNeverOpened(node, opening),
       execution.fold(Vector.empty[PlacedMessage])(_.messages.map(_.placedAmong(children))),
       children

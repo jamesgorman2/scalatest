@@ -33,7 +33,7 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
 
   private def stackSpecRunOf(events: String*): String = runEndingWith(Vector.empty, (stackSpecStructure +: events)*)
 
-  private def completedStackSpecRunOf(events: String*): String = runEndingWith(completedRunEnding, (stackSpecStructure +: events)*)
+  private def completedStackSpecRunOf(events: String*): String = completedRunOf((stackSpecStructure +: events)*)
 
   private def abortsACompletedRun(name: String, eventLog: String): Boolean = nodeNamed(name, eventLog).execution.abortsACompletedRun
 
