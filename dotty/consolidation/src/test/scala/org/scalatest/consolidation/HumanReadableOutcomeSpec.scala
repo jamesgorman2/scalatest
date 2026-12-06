@@ -99,6 +99,17 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
       Then("the scope's line is its label and `(pending)`, in yellow")
       output.unindentedTreeLines should contain("{yellow}- A calculator (pending){reset}")
     }
+
+    Scenario("A scope whose label holds two lines shows its outcome's suffix on the last line") {
+      Given("an event log of a suite that aborted while a scope whose label holds two lines was open")
+      val suite = abortedSpecWithTwoLineScopeOpen
+
+      When("the library consolidates it")
+      val output = outputOfRunHolding(suite)
+
+      Then("the last line of the scope's label carries `*** ABORTED ***`")
+      output.plainTreeLines.map(_.trim) should contain("in base 2 *** ABORTED ***")
+    }
   }
 
   Feature("Nodes without an outcome of their own when their suite aborts") {
@@ -194,7 +205,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
     }
   }
 
-  Feature("Each line of a multi-line label sits where its first line does") {
+  Feature("Each line of a multi-line label takes its first line's depth and colour") {
 
     Scenario("A test that succeeded shows each line of its label at its depth, each in green") {
       Given("an event log of a succeeding test whose label holds two lines")
@@ -216,8 +227,6 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
 
       Then("each line of the scope's label sits at the scope's depth")
       output.plainTree should include("\n    A calculator\n    in base 2")
-      And("the last line of the scope's label carries `*** ABORTED ***`")
-      output.plainTreeLines.map(_.trim) should contain("in base 2 *** ABORTED ***")
     }
 
     Scenario("A scope open when its suite aborted shows each line of its label in red") {
