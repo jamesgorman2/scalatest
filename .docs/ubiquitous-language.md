@@ -73,6 +73,19 @@ _Context_: A node of the test structure
 How a node ended. Succeeded, failed, canceled and ignored belong to tests alone; pending belongs to tests and scopes; aborted may belong to any node or run record; stopped belongs to a run alone, held on its run node or, in consolidated output, its run record.
 _Avoid_: Result, status, verdict
 
+**Ran**:
+A suite, scope or test ran where an event that ScalaTest sends to its reporters reports it or a node below it.
+_Avoid_: Executed, reported
+_Context_: A node of the test structure; not a run that *ran* an assigned test class
+
+**Opened**:
+A suite, scope or test is opened where an event that ScalaTest sends to its reporters reports that the node started, such as `SuiteStarting`, `ScopeOpened` or `TestStarting`. A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened.
+_Avoid_: Started, began
+
+**Closing event**:
+The event that reports how a node ended, such as `TestSucceeded`, `ScopeClosed` or `SuiteCompleted`.
+_Avoid_: End event, completion event
+
 **Failed node**:
 A node that has a failing outcome or an attached error, or that has a failed node among its children. A failing outcome is any outcome other than succeeded, ignored or pending. Whether a node failed is a yes-or-no fact about it, separate from its outcome: a suite can fail without having any outcome.
 _Avoid_: Red node, node with failures, rolled-up outcome

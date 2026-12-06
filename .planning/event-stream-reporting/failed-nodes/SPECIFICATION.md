@@ -4,7 +4,7 @@ Scale: feature.
 
 ## Summary
 
-Before this feature, whether the test command fails does not rest on which nodes failed. Neither the human-readable nor the JSON output shows which nodes failed. A node's closing event is the event that reports how the node ended. Some suites, scopes and tests that ran and have no closing event have no outcome. Examples are a test that sent only a message in a run that completed, and a test that started in a run that does not finish. The human-readable output shows such a test as succeeded. In a run that completed, such a suite, scope or test does not fail the test command.
+Before this feature, which nodes failed is neither shown in the human-readable or JSON output nor used to decide whether the test command fails. Some suites, scopes and tests that ran and have no closing event have no outcome, such as a test that sent only a message in a run that completed, or a test that was opened in a run that does not finish. The human-readable output shows a test that ran and has neither a closing event nor an outcome as succeeded. In a run that completed, a suite, scope or test that ran and has neither a closing event nor an outcome does not fail the test command.
 
 ## Plan
 
@@ -30,7 +30,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 - `mill-plugin/consolidated.schema.json` `$defs/testNode`, `outcome`, accepts `aborted` on every suite, scope or test that ran and has no closing event, whether or not the node was opened.
 - `mill-plugin/JSON.md` § Run node gains a `reason` entry. The `outcome` and `reason` entries of `mill-plugin/JSON.md` § Run node, and `mill-plugin/consolidated.schema.json` `$defs/run`, `reason`, state the outcomes and reasons that this feature writes on runs.
 - The human-readable output follows the Rule **A failed node's own lines are red where the human-readable output prints in colour**, and `mill-plugin/README.md` § Running the test command states the rule beside the `w` formatting character.
-- The human-readable output follows the Rule **A scope that has failed is kept where filtering characters omit all its children**, and `mill-plugin/README.md` § Running the test command states the rule beside its other filtering rules.
+- The human-readable output follows the Rule **A scope that has failed is kept where filtering characters omit all its children**, and `mill-plugin/README.md` § Running the test command states the rule in place of that section's item that omits a scope, whatever the scope's outcome, where all the scope's child scopes and tests are omitted.
 - `mill-plugin/README.md` § Running the test command replaces the condition "a run of the module did not complete", under which the error for class globs that reached no test result is left out, with the condition that the Feature **Error for class globs that reached no test result** states.
 
 ### Out of scope
@@ -138,8 +138,8 @@ Feature: Nodes that ran without a closing event
     When the run's event stream ends
     Then suite `HelperSpec` should be aborted
 
-  Scenario: AC-008 A started test is aborted in a run that does not finish
-    Given test `pops` of suite `StackSpec` started
+  Scenario: AC-008 An opened test is aborted in a run that does not finish
+    Given test `pops` of suite `StackSpec` was opened
     And test `pops` has no closing event
     And the run's event stream does not record how the run ended
     When the run's event stream ends
@@ -165,26 +165,30 @@ Feature: Runs aborted with reason process failed
       When the run's event stream ends
       Then the run should be aborted with reason process failed
 
-  Rule: A run that reported that it completed is aborted with reason process failed where a suite, scope or test that ran in it, other than a pseudo-suite or a suite that was never opened, has no closing event and is not below a suite whose closing event reports that the suite aborted
+  Rule: A run that reported that it completed is aborted with reason process failed where a suite, scope or test that ran in it has no closing event
+    A suite, scope or test that has no closing event does not abort the run where it is:
+    - a pseudo-suite;
+    - a suite that was never opened; or
+    - below a suite whose closing event reports that the suite aborted.
     A run that reported that it aborted or stopped keeps that outcome, whether or not a suite, scope or test that ran in it has no closing event.
 
-    Scenario: AC-009 A run that reported that it completed while a started test has no closing event is aborted with reason process failed
+    Scenario: AC-009 A run that reported that it completed while an opened test has no closing event is aborted with reason process failed
       Given the run of `core.test` reported that it completed
-      And suite `StackSpec` completed in that run while its test `pops` was running
+      And suite `StackSpec` completed in that run after its test `pops` was opened
       And test `pops` has no closing event
       When the run's event stream ends
       Then the run should be aborted with reason process failed
 
-    Scenario: AC-025 A run that reported that it completed while a started test has no closing event is not aborted where the test's suite aborted
+    Scenario: AC-025 A run that reported that it completed is not aborted where an opened test that has no closing event is below a suite that aborted
       Given the run of `core.test` reported that it completed
-      And suite `StackSpec` aborted in that run while its test `pops` was running
+      And suite `StackSpec` aborted in that run after its test `pops` was opened
       And test `pops` has no closing event
       When the run's event stream ends
       Then the run should not be aborted
 
-    Scenario: AC-024 A run that reported that it stopped while a started test has no closing event stays stopped
+    Scenario: AC-024 A run that reported that it stopped while an opened test has no closing event stays stopped
       Given the run of `core.test` reported that it stopped
-      And test `pops` started in that run
+      And test `pops` was opened in that run
       And test `pops` has no closing event
       When the run's event stream ends
       Then the run should be stopped
@@ -240,7 +244,7 @@ Feature: Failed nodes in the human-readable output
       Then the line of suite `StackSpec` should read `StackSpec:`
 
   Rule: A scope that has failed is kept where filtering characters omit all its children
-    A scope whose children are all omitted is omitted where, and only where, the scope has not failed.
+    A scope that has at least one child scope or test, and whose child scopes and tests are all omitted, is omitted where, and only where, the scope has not failed.
 
     Scenario: AC-012 An aborted scope whose tests all succeeded is kept where succeeded tests are omitted
       Given scope `A Stack` of suite `StackSpec` is aborted
@@ -272,6 +276,7 @@ Feature: Failed nodes in the JSON output
 | Epic requirement | Covered by                     |
 |------------------|--------------------------------|
 | R-046c           | AC-001, AC-002, AC-014, AC-004 |
+| R-137            | AC-005, AC-022                 |
 | R-095b           | AC-006, AC-007, AC-008, AC-019 |
 | R-102            | AC-015, AC-009, AC-025, AC-024 |
 | R-148            | AC-013                         |
