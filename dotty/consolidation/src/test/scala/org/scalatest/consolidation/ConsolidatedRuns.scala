@@ -53,7 +53,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
     def addRunIn(worker: Worker, parts: TestRunPart*): EndedRun = consolidation.addRun(module, Some(worker))(feed => feed.addAll(parts*))
 
-    /** Adds a run of a worker, returning the run's feed so that the worker's end can be given once the event stream has ended. */
+    /** Adds a run in a worker and returns the run's feed, so that a test can call [[RunFeed#workerEnded]] after the event stream has ended. */
     def addRunOfWorker(parts: TestRunPart*): RunFeed = {
       var fed = Option.empty[RunFeed]
       consolidation.addRun(module, Some(workerAt(0, 0))) { feed =>

@@ -83,7 +83,7 @@ final class Consolidation private[consolidation](
    *
    * @param module the run's module. The run appears under this module's line in the human-readable output.
    * @param worker the worker the run ran in. The run node in the JSON output records the worker's fork group but not its index.
-   *               Once the worker has ended, give whether it wrote its result through the feed's [[RunFeed#workerEnded]].
+   *               Once the worker has ended, call the feed's [[RunFeed#workerEnded]] with whether it wrote its result.
    * @return the run, whose event stream has ended
    * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
@@ -351,16 +351,16 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
     }
 
   /**
-   * Records whether the run's test worker wrote its result for the build tool, given once the worker has ended. It can
-   * be given before or after the run's event stream ends. Giving the same value again changes nothing.
+   * Records whether the run's test worker wrote its result for the build tool. Call it once the worker has ended, before
+   * or after the run's event stream ends. Calling it again with the same value changes nothing.
    *
    * A run that reported that it completed, and whose worker ended without writing its result, is aborted with reason
    * process failed once its event stream has ended, and its module has ended abnormally. A run that reported that it
-   * aborted or stopped keeps that outcome. A run whose worker is never given keeps the outcome its event stream gives.
+   * aborted or stopped keeps that outcome. A run for which this is never called keeps the outcome its event stream gives.
    *
    * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`.
-   *                                         Also if the run's worker has already been given the other value. The
-   *                                         message then names the run's module and that value, such as
+   *                                         Also if it was already called with the other value. The message then
+   *                                         names the run's module and how its worker first ended, such as
    *                                         `the worker of a run under core.test has already ended without writing its result`.
    */
   def workerEnded(wroteResult: Boolean): Unit =
