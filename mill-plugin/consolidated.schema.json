@@ -26,7 +26,7 @@
           "items": { "$ref": "#/$defs/moduleSelector" }
         },
         "failed": {
-          "description": "Whether the root failed. A node fails where it has a failing outcome, has an error attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. The errors attached to the root are its `failures`.",
+          "description": "Whether the root failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. The failures attached to the root are its `failures`.",
           "type": "boolean"
         },
         "outcome": {
@@ -128,7 +128,7 @@
           "type": "string"
         },
         "failed": {
-          "description": "Whether the module failed. A node fails where it has a failing outcome, has an error attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. The errors attached to a module are its `failures`.",
+          "description": "Whether the module failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. The failures attached to a module are its `failures`.",
           "type": "boolean"
         },
         "outcome": {
@@ -206,7 +206,7 @@
           "$ref": "#/$defs/discovery"
         },
         "failed": {
-          "description": "Whether the run failed. A node fails where it has a failing outcome, has an error attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. No error is attached to a run.",
+          "description": "Whether the run failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. No failure is attached to a run.",
           "type": "boolean"
         },
         "outcome": {
@@ -367,7 +367,7 @@
           "$ref": "#/$defs/location"
         },
         "failed": {
-          "description": "Whether the node failed. A node fails where it has a failing outcome, has an error attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. No error is attached to a suite, scope or test.",
+          "description": "Whether the node failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. No failure is attached to a suite, scope or test.",
           "type": "boolean"
         },
         "outcome": {
