@@ -156,6 +156,7 @@ Feature: Nodes that ran without a closing event
 ```gherkin
 Feature: Runs aborted with reason process failed
   A suite, scope or test ran where an event that ScalaTest sends reports it or a node below it. A node's closing event is the event that reports how that node ended.
+  A suite, scope or test is opened where an event that ScalaTest sends reports that the node started. A suite whose `run` user code calls directly, such as a suite that a test runs, ran and was never opened.
 
   Rule: A run that does not finish is aborted with reason process failed
 
@@ -164,7 +165,7 @@ Feature: Runs aborted with reason process failed
       When the run's event stream ends
       Then the run should be aborted with reason process failed
 
-  Rule: A run that reported that it completed is aborted with reason process failed where a suite, scope or test that ran in it, other than a pseudo-suite, has no closing event and is not below a suite whose closing event reports that the suite aborted
+  Rule: A run that reported that it completed is aborted with reason process failed where a suite, scope or test that ran in it, other than a pseudo-suite or a suite that was never opened, has no closing event and is not below a suite whose closing event reports that the suite aborted
     A run that reported that it aborted or stopped keeps that outcome, whether or not a suite, scope or test that ran in it has no closing event.
 
     Scenario: AC-009 A run that reported that it completed while a started test has no closing event is aborted with reason process failed
@@ -185,6 +186,13 @@ Feature: Runs aborted with reason process failed
       Given the run of `core.test` reported that it completed
       And suite `StackSpec` aborted in that run while its test `pops` was running
       And test `pops` has no closing event
+      When the run's event stream ends
+      Then the run should not be aborted
+
+    Scenario: AC-026 A run that reported that it completed while a suite that a test ran has no closing event is not aborted
+      Given the run of `core.test` reported that it completed
+      And test `runs the helper` of suite `OuterSpec` ran suite `HelperSpec`
+      And suite `HelperSpec` has no closing event
       When the run's event stream ends
       Then the run should not be aborted
 
@@ -274,11 +282,11 @@ Feature: Failed nodes in the JSON output
 
 ### Epic coverage
 
-| Epic requirement | Covered by                             |
-|------------------|----------------------------------------|
-| R-046c           | AC-001, AC-002, AC-014, AC-004         |
-| R-095b           | AC-006, AC-007, AC-008, AC-019         |
-| R-102            | AC-015, AC-009, AC-020, AC-025, AC-024 |
-| R-148            | AC-013                                 |
-| R-149            | AC-011, AC-017, AC-018                 |
-| R-127b           | AC-012, AC-023                         |
+| Epic requirement | Covered by                                     |
+|------------------|------------------------------------------------|
+| R-046c           | AC-001, AC-002, AC-014, AC-004                 |
+| R-095b           | AC-006, AC-007, AC-008, AC-019                 |
+| R-102            | AC-015, AC-009, AC-020, AC-025, AC-026, AC-024 |
+| R-148            | AC-013                                         |
+| R-149            | AC-011, AC-017, AC-018                         |
+| R-127b           | AC-012, AC-023                                 |
