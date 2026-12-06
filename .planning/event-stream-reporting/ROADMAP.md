@@ -94,7 +94,7 @@ When a JVM worker dies, the consolidated output still contains everything the ru
 - test classes left in a fork group's queue when its last worker ended shown as not run;
 - each test class a stopped run's worker claimed, and that no run reported as a suite, shown once by class name, as where the worker goes on claiming classes from Mill's test queue after its run was stopped.
 
-Builds on features 2 and 3, and on [Failed nodes](https://github.com/jamesgorman2/scalatest/issues/390), which aborts a run that does not finish with reason *process failed*, and aborts each suite, scope and test that ran in it and has no closing event.
+Builds on features 2 and 3, and on [Failed nodes](https://github.com/jamesgorman2/scalatest/issues/390). Failed nodes aborts a run that does not finish, with reason *process failed*. It also aborts each suite, scope and test that ran in that run and has no closing event, other than a pseudo-suite.
 
 Enables:
 
@@ -125,8 +125,6 @@ Progress output is written while the runs execute, as new data reaches it. It re
 - in the file `-fP <path>` names.
 
 Builds on features 5, 8 and 16.
-
-The summary line and progress output have no count for aborted tests. A test aborted for having no closing event, or aborted with reason *not run*, is counted only in `<tests expected>`.
 
 Enables:
 

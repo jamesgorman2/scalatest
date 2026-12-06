@@ -4,7 +4,12 @@ Scale: feature.
 
 ## Summary
 
-Whether the test command fails rests on a list of triggers of its own, not on which nodes failed. Neither the human-readable nor the JSON output shows which nodes failed. A suite, scope or test that ran and has no closing event shows as succeeded, with no outcome, where its run does not finish, or where its run completed and the node's start was never reported, as for a test that sent only a message. In a run that completed, such a node passes the test command.
+Before this feature, whether the test command fails rests on its own list of conditions, not on which nodes failed. Neither the human-readable nor the JSON output shows which nodes failed. A suite, scope or test that ran and has no closing event has no outcome, and the human-readable output shows it as succeeded, in two cases:
+
+- its run does not finish;
+- its run completed and the node's start was never reported, as for a test that sent only a message.
+
+In a run that completed, such a node does not fail the test command.
 
 ## Plan
 
@@ -26,7 +31,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 - **Add a process that ended before any run existed in it** (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library) attaches an error to the process's module.
 - The consolidation gives an outcome to each suite, scope or test that ran and has no closing event, and to the run it ran in, as the Features **Nodes that ran without a closing event** and **Runs aborted with reason process failed** state.
 - The JSON output records whether each node failed as the key `failed`, a boolean present on the root, every module, every run node and every test node. `mill-plugin/consolidated.schema.json` and `mill-plugin/JSON.md` gain the key.
-- `mill-plugin/JSON.md` § Test node, `outcome`, and `mill-plugin/consolidated.schema.json` `$defs/testNode`, `outcome`, state the outcomes that this feature writes on suites, scopes and tests. Both accept `aborted` on every suite, scope or test that ran and has no closing event, whether or not the node was opened.
+- `mill-plugin/JSON.md` § Test node, `outcome`, and `mill-plugin/consolidated.schema.json` `$defs/testNode`, `outcome`, state the outcomes that this feature writes on suites, scopes and tests. Both accept `aborted` on every suite, scope or test that ran and has no closing event, whether or not the node's start was reported.
 - `mill-plugin/JSON.md` § Run node, `outcome` and `reason`, and `mill-plugin/consolidated.schema.json` `$defs/run`, `reason`, state the outcomes and reasons that this feature writes on runs.
 - The human-readable output prints a failed node's own lines in red where it prints in colour. `mill-plugin/README.md` § Running the test command states this beside the `w` formatting character.
 - The human-readable output keeps a scope that has failed where filtering characters omit all its children. `mill-plugin/README.md` § Running the test command states this beside its other filtering rules.
@@ -62,7 +67,7 @@ Feature: Failed nodes
         | pending  | no     |
 
   Rule: A node to which an error is attached fails
-    Only the root and modules have errors attached, such as a module's compilation error.
+    Errors, such as a module's compilation error, are attached only to the root and to modules.
     A message that carries an exception is not an error attached to its node.
 
     Scenario: AC-002 A module to which a compilation error is attached has failed
@@ -150,6 +155,7 @@ Feature: Nodes that ran without a closing event
 
     Scenario: AC-019 A pseudo-suite with no closing event is not aborted
       Given suite `StackSpec` mixes in `OneInstancePerTest`
+      And each test of suite `StackSpec` ran in a per-test instance that has no closing event
       And suite `StackSpec` completed
       When the run's event stream ends
       Then no suite of the run should be aborted
@@ -161,13 +167,15 @@ Feature: Runs aborted with reason process failed
   A node's closing event is the event that reports how that node ended.
   A pseudo-suite is a suite that ScalaTest creates only to run another suite's tests, such as `DistributedTestRunnerSuite`, the instance that `ConfigMapWrapperSuite` wraps, or the per-test instance that `OneInstancePerTest`, `RandomTestOrder` or `ParallelTestExecution` creates.
 
-  Rule: A run is aborted with reason process failed where it does not finish, or where it reports that it completed while a suite, scope or test that ran in it, other than a pseudo-suite, has no closing event
-    A run that reported that it aborted or stopped keeps that outcome, whether or not a suite, scope or test that ran in it has no closing event.
+  Rule: A run that does not finish is aborted with reason process failed
 
     Scenario: AC-015 A run that does not finish is aborted with reason process failed
       Given the event stream of the run of `core.test` does not record how the run ended
       When the run's event stream ends
       Then the run should be aborted with reason process failed
+
+  Rule: A run that reports that it completed while a suite, scope or test that ran in it, other than a pseudo-suite, has no closing event is aborted with reason process failed
+    A run that reported that it aborted or stopped keeps that outcome, whether or not a suite, scope or test that ran in it has no closing event.
 
     Scenario: AC-009 A run that reported that it completed while a started test has no closing event is aborted with reason process failed
       Given the run of `core.test` reported that it completed
@@ -179,6 +187,7 @@ Feature: Runs aborted with reason process failed
     Scenario: AC-020 A run that reported that it completed while only a pseudo-suite has no closing event is not aborted
       Given the run of `core.test` reported that it completed
       And suite `StackSpec` of that run mixes in `OneInstancePerTest`
+      And each test of suite `StackSpec` ran in a per-test instance that has no closing event
       And suite `StackSpec` completed
       When the run's event stream ends
       Then the run should not be aborted
@@ -186,7 +195,10 @@ Feature: Runs aborted with reason process failed
 
 ```gherkin
 Feature: Error for class globs that reached no test result
-  Where class globs are given, a module can hold the error for class globs that reached no test result once every test worker of the module has ended and no run of the module has reported a test result.
+  A module can hold the error for class globs that reached no test result once all of these hold:
+  class globs are given;
+  every test worker of the module has ended;
+  no run of the module has reported a test result.
   A test result is a report of a test as succeeded, failed, ignored, pending or canceled, or of a suite as aborted.
 
   Rule: The error for class globs that reached no test result is left out where a test worker ended without its result while a run of its module is aborted or stopped
