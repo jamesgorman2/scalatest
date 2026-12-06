@@ -11,7 +11,7 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
 
   private val stackSpecAborted: BuiltExecution = abortedByRuntimeException("database unreachable")
 
-  private def rootOfStackSpec(execution: BuiltExecution): ConsolidatedRoot = rootOfRuns(runHolding(suiteNode("StackSpec", execution)(pushesSucceeded)))
+  private def rootOfStackSpec(execution: BuiltExecution): ConsolidatedRoot = rootOfRunHolding(suiteNode("StackSpec", execution)(pushesSucceeded))
 
   private def stackSpecHoldingAStack(suite: BuiltExecution, aStack: BuiltExecution): BuiltNode.Suite =
     suiteNode("StackSpec", suite)(scopeNode("A Stack", aStack)(pushesSucceeded, testNode("pops", BuiltExecution.succeeded)))
@@ -19,18 +19,15 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
   private val rootWhereAStackAbortedWithItsRun: ConsolidatedRoot =
     rootOfRuns(runEndedAs(RunOutcome.Aborted)(stackSpecHoldingAStack(BuiltExecution.aborted, BuiltExecution.aborted)))
 
-  private val rootWhereAStackClosed: ConsolidatedRoot = rootOfRuns(runHolding(stackSpecHoldingAStack(BuiltExecution(), BuiltExecution())))
+  private val rootWhereAStackClosed: ConsolidatedRoot = rootOfRunHolding(stackSpecHoldingAStack(BuiltExecution(), BuiltExecution()))
 
   private def lineReading(output: ColourMarkedOutput, text: String): String = {
     val lines = output.unindentedTreeLines.zip(output.plainTreeLines).collect { case (marked, plain) if plain.trim == text => marked }
     lines.headOption.getOrElse(fail(s"no line of the human-readable output reads `$text`"))
   }
 
-  private def linesOfScopeAStack(root: ConsolidatedRoot): Vector[String] = {
-    val lines = humanReadableOutputOf(root, filteringCharacters = Set(FilteringCharacter.SucceededTests)).plainTreeLines.map(_.trim)
-    shouldHoldALine(lines)
-    lines.filter(_.startsWith("A Stack"))
-  }
+  private def linesOfScopeAStack(root: ConsolidatedRoot): Vector[String] =
+    plainLinesUnder(FilteringCharacter.SucceededTests)(root).filter(_.startsWith("A Stack"))
 
   Feature("Failed nodes in the human-readable output") {
     info("The human-readable output prints in colour unless the formatting character `w` is given.")

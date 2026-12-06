@@ -75,7 +75,7 @@ final class JsonOutputTreeSpec extends AnyFeatureSpec with GivenWhenThen with sh
       When("the test command is invoked as mill scalatest/test core.test -fJ <report>")
       val humanReadable = new HumanReadableLines
       val json = new RecordingJsonWriter
-      rootOfRuns(runHolding(nestingSuite, outcomesSpec, wrappedSpec)).writeTo(humanReadable.uncoloured, json)
+      rootOfRunHolding(nestingSuite, outcomesSpec, wrappedSpec).writeTo(humanReadable.uncoloured, json)
 
       Then("the human-readable output holds a line for each suite, scope and test of the JSON output, in the order of a depth-first walk")
       And("each suite's line is its name followed by a colon, and each scope's and test's starts with its label")

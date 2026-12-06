@@ -15,14 +15,15 @@ final class EmittedRunSpec extends AnyFeatureSpec with GivenWhenThen with should
 
       And("the consolidation library is used directly, without Mill, with colour on")
       When("the library consolidates that test event log as a run of the module `core.test`")
-      val output = colourMarkedOutputFrom(eventLog).treeLines
+      val output = colourMarkedOutputFrom(eventLog)
+      val lines = output.treeLines
 
       Then("the output is under `core.test`, and the lines under the failed test begin with the message in red, ending with the failing code's file and line")
-      val failedLine = output.indexOf("    {red}- reports *** FAILED ***{reset}")
-      withClue(output.mkString("\n")) {
-        output.headOption shouldBe Some("{red}[core.test]{reset}")
+      val failedLine = lines.indexOf("    {red}- reports *** FAILED ***{reset}")
+      withClue(output.tree) {
+        output.plainTreeLines.headOption shouldBe Some("[core.test]")
         failedLine should be >= 0
-        output.slice(failedLine + 1, failedLine + 3).mkString("\n") shouldBe
+        lines.slice(failedLine + 1, failedLine + 3).mkString("\n") shouldBe
           """      {red}first line{reset}
             |      {red}second line: ü ß 日本 ✓ (UnicodeSuite.scala:6){reset}""".stripExpectedMargin
       }

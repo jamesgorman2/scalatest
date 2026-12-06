@@ -94,7 +94,7 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
   def runNodeCarrying(outcome: Option[NodeOutcome], run: AssembledRun, reason: Option[RunAbortReason] = None): JsonValue =
     jsonOutputOf(rootOfRunCarrying(outcome, run, reason)).runNode
 
-  def jsonOutputOfRunHolding(topLevelSuites: BuiltNode.Suite*): JsonOutputRoot = jsonOutputOf(rootOfRuns(runHolding(topLevelSuites*)))
+  def jsonOutputOfRunHolding(topLevelSuites: BuiltNode.Suite*): JsonOutputRoot = jsonOutputOf(rootOfRunHolding(topLevelSuites*))
 
   def jsonOutputAssembledFrom(eventLog: String): JsonOutputRoot = jsonOutputOf(rootAssembledFrom(TestRunPart.Events(eventLog)))
 

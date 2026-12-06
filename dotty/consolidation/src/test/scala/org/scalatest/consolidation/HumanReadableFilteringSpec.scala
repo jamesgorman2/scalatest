@@ -13,18 +13,12 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
   private val withoutColour: Vector[FormattingCharacter] = Vector(FormattingCharacter.WithoutColour)
 
   private def outputUnder(filteringCharacters: FilteringCharacter*)(run: AssembledRun): ColourMarkedOutput =
-    outputOfRootUnder(filteringCharacters*)(rootOfRuns(run))
-
-  private def outputOfRootUnder(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): ColourMarkedOutput =
-    humanReadableOutputOf(root, filteringCharacters = filteringCharacters.toSet)
+    humanReadableOutputUnder(filteringCharacters*)(rootOfRuns(run))
 
   private def treeUnder(filteringCharacters: FilteringCharacter*)(run: AssembledRun): String = outputUnder(filteringCharacters*)(run).plainTree
 
   private def linesUnder(filteringCharacters: FilteringCharacter*)(run: AssembledRun): Vector[String] =
-    linesOfRootUnder(filteringCharacters*)(rootOfRuns(run))
-
-  private def linesOfRootUnder(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): Vector[String] =
-    outputOfRootUnder(filteringCharacters*)(root).plainTreeLines.map(_.trim)
+    plainLinesUnder(filteringCharacters*)(rootOfRuns(run))
 
   private def linesOfStackSpecRootWrittenAloneUnder(filteringCharacters: FilteringCharacter*): Vector[String] =
     linesWrittenFrom(stackSpecRoot)(_.withCharacters(withoutColour, filteringCharacters)).lines
@@ -265,7 +259,6 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       val lines = linesUnder(InfoMessages)(stackSpecRun)
 
       Then("the info checked is omitted")
-      shouldHoldALine(lines)
       lines should not contain "[info] checked"
       And("the info built is omitted")
       lines should not contain "[info] built"
@@ -320,7 +313,6 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       val lines = linesUnder(SucceededTests, IgnoredTests)(stackSpecRun)
 
       Then("the succeeded test pushes is omitted")
-      shouldHoldALine(lines)
       lines should not contain "- pushes"
       And("the ignored test peeks is omitted")
       lines should not contain "- peeks !!! IGNORED !!!"
@@ -333,7 +325,6 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
         val lines = linesUnder(omitted.filteringCharacter)(omitted.example.run)
 
         Then(s"the line `${omitted.example.line}` is omitted")
-        shouldHoldALine(lines)
         lines should not contain omitted.example.line
       }
     }
@@ -356,7 +347,6 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       val lines = linesUnder(SucceededTests)(stackSpecRun)
 
       Then("the note pushed is omitted")
-      shouldHoldALine(lines)
       lines should not contain "[note] pushed"
     }
 
@@ -367,7 +357,6 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       val lines = linesUnder(SucceededTests)(stackSpecRun)
 
       Then("the info built is omitted")
-      shouldHoldALine(lines)
       lines should not contain "[info] built"
     }
 
@@ -392,7 +381,6 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       val lines = linesUnder(PendingScopes)(pendingScopeInfo.run)
 
       Then("the info heaped is omitted")
-      shouldHoldALine(lines)
       lines should not contain pendingScopeInfo.line
     }
 
@@ -402,7 +390,6 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       val lines = linesUnder(SucceededTests)(succeededTestNote.run)
 
       Then("the note delegated is omitted")
-      shouldHoldALine(lines)
       lines should not contain succeededTestNote.line
     }
   }
@@ -440,7 +427,6 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       val lines = linesUnder(PendingScopes, IgnoredTests)(pendingScopeOfIgnoredTest.run)
 
       Then("the scope A heap is omitted")
-      shouldHoldALine(lines)
       lines should not contain pendingScopeOfIgnoredTest.line
     }
   }
@@ -452,7 +438,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
         Given("a run of CalculatorSuite, which holds only the succeeded test adds")
         And("the run has the outcome stopped")
         When("the library consolidates it into an output with `c`")
-        val lines = linesOfRootUnder(SucceededTests)(rootOfAStoppedRun)
+        val lines = plainLinesUnder(SucceededTests)(rootOfAStoppedRun)
 
         Then(s"the line `$line` is kept")
         lines should contain(line)

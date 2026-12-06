@@ -143,6 +143,16 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
         .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(true)))
     )
 
+  def humanReadableOutputUnder(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): ColourMarkedOutput =
+    humanReadableOutputOf(root, filteringCharacters = filteringCharacters.toSet)
+
+  /** The tree lines of the output under `filteringCharacters`, without colour markers or indentation. Fails where the output holds no tree line. */
+  def plainLinesUnder(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): Vector[String] = {
+    val lines = humanReadableOutputUnder(filteringCharacters*)(root).plainTreeLines.map(_.trim)
+    shouldHoldALine(lines)
+    lines
+  }
+
   def outputOfModule(
     module: ConsolidatedModule,
     rootAttachments: Attachments = Attachments.none,
@@ -183,7 +193,9 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   def outputOfRunsCarrying(runs: (Option[NodeOutcome], AssembledRun)*): ColourMarkedOutput = humanReadableOutputOf(rootOfRunsCarrying(runs*))
 
-  def outputOfRunHolding(topLevelSuites: BuiltNode.Suite*): ColourMarkedOutput = outputOfRuns(runHolding(topLevelSuites*))
+  def rootOfRunHolding(topLevelSuites: BuiltNode.Suite*): ConsolidatedRoot = rootOfRuns(runHolding(topLevelSuites*))
+
+  def outputOfRunHolding(topLevelSuites: BuiltNode.Suite*): ColourMarkedOutput = humanReadableOutputOf(rootOfRunHolding(topLevelSuites*))
 
   /** Matches an output whose tree lines, with colour markers removed, show the lines `outline` names:
     *
@@ -398,7 +410,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   val runEndedAborted: AssembledRun = assembledRun(assembledEventStream(recordedOutcome = Some(RunOutcome.Aborted)))
 
   val rootOfCalculatorSuiteWhoseAddsFailedAfter12Millis: ConsolidatedRoot =
-    rootOfRuns(runHolding(suiteNode("CalculatorSuite")(testNode("adds", endedByFailure("TestFailed").closedAfter(12L)))))
+    rootOfRunHolding(suiteNode("CalculatorSuite")(testNode("adds", endedByFailure("TestFailed").closedAfter(12L))))
 }
 
 private[consolidation] object ConsolidatedRuns {

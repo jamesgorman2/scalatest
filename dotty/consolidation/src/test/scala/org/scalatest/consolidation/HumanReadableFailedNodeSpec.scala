@@ -10,21 +10,12 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
 
   private val calculatorSuiteWhoseAddsFailed: BuiltNode.Suite = suiteNode("CalculatorSuite")(addsFailed)
 
-  private val rootOfModuleWhoseAddsFailed: ConsolidatedRoot = rootOfRuns(runHolding(calculatorSuiteWhoseAddsFailed))
+  private val rootOfModuleWhoseAddsFailed: ConsolidatedRoot = rootOfRunHolding(calculatorSuiteWhoseAddsFailed)
 
   private val failureAndOutput: Attachments =
     Attachments(Vector("compile failed"), Vector(CapturedLine.Stdout("compiling"), CapturedLine.Stderr("deprecated API")))
 
-  private def unindentedLines(root: ConsolidatedRoot, filteringCharacters: FilteringCharacter*): Vector[String] =
-    humanReadableOutputOf(root, filteringCharacters = filteringCharacters.toSet).unindentedTreeLines
-
-  private def plainLines(root: ConsolidatedRoot, filteringCharacters: FilteringCharacter*): Vector[String] = {
-    val lines = humanReadableOutputOf(root, filteringCharacters = filteringCharacters.toSet).plainTreeLines.map(_.trim)
-    shouldHoldALine(lines)
-    lines
-  }
-
-  private def rootOfRunHolding(suite: BuiltNode.Suite): ConsolidatedRoot = rootOfRuns(runHolding(suite))
+  private def unindentedLines(root: ConsolidatedRoot): Vector[String] = humanReadableOutputOf(root).unindentedTreeLines
 
   private def rootOfCalculatorSpecHolding(node: BuiltNode): ConsolidatedRoot = rootOfRunHolding(suiteNode("CalculatorSpec")(node))
 
@@ -39,7 +30,7 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
 
     "the root failed only through a module" should {
       "print no root line" in {
-        plainLines(rootOfModuleWhoseAddsFailed) should not contain "Consolidated tests:"
+        plainLinesUnder()(rootOfModuleWhoseAddsFailed) should not contain "Consolidated tests:"
       }
     }
 
@@ -84,7 +75,7 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
 
     "a run whose line is not shown failed only through a test" should {
       "print no run line" in {
-        plainLines(rootOfModuleWhoseAddsFailed) should not contain "Run 1:"
+        plainLinesUnder()(rootOfModuleWhoseAddsFailed) should not contain "Run 1:"
       }
     }
 
@@ -128,28 +119,28 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
             testNode("writes", BuiltExecution.succeeded)
           )
         )
-        plainLines(rootOfRuns(runEndedAs(RunOutcome.Aborted)(repoSpec)), FilteringCharacter.SucceededTests) should contain allOf ("A repo", "when connected *** ABORTED ***")
+        plainLinesUnder(FilteringCharacter.SucceededTests)(rootOfRuns(runEndedAs(RunOutcome.Aborted)(repoSpec))) should contain allOf ("A repo", "when connected *** ABORTED ***")
       }
     }
 
     "a scope that has not failed holds only a scope whose tests all succeeded" should {
       "omit both scopes" in {
         val setSpec = suiteNode("SetSpec")(scopeNode("A set")(scopeNode("when empty")(testNode("has size 0", BuiltExecution.succeeded))))
-        plainLines(rootOfRunHolding(setSpec), FilteringCharacter.SucceededTests) should contain noneOf ("A set", "when empty")
+        plainLinesUnder(FilteringCharacter.SucceededTests)(rootOfRunHolding(setSpec)) should contain noneOf ("A set", "when empty")
       }
     }
 
     "a scope that has not failed holds a pending test and a succeeded test" should {
       "keep the scope" in {
         val stackSpec = suiteNode("StackSpec")(scopeNode("A stack")(testNode("clears", BuiltExecution.pending), testNode("pushes", BuiltExecution.succeeded)))
-        plainLines(rootOfRunHolding(stackSpec), FilteringCharacter.SucceededTests) should contain("A stack")
+        plainLinesUnder(FilteringCharacter.SucceededTests)(rootOfRunHolding(stackSpec)) should contain("A stack")
       }
     }
 
     "a scope that has not failed holds no scope or test" should {
       "keep the scope" in {
         val queueSpec = suiteNode("QueueSpec")(scopeNode("A queue", BuiltExecution.pending)())
-        plainLines(rootOfRunHolding(queueSpec), FilteringCharacter.SucceededTests) should contain("A queue (pending)")
+        plainLinesUnder(FilteringCharacter.SucceededTests)(rootOfRunHolding(queueSpec)) should contain("A queue (pending)")
       }
     }
   }
