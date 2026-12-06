@@ -8,7 +8,7 @@ final class AssembledEventStreamSpec extends AnyWordSpec with should.Matchers wi
 
   "An assembled event stream" when {
 
-    "its run reported that it aborted while a test that would abort a completed run has no closing event" should {
+    "its run reported that it aborted while an opened test has no closing event" should {
       val eventStream = assembledEventStream(
         Vector(suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.aborted.copy(abortsACompletedRun = true)))),
         recordedOutcome = Some(RunOutcome.Aborted)

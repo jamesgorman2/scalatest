@@ -208,7 +208,7 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
-    "a test ran without starting and has no closing event, in a run that completed" should {
+    "a test sent only a message and has no closing event, in a run that completed" should {
       "abort the completed run" in {
         val eventLog = completedStackSpecRunOf(
           """suite "StackSpec": SuiteStarting""",
@@ -232,7 +232,7 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
-    "a test started below a suite that was never opened and has no closing event, in a run that completed" should {
+    "a test opened below a suite that was never opened and has no closing event, in a run that completed" should {
       "abort the completed run" in {
         abortsACompletedRun("helps", outerSpecRunOfHelperSpecWhose("""test "helps": TestStarting""")) shouldBe true
       }
@@ -254,7 +254,7 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
     }
 
     "a suite and its test were open when the suite nesting them reported that it aborted, in a run that completed" should {
-      "count neither as aborting the completed run" in {
+      "not abort the completed run" in {
         val eventLog =
           """
           run started

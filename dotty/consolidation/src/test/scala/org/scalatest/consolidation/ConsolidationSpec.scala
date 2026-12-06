@@ -81,7 +81,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
-    "given a run that reported that it completed while a started test has no closing event" should {
+    "given a run that reported that it completed while an opened test has no closing event" should {
       "answer that the run's module has ended abnormally" in {
         val consolidation = started()
         consolidation.addRunOf(runOfCalculatorSuite("""test "adds": TestStarting"""))

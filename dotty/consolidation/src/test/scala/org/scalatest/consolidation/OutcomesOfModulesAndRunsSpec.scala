@@ -40,7 +40,7 @@ final class OutcomesOfModulesAndRunsSpec extends AnyFeatureSpec with GivenWhenTh
     info("Rule: A run has an outcome only when it aborted or stopped")
     info("A run that aborted has the outcome aborted.")
     info("A run that stopped has the outcome stopped.")
-    info("A run that completed, in which every suite, scope and test that ran has a closing event, has no outcome.")
+    info("A run that completed has no outcome unless it is aborted with reason process failed.")
 
     Scenario("A stopped run has the outcome stopped") {
       val consolidation = givenTheBuildHasCoreTest()
