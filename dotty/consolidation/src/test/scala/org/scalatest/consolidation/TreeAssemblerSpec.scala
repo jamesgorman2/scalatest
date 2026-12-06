@@ -311,14 +311,14 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
-    "a suite, scope and test are in the run's test structure and never ran, and the event stream has not ended" should {
+    "a suite, scope and test in the run's test structure never ran, and the event stream has not ended" should {
       "give none of them an outcome" in {
         outcomeOfEachNodeAmong(topLevelSuitesBeforeTheEventStreamEndsFrom(stackSpecRunOf())) shouldBe
           Vector("StackSpec" -> None, "A stack" -> None, "pushes" -> None)
       }
     }
 
-    "a suite, scope and test are in the run's test structure and never ran, and the event stream has ended" should {
+    "a suite, scope and test in the run's test structure never ran, and the event stream has ended" should {
       "give each of them the outcome not run" in {
         outcomeOfEachNodeAmong(topLevelSuitesFrom(stackSpecRunOf())) shouldBe
           Vector("StackSpec" -> Some(NodeOutcome.NotRun), "A stack" -> Some(NodeOutcome.NotRun), "pushes" -> Some(NodeOutcome.NotRun))
