@@ -16,15 +16,6 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
     And("test `pops` has no closing event")
   }
 
-  private def runAfter(whenStep: String, eventLogParts: String*): ConsolidatedRun = {
-    val consolidation = started()
-    When(whenStep)
-    consolidation.addRunOf(eventLogParts.map(TestRunPart.Events(_))*)
-    consolidation.rootAfterEndingInto().onlyRunOfCoreTest
-  }
-
-  private def runAfterTheEventStreamOf(eventLogParts: String*): ConsolidatedRun = runAfter("the run's event stream ends", eventLogParts*)
-
   private def shouldBeAbortedWithReasonProcessFailed(run: ConsolidatedRun): Unit = {
     Then("the run should be aborted with reason process failed")
     (run.outcome, run.reason) shouldBe ((Some(NodeOutcome.Aborted), Some(RunAbortReason.ProcessFailed)))
@@ -40,7 +31,8 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
     info("Rule: A run that does not finish is aborted with reason process failed")
 
     Scenario("A run that does not finish is aborted with reason process failed") {
-      val run = runAfter("the run of `core.test` does not finish", "run started")
+      When("the run of `core.test` does not finish")
+      val run = rootAfterRunOf("run started").onlyRunOfCoreTest
 
       shouldBeAbortedWithReasonProcessFailed(run)
     }
@@ -74,7 +66,8 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
       And("suite `StackSpec` completed")
       val stackSpecCompleted = """suite "StackSpec": SuiteCompleted"""
 
-      val run = runAfterTheEventStreamOf(runEndingWith(completed, stackSpecWithPops, startedPops, stackSpecCompleted))
+      When("the run's event stream ends")
+      val run = rootAfterRunOf(runEndingWith(completed, stackSpecWithPops, startedPops, stackSpecCompleted)).onlyRunOfCoreTest
 
       shouldBeAbortedWithReasonProcessFailed(run)
     }
@@ -86,7 +79,8 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
       And("suite `StackSpec` aborted")
       val stackSpecAborted = """suite "StackSpec": SuiteAborted"""
 
-      val run = runAfterTheEventStreamOf(runEndingWith(completed, stackSpecWithPops, startedPops, stackSpecAborted))
+      When("the run's event stream ends")
+      val run = rootAfterRunOf(runEndingWith(completed, stackSpecWithPops, startedPops, stackSpecAborted)).onlyRunOfCoreTest
 
       Then("the run should not be aborted")
       run.outcome should not be Some(NodeOutcome.Aborted)
@@ -97,7 +91,8 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
       Given("the run reported that it stopped")
       val stopped = Vector("run ended stopped")
 
-      val run = runAfterTheEventStreamOf(runEndingWith(stopped, stackSpecWithPops, startedPops))
+      When("the run's event stream ends")
+      val run = rootAfterRunOf(runEndingWith(stopped, stackSpecWithPops, startedPops)).onlyRunOfCoreTest
 
       Then("the run should be stopped")
       run.outcome shouldBe Some(NodeOutcome.Stopped)

@@ -357,6 +357,12 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   def started(clock: () => Instant = clockAt(0L), moduleSelectors: Seq[ModuleSelector] = Vector.empty): Consolidation =
     Consolidation.start(moduleSelectors, buildTool, clock)
 
+  def rootAfterRunOf(eventLogParts: String*): ConsolidatedRoot = {
+    val consolidation = started()
+    consolidation.addRunOf(eventLogParts.map(TestRunPart.Events(_))*)
+    consolidation.rootAfterEndingInto()
+  }
+
   def consolidateInto(
     writers: Seq[ConsolidatedWriter],
     moduleSelectors: Seq[ModuleSelector] = Vector.empty,

@@ -1,7 +1,6 @@
 package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
-import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.tools.DistributedTestRunnerSuite
@@ -9,15 +8,6 @@ import org.scalatest.tools.DistributedTestRunnerSuite
 final class NodesThatRanWithoutAClosingEventSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
 
   private val stackSpecWithPops: String = "run started\n" + eventLogOfStartedSuite("StackSpec", popsTest)
-
-  private def rootAfter(whenStep: String, eventLogParts: String*): ConsolidatedRoot = {
-    val consolidation = started()
-    When(whenStep)
-    consolidation.addRunOf(eventLogParts.map(TestRunPart.Events(_))*)
-    consolidation.rootAfterEndingInto()
-  }
-
-  private def rootAfterTheEventStreamOf(eventLogParts: String*): ConsolidatedRoot = rootAfter("the run's event stream ends", eventLogParts*)
 
   Feature("Nodes that ran without a closing event") {
     info(
@@ -33,7 +23,8 @@ final class NodesThatRanWithoutAClosingEventSpec extends AnyFeatureSpec with Giv
       And("the run reported that it completed")
       val completed = Vector("""suite "StackSpec": SuiteCompleted""", "run ended completed")
 
-      val root = rootAfterTheEventStreamOf((stackSpecWithPops +: sentTheInfo +: completed)*)
+      When("the run's event stream ends")
+      val root = rootAfterRunOf((stackSpecWithPops +: sentTheInfo +: completed)*)
 
       Then("test `pops` should be aborted")
       root.nodeNamed("pops").execution.outcome shouldBe Some(NodeOutcome.Aborted)
@@ -44,7 +35,8 @@ final class NodesThatRanWithoutAClosingEventSpec extends AnyFeatureSpec with Giv
       val startedPops = """test "pops": TestStarting"""
       And("test `pops` has no closing event")
 
-      val root = rootAfter("the run does not finish", stackSpecWithPops, startedPops)
+      When("the run does not finish")
+      val root = rootAfterRunOf(stackSpecWithPops, startedPops)
 
       Then("test `pops` should be aborted")
       root.nodeNamed("pops").execution.outcome shouldBe Some(NodeOutcome.Aborted)
@@ -64,7 +56,8 @@ final class NodesThatRanWithoutAClosingEventSpec extends AnyFeatureSpec with Giv
         """
       And("suite `DistributedTestRunnerSuite` has no closing event")
 
-      val root = rootAfterTheEventStreamOf(pseudoSuiteRanPops)
+      When("the run's event stream ends")
+      val root = rootAfterRunOf(pseudoSuiteRanPops)
 
       Then("suite `DistributedTestRunnerSuite` should not be aborted")
       root.nodeNamed("DistributedTestRunnerSuite").execution.outcome should not be Some(NodeOutcome.Aborted)
