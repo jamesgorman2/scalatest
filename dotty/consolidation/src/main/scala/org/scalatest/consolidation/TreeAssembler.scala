@@ -131,8 +131,8 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
   ): AssembledExecution = {
     val id = node.id
     val execution = executionOf(id, index)
-    // Only a suite's own `SuiteAborted` ends the nodes below it that have no closing event: a test's execution can hold
-    // the `SuiteAborted` of the `DistributedTestRunnerSuite` that ran it, which ends only that test.
+    // Only a suite's own `SuiteAborted` gives the abort time of the nodes below it that have no closing event. A test's
+    // execution can hold the `SuiteAborted` of the `DistributedTestRunnerSuite` that ran it, which applies only to that test.
     val abortedSuiteHere = node match {
       case _: StructureNode.Suite => execution.flatMap(_.suiteAborted).orElse(abortedSuiteAround)
       case _ => abortedSuiteAround
@@ -175,8 +175,8 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
 
 private[consolidation] object TreeAssembler {
 
-  // ScalaTest's other pseudo-suites, such as the per-test instances of `OneInstancePerTest`, send their events under
-  // the suite ID of the suite whose tests they run, so their events reach that suite's node.
+  // Only `DistributedTestRunnerSuite` is listed: ScalaTest's other pseudo-suites, such as the per-test instances of
+  // `OneInstancePerTest`, send their events under the suite ID of the suite whose tests they run.
   private val pseudoSuiteClasses: Set[TestClassName] = Set(TestClassName(classOf[DistributedTestRunnerSuite].getName))
 
   def topLevelSuitesOf(run: RecordedRun): Vector[AssembledNode] = new TreeAssembler(run).topLevelSuites
