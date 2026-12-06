@@ -297,6 +297,15 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
         }
         suitesOfTheOpenRun shouldBe Vector("CalculatorSuite")
       }
+      "give a test that has started, and has no closing event, no outcome" in {
+        val consolidation = started()
+        var outcomeOfTheRunningTest = Option.empty[NodeOutcome]
+        consolidation.addRun(module) { feed =>
+          feed.addAll(runOfCalculatorSuiteEndingWith(Vector.empty, """test "adds": TestStarting"""))
+          outcomeOfTheRunningTest = consolidation.root.nodeNamed("adds").execution.outcome
+        }
+        outcomeOfTheRunningTest shouldBe None
+      }
     }
 
     "one module is given a run, another is started and a third is given a failure, not in order by name" should {

@@ -33,7 +33,7 @@ final class Consolidation private[consolidation](
    * True when the event stream of one of the module's runs has reported a test as succeeded, failed, ignored, pending
    * or canceled, or a suite as aborted.
    *
-   * A suite or test that the consolidation marks as aborted because its end event never arrived is not a test result.
+   * A suite or test that the consolidation aborts for having no closing event is not a test result.
    */
   def hasTestResult(module: ModuleName): Boolean =
     synchronized {
@@ -345,6 +345,7 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
   private[consolidation] def endEventStream(): Unit =
     consolidation.feed {
       if (endedEventStream.get.isEmpty) {
+        run.set(run.get.withEventStreamEnded)
         val module = run.get.module
         val eventStream = run.get.assembledWholeEventStream
         endedEventStream.set(Some(eventStream))

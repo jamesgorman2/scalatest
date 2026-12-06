@@ -6,7 +6,9 @@ import org.scalatest.events.NodeId
 import org.scalatest.events.NodePlace
 import org.scalatest.events.StructureNode
 import org.scalatest.events.SuiteId
+import org.scalatest.events.TestClassName
 import org.scalatest.events.TestName
+import org.scalatest.tools.DistributedTestRunnerSuite
 
 private[consolidation] final case class AttributionKey(suiteId: SuiteId, testName: TestName)
 
@@ -19,8 +21,6 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
 
   private val structure = run.structure
   private val executions = run.executions
-  private val runFinished = run.outcome.nonEmpty
-  private val runEndedAbnormally = run.outcome.exists(_.isAbnormal)
   private val childrenByParent = structure.values.toVector.groupBy(_.parentId)
   private val orderFirstHeld = structure.keysIterator.zipWithIndex.toMap
   private val keysOfTestsThatRan = executions.nodes.flatMap(TreeAssembler.attributionKeyOf).toSet
@@ -131,8 +131,8 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
   ): AssembledExecution = {
     val id = node.id
     val execution = executionOf(id, index)
-    // Only a suite's own `SuiteAborted` aborts its subtree: a test's execution can hold the `SuiteAborted` of the
-    // `DistributedTestRunnerSuite` that ran it, which aborts only that test.
+    // Only a suite's own `SuiteAborted` ends the nodes below it that have no closing event: a test's execution can hold
+    // the `SuiteAborted` of the `DistributedTestRunnerSuite` that ran it, which ends only that test.
     val abortedSuiteHere = node match {
       case _: StructureNode.Suite => execution.flatMap(_.suiteAborted).orElse(abortedSuiteAround)
       case _ => abortedSuiteAround
@@ -143,7 +143,7 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
       children.flatMap(assembledUnder(_, id, index, latest, abortedSuiteHere))
     val children = assembled(shownChildren.inDeclaredOrder) ++ inNameAndStartOrder(assembled(shownChildren.unplacedSuites))
     val executionStarted = execution.nonEmpty || children.exists(_.started)
-    val outcome = outcomeOf(node, execution, underAbortedSuite = abortedSuiteHere.nonEmpty, started = executionStarted)
+    val outcome = outcomeOf(node, execution, started = executionStarted)
     val closing = execution.flatMap(_.closing)
     AssembledExecution(
       index,
@@ -157,21 +157,16 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
     )
   }
 
-  private def outcomeOf(
-    node: StructureNode,
-    execution: Option[RecordedExecution],
-    underAbortedSuite: Boolean,
-    started: Boolean
-  ): Option[NodeOutcome] =
+  private def outcomeOf(node: StructureNode, execution: Option[RecordedExecution], started: Boolean): Option[NodeOutcome] =
     (node, execution) match {
-      case (_: StructureNode.Suite, _) =>
+      case (suite: StructureNode.Suite, _) =>
+        val abortedWithoutClosingEvent = run.eventStreamEnded && !TreeAssembler.isPseudoSuite(suite)
         if (!started) Some(NodeOutcome.NotRun)
-        else execution.flatMap(_.suiteOutcome(abortedWhereOpen = runFinished))
+        else execution.fold(NodeOutcome.abortedWhere(abortedWithoutClosingEvent))(_.suiteOutcome(abortedWithoutClosingEvent))
       case (test: StructureNode.Test, None) => Some(if (test.ignored) NodeOutcome.Ignored else NodeOutcome.NotRun)
       case (_, None) => Some(NodeOutcome.NotRun)
-      case (_: StructureNode.Scope, Some(execution)) => execution.scopeOutcome(abortedWhereOpen = underAbortedSuite || runFinished)
-      case (_: StructureNode.Test, Some(execution)) =>
-        execution.testOutcome(abortedWhereOpen = runFinished, abortedEvenIfNeverOpened = underAbortedSuite || runEndedAbnormally)
+      case (_: StructureNode.Scope, Some(execution)) => execution.scopeOutcome(abortedWithoutClosingEvent = run.eventStreamEnded)
+      case (_: StructureNode.Test, Some(execution)) => execution.testOutcome(abortedWithoutClosingEvent = run.eventStreamEnded)
     }
 
   private def abortTime(abortedSuiteAround: Option[DecodedEvent.SuiteAborted]): Option[Instant] =
@@ -180,7 +175,13 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
 
 private[consolidation] object TreeAssembler {
 
+  // ScalaTest's other pseudo-suites, such as the per-test instances of `OneInstancePerTest`, send their events under
+  // the suite ID of the suite whose tests they run, so their events reach that suite's node.
+  private val pseudoSuiteClasses: Set[TestClassName] = Set(TestClassName(classOf[DistributedTestRunnerSuite].getName))
+
   def topLevelSuitesOf(run: RecordedRun): Vector[AssembledNode] = new TreeAssembler(run).topLevelSuites
+
+  private def isPseudoSuite(suite: StructureNode.Suite): Boolean = pseudoSuiteClasses.contains(suite.className)
 
   private def attributionKeyOf(id: NodeId): Option[AttributionKey] =
     id.places.takeRight(2) match {

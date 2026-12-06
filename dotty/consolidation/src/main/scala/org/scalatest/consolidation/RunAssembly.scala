@@ -78,22 +78,23 @@ private[consolidation] final case class RecordedExecution(
 
   def failureEnding: Option[FailureEnding] = closingEvent.collect { case failure: DecodedEvent.NodeFailure => FailureEnding.of(failure) }
 
-  def suiteOutcome(abortedWhereOpen: Boolean): Option[NodeOutcome] = {
-    // A suite run by a test sends no `SuiteStarting`, so it is never left open.
-    val leftOpen = holds(_.isInstanceOf[DecodedEvent.SuiteStarting]) && !holds(_.isInstanceOf[DecodedEvent.SuiteCompleted])
-    if (suiteAborted.nonEmpty) Some(NodeOutcome.Aborted) else NodeOutcome.abortedWhere(abortedWhereOpen && leftOpen)
-  }
+  def suiteOutcome(abortedWithoutClosingEvent: Boolean): Option[NodeOutcome] =
+    if (suiteAborted.nonEmpty)
+      Some(NodeOutcome.Aborted)
+    else if (holds(_.isInstanceOf[DecodedEvent.SuiteCompleted]))
+      None
+    else
+      NodeOutcome.abortedWhere(abortedWithoutClosingEvent)
 
-  def scopeOutcome(abortedWhereOpen: Boolean): Option[NodeOutcome] =
+  def scopeOutcome(abortedWithoutClosingEvent: Boolean): Option[NodeOutcome] =
     if (holds(_.isInstanceOf[DecodedEvent.ScopePending]))
       Some(NodeOutcome.Pending)
     else if (holds(_.isInstanceOf[DecodedEvent.ScopeClosed]))
       None
     else
-      NodeOutcome.abortedWhere(abortedWhereOpen && holds(_.isInstanceOf[DecodedEvent.ScopeOpened]))
+      NodeOutcome.abortedWhere(abortedWithoutClosingEvent)
 
-  // A test can run without being opened: one that sends only a message sends no `TestStarting`.
-  def testOutcome(abortedWhereOpen: Boolean, abortedEvenIfNeverOpened: Boolean): Option[NodeOutcome] =
+  def testOutcome(abortedWithoutClosingEvent: Boolean): Option[NodeOutcome] =
     closingEvent.collect {
       case _: DecodedEvent.TestSucceeded => NodeOutcome.Succeeded
       case _: DecodedEvent.TestFailed => NodeOutcome.Failed
@@ -101,7 +102,7 @@ private[consolidation] final case class RecordedExecution(
       case _: DecodedEvent.TestPending => NodeOutcome.Pending
       case _: DecodedEvent.TestCanceled => NodeOutcome.Canceled
       case _: DecodedEvent.SuiteAborted => NodeOutcome.Aborted
-    }.orElse(NodeOutcome.abortedWhere(abortedEvenIfNeverOpened || (abortedWhereOpen && holds(_.isInstanceOf[DecodedEvent.TestStarting]))))
+    }.orElse(NodeOutcome.abortedWhere(abortedWithoutClosingEvent))
 }
 
 /**
@@ -301,6 +302,8 @@ private[consolidation] final case class RunAssembly private (
   def added(line: CapturedLine): RunAssembly = copy(output = output :+ RunOutput.Captured(line))
 
   def withAssigned(classes: Iterable[TestClassName]): RunAssembly = copy(assignedTestClasses = assignedTestClasses ++ classes)
+
+  def withEventStreamEnded: RunAssembly = copy(recorded = recorded.withEventStreamEnded)
 
   def assembledWholeEventStream: AssembledEventStream =
     AssembledEventStream(

@@ -76,6 +76,14 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     def writeTo(writers: ConsolidatedWriter*): Unit = writers.foreach(writer => writer(root))
 
     def coreTest: ConsolidatedModule = root.modules.find(_.name == module).getOrElse(fail(s"expected the module ${module.value}"))
+
+    def suitesScopesAndTests: Vector[AssembledNode] = root.runs.flatMap(_.eventStream.topLevelSuites).flatMap(_.withDescendants)
+
+    def nodeNamed(name: String): AssembledNode =
+      suitesScopesAndTests.find(_.name == name).getOrElse(fail(s"the root holds no suite, scope or test named $name"))
+
+    def abortedSuites: Vector[String] =
+      suitesScopesAndTests.filter(node => node.kind == NodeKind.Suite && node.execution.outcome.contains(NodeOutcome.Aborted)).map(_.name)
   }
 
   extension (feed: RunFeed) {
@@ -92,7 +100,8 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
       case (assembly, BuiltRunItem.Event(built)) => assembly.added(built.event)
       case (assembly, BuiltRunItem.CapturedLine(stream, line)) => assembly.added(capturedLineOf(stream, line))
     }
-    fed.assembled(fed.assembledWholeEventStream)
+    val ended = fed.withEventStreamEnded
+    ended.assembled(ended.assembledWholeEventStream)
   }
 
   def outputAssembledFrom(eventLog: String): ColourMarkedOutput = outputAssembledFrom(TestRunPart.Events(eventLog))

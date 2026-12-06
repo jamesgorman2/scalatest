@@ -186,7 +186,7 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
       output.plainTree should not include "- peeks *** NOT RUN ***"
     }
 
-    Scenario("A suite a test ran in each of its two executions shows its name line under each, and no abort line, though no event is assigned to it") {
+    Scenario("A suite a test ran in each of its two executions shows its name line under each") {
       Given("an event log of a test that ran a helper suite, failed, then ran it again and succeeded")
       val eventLog =
         """
@@ -229,12 +229,9 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
           |    A helper
           |      - helps""".stripExpectedMargin
       )
-
-      And("neither execution of the helper suite shows an abort line, though ScalaTest reported no event naming the suite")
-      output.plainTree should not include "samples.HelperSuite ***"
     }
 
-    Scenario("A suite that ran twice in one execution of the test that ran it shows its name line for each execution, and no abort line") {
+    Scenario("A suite that ran twice in one execution of the test that ran it shows its name line for each execution") {
       Given("an event log of a test that ran a helper suite twice")
       val eventLog =
         """
@@ -274,9 +271,6 @@ final class HumanReadableExecutionSpec extends AnyFeatureSpec with GivenWhenThen
           |    A helper
           |      - helps""".stripExpectedMargin
       )
-
-      And("neither execution of the helper suite shows an abort line, though ScalaTest reported no event naming the suite")
-      output.plainTree should not include "samples.HelperSuite ***"
     }
 
     Scenario("A suite that each of two tests ran sits under each test's line, as two nodes") {

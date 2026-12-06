@@ -34,7 +34,7 @@ final class RunAssemblySpec extends AnyWordSpec with should.Matchers with Consol
 
   private def endedEventStream(assembleTopLevelSuites: RecordedRun => Vector[AssembledNode]): AssembledEventStream = {
     val events = TestRunBuilder.build(TestRunPart.Events(eventLog)).events.map(_.event)
-    events.foldLeft(RunAssembly(module, None, assembleTopLevelSuites))(_.added(_)).assembledWholeEventStream
+    events.foldLeft(RunAssembly(module, None, assembleTopLevelSuites))(_.added(_)).withEventStreamEnded.assembledWholeEventStream
   }
 
   "A run assembly" when {
