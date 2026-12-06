@@ -5,7 +5,7 @@ import org.scalatest.events.RunOutcome
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
-final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with GivenWhenThen with ButStep with should.Matchers with ConsolidatedRuns {
+final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers with ConsolidatedRuns {
 
   private val pushesSucceeded: BuiltNode.Test = testNode("pushes", BuiltExecution.succeeded)
 
@@ -42,85 +42,87 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
     )
     info("The human-readable output prints in colour unless the formatting character `w` is given.")
 
-    info("Rule: A failed node's own lines are red where the human-readable output prints in colour")
-    info(
-      "A node's own lines are the node's line, the lines of its closing event's throwable, and the lines that show the node's outcome, its outcome message and any failure attached to it."
-    )
-    info("A node's line is:")
-    info("- `Consolidated tests:` for the root;")
-    info("- `[core.test]` for a module;")
-    info("- `Run 1:` for a run; and")
-    info("- the line that shows a suite's, scope's or test's label or name, for that suite, scope or test.")
-    info("Failing does not make the human-readable output show the root's line or a run's line where the output would not otherwise show that line.")
-    info("A failed node's messages, such as an info, and the test output captured against it, are printed as they are for a node that has not failed.")
-    info("With the formatting character `w`, a failed node's lines are printed as they are for a node that has not failed.")
+    Rule("A failed node's own lines are red where the human-readable output prints in colour") {
+      info(
+        "A node's own lines are the node's line, the lines of its closing event's throwable, and the lines that show the node's outcome, its outcome message and any failure attached to it."
+      )
+      info("A node's line is:")
+      info("- `Consolidated tests:` for the root;")
+      info("- `[core.test]` for a module;")
+      info("- `Run 1:` for a run; and")
+      info("- the line that shows a suite's, scope's or test's label or name, for that suite, scope or test.")
+      info("Failing does not make the human-readable output show the root's line or a run's line where the output would not otherwise show that line.")
+      info("A failed node's messages, such as an info, and the test output captured against it, are printed as they are for a node that has not failed.")
+      info("With the formatting character `w`, a failed node's lines are printed as they are for a node that has not failed.")
 
-    Scenario("The line of a failed suite is red") {
-      Given("suite `StackSpec` has failed")
-      And("test `pushes` of suite `StackSpec` has not failed")
-      val root = rootOfStackSpec(stackSpecAborted)
+      Scenario("The line of a failed suite is red") {
+        Given("suite `StackSpec` has failed")
+        And("test `pushes` of suite `StackSpec` has not failed")
+        val root = rootOfStackSpec(stackSpecAborted)
 
-      When("the consolidation writes the human-readable output in colour")
-      val output = humanReadableOutputOf(root)
+        When("the consolidation writes the human-readable output in colour")
+        val output = humanReadableOutputOf(root)
 
-      Then("the line of suite `StackSpec` should be red")
-      lineReading(output, "StackSpec:") shouldBe "{red}StackSpec:{reset}"
-      But("the line of test `pushes` should not be red")
-      lineReading(output, "- pushes") should not startWith "{red}"
+        Then("the line of suite `StackSpec` should be red")
+        lineReading(output, "StackSpec:") shouldBe "{red}StackSpec:{reset}"
+        But("the line of test `pushes` should not be red")
+        lineReading(output, "- pushes") should not startWith "{red}"
+      }
+
+      Scenario("The info of a failed suite keeps its colour") {
+        Given("suite `StackSpec` has failed")
+        And("suite `StackSpec` sent the info `loading fixtures`")
+        val loadingFixtures = providedInfo("loading fixtures")
+        val stackSpecAbortedWithInfo = stackSpecAborted.withMessages(loadingFixtures)
+
+        When("the consolidation writes the human-readable output in colour")
+        val lines = colouredTreeLinesOfStackSpec(stackSpecAbortedWithInfo)
+
+        Then("the info `loading fixtures` should be printed as it is for a suite that has not failed")
+        val linesWhereStackSpecHasNotFailed = colouredTreeLinesOfStackSpec(stackSpecCompleted.withMessages(loadingFixtures))
+        lineHolding(lines, "loading fixtures") shouldBe lineHolding(linesWhereStackSpecHasNotFailed, "loading fixtures")
+      }
+
+      Scenario("The line of a failed suite has no mark without colour") {
+        Given("suite `StackSpec` has failed")
+
+        When("the consolidation writes the human-readable output with the formatting character `w`")
+        val lines = uncolouredLinesOfStackSpec(stackSpecAborted)
+
+        Then("the line of suite `StackSpec` should be printed as it is for a suite that has not failed")
+        val linesWhereStackSpecHasNotFailed = uncolouredLinesOfStackSpec(stackSpecCompleted)
+        lineHolding(lines, "StackSpec") shouldBe lineHolding(linesWhereStackSpecHasNotFailed, "StackSpec")
+      }
     }
 
-    Scenario("The info of a failed suite keeps its colour") {
-      Given("suite `StackSpec` has failed")
-      And("suite `StackSpec` sent the info `loading fixtures`")
-      val loadingFixtures = providedInfo("loading fixtures")
-      val stackSpecAbortedWithInfo = stackSpecAborted.withMessages(loadingFixtures)
+    Rule("A scope that has failed is kept where filtering characters omit all its children") {
+      info(
+        "A scope that has at least one child scope or test, and whose child scopes and tests are all omitted, is omitted where, and only where, the scope has not failed."
+      )
 
-      When("the consolidation writes the human-readable output in colour")
-      val lines = colouredTreeLinesOfStackSpec(stackSpecAbortedWithInfo)
+      Scenario("A scope that has failed is kept where succeeded tests are omitted") {
+        Given("scope `A Stack` of suite `StackSpec` has failed")
+        And("every test in scope `A Stack` succeeded")
+        val root = rootWhereAStackAbortedWithItsRun
 
-      Then("the info `loading fixtures` should be printed as it is for a suite that has not failed")
-      val linesWhereStackSpecHasNotFailed = colouredTreeLinesOfStackSpec(stackSpecCompleted.withMessages(loadingFixtures))
-      lineHolding(lines, "loading fixtures") shouldBe lineHolding(linesWhereStackSpecHasNotFailed, "loading fixtures")
-    }
+        When("the consolidation writes the human-readable output with the filtering character `c`")
+        val lines = linesOfScopeAStack(root)
 
-    Scenario("The line of a failed suite has no mark without colour") {
-      Given("suite `StackSpec` has failed")
+        Then("the output should show scope `A Stack`")
+        lines should not be empty
+      }
 
-      When("the consolidation writes the human-readable output with the formatting character `w`")
-      val lines = uncolouredLinesOfStackSpec(stackSpecAborted)
+      Scenario("A scope that has not failed is omitted where succeeded tests are omitted") {
+        Given("scope `A Stack` of suite `StackSpec` has not failed")
+        And("every test in scope `A Stack` succeeded")
+        val root = rootWhereAStackClosed
 
-      Then("the line of suite `StackSpec` should be printed as it is for a suite that has not failed")
-      val linesWhereStackSpecHasNotFailed = uncolouredLinesOfStackSpec(stackSpecCompleted)
-      lineHolding(lines, "StackSpec") shouldBe lineHolding(linesWhereStackSpecHasNotFailed, "StackSpec")
-    }
+        When("the consolidation writes the human-readable output with the filtering character `c`")
+        val lines = linesOfScopeAStack(root)
 
-    info("Rule: A scope that has failed is kept where filtering characters omit all its children")
-    info(
-      "A scope that has at least one child scope or test, and whose child scopes and tests are all omitted, is omitted where, and only where, the scope has not failed."
-    )
-
-    Scenario("A scope that has failed is kept where succeeded tests are omitted") {
-      Given("scope `A Stack` of suite `StackSpec` has failed")
-      And("every test in scope `A Stack` succeeded")
-      val root = rootWhereAStackAbortedWithItsRun
-
-      When("the consolidation writes the human-readable output with the filtering character `c`")
-      val lines = linesOfScopeAStack(root)
-
-      Then("the output should show scope `A Stack`")
-      lines should not be empty
-    }
-
-    Scenario("A scope that has not failed is omitted where succeeded tests are omitted") {
-      Given("scope `A Stack` of suite `StackSpec` has not failed")
-      And("every test in scope `A Stack` succeeded")
-      val root = rootWhereAStackClosed
-
-      When("the consolidation writes the human-readable output with the filtering character `c`")
-      val lines = linesOfScopeAStack(root)
-
-      Then("the output should not show scope `A Stack`")
-      lines shouldBe empty
+        Then("the output should not show scope `A Stack`")
+        lines shouldBe empty
+      }
     }
   }
 }
