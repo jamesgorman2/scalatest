@@ -77,14 +77,19 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
     def coreTest: ConsolidatedModule = root.modules.find(_.name == module).getOrElse(fail(s"expected the module ${module.value}"))
 
-    def suitesScopesAndTests: Vector[AssembledNode] = root.runs.flatMap(_.eventStream.topLevelSuites).flatMap(_.withDescendants)
+    def topLevelSuites: Vector[AssembledNode] = root.runs.flatMap(_.eventStream.topLevelSuites)
 
     def nodeNamed(name: String): AssembledNode =
-      suitesScopesAndTests.find(_.name == name).getOrElse(fail(s"the root holds no suite, scope or test named $name"))
+      topLevelSuites.flatMap(_.withDescendants).find(_.name == name).getOrElse(fail(s"the root holds no suite, scope or test named $name"))
 
-    def abortedSuites: Vector[String] =
-      suitesScopesAndTests.filter(node => node.kind == NodeKind.Suite && node.execution.outcome.contains(NodeOutcome.Aborted)).map(_.name)
+    def abortedSuites: Vector[String] = abortedSuitesAmong(topLevelSuites)
   }
+
+  def abortedSuitesAmong(topLevelSuites: Vector[AssembledNode]): Vector[String] =
+    topLevelSuites
+      .flatMap(_.withDescendants)
+      .filter(node => node.kind == NodeKind.Suite && node.execution.outcome.contains(NodeOutcome.Aborted))
+      .map(_.name)
 
   extension (feed: RunFeed) {
 

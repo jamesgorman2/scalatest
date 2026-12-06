@@ -171,17 +171,6 @@ final class ModuleTestResultSpec extends AnyFeatureSpec with GivenWhenThen with 
       Vector(json.node(NodeKind.Suite, "CalculatorSuite"), json.node(NodeKind.Test, "adds")).map(_("outcome")) shouldBe Vector(text("aborted"), text("aborted"))
     }
 
-    Scenario("A test that the consolidation aborts for having no closing event, in a run that completed, gives its module no test result") {
-      Given("a run of the module that completed while the test `adds` had sent only the info `adding`")
-      val consolidation = started()
-
-      When("the run is added")
-      consolidation.addRunOf(runOfCalculatorSuite("""test "adds": InfoProvided(message: "adding")"""))
-
-      Then("the module has no test result")
-      consolidation.hasTestResult(module) shouldBe false
-    }
-
     Scenario("A module has a test result as soon as its run reports a test's outcome, before the run's event stream ends") {
       Given("a run of the module being fed, which has started the test `adds`")
       val untilTestStarts = runPartOf("run started", calculatorSuiteStructure, """suite "CalculatorSuite": SuiteStarting""", """test "adds": TestStarting""")

@@ -24,14 +24,16 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
 
   private def outcomeOf(name: String, eventLog: String): Option[NodeOutcome] = nodeNamed(name, eventLog).execution.outcome
 
-  private def stackSpecRunOf(events: String*): String =
-    (Vector(
-      "run started",
-      "structure",
-      """  suite "StackSpec", class "samples.StackSpec"""",
-      """    scope "A stack", label "A stack"""",
-      """      test "pushes", label "- pushes""""
-    ) ++ events).mkString("\n")
+  private val stackSpecStructure: String =
+    structureOf(
+      "StackSpec",
+      """
+      scope "A stack", label "A stack"
+        test "pushes", label "- pushes"
+      """
+    )
+
+  private def stackSpecRunOf(events: String*): String = runEndingWith(Vector.empty, (stackSpecStructure +: events)*)
 
   private def nodeOfRowSuiteRunNamed(name: String, runEnding: Seq[String], afterRowSuiteStarted: String*): AssembledNode =
     nodeNamed(name, runEndingWith(runEnding, eventLogOfStartedSuite("RowSuite", addsTest, afterRowSuiteStarted*)))

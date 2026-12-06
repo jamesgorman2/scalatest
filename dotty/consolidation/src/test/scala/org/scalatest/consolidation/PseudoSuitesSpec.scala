@@ -1,25 +1,33 @@
 package org.scalatest.consolidation
 
-import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
+import org.scalatest.wordspec.AnyWordSpec
 
-final class PseudoSuitesSpec extends AnyFreeSpec with should.Matchers with ConsolidatedRuns with EmittedRuns {
+final class PseudoSuitesSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns with EmittedRuns {
 
-  private def abortedSuitesOfARunOf(suiteClass: Class[?], runnerArguments: String*): Vector[String] = {
-    val consolidation = started()
-    consolidation.addRunOf(eventLogOfFrameworkRun(Seq(suiteClass), runnerArguments))
-    consolidation.rootAfterEndingInto().abortedSuites
+  private def abortedSuitesOfARunOf(suiteClass: Class[?]): Vector[String] = {
+    val run = recordedRunOf(eventLogOfFrameworkRun(Seq(suiteClass)).map(_.decoded)).withEventStreamEnded
+    abortedSuitesAmong(TreeAssembler.topLevelSuitesOf(run))
   }
 
-  "A run whose suites all completed aborts no suite where" - {
-    "a suite's tests ran in the per-test instances of RandomTestOrder" in {
-      abortedSuitesOfARunOf(classOf[samples.RandomOrderStackSpec]) shouldBe empty
+  "The tree assembler" when {
+
+    "a completed suite's tests ran in the per-test instances of RandomTestOrder" should {
+      "abort no suite" in {
+        abortedSuitesOfARunOf(classOf[samples.RandomOrderStackSpec]) shouldBe empty
+      }
     }
-    "a suite's tests ran in the per-test instances of ParallelTestExecution, each run by a DistributedTestRunnerSuite" in {
-      abortedSuitesOfARunOf(classOf[samples.ParallelStackSpec]) shouldBe empty
+
+    "a completed suite's tests ran in the per-test instances of ParallelTestExecution" should {
+      "abort no suite" in {
+        abortedSuitesOfARunOf(classOf[samples.ParallelStackSpec]) shouldBe empty
+      }
     }
-    "a suite ran in the instance that ConfigMapWrapperSuite wraps" in {
-      abortedSuitesOfARunOf(classOf[samples.ConfigSpec]) shouldBe empty
+
+    "a completed suite ran in the instance that ConfigMapWrapperSuite wraps" should {
+      "abort no suite" in {
+        abortedSuitesOfARunOf(classOf[samples.ConfigSpec]) shouldBe empty
+      }
     }
   }
 }
