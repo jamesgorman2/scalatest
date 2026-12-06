@@ -95,10 +95,6 @@ A node that has a failing outcome or an attached failure, or that has a failed n
 _Avoid_: Red node, node with failures, rolled-up outcome
 _Context_: A node of the consolidated output: the root, a module, a run, a suite, a scope or a test; not the outcome *failed* of a test, which is one failing outcome
 
-**Pseudo-suite**:
-A suite that ScalaTest creates only to run another suite's tests. Examples are `DistributedTestRunnerSuite`, the instance that `ConfigMapWrapperSuite` wraps, and the per-test instance that `OneInstancePerTest`, `RandomTestOrder` or `ParallelTestExecution` creates. A suite that user code runs itself is not a pseudo-suite.
-_Avoid_: Wrapper suite, helper suite, synthetic suite
-
 **Declared order**:
 The order in which a sequential run reports a node's children, except that the tests of a suite mixing in `RandomTestOrder` keep the order in which the suite registers them. For top-level suites that never start, it is the order in which the run would have started them.
 _Avoid_: Source order

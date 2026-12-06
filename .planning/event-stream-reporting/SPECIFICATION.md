@@ -115,7 +115,6 @@ The requirements below use these terms:
 - A suite, scope or test *ran* where an event that ScalaTest sends to its reporters reports it or a node below it.
 - A node's *closing event* is the event that reports how that node ended.
 - A suite, scope or test is *opened* where an event that ScalaTest sends to its reporters reports that the node started. A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened.
-- A *pseudo-suite* is a suite that ScalaTest creates only to run another suite's tests, such as `DistributedTestRunnerSuite`, the instance that `ConfigMapWrapperSuite` wraps, or the per-test instance that `OneInstancePerTest`, `RandomTestOrder` or `ParallelTestExecution` creates. A suite that user code runs itself is not a pseudo-suite.
 - Within a run whose execution hierarchy does not match its registration hierarchy, a registered test that never ran is *attributed* where a test that ran in the same run has the same ScalaTest test name and belongs to a suite with the same `suiteId`. A registered suite or scope that never ran is *attributed* where it has registered tests below it and all of them are attributed.
 
 Requirements:
@@ -128,7 +127,7 @@ Requirements:
 - R-095a A suite, scope or test that never ran and is not attributed is reported as aborted with reason *not run* where it is:
   - the suite of an assigned test class that no run ran; or
   - recorded in its run's test structure.
-- R-095b A suite, scope or test that ran and has no closing event is reported as aborted, unless it is a pseudo-suite.
+- R-095b A suite, scope or test that ran and has no closing event is reported as aborted.
 - R-103 A node's duration is measured from that node's own start and end, and a node whose start or end was not measured does not have a duration.
 
 ### Failed nodes
@@ -269,7 +268,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
   - it does not finish;
   - it reports that it completed, and its worker then ends without writing the worker's result for Mill;
   - it loses one of its processes; or
-  - it reports that it completed while a suite, scope or test that ran in it, other than a pseudo-suite or a suite that was never opened, has no closing event and is not below a suite whose closing event reports that the suite aborted.
+  - it reports that it completed while a suite, scope or test that ran in it, other than a suite that was never opened, has no closing event and is not below a suite whose closing event reports that the suite aborted.
 - R-073 When a run's process dies, the consolidated output holds every event and all output that the run handed to the operating system before the process died.
 
 ### The test command does not run

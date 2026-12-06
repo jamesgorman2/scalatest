@@ -128,7 +128,7 @@ Feature: Failed nodes
 ```gherkin
 Feature: Nodes that ran without a closing event
   A suite, scope or test ran where an event that ScalaTest sends reports it or a node below it. A suite, scope or test is opened where an event that ScalaTest sends reports that the node started. A node's closing event is the event that reports how that node ended.
-  A suite, scope or test that ran and has no closing event, other than a pseudo-suite, is aborted once its run's event stream has ended, whether or not the node was opened.
+  A suite, scope or test that ran and has no closing event is aborted once its run's event stream has ended, whether or not the node was opened.
   Whether a run completed, aborted, stopped or does not finish does not change which of its suites, scopes and tests are aborted for having no closing event.
 
   Scenario: AC-006 A test that ran by sending only a message is aborted in a run that completed
@@ -143,12 +143,6 @@ Feature: Nodes that ran without a closing event
     And test `pops` has no closing event
     When the run does not finish
     Then test `pops` should be aborted
-
-  Scenario: AC-019 A pseudo-suite with no closing event is not aborted
-    Given the pseudo-suite `DistributedTestRunnerSuite` ran
-    And suite `DistributedTestRunnerSuite` has no closing event
-    When the run's event stream ends
-    Then suite `DistributedTestRunnerSuite` should not be aborted
 ```
 
 ```gherkin
@@ -173,7 +167,6 @@ Feature: Runs aborted with reason process failed
 
   Rule: A run that reported that it completed is aborted with reason process failed where a suite, scope or test that ran in it has no closing event
     A suite, scope or test that has no closing event does not abort the run where it is:
-    - a pseudo-suite;
     - a suite that was never opened; or
     - below a suite whose closing event reports that the suite aborted.
     A run that reported that it aborted or stopped keeps that outcome, whether or not a suite, scope or test that ran in it has no closing event.
@@ -292,7 +285,7 @@ Feature: Failed nodes in the JSON output
 |------------------|------------------------------------------------|
 | R-046c           | AC-001, AC-026, AC-002, AC-014, AC-003, AC-004 |
 | R-137            | AC-005, AC-022                                 |
-| R-095b           | AC-006, AC-008, AC-019                         |
+| R-095b           | AC-006, AC-008                                 |
 | R-102            | AC-015, AC-027, AC-009, AC-025, AC-024         |
 | R-148            | AC-013                                         |
 | R-149            | AC-011, AC-017, AC-018                         |

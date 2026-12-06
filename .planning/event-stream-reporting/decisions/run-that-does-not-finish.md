@@ -87,7 +87,7 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 
 **Reasoning** ScalaTest sends no `SuiteStarting` or `SuiteCompleted` for a suite whose `run` is called directly, so that suite's missing closing event is ordinary ScalaTest behaviour, not a lost process. A run whose process dies while a suite that was never opened is running is still aborted with reason *process failed*, because the run does not finish or loses that process. In a run that reported that it completed, the test or suite that runs a suite that was never opened has a closing event of its own. The absence of that closing event still aborts the run.
 
-**Costs** R-102 gains a second exemption beside the pseudo-suite, so the consolidation must tell whether each suite with no closing event was opened. A suite that was never opened and has no closing event is still reported as aborted (`../SPECIFICATION.md` R-095b), so it still fails its module and the test command.
+**Costs** R-102 gains an exemption, so the consolidation must tell whether each suite with no closing event was opened. A suite that was never opened and has no closing event is still reported as aborted (`../SPECIFICATION.md` R-095b), so it still fails its module and the test command.
 
 **Settled by** [Does a suite that a test ran abort its completed run with reason process failed?](https://github.com/jamesgorman2/scalatest/issues/403).
 
