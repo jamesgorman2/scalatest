@@ -53,8 +53,8 @@ private[mill] final class WorkerRun(
 
   def abandon(): Unit = {
     closeReader()
-    // The test command stops waiting for the worker. Where the reader does not yet know how the worker ended, it adds no
-    // process that ended before any run existed in it. A reader already told of the worker's end keeps that end.
+    // The worker's start threw, or the test command stops waiting for the worker. A reader not yet told of the worker's
+    // end adds no process that ended before any run existed in it; one already told keeps that end.
     reader.workerEndIsUnknown()
     stopCapturing()
   }
@@ -62,8 +62,8 @@ private[mill] final class WorkerRun(
   private def tellReaderOfEnd(ended: Try[WorkerProcess]): Unit =
     ended match {
       case Success(process) => reader.workerHasEnded(process)
-      // A failed end, whether Mill's future failed, waiting for it threw, or it had not completed once awaited, does
-      // not show that a process started.
+      // A failed end does not show that a process started. An end fails where the start threw, Mill's future failed,
+      // waiting for the future threw, or the future was not complete once awaited.
       case Failure(_) => reader.workerEndIsUnknown()
     }
 

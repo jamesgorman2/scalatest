@@ -29,8 +29,8 @@ private[mill] final class EventLogReader(
   def workerHasEnded(process: WorkerProcess): Unit =
     endWorker(if (process.started) EventLogReader.WorkerEnd.StartedAProcess else EventLogReader.WorkerEnd.StartedNoProcess)
 
-  // Ends the wait for the event log file where nothing shows that the worker started a process and that the process
-  // ended, so a reader that finds no event log file adds no process that ended before any run existed in it.
+  // Ends the wait for the event log file without showing that the worker started a process that has ended. A reader
+  // that then finds no event log file adds no process that ended before any run existed in it.
   def workerEndIsUnknown(): Unit = endWorker(EventLogReader.WorkerEnd.Unknown)
 
   def awaitStreamEnd(): Unit = {
