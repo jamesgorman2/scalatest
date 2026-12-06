@@ -209,7 +209,7 @@ An argument of the test command after its first `--` and before any second `--`,
 _Avoid_: Class selector, test selector, class filter
 
 **Test result**:
-A report, in an event that ScalaTest sends to its reporters, of a test as succeeded, failed, ignored, pending or canceled, or of a suite as aborted. A suite or test that is aborted only for having no closing event, such as with reason *not run*, is not a test result.
+A report, in an event that ScalaTest sends to its reporters, of a test as succeeded, failed, ignored, pending or canceled, or of a suite as aborted. Where a suite or test is aborted only because it has no closing event, such as with reason *not run*, that abort is not a test result.
 _Avoid_: Test outcome
 _Context_: Events; not a node's outcome
 
