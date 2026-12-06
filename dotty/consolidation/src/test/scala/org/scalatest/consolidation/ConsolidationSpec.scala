@@ -311,8 +311,8 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
-    "given a second end of a run's worker that contradicts the first" should {
-      "be refused, naming the run's module and how its worker ended" in {
+    "told how a run's worker ended, then told the opposite" should {
+      "refuse the second, naming the run's module and how its worker first ended" in {
         val feed = started().addRunOfWorker(runWithSucceededTest)
         feed.workerEnded(wroteResult = false)
         the[IllegalStateException] thrownBy feed.workerEnded(wroteResult = true) should have message
@@ -320,7 +320,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
-    "given a second end of a run's worker that repeats the first" should {
+    "told twice that a run's worker ended without writing its result" should {
       "change nothing" in {
         val endedOnce = rootAfter(_.addRunOfWorker(runWithSucceededTest).workerEnded(wroteResult = false))
         val endedTwice = rootAfter { consolidation =>
