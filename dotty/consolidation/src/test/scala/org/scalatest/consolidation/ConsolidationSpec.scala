@@ -7,7 +7,6 @@ import org.scalatest.events.MalformedTestEventLogException
 import org.scalatest.events.TestEventLogEvent
 import org.scalatest.events.TestRunPart
 import org.scalatest.matchers.should
-import org.scalatest.tools.DistributedTestRunnerSuite
 import org.scalatest.wordspec.AnyWordSpec
 
 final class ConsolidationSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns {
@@ -28,13 +27,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
     consolidation.root
   }
 
-  private def runAfter(run: TestRunPart): ConsolidatedRun =
-    rootAfter(_.addRunOf(run)).coreTest.runs match {
-      case Vector(consolidated) => consolidated
-      case runs => fail(s"expected one run, but the module holds ${runs.size}")
-    }
-
-  private def runOutcomeAfter(run: TestRunPart): Option[NodeOutcome] = runAfter(run).outcome
+  private def runOutcomeAfter(run: TestRunPart): Option[NodeOutcome] = rootAfter(_.addRunOf(run)).onlyRunOfCoreTest.outcome
 
   private def stateAfterRunOf(testEvents: String*): ConsolidationState = {
     val consolidation = started()
@@ -85,6 +78,14 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
         val consolidation = started()
         consolidation.addRunOf(runOfCalculatorSuite("""test "adds": InfoProvided(message: "adding")"""))
         consolidation.hasTestResult(module) shouldBe false
+      }
+    }
+
+    "given a run that reported that it completed while a started test has no closing event" should {
+      "answer that the run's module has ended abnormally" in {
+        val consolidation = started()
+        consolidation.addRunOf(runOfCalculatorSuite("""test "adds": TestStarting"""))
+        consolidation.hasEndedAbnormally(module) shouldBe true
       }
     }
 
@@ -369,59 +370,6 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
     "a run reported RunAborted, then its runEnded event recorded it as completed" should {
       "give the run no outcome" in {
         runOutcomeAfter(TestRunPart.Events("run started\nrun: RunAborted(message: \"out of memory\")\nrun ended completed")) shouldBe None
-      }
-    }
-
-    "a run reported that it aborted while a started test has no closing event" should {
-      "keep the run's outcome aborted, with no reason" in {
-        val run = runAfter(runOfCalculatorSuiteEndingWith(Vector("run ended aborted"), """test "adds": TestStarting"""))
-        (run.outcome, run.reason) shouldBe ((Some(NodeOutcome.Aborted), None))
-      }
-    }
-
-    "a run reported that it completed while its only node without a closing event is a test that sent only a message" should {
-      "abort the run with reason process failed" in {
-        val run = runAfter(runOfCalculatorSuite("""test "adds": InfoProvided(message: "adding")"""))
-        (run.outcome, run.reason) shouldBe ((Some(NodeOutcome.Aborted), Some(RunAbortReason.ProcessFailed)))
-      }
-    }
-
-    "a run reported that it completed while a suite reported that it aborted" should {
-      "give the run no outcome" in {
-        val suiteAborted = TestRunPart.Events(completedRunOf(eventLogOfStartedSuite("CalculatorSuite", nodes = "", """suite "CalculatorSuite": SuiteAborted""")))
-        runOutcomeAfter(suiteAborted) shouldBe None
-      }
-    }
-
-    "a run reported that it completed while a scope was open when its suite reported that it aborted" should {
-      "give the run no outcome" in {
-        val scopeOpenWhenTheSuiteAborted = TestRunPart.Events(
-          completedRunOf(
-            eventLogOfStartedSuite(
-              "CalculatorSuite",
-              """scope "A calculator", label "A calculator"""",
-              """scope "A calculator": ScopeOpened""",
-              """suite "CalculatorSuite": SuiteAborted"""
-            )
-          )
-        )
-        runOutcomeAfter(scopeOpenWhenTheSuiteAborted) shouldBe None
-      }
-    }
-
-    "a run reported that it completed while only a DistributedTestRunnerSuite has no closing event" should {
-      "give the run no outcome" in {
-        val distributedTestRan =
-          s"""
-          run started
-          structure
-            suite "DistributedTestRunnerSuite", class "${ classOf[DistributedTestRunnerSuite].getName }"
-              test "adds", label "- adds"
-          test "adds": TestStarting
-          test "adds": TestSucceeded
-          run ended completed
-          """
-        runOutcomeAfter(TestRunPart.Events(distributedTestRan)) shouldBe None
       }
     }
   }

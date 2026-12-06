@@ -23,12 +23,12 @@ private[consolidation] final case class BuiltExecution(
   opening: Option[NodeEvent] = None,
   closing: Option[NodeEvent] = None,
   abortedAt: Option[Instant] = None,
-  endedByNoEvent: Boolean = false,
+  abortsACompletedRun: Boolean = false,
   messages: Vector[PlacedMessage] = Vector.empty
 ) {
 
   def assembledWith(children: Vector[AssembledNode]): AssembledExecution =
-    AssembledExecution(index, outcome, ending, opening, closing, abortedAt, endedByNoEvent, messages, children)
+    AssembledExecution(index, outcome, ending, opening, closing, abortedAt, abortsACompletedRun, messages, children)
 
   def withMessages(provided: ProvidedMessage*): BuiltExecution = copy(messages = provided.toVector.map(PlacedMessage(_, childrenBefore = 0)))
 
@@ -268,7 +268,7 @@ private[consolidation] trait BuiltTrees {
   def runEndedAs(outcome: RunOutcome)(topLevelSuites: BuiltNode.Suite*): AssembledRun =
     assembledRun(assembledEventStream(topLevelSuites, recordedOutcome = Some(outcome)))
 
-  /** A module that carries `outcome`, whatever is attached to it. Each run takes the outcome its `runEnded` event gives. */
+  /** A module that carries `outcome`, whatever is attached to it. Each run takes the outcome and reason its event stream gives. */
   def consolidatedModule(
     runs: Seq[AssembledRun] = Vector(assembledRun()),
     name: ModuleName = module,
@@ -292,24 +292,22 @@ private[consolidation] trait BuiltTrees {
   def rootOfRuns(runs: AssembledRun*): ConsolidatedRoot = consolidatedRoot(Vector(consolidatedModule(runs)))
 
   /**
-   * A module that carries `outcome`, whatever is attached to it. Its runs are numbered from 1 in the order given, and
-   * each carries the outcome paired with it, whatever the run's `runEnded` event gives.
+   * A module that carries `outcome`, whatever is attached to it. Its runs are numbered from 1 in the order given. Each
+   * carries the outcome paired with it, and `reason`, whatever its event stream gives.
    */
   def moduleOfRunsCarrying(
     runs: Seq[(Option[NodeOutcome], AssembledRun)],
     outcome: Option[NodeOutcome] = None,
-    attachments: Attachments = Attachments.none
+    attachments: Attachments = Attachments.none,
+    reason: Option[RunAbortReason] = None
   ): ConsolidatedModule = {
-    val numberedRuns = runs.toVector.zipWithIndex.map { case ((runOutcome, run), index) => ConsolidatedRun(RunNumber(index + 1), runOutcome, None, run) }
+    val numberedRuns = runs.toVector.zipWithIndex.map { case ((runOutcome, run), index) => ConsolidatedRun(RunNumber(index + 1), runOutcome, reason, run) }
     new ConsolidatedModule(module, outcome, TimeRange.unmeasured, numberedRuns, attachments)
   }
 
   def rootOfRunsCarrying(runs: (Option[NodeOutcome], AssembledRun)*): ConsolidatedRoot = consolidatedRoot(Vector(moduleOfRunsCarrying(runs)))
 
-  /**
-   * A root whose one module holds `run` as run 1. The run carries `outcome` and `reason`, whatever its event stream
-   * gives.
-   */
+  /** A root whose one module holds `run` as run 1. The run carries `outcome` and `reason`, whatever its event stream gives. */
   def rootOfRunCarrying(outcome: Option[NodeOutcome], run: AssembledRun, reason: Option[RunAbortReason] = None): ConsolidatedRoot =
-    consolidatedRoot(Vector(new ConsolidatedModule(module, None, TimeRange.unmeasured, Vector(ConsolidatedRun(RunNumber(1), outcome, reason, run)), Attachments.none)))
+    consolidatedRoot(Vector(moduleOfRunsCarrying(Vector(outcome -> run), reason = reason)))
 }

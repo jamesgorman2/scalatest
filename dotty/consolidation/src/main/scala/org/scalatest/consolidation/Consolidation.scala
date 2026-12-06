@@ -47,10 +47,11 @@ final class Consolidation private[consolidation](
    *   - one of the module's runs reported that it aborted or stopped; or
    *   - one of the module's runs is aborted with reason process failed once its event stream has ended: its event
    *     stream ended without recording how the run ended, or the run reported that it completed while a suite, scope or
-   *     test that ran in it, other than a pseudo-suite, has no closing event.
+   *     test that ran in it has no closing event. A pseudo-suite, a suite that sent no `SuiteStarting`, and a node
+   *     below a suite that reported that it aborted do not abort the run.
    *
-   * A failed or canceled test, an aborted suite, and a node not run inside a completed run do not end the module
-   * abnormally, although each fails the test command (see [[modulesFailingTheTestCommand]]).
+   * A failed or canceled test, a suite that reported that it aborted, and a node not run inside a completed run do not
+   * end the module abnormally, although each fails the test command (see [[modulesFailingTheTestCommand]]).
    */
   def hasEndedAbnormally(module: ModuleName): Boolean =
     synchronized {

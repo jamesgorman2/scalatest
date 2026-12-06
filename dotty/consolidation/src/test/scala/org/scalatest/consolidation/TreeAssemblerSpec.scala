@@ -33,6 +33,27 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
 
   private def stackSpecRunOf(events: String*): String = runEndingWith(Vector.empty, (stackSpecStructure +: events)*)
 
+  private def completedStackSpecRunOf(events: String*): String = runEndingWith(completedRunEnding, (stackSpecStructure +: events)*)
+
+  private def abortsACompletedRun(name: String, eventLog: String): Boolean = nodeNamed(name, eventLog).execution.abortsACompletedRun
+
+  private def outerSpecRunOfHelperSpecWhose(helperEvents: String*): String =
+    s"""
+    run started
+    structure
+      suite "OuterSpec", class "samples.OuterSpec"
+        test "runs the helper", label "- runs the helper"
+    suite "OuterSpec": SuiteStarting
+    test "runs the helper": TestStarting
+    structure under test "runs the helper"
+      suite "HelperSpec", class "samples.HelperSpec"
+        test "helps", label "- helps"
+    ${helperEvents.mkString("\n    ")}
+    test "runs the helper": TestSucceeded
+    suite "OuterSpec": SuiteCompleted
+    run ended completed
+    """
+
   private def nodeOfRowSuiteRunNamed(name: String, runEnding: Seq[String], afterRowSuiteStarted: String*): AssembledNode =
     nodeNamed(name, runEndingWith(runEnding, eventLogOfStartedSuite("RowSuite", addsTest, afterRowSuiteStarted*)))
 
@@ -184,6 +205,87 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
           run ended completed
           """
         outcomeOf("DistributedTestRunnerSuite", eventLog) shouldBe None
+      }
+    }
+
+    "a test ran without starting and has no closing event, in a run that completed" should {
+      "abort the completed run" in {
+        val eventLog = completedStackSpecRunOf(
+          """suite "StackSpec": SuiteStarting""",
+          """test "pushes": InfoProvided(message: "pushing 3")""",
+          """suite "StackSpec": SuiteCompleted"""
+        )
+        abortsACompletedRun("pushes", eventLog) shouldBe true
+      }
+    }
+
+    "a suite opened and has no closing event, in a run that completed" should {
+      "abort the completed run" in {
+        abortsACompletedRun("StackSpec", completedStackSpecRunOf("""suite "StackSpec": SuiteStarting""")) shouldBe true
+      }
+    }
+
+    "a suite that a test ran was never opened and has no closing event, in a run that completed" should {
+      "not abort the completed run" in {
+        val eventLog = outerSpecRunOfHelperSpecWhose("""test "helps": TestStarting""", """test "helps": TestSucceeded""")
+        abortsACompletedRun("HelperSpec", eventLog) shouldBe false
+      }
+    }
+
+    "a test started below a suite that was never opened and has no closing event, in a run that completed" should {
+      "abort the completed run" in {
+        abortsACompletedRun("helps", outerSpecRunOfHelperSpecWhose("""test "helps": TestStarting""")) shouldBe true
+      }
+    }
+
+    "a suite reported that it aborted, in a run that completed" should {
+      "not abort the completed run" in {
+        val eventLog = completedStackSpecRunOf("""suite "StackSpec": SuiteStarting""", """suite "StackSpec": SuiteAborted""")
+        abortsACompletedRun("StackSpec", eventLog) shouldBe false
+      }
+    }
+
+    "a scope was open when its suite reported that it aborted, in a run that completed" should {
+      "not abort the completed run" in {
+        val eventLog =
+          completedStackSpecRunOf("""suite "StackSpec": SuiteStarting""", """scope "A stack": ScopeOpened""", """suite "StackSpec": SuiteAborted""")
+        abortsACompletedRun("A stack", eventLog) shouldBe false
+      }
+    }
+
+    "a suite and its test were open when the suite nesting them reported that it aborted, in a run that completed" should {
+      "count neither as aborting the completed run" in {
+        val eventLog =
+          """
+          run started
+          structure
+            suite "OuterSuites", class "samples.OuterSuites"
+              suite "InnerSuite", class "samples.InnerSuite"
+                test "inner", label "- inner"
+          suite "OuterSuites": SuiteStarting
+          suite "InnerSuite": SuiteStarting
+          test "inner": TestStarting
+          suite "OuterSuites": SuiteAborted
+          run ended completed
+          """
+        Vector("InnerSuite", "inner").map(abortsACompletedRun(_, eventLog)) shouldBe Vector(false, false)
+      }
+    }
+
+    "a DistributedTestRunnerSuite opened and has no closing event, in a run that completed" should {
+      "not abort the completed run" in {
+        val eventLog =
+          s"""
+          run started
+          structure
+            suite "DistributedTestRunnerSuite", class "${classOf[DistributedTestRunnerSuite].getName}"
+              test "pushes", label "- pushes"
+          suite "DistributedTestRunnerSuite": SuiteStarting
+          test "pushes": TestStarting
+          test "pushes": TestSucceeded
+          run ended completed
+          """
+        abortsACompletedRun("DistributedTestRunnerSuite", eventLog) shouldBe false
       }
     }
 

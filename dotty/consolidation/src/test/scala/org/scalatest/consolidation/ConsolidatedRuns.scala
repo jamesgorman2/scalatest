@@ -77,6 +77,12 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
     def coreTest: ConsolidatedModule = root.modules.find(_.name == module).getOrElse(fail(s"expected the module ${module.value}"))
 
+    def onlyRunOfCoreTest: ConsolidatedRun =
+      coreTest.runs match {
+        case Vector(run) => run
+        case runs => fail(s"expected one run, but the module holds ${runs.size}")
+      }
+
     def topLevelSuites: Vector[AssembledNode] = root.runs.flatMap(_.eventStream.topLevelSuites)
 
     def nodeNamed(name: String): AssembledNode =

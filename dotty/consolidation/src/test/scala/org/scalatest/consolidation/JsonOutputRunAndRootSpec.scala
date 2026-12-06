@@ -38,26 +38,6 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
       runNode("outcome") shouldBe text("aborted")
     }
 
-    Scenario("A run node holds its run's reason: a run aborted with reason process failed") {
-      Given("a run has the outcome aborted with reason process failed")
-      When("the library writes the JSON output")
-      val runNode = runNodeCarrying(Some(NodeOutcome.Aborted), runEndedAs(RunOutcome.Completed)(), reason = Some(RunAbortReason.ProcessFailed))
-
-      Then("the run node should hold \"reason\": \"processFailed\"")
-      runNode("reason") shouldBe text("processFailed")
-    }
-
-    for ((outcome, runOutcome) <- Vector(NodeOutcome.Aborted -> RunOutcome.Aborted, NodeOutcome.Stopped -> RunOutcome.Stopped)) {
-      Scenario(s"A run node holds its run's reason: a run that has the outcome ${ outcome.toString.toLowerCase } with no reason") {
-        Given(s"a run has the outcome ${ outcome.toString.toLowerCase } and no reason")
-        When("the library writes the JSON output")
-        val runNode = runNodeCarrying(Some(outcome), runEndedAs(runOutcome)())
-
-        Then("the run node should have no reason")
-        runNode.keys should not contain "reason"
-      }
-    }
-
     Scenario("A test open when its suite aborts is aborted, ended by the suite's abort, with no message of its own") {
       Given("a run fed directly to the library in which suite S aborts with message `boom` while its test t is running")
       val abortedSuite = suiteNode("S", endedByFailure("""SuiteAborted(message: "boom")"""))(

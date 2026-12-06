@@ -138,7 +138,7 @@ private[consolidation] final case class AssembledExecution(
   opening: Option[NodeEvent],
   closing: Option[NodeEvent],
   abortedAt: Option[Instant],
-  endedByNoEvent: Boolean,
+  abortsACompletedRun: Boolean,
   messages: Vector[PlacedMessage],
   children: Vector[AssembledNode]
 ) {
@@ -283,7 +283,7 @@ private[consolidation] final case class AssembledEventStream(
     ended && {
       recordedOutcome match {
         case None => true
-        case Some(RunOutcome.Completed) => nodes.exists(_.execution.endedByNoEvent)
+        case Some(RunOutcome.Completed) => nodes.exists(_.execution.abortsACompletedRun)
         case Some(_) => false
       }
     }

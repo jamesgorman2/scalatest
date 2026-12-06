@@ -144,21 +144,26 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
     val children = assembled(shownChildren.inDeclaredOrder) ++ inNameAndStartOrder(assembled(shownChildren.unplacedSuites))
     val executionStarted = execution.nonEmpty || children.exists(_.started)
     val outcome = outcomeOf(node, execution, started = executionStarted)
+    val opening = execution.flatMap(_.opening)
     val closing = execution.flatMap(_.closing)
     val abortedWithoutClosingEvent = outcome.contains(NodeOutcome.Aborted) && closing.isEmpty
     AssembledExecution(
       index,
       outcome,
       execution.flatMap(_.failureEnding),
-      execution.flatMap(_.opening),
+      opening,
       closing,
       Option.when(abortedWithoutClosingEvent)(abortTime(abortedSuiteAround)).flatten,
-      // The `SuiteAborted` of a suite above a node reports how that node ended.
-      endedByNoEvent = abortedWithoutClosingEvent && abortedSuiteAround.isEmpty,
+      // No process failed where a node has no closing event because the `SuiteAborted` of a suite above it ended it, or
+      // because it is a suite whose `run` was called directly, such as one a test runs, which sends no `SuiteStarting`.
+      abortsACompletedRun = abortedWithoutClosingEvent && abortedSuiteAround.isEmpty && !isSuiteNeverOpened(node, opening),
       execution.fold(Vector.empty[PlacedMessage])(_.messages.map(_.placedAmong(children))),
       children
     )
   }
+
+  private def isSuiteNeverOpened(node: StructureNode, opening: Option[NodeEvent]): Boolean =
+    node.isInstanceOf[StructureNode.Suite] && opening.isEmpty
 
   private def outcomeOf(node: StructureNode, execution: Option[RecordedExecution], started: Boolean): Option[NodeOutcome] =
     (node, execution) match {

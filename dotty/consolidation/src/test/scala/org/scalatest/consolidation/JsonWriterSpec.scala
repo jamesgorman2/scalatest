@@ -293,6 +293,13 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       }
     }
 
+    "its run carries the reason process failed, though its runEnded event recorded it as completed" should {
+      "hold the reason processFailed" in {
+        runNodeCarrying(Some(NodeOutcome.Aborted), runEndedAs(RunOutcome.Completed)(), reason = Some(RunAbortReason.ProcessFailed))("reason") shouldBe
+          text("processFailed")
+      }
+    }
+
     "its run has the outcome aborted, but its event stream holds no RunAborted" should {
       "have no message" in {
         runNodeCarrying(Some(NodeOutcome.Aborted), assembledRun(assembledEventStream(recordedOutcome = Some(RunOutcome.Aborted), abort = None))).keys should not contain "message"
