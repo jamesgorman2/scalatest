@@ -14,7 +14,7 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
     Scenario("A run node holds its run's outcome: a run that has no outcome") {
       Given("a run has no outcome")
       When("the library writes the JSON output")
-      val runNode = runNodeCarrying(None, runEndedAs(RunOutcome.Completed)())
+      val runNode = runNodeOf(runEndedAs(RunOutcome.Completed)())
 
       Then("the run node should have no outcome")
       runNode.keys should not contain "outcome"
@@ -23,7 +23,7 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
     Scenario("A run node holds its run's outcome: a run that has the outcome stopped") {
       Given("a run has the outcome stopped")
       When("the library writes the JSON output")
-      val runNode = runNodeCarrying(Some(NodeOutcome.Stopped), runEndedAs(RunOutcome.Stopped)())
+      val runNode = runNodeOf(runEndedAs(RunOutcome.Stopped)())
 
       Then("the run node should hold \"outcome\": \"stopped\"")
       runNode("outcome") shouldBe text("stopped")
@@ -32,7 +32,7 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
     Scenario("A run node holds its run's outcome: a run that has the outcome aborted") {
       Given("a run has the outcome aborted")
       When("the library writes the JSON output")
-      val runNode = runNodeCarrying(Some(NodeOutcome.Aborted), runEndedAs(RunOutcome.Aborted)())
+      val runNode = runNodeOf(runEndedAs(RunOutcome.Aborted)())
 
       Then("the run node should hold \"outcome\": \"aborted\"")
       runNode("outcome") shouldBe text("aborted")

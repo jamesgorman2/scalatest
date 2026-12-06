@@ -91,9 +91,9 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
 
   def jsonOutputOf(root: ConsolidatedRoot): JsonOutputRoot = JsonOutputRoot(JsonOutput.rootNode(root))
 
-  def runNodeCarrying(outcome: Option[NodeOutcome], run: AssembledRun): JsonValue = jsonOutputOf(rootOfRunCarrying(outcome, run)).runNode
+  def runNodeOf(run: AssembledRun): JsonValue = jsonOutputOf(rootOfRuns(run)).runNode
 
-  def jsonOutputOfRunHolding(topLevelSuites: BuiltNode.Suite*): JsonOutputRoot = jsonOutputOf(rootOfRuns(runHolding(topLevelSuites*)))
+  def jsonOutputOfRunHolding(topLevelSuites: BuiltNode.Suite*): JsonOutputRoot = jsonOutputOf(rootOfRunHolding(topLevelSuites*))
 
   def jsonOutputAssembledFrom(eventLog: String): JsonOutputRoot = jsonOutputOf(rootAssembledFrom(TestRunPart.Events(eventLog)))
 
@@ -114,6 +114,8 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
   def text(value: String): JsonValue = JsonValue.Text(value)
 
   def integer(value: Long): JsonValue = JsonValue.Integer(value)
+
+  def bool(value: Boolean): JsonValue = JsonValue.Bool(value)
 
   def objectOf(fields: (String, JsonValue)*): JsonValue = JsonValue.Object(fields.toVector)
 

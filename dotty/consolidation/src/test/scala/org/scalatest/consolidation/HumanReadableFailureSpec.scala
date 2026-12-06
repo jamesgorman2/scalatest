@@ -86,13 +86,14 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
       When("the library consolidates it")
       val output = outputOfStackFlatSpecHolding(test)
 
-      Then("the message and the failed code's file and line sit under the test's line, in yellow, before its messages")
+      Then("the message and the failed code's file and line sit under the test's line, coloured like it, before its messages")
       output should showLines(
         """- must have size 0 !!! CANCELED !!!
           |  no stack (StackFlatSpec.scala:7)
           |  [info] checked""".stripExpectedMargin
       )
-      output.unindentedTreeLines should contain("{yellow}no stack (StackFlatSpec.scala:7){reset}")
+      val lines = output.unindentedTreeLines
+      colourMarkerOf(lineHolding(lines, "no stack (StackFlatSpec.scala:7)")) shouldBe colourMarkerOf(lineHolding(lines, "- must have size 0 !!! CANCELED !!!"))
     }
 
     Scenario("A failure whose message differs from its `StackDepth` throwable's shows its own message with the failed code's file and line") {
@@ -373,7 +374,7 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
       Given("an event log of a run that aborts with an empty message and a throwable with no message, and another run whose test succeeds")
       val abortedRun = assembledRun(
         assembledEventStream(
-          outcome = Some(RunOutcome.Aborted),
+          recordedOutcome = Some(RunOutcome.Aborted),
           abort = Some(runAbortedBy("""RunAborted(message: "", throwable: java.lang.OutOfMemoryError)"""))
         )
       )
@@ -382,7 +383,7 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
       And("the other run has no outcome")
 
       When("the library consolidates both runs")
-      val output = outputOfRunsCarrying(Some(NodeOutcome.Aborted) -> abortedRun, None -> laterRun)
+      val output = outputOfRuns(abortedRun, laterRun)
 
       Then("the later run's suite, test and message come first, then the aborted run's line with the throwable's class")
       output should showLines(

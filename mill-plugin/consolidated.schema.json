@@ -25,6 +25,10 @@
           "type": "array",
           "items": { "$ref": "#/$defs/moduleSelector" }
         },
+        "failed": {
+          "description": "Whether the root failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. The failures attached to the root are its `failures`.",
+          "type": "boolean"
+        },
         "outcome": {
           "description": "The root's outcome, `aborted`, present only where a failure is attached to the root. No outcome is rolled up from the modules.",
           "const": "aborted"
@@ -59,7 +63,7 @@
           "items": { "$ref": "#/$defs/capturedOutput" }
         }
       },
-      "required": ["kind", "scalaTestVersion", "buildTool", "moduleSelectors", "startedAt", "endedAt", "duration", "contents"],
+      "required": ["kind", "scalaTestVersion", "buildTool", "moduleSelectors", "failed", "startedAt", "endedAt", "duration", "contents"],
       "additionalProperties": false,
       "dependentRequired": {
         "outcome": ["failures"],
@@ -123,6 +127,10 @@
           "description": "The module's name as its build tool writes it, such as `core.test` for a Mill module.",
           "type": "string"
         },
+        "failed": {
+          "description": "Whether the module failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. The failures attached to a module are its `failures`.",
+          "type": "boolean"
+        },
         "outcome": {
           "description": "The module's outcome, `aborted`, present only where a failure is attached to the module. No outcome is rolled up from the module's runs.",
           "const": "aborted"
@@ -157,7 +165,7 @@
           "items": { "$ref": "#/$defs/capturedOutput" }
         }
       },
-      "required": ["kind", "name", "contents"],
+      "required": ["kind", "name", "failed", "contents"],
       "additionalProperties": false,
       "dependentRequired": {
         "outcome": ["failures"],
@@ -197,12 +205,16 @@
           "description": "The run's discovery of its suites. Absent unless the run reported both `DiscoveryStarting` and `DiscoveryCompleted`.",
           "$ref": "#/$defs/discovery"
         },
+        "failed": {
+          "description": "Whether the run failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. No failure is attached to a run.",
+          "type": "boolean"
+        },
         "outcome": {
-          "description": "The run's outcome where it aborted or stopped. A run that does not finish, whose event stream ends without recording how the run ended, is `aborted`. Absent where the run completed.",
+          "description": "The run's outcome where it aborted or stopped: `stopped` where the run's event stream records that it stopped, and `aborted` where the event stream records that it aborted or where `reason` is present. Absent otherwise, as where the run completed.",
           "enum": ["aborted", "stopped"]
         },
         "reason": {
-          "description": "Why the run aborted, `processFailed`, on a run that does not finish. Its `outcome` is `aborted`.",
+          "description": "Why the run aborted, `processFailed`. A run aborts with this reason where it does not finish, as its event stream does not record how it ended; where its event stream records that it completed and its test worker then ended without writing its result; or where its event stream records that it completed while a suite, scope or test that ran in it has no closing event, other than a suite that was never opened or a node below a suite whose closing event is `SuiteAborted`. A worker's result is the record of its tests that it writes for Mill as it ends normally. `testNode` defines ran, opened and closing event. Its `outcome` is `aborted`.",
           "const": "processFailed"
         },
         "message": {
@@ -246,7 +258,7 @@
           }
         }
       },
-      "required": ["kind", "number", "contents"],
+      "required": ["kind", "number", "failed", "contents"],
       "additionalProperties": false,
       "dependentRequired": {
         "throwable": ["message"],
@@ -331,7 +343,7 @@
       "additionalProperties": false
     },
     "testNode": {
-      "description": "A suite, scope or test: one execution of it, so a node that ran more than once is one node for each time it ran. A node's opening event is the first `SuiteStarting`, `ScopeOpened` or `TestStarting` that reports it. Its closing event is the event that reports how the node ended. No node's outcome is rolled up from its children.",
+      "description": "A suite, scope or test: one execution of it, so a node that ran more than once is one node for each time it ran. A node ran where an event that ScalaTest sends reports it or a node below it. Its opening event is the first `SuiteStarting`, `ScopeOpened` or `TestStarting` that reports it, and it is opened where it has one. Its closing event is the event that reports how the node ended. No node's outcome is rolled up from its children.",
       "type": "object",
       "properties": {
         "kind": {
@@ -354,8 +366,12 @@
           "description": "Where the node is: for a suite, its class name and the source file its own scopes and tests share; for a scope or test, the location its opening or closing event gives. Always present on a suite, and absent on a scope or test whose events give none.",
           "$ref": "#/$defs/location"
         },
+        "failed": {
+          "description": "Whether the node failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. No failure is attached to a suite, scope or test.",
+          "type": "boolean"
+        },
         "outcome": {
-          "description": "How the node ended, in ScalaTest's spelling: a test's may be any of these, a scope's `pending` or `aborted`, and a suite's `aborted`. A node with an opening event and no closing event is `aborted`. Absent where the node has none, as on a suite that completed.",
+          "description": "How the node ended, in ScalaTest's spelling: a test's may be any of these, a scope's `pending` or `aborted`, and a suite's `aborted`. A node that ran and has no closing event, opened or not, is `aborted` once its run's event stream has ended, whatever its run's outcome. Absent where the node has none, as on a suite that completed.",
           "enum": ["succeeded", "failed", "canceled", "ignored", "pending", "aborted"]
         },
         "reason": {
@@ -403,7 +419,7 @@
           }
         }
       },
-      "required": ["kind", "name", "contents"],
+      "required": ["kind", "name", "failed", "contents"],
       "additionalProperties": false,
       "dependentRequired": {
         "throwable": ["message"]

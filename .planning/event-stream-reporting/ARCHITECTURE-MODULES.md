@@ -68,12 +68,9 @@ Its own components are:
   - Assembly keeps each event against its node path and execution path, apart from the structure. The writers report each suite's latest structure, with those events.
   - Each node path takes the parent that the `structure` containing it declares. For a suite or scope, the format requires that parent to be the node path without its last place. A suite or scope takes its name from the `structure` that contains it. A test takes its parent scope, its name and its label from the latest `structure` that contains the test.
   - A node the latest structure lacks stays at the place it last had, whether or not it has events (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin, "What the run sends").
-- **Runs that do not complete** — applies `SPECIFICATION.md` R-102 to each run that:
-  - does not finish, which is a run whose event stream ends without its `runEnded` event (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin, "What the library takes");
-  - loses one of its processes; or
-  - has a `runEnded` event that records the run as completed while a suite, scope or test that ran in the run, other than a pseudo-suite, has no closing event.
-
-  It gives each such run the outcome `Aborted`, even where the run's `runEnded` event records the run as completed.
+- **Runs that do not complete** — applies `SPECIFICATION.md` R-102 to each run.
+  - A run does not finish where its event stream ends without its `runEnded` event (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin, "What the library takes").
+  - **Runs that do not complete** gives each run that R-102 aborts the outcome `Aborted`, even where the run's `runEnded` event records the run as completed.
 - **Consolidation** — builds the one node tree every output uses (`SPECIFICATION.md` R-154, R-096a) from each run's event stream, each process's assigned test classes, and what the caller adds of the test command's own execution (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library). It builds the root, each module under the root, and each run under its module.
   - A run is one execution of `Runner`, so each module whose tests start has at least one run (`.docs/ubiquitous-language.md` **Run**).
   - Every run is a run node under its module, and the run's top-level suites sit under that run node (`SPECIFICATION.md` R-135). The run node carries the run's own state, its outcome and the output captured against the run.
@@ -91,7 +88,6 @@ Its own components are:
   - Consolidation gives each run its outcome as Consolidation builds the run's node, from how the run's `runEnded` event records the run as ending: `Aborted` where the run aborted, `Stopped` where it stopped, and none where it completed (`SPECIFICATION.md` R-098d). A run that R-102 aborts takes its outcome from **Runs that do not complete** instead. Core's `RunOutcome` is the type in which the `runEnded` event records how the run ended, not the type of a run's outcome.
   - Consolidation gives the root and each module its outcome as Consolidation builds that node: `Aborted` where a failure is attached to that node, and none otherwise (`SPECIFICATION.md` R-098e).
   - Once a run's event stream has ended, Consolidation applies `SPECIFICATION.md` R-095a and R-095b to the run, whatever the run's outcome.
-    - Consolidation recognises pseudo-suites (`SPECIFICATION.md` § Outcomes and durations) from a fixed list taken from ScalaTest's own code. Of them, only `org.scalatest.tools.DistributedTestRunnerSuite` sends events under a suite ID of its own. The per-test instances of `OneInstancePerTest`, `RandomTestOrder` and `ParallelTestExecution`, and the instance `ConfigMapWrapperSuite` wraps, send events under their outer suite's ID, so those events are assigned to the outer suite's node, which has its own `SuiteStarting` and closing event.
     - Among the test classes each process was assigned, Consolidation finds each class that no run reported as a suite, and adds that class as a suite node aborted with reason *not run* (`SPECIFICATION.md` R-095a; § Mill plugin, Test manifest). Such a class is one assigned to a process that died, or one a stopped run never ran, as where a worker whose run was stopped goes on claiming classes from Mill's test queue.
   - Consolidation decides whether each node failed (`SPECIFICATION.md` R-046c) as it builds the node, and the node carries whether it failed beside its outcome.
 - **Writers** — write the progress, human-readable and JSON output (`SPECIFICATION.md` R-090c, R-027). The human-readable and JSON writers run at **Write** (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library).

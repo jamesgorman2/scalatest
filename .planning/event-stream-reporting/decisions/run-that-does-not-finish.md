@@ -1,6 +1,6 @@
 # Decisions: a run that does not finish
 
-Decisions behind `../SPECIFICATION.md` on what the consolidated output shows when a run or the test command does not finish, oldest first.
+Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, what the consolidated output holds when a run's process dies or the test command is interrupted, and what aborts a run that reported that it completed.
 
 ## When a run's process dies, the consolidated output holds everything the run handed to the operating system before it died.
 
@@ -78,5 +78,34 @@ Decisions behind `../SPECIFICATION.md` on what the consolidated output shows whe
 - per conversation
 
 **See** `../research/mill-test-worker-args.md` § 1.2.
+
+---
+
+## A run that reported that it completed is not aborted with reason *process failed* for a suite that ran and was never opened (`../SPECIFICATION.md` R-102).
+
+**Alternatives** Aborting the run with reason *process failed* for a suite that was never opened reports a lost process where none was lost, in every module where a test runs a suite with the run's `Args`, or where a suite, such as a `DocSpec`, runs its nested suites directly.
+
+**Reasoning** ScalaTest sends no `SuiteStarting` or `SuiteCompleted` for a suite whose `run` is called directly, so that suite's missing closing event is ordinary ScalaTest behaviour, not a lost process. A run whose process dies while a suite that was never opened is running is still aborted with reason *process failed*, because the run does not finish or loses that process. In a run that reported that it completed, the test or suite that runs a suite that was never opened has a closing event of its own. The absence of that closing event still aborts the run.
+
+**Costs** `../SPECIFICATION.md` R-102 exempts a suite that was never opened from aborting a run that reported that it completed, so the consolidation must tell whether each suite with no closing event was opened. A suite that was never opened and has no closing event is still reported as aborted (`../SPECIFICATION.md` R-095b), so it still fails its module and the test command.
+
+**Settled by** [Does a suite that a test ran abort its completed run with reason process failed?](https://github.com/jamesgorman2/scalatest/issues/403).
+
+**See** `../../../jvm/core/src/main/scala/org/scalatest/DocSpecLike.scala`, `DocSpecLike.runNestedSuites`.
+
+---
+
+## A run that reported that it completed is aborted with reason *process failed* where its worker then ends without writing the worker's result for Mill (`../SPECIFICATION.md` R-102).
+
+**Alternatives**
+
+- Treating a run whose worker ends without writing the worker's result for Mill, after the run reported that it completed, as a run that loses one of its processes fails no node until `../ROADMAP.md` § "8. JVM runs that do not complete" is built. Until then, the test command passes although the worker died.
+- Failing the test command directly for a worker that dies fails it where no node has failed, so the output shows nothing that failed.
+
+**Reasoning** A worker that ends without writing its result for Mill has died. A run that reported that it completed before its worker died is therefore treated like a run that does not finish, and is aborted with reason *process failed*. The run's node then fails the test command, as any failed node does.
+
+**Costs** A run that reported that it completed, and whose every suite, scope and test has a closing event, is shown as aborted. The consolidation must learn from the test command whether each worker wrote its result for Mill.
+
+**Settled by** [Does a completed run whose test worker ends without writing its result fail?](https://github.com/jamesgorman2/scalatest/issues/404).
 
 ---

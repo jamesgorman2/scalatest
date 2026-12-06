@@ -155,10 +155,10 @@ private[mill] object JvmTestModuleRun {
   ): Unit = {
     // Fails the module as Mill 1.3.1's `testOnly` does where its class globs gave no test result once the workers
     // ended. The consolidation, not the result Mill gives for each worker, tells whether a test result reached it.
-    // Mill skips this check where a fork group failed to lay out, a worker failed to start or run, or a worker's JVM
-    // ended without writing its result. Unlike Mill, the test command skips it for such a JVM only where the module
-    // has already ended abnormally. A JVM that dies after its run ended leaves no aborted run or class, so the module
-    // could otherwise pass where Mill's fails.
+    // Mill skips this check where a fork group failed to lay out, a worker failed to start or run, or a worker ended
+    // without writing its result. The test command skips it for such a worker where the module has ended abnormally.
+    // By the time `runWorkers` calls this, such a worker has always ended the module abnormally, through an attached
+    // failure or a run that is aborted or stopped.
     val missingTestResultExplained =
       !everyForkGroupLaidOut ||
         workerEndings.contains(WorkerRun.Ending.Failed) ||

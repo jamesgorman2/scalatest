@@ -2,6 +2,7 @@ package org.scalatest.mill
 
 import java.util.concurrent.ExecutionException
 import org.scalatest.consolidation.Consolidation
+import org.scalatest.consolidation.EndedRun
 import org.scalatest.consolidation.ModuleName
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
@@ -38,12 +39,20 @@ private[mill] final class WorkerRun(
     ended.foreach(_ => capture.endStreams())
     tellReaderOfEnd(ended)
     val startedUncaptured = ended.toOption.exists(_.started) && startReadingLate()
-    val reading = if (closeReader()) Try(reader.awaitStreamEnd()) else Success(())
+    val streamEnd = if (closeReader()) reader.awaitStreamEnd() else EventLogReader.StreamEnd.nothingAdded
+    // Where Mill's future failed, whether the worker wrote its result is unknown, so its run keeps the outcome its
+    // event stream gives.
+    for {
+      process <- ended.toOption
+      run <- streamEnd.addedRun
+    } {
+      WorkerRun.tellHowWorkerEnded(run, process)
+    }
     ended.failed.foreach(throwable => consolidation.addModuleFailure(module, s"Starting $workerName failed: ${WorkerRun.unboxed(throwable)}"))
     if (startedUncaptured) {
       consolidation.addModuleFailure(module, s"Capturing the output of $workerName failed: the worker ran outside the test command's capture, so its output went to Mill's console")
     }
-    reading.failed.foreach(throwable => consolidation.addModuleFailure(module, s"Reading the event log of $workerName failed: $throwable"))
+    streamEnd.failure.foreach(throwable => consolidation.addModuleFailure(module, s"Reading the event log of $workerName failed: $throwable"))
     WorkerRun.Ending.of(ended)
   }
 
@@ -56,6 +65,8 @@ private[mill] final class WorkerRun(
   private def tellReaderOfEnd(ended: Try[WorkerProcess]): Unit =
     ended match {
       case Success(process) => reader.workerHasEnded(process)
+      // An end fails where the start threw, Mill's future failed, waiting for the future threw, or the future was not
+      // complete once awaited.
       case Failure(_) => reader.workerEndIsUnknown()
     }
 
@@ -135,6 +146,14 @@ private[mill] object WorkerRun {
     } finally {
       // A failed worker can go on writing output, which must not reach a run that has ended.
       workerRuns.foreach(_.stopCapturing())
+    }
+
+  private def tellHowWorkerEnded(run: EndedRun, process: WorkerProcess): Unit =
+    process match {
+      case WorkerProcess.EndedWithResult => run.workerEnded(wroteResult = true)
+      case WorkerProcess.EndedWithoutResult => run.workerEnded(wroteResult = false)
+      // A worker that started no process wrote no result and has no run to tell.
+      case WorkerProcess.NotStarted => ()
     }
 
   private def unboxed(throwable: Throwable): Throwable =

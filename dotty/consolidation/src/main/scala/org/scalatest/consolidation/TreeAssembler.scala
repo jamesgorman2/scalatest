@@ -19,8 +19,6 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
 
   private val structure = run.structure
   private val executions = run.executions
-  private val runFinished = run.outcome.nonEmpty
-  private val runEndedAbnormally = run.outcome.exists(_.isAbnormal)
   private val childrenByParent = structure.values.toVector.groupBy(_.parentId)
   private val orderFirstHeld = structure.keysIterator.zipWithIndex.toMap
   private val keysOfTestsThatRan = executions.nodes.flatMap(TreeAssembler.attributionKeyOf).toSet
@@ -131,8 +129,9 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
   ): AssembledExecution = {
     val id = node.id
     val execution = executionOf(id, index)
-    // Only a suite's own `SuiteAborted` aborts its subtree: a test's execution can hold the `SuiteAborted` of the
-    // `DistributedTestRunnerSuite` that ran it, which aborts only that test.
+    // Only a suite's own `SuiteAborted` decides, for the nodes below it that have no closing event, their abort time and
+    // that they do not abort a completed run. A test's execution can hold the `SuiteAborted` of the
+    // `DistributedTestRunnerSuite` that ran it, which applies only to that test.
     val abortedSuiteHere = node match {
       case _: StructureNode.Suite => execution.flatMap(_.suiteAborted).orElse(abortedSuiteAround)
       case _ => abortedSuiteAround
@@ -143,35 +142,36 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
       children.flatMap(assembledUnder(_, id, index, latest, abortedSuiteHere))
     val children = assembled(shownChildren.inDeclaredOrder) ++ inNameAndStartOrder(assembled(shownChildren.unplacedSuites))
     val executionStarted = execution.nonEmpty || children.exists(_.started)
-    val outcome = outcomeOf(node, execution, underAbortedSuite = abortedSuiteHere.nonEmpty, started = executionStarted)
+    val outcome = outcomeOf(node, execution, started = executionStarted)
+    val opening = execution.flatMap(_.opening)
     val closing = execution.flatMap(_.closing)
+    val abortedWithoutClosingEvent = outcome.contains(NodeOutcome.Aborted) && closing.isEmpty
     AssembledExecution(
       index,
       outcome,
       execution.flatMap(_.failureEnding),
-      execution.flatMap(_.opening),
+      opening,
       closing,
-      Option.when(outcome.contains(NodeOutcome.Aborted) && closing.isEmpty)(abortTime(abortedSuiteAround)).flatten,
+      Option.when(abortedWithoutClosingEvent)(abortTime(abortedSuiteAround)).flatten,
+      // A node with no closing event does not abort a completed run when:
+      // - the `SuiteAborted` of a suite above it ended it; or
+      // - it is a suite that was never opened, because its `run` was called directly, such as by a test.
+      abortsACompletedRun = abortedWithoutClosingEvent && abortedSuiteAround.isEmpty && !isSuiteNeverOpened(node, opening),
       execution.fold(Vector.empty[PlacedMessage])(_.messages.map(_.placedAmong(children))),
       children
     )
   }
 
-  private def outcomeOf(
-    node: StructureNode,
-    execution: Option[RecordedExecution],
-    underAbortedSuite: Boolean,
-    started: Boolean
-  ): Option[NodeOutcome] =
+  private def isSuiteNeverOpened(node: StructureNode, opening: Option[NodeEvent]): Boolean =
+    node.isInstanceOf[StructureNode.Suite] && opening.isEmpty
+
+  private def outcomeOf(node: StructureNode, execution: Option[RecordedExecution], started: Boolean): Option[NodeOutcome] =
     (node, execution) match {
-      case (_: StructureNode.Suite, _) =>
-        if (!started) Some(NodeOutcome.NotRun)
-        else execution.flatMap(_.suiteOutcome(abortedWhereOpen = runFinished))
-      case (test: StructureNode.Test, None) => Some(if (test.ignored) NodeOutcome.Ignored else NodeOutcome.NotRun)
-      case (_, None) => Some(NodeOutcome.NotRun)
-      case (_: StructureNode.Scope, Some(execution)) => execution.scopeOutcome(abortedWhereOpen = underAbortedSuite || runFinished)
-      case (_: StructureNode.Test, Some(execution)) =>
-        execution.testOutcome(abortedWhereOpen = runFinished, abortedEvenIfNeverOpened = underAbortedSuite || runEndedAbnormally)
+      case (_: StructureNode.Suite, _) if !started => NodeOutcome.notRunWhere(run.eventStreamEnded)
+      case (_: StructureNode.Suite, None) => NodeOutcome.abortedWhere(run.eventStreamEnded)
+      case (test: StructureNode.Test, None) => if (test.ignored) Some(NodeOutcome.Ignored) else NodeOutcome.notRunWhere(run.eventStreamEnded)
+      case (_, None) => NodeOutcome.notRunWhere(run.eventStreamEnded)
+      case (_, Some(execution)) => execution.outcome(abortedIfNoClosingEvent = run.eventStreamEnded)
     }
 
   private def abortTime(abortedSuiteAround: Option[DecodedEvent.SuiteAborted]): Option[Instant] =

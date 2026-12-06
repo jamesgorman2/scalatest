@@ -49,7 +49,7 @@ Publish the fork and the library first (§ Publishing, step 1). Then, in `mill-p
 
 - `plugin.test` holds the in-process tests and the contract tests that write real files. The in-process tests include scenarios that run the test command over test doubles of Mill. Its classpath has no os-lib classes. Its only Mill classes are `mill-core-api-daemon` and that library's dependencies, `mill-core-constants` and `mill-moduledefs`. A test of a class that uses any other Mill type, or any os-lib type, fails.
 - `plugin.millTest` holds the in-process tests of the classes in `mill.scalatest` and of `TestCommand`'s binding of the test command's own streams. Its classpath has the Mill classes that the plugin compiles against, and Mill's `mill-core-internal`, which holds the `PrefixLogger` that Mill puts over a nested evaluation's logger. It cannot use `plugin.test`'s test helpers.
-- `plugin/testSteps/src/` holds the step definitions, one file per domain concept, and the driver traits and test helpers that both `plugin.test` and `plugin.millTest` use. Each step calls a driver or function that the module supplies. Both modules compile it, so it names no Mill type.
+- `plugin/testSteps/src/` holds the step definitions, one file per domain concept, and the driver traits and test helpers that both `plugin.test` and `plugin.millTest` use. Each step calls a driver or function that the module supplies. Both modules compile it, so it names no Mill type. `plugin.integration` also compiles one of its files, `GherkinKeywords.scala`, which defines `Rule`.
 - `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.
 
 The contract tests that write real files are in `org.scalatest.mill.filesystem` and carry its `FilesystemTest` tag. `-l` leaves them out, and `-n` runs only them:
@@ -136,14 +136,16 @@ For a change to one of these, run the tags of every suite that uses it, directly
 
 - an integration test helper in `mill-plugin/plugin/integration/src/org/scalatest/mill/`, other than the shared helpers the list below names;
 - the sources that `compatibilityRecorders` in `mill-plugin/build.mill` adds to `plugin.integration`: the compatibility fixture's recorders and `NotationText`;
+- `GherkinKeywords.scala` in `mill-plugin/plugin/testSteps/src/org/scalatest/mill/`, which `sharedGherkinKeywords` in `mill-plugin/build.mill` adds to `plugin.integration`;
 - a fixture build under `mill-plugin/plugin/integration/resources/`, except a change to its plugin header.
 
 | Helper | Tags |
 |---|---|
 | `BspClientSession`, `BuildComparison`, `Durations`, `MillConsole` | `MillCoexistence` |
-| `CapturedOutputBuilds`, `CapturedOutputFixture` | `Capture` |
+| `CapturedOutputBuilds`, `CapturedOutputFixture`, `GherkinKeywords` | `Capture` |
 | `CoreTestCommandStep`, `HumanReadableOutputFile`, `StackSuiteFixture` | `Json`, `HumanReadable` |
 | `EveryWorkerFixture`, `JUnitXmlReports`, `SingleModuleFixture`, `StepTable`, `WorkerLaunchRun` | `Workers` |
+| `ResultFixture` | `Workers`, `HumanReadable` |
 | `SeveralModulesFixture` | `Arguments`, `Modules`, `Capture` |
 | `SampleTests` | `Arguments`, `Modules`, `Workers`, `Capture` |
 | `JsonOutputFixture` | `Arguments`, `Modules`, `Capture`, `Json` |
@@ -232,6 +234,13 @@ For example, `mill scalatest/test core.test util.test`.
 - **`-fJ <path>`**: once every run has ended, the file at `<path>` holds the JSON output ([JSON.md](JSON.md)), whatever the tests' outcomes. Each `-fJ` file holds the same JSON output. Formatting and filtering characters on an `-fJ`, such as `-fJwc <path>`, leave its JSON output unchanged.
 - **An `-f` with `H`, such as `-fH <path>` or `-fHP <path>`**: once every run has ended, the file at `<path>` holds the human-readable output as an `-o` with the same characters writes it to stdout, without Mill's prefix, such as `1] `. Colour is written as ANSI escape codes. Each line ends with the platform's line separator.
 - **`w`** on an `-o` or `-f` with `H`: the human-readable output has no colour of its own. Escape codes that the tests write, such as in a test's stdout or in a message, are still written as they are.
+  - Without `w`, each failed node's own lines are red. A node's own lines are:
+    - its line: `Consolidated tests:` for the root, `[core.test]` for a module, `Run 1:` for a run, or the line that shows a suite's, scope's or test's label or name;
+    - the lines of its closing event's throwable;
+    - the lines that show its outcome, its outcome message and any failure attached to it.
+  - Red replaces the colour a line takes from its node's outcome or kind, such as the yellow of a cancelled test or the cyan of a module. A failed node's messages, such as an info, the output captured against it, and the summary line keep their colours.
+  - Failing does not make the output show the root's line or a run's line where it would not otherwise show it.
+  - With `w`, a failed node's lines are printed as they are for a node that has not failed.
 - **`d`** on an `-o` or `-f` with `H`: the line of each node that has a duration ends with a space and the duration in parentheses, as ScalaTest's `-oD` prints a test's duration, such as `- pushes (12 milliseconds)`. A line that is omitted without `d` is also omitted with it. These nodes have a duration:
   - the root, from when the test command starts consolidating the selected modules' results to when every run has ended. After a root failure, it ends once every selected module whose tests started has ended its tests. The root's line, `Consolidated tests:`, is shown only where a failure is attached to the root ([JSON.md](JSON.md) § Root) or output is captured against the root (below);
   - a module whose tests started, from when the test command starts its tests to when the last of its test workers ends;
@@ -246,7 +255,7 @@ For example, `mill scalatest/test core.test util.test`.
   - `m` omits markup messages.
   - `r` omits pending scopes.
   - A node that a character names is kept as a header where a node beneath it is kept, such as a pending scope holding a failed test under `r`, or a succeeded test that runs a suite under `c`.
-  - A scope is omitted, at any depth and whatever its own outcome, where all its child scopes and tests are omitted. A scope with no child scope or test is kept unless a character names it.
+  - A scope that has failed is kept where the characters omit all its children, such as, under `c`, a scope whose tests all succeeded and that was open when its run aborted. A scope that has not failed is omitted, at any depth, where all its child scopes and tests are omitted. A scope with no child scope or test is kept unless a character names it.
   - Modules, runs and suites are never omitted.
   - The messages of an omitted node, or of a node kept as a header, are omitted. No character names a note or an alert, so these are omitted only where their node is omitted or kept as a header.
   - The summary line still counts every suite and test.
@@ -317,8 +326,12 @@ Where a goal before the test command on the same `mill` command line fails and M
 
 The test command also fails when:
 
-- a test fails or is cancelled, a suite aborts, or a run aborts or is stopped;
-- a test worker dies;
+- a node of the consolidated output has failed ([JSON.md](JSON.md)). The nodes are the root, the modules, the runs, and the suites, scopes and tests. A node has failed where:
+  - it has a failing outcome: any outcome other than succeeded, ignored or pending, such as that of a failed or cancelled test, an aborted suite, or an aborted or stopped run;
+  - a failure is attached to it. Failures are attached only to the root and to modules, as in the cases below; or
+  - one of its child nodes has failed.
+
+  A test worker that dies leaves a failed node. Where a run existed in the worker, that node is the run, which is aborted unless it had already aborted or stopped ([JSON.md](JSON.md) § Run node). Otherwise it is the worker's module (below);
 - an `-fH` or `-fJ` file cannot be written. Every other output, on stdout and in the other files, is still written. A partly written file is deleted. The failure names each file that cannot be written, one to a line, in the order of the arguments. Where a file or symbolic link is put at the path after the arguments are accepted, such as by a test, the write also fails and that file or link is left as it was;
 - a root failure occurs. A root failure is either:
   - an exception that cannot be attributed to a module, a run or a test, thrown from when the test command starts consolidating the selected modules' results until it has attached the modules' failures after their tests have ended. An example is the exception that Mill's evaluation of the selected modules' tests throws; or
@@ -340,10 +353,17 @@ It also fails when one of the cases below happens to a selected module. The cons
 - the module's dependencies fail to resolve, or a task that its tests depend on fails, such as its compile. The module's tests do not start. The failure holds the resolution's error, or names each failed task as Mill writes its name, with that task's error;
 - Mill's test discovery for the module throws. The failure holds the error;
 - class globs are given and none of them matches a test class of the module. No test of the module runs. The failure is the one Mill's `testOnly` gives: `Test selector does not match any test: <class globs>`, then `Run discoveredTestClasses to see available tests` on the next line;
-- class globs are given, and once every test worker of the module has ended, no run of the module has reported a test as succeeded, failed, ignored, pending or cancelled, or a suite as aborted. This happens, for example, where `-- samples.Alpha1 -- -z nothing-matches` leaves no test of `samples.Alpha1` to run. The module's node holds its runs and the same failure. The failure is left out where laying out a fork group's files, or starting or running a test worker of the module, failed. It is also left out where a test worker's JVM ended without writing its result and one of these holds: the module already holds a failure, a run of the module did not complete, or a test worker of the module ended before any run started in it. The following do not count as such a report:
+- class globs are given, and once every test worker of the module has ended, no run of the module has reported a test as succeeded, failed, ignored, pending or cancelled, or a suite as aborted. This happens, for example, where `-- samples.Alpha1 -- -z nothing-matches` leaves no test of `samples.Alpha1` to run. The module's node holds its runs and the same failure. The following do not count as such a report:
   - a test shown as ignored only because its suite's structure marks it ignored;
-  - a suite or test shown as aborted only because it has no closing event, such as one with reason *not run*;
+  - a suite or test shown as aborted only because it has no closing event, such as one with reason *not run*.
+
+  The failure is left out where:
+  - laying out a fork group's files, or starting or running a test worker of the module, failed; or
+  - a test worker's JVM ended without writing its result, and either:
+    - the module already holds a failure, as where a test worker of the module started a process that ended before any run existed in it; or
+    - a run of the module is aborted or stopped, including one aborted with reason *process failed* after it reported that it completed ([JSON.md](JSON.md) § Run node);
 - laying out a fork group's files fails, or starting or running a test worker fails;
+- a test worker of the module started a process that ended before any run existed in it, and starting or running the worker did not fail (above). The failure is `A process ended before any run existed in it`;
 - the test command fails to capture a test worker's output, which goes to Mill's console instead;
 - a test worker's test event log cannot be read, or holds a line that cannot be decoded;
 - two of the module's fork groups would share a `processFolder`, as where each runs only the same test class or, on a case-insensitive filesystem, only classes whose names differ only in case. No test of the module runs;

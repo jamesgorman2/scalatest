@@ -25,15 +25,29 @@ final class Consolidation private[consolidation](
   private val moduleAttachments = mutable.Map.empty[ModuleName, Attachments]
   private val modulesWithTestResult = mutable.Set.empty[ModuleName]
   private val modulesEndedAbnormally = mutable.Set.empty[ModuleName]
-  private val modulesFailingTestCommand = mutable.Set.empty[ModuleName]
+  private val failedModules = mutable.Set.empty[ModuleName]
 
+  /**
+   * The consolidation state, read without waiting for the consolidation's lock. It becomes failed, and stays failed,
+   * once any node has failed (see [[ConsolidatedRoot#failed]]). A node's failure fails the state:
+   *   - when a run's event stream reports a test as failed or canceled, a suite as aborted, or the run as aborted or
+   *     stopped, without waiting for the event stream to end;
+   *   - when a failure is attached to a module or to the root;
+   *   - when a run's event stream ends, for a node whose outcome is decided only then, such as a test that has not run;
+   *     and
+   *   - when the test worker of a run that reported that it completed ends without writing its result (see
+   *     [[EndedRun#workerEnded]]).
+   *
+   * Until its run's event stream ends, a suite, scope or test that has not run, or that has no closing event, does not
+   * fail the state.
+   */
   def state: ConsolidationState = currentState
 
   /**
    * True when the event stream of one of the module's runs has reported a test as succeeded, failed, ignored, pending
    * or canceled, or a suite as aborted.
    *
-   * A suite or test that the consolidation marks as aborted because its end event never arrived is not a test result.
+   * A suite or test that the consolidation aborts for having no closing event is not a test result.
    */
   def hasTestResult(module: ModuleName): Boolean =
     synchronized {
@@ -42,13 +56,18 @@ final class Consolidation private[consolidation](
 
   /**
    * True when any of the following holds:
-   *   - a failure is attached to the module;
-   *   - a process of the module ended before any run existed in it;
-   *   - one of the module's runs has an outcome other than completed; or
-   *   - the event stream of one of the module's runs ended without recording the run's outcome.
+   *   - a failure is attached to the module, as when a process of the module ended before any run existed in it (see
+   *     [[addProcessEndedBeforeAnyRun]]);
+   *   - one of the module's runs reported that it aborted or stopped; or
+   *   - one of the module's runs is aborted with reason process failed, because, once its event stream has ended:
+   *     - the event stream did not record how the run ended;
+   *     - the run reported that it completed, and its test worker then ended without writing its result for the build
+   *       tool (see [[EndedRun#workerEnded]]); or
+   *     - the run reported that it completed while a suite, scope or test that ran in it has no closing event. A suite
+   *       that was never opened, or a node below a suite that reported that it aborted, does not count.
    *
-   * A failed or canceled test, an aborted suite, and a node aborted or not run inside a completed run do not end the
-   * module abnormally, although each fails the test command (see [[modulesFailingTheTestCommand]]).
+   * A failed or canceled test, a suite that reported that it aborted, and a node with the outcome not run in a completed
+   * run do not end the module abnormally, although each fails the module (see [[modulesFailingTheTestCommand]]).
    */
   def hasEndedAbnormally(module: ModuleName): Boolean =
     synchronized {
@@ -56,14 +75,12 @@ final class Consolidation private[consolidation](
     }
 
   /**
-   * The modules that fail the test command, ordered by name. A module fails the test command when:
-   *   - it has ended abnormally (see [[hasEndedAbnormally]]);
-   *   - one of its runs has reported a test as failed or canceled, or a suite as aborted; or
-   *   - one of its runs holds a node that is aborted or not run when the run's event stream ends.
+   * The modules that have failed (see [[ConsolidatedModule#failed]]), ordered by name. A module is returned from the
+   * moment it fails the consolidation state (see [[state]]). A failure attached to the root adds no module.
    */
   def modulesFailingTheTestCommand: Vector[ModuleName] =
     synchronized {
-      modulesFailingTestCommand.toVector.sortBy(_.value)
+      failedModules.toVector.sortBy(_.value)
     }
 
   /**
@@ -77,6 +94,8 @@ final class Consolidation private[consolidation](
    *
    * @param module the run's module. The run appears under this module's line in the human-readable output.
    * @param worker the worker the run ran in. The run node in the JSON output records the worker's fork group but not its index.
+   *               Once the worker has ended, call the returned run's [[EndedRun#workerEnded]] with whether it wrote its
+   *               result.
    * @return the run, whose event stream has ended
    * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
@@ -96,16 +115,11 @@ final class Consolidation private[consolidation](
   }
 
   /**
-   * Records that a process of the module ended before any run existed in it. This fails the test command and ends the
-   * module abnormally.
+   * Attaches to the module the failure `A process ended before any run existed in it`, as [[addModuleFailure]] does.
    *
    * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
-  def addProcessEndedBeforeAnyRun(module: ModuleName): Unit =
-    synchronized {
-      requireOpen()
-      endModuleAbnormally(module)
-    }
+  def addProcessEndedBeforeAnyRun(module: ModuleName): Unit = addModuleFailure(module, Consolidation.processEndedBeforeAnyRunFailure)
 
   /**
    * Attaches to the module a line captured from a runner that is not a run, such as a build tool's discovery runner.
@@ -122,9 +136,9 @@ final class Consolidation private[consolidation](
 
   /**
    * Attaches to the module the message of a failure that belongs to none of its runs, such as its tests not starting.
-   * This fails the test command and ends the module abnormally. A module with a failure but no run still appears in
-   * the human-readable and JSON outputs. The module's failures follow its captured lines, in the order in which they
-   * were attached.
+   * The module then has the outcome `NodeOutcome.Aborted`, has failed, and has ended abnormally, and the consolidation
+   * state is failed. A module with a failure but no run still appears in the human-readable and JSON outputs. The
+   * module's failures follow its captured lines, in the order in which they were attached.
    *
    * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
@@ -133,6 +147,7 @@ final class Consolidation private[consolidation](
       requireOpen()
       attachToModule(module, _.withFailure(message))
       endModuleAbnormally(module)
+      recordFailed(module)
     }
 
   /**
@@ -149,9 +164,9 @@ final class Consolidation private[consolidation](
 
   /**
    * Attaches to the root the message of a failure that belongs to no module, run or test, such as an exception that
-   * the build tool throws while it runs the modules' tests. This fails the test command, and the root then has the
-   * outcome `NodeOutcome.Aborted`. The root's failures follow its captured lines, in the order in which they were
-   * attached.
+   * the build tool throws while it runs the modules' tests. The root then has the outcome `NodeOutcome.Aborted` and has
+   * failed, and the consolidation state is failed. No module fails for it (see [[modulesFailingTheTestCommand]]). The
+   * root's failures follow its captured lines, in the order in which they were attached.
    *
    * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
@@ -216,25 +231,22 @@ final class Consolidation private[consolidation](
   /**
    * The root built from everything added so far, with each module that has a run or an attachment, or has started or
    * ended. Each call builds the root afresh. A run whose event stream has not ended is built from the events fed to it
-   * so far.
+   * so far. Until its event stream ends, no suite, scope or test in it is marked not run, or aborted for having no
+   * closing event.
    */
   def root: ConsolidatedRoot =
     synchronized {
       val runsByModule = runs.toVector.map(_.assembled).groupBy(_.module)
       val modules = (runsByModule.keySet ++ moduleTimes.keySet ++ moduleAttachments.keySet).toVector
         .sortBy(_.value)
-        .map { module =>
-          val attachments = moduleAttachments.getOrElse(module, Attachments.none)
-          ConsolidatedModule.of(
-            module,
-            outcomeOf(attachments),
-            moduleTimes.getOrElse(module, TimeRange.unmeasured),
-            runsByModule.getOrElse(module, Vector.empty),
-            attachments
-          )
-        }
+        .map(module => moduleNodeOf(module, runsByModule.getOrElse(module, Vector.empty)))
       new ConsolidatedRoot(buildTool, moduleSelectors, outcomeOf(rootAttachments), rootTimes, modules, rootAttachments)
     }
+
+  private def moduleNodeOf(module: ModuleName, runsOfModule: Vector[AssembledRun]): ConsolidatedModule = {
+    val attachments = moduleAttachments.getOrElse(module, Attachments.none)
+    ConsolidatedModule.of(module, outcomeOf(attachments), moduleTimes.getOrElse(module, TimeRange.unmeasured), runsOfModule, attachments)
+  }
 
   private def outcomeOf(attachments: Attachments): Option[NodeOutcome] = NodeOutcome.abortedWhere(attachments.failures.nonEmpty)
 
@@ -247,7 +259,7 @@ final class Consolidation private[consolidation](
       add
     }
 
-  private[consolidation] def fail(): Unit = currentState = currentState.withFailure
+  private def fail(): Unit = currentState = currentState.withFailure
 
   private[consolidation] def recordTestResult(module: ModuleName): Unit = {
     assertLockHeld()
@@ -257,12 +269,11 @@ final class Consolidation private[consolidation](
   private[consolidation] def endModuleAbnormally(module: ModuleName): Unit = {
     assertLockHeld()
     modulesEndedAbnormally += module
-    failTestCommandFrom(module)
   }
 
-  private[consolidation] def failTestCommandFrom(module: ModuleName): Unit = {
+  private[consolidation] def recordFailed(module: ModuleName): Unit = {
     assertLockHeld()
-    modulesFailingTestCommand += module
+    failedModules += module
     fail()
   }
 
@@ -278,6 +289,8 @@ object Consolidation {
 
   /** The version of `com.edc:scalatest-core_3` that this library was built with. The JSON output writes it as `scalaTestVersion`. */
   val scalaTestVersion: String = ScalaTestVersions.ScalaTestVersion
+
+  private[consolidation] val processEndedBeforeAnyRunFailure: String = "A process ended before any run existed in it"
 
   /**
    * Starts a consolidation, whose start time is `now`.
@@ -314,7 +327,6 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
    */
   def add(event: RunEvent): Unit =
     consolidation.feed {
-      val module = run.get.module
       if (endedEventStream.get.nonEmpty) {
         throw new IllegalStateException(s"the event stream of a run under ${ module.value } has ended")
       }
@@ -323,8 +335,9 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
       // A run that ends abnormally may have lost some of its module's test results.
       if (RunAssembly.endsRunAbnormally(decoded)) {
         consolidation.endModuleAbnormally(module)
-      } else if (RunAssembly.reportsFailure(decoded)) {
-        consolidation.failTestCommandFrom(module)
+      }
+      if (RunAssembly.carriesFailingOutcome(decoded)) {
+        consolidation.recordFailed(module)
       }
       if (RunAssembly.reportsTestResult(decoded)) {
         consolidation.recordTestResult(module)
@@ -342,20 +355,37 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
       run.set(run.get.added(line))
     }
 
+  // Called only through `EndedRun`, so the event stream has ended.
+  private[consolidation] def workerEnded(wroteResult: Boolean): Unit =
+    consolidation.feed {
+      run.set(run.get.withWorkerEnd(WorkerEnd.from(wroteResult)))
+      recordEndedEventStream()
+    }
+
+  private[consolidation] def module: ModuleName = run.get.module
+
   private[consolidation] def endEventStream(): Unit =
     consolidation.feed {
       if (endedEventStream.get.isEmpty) {
-        val module = run.get.module
-        val eventStream = run.get.assembledWholeEventStream
-        endedEventStream.set(Some(eventStream))
-        // An event stream that ends without recording a completed run may have lost some of its module's test results.
-        if (eventStream.endsItsModuleAbnormally) {
-          consolidation.endModuleAbnormally(module)
-        } else if (eventStream.failsTestCommand) {
-          consolidation.failTestCommandFrom(module)
-        }
+        run.set(run.get.withEventStreamEnded)
+        recordEndedEventStream()
       }
     }
+
+  // A live run's failing closing events, and every failure attached to its module, are recorded as they are added, so
+  // only this run's nodes that are decided once its event stream has ended, or once its worker has ended, can newly fail
+  // its module.
+  private def recordEndedEventStream(): Unit = {
+    val eventStream = run.get.assembledWholeEventStream
+    endedEventStream.set(Some(eventStream))
+    // A run that aborted or stopped may have lost some of its module's test results.
+    if (eventStream.endsItsModuleAbnormally) {
+      consolidation.endModuleAbnormally(module)
+    }
+    if (eventStream.failed) {
+      consolidation.recordFailed(module)
+    }
+  }
 
   private[consolidation] def addAssigned(classes: Iterable[TestClassName]): Unit =
     consolidation.feed {
@@ -370,7 +400,7 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
   private[consolidation] def assembled: AssembledRun = run.get.assembled(endedEventStream.get.getOrElse(run.get.assembledWholeEventStream))
 
   private def eventStreamNotEnded: IllegalStateException =
-    new IllegalStateException(s"the event stream of a run under ${ run.get.module.value } has not ended")
+    new IllegalStateException(s"the event stream of a run under ${ module.value } has not ended")
 }
 
 /**
@@ -386,6 +416,22 @@ final class EndedConsolidation private[consolidation](consolidation: Consolidati
 
 /** A run whose event stream has ended. */
 final class EndedRun private[consolidation](feed: RunFeed) {
+
+  /**
+   * Records whether the run's test worker wrote its result for the build tool. Call it once the worker has ended.
+   * Calling it again with the same value changes nothing.
+   *
+   * A run that reported that it completed, and whose worker ended without writing its result, is aborted with reason
+   * process failed. The run and its module have then failed, and the module has ended abnormally. A run that reported
+   * that it aborted or stopped keeps that outcome. A run for which this is never called keeps the outcome its event
+   * stream gives.
+   *
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`.
+   *                                         Also if it was already called with the other value. The message then
+   *                                         names the run's module and how its worker first ended, such as
+   *                                         `the worker of a run under core.test has already ended without writing its result`.
+   */
+  def workerEnded(wroteResult: Boolean): Unit = feed.workerEnded(wroteResult)
 
   /**
    * Records the test classes that were assigned to the run. A run that was assigned test classes but ran none of them

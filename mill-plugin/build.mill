@@ -108,7 +108,12 @@ object plugin extends PluginScalaModule, PublishModule {
       commonTest / "main" / "scala" / "org" / "scalatest" / "events" / "NotationText.scala"
     )
 
-    def sources: T[Seq[PathRef]] = Task { super.sources() ++ compatibilityRecorders() }
+    // Only the Gherkin keywords: the other shared step definitions drive the plugin in-process, which these tests do not.
+    def sharedGherkinKeywords: T[Seq[PathRef]] = Task.Sources(
+      plugin.moduleDir / "testSteps" / "src" / "org" / "scalatest" / "mill" / "GherkinKeywords.scala"
+    )
+
+    def sources: T[Seq[PathRef]] = Task { super.sources() ++ compatibilityRecorders() ++ sharedGherkinKeywords() }
 
     def forkEnv: T[Map[String, String]] = Task {
       val repositories = Seq(

@@ -24,10 +24,10 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
   }
 
   private def jsonOutputHolding(moduleNode: String): String =
-    s"""{"kind":"root","scalaTestVersion":"${Consolidation.scalaTestVersion}","buildTool":{"name":"Mill","version":"1.3.1"},"moduleSelectors":[],"startedAt":1000,"endedAt":2000,"duration":1000,"contents":[$moduleNode]}"""
+    s"""{"kind":"root","scalaTestVersion":"${Consolidation.scalaTestVersion}","buildTool":{"name":"Mill","version":"1.3.1"},"moduleSelectors":[],"failed":false,"startedAt":1000,"endedAt":2000,"duration":1000,"contents":[$moduleNode]}"""
 
   private def jsonOutputWhoseModuleContains(contentNode: String): String =
-    jsonOutputHolding(s"""{"kind":"module","name":"core.test","contents":[$contentNode]}""")
+    jsonOutputHolding(s"""{"kind":"module","name":"core.test","failed":false,"contents":[$contentNode]}""")
 
   private def whenAToolValidatesAgainstTheSchema(jsonOutput: String): Vector[String] = {
     When("a tool validates the JSON output against consolidated.schema.json")
@@ -114,7 +114,7 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
 
     Scenario("The JSON schema refuses a module's outcome without its failures") {
       Given("a JSON output whose module holds an outcome but no failures")
-      val jsonOutput = jsonOutputHolding("""{"kind":"module","name":"core.test","outcome":"aborted","contents":[]}""")
+      val jsonOutput = jsonOutputHolding("""{"kind":"module","name":"core.test","failed":true,"outcome":"aborted","contents":[]}""")
 
       val violations = whenAToolValidatesAgainstTheSchema(jsonOutput)
 
@@ -123,7 +123,7 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
 
     Scenario("The JSON schema refuses a test node in a module's contents") {
       Given("a JSON output whose module holds a test node in its contents")
-      val jsonOutput = jsonOutputWhoseModuleContains("""{"kind":"test","name":"adds","label":"- adds","outcome":"succeeded","contents":[]}""")
+      val jsonOutput = jsonOutputWhoseModuleContains("""{"kind":"test","name":"adds","label":"- adds","failed":false,"outcome":"succeeded","contents":[]}""")
 
       val violations = whenAToolValidatesAgainstTheSchema(jsonOutput)
 

@@ -76,7 +76,20 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     def writeTo(writers: ConsolidatedWriter*): Unit = writers.foreach(writer => writer(root))
 
     def coreTest: ConsolidatedModule = root.modules.find(_.name == module).getOrElse(fail(s"expected the module ${module.value}"))
+
+    def onlyRunOfCoreTest: ConsolidatedRun =
+      coreTest.runs match {
+        case Vector(run) => run
+        case runs => fail(s"expected one run, but the module holds ${runs.size}")
+      }
+
+    def topLevelSuites: Vector[AssembledNode] = root.runs.flatMap(_.eventStream.topLevelSuites)
+
+    def nodeNamed(name: String): AssembledNode = nodeNamedAmong(topLevelSuites, name)
   }
+
+  def nodeNamedAmong(topLevelSuites: Vector[AssembledNode], name: String): AssembledNode =
+    topLevelSuites.flatMap(_.withDescendants).find(_.name == name).getOrElse(fail(s"the tree holds no suite, scope or test named $name"))
 
   extension (feed: RunFeed) {
 
@@ -92,7 +105,8 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
       case (assembly, BuiltRunItem.Event(built)) => assembly.added(built.event)
       case (assembly, BuiltRunItem.CapturedLine(stream, line)) => assembly.added(capturedLineOf(stream, line))
     }
-    fed.assembled(fed.assembledWholeEventStream)
+    val ended = fed.withEventStreamEnded
+    ended.assembled(ended.assembledWholeEventStream)
   }
 
   def outputAssembledFrom(eventLog: String): ColourMarkedOutput = outputAssembledFrom(TestRunPart.Events(eventLog))
@@ -110,6 +124,17 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
       new HumanReadableOutput(root, showsDurations, filteringCharacters).lines.toVector
         .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(true)))
     )
+
+  def humanReadableOutputUnder(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): ColourMarkedOutput =
+    humanReadableOutputOf(root, filteringCharacters = filteringCharacters.toSet)
+
+  def plainLinesUnder(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): Vector[String] = {
+    val lines = humanReadableOutputUnder(filteringCharacters*)(root).plainTreeLines.map(_.trim)
+    shouldHoldALine(lines)
+    lines
+  }
+
+  def plainLinesOf(root: ConsolidatedRoot): Vector[String] = plainLinesUnder()(root)
 
   def outputOfModule(
     module: ConsolidatedModule,
@@ -149,9 +174,9 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   def outputOfRuns(runs: AssembledRun*): ColourMarkedOutput = humanReadableOutputOf(rootOfRuns(runs*))
 
-  def outputOfRunsCarrying(runs: (Option[NodeOutcome], AssembledRun)*): ColourMarkedOutput = humanReadableOutputOf(rootOfRunsCarrying(runs*))
+  def rootOfRunHolding(topLevelSuites: BuiltNode.Suite*): ConsolidatedRoot = rootOfRuns(runHolding(topLevelSuites*))
 
-  def outputOfRunHolding(topLevelSuites: BuiltNode.Suite*): ColourMarkedOutput = outputOfRuns(runHolding(topLevelSuites*))
+  def outputOfRunHolding(topLevelSuites: BuiltNode.Suite*): ColourMarkedOutput = humanReadableOutputOf(rootOfRunHolding(topLevelSuites*))
 
   /** Matches an output whose tree lines, with colour markers removed, show the lines `outline` names:
     *
@@ -178,6 +203,11 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   def recordedRunOf(eventLog: String): RecordedRun = recordedRunOf(eventsOf(eventLog))
 
   def recordedRunOf(events: Seq[TestEventLogEvent]): RecordedRun = events.foldLeft(RecordedRun.empty)(_.added(_))
+
+  def topLevelSuitesFrom(eventLog: String): Vector[AssembledNode] = topLevelSuitesFrom(eventsOf(eventLog))
+
+  def topLevelSuitesFrom(events: Seq[TestEventLogEvent]): Vector[AssembledNode] =
+    TreeAssembler.topLevelSuitesOf(recordedRunOf(events).withEventStreamEnded)
 
   private def runEventOf(built: BuiltEvent): RunEvent = RunEvent.of(built.event)
 
@@ -283,6 +313,18 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   val addsSucceeds: Vector[String] = Vector("""test "adds": TestStarting""", """test "adds": TestSucceeded""")
 
+  val popsTest: String = """test "pops", label "- pops""""
+
+  val abortedSpecWithTwoLineScopeOpen: BuiltNode.Suite =
+    suiteNode("AbortedSpec", abortedByRuntimeException("database unreachable"))(
+      scopeNode("A calculator", BuiltExecution.aborted)(testNode("adds", BuiltExecution.succeeded)).copy(label = "A calculator\nin base 2")
+    )
+
+  def colourMarkerOf(line: String): Option[String] = Option.when(line.startsWith("{"))(line.take(line.indexOf('}') + 1))
+
+  def lineHolding(lines: Vector[String], text: String): String =
+    lines.find(_.contains(text)).getOrElse(fail(s"no line of the human-readable output holds `$text`"))
+
   def runOfCalculatorSuite(events: String*): TestRunPart = runOfCalculatorSuiteEndingWith(completedRunEnding, events*)
 
   def runOfCalculatorSuiteEndingWith(runEnding: Seq[String], events: String*): TestRunPart =
@@ -314,6 +356,12 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   def started(clock: () => Instant = clockAt(0L), moduleSelectors: Seq[ModuleSelector] = Vector.empty): Consolidation =
     Consolidation.start(moduleSelectors, buildTool, clock)
+
+  def rootAfterRunOf(eventLogParts: String*): ConsolidatedRoot = {
+    val consolidation = started()
+    consolidation.addRunOf(eventLogParts.map(TestRunPart.Events(_))*)
+    consolidation.rootAfterEndingInto()
+  }
 
   def consolidateInto(
     writers: Seq[ConsolidatedWriter],
@@ -358,10 +406,10 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   val sqrtPropSpecRun: AssembledRun =
     assembledRun(assembledEventStream(Vector(suiteNode("SqrtPropSpec")(testNode("sqrt of a square is the root", BuiltExecution.succeeded)))))
 
-  val runEndedAborted: AssembledRun = assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted)))
+  val runEndedAborted: AssembledRun = assembledRun(assembledEventStream(recordedOutcome = Some(RunOutcome.Aborted)))
 
   val rootOfCalculatorSuiteWhoseAddsFailedAfter12Millis: ConsolidatedRoot =
-    rootOfRuns(runHolding(suiteNode("CalculatorSuite")(testNode("adds", endedByFailure("TestFailed").closedAfter(12L)))))
+    rootOfRunHolding(suiteNode("CalculatorSuite")(testNode("adds", endedByFailure("TestFailed").closedAfter(12L))))
 }
 
 private[consolidation] object ConsolidatedRuns {

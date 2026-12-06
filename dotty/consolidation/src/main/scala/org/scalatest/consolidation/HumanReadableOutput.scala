@@ -32,6 +32,8 @@ private[consolidation] object Segment {
 private[consolidation] final case class OutputLine(depth: Int, segments: Vector[Segment]) {
 
   def rendered(coloured: Boolean): String = ("  " * depth) + segments.map(_.rendered(coloured)).mkString
+
+  def inRed: OutputLine = copy(segments = Vector(Segment(segments.map(_.text).mkString, AnsiRed)))
 }
 
 private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, showsDurations: Boolean, filteringCharacters: Set[FilteringCharacter]) {
@@ -52,16 +54,19 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
   private def treeLines(root: ConsolidatedRoot): Vector[OutputLine] =
     if (root.attachments.isEmpty) root.modules.flatMap(moduleLines(_, 0))
     else
-      linesOf(withDuration(rootLine, root.times.duration), 0, AnsiCyan) ++ root.modules.flatMap(moduleLines(_, 1)) ++
+      headingLines(rootLine, root.times.duration, root.failed, 0) ++ root.modules.flatMap(moduleLines(_, 1)) ++
         outcomeAndAttachmentLines(rootAbortedLine, root.outcome, root.attachments, 1)
 
   private def moduleLines(module: ConsolidatedModule, depth: Int): Vector[OutputLine] = {
     val (shownRuns, hiddenRuns) = module.runs.partition(showsItsLine)
     // A stable sort keeps suites that share a name in order of their runs' numbers, then in the order each run lists them.
     val hiddenRunsSuites = hiddenRuns.flatMap(_.assembled.eventStream.topLevelSuites).sortBy(_.name)
-    linesOf(withDuration("[" + module.name.value + "]", module.times.duration), depth, AnsiCyan) ++ hiddenRunsSuites.flatMap(nodeLines(_, depth + 1)) ++
+    headingLines("[" + module.name.value + "]", module.times.duration, module.failed, depth) ++ hiddenRunsSuites.flatMap(nodeLines(_, depth + 1)) ++
       shownRuns.flatMap(runLines(_, depth + 1)) ++ outcomeAndAttachmentLines(moduleAbortedLine, module.outcome, module.attachments, depth + 1)
   }
+
+  private def headingLines(text: String, duration: Option[Duration], failed: Boolean, depth: Int): Vector[OutputLine] =
+    inRedWhereFailed(failed, linesOf(withDuration(text, duration), depth, AnsiCyan))
 
   private def showsItsLine(run: ConsolidatedRun): Boolean = {
     val assembled = run.assembled
@@ -76,7 +81,7 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
   private def runLines(run: ConsolidatedRun, depth: Int): Vector[OutputLine] = {
     val assembled = run.assembled
     val runDuration = assembled.eventStream.closing.flatMap(_.duration)
-    linesOf(withDuration(s"Run ${run.number.value}:", runDuration), depth, AnsiCyan) ++ assembled.eventStream.topLevelSuites.flatMap(nodeLines(_, depth + 1)) ++
+    headingLines(s"Run ${run.number.value}:", runDuration, run.failed, depth) ++ assembled.eventStream.topLevelSuites.flatMap(nodeLines(_, depth + 1)) ++
       assembled.output.flatMap(outputLines(_, depth + 1)) ++ runEndLines(run, depth + 1)
   }
 
@@ -133,17 +138,20 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
     val omitsAllChildren = childLines.nonEmpty && !keepsAChild
     val isOmitted = node.kind match {
       case NodeKind.Suite => false
-      case NodeKind.Scope => (isNamed && !keepsAChild) || omitsAllChildren
+      case NodeKind.Scope => (isNamed && !keepsAChild) || (omitsAllChildren && !node.failed)
       case NodeKind.Test => isNamed && !keepsAChild
     }
     if (isOmitted)
       Vector.empty
     else {
       val messages = if (isKeptAsHeader) Vector.empty else execution.messages
-      ownLines(node, depth) ++ contentLines(execution, messages, childLines, depth + 1) ++ endingLines(node, depth + 1) ++
-        notRunCountLines(execution, depth + 1)
+      inRedWhereFailed(node.failed, ownLines(node, depth)) ++ contentLines(execution, messages, childLines, depth + 1) ++
+        endingLines(node, depth + 1) ++ notRunCountLines(execution, depth + 1)
     }
   }
+
+  private def inRedWhereFailed(failed: Boolean, lines: Vector[OutputLine]): Vector[OutputLine] =
+    if (failed) lines.map(_.inRed) else lines
 
   private def ownLines(node: AssembledNode, depth: Int): Vector[OutputLine] = {
     val execution = node.execution
@@ -152,7 +160,7 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
       case suite: StructureNode.Suite =>
         linesOf(withDuration(suiteNameLine(suite.name), duration), depth, AnsiGreen)
       case scope: StructureNode.Scope =>
-        linesOf(withDuration(scopeLine(scope, execution.outcome), duration), depth)
+        linesOf(withDuration(Vector(scopeLine(scope, execution.outcome)), duration), depth)
       case test: StructureNode.Test =>
         testLines(test, execution, duration, depth)
     }
@@ -202,16 +210,16 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
         Vector.empty
     }
 
-  private def scopeLine(scope: StructureNode.Scope, outcome: Option[NodeOutcome]): Vector[Segment] =
+  private def scopeLine(scope: StructureNode.Scope, outcome: Option[NodeOutcome]): Segment =
     outcome match {
       case Some(NodeOutcome.Pending) =>
-        Vector(Segment(Resources.specTextAndNote(scope.label, Resources.pendingNote), AnsiYellow))
+        Segment(Resources.specTextAndNote(scope.label, Resources.pendingNote), AnsiYellow)
       case Some(NodeOutcome.Aborted) =>
-        Vector(Segment(scopeText(scope), AnsiGreen), Segment(" " + Resources.abortedNote, AnsiRed))
+        Segment(scopeText(scope) + " " + Resources.abortedNote, AnsiRed)
       case Some(NodeOutcome.NotRun) =>
-        Vector(Segment(scopeText(scope), AnsiGreen), Segment(" " + notRunNote, AnsiRed))
+        Segment(scopeText(scope) + " " + notRunNote, AnsiRed)
       case _ =>
-        Vector(Segment(scopeText(scope), AnsiGreen))
+        Segment(scopeText(scope), AnsiGreen)
     }
 
   private def scopeText(scope: StructureNode.Scope): String =
@@ -318,13 +326,13 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
     duration: Option[Duration],
     depth: Int
   ): Vector[OutputLine] = {
-    val (note, errorMessage, analysis, colour) = ending match {
-      case failed: FailureEnding.TestFailed => (Resources.failedNote, Resources.testFailed _, failed.analysis, AnsiRed)
-      case _: FailureEnding.TestCanceled => (Resources.canceledNote, Resources.testCanceled _, Vector.empty, AnsiYellow)
-      case _: FailureEnding.SuiteAborted => (Resources.abortedNote, Resources.suiteAborted _, Vector.empty, AnsiRed)
+    val (note, errorMessage, analysis) = ending match {
+      case failed: FailureEnding.TestFailed => (Resources.failedNote, Resources.testFailed _, failed.analysis)
+      case _: FailureEnding.TestCanceled => (Resources.canceledNote, Resources.testCanceled _, Vector.empty)
+      case _: FailureEnding.SuiteAborted => (Resources.abortedNote, Resources.suiteAborted _, Vector.empty)
     }
     val lines = errorLines(note, errorMessage, ending.message, ending.throwable, analysis, formatter, suiteName, testName)
-    firstLineAndLinesUnder(withDuration(lines.head, duration) +: lines.tail, ending.throwable, depth, colour)
+    firstLineAndLinesUnder(withDuration(lines.head, duration) +: lines.tail, ending.throwable, depth, AnsiRed)
   }
 
   private def stringReporterThrowsOn(message: String, throwable: ThrowableView): Boolean =

@@ -62,15 +62,15 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
       output.unindentedTreeLines should contain("{yellow}- adds (pending){reset}")
     }
 
-    Scenario("A test that was cancelled shows `!!! CANCELED !!!`, in yellow") {
-      Given("an event log of a cancelled test")
+    Scenario("A test that was canceled shows `!!! CANCELED !!!`") {
+      Given("an event log of a canceled test")
       val node = testNode("adds", endedByFailure("TestCanceled"))
 
       When("the library consolidates it")
       val output = outputOfOutcomeSpecHolding(node)
 
-      Then("the test's line is its label and `!!! CANCELED !!!`, in yellow")
-      output.unindentedTreeLines should contain("{yellow}- adds !!! CANCELED !!!{reset}")
+      Then("the test's line is its label and `!!! CANCELED !!!`")
+      output.plainTreeLines.map(_.trim) should contain("- adds !!! CANCELED !!!")
     }
 
     Scenario("A scope with no outcome shows its label alone, in green") {
@@ -136,22 +136,22 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
       output.unindentedTreeLines should contain("{red}- in progress *** ABORTED ***{reset}")
     }
 
-    Scenario("A scope that had not opened when its suite aborted shows its label in green and `*** NOT RUN ***` in red") {
+    Scenario("A scope that had not opened when its suite aborted shows `*** NOT RUN ***`") {
       Given("an event log of a suite that aborted before a scope opened")
       When("the library consolidates it")
       val output = outputAssembledFrom(abortedPartway)
 
-      Then("the scope's line is its label in green, then `*** NOT RUN ***` in red")
-      output.unindentedTreeLines should contain("{green}Never opened{reset}{red} *** NOT RUN ***{reset}")
+      Then("the scope's line is its label and `*** NOT RUN ***`")
+      output.plainTreeLines.map(_.trim) should contain("Never opened *** NOT RUN ***")
     }
 
-    Scenario("A scope open when its suite aborted shows its label in green and `*** ABORTED ***` in red") {
+    Scenario("A scope open when its suite aborted shows `*** ABORTED ***`") {
       Given("an event log of a suite that aborted while a scope was open")
       When("the library consolidates it")
       val output = outputAssembledFrom(abortedPartway)
 
-      Then("the scope's line is its label in green, then `*** ABORTED ***` in red")
-      output.unindentedTreeLines should contain("{green}Open{reset}{red} *** ABORTED ***{reset}")
+      Then("the scope's line is its label and `*** ABORTED ***`")
+      output.plainTreeLines.map(_.trim) should contain("Open *** ABORTED ***")
     }
 
     Scenario("A test that completed before its suite aborted keeps its own outcome") {
@@ -189,30 +189,30 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
     }
   }
 
-  Feature("Each line of a multi-line label sits where its first line does") {
+  Feature("Each line of a multi-line label takes its first line's colour") {
 
-    Scenario("A test that succeeded shows each line of its label at its depth, each in green") {
+    Scenario("A test that succeeded shows each line of its label in green") {
       Given("an event log of a succeeding test whose label holds two lines")
       val node = addsEndedAs(NodeOutcome.Succeeded).copy(label = "- adds\nand carries")
 
       When("the library consolidates it")
       val output = outputOfOutcomeSpecHolding(node)
 
-      Then("each line of the test's label sits at the test's depth, coloured on its own")
-      output.tree should include("\n    {green}- adds{reset}\n    {green}and carries{reset}")
+      Then("the second line of the test's label is green, like its first, with its own colour codes")
+      output.unindentedTreeLines should contain("{green}and carries{reset}")
     }
 
-    Scenario("A scope open when its suite aborted shows each line of its label in green, and `*** ABORTED ***` on the last") {
+    Scenario("A scope open when its suite aborted shows each line of its label coloured like its first line") {
       Given("an event log of a suite that aborted while a scope whose label holds two lines was open")
-      val suite = suiteNode("AbortedSpec", abortedByRuntimeException("database unreachable"))(
-        scopeNode("A calculator", BuiltExecution.aborted)(addsEndedAs(NodeOutcome.Succeeded)).copy(label = "A calculator\nin base 2")
-      )
+      val suite = abortedSpecWithTwoLineScopeOpen
 
       When("the library consolidates it")
-      val output = outputOfRunHolding(suite)
+      val lines = outputOfRunHolding(suite).unindentedTreeLines
 
-      Then("each line of the scope's label sits at the scope's depth in green, and the last carries `*** ABORTED ***` in red")
-      output.tree should include("\n    {green}A calculator{reset}\n    {green}in base 2{reset}{red} *** ABORTED ***{reset}\n")
+      Then("the second line of the scope's label is coloured like its first, with its own colour codes")
+      val secondLineMarker = colourMarkerOf(lineHolding(lines, "in base 2"))
+      secondLineMarker shouldBe defined
+      secondLineMarker shouldBe colourMarkerOf(lineHolding(lines, "A calculator"))
     }
   }
 

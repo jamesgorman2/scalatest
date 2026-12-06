@@ -63,8 +63,6 @@ private[consolidation] final case class RecordedExecution(
 
   def added(message: ReceivedMessage): RecordedExecution = copy(messages = messages :+ message)
 
-  def holds(isOfKind: DecodedEvent => Boolean): Boolean = events.exists(isOfKind)
-
   def suiteAborted: Option[DecodedEvent.SuiteAborted] = events.collectFirst { case aborted: DecodedEvent.SuiteAborted => aborted }
 
   def closingEvent: Option[DecodedEvent.NodeClosing] =
@@ -78,30 +76,8 @@ private[consolidation] final case class RecordedExecution(
 
   def failureEnding: Option[FailureEnding] = closingEvent.collect { case failure: DecodedEvent.NodeFailure => FailureEnding.of(failure) }
 
-  def suiteOutcome(abortedWhereOpen: Boolean): Option[NodeOutcome] = {
-    // A suite run by a test sends no `SuiteStarting`, so it is never left open.
-    val leftOpen = holds(_.isInstanceOf[DecodedEvent.SuiteStarting]) && !holds(_.isInstanceOf[DecodedEvent.SuiteCompleted])
-    if (suiteAborted.nonEmpty) Some(NodeOutcome.Aborted) else NodeOutcome.abortedWhere(abortedWhereOpen && leftOpen)
-  }
-
-  def scopeOutcome(abortedWhereOpen: Boolean): Option[NodeOutcome] =
-    if (holds(_.isInstanceOf[DecodedEvent.ScopePending]))
-      Some(NodeOutcome.Pending)
-    else if (holds(_.isInstanceOf[DecodedEvent.ScopeClosed]))
-      None
-    else
-      NodeOutcome.abortedWhere(abortedWhereOpen && holds(_.isInstanceOf[DecodedEvent.ScopeOpened]))
-
-  // A test can run without being opened: one that sends only a message sends no `TestStarting`.
-  def testOutcome(abortedWhereOpen: Boolean, abortedEvenIfNeverOpened: Boolean): Option[NodeOutcome] =
-    closingEvent.collect {
-      case _: DecodedEvent.TestSucceeded => NodeOutcome.Succeeded
-      case _: DecodedEvent.TestFailed => NodeOutcome.Failed
-      case _: DecodedEvent.TestIgnored => NodeOutcome.Ignored
-      case _: DecodedEvent.TestPending => NodeOutcome.Pending
-      case _: DecodedEvent.TestCanceled => NodeOutcome.Canceled
-      case _: DecodedEvent.SuiteAborted => NodeOutcome.Aborted
-    }.orElse(NodeOutcome.abortedWhere(abortedEvenIfNeverOpened || (abortedWhereOpen && holds(_.isInstanceOf[DecodedEvent.TestStarting]))))
+  def outcome(abortedIfNoClosingEvent: Boolean): Option[NodeOutcome] =
+    closingEvent.fold(NodeOutcome.abortedWhere(abortedIfNoClosingEvent))(NodeOutcome.carriedBy)
 }
 
 /**
@@ -119,11 +95,33 @@ enum NodeOutcome {
   case Stopped
 
   private[consolidation] def isAbortedOrNotRun: Boolean = this == Aborted || this == NotRun
+
+  private[consolidation] def isFailing: Boolean = this != Succeeded && this != Ignored && this != Pending
 }
 
 object NodeOutcome {
 
   private[consolidation] def abortedWhere(aborted: Boolean): Option[NodeOutcome] = Option.when(aborted)(Aborted)
+
+  private[consolidation] def notRunWhere(notRun: Boolean): Option[NodeOutcome] = Option.when(notRun)(NotRun)
+
+  private[consolidation] def carriedBy(closing: DecodedEvent.NodeClosing): Option[NodeOutcome] =
+    closing match {
+      case _: DecodedEvent.TestSucceeded => Some(Succeeded)
+      case _: DecodedEvent.TestFailed => Some(Failed)
+      case _: DecodedEvent.TestIgnored => Some(Ignored)
+      case _: (DecodedEvent.TestPending | DecodedEvent.ScopePending) => Some(Pending)
+      case _: DecodedEvent.TestCanceled => Some(Canceled)
+      case _: DecodedEvent.SuiteAborted => Some(Aborted)
+      case _: (DecodedEvent.SuiteCompleted | DecodedEvent.ScopeClosed) => None
+    }
+
+  private[consolidation] def from(outcome: RunOutcome): Option[NodeOutcome] =
+    outcome match {
+      case RunOutcome.Aborted => Some(Aborted)
+      case RunOutcome.Stopped => Some(Stopped)
+      case RunOutcome.Completed => None
+    }
 }
 
 private[consolidation] final case class OrderedChildren(inDeclaredOrder: Vector[StructureNode], unplacedSuites: Vector[StructureNode])
@@ -137,6 +135,7 @@ private[consolidation] final case class AssembledExecution(
   opening: Option[NodeEvent],
   closing: Option[NodeEvent],
   abortedAt: Option[Instant],
+  abortsACompletedRun: Boolean,
   messages: Vector[PlacedMessage],
   children: Vector[AssembledNode]
 ) {
@@ -152,7 +151,13 @@ private[consolidation] final case class AssembledExecution(
     children.filter(_.kind.isScopeOrTest).flatMap(child => child +: child.execution.ownScopesAndTests)
 }
 
-private[consolidation] final case class AssembledNode(node: StructureNode, execution: AssembledExecution) {
+private[consolidation] final case class AssembledNode(node: StructureNode, execution: AssembledExecution) extends ConsolidatedNode {
+
+  def outcome: Option[NodeOutcome] = execution.outcome
+
+  protected def failureAttached: Boolean = false
+
+  protected def childFailed: Boolean = execution.children.exists(_.failed)
 
   def name: String = node.name
 
@@ -253,19 +258,56 @@ private[consolidation] final case class AssembledEventStream(
   starting: Option[DecodedEvent.RunStarting],
   discovery: Option[RunDiscovery],
   closing: Option[RunClosing],
-  outcome: Option[RunOutcome],
+  recordedOutcome: Option[RunOutcome],
   abort: Option[DecodedEvent.RunAborted],
   suiteClasses: Set[TestClassName],
-  topLevelSuites: Vector[AssembledNode]
-) {
+  topLevelSuites: Vector[AssembledNode],
+  ended: Boolean,
+  workerEndedWithoutResult: Boolean
+) extends ConsolidatedNode {
 
   def startedAt: Option[Instant] = starting.map(started => Instant.ofEpochMilli(started.timeStamp))
 
-  // A stream without the run's outcome is one the consolidation aborts with reason process failed.
-  def endsItsModuleAbnormally: Boolean = outcome.forall(_.isAbnormal)
+  def outcome: Option[NodeOutcome] =
+    if (isAbortedForProcessFailure)
+      Some(NodeOutcome.Aborted)
+    else
+      recordedOutcome.flatMap(NodeOutcome.from)
 
-  def failsTestCommand: Boolean =
-    outcome.isEmpty || topLevelSuites.exists(_.withDescendants.exists(_.execution.outcome.exists(_.isAbortedOrNotRun)))
+  def abortReason: Option[RunAbortReason] = Option.when(isAbortedForProcessFailure)(RunAbortReason.ProcessFailed)
+
+  // A run's only outcomes are aborted and stopped, and each ends the run's module abnormally.
+  def endsItsModuleAbnormally: Boolean = outcome.nonEmpty
+
+  protected def failureAttached: Boolean = false
+
+  protected def childFailed: Boolean = topLevelSuites.exists(_.failed)
+
+  private lazy val isAbortedForProcessFailure: Boolean =
+    ended && {
+      recordedOutcome match {
+        case None => true
+        case Some(RunOutcome.Completed) => workerEndedWithoutResult || nodes.exists(_.execution.abortsACompletedRun)
+        case Some(_) => false
+      }
+    }
+
+  private def nodes: Vector[AssembledNode] = topLevelSuites.flatMap(_.withDescendants)
+}
+
+/** Why the consolidation aborted a run that did not report that it aborted. */
+private[consolidation] enum RunAbortReason {
+  case ProcessFailed
+}
+
+private[consolidation] enum WorkerEnd(val description: String) {
+  case WithResult    extends WorkerEnd("having written its result")
+  case WithoutResult extends WorkerEnd("without writing its result")
+}
+
+private[consolidation] object WorkerEnd {
+
+  def from(wroteResult: Boolean): WorkerEnd = if (wroteResult) WithResult else WithoutResult
 }
 
 private[consolidation] final case class AssembledRun(
@@ -292,7 +334,8 @@ private[consolidation] final case class RunAssembly private (
   assembleTopLevelSuites: RecordedRun => Vector[AssembledNode],
   recorded: RecordedRun,
   output: Vector[RunOutput],
-  assignedTestClasses: Vector[TestClassName]
+  assignedTestClasses: Vector[TestClassName],
+  workerEnd: Option[WorkerEnd]
 ) {
 
   def added(event: TestEventLogEvent): RunAssembly =
@@ -302,6 +345,15 @@ private[consolidation] final case class RunAssembly private (
 
   def withAssigned(classes: Iterable[TestClassName]): RunAssembly = copy(assignedTestClasses = assignedTestClasses ++ classes)
 
+  def withEventStreamEnded: RunAssembly = copy(recorded = recorded.withEventStreamEnded)
+
+  def withWorkerEnd(end: WorkerEnd): RunAssembly =
+    workerEnd match {
+      case Some(earlier) if earlier != end =>
+        throw new IllegalStateException(s"the worker of a run under ${ module.value } has already ended ${ earlier.description }")
+      case _ => copy(workerEnd = Some(end))
+    }
+
   def assembledWholeEventStream: AssembledEventStream =
     AssembledEventStream(
       recorded.starting,
@@ -310,7 +362,9 @@ private[consolidation] final case class RunAssembly private (
       recorded.outcome,
       recorded.abort,
       recorded.suiteClasses,
-      assembleTopLevelSuites(recorded)
+      assembleTopLevelSuites(recorded),
+      recorded.eventStreamEnded,
+      workerEnd.contains(WorkerEnd.WithoutResult)
     )
 
   def assembled(eventStream: AssembledEventStream): AssembledRun = AssembledRun(module, worker, eventStream, output, assignedTestClasses)
@@ -321,20 +375,20 @@ private[consolidation] object RunAssembly {
   def apply(module: ModuleName, worker: Option[Worker]): RunAssembly = apply(module, worker, TreeAssembler.topLevelSuitesOf)
 
   def apply(module: ModuleName, worker: Option[Worker], assembleTopLevelSuites: RecordedRun => Vector[AssembledNode]): RunAssembly =
-    new RunAssembly(module, worker, assembleTopLevelSuites, RecordedRun.empty, Vector.empty, Vector.empty)
+    new RunAssembly(module, worker, assembleTopLevelSuites, RecordedRun.empty, Vector.empty, Vector.empty, None)
 
-  def reportsFailure(event: TestEventLogEvent): Boolean =
+  def reportsTestResult(event: TestEventLogEvent): Boolean =
     event match {
-      case TestEventLogEvent.ScalaTestEvent(_, _: DecodedEvent.NodeFailure) => true
+      case TestEventLogEvent.ScalaTestEvent(_, _: (DecodedEvent.NodeFailure | DecodedEvent.TestSucceeded | DecodedEvent.TestIgnored | DecodedEvent.TestPending)) => true
       case _ => false
     }
 
-  def reportsTestResult(event: TestEventLogEvent): Boolean =
-    reportsFailure(event) || {
-      event match {
-        case TestEventLogEvent.ScalaTestEvent(_, _: (DecodedEvent.TestSucceeded | DecodedEvent.TestIgnored | DecodedEvent.TestPending)) => true
-        case _ => false
-      }
+  // No event carries an outcome that is decided only once the run's event stream has ended, such as not run.
+  def carriesFailingOutcome(event: TestEventLogEvent): Boolean =
+    event match {
+      case TestEventLogEvent.ScalaTestEvent(Some(_), closing: DecodedEvent.NodeClosing) => NodeOutcome.carriedBy(closing).exists(_.isFailing)
+      case TestEventLogEvent.RunEnded(outcome) => NodeOutcome.from(outcome).exists(_.isFailing)
+      case _ => false
     }
 
   def endsRunAbnormally(event: TestEventLogEvent): Boolean =

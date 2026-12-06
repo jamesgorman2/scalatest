@@ -1,6 +1,9 @@
 package org.scalatest.mill
 
 import java.io.FileNotFoundException
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
+import org.scalatest.consolidation.EndedRun
 import org.scalatest.consolidation.RunEvent
 import org.scalatest.consolidation.RunFeed
 import org.scalatest.consolidation.RunProcess
@@ -9,45 +12,59 @@ import scala.concurrent.duration.FiniteDuration
 import scala.util.Failure
 import scala.util.Success
 import scala.util.Try
+import scala.util.control.NonFatal
 
 private[mill] final class EventLogReader(
     eventLogFile: EventLogFile,
-    addRun: (RunFeed => Unit) => Unit,
+    addRun: (RunFeed => Unit) => EndedRun,
     addProcessEndedBeforeAnyRun: () => Unit,
     hasExited: RunProcess => Boolean,
     pollInterval: FiniteDuration
 ) {
 
   @volatile private var workerEnd: Option[EventLogReader.WorkerEnd] = None
-  @volatile private var failure: Option[Throwable] = None
-  private val thread: Thread = new Thread(() => readCapturingFailure(), EventLogReader.threadName(eventLogFile))
+  private val reading: FutureTask[EventLogReader.StreamEnd] = new FutureTask(() => read())
+  private val thread: Thread = new Thread(reading, EventLogReader.threadName(eventLogFile))
   thread.setDaemon(true)
 
   def start(): Unit = thread.start()
 
   def workerHasEnded(process: WorkerProcess): Unit =
-    endWorker(if (process.started) EventLogReader.WorkerEnd.MayHaveStartedAProcess else EventLogReader.WorkerEnd.StartedNoProcess)
+    endWorker(if (process.started) EventLogReader.WorkerEnd.StartedAProcess else EventLogReader.WorkerEnd.StartedNoProcess)
 
-  // A worker whose start threw, or whose end is unknown, may have started a process.
-  def workerEndIsUnknown(): Unit = endWorker(EventLogReader.WorkerEnd.MayHaveStartedAProcess)
+  // Ends the wait for the event log file without showing that the worker started a process that has ended. A reader
+  // that then finds no event log file adds no process that ended before any run existed in it.
+  def workerEndIsUnknown(): Unit = endWorker(EventLogReader.WorkerEnd.Unknown)
 
-  def awaitStreamEnd(): Unit = {
+  // A failure while reading a run still gives the run, so that the worker's end reaches it. A fatal error is rethrown.
+  // A reader that was never started has added nothing.
+  def awaitStreamEnd(): EventLogReader.StreamEnd = {
     thread.join()
-    failure.foreach(throwable => throw throwable)
+    if (!reading.isDone)
+      EventLogReader.StreamEnd.nothingAdded
+    else
+      try {
+        reading.get()
+      } catch {
+        case thrown: ExecutionException if NonFatal(thrown.getCause) => EventLogReader.StreamEnd(addedRun = None, failure = Some(thrown.getCause))
+        case thrown: ExecutionException => throw thrown.getCause
+      }
   }
 
-  private def readCapturingFailure(): Unit =
-    try {
-      awaitEventLogFile() match {
-        case EventLogReader.EventLogFileArrival.Appeared =>
-          addRun(readRun)
-        case EventLogReader.EventLogFileArrival.WillNotAppear =>
-          if (workerEnd.contains(EventLogReader.WorkerEnd.MayHaveStartedAProcess)) {
-            addProcessEndedBeforeAnyRun()
-          }
+  private def read(): EventLogReader.StreamEnd =
+    awaitEventLogFile() match {
+      case EventLogReader.EventLogFileArrival.Appeared => {
+        // `addRun` rethrows what its callback throws, and then returns no run.
+        var readFailure = Option.empty[Throwable]
+        val run = addRun(feed => readFailure = Try(readRun(feed)).failed.toOption)
+        EventLogReader.StreamEnd(addedRun = Some(run), failure = readFailure)
       }
-    } catch {
-      case throwable: Throwable => failure = Some(throwable)
+      case EventLogReader.EventLogFileArrival.WillNotAppear => {
+        if (workerEnd.contains(EventLogReader.WorkerEnd.StartedAProcess)) {
+          addProcessEndedBeforeAnyRun()
+        }
+        EventLogReader.StreamEnd.nothingAdded
+      }
     }
 
   private def endWorker(end: EventLogReader.WorkerEnd): Unit =
@@ -128,9 +145,16 @@ private[mill] object EventLogReader {
 
   private val retriedOpens: Int = 500
 
+  final case class StreamEnd(addedRun: Option[EndedRun], failure: Option[Throwable])
+
+  object StreamEnd {
+    val nothingAdded: StreamEnd = StreamEnd(addedRun = None, failure = None)
+  }
+
   private enum WorkerEnd {
-    case MayHaveStartedAProcess
+    case StartedAProcess
     case StartedNoProcess
+    case Unknown
   }
 
   private enum EventLogFileArrival {

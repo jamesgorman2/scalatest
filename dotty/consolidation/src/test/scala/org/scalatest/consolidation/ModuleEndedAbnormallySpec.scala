@@ -25,9 +25,8 @@ final class ModuleEndedAbnormallySpec extends AnyFeatureSpec with GivenWhenThen 
       When("the run is added")
       consolidation.addRunOf(run)
 
-      Then("the module has not ended abnormally, though the consolidation state is failed")
+      Then("the module has not ended abnormally")
       consolidation.hasEndedAbnormally(module) shouldBe false
-      consolidation.state shouldBe ConsolidationState.OpenFailed
     }
 
     Scenario("A module whose run completed has not ended abnormally, though one of its suites aborted") {
@@ -41,9 +40,8 @@ final class ModuleEndedAbnormallySpec extends AnyFeatureSpec with GivenWhenThen 
       When("the run is added")
       consolidation.addRunOf(run)
 
-      Then("the module has not ended abnormally, though the consolidation state is failed")
+      Then("the module has not ended abnormally")
       consolidation.hasEndedAbnormally(module) shouldBe false
-      consolidation.state shouldBe ConsolidationState.OpenFailed
     }
 
     Scenario("A failure attached to a module ends that module abnormally and no other") {

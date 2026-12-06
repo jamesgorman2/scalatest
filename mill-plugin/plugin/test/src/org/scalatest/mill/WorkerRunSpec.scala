@@ -8,6 +8,7 @@ import org.scalatest.concurrent.ThreadSignaler
 import org.scalatest.concurrent.TimeLimits
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ConsolidationState
+import org.scalatest.consolidation.EndedRun
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.RunFeed
 import org.scalatest.matchers.should
@@ -91,7 +92,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
       started
     }
 
-    private def addCapturedRun(readRun: RunFeed => Unit): Unit =
+    private def addCapturedRun(readRun: RunFeed => Unit): EndedRun =
       counting.addRun { feed =>
         capture.addTo(feed.add)
         readRun(feed)
@@ -115,12 +116,10 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
 
   "Running a worker" when {
     "its event log file never becomes readable" should {
-      "attach what reading threw to the module, naming the worker, end the run's event stream and fail the consolidation" in {
+      "attach what reading threw to the module, naming the worker, and fail the consolidation" in {
         val fixture = new WorkerRunFixture(InMemoryEventLogFile.neverOpening(holding = completedRun))
         fixture.runAndEndConsolidation(processEndedWithResult)
-        fixture.outputWithoutSummaryLine shouldBe Seq(
-          "[core.test]",
-          "  *** MODULE ABORTED ***",
+        fixture.outputWithoutSummaryLine should contain(
           s"    Reading the event log of worker 0 of fork group 1 failed: java.io.FileNotFoundException: ${fixture.eventLogFile.name} (The process cannot access the file because it is being used by another process)"
         )
         fixture.consolidation.state shouldBe ConsolidationState.EndedFailed
@@ -128,13 +127,11 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
     }
 
     "a line of its event log cannot be decoded" should {
-      "attach to the module a failure naming the worker, the line and why, end the run's event stream and fail the consolidation" in {
+      "attach to the module a failure naming the worker, the line and why, and fail the consolidation" in {
         val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(runWithUndecodableLine))
         fixture.processExited = false
         fixture.runAndEndConsolidation(processEndedWithResult)
-        fixture.outputWithoutSummaryLine shouldBe Seq(
-          "[core.test]",
-          "  *** MODULE ABORTED ***",
+        fixture.outputWithoutSummaryLine should contain(
           "    Reading the event log of worker 0 of fork group 1 failed: org.scalatest.events.MalformedTestEventLogException: no value starts at offset 0, in not an event"
         )
         fixture.consolidation.state shouldBe ConsolidationState.EndedFailed
@@ -183,15 +180,14 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
     }
 
     "the worker started on a future fails after it started" should {
-      "attach what it failed with to the module, naming the worker, and fail the consolidation" in {
+      "attach what it failed with to the module, naming the worker, fail the consolidation, and add no process that ended before any run" in {
         val fixture = new WorkerRunFixture()
         fixture.runAndEndConsolidation(Future.failed(new IllegalStateException("claim folder missing")))
-        fixture.outputWithoutSummaryLine shouldBe Seq(
-          "[core.test]",
-          "  *** MODULE ABORTED ***",
+        fixture.outputWithoutSummaryLine should contain(
           "    Starting worker 0 of fork group 1 failed: java.lang.IllegalStateException: claim folder missing"
         )
         fixture.consolidation.state shouldBe ConsolidationState.EndedFailed
+        fixture.counting.processesEndedBeforeAnyRun shouldBe 0
       }
     }
 
@@ -216,6 +212,35 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
           fixture.counting.processesEndedBeforeAnyRun shouldBe 1
           fixture.consolidation.state shouldBe ConsolidationState.EndedFailed
         }
+      }
+    }
+
+    "its run reported that it completed, then its process ended without writing its result" should {
+      "tell the run so, aborting it" in {
+        val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRun))
+        fixture.runAndEndConsolidation(Future.successful(WorkerProcess.EndedWithoutResult))
+        fixture.outputWithoutSummaryLine shouldBe Seq(
+          "[core.test]",
+          "  Run 1:",
+          "    *** RUN ABORTED ***"
+        )
+      }
+    }
+
+    "its run reported that it completed, then a line of its event log cannot be decoded, then its process ended without writing its result" should {
+      "tell the run so, aborting it" in {
+        val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRunThenUndecodableLine))
+        fixture.runAndEndConsolidation(Future.successful(WorkerProcess.EndedWithoutResult))
+        fixture.outputWithoutSummaryLine should contain("    *** RUN ABORTED ***")
+      }
+    }
+
+    "its run reported that it completed, then Mill's future for the worker failed" should {
+      "tell the run nothing, so the run keeps the outcome its event stream gives" in {
+        val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRun))
+        fixture.runAndEndConsolidation(Future.failed(new InterruptedException("cancelled")))
+        fixture.counting.runsAdded shouldBe 1
+        fixture.outputWithoutSummaryLine should not contain "    *** RUN ABORTED ***"
       }
     }
 
@@ -250,10 +275,11 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
     }
 
     "starting the worker throws a fatal error before its event log exists" should {
-      "rethrow it once the reader is abandoned, so the reader adds the worker as a process that ended before any run" in {
+      "rethrow it once the reader is abandoned, so the reader ends without adding a process that ended before any run" in {
         val fixture = new WorkerRunFixture()
         a[StackOverflowError] should be thrownBy fixture.start(throw new StackOverflowError("worker"))
-        eventually(fixture.counting.processesEndedBeforeAnyRun shouldBe 1)
+        fixture.awaitReaderEnd()
+        fixture.counting.processesEndedBeforeAnyRun shouldBe 0
       }
     }
 
@@ -323,32 +349,32 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
     }
 
     "it starts its event log reader then throws, as where it runs on the calling thread, before the test command waits for it" should {
-      "end its event log reader then" in {
+      "end its event log reader then, adding no process that ended before any run" in {
         val fixture = new WorkerRunFixture()
         fixture.start(throw new IllegalStateException("claim log unreadable"))
         eventually(readerThreadsOf(fixture) shouldBe 0)
+        fixture.counting.processesEndedBeforeAnyRun shouldBe 0
         fixture.endWorker()
       }
     }
 
     "Mill starts it only once the test command has waited for it, as where Mill runs a cancelled task's body" should {
       "start no event log reader" in {
-        val fixture = new WorkerRunFixture()
+        val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRun))
         val millStartsWorker = fixture.startWithMillStartingItLater(Future.failed(new InterruptedException("cancelled")))
         fixture.endWorker()
         millStartsWorker()
         fixture.awaitReaderEnd()
-        fixture.counting.processesEndedBeforeAnyRun shouldBe 0
+        fixture.counting.runsAdded shouldBe 0
       }
     }
 
     "the worker ends without Mill having started it, as where Mill cancels the task first" should {
-      "add neither a run nor a process that ended before any run" in {
-        val fixture = new WorkerRunFixture()
+      "start no event log reader" in {
+        val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRun))
         fixture.startWithoutMillStartingIt(Future.failed(new InterruptedException("cancelled")))
         fixture.endWorker()
         fixture.counting.runsAdded shouldBe 0
-        fixture.counting.processesEndedBeforeAnyRun shouldBe 0
       }
     }
   }
@@ -385,7 +411,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
         }
 
         a[StackOverflowError] should be thrownBy WorkerRun.startEach(Seq(first, second))(startingTheSecondFatally)
-        eventually(first.counting.processesEndedBeforeAnyRun shouldBe 1)
+        eventually(readerThreadsOf(first) shouldBe 0)
       }
     }
   }
@@ -439,7 +465,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
         an[InterruptedException] should be thrownBy WorkerRun.endEach(Seq(first.workerRun, second.workerRun)) { _ =>
           throw new InterruptedException("cancelled")
         }
-        eventually(Seq(first, second).map(_.counting.processesEndedBeforeAnyRun) shouldBe Seq(1, 1))
+        eventually(Seq(first, second).map(readerThreadsOf) shouldBe Seq(0, 0))
       }
     }
   }

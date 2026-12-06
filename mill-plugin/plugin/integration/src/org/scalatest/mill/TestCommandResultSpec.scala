@@ -5,10 +5,7 @@ import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.tags.AreaTag
 
-final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with SharedFixtureBuilds {
-
-  private val sharedResultBuild: SharedFixtureBuild =
-    sharedFixtureBuild(FixtureName.result, WorkspaceReset.fixtureFiles(os.sub / "core" / "test" / "src" / "samples"))(_ => ())
+final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ResultFixture {
 
   private def runInSharedResultBuild(suite: String): TestCommandResult =
     sharedResultBuild.use { build =>

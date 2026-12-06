@@ -105,8 +105,8 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 - R-097b All output is attached to the most specific identifiable node.
 - R-043 All captured output keeps its order within a node, whatever its source.
 - R-072a A runner that is not a run, such as Mill's discovery runner, does not create a node.
-- R-155 An error that no run, suite, scope or test records, and that can be attributed to one selected test module, is attached to that module's node, as where the module's discovery runner failed.
-- R-156 An error that no run, suite, scope or test records, and that cannot be attributed to one selected test module, is attached to the root.
+- R-155 A failure that no run, suite, scope or test records, and that can be attributed to one selected test module, is attached to that module's node, as where the module's discovery runner failed.
+- R-156 A failure that no run, suite, scope or test records, and that cannot be attributed to one selected test module, is attached to the root.
 
 ### Outcomes and durations
 
@@ -114,7 +114,7 @@ The requirements below use these terms:
 
 - A suite, scope or test *ran* where an event that ScalaTest sends to its reporters reports it or a node below it.
 - A node's *closing event* is the event that reports how that node ended.
-- A *pseudo-suite* is a suite that ScalaTest creates only to run another suite's tests, such as `DistributedTestRunnerSuite`, the instance that `ConfigMapWrapperSuite` wraps, or the per-test instance that `OneInstancePerTest`, `RandomTestOrder` or `ParallelTestExecution` creates. A suite that user code runs itself is not a pseudo-suite.
+- A suite, scope or test is *opened* where an event that ScalaTest sends to its reporters reports that the node started. A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened.
 - Within a run whose execution hierarchy does not match its registration hierarchy, a registered test that never ran is *attributed* where a test that ran in the same run has the same ScalaTest test name and belongs to a suite with the same `suiteId`. A registered suite or scope that never ran is *attributed* where it has registered tests below it and all of them are attributed.
 
 Requirements:
@@ -123,11 +123,11 @@ Requirements:
 - R-098b An execution of a scope has an outcome only when that execution is pending or aborted.
 - R-098c An execution of a suite has an outcome only when that execution is aborted. 
 - R-098d A run has an outcome only when the run is aborted or stopped. 
-- R-098e A module or the root has an outcome only when an error is attached to it.
+- R-098e A module or the root has an outcome only when a failure is attached to it.
 - R-095a A suite, scope or test that never ran and is not attributed is reported as aborted with reason *not run* where it is:
   - the suite of an assigned test class that no run ran; or
   - recorded in its run's test structure.
-- R-095b A suite, scope or test that ran and has no closing event is reported as aborted, unless it is a pseudo-suite.
+- R-095b A suite, scope or test that ran and has no closing event is reported as aborted.
 - R-103 A node's duration is measured from that node's own start and end, and a node whose start or end was not measured does not have a duration.
 
 ### Failed nodes
@@ -136,7 +136,7 @@ A *failing outcome* is any outcome other than succeeded, ignored or pending.
 
 - R-046c A node fails if, and only if:
   - the node has a failing outcome;
-  - an error, a compilation error included, is attached to the node; or
+  - a failure, a compilation error included, is attached to the node; or
   - one of the node's children fails.
 
 ## The consolidation library
@@ -233,9 +233,9 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-106e Human-readable output prints the output attached to each node, less what the filtering characters given omit
 - R-106f Human-readable output prints in colour, unless the `w` formatting character is given
 - R-106g Human-readable output prints durations only when the `d` formatting character is given
-- R-143 Human-readable output shows the root only where an error or output is attached to the root.
+- R-143 Human-readable output shows the root only where a failure or output is attached to the root.
 - R-144 Human-readable output shows a run only where the run has output attached, the run aborted or stopped, or the run was assigned test classes and ran none of them.
-- R-149 Human-readable output marks each printed line of a failed node as failed.
+- R-149 Where human-readable output prints in colour, it shows each failed node as failed.
 - R-140 Human-readable output starts after the last progress output, if human-readable and progress output are enabled together
 - R-141 Human-readable output ends with a summary line that is identical to the last progress output, regardless of whether progress output was enabled.
 
@@ -266,8 +266,9 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 
 - R-102 A run is aborted with reason *process failed* where:
   - it does not finish;
+  - it reports that it completed, and its worker then ends without writing the worker's result for Mill;
   - it loses one of its processes; or
-  - it reports that it completed while a suite, scope or test that ran in it, other than a pseudo-suite, has no closing event.
+  - it reports that it completed while a suite, scope or test that ran in it, other than a suite that was never opened, has no closing event and is not below a suite whose closing event reports that the suite aborted.
 - R-073 When a run's process dies, the consolidated output holds every event and all output that the run handed to the operating system before the process died.
 
 ### The test command does not run

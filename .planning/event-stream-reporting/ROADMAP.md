@@ -87,26 +87,27 @@ Risks:
 
 When a JVM worker dies, the consolidated output still contains everything the run handed to the operating system:
 
-- the run aborted, and each suite, scope and test that ran in it and has no closing event aborted; every scope and test a constructed suite registered shown; the test that ended the process shown;
+- every scope and test a constructed suite registered shown; the test that ended the process shown;
 - the output captured from the streams of a worker that dies before its first task, or before any run exists in it, attached to the most specific node that can be identified (R-097b);
-- the test command compiles each module's test manifest from Mill's queue and claim files and does not write a file of its own; with each run, and each process in which no run existed, it gives the library its worker's assigned test classes, tied to the worker by its `processFolder`: those the worker's `claim.log` records or, where the module sets `testBatchFrameworkTasks`, the class list the test command gave the worker;
-- each test class assigned to a run that did not finish, or to a process in which no run existed, and not reported as a suite by any run, shown once by class name;
+- the test command compiles each module's test manifest from Mill's queue and claim files, and does not write a file of its own;
+- the test command gives the library the assigned test classes of each run's worker and of each worker in which no run existed, tied to the worker by its `processFolder`. A worker's assigned test classes are those its `claim.log` records or, where the module sets `testBatchFrameworkTasks`, the class list the test command gave the worker;
+- each test class assigned to a run that did not finish, or to a worker in which no run existed, and not reported as a suite by any run, shown once by class name;
 - test classes left in a fork group's queue when its last worker ended shown as not run;
 - each test class a stopped run's worker claimed, and that no run reported as a suite, shown once by class name, as where the worker goes on claiming classes from Mill's test queue after its run was stopped.
 
-Builds on features 2 and 3.
+Builds on features 2 and 3, and on [Failed nodes](https://github.com/jamesgorman2/scalatest/issues/390). Failed nodes aborts a run that does not finish, with reason *process failed*. Failed nodes also aborts each suite, scope and test that ran in a run that does not finish and has no closing event.
 
 Enables:
 
-- `SPECIFICATION.md` R-095b, R-102, R-095a (suites, scopes and tests of a run that does not finish; test classes no run reported; test classes a stopped run never ran), R-130c and R-105 (test classes aborted with reason *not run*), R-106c (on a run that does not finish), R-073, R-097b (a process that ended before any run existed in it), R-144 (a run whose worker died)
-- `ARCHITECTURE-MODULES.md` § Consolidation library (Runs that do not complete; Consolidation: R-095a and R-095b on a run that does not finish), `ARCHITECTURE-MODULES.md` § Mill plugin (Test command: compiles each module's test manifest; Test manifest, on the JVM), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (a `processFolder` without an event log file is a worker in which no run existed), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Add a run and Add a process that ended before any run existed in it: the test classes the process was assigned; Add a test class), `ARCHITECTURE-DATA-FLOW.md` (the module's test classes, on the JVM; failure path)
+- `SPECIFICATION.md` R-102 (a run that loses one of its processes), R-095a (suites, scopes and tests of a run that does not finish; test classes no run reported; test classes a stopped run never ran), R-130c and R-105 (test classes aborted with reason *not run*), R-106c (on a run that does not finish), R-073, R-097b (a process that ended before any run existed in it), R-144 (a run whose worker died)
+- `ARCHITECTURE-MODULES.md` § Consolidation library (Runs that do not complete: a run that loses one of its processes; Consolidation: R-095a on a run that does not finish), `ARCHITECTURE-MODULES.md` § Mill plugin (Test command: compiles each module's test manifest; Test manifest, on the JVM), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (a `processFolder` without an event log file is a worker in which no run existed), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Add a run and Add a process that ended before any run existed in it: the test classes the process was assigned; Add a test class), `ARCHITECTURE-DATA-FLOW.md` (the module's test classes, on the JVM; failure path)
 
 Settles:
 
 - Whether a suite that has no events, and that a run was to execute, is written inside that run's node or as a child of its module (R-095a).
 - Whether the `name` of a suite scheduled to run that has no events is its simple or its fully qualified class name (R-095a).
 - Whether an assigned test class that a ScalaTest argument such as `-m` or `-w` keeps from running counts as scheduled to be run, and so is shown as not run (R-095a).
-- How a module records a process that ended before any run existed in it, and the output captured from that process's stdout and stderr (R-097b).
+- How a module records the output captured from the stdout and stderr of a process that ended before any run existed in it (R-097b).
 - The reason, if any, that an unfinished run's suites, scopes and tests that ran and have no closing event carry (R-095b aborts them and does not state a reason; R-102 gives the run *process failed*, and R-095a gives registered suites, scopes and tests that have no events *not run*).
 
 Risks:
@@ -282,7 +283,7 @@ Risks:
 
 ## Deferred
 
-- A marker trait that lets users declare their own pseudo-suites (`SPECIFICATION.md` § Outcomes and durations). Only the suites ScalaTest itself creates to run another suite's tests are pseudo-suites.
+- A marker trait with which users declare a suite of their own that exists only to run another suite's tests, so that a declared suite that ran and has no closing event is not aborted and does not abort a run that reported that it completed. Until then, every suite that ran and has no closing event is aborted, whoever created the suite, and it aborts a run that reported that it completed unless `SPECIFICATION.md` R-102 exempts it from doing so.
 - Showing a test that ran more than once, such as one a retry wrapper reruns, as one line in the human-readable output. Each time it ran is shown as its own line.
 - Mill retrying the test command's nested evaluation of the modules' tests, as where another launcher shares the daemon (`decisions/architecture-running-tests.md`). The retried tests run a second time into the same consolidation.
 - Distinguishing suites that share a suite name but have different IDs, and relating runs of one suite ID under different suite names, in both the human-readable and JSON outputs. Siblings are ordered by suite name (R-105), so the former interleave indistinguishably by start order and the latter are not recognisable as the same suite.

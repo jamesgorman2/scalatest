@@ -28,13 +28,13 @@ final class RunAssemblySpec extends AnyWordSpec with should.Matchers with Consol
   private val assembledTree = Vector(
     AssembledNode(
       StructureNode.Suite(NodeId.topLevelSuite(SuiteId("TreeSuite"), 0), None, None, "TreeSuite", SuiteId("TreeSuite"), TestClassName("samples.TreeSuite")),
-      AssembledExecution(None, None, None, None, None, None, Vector.empty, Vector.empty)
+      AssembledExecution(None, None, None, None, None, None, abortsACompletedRun = false, Vector.empty, Vector.empty)
     )
   )
 
   private def endedEventStream(assembleTopLevelSuites: RecordedRun => Vector[AssembledNode]): AssembledEventStream = {
     val events = TestRunBuilder.build(TestRunPart.Events(eventLog)).events.map(_.event)
-    events.foldLeft(RunAssembly(module, None, assembleTopLevelSuites))(_.added(_)).assembledWholeEventStream
+    events.foldLeft(RunAssembly(module, None, assembleTopLevelSuites))(_.added(_)).withEventStreamEnded.assembledWholeEventStream
   }
 
   "A run assembly" when {

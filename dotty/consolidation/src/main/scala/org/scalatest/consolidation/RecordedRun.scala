@@ -21,7 +21,8 @@ private[consolidation] final case class RecordedRun(
   discoveryCompleted: Option[DecodedEvent.DiscoveryCompleted],
   closing: Option[RunClosing],
   abort: Option[DecodedEvent.RunAborted],
-  outcome: Option[RunOutcome]
+  outcome: Option[RunOutcome],
+  eventStreamEnded: Boolean
 ) {
 
   def added(event: TestEventLogEvent): RecordedRun =
@@ -37,6 +38,8 @@ private[consolidation] final case class RecordedRun(
       case _: TestEventLogEvent.RunStarted =>
         this
     }
+
+  def withEventStreamEnded: RecordedRun = copy(eventStreamEnded = true)
 
   def discovery: Option[RunDiscovery] =
     for (started <- discoveryStarting; completed <- discoveryCompleted) yield RunDiscovery.of(started, completed)
@@ -136,7 +139,21 @@ private[consolidation] final case class RecordedRun(
 private[consolidation] object RecordedRun {
 
   val empty: RecordedRun =
-    RecordedRun(VectorMap.empty, Map.empty, Map.empty, Map.empty, RecordedExecutions.none, StartOrder.first, None, None, None, None, None, None)
+    RecordedRun(
+      VectorMap.empty,
+      Map.empty,
+      Map.empty,
+      Map.empty,
+      RecordedExecutions.none,
+      StartOrder.first,
+      None,
+      None,
+      None,
+      None,
+      None,
+      None,
+      eventStreamEnded = false
+    )
 
   private def withSuiteOf(suiteOfNode: Map[NodeId, NodeId], node: StructureNode): Map[NodeId, NodeId] =
     node match {

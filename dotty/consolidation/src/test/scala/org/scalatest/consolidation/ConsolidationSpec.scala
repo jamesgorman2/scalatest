@@ -13,6 +13,8 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
 
   private final case class LateAddition(description: String, add: Consolidation => Unit)
 
+  private final case class StateAndFailedModules(state: ConsolidationState, failedModules: Vector[ModuleName])
+
   private def moduleTimesAfter(record: (Consolidation, SettableClock) => Unit): TimeRange = {
     val clock = clockAt(0L)
     val consolidation = started(clock)
@@ -27,17 +29,30 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
     consolidation.root
   }
 
-  private def runOutcomeAfter(run: TestRunPart): Option[NodeOutcome] =
-    rootAfter(_.addRunOf(run)).coreTest.runs.map(_.outcome) match {
-      case Vector(outcome) => outcome
-      case outcomes => fail(s"expected one run, but the module holds ${outcomes.size}")
-    }
+  private def runOutcomeAfter(run: TestRunPart): Option[NodeOutcome] = rootAfter(_.addRunOf(run)).onlyRunOfCoreTest.outcome
 
-  private def stateAfterRunOf(testEvents: String*): ConsolidationState = {
+  private def stateAndFailedModulesOf(consolidation: Consolidation): StateAndFailedModules =
+    StateAndFailedModules(consolidation.state, consolidation.modulesFailingTheTestCommand)
+
+  private def stateAndFailedModulesWhileFeeding(parts: TestRunPart*): StateAndFailedModules = {
     val consolidation = started()
-    consolidation.addRunOf(runOfCalculatorSuite(testEvents*))
-    consolidation.state
+    var whileFeeding = Option.empty[StateAndFailedModules]
+    consolidation.addRun(module) { feed =>
+      feed.addAll(parts*)
+      whileFeeding = Some(stateAndFailedModulesOf(consolidation))
+    }
+    whileFeeding.getOrElse(fail("the consolidation never fed the run"))
   }
+
+  private def stateAndFailedModulesAfterRunOf(parts: TestRunPart*): StateAndFailedModules = {
+    val consolidation = started()
+    consolidation.addRunOf(parts*)
+    stateAndFailedModulesOf(consolidation)
+  }
+
+  private val openWithNoFailedModule = StateAndFailedModules(ConsolidationState.Open, Vector.empty)
+
+  private val failedNamingTheRunsModule = StateAndFailedModules(ConsolidationState.OpenFailed, Vector(module))
 
   "A consolidation" when {
 
@@ -48,10 +63,6 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
     }
 
     "given a run whose events report no failure" should {
-      "stay open" in {
-        stateAfterRunOf("""test "adds": TestStarting""", """test "adds": TestSucceeded""") shouldBe ConsolidationState.Open
-      }
-
       "stay open where a test is ignored or pending" in {
         val consolidation = started()
         consolidation.addRunOf(
@@ -74,6 +85,104 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
           )
         )
         consolidation.state shouldBe ConsolidationState.Open
+      }
+    }
+
+    "given a completed run whose only test ran without a closing event" should {
+      "give the run's module no test result" in {
+        val consolidation = started()
+        consolidation.addRunOf(runOfCalculatorSuite("""test "adds": InfoProvided(message: "adding")"""))
+        consolidation.hasTestResult(module) shouldBe false
+      }
+    }
+
+    "given a run that reported that it completed while an opened test has no closing event" should {
+      "answer that the run's module has ended abnormally" in {
+        val consolidation = started()
+        consolidation.addRunOf(runOfCalculatorSuite("""test "adds": TestStarting"""))
+        consolidation.hasEndedAbnormally(module) shouldBe true
+      }
+    }
+
+    "given a completed run whose worker then ended without writing its result" should {
+      "answer that the run's module, and no other, has ended abnormally" in {
+        val consolidation = started()
+        consolidation.addRunIn(workerAt(0, 0), runWithSucceededTest).workerEnded(wroteResult = false)
+        consolidation.addModuleWithNothingAttached(otherModule)
+        (consolidation.hasEndedAbnormally(module), consolidation.hasEndedAbnormally(otherModule)) shouldBe ((true, false))
+      }
+
+      "fail, naming the run's module, only once told how the worker ended" in {
+        val consolidation = started()
+        val run = consolidation.addRunIn(workerAt(0, 0), runWithSucceededTest)
+        val beforeTold = stateAndFailedModulesOf(consolidation)
+        run.workerEnded(wroteResult = false)
+        (beforeTold, stateAndFailedModulesOf(consolidation)) shouldBe ((openWithNoFailedModule, failedNamingTheRunsModule))
+      }
+    }
+
+    "given a completed run whose worker then ended having written its result" should {
+      "give the run no outcome" in {
+        rootAfter(_.addRunIn(workerAt(0, 0), runWithSucceededTest).workerEnded(wroteResult = true)).onlyRunOfCoreTest.outcome shouldBe None
+      }
+    }
+
+    "fed a failed test in a run whose event stream has not ended" should {
+      "be open, failed, naming the run's module" in {
+        stateAndFailedModulesWhileFeeding(runOfCalculatorSuiteEndingWith(Vector.empty, """test "adds": TestStarting""", """test "adds": TestFailed""")) shouldBe
+          failedNamingTheRunsModule
+      }
+    }
+
+    "fed a run whose event stream has not ended and whose registered test has not run" should {
+      "stay open, naming no module" in {
+        stateAndFailedModulesWhileFeeding(TestRunPart.Events(runEndingWith(Vector.empty, eventLogOfSuite("CalculatorSuite", addsTest)))) shouldBe
+          openWithNoFailedModule
+      }
+    }
+
+    "fed RunAborted and RunStopped events in a run whose event stream has not ended" should {
+      "stay open, naming no module" in {
+        stateAndFailedModulesWhileFeeding(TestRunPart.Events("run started\nrun: RunAborted\nrun: RunStopped")) shouldBe openWithNoFailedModule
+      }
+    }
+
+    "fed a SuiteAborted event that names no node, as a DiscoverySuite's does, in a run whose event stream has not ended" should {
+      "stay open, naming no module" in {
+        stateAndFailedModulesWhileFeeding(TestRunPart.Events("run started\nrun: SuiteAborted")) shouldBe openWithNoFailedModule
+      }
+    }
+
+    for (runOutcome <- Vector("aborted", "stopped")) {
+      s"fed a runEnded event that records the run as $runOutcome, in a run whose test succeeded and whose event stream has not ended" should {
+        "be open, failed, naming the run's module" in {
+          stateAndFailedModulesWhileFeeding(runOfCalculatorSuiteEndingWith(Vector(s"run ended $runOutcome"), addsSucceeds*)) shouldBe
+            failedNamingTheRunsModule
+        }
+      }
+    }
+
+    "given a completed run whose only test sent only a message" should {
+      "be failed, naming the run's module" in {
+        stateAndFailedModulesAfterRunOf(runOfCalculatorSuite("""test "adds": InfoProvided(message: "adding")""")) shouldBe
+          failedNamingTheRunsModule
+      }
+    }
+
+    "given a failure attached to the root" should {
+      "be failed, naming no module" in {
+        val consolidation = started()
+        consolidation.addRootFailure("discovery failed")
+        stateAndFailedModulesOf(consolidation) shouldBe StateAndFailedModules(ConsolidationState.OpenFailed, Vector.empty)
+      }
+    }
+
+    "given three modules that failed, not in order by name, one named in upper case" should {
+      "name them ordered by name, upper case before lower case" in {
+        val consolidation = started()
+        consolidation.addRun(ModuleName("b.test"))(_.addAll(runOfCalculatorSuite("""test "adds": TestStarting""", """test "adds": TestFailed""")))
+        Vector("B.test", "a.test").foreach(name => consolidation.addModuleFailure(ModuleName(name), "the module's tests did not start"))
+        consolidation.modulesFailingTheTestCommand shouldBe Vector(ModuleName("B.test"), ModuleName("a.test"), ModuleName("b.test"))
       }
     }
 
@@ -106,6 +215,15 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
         val consolidation = started()
         consolidation.addProcessEndedBeforeAnyRun(module)
         consolidation.end().state shouldBe ConsolidationState.EndedFailed
+      }
+    }
+
+    "ended after a module failed" should {
+      "still name that module" in {
+        val consolidation = started()
+        consolidation.addModuleFailure(module, "core.test.compile failed")
+        consolidation.end()
+        consolidation.modulesFailingTheTestCommand shouldBe Vector(module)
       }
     }
 
@@ -272,12 +390,36 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
+    "told how a run's worker ended, then told the opposite" should {
+      "refuse the second, naming the run's module and how its worker first ended" in {
+        val run = started().addRunIn(workerAt(0, 0), runWithSucceededTest)
+        run.workerEnded(wroteResult = false)
+        the[IllegalStateException] thrownBy run.workerEnded(wroteResult = true) should have message
+          "the worker of a run under core.test has already ended without writing its result"
+      }
+    }
+
+    "told twice that a run's worker ended without writing its result" should {
+      "change nothing" in {
+        val endedOnce = rootAfter(_.addRunIn(workerAt(0, 0), runWithSucceededTest).workerEnded(wroteResult = false))
+        val endedTwice = rootAfter { consolidation =>
+          val run = consolidation.addRunIn(workerAt(0, 0), runWithSucceededTest)
+          run.workerEnded(wroteResult = false)
+          run.workerEnded(wroteResult = false)
+        }
+        endedTwice.onlyRunOfCoreTest shouldBe endedOnce.onlyRunOfCoreTest
+      }
+    }
+
     "given a captured line after the run's event stream has ended" should {
       "show the line under the run" in {
         val output = new HumanReadableLines
         val consolidation = started()
         val feeds = mutable.ArrayBuffer.empty[RunFeed]
-        consolidation.addRun(module)(feed => feeds += feed)
+        consolidation.addRun(module) { feed =>
+          feed.addAll(TestRunPart.Events("run started\nrun ended completed"))
+          feeds += feed
+        }
         feeds.head.add(CapturedLine.Stdout("late"))
         consolidation.endInto(output.uncoloured)
         output.linesWithoutSummaryLine shouldBe Vector("[core.test]", "  Run 1:", "    [stdout] late")
@@ -296,6 +438,33 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
           suitesOfTheOpenRun = consolidation.root.coreTest.runs.flatMap(_.assembled.eventStream.topLevelSuites.map(_.name))
         }
         suitesOfTheOpenRun shouldBe Vector("CalculatorSuite")
+      }
+      "give no outcome to a started test that has no closing event" in {
+        val consolidation = started()
+        var outcomeOfTheRunningTest = Option.empty[NodeOutcome]
+        consolidation.addRun(module) { feed =>
+          feed.addAll(runOfCalculatorSuiteEndingWith(Vector.empty, """test "adds": TestStarting"""))
+          outcomeOfTheRunningTest = consolidation.root.nodeNamed("adds").execution.outcome
+        }
+        outcomeOfTheRunningTest shouldBe None
+      }
+      "give no outcome to a run that has not reported how it ended" in {
+        val consolidation = started()
+        var outcomesOfTheRuns = Vector.empty[Option[NodeOutcome]]
+        consolidation.addRun(module) { feed =>
+          feed.addAll(TestRunPart.Events("run started"))
+          outcomesOfTheRuns = consolidation.root.coreTest.runs.map(_.outcome)
+        }
+        outcomesOfTheRuns shouldBe Vector(None)
+      }
+      "show the module as not failed while a test in the run's test structure has not run" in {
+        val consolidation = started()
+        var moduleFailed = Option.empty[Boolean]
+        consolidation.addRun(module) { feed =>
+          feed.addAll(TestRunPart.Events(runEndingWith(Vector.empty, eventLogOfSuite("CalculatorSuite", addsTest))))
+          moduleFailed = Some(consolidation.root.coreTest.failed)
+        }
+        moduleFailed shouldBe Some(false)
       }
     }
 
@@ -331,12 +500,6 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
     "a run aborted" should {
       "give the run the outcome aborted" in {
         runOutcomeAfter(TestRunPart.Events("run started\nrun ended aborted")) shouldBe Some(NodeOutcome.Aborted)
-      }
-    }
-
-    "a run's event stream has no runEnded event" should {
-      "give the run no outcome" in {
-        runOutcomeAfter(TestRunPart.Events("run started")) shouldBe None
       }
     }
 

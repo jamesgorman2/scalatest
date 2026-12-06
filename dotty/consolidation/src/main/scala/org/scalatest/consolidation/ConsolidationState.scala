@@ -1,6 +1,6 @@
 package org.scalatest.consolidation
 
-/** Whether a consolidation has ended, and whether anything added to it fails the test command. */
+/** Whether a consolidation has ended, and whether any of its nodes has failed, which fails the test command. */
 enum ConsolidationState(val ended: Boolean, val failed: Boolean) {
   case Open extends ConsolidationState(false, false)
   case OpenFailed extends ConsolidationState(false, true)

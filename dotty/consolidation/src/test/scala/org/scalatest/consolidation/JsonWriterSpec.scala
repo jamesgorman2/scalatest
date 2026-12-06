@@ -31,8 +31,6 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
   private def moduleNodeOf(module: ConsolidatedModule): JsonValue = jsonOutputOf(consolidatedRoot(Vector(module))).module
 
-  private def runNodeOf(run: AssembledRun): JsonValue = jsonOutputOf(rootOfRuns(run)).runNode
-
   private def runNodeOf(eventStream: AssembledEventStream): JsonValue = runNodeOf(assembledRun(eventStream))
 
   private def runNodeHolding(messages: DecodedEvent.Message*): JsonValue =
@@ -77,7 +75,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
           )
         ).root
         root.keys shouldBe
-          Vector("kind", "scalaTestVersion", "buildTool", "moduleSelectors", "outcome", "failures", "startedAt", "endedAt", "duration", "contents", "output")
+          Vector("kind", "scalaTestVersion", "buildTool", "moduleSelectors", "failed", "outcome", "failures", "startedAt", "endedAt", "duration", "contents", "output")
         root("moduleSelectors") shouldBe arrayOf(
           objectOf("selector" -> text("__.test"), "modules" -> arrayOf(text("app.test"), text("core.test"))),
           objectOf("selector" -> text("core.test"), "modules" -> arrayOf(text("core.test")))
@@ -130,6 +128,18 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         )
       }
     }
+
+    "given a failure" should {
+      "show the root as failed" in {
+        jsonOutputOf(consolidatedRoot(attachments = Attachments.none.withFailure("discovery failed"))).root("failed") shouldBe bool(true)
+      }
+    }
+
+    "given no failure, and holding a module that has not failed" should {
+      "show the root as not failed" in {
+        jsonOutputOf(consolidatedRoot()).root("failed") shouldBe bool(false)
+      }
+    }
   }
 
   private val startedAndEnded: TimeRange = timesBetween(at(2000L), at(2750L))
@@ -139,7 +149,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
     "started and ended" should {
       "hold its times and its duration, then its run nodes" in {
         val moduleNode = moduleNodeOf(consolidatedModule(times = startedAndEnded))
-        moduleNode.keys shouldBe Vector("kind", "name", "startedAt", "endedAt", "duration", "contents")
+        moduleNode.keys shouldBe Vector("kind", "name", "failed", "startedAt", "endedAt", "duration", "contents")
         moduleNode("kind") shouldBe text("module")
         moduleNode("name") shouldBe text("core.test")
         moduleNode("startedAt") shouldBe integer(2000L)
@@ -150,7 +160,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
     "ended without being started" should {
       "hold only its end time, with no duration" in {
-        moduleNodeOf(consolidatedModule(times = TimeRange(None, Some(at(2750L))))).keys shouldBe Vector("kind", "name", "endedAt", "contents")
+        moduleNodeOf(consolidatedModule(times = TimeRange(None, Some(at(2750L))))).keys shouldBe Vector("kind", "name", "failed", "endedAt", "contents")
       }
     }
 
@@ -171,6 +181,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         json.schemaValidModule(module) shouldBe objectOf(
           "kind" -> text("module"),
           "name" -> text("core.test"),
+          "failed" -> bool(true),
           "outcome" -> text("aborted"),
           "failures" -> arrayOf(
             objectOf("message" -> text("first failure")),
@@ -179,7 +190,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
           "startedAt" -> integer(2000L),
           "endedAt" -> integer(2750L),
           "duration" -> integer(750L),
-          "contents" -> arrayOf(objectOf("kind" -> text("run"), "number" -> integer(1L), "contents" -> arrayOf())),
+          "contents" -> arrayOf(objectOf("kind" -> text("run"), "number" -> integer(1L), "failed" -> bool(false), "contents" -> arrayOf())),
           "output" -> arrayOf(
             objectOf("kind" -> text("stdio"), "stream" -> text("stdout"), "text" -> text("loading samples.Noisy\n")),
             objectOf("kind" -> text("stdio"), "stream" -> text("stderr"), "text" -> text("warn: slow discovery\r\n"))
@@ -191,7 +202,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
     "given only output" should {
       "hold its output, with no outcome and no failures" in {
         val json = jsonOutputOfTimedRoot(consolidatedModule(runs = Vector.empty, attachments = Attachments.none.withOutput(CapturedLine.Stdout("loading samples.Noisy\n"))))
-        json.schemaValidModule(module).keys shouldBe Vector("kind", "name", "contents", "output")
+        json.schemaValidModule(module).keys shouldBe Vector("kind", "name", "failed", "contents", "output")
       }
     }
 
@@ -218,6 +229,12 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         json.schemaValidModule(module).keys should contain noneOf ("outcome", "failures", "output")
       }
     }
+
+    "given no failure, and holding a run that has not failed" should {
+      "show the module as not failed" in {
+        moduleNodeOf(consolidatedModule())("failed") shouldBe bool(false)
+      }
+    }
   }
 
   "The ScalaTest version the library gives" should {
@@ -233,7 +250,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         val summary = Summary(1, 2, 3, 4, 5, 6, 7, 8)
         val run = assembledRun(
           assembledEventStream(
-            outcome = Some(RunOutcome.Aborted),
+            recordedOutcome = Some(RunOutcome.Aborted),
             starting = Some(DecodedEvent.RunStarting(3, Map("zone" -> "UTC", "greeting" -> "hello"), None, "main", 100L)),
             discovery = Some(RunDiscovery(at(110L), Some(Duration.ofMillis(15L)))),
             closing = Some(RunClosing(at(500L), Some(Duration.ofMillis(400L)), Some(summary))),
@@ -241,12 +258,13 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
           ),
           output = Vector(stdout("dividing\n"))
         )
-        runNodeCarrying(Some(NodeOutcome.Aborted), run) shouldBe objectOf(
+        runNodeOf(run) shouldBe objectOf(
           "kind" -> text("run"),
           "number" -> integer(1L),
           "testCount" -> integer(3L),
           "configMap" -> objectOf("greeting" -> text("hello"), "zone" -> text("UTC")),
           "discovery" -> objectOf("startedAt" -> integer(110L), "duration" -> integer(15L)),
+          "failed" -> bool(true),
           "outcome" -> text("aborted"),
           "message" -> text("boom"),
           "startedAt" -> integer(100L),
@@ -275,8 +293,8 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
     }
 
     "its run reported no run-level event" should {
-      "hold only its kind, number and contents" in {
-        runNodeOf(assembledRun()) shouldBe objectOf("kind" -> text("run"), "number" -> integer(1L), "contents" -> arrayOf())
+      "hold only its kind, number, whether it failed and its contents" in {
+        runNodeOf(assembledRun()) shouldBe objectOf("kind" -> text("run"), "number" -> integer(1L), "failed" -> bool(false), "contents" -> arrayOf())
       }
     }
 
@@ -293,9 +311,15 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       }
     }
 
+    "its run is aborted with reason process failed, though its runEnded event recorded it as completed" should {
+      "hold the reason processFailed" in {
+        runNodeOf(assembledEventStream(recordedOutcome = Some(RunOutcome.Completed), workerEndedWithoutResult = true))("reason") shouldBe text("processFailed")
+      }
+    }
+
     "its run has the outcome aborted, but its event stream holds no RunAborted" should {
       "have no message" in {
-        runNodeCarrying(Some(NodeOutcome.Aborted), assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted), abort = None))).keys should not contain "message"
+        runNodeOf(assembledEventStream(recordedOutcome = Some(RunOutcome.Aborted), abort = None)).keys should not contain "message"
       }
     }
 
@@ -324,8 +348,8 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
   private def rowSuiteNode(rowSuite: BuiltNode.Suite): JsonValue = jsonOutputOfRunHolding(rowSuite).node(NodeKind.Suite, "RowSuite")
 
-  private def queueScopeOfRowSuite(queueExecution: BuiltExecution): JsonValue =
-    nodeOfRowSuiteHolding(NodeKind.Scope, "A Queue")(scopeNode("A Queue", queueExecution)())
+  private def queueScopeOfRowSuite(queueExecution: BuiltExecution)(children: BuiltNode*): JsonValue =
+    nodeOfRowSuiteHolding(NodeKind.Scope, "A Queue")(scopeNode("A Queue", queueExecution)(children*))
 
   "A test node in the JSON output" when {
 
@@ -341,6 +365,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
           "name" -> text("adds"),
           "label" -> text("- adds"),
           "location" -> objectOf("filePath" -> text("/build/RowSuite.scala"), "lineNumber" -> integer(7L)),
+          "failed" -> bool(false),
           "outcome" -> text("succeeded"),
           "startedAt" -> integer(100L),
           "endedAt" -> integer(110L),
@@ -358,14 +383,14 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
             .openedAt(100L, Some(LineInFile(7, "RowSuite.scala", None)), threadName = "pool-1")
             .closedAt(110L, durationMillis = Some(8L))
         )
-        adds.keys shouldBe Vector("kind", "name", "label", "location", "outcome", "message", "startedAt", "endedAt", "duration", "threadName", "contents")
+        adds.keys shouldBe Vector("kind", "name", "label", "location", "failed", "outcome", "message", "startedAt", "endedAt", "duration", "threadName", "contents")
       }
     }
 
     "it never started in a suite that aborted" should {
       "hold its values in a fixed order, its outcome before its reason" in {
         val abortedRowSuite = suiteNode("RowSuite", endedByFailure("""SuiteAborted(message: "no fixture")"""))(testNode("adds", BuiltExecution.notRun))
-        jsonOutputOfRunHolding(abortedRowSuite).node(NodeKind.Test, "adds").keys shouldBe Vector("kind", "name", "label", "outcome", "reason", "contents")
+        jsonOutputOfRunHolding(abortedRowSuite).node(NodeKind.Test, "adds").keys shouldBe Vector("kind", "name", "label", "failed", "outcome", "reason", "contents")
       }
     }
 
@@ -416,14 +441,14 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       "hold its values in a fixed order" in {
         val scope = queueScopeOfRowSuite(
           BuiltExecution.pending.openedAt(100L, Some(LineInFile(6, "RowSuite.scala", None)), threadName = "pool-1").closedWithoutDurationAt(104L)
-        )
-        scope.keys shouldBe Vector("kind", "name", "label", "location", "outcome", "startedAt", "endedAt", "duration", "contents")
+        )()
+        scope.keys shouldBe Vector("kind", "name", "label", "location", "failed", "outcome", "startedAt", "endedAt", "duration", "contents")
       }
     }
 
     "its ScopeOpened gives no location and its ScopeClosed gives one" should {
       "have no location" in {
-        val scope = queueScopeOfRowSuite(BuiltExecution().openedAt(100L).closedAt(104L, location = Some(LineInFile(6, "RowSuite.scala", None))))
+        val scope = queueScopeOfRowSuite(BuiltExecution().openedAt(100L).closedAt(104L, location = Some(LineInFile(6, "RowSuite.scala", None))))()
         scope.keys should not contain "location"
       }
     }
@@ -446,7 +471,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
             testLocatedAt("subtracts", LineInFile(9, "RowSuite.scala", Some("/build/RowSuite.scala")))
           )
         )
-        suite.keys shouldBe Vector("kind", "name", "suiteId", "location", "startedAt", "endedAt", "duration", "threadName", "contents")
+        suite.keys shouldBe Vector("kind", "name", "suiteId", "location", "failed", "startedAt", "endedAt", "duration", "threadName", "contents")
         suite("kind") shouldBe text("suite")
         suite("suiteId") shouldBe text("samples.RowSuite")
         suite("location") shouldBe objectOf("className" -> text("samples.RowSuite"), "filePath" -> text("/build/RowSuite.scala"))
@@ -465,7 +490,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
             endedByFailure("""SuiteAborted(message: "no fixture")""").openedAt(100L, threadName = "pool-1").closedAt(105L, durationMillis = Some(5L))
           )(testNode("adds", BuiltExecution.notRun))
         )
-        suite.keys shouldBe Vector("kind", "name", "suiteId", "location", "outcome", "message", "startedAt", "endedAt", "duration", "threadName", "contents")
+        suite.keys shouldBe Vector("kind", "name", "suiteId", "location", "failed", "outcome", "message", "startedAt", "endedAt", "duration", "threadName", "contents")
       }
     }
 
@@ -509,7 +534,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
     new DecodedThrowable("org.scalatest.exceptions.TestFailedException", Some("failed"), Some(stackDepth), false, Vector.empty)
 
   private def runAbortedWith(thrown: DecodedThrowable): AssembledEventStream =
-    assembledEventStream(outcome = Some(RunOutcome.Aborted), abort = Some(DecodedEvent.RunAborted("boom", Some(thrown), None, None, None, "main", 500L)))
+    assembledEventStream(recordedOutcome = Some(RunOutcome.Aborted), abort = Some(DecodedEvent.RunAborted("boom", Some(thrown), None, None, None, "main", 500L)))
 
   private def recordOf(thrown: DecodedThrowable): JsonValue = runNodeOf(runAbortedWith(thrown))("throwable")
 
