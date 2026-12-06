@@ -79,7 +79,7 @@ _Avoid_: Red node, node with failures, rolled-up outcome
 _Context_: A node of the test structure; not the test outcome *failed*, which is one failing outcome
 
 **Pseudo-suite**:
-A suite that ScalaTest creates only to run another suite's tests, such as `DistributedTestRunnerSuite` or the per-test instance that `OneInstancePerTest` creates. A suite that user code runs itself is not a pseudo-suite.
+A suite that ScalaTest creates only to run another suite's tests. Examples are `DistributedTestRunnerSuite`, the instance that `ConfigMapWrapperSuite` wraps, and the per-test instance that `OneInstancePerTest`, `RandomTestOrder` or `ParallelTestExecution` creates. A suite that user code runs itself is not a pseudo-suite.
 _Avoid_: Wrapper suite, helper suite, synthetic suite
 
 **Declared order**:
