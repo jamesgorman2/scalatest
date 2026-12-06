@@ -157,8 +157,8 @@ private[mill] object JvmTestModuleRun {
     // ended. The consolidation, not the result Mill gives for each worker, tells whether a test result reached it.
     // Mill skips this check where a fork group failed to lay out, a worker failed to start or run, or a worker ended
     // without writing its result. The test command skips it for such a worker where the module has ended abnormally.
-    // By the time `runWorkers` calls this, such a worker has always failed the module, through an attached failure or
-    // an aborted run.
+    // By the time `runWorkers` calls this, such a worker has always ended the module abnormally, through an attached
+    // failure or a run that is aborted or stopped.
     val missingTestResultExplained =
       !everyForkGroupLaidOut ||
         workerEndings.contains(WorkerRun.Ending.Failed) ||
