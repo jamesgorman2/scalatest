@@ -220,7 +220,7 @@ final class Consolidation private[consolidation](
   /**
    * The root built from everything added so far, with each module that has a run or an attachment, or has started or
    * ended. Each call builds the root afresh. A run whose event stream has not ended is built from the events fed to it
-   * so far, and until it has ended no suite, scope or test in it takes an outcome for not having run or for having no
+   * so far. Until its event stream ends, no suite, scope or test in it is marked not run, or aborted for having no
    * closing event.
    */
   def root: ConsolidatedRoot =
