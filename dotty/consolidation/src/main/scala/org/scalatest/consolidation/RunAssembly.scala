@@ -131,7 +131,6 @@ object NodeOutcome {
   private[consolidation] def notRunWhere(eventStreamEnded: Boolean): Option[NodeOutcome] = Option.when(eventStreamEnded)(NotRun)
 }
 
-/** A node of the consolidated tree: the root, a module, a run, or a suite, scope or test. */
 private[consolidation] trait ConsolidatedNode {
 
   def outcome: Option[NodeOutcome]
@@ -161,11 +160,7 @@ private[consolidation] final case class AssembledExecution(
   abortsACompletedRun: Boolean,
   messages: Vector[PlacedMessage],
   children: Vector[AssembledNode]
-) extends ConsolidatedNode {
-
-  protected def errorAttached: Boolean = false
-
-  protected def childFailed: Boolean = children.exists(_.failed)
+) {
 
   def started: Boolean = index.nonEmpty || children.exists(_.started)
 
@@ -178,7 +173,13 @@ private[consolidation] final case class AssembledExecution(
     children.filter(_.kind.isScopeOrTest).flatMap(child => child +: child.execution.ownScopesAndTests)
 }
 
-private[consolidation] final case class AssembledNode(node: StructureNode, execution: AssembledExecution) {
+private[consolidation] final case class AssembledNode(node: StructureNode, execution: AssembledExecution) extends ConsolidatedNode {
+
+  def outcome: Option[NodeOutcome] = execution.outcome
+
+  protected def errorAttached: Boolean = false
+
+  protected def childFailed: Boolean = execution.children.exists(_.failed)
 
   def name: String = node.name
 
@@ -198,8 +199,6 @@ private[consolidation] final case class AssembledNode(node: StructureNode, execu
     }
 
   def started: Boolean = execution.started
-
-  def failed: Boolean = execution.failed
 
   def descendants: Vector[AssembledNode] = execution.descendants
 
