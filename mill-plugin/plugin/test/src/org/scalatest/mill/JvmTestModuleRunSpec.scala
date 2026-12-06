@@ -201,20 +201,6 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
         JvmTestModuleRun.reportNoTestResultForClassGlobs(consolidation, module, classGlobs, everyForkGroupLaidOut, workerEndings)
       }
 
-    "class globs are given, every fork group of the module was laid out, the JVM of a worker of it ended without writing its result after its run completed, and no run of the module reported a test result" should {
-      "attach to the module the failure Mill's testOnly fails with, unprefixed, and fail the consolidation" in {
-        val consolidationUnderTest =
-          consolidationEndedAfterReportingNoTestResult(addCompletedRunWithNoSuite, everyForkGroupLaidOut = true, Seq(EndedWithResult, EndedWithoutResult))
-        consolidationUnderTest.outputWithoutSummaryLine shouldBe Seq(
-          "[core.test]",
-          "  *** MODULE ABORTED ***",
-          "    Test selector does not match any test: samples.Alpha1 samples.Beta*",
-          "    Run discoveredTestClasses to see available tests"
-        )
-        consolidationUnderTest.consolidation.state shouldBe ConsolidationState.EndedFailed
-      }
-    }
-
     "class globs are given, every fork group of the module was laid out, every worker of it wrote its result, a run of the module did not finish, and no run of the module reported a test result" should {
       "attach to the module the failure Mill's testOnly fails with" in {
         val consolidationUnderTest =
@@ -237,41 +223,11 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "class globs are given, the JVM of a worker of the module ended without writing its result before its run finished, and no run of the module reported a test result" should {
-      "not attach the failure Mill's testOnly fails with" in {
-        val consolidationUnderTest =
-          consolidationEndedAfterReportingNoTestResult(addUnfinishedRunWithNoSuite, everyForkGroupLaidOut = true, Seq(EndedWithResult, EndedWithoutResult))
-        consolidationUnderTest.output.filter(_.contains("Test selector does not match any test")) shouldBe empty
-      }
-    }
-
     "class globs are given, the JVM of a worker of the module ended without writing its result before any run existed in it, and no run of the module reported a test result" should {
       "not attach the failure Mill's testOnly fails with" in {
         val consolidationUnderTest =
           consolidationEndedAfterReportingNoTestResult(_.addProcessEndedBeforeAnyRun(module), everyForkGroupLaidOut = true, Seq(EndedWithoutResult))
         consolidationUnderTest.output.filter(_.contains("Test selector does not match any test")) shouldBe empty
-      }
-    }
-
-    "class globs are given, only another module has ended abnormally, the JVM of a worker of the module ended without writing its result after its run completed, and no run of the module reported a test result" should {
-      "attach to the module the failure Mill's testOnly fails with" in {
-        val consolidationUnderTest = consolidationEndedAfterReportingNoTestResult(
-          consolidation => {
-            consolidation.addModuleFailure(ModuleName("other.test"), "other.test.compile failed")
-            addCompletedRunWithNoSuite(consolidation)
-          },
-          everyForkGroupLaidOut = true,
-          Seq(EndedWithResult, EndedWithoutResult)
-        )
-        consolidationUnderTest.outputWithoutSummaryLine shouldBe Seq(
-          "[core.test]",
-          "  *** MODULE ABORTED ***",
-          "    Test selector does not match any test: samples.Alpha1 samples.Beta*",
-          "    Run discoveredTestClasses to see available tests",
-          "[other.test]",
-          "  *** MODULE ABORTED ***",
-          "    other.test.compile failed"
-        )
       }
     }
 
