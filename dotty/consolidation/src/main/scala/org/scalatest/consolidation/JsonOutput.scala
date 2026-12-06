@@ -78,6 +78,7 @@ object JsonOutput {
         "configMap" -> starting.map(_.configMap.toJson),
         "discovery" -> eventStream.discovery.map(_.toJson),
         "outcome" -> run.outcome.map(outcomeValue),
+        "reason" -> run.reason.map(reasonValue),
         "message" -> eventStream.abort.map(aborted => JsonValue.Text(aborted.message)),
         "throwable" -> eventStream.abort.flatMap(_.throwable).map(throwableRecord),
         "startedAt" -> eventStream.startedAt.map(epochMillis),
@@ -131,6 +132,13 @@ object JsonOutput {
         case NodeOutcome.Canceled                     => "canceled"
         case NodeOutcome.Aborted | NodeOutcome.NotRun => "aborted"
         case NodeOutcome.Stopped                      => "stopped"
+      }
+    )
+
+  private def reasonValue(reason: RunAbortReason): JsonValue =
+    JsonValue.Text(
+      reason match {
+        case RunAbortReason.ProcessFailed => "processFailed"
       }
     )
 

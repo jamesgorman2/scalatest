@@ -102,6 +102,17 @@ final class ModuleEndedAbnormallySpec extends AnyFeatureSpec with GivenWhenThen 
       consolidation.hasEndedAbnormally(otherModule) shouldBe false
     }
 
+    Scenario("A run that reported that it completed while a started test has no closing event ends its module abnormally") {
+      Given("a run of the module that ends completed while the test `adds` started and has no closing event")
+      val consolidation = started()
+
+      When("the run is added")
+      consolidation.addRunOf(runOfCalculatorSuite("""test "adds": TestStarting"""))
+
+      Then("the module has ended abnormally")
+      consolidation.hasEndedAbnormally(module) shouldBe true
+    }
+
     Scenario("A process of a module that ended before any run existed in it ends that module abnormally and no other") {
       val consolidation = givenAnotherModuleCompleted()
 

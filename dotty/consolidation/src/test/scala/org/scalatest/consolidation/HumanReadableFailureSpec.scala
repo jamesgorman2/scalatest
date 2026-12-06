@@ -373,7 +373,7 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
       Given("an event log of a run that aborts with an empty message and a throwable with no message, and another run whose test succeeds")
       val abortedRun = assembledRun(
         assembledEventStream(
-          outcome = Some(RunOutcome.Aborted),
+          recordedOutcome = Some(RunOutcome.Aborted),
           abort = Some(runAbortedBy("""RunAborted(message: "", throwable: java.lang.OutOfMemoryError)"""))
         )
       )

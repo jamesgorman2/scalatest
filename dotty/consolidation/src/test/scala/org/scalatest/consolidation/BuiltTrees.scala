@@ -23,11 +23,12 @@ private[consolidation] final case class BuiltExecution(
   opening: Option[NodeEvent] = None,
   closing: Option[NodeEvent] = None,
   abortedAt: Option[Instant] = None,
+  endedByNoEvent: Boolean = false,
   messages: Vector[PlacedMessage] = Vector.empty
 ) {
 
   def assembledWith(children: Vector[AssembledNode]): AssembledExecution =
-    AssembledExecution(index, outcome, ending, opening, closing, abortedAt, messages, children)
+    AssembledExecution(index, outcome, ending, opening, closing, abortedAt, endedByNoEvent, messages, children)
 
   def withMessages(provided: ProvidedMessage*): BuiltExecution = copy(messages = provided.toVector.map(PlacedMessage(_, childrenBefore = 0)))
 
@@ -239,15 +240,16 @@ private[consolidation] trait BuiltTrees {
 
   def assembledEventStream(
     topLevelSuites: Seq[BuiltNode.Suite] = Vector.empty,
-    outcome: Option[RunOutcome] = Some(RunOutcome.Completed),
+    recordedOutcome: Option[RunOutcome] = Some(RunOutcome.Completed),
     starting: Option[DecodedEvent.RunStarting] = None,
     discovery: Option[RunDiscovery] = None,
     closing: Option[RunClosing] = None,
-    abort: Option[DecodedEvent.RunAborted] = None
+    abort: Option[DecodedEvent.RunAborted] = None,
+    ended: Boolean = true
   ): AssembledEventStream = {
     val suites = assembledTopLevelSuites(topLevelSuites*)
     val suiteClasses = suites.flatMap(_.withDescendants).map(_.node).collect { case suite: StructureNode.Suite => suite.className }.toSet
-    AssembledEventStream(starting, discovery, closing, outcome, abort, suiteClasses, suites)
+    AssembledEventStream(starting, discovery, closing, recordedOutcome, abort, suiteClasses, suites, ended)
   }
 
   def assembledRun(
@@ -264,7 +266,7 @@ private[consolidation] trait BuiltTrees {
   def runHoldingSuitesNamed(suiteNames: String*): AssembledRun = runHolding(suiteNames.map(suiteNode(_)())*)
 
   def runEndedAs(outcome: RunOutcome)(topLevelSuites: BuiltNode.Suite*): AssembledRun =
-    assembledRun(assembledEventStream(topLevelSuites, outcome = Some(outcome)))
+    assembledRun(assembledEventStream(topLevelSuites, recordedOutcome = Some(outcome)))
 
   /** A module that carries `outcome`, whatever is attached to it. Each run takes the outcome its `runEnded` event gives. */
   def consolidatedModule(
@@ -298,12 +300,16 @@ private[consolidation] trait BuiltTrees {
     outcome: Option[NodeOutcome] = None,
     attachments: Attachments = Attachments.none
   ): ConsolidatedModule = {
-    val numberedRuns = runs.toVector.zipWithIndex.map { case ((runOutcome, run), index) => ConsolidatedRun(RunNumber(index + 1), runOutcome, run) }
+    val numberedRuns = runs.toVector.zipWithIndex.map { case ((runOutcome, run), index) => ConsolidatedRun(RunNumber(index + 1), runOutcome, None, run) }
     new ConsolidatedModule(module, outcome, TimeRange.unmeasured, numberedRuns, attachments)
   }
 
   def rootOfRunsCarrying(runs: (Option[NodeOutcome], AssembledRun)*): ConsolidatedRoot = consolidatedRoot(Vector(moduleOfRunsCarrying(runs)))
 
-  /** A root whose one module holds `run` as run 1. The run carries `outcome`, whatever its `runEnded` event gives. */
-  def rootOfRunCarrying(outcome: Option[NodeOutcome], run: AssembledRun): ConsolidatedRoot = rootOfRunsCarrying(outcome -> run)
+  /**
+   * A root whose one module holds `run` as run 1. The run carries `outcome` and `reason`, whatever its event stream
+   * gives.
+   */
+  def rootOfRunCarrying(outcome: Option[NodeOutcome], run: AssembledRun, reason: Option[RunAbortReason] = None): ConsolidatedRoot =
+    consolidatedRoot(Vector(new ConsolidatedModule(module, None, TimeRange.unmeasured, Vector(ConsolidatedRun(RunNumber(1), outcome, reason, run)), Attachments.none)))
 }

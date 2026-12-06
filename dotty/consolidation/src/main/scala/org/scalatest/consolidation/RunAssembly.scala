@@ -138,6 +138,7 @@ private[consolidation] final case class AssembledExecution(
   opening: Option[NodeEvent],
   closing: Option[NodeEvent],
   abortedAt: Option[Instant],
+  endedByNoEvent: Boolean,
   messages: Vector[PlacedMessage],
   children: Vector[AssembledNode]
 ) {
@@ -254,19 +255,45 @@ private[consolidation] final case class AssembledEventStream(
   starting: Option[DecodedEvent.RunStarting],
   discovery: Option[RunDiscovery],
   closing: Option[RunClosing],
-  outcome: Option[RunOutcome],
+  recordedOutcome: Option[RunOutcome],
   abort: Option[DecodedEvent.RunAborted],
   suiteClasses: Set[TestClassName],
-  topLevelSuites: Vector[AssembledNode]
+  topLevelSuites: Vector[AssembledNode],
+  ended: Boolean
 ) {
 
   def startedAt: Option[Instant] = starting.map(started => Instant.ofEpochMilli(started.timeStamp))
 
-  // A stream without the run's outcome is one the consolidation aborts with reason process failed.
-  def endsItsModuleAbnormally: Boolean = outcome.forall(_.isAbnormal)
+  def outcome: Option[NodeOutcome] =
+    if (isAbortedForProcessFailure)
+      Some(NodeOutcome.Aborted)
+    else
+      recordedOutcome.collect {
+        case RunOutcome.Aborted => NodeOutcome.Aborted
+        case RunOutcome.Stopped => NodeOutcome.Stopped
+      }
 
-  def failsTestCommand: Boolean =
-    outcome.isEmpty || topLevelSuites.exists(_.withDescendants.exists(_.execution.outcome.exists(_.isAbortedOrNotRun)))
+  def abortReason: Option[RunAbortReason] = Option.when(isAbortedForProcessFailure)(RunAbortReason.ProcessFailed)
+
+  def endsItsModuleAbnormally: Boolean = outcome.nonEmpty
+
+  def failsTestCommand: Boolean = nodes.exists(_.execution.outcome.exists(_.isAbortedOrNotRun))
+
+  private def isAbortedForProcessFailure: Boolean =
+    ended && {
+      recordedOutcome match {
+        case None => true
+        case Some(RunOutcome.Completed) => nodes.exists(_.execution.endedByNoEvent)
+        case Some(_) => false
+      }
+    }
+
+  private def nodes: Vector[AssembledNode] = topLevelSuites.flatMap(_.withDescendants)
+}
+
+/** Why the consolidation aborted a run that did not report that it aborted. */
+private[consolidation] enum RunAbortReason {
+  case ProcessFailed
 }
 
 private[consolidation] final case class AssembledRun(
@@ -313,7 +340,8 @@ private[consolidation] final case class RunAssembly private (
       recorded.outcome,
       recorded.abort,
       recorded.suiteClasses,
-      assembleTopLevelSuites(recorded)
+      assembleTopLevelSuites(recorded),
+      recorded.eventStreamEnded
     )
 
   def assembled(eventStream: AssembledEventStream): AssembledRun = AssembledRun(module, worker, eventStream, output, assignedTestClasses)

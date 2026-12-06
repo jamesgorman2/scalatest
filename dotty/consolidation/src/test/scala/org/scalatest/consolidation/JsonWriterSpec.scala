@@ -233,7 +233,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         val summary = Summary(1, 2, 3, 4, 5, 6, 7, 8)
         val run = assembledRun(
           assembledEventStream(
-            outcome = Some(RunOutcome.Aborted),
+            recordedOutcome = Some(RunOutcome.Aborted),
             starting = Some(DecodedEvent.RunStarting(3, Map("zone" -> "UTC", "greeting" -> "hello"), None, "main", 100L)),
             discovery = Some(RunDiscovery(at(110L), Some(Duration.ofMillis(15L)))),
             closing = Some(RunClosing(at(500L), Some(Duration.ofMillis(400L)), Some(summary))),
@@ -295,7 +295,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
     "its run has the outcome aborted, but its event stream holds no RunAborted" should {
       "have no message" in {
-        runNodeCarrying(Some(NodeOutcome.Aborted), assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted), abort = None))).keys should not contain "message"
+        runNodeCarrying(Some(NodeOutcome.Aborted), assembledRun(assembledEventStream(recordedOutcome = Some(RunOutcome.Aborted), abort = None))).keys should not contain "message"
       }
     }
 
@@ -509,7 +509,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
     new DecodedThrowable("org.scalatest.exceptions.TestFailedException", Some("failed"), Some(stackDepth), false, Vector.empty)
 
   private def runAbortedWith(thrown: DecodedThrowable): AssembledEventStream =
-    assembledEventStream(outcome = Some(RunOutcome.Aborted), abort = Some(DecodedEvent.RunAborted("boom", Some(thrown), None, None, None, "main", 500L)))
+    assembledEventStream(recordedOutcome = Some(RunOutcome.Aborted), abort = Some(DecodedEvent.RunAborted("boom", Some(thrown), None, None, None, "main", 500L)))
 
   private def recordOf(thrown: DecodedThrowable): JsonValue = runNodeOf(runAbortedWith(thrown))("throwable")
 

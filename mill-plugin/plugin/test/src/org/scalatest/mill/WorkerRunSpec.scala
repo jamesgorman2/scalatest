@@ -120,6 +120,8 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
         fixture.runAndEndConsolidation(processEndedWithResult)
         fixture.outputWithoutSummaryLine shouldBe Seq(
           "[core.test]",
+          "  Run 1:",
+          "    *** RUN ABORTED ***",
           "  *** MODULE ABORTED ***",
           s"    Reading the event log of worker 0 of fork group 1 failed: java.io.FileNotFoundException: ${fixture.eventLogFile.name} (The process cannot access the file because it is being used by another process)"
         )
@@ -134,6 +136,8 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
         fixture.runAndEndConsolidation(processEndedWithResult)
         fixture.outputWithoutSummaryLine shouldBe Seq(
           "[core.test]",
+          "  Run 1:",
+          "    *** RUN ABORTED ***",
           "  *** MODULE ABORTED ***",
           "    Reading the event log of worker 0 of fork group 1 failed: org.scalatest.events.MalformedTestEventLogException: no value starts at offset 0, in not an event"
         )

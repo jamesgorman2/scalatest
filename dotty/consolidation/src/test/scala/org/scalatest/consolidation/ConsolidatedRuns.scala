@@ -377,7 +377,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   val sqrtPropSpecRun: AssembledRun =
     assembledRun(assembledEventStream(Vector(suiteNode("SqrtPropSpec")(testNode("sqrt of a square is the root", BuiltExecution.succeeded)))))
 
-  val runEndedAborted: AssembledRun = assembledRun(assembledEventStream(outcome = Some(RunOutcome.Aborted)))
+  val runEndedAborted: AssembledRun = assembledRun(assembledEventStream(recordedOutcome = Some(RunOutcome.Aborted)))
 
   val rootOfCalculatorSuiteWhoseAddsFailedAfter12Millis: ConsolidatedRoot =
     rootOfRuns(runHolding(suiteNode("CalculatorSuite")(testNode("adds", endedByFailure("TestFailed").closedAfter(12L)))))

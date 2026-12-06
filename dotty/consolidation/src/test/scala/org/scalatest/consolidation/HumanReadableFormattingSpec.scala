@@ -107,7 +107,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     moduleWithRunOf(
       assembledEventStream(
         Vector(calculatorSpec),
-        outcome = Some(RunOutcome.Aborted),
+        recordedOutcome = Some(RunOutcome.Aborted),
         abort = Some(runAbortedBy("""RunAborted(message: "out of memory", timeStamp: 900)"""))
       )
     )
@@ -193,7 +193,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
         And(s"the run's ${ended.closingEvent} carries a duration of 850 milliseconds")
         val eventStream = assembledEventStream(
           Vector(calculatorSuiteWith(BuiltExecution.succeeded)),
-          outcome = Some(ended.endedAs),
+          recordedOutcome = Some(ended.endedAs),
           closing = Some(runClosingAfter(850L)),
           abort = ended.abort.map(runAbortedBy)
         )

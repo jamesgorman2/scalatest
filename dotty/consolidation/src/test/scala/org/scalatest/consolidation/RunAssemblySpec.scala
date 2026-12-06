@@ -28,7 +28,7 @@ final class RunAssemblySpec extends AnyWordSpec with should.Matchers with Consol
   private val assembledTree = Vector(
     AssembledNode(
       StructureNode.Suite(NodeId.topLevelSuite(SuiteId("TreeSuite"), 0), None, None, "TreeSuite", SuiteId("TreeSuite"), TestClassName("samples.TreeSuite")),
-      AssembledExecution(None, None, None, None, None, None, Vector.empty, Vector.empty)
+      AssembledExecution(None, None, None, None, None, None, endedByNoEvent = false, Vector.empty, Vector.empty)
     )
   )
 

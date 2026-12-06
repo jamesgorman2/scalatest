@@ -1,8 +1,11 @@
 package org.scalatest.consolidation
 
-import org.scalatest.events.RunOutcome
-
-private[consolidation] final case class ConsolidatedRun(number: RunNumber, outcome: Option[NodeOutcome], assembled: AssembledRun)
+private[consolidation] final case class ConsolidatedRun(
+  number:    RunNumber,
+  outcome:   Option[NodeOutcome],
+  reason:    Option[RunAbortReason],
+  assembled: AssembledRun
+)
 
 /**
  * A module of the consolidated tree.
@@ -23,15 +26,9 @@ private[consolidation] object ConsolidatedModule {
     val numberedRuns = runs.toVector
       .sortBy(_.worker)(AssembledRun.numberingOrder)
       .zipWithIndex
-      .map((run, index) => ConsolidatedRun(RunNumber(index + 1), outcomeOf(run), run))
+      .map((run, index) => ConsolidatedRun(RunNumber(index + 1), run.eventStream.outcome, run.eventStream.abortReason, run))
     new ConsolidatedModule(name, outcome, times, numberedRuns, attachments)
   }
-
-  private def outcomeOf(run: AssembledRun): Option[NodeOutcome] =
-    run.eventStream.outcome.collect {
-      case RunOutcome.Aborted => NodeOutcome.Aborted
-      case RunOutcome.Stopped => NodeOutcome.Stopped
-    }
 }
 
 /**

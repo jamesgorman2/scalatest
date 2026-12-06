@@ -145,13 +145,16 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
     val executionStarted = execution.nonEmpty || children.exists(_.started)
     val outcome = outcomeOf(node, execution, started = executionStarted)
     val closing = execution.flatMap(_.closing)
+    val abortedWithoutClosingEvent = outcome.contains(NodeOutcome.Aborted) && closing.isEmpty
     AssembledExecution(
       index,
       outcome,
       execution.flatMap(_.failureEnding),
       execution.flatMap(_.opening),
       closing,
-      Option.when(outcome.contains(NodeOutcome.Aborted) && closing.isEmpty)(abortTime(abortedSuiteAround)).flatten,
+      Option.when(abortedWithoutClosingEvent)(abortTime(abortedSuiteAround)).flatten,
+      // The `SuiteAborted` of a suite above a node reports how that node ended.
+      endedByNoEvent = abortedWithoutClosingEvent && abortedSuiteAround.isEmpty,
       execution.fold(Vector.empty[PlacedMessage])(_.messages.map(_.placedAmong(children))),
       children
     )
