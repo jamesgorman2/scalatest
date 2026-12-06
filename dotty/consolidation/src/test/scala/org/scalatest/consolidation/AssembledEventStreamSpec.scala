@@ -20,5 +20,21 @@ final class AssembledEventStreamSpec extends AnyWordSpec with should.Matchers wi
         eventStream.abortReason shouldBe None
       }
     }
+
+    "its run reported that it aborted, then its worker ended without writing its result" should {
+      val eventStream = assembledEventStream(recordedOutcome = Some(RunOutcome.Aborted), workerEndedWithoutResult = true)
+      "keep the outcome aborted" in {
+        eventStream.outcome shouldBe Some(NodeOutcome.Aborted)
+      }
+      "give no reason" in {
+        eventStream.abortReason shouldBe None
+      }
+    }
+
+    "its run reported that it stopped, then its worker ended without writing its result" should {
+      "keep the outcome stopped" in {
+        assembledEventStream(recordedOutcome = Some(RunOutcome.Stopped), workerEndedWithoutResult = true).outcome shouldBe Some(NodeOutcome.Stopped)
+      }
+    }
   }
 }

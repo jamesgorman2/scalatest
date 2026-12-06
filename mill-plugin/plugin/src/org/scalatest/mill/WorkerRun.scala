@@ -39,6 +39,9 @@ private[mill] final class WorkerRun(
     tellReaderOfEnd(ended)
     val startedUncaptured = ended.toOption.exists(_.started) && startReadingLate()
     val reading = if (closeReader()) Try(reader.awaitStreamEnd()) else Success(())
+    // Where Mill's future failed, whether the worker wrote its result is unknown, so its run keeps the outcome its
+    // event stream gives.
+    ended.toOption.flatMap(_.wroteResult).foreach(reader.tellRunWhetherWorkerWroteResult)
     ended.failed.foreach(throwable => consolidation.addModuleFailure(module, s"Starting $workerName failed: ${WorkerRun.unboxed(throwable)}"))
     if (startedUncaptured) {
       consolidation.addModuleFailure(module, s"Capturing the output of $workerName failed: the worker ran outside the test command's capture, so its output went to Mill's console")

@@ -6,7 +6,7 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class ConsolidatedModuleSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns {
 
-  private val emptyEventStream = AssembledEventStream(None, None, None, None, None, Set.empty, Vector.empty, ended = false)
+  private val emptyEventStream = AssembledEventStream(None, None, None, None, None, Set.empty, Vector.empty, ended = false, workerEndedWithoutResult = false)
 
   private def runIn(worker: Option[Worker], assignedTestClass: String): AssembledRun =
     AssembledRun(

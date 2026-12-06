@@ -32,6 +32,21 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
       Then("the test command fails")
       shouldFail(result)
     }
+
+    Scenario("A worker that dies while a test runs adds no error for class globs that reached no test result", AreaTag.Workers) {
+      Given("ExitSuite, whose test \"exits\" calls System.exit(0)")
+      When("mill scalatest/test core.test -- samples.ExitSuite is invoked")
+      val result = sharedResultBuild.use { build =>
+        build.addSuites("ExitSuite")
+        build.runTestCommand("core.test", "--", "samples.ExitSuite")
+      }
+      Then("the human-readable output shows the worker's run as aborted")
+      And("the console holds no error for class globs that reached no test result")
+      withClue(result.debugString) {
+        result.treeLines.map(_.trim) should contain("*** RUN ABORTED ***")
+        result.consoleText should not include noTestMatchedMessageStart
+      }
+    }
   }
 
   Feature("A stop that a test requests stops its whole run") {

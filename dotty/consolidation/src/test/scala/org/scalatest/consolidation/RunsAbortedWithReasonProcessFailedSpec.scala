@@ -7,7 +7,9 @@ import org.scalatest.matchers.should
 
 final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
 
-  private val stackSpecWithPops: String = eventLogOfStartedSuite("StackSpec", """test "pops", label "- pops"""")
+  private val popsTest: String = """test "pops", label "- pops""""
+
+  private val stackSpecWithPops: String = eventLogOfStartedSuite("StackSpec", popsTest)
 
   private val startedPops: String = """test "pops": TestStarting"""
 
@@ -33,6 +35,7 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
     info(
       "A suite, scope or test is opened where an event that ScalaTest sends reports that the node started. A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened."
     )
+    info("A test worker's result is the record of the worker's tests that the worker writes for Mill as the worker ends normally.")
 
     info("Rule: A run that does not finish is aborted with reason process failed")
 
@@ -42,6 +45,21 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
       val run = runAfterTheEventStreamOf("run started")
 
       shouldBeAbortedWithReasonProcessFailed(run)
+    }
+
+    info("Rule: A run that reported that it completed is aborted with reason process failed where its test worker then ends without writing its result")
+
+    Scenario("A run that reported that it completed is aborted with reason process failed where its test worker ends without writing its result") {
+      Given("the run of `core.test` reported that it completed")
+      And("every suite, scope and test that ran in the run has a closing event")
+      val consolidation = started()
+      val stackSpecWithPopsSucceeded = eventLogOfSuite("StackSpec", popsTest, startedPops, """test "pops": TestSucceeded""")
+      val feed = consolidation.addRunOfWorker(TestRunPart.Events(completedRunOf(stackSpecWithPopsSucceeded)))
+
+      When("the run's test worker ends without writing its result")
+      feed.workerEnded(wroteResult = false)
+
+      shouldBeAbortedWithReasonProcessFailed(consolidation.rootAfterEndingInto().onlyRunOfCoreTest)
     }
 
     info("Rule: A run that reported that it completed is aborted with reason process failed where a suite, scope or test that ran in it has no closing event")

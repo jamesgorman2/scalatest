@@ -20,6 +20,7 @@ private[mill] final class EventLogReader(
 
   @volatile private var workerEnd: Option[EventLogReader.WorkerEnd] = None
   @volatile private var failure: Option[Throwable] = None
+  @volatile private var addedRun: Option[RunFeed] = None
   private val thread: Thread = new Thread(() => readCapturingFailure(), EventLogReader.threadName(eventLogFile))
   thread.setDaemon(true)
 
@@ -36,11 +37,18 @@ private[mill] final class EventLogReader(
     failure.foreach(throwable => throw throwable)
   }
 
+  // Tells the run this reader added, if any, so call it once the reader has ended. A run's event stream ends when its
+  // process exits, which can be before Mill learns whether the worker wrote its result.
+  def tellRunWhetherWorkerWroteResult(wroteResult: Boolean): Unit = addedRun.foreach(_.workerEnded(wroteResult))
+
   private def readCapturingFailure(): Unit =
     try {
       awaitEventLogFile() match {
         case EventLogReader.EventLogFileArrival.Appeared =>
-          addRun(readRun)
+          addRun { feed =>
+            addedRun = Some(feed)
+            readRun(feed)
+          }
         case EventLogReader.EventLogFileArrival.WillNotAppear =>
           if (workerEnd.contains(EventLogReader.WorkerEnd.MayHaveStartedAProcess)) {
             addProcessEndedBeforeAnyRun()

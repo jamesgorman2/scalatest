@@ -284,7 +284,8 @@ private[consolidation] final case class AssembledEventStream(
   abort: Option[DecodedEvent.RunAborted],
   suiteClasses: Set[TestClassName],
   topLevelSuites: Vector[AssembledNode],
-  ended: Boolean
+  ended: Boolean,
+  workerEndedWithoutResult: Boolean
 ) {
 
   def startedAt: Option[Instant] = starting.map(started => Instant.ofEpochMilli(started.timeStamp))
@@ -308,7 +309,7 @@ private[consolidation] final case class AssembledEventStream(
     ended && {
       recordedOutcome match {
         case None => true
-        case Some(RunOutcome.Completed) => nodes.exists(_.execution.abortsACompletedRun)
+        case Some(RunOutcome.Completed) => workerEndedWithoutResult || nodes.exists(_.execution.abortsACompletedRun)
         case Some(_) => false
       }
     }
@@ -345,7 +346,8 @@ private[consolidation] final case class RunAssembly private (
   assembleTopLevelSuites: RecordedRun => Vector[AssembledNode],
   recorded: RecordedRun,
   output: Vector[RunOutput],
-  assignedTestClasses: Vector[TestClassName]
+  assignedTestClasses: Vector[TestClassName],
+  workerEndedWithoutResult: Boolean
 ) {
 
   def added(event: TestEventLogEvent): RunAssembly =
@@ -357,6 +359,8 @@ private[consolidation] final case class RunAssembly private (
 
   def withEventStreamEnded: RunAssembly = copy(recorded = recorded.withEventStreamEnded)
 
+  def withWorkerEnded(wroteResult: Boolean): RunAssembly = copy(workerEndedWithoutResult = !wroteResult)
+
   def assembledWholeEventStream: AssembledEventStream =
     AssembledEventStream(
       recorded.starting,
@@ -366,7 +370,8 @@ private[consolidation] final case class RunAssembly private (
       recorded.abort,
       recorded.suiteClasses,
       assembleTopLevelSuites(recorded),
-      recorded.eventStreamEnded
+      recorded.eventStreamEnded,
+      workerEndedWithoutResult
     )
 
   def assembled(eventStream: AssembledEventStream): AssembledRun = AssembledRun(module, worker, eventStream, output, assignedTestClasses)
@@ -377,7 +382,7 @@ private[consolidation] object RunAssembly {
   def apply(module: ModuleName, worker: Option[Worker]): RunAssembly = apply(module, worker, TreeAssembler.topLevelSuitesOf)
 
   def apply(module: ModuleName, worker: Option[Worker], assembleTopLevelSuites: RecordedRun => Vector[AssembledNode]): RunAssembly =
-    new RunAssembly(module, worker, assembleTopLevelSuites, RecordedRun.empty, Vector.empty, Vector.empty)
+    new RunAssembly(module, worker, assembleTopLevelSuites, RecordedRun.empty, Vector.empty, Vector.empty, workerEndedWithoutResult = false)
 
   def reportsFailure(event: TestEventLogEvent): Boolean =
     event match {

@@ -245,11 +245,12 @@ private[consolidation] trait BuiltTrees {
     discovery: Option[RunDiscovery] = None,
     closing: Option[RunClosing] = None,
     abort: Option[DecodedEvent.RunAborted] = None,
-    ended: Boolean = true
+    ended: Boolean = true,
+    workerEndedWithoutResult: Boolean = false
   ): AssembledEventStream = {
     val suites = assembledTopLevelSuites(topLevelSuites*)
     val suiteClasses = suites.flatMap(_.withDescendants).map(_.node).collect { case suite: StructureNode.Suite => suite.className }.toSet
-    AssembledEventStream(starting, discovery, closing, recordedOutcome, abort, suiteClasses, suites, ended)
+    AssembledEventStream(starting, discovery, closing, recordedOutcome, abort, suiteClasses, suites, ended, workerEndedWithoutResult)
   }
 
   def assembledRun(

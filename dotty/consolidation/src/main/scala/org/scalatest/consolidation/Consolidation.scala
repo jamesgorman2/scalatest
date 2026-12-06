@@ -46,7 +46,9 @@ final class Consolidation private[consolidation](
    *   - a process of the module ended before any run existed in it;
    *   - one of the module's runs reported that it aborted or stopped; or
    *   - one of the module's runs is aborted with reason process failed, because, once its event stream has ended:
-   *     - the event stream did not record how the run ended; or
+   *     - the event stream did not record how the run ended;
+   *     - the run reported that it completed, and its test worker then ended without writing its result for the build
+   *       tool (see [[RunFeed#workerEnded]]); or
    *     - the run reported that it completed while a suite, scope or test that ran in it has no closing event. A
    *       pseudo-suite, a suite that was never opened, or a node below a suite that reported that it aborted does not
    *       count.
@@ -81,6 +83,7 @@ final class Consolidation private[consolidation](
    *
    * @param module the run's module. The run appears under this module's line in the human-readable output.
    * @param worker the worker the run ran in. The run node in the JSON output records the worker's fork group but not its index.
+   *               Once the worker has ended, give whether it wrote its result through the feed's [[RunFeed#workerEnded]].
    * @return the run, whose event stream has ended
    * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
@@ -347,21 +350,42 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
       run.set(run.get.added(line))
     }
 
+  /**
+   * Records whether the run's test worker wrote its result for the build tool, given once the worker has ended. It can
+   * be given before or after the run's event stream ends.
+   *
+   * A run that reported that it completed, and whose worker ended without writing its result, is aborted with reason
+   * process failed once its event stream has ended, and its module has ended abnormally. A run that reported that it
+   * aborted or stopped keeps that outcome. A run whose worker is never given keeps the outcome its event stream gives.
+   *
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
+   */
+  def workerEnded(wroteResult: Boolean): Unit =
+    consolidation.feed {
+      run.set(run.get.withWorkerEnded(wroteResult))
+      if (endedEventStream.get.nonEmpty) {
+        endWith(run.get.assembledWholeEventStream)
+      }
+    }
+
   private[consolidation] def endEventStream(): Unit =
     consolidation.feed {
       if (endedEventStream.get.isEmpty) {
         run.set(run.get.withEventStreamEnded)
-        val module = run.get.module
-        val eventStream = run.get.assembledWholeEventStream
-        endedEventStream.set(Some(eventStream))
-        // A run that aborted or stopped may have lost some of its module's test results.
-        if (eventStream.endsItsModuleAbnormally) {
-          consolidation.endModuleAbnormally(module)
-        } else if (eventStream.failsTestCommand) {
-          consolidation.failTestCommandFrom(module)
-        }
+        endWith(run.get.assembledWholeEventStream)
       }
     }
+
+  private def endWith(eventStream: AssembledEventStream): Unit = {
+    val module = run.get.module
+    endedEventStream.set(Some(eventStream))
+    // A run that aborted or stopped may have lost some of its module's test results.
+    if (eventStream.endsItsModuleAbnormally) {
+      consolidation.endModuleAbnormally(module)
+    } else if (eventStream.failsTestCommand) {
+      consolidation.failTestCommandFrom(module)
+    }
+  }
 
   private[consolidation] def addAssigned(classes: Iterable[TestClassName]): Unit =
     consolidation.feed {

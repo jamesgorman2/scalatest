@@ -89,6 +89,33 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
+    "given a completed run whose worker then ended without writing its result" should {
+      "answer that the run's module, and no other, has ended abnormally" in {
+        val consolidation = started()
+        consolidation.addRunOfWorker(runWithSucceededTest).workerEnded(wroteResult = false)
+        consolidation.addModuleWithNothingAttached(otherModule)
+        (consolidation.hasEndedAbnormally(module), consolidation.hasEndedAbnormally(otherModule)) shouldBe ((true, false))
+      }
+    }
+
+    "given a completed run whose worker ended without writing its result before the run's event stream ended" should {
+      "abort the run with reason process failed" in {
+        val run = rootAfter { consolidation =>
+          consolidation.addRun(module, Some(workerAt(0, 0))) { feed =>
+            feed.addAll(runWithSucceededTest)
+            feed.workerEnded(wroteResult = false)
+          }
+        }.onlyRunOfCoreTest
+        (run.outcome, run.reason) shouldBe ((Some(NodeOutcome.Aborted), Some(RunAbortReason.ProcessFailed)))
+      }
+    }
+
+    "given a completed run whose worker then ended having written its result" should {
+      "give the run no outcome" in {
+        rootAfter(_.addRunOfWorker(runWithSucceededTest).workerEnded(wroteResult = true)).onlyRunOfCoreTest.outcome shouldBe None
+      }
+    }
+
     "given output attached to a module" should {
       "stay open" in {
         val consolidation = started()
