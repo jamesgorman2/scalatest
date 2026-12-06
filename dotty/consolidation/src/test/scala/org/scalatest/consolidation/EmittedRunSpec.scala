@@ -21,7 +21,7 @@ final class EmittedRunSpec extends AnyFeatureSpec with GivenWhenThen with should
       val failedLine = lines.indexOf("- reports *** FAILED ***")
       withClue(output.plainTree) {
         failedLine should be >= 0
-        // The message's last line goes on to the failing code's file and line, which another rule owns.
+        // The message's last line ends with the failing code's file and line, which another rule owns.
         lines(failedLine + 1) shouldBe "first line"
         lines(failedLine + 2) should startWith("second line: ü ß 日本 ✓")
       }
