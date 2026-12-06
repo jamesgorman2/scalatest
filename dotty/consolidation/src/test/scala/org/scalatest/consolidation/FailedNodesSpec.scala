@@ -7,8 +7,6 @@ import org.scalatest.matchers.should
 
 final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
 
-  private val popsInStackSpec: String = """test "pops", label "- pops""""
-
   private val stackSpecCompleted: String = """suite "StackSpec": SuiteCompleted"""
 
   private val libTest: ModuleName = ModuleName("lib.test")
@@ -25,7 +23,7 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
   }
 
   private def addRunOfStackSpecWherePopsEndedWith(consolidation: Consolidation, closingEvent: String, runModule: ModuleName = module): Unit =
-    addRunOfStackSpecIn(consolidation, runModule, popsInStackSpec, """test "pops": TestStarting""", s"""test "pops": $closingEvent""", stackSpecCompleted)
+    addRunOfStackSpecIn(consolidation, runModule, popsTest, """test "pops": TestStarting""", s"""test "pops": $closingEvent""", stackSpecCompleted)
 
   Feature("Failed nodes") {
     info("Each node of the consolidated output is the root, a module, a run, a suite, a scope or a test.")
@@ -82,7 +80,7 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       val popsSucceeded = Vector("""test "pops": TestStarting""", """test "pops": TestSucceeded""")
       And("suite `StackSpec` sent an alert carrying an exception")
       val alertCarryingAnException = """suite "StackSpec": AlertProvided(message: "slow", throwable: java.lang.IllegalStateException "late")"""
-      addRunOfStackSpec(consolidation, popsInStackSpec, (popsSucceeded :+ alertCarryingAnException :+ stackSpecCompleted)*)
+      addRunOfStackSpec(consolidation, popsTest, (popsSucceeded :+ alertCarryingAnException :+ stackSpecCompleted)*)
 
       val root = whenTheConsolidationEnds(consolidation)
 
@@ -119,15 +117,15 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
 
       val root = whenTheConsolidationEnds(consolidation)
 
-      val nodesThatFailed = Vector(
+      val whetherEachNodeFailed = Vector(
         "scope `A Stack`" -> root.nodeNamed("A Stack").failed,
         "suite `StackSpec`" -> root.nodeNamed("StackSpec").failed,
         "run 1" -> root.onlyRunOfCoreTest.failed,
         "`core.test`" -> root.coreTest.failed,
         "the root" -> root.failed
       )
-      Then(s"each of these nodes should have failed:\n${DataTable.of("node")(nodesThatFailed.map((node, _) => Vector(node))*)}")
-      nodesThatFailed.filterNot((_, failed) => failed).map((node, _) => node) shouldBe empty
+      Then(s"each of these nodes should have failed:\n${DataTable.of("node")(whetherEachNodeFailed.map((node, _) => Vector(node))*)}")
+      whetherEachNodeFailed.filterNot((_, failed) => failed).map((node, _) => node) shouldBe empty
       info("But suite `StackSpec` should have no outcome")
       root.nodeNamed("StackSpec").execution.outcome shouldBe None
     }

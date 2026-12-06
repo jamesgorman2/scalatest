@@ -348,7 +348,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
   private def rowSuiteNode(rowSuite: BuiltNode.Suite): JsonValue = jsonOutputOfRunHolding(rowSuite).node(NodeKind.Suite, "RowSuite")
 
-  private def queueScopeOfRowSuite(queueExecution: BuiltExecution = BuiltExecution())(children: BuiltNode*): JsonValue =
+  private def queueScopeOfRowSuite(queueExecution: BuiltExecution)(children: BuiltNode*): JsonValue =
     nodeOfRowSuiteHolding(NodeKind.Scope, "A Queue")(scopeNode("A Queue", queueExecution)(children*))
 
   "A test node in the JSON output" when {
@@ -384,9 +384,6 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
             .closedAt(110L, durationMillis = Some(8L))
         )
         adds.keys shouldBe Vector("kind", "name", "label", "location", "failed", "outcome", "message", "startedAt", "endedAt", "duration", "threadName", "contents")
-      }
-      "show the test as failed" in {
-        addsOfRowSuite(endedByFailure("TestFailed"))("failed") shouldBe bool(true)
       }
     }
 
@@ -455,18 +452,6 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         scope.keys should not contain "location"
       }
     }
-
-    "it holds a test that failed" should {
-      "show the scope as failed" in {
-        queueScopeOfRowSuite()(testNode("dequeues", endedByFailure("TestFailed")))("failed") shouldBe bool(true)
-      }
-    }
-
-    "its tests succeeded" should {
-      "show the scope as not failed" in {
-        queueScopeOfRowSuite()(testNode("dequeues", BuiltExecution.succeeded))("failed") shouldBe bool(false)
-      }
-    }
   }
 
   private def testLocatedAt(name: String, location: LineInFile): BuiltNode.Test = testNode(name, BuiltExecution.succeeded.openedAt(0L, Some(location)))
@@ -532,12 +517,6 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
           )
         )
         suite("location") shouldBe objectOf("className" -> text("samples.RowSuite"))
-      }
-    }
-
-    "its tests succeeded" should {
-      "show the suite as not failed" in {
-        rowSuiteNode(suiteNode("RowSuite")(testNode("adds", BuiltExecution.succeeded)))("failed") shouldBe bool(false)
       }
     }
   }

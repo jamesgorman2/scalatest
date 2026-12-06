@@ -87,17 +87,15 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
     def nodeNamed(name: String): AssembledNode = nodeNamedAmong(topLevelSuites, name)
 
-    def abortedSuites: Vector[String] = abortedSuitesAmong(topLevelSuites)
+    def namesOfAbortedSuites: Vector[String] =
+      topLevelSuites
+        .flatMap(_.withDescendants)
+        .filter(node => node.kind == NodeKind.Suite && node.execution.outcome.contains(NodeOutcome.Aborted))
+        .map(_.name)
   }
 
   def nodeNamedAmong(topLevelSuites: Vector[AssembledNode], name: String): AssembledNode =
     topLevelSuites.flatMap(_.withDescendants).find(_.name == name).getOrElse(fail(s"the tree holds no suite, scope or test named $name"))
-
-  def abortedSuitesAmong(topLevelSuites: Vector[AssembledNode]): Vector[String] =
-    topLevelSuites
-      .flatMap(_.withDescendants)
-      .filter(node => node.kind == NodeKind.Suite && node.execution.outcome.contains(NodeOutcome.Aborted))
-      .map(_.name)
 
   extension (feed: RunFeed) {
 
@@ -320,6 +318,16 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   val addsTest: String = """test "adds", label "- adds""""
 
   val addsSucceeds: Vector[String] = Vector("""test "adds": TestStarting""", """test "adds": TestSucceeded""")
+
+  val popsTest: String = """test "pops", label "- pops""""
+
+  val abortedSpecWithTwoLineScopeOpen: BuiltNode.Suite =
+    suiteNode("AbortedSpec", abortedByRuntimeException("database unreachable"))(
+      scopeNode("A calculator", BuiltExecution.aborted)(testNode("adds", BuiltExecution.succeeded)).copy(label = "A calculator\nin base 2")
+    )
+
+  /** The colour marker that opens a colour-marked line, such as `{red}`, or `""` where the line opens with none. */
+  def colourMarkerOf(line: String): String = if (line.startsWith("{")) line.take(line.indexOf('}') + 1) else ""
 
   def runOfCalculatorSuite(events: String*): TestRunPart = runOfCalculatorSuiteEndingWith(completedRunEnding, events*)
 

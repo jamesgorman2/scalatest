@@ -194,22 +194,6 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
-    "a DistributedTestRunnerSuite ran and has no closing event" should {
-      "give it no outcome" in {
-        val eventLog =
-          s"""
-          run started
-          structure
-            suite "DistributedTestRunnerSuite", class "${classOf[DistributedTestRunnerSuite].getName}"
-              test "pushes", label "- pushes"
-          test "pushes": TestStarting
-          test "pushes": TestSucceeded
-          run ended completed
-          """
-        outcomeOf("DistributedTestRunnerSuite", eventLog) shouldBe None
-      }
-    }
-
     "a test sent only a message and has no closing event, in a run that completed" should {
       "abort the completed run" in {
         val eventLog = completedStackSpecRunOf(

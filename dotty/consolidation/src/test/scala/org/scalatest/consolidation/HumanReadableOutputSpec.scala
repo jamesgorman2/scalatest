@@ -19,6 +19,22 @@ final class HumanReadableOutputSpec extends AnyWordSpec with should.Matchers wit
   private def colouredLinesOfTestWithMessage(message: String): Vector[String] =
     outputOfRunHolding(suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.succeeded.withMessages(providedMessage(message))))).unindentedTreeLines
 
+  "A scope's label that holds two lines" when {
+    val lines = outputOfRunHolding(abortedSpecWithTwoLineScopeOpen).plainTreeLines
+
+    "its scope has an outcome" should {
+      "carry the outcome's suffix on its last line" in {
+        lines.map(_.trim) should contain("in base 2 *** ABORTED ***")
+      }
+    }
+
+    "shown" should {
+      "put each of its lines at the scope's depth" in {
+        lines.mkString("\n") should include("\n    A calculator\n    in base 2")
+      }
+    }
+  }
+
   "A text of the output" when {
 
     "it is only line breaks" should {

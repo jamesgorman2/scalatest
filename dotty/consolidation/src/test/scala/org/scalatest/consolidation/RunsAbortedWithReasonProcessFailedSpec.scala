@@ -7,8 +7,6 @@ import org.scalatest.matchers.should
 
 final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
 
-  private val popsTest: String = """test "pops", label "- pops""""
-
   private val stackSpecWithPops: String = eventLogOfStartedSuite("StackSpec", popsTest)
 
   private val startedPops: String = """test "pops": TestStarting"""

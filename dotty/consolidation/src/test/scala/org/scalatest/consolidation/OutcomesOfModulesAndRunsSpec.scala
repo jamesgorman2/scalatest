@@ -37,7 +37,7 @@ final class OutcomesOfModulesAndRunsSpec extends AnyFeatureSpec with GivenWhenTh
       root.coreTest.outcome shouldBe None
     }
 
-    info("Rule: A run has an outcome only when it aborted or stopped")
+    info("Rule: A run has an outcome only when it is aborted or stopped")
     info("A run that aborted has the outcome aborted.")
     info("A run that stopped has the outcome stopped.")
     info("A run that completed has no outcome unless it is aborted with reason process failed.")

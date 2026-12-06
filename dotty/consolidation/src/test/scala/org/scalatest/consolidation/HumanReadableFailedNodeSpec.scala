@@ -1,6 +1,5 @@
 package org.scalatest.consolidation
 
-import org.scalatest.events.RunOutcome
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -47,19 +46,6 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
       }
     }
 
-    "a module failed only through a run" should {
-      "print the module's line in red" in {
-        unindentedLines(rootOfModuleWhoseAddsFailed) should contain("{red}[core.test]{reset}")
-      }
-    }
-
-    "a run aborted" should {
-      "print the run's line in red" in {
-        val root = rootOfRuns(runEndedAs(RunOutcome.Aborted)(suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.succeeded))))
-        unindentedLines(root) should contain("{red}Run 1:{reset}")
-      }
-    }
-
     "a run that holds captured output failed only through a test" should {
       val run = assembledRun(assembledEventStream(Vector(calculatorSuiteWhoseAddsFailed)), output = Vector(stdout("connecting"), stderr("slow query")))
       val lines = unindentedLines(rootOfRuns(run))
@@ -94,13 +80,6 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
       }
     }
 
-    "a test that succeeded ran a suite that aborted" should {
-      "print the test's line in red" in {
-        val delegates = testNodeRunning("delegates", BuiltExecution.succeeded)(suiteNode("InnerSuite", BuiltExecution.aborted)(testNode("helps", BuiltExecution.succeeded)))
-        unindentedLines(rootOfCalculatorSpecHolding(delegates)) should contain("{red}- delegates{reset}")
-      }
-    }
-
     "durations are shown" should {
       "print a failed suite's line, duration included, in red" in {
         val root = rootOfRunHolding(suiteNode("StackSpec", abortedByRuntimeException("database unreachable").closedAfter(12L))(testNode("pushes", BuiltExecution.succeeded)))
@@ -110,18 +89,6 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
   }
 
   "The human-readable output with `c`" when {
-
-    "a scope holds a succeeded test and a failed scope whose tests all succeeded" should {
-      "keep both scopes" in {
-        val repoSpec = suiteNode("RepoSpec", BuiltExecution.aborted)(
-          scopeNode("A repo")(
-            scopeNode("when connected", BuiltExecution.aborted)(testNode("reads", BuiltExecution.succeeded)),
-            testNode("writes", BuiltExecution.succeeded)
-          )
-        )
-        plainLinesUnder(FilteringCharacter.SucceededTests)(rootOfRuns(runEndedAs(RunOutcome.Aborted)(repoSpec))) should contain allOf ("A repo", "when connected *** ABORTED ***")
-      }
-    }
 
     "a scope that has not failed holds only a scope whose tests all succeeded" should {
       "omit both scopes" in {

@@ -7,14 +7,7 @@ import org.scalatest.matchers.should
 
 final class NodesThatRanWithoutAClosingEventSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with EmittedRuns {
 
-  private val stackSpecWithPops: String =
-    """
-    run started
-    structure
-      suite "StackSpec", class "samples.StackSpec"
-        test "pops", label "- pops"
-    suite "StackSpec": SuiteStarting
-    """
+  private val stackSpecWithPops: String = "run started\n" + eventLogOfStartedSuite("StackSpec", popsTest)
 
   private def rootAfterTheEventStreamOf(eventLogParts: String*): ConsolidatedRoot = {
     val consolidation = started()
@@ -66,7 +59,7 @@ final class NodesThatRanWithoutAClosingEventSpec extends AnyFeatureSpec with Giv
       consolidation.addRunOf(eventLog)
 
       Then("no suite of the run should be aborted")
-      consolidation.rootAfterEndingInto().abortedSuites shouldBe empty
+      consolidation.rootAfterEndingInto().namesOfAbortedSuites shouldBe empty
     }
   }
 }
