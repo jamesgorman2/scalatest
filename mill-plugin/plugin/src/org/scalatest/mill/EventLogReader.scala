@@ -12,6 +12,7 @@ import scala.concurrent.duration.FiniteDuration
 import scala.util.Failure
 import scala.util.Success
 import scala.util.Try
+import scala.util.control.NonFatal
 
 private[mill] final class EventLogReader(
     eventLogFile: EventLogFile,
@@ -22,7 +23,7 @@ private[mill] final class EventLogReader(
 ) {
 
   @volatile private var workerEnd: Option[EventLogReader.WorkerEnd] = None
-  private val reading: FutureTask[Option[EndedRun]] = new FutureTask(() => read())
+  private val reading: FutureTask[EventLogReader.StreamEnd] = new FutureTask(() => read())
   private val thread: Thread = new Thread(reading, EventLogReader.threadName(eventLogFile))
   thread.setDaemon(true)
 
@@ -35,29 +36,34 @@ private[mill] final class EventLogReader(
   // that then finds no event log file adds no process that ended before any run existed in it.
   def workerEndIsUnknown(): Unit = endWorker(EventLogReader.WorkerEnd.Unknown)
 
-  // Returns the run the reader added, if it added one, or throws what reading threw. A reader that was never started
-  // has added nothing.
-  def awaitStreamEnd(): Option[EndedRun] = {
+  // A failure while reading a run still gives the run, so that the worker's end reaches it. A fatal error is rethrown.
+  // A reader that was never started has added nothing.
+  def awaitStreamEnd(): EventLogReader.StreamEnd = {
     thread.join()
     if (!reading.isDone)
-      None
+      EventLogReader.StreamEnd.nothingAdded
     else
       try {
         reading.get()
       } catch {
+        case thrown: ExecutionException if NonFatal(thrown.getCause) => EventLogReader.StreamEnd(addedRun = None, failure = Some(thrown.getCause))
         case thrown: ExecutionException => throw thrown.getCause
       }
   }
 
-  private def read(): Option[EndedRun] =
+  private def read(): EventLogReader.StreamEnd =
     awaitEventLogFile() match {
-      case EventLogReader.EventLogFileArrival.Appeared =>
-        Some(addRun(readRun))
+      case EventLogReader.EventLogFileArrival.Appeared => {
+        // `addRun` rethrows what its callback throws, and then returns no run.
+        var readFailure = Option.empty[Throwable]
+        val run = addRun(feed => readFailure = Try(readRun(feed)).failed.toOption)
+        EventLogReader.StreamEnd(addedRun = Some(run), failure = readFailure)
+      }
       case EventLogReader.EventLogFileArrival.WillNotAppear => {
         if (workerEnd.contains(EventLogReader.WorkerEnd.StartedAProcess)) {
           addProcessEndedBeforeAnyRun()
         }
-        None
+        EventLogReader.StreamEnd.nothingAdded
       }
     }
 
@@ -138,6 +144,12 @@ private[mill] object EventLogReader {
   def threadName(eventLogFile: EventLogFile): String = s"scalatest event log reader: ${eventLogFile.name}"
 
   private val retriedOpens: Int = 500
+
+  final case class StreamEnd(addedRun: Option[EndedRun], failure: Option[Throwable])
+
+  object StreamEnd {
+    val nothingAdded: StreamEnd = StreamEnd(addedRun = None, failure = None)
+  }
 
   private enum WorkerEnd {
     case StartedAProcess

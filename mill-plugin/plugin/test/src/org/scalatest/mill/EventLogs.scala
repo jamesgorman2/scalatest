@@ -18,6 +18,8 @@ private[mill] object EventLogs {
 
   val runWithUndecodableLine: String = s"$runStarted\n$undecodableLine\n$runEndedCompleted\n"
 
+  val completedRunThenUndecodableLine: String = s"$completedRun$undecodableLine\n"
+
   def addRunReading(consolidation: Consolidation, module: ModuleName, eventLog: Seq[String]): Unit =
     consolidation.addRun(module)(feed => eventLog.foreach(line => feed.add(RunEvent.decode(line))))
 

@@ -51,7 +51,7 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers with Tim
 
     private def stateAfter(workerEnd: => Unit): ConsolidationState = {
       workerEnd
-      reader.awaitStreamEnd()
+      reader.awaitStreamEnd().failure.foreach(throwable => throw throwable)
       consolidationUnderTest.end()
     }
   }
@@ -119,8 +119,7 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers with Tim
         val reading = new Reading(InMemoryEventLogFile.neverOpening(holding = completedRun))
         reading.processExited.set(true)
         reading.reader.start()
-        reading.reader.workerHasEnded(WorkerProcess.EndedWithResult)
-        a[FileNotFoundException] should be thrownBy reading.reader.awaitStreamEnd()
+        a[FileNotFoundException] should be thrownBy reading.stateAfterEnd()
       }
     }
 
@@ -167,7 +166,7 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers with Tim
     }
 
     "a line cannot be decoded" should {
-      "make the reader throw, naming the line and why it cannot be decoded" in {
+      "give what reading threw, naming the line and why it cannot be decoded" in {
         val reading = new Reading(InMemoryEventLogFile.holding(runWithUndecodableLine))
         reading.reader.start()
         val thrown = intercept[MalformedTestEventLogException](reading.stateAfterEnd())
@@ -187,7 +186,7 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers with Tim
       "give no run once awaited, at once" in {
         val reading = new Reading(InMemoryEventLogFile.holding(completedRun))
         implicit val signaler: Signaler = ThreadSignaler
-        failAfter(firstWatchTimeout)(reading.reader.awaitStreamEnd()) shouldBe None
+        failAfter(firstWatchTimeout)(reading.reader.awaitStreamEnd()) shouldBe EventLogReader.StreamEnd.nothingAdded
       }
     }
   }

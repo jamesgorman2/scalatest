@@ -40,12 +40,12 @@ private[mill] final class WorkerRun(
     ended.foreach(_ => capture.endStreams())
     tellReaderOfEnd(ended)
     val startedUncaptured = ended.toOption.exists(_.started) && startReadingLate()
-    val reading = if (closeReader()) Try(reader.awaitStreamEnd()) else Success(None)
+    val streamEnd = if (closeReader()) reader.awaitStreamEnd() else EventLogReader.StreamEnd.nothingAdded
     // Where Mill's future failed, whether the worker wrote its result is unknown, so its run keeps the outcome its
     // event stream gives.
     for {
       process <- ended.toOption
-      run <- reading.toOption.flatten
+      run <- streamEnd.addedRun
     } {
       WorkerRun.tellHowWorkerEnded(run, process)
     }
@@ -53,7 +53,7 @@ private[mill] final class WorkerRun(
     if (startedUncaptured) {
       consolidation.addModuleFailure(module, s"Capturing the output of $workerName failed: the worker ran outside the test command's capture, so its output went to Mill's console")
     }
-    reading.failed.foreach(throwable => consolidation.addModuleFailure(module, s"Reading the event log of $workerName failed: $throwable"))
+    streamEnd.failure.foreach(throwable => consolidation.addModuleFailure(module, s"Reading the event log of $workerName failed: $throwable"))
     WorkerRun.Ending.of(ended)
   }
 
