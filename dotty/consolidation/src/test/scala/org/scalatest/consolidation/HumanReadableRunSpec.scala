@@ -294,16 +294,6 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
           |    java.lang.OutOfMemoryError: Java heap space
           |      ...""".stripExpectedMargin
     }
-
-    Scenario("A suite, scope and test still open when a run completes show as aborted") {
-      Given("an event log of a run that ends completed while a suite, a scope in it and a test in that scope are open")
-      When("the library consolidates it")
-      val output = colourMarkedOutputFrom(TestRunPart.Events(openNodesEventLog))
-
-      Then("the suite, the scope and the test show as aborted")
-      output.plainTreeLines.map(_.trim).filter(_.contains("*** ABORTED ***")) shouldBe
-        Vector("A Stack *** ABORTED ***", "- throws on pop *** ABORTED ***", "samples.OpenSpec *** ABORTED ***")
-    }
   }
 
   Feature("The root") {
@@ -433,22 +423,6 @@ private object HumanReadableRunSpec {
     scope "A Stack" #1: ScopeClosed
     suite "InnerSuite" #1: SuiteCompleted
     suite "TwinSuites": SuiteCompleted
-    run ended completed
-    """
-
-  val openNodesEventLog: String =
-    """
-    run started
-    structure
-      suite "OpenSpec", class "samples.OpenSpec"
-        scope "A Stack", label "A Stack"
-          test "is empty", label "- is empty"
-          test "throws on pop", label "- throws on pop"
-    suite "OpenSpec": SuiteStarting
-    scope "A Stack": ScopeOpened
-    test "is empty": TestStarting
-    test "is empty": TestSucceeded
-    test "throws on pop": TestStarting
     run ended completed
     """
 

@@ -77,10 +77,7 @@ private[consolidation] final case class RecordedExecution(
   def failureEnding: Option[FailureEnding] = closingEvent.collect { case failure: DecodedEvent.NodeFailure => FailureEnding.of(failure) }
 
   def outcome(abortedWithoutClosingEvent: Boolean): Option[NodeOutcome] =
-    closingEvent match {
-      case Some(closing) => NodeOutcome.carriedBy(closing)
-      case None => NodeOutcome.abortedWhere(abortedWithoutClosingEvent)
-    }
+    closingEvent.fold(NodeOutcome.abortedWhere(abortedWithoutClosingEvent))(NodeOutcome.carriedBy)
 }
 
 /**
