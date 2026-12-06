@@ -234,6 +234,13 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
+    "a suite that a test ran was never opened and has no closing event, and the event stream has ended" should {
+      "abort the suite" in {
+        val eventLog = outerSpecRunOfHelperSpecWhose("""test "helps": TestStarting""", """test "helps": TestSucceeded""")
+        outcomeOf("HelperSpec", eventLog) shouldBe Some(NodeOutcome.Aborted)
+      }
+    }
+
     "a test opened below a suite that was never opened and has no closing event, in a run that completed" should {
       "abort the completed run" in {
         abortsACompletedRun("helps", outerSpecRunOfHelperSpecWhose("""test "helps": TestStarting""")) shouldBe true

@@ -19,9 +19,8 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
     consolidation.rootAfterEndingInto()
   }
 
-  private def yesOrNo(answer: Boolean): String = if (answer) "yes" else "no"
-
-  private final case class TestOutcomeExample(outcome: String, closingEvent: String, failed: Boolean)
+  private def addRunOfStackSpecWherePopsEndedWith(consolidation: Consolidation, closingEvent: String): Unit =
+    addRunOfStackSpec(consolidation, popsInStackSpec, """test "pops": TestStarting""", s"""test "pops": $closingEvent""", stackSpecCompleted)
 
   Feature("Failed nodes") {
     info("Each node of the consolidated output is the root, a module, a run, a suite, a scope or a test.")
@@ -33,25 +32,31 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
     info("Rule: A node with a failing outcome fails")
     info("A failing outcome is any outcome other than succeeded, ignored or pending.")
 
-    info("Examples: A failing outcome and an outcome that is not failing")
-    Vector(
-      TestOutcomeExample(outcome = "canceled", closingEvent = "TestCanceled", failed = true),
-      TestOutcomeExample(outcome = "pending", closingEvent = "TestPending", failed = false)
-    ).foreach { example =>
-      Scenario(s"Whether a test failed follows from whether its outcome is a failing outcome: ${example.outcome}") {
-        val consolidation = started()
-        Given(s"test `pops` of suite `StackSpec` in `core.test` ended ${example.outcome}")
-        addRunOfStackSpec(consolidation, popsInStackSpec, """test "pops": TestStarting""", s"""test "pops": ${example.closingEvent}""", stackSpecCompleted)
+    Scenario("A canceled test has failed") {
+      val consolidation = started()
+      Given("test `pops` of suite `StackSpec` ended canceled")
+      addRunOfStackSpecWherePopsEndedWith(consolidation, "TestCanceled")
 
-        val root = whenTheConsolidationEnds(consolidation)
+      val root = whenTheConsolidationEnds(consolidation)
 
-        Then(s"whether test `pops` failed should be ${yesOrNo(example.failed)}")
-        root.nodeNamed("pops").failed shouldBe example.failed
-      }
+      Then("test `pops` should have failed")
+      root.nodeNamed("pops").failed shouldBe true
+    }
+
+    Scenario("A pending test has not failed") {
+      val consolidation = started()
+      Given("test `pops` of suite `StackSpec` ended pending")
+      addRunOfStackSpecWherePopsEndedWith(consolidation, "TestPending")
+
+      val root = whenTheConsolidationEnds(consolidation)
+
+      Then("test `pops` should not have failed")
+      root.nodeNamed("pops").failed shouldBe false
     }
 
     info("Rule: A node to which an error is attached fails")
-    info("Errors, such as a module's compilation error, are attached only to the root and to modules.")
+    info("Errors are attached only to the root and to modules.")
+    info("An error attached to the root or to a module, such as a module's compilation error, is what the JSON output records as a failure of that node.")
     info("A message that carries an exception is not an error attached to its node.")
 
     Scenario("A module to which a compilation error is attached has failed") {
@@ -81,11 +86,11 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
     }
 
     info("Rule: A node with a failed child fails")
-    info("A node's outcome does not change when one of its children fails.")
+    info("A node takes no outcome from a failed child.")
 
     Scenario("A failed test fails every node above it") {
       val consolidation = started()
-      Given("test `pops` in scope `A Stack` of suite `StackSpec`, in run 1 of `core.test`, failed")
+      Given("test `pops` in scope `A Stack` of suite `StackSpec`, in run 1 of `core.test`, has failed")
       val popsInAStack =
         """
         scope "A Stack", label "A Stack"

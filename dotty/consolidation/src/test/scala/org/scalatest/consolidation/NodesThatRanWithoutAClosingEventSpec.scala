@@ -43,33 +43,6 @@ final class NodesThatRanWithoutAClosingEventSpec extends AnyFeatureSpec with Giv
       root.nodeNamed("pops").execution.outcome shouldBe Some(NodeOutcome.Aborted)
     }
 
-    Scenario("A suite that a test ran is aborted where it has no closing event") {
-      Given("test `runs the helper` of suite `OuterSpec` ran suite `HelperSpec`")
-      val ranTheHelper =
-        """
-        run started
-        structure
-          suite "OuterSpec", class "samples.OuterSpec"
-            test "runs the helper", label "- runs the helper"
-        suite "OuterSpec": SuiteStarting
-        test "runs the helper": TestStarting
-        structure under test "runs the helper"
-          suite "HelperSpec", class "samples.HelperSpec"
-            test "helps", label "- helps"
-        test "helps": TestStarting
-        test "helps": TestSucceeded
-        test "runs the helper": TestSucceeded
-        """
-      And("suite `HelperSpec` has no closing event")
-      And("the run reported that it completed")
-      val completed = Vector("""suite "OuterSpec": SuiteCompleted""", "run ended completed")
-
-      val root = rootAfterTheEventStreamOf((ranTheHelper +: completed)*)
-
-      Then("suite `HelperSpec` should be aborted")
-      root.nodeNamed("HelperSpec").execution.outcome shouldBe Some(NodeOutcome.Aborted)
-    }
-
     Scenario("An opened test is aborted in a run that does not finish") {
       Given("test `pops` of suite `StackSpec` was opened")
       val startedPops = """test "pops": TestStarting"""
