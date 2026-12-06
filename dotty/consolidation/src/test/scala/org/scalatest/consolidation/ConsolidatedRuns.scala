@@ -86,12 +86,6 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     def topLevelSuites: Vector[AssembledNode] = root.runs.flatMap(_.eventStream.topLevelSuites)
 
     def nodeNamed(name: String): AssembledNode = nodeNamedAmong(topLevelSuites, name)
-
-    def namesOfAbortedSuites: Vector[String] =
-      topLevelSuites
-        .flatMap(_.withDescendants)
-        .filter(node => node.kind == NodeKind.Suite && node.execution.outcome.contains(NodeOutcome.Aborted))
-        .map(_.name)
   }
 
   def nodeNamedAmong(topLevelSuites: Vector[AssembledNode], name: String): AssembledNode =

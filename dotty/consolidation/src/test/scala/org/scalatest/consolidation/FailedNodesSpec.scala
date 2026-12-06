@@ -28,9 +28,7 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
   Feature("Failed nodes") {
     info("Each node of the consolidated output is the root, a module, a run, a suite, a scope or a test.")
     info("A node fails only where it has a failing outcome, has a failure attached, or has a failed child.")
-    info(
-      "Whether a node failed is a yes-or-no fact about the node, separate from its outcome: a suite that completed has no outcome and can still have failed."
-    )
+    info("Whether a node failed is a yes-or-no fact about the node, separate from its outcome.")
 
     info("Rule: A node with a failing outcome fails")
     info("A failing outcome is any outcome other than succeeded, ignored or pending.")
@@ -90,7 +88,7 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
 
     info("Rule: The module of a process that ends before any run exists in it has a failure attached")
 
-    Scenario("A process of a module that ends before any run exists in it leaves a failure on the module") {
+    Scenario("A module has a failure attached where one of its processes ends before any run exists in that process") {
       val consolidation = started()
       When("a process of `core.test` ends before any run exists in it")
       consolidation.addProcessEndedBeforeAnyRun(module)
@@ -100,7 +98,6 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
     }
 
     info("Rule: A node with a failed child fails")
-    info("A node takes no outcome from a failed child.")
 
     Scenario("A failed test fails every node above it") {
       val consolidation = started()
@@ -126,7 +123,19 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       )
       Then(s"each of these nodes should have failed:\n${DataTable.of("node")(whetherEachNodeFailed.map((node, _) => Vector(node))*)}")
       whetherEachNodeFailed.filterNot((_, failed) => failed).map((node, _) => node) shouldBe empty
-      info("But suite `StackSpec` should have no outcome")
+    }
+
+    info("Rule: Failing because of a failed child gives a node no outcome")
+
+    Scenario("A completed suite whose test has failed has no outcome") {
+      val consolidation = started()
+      Given("test `pops` of suite `StackSpec` has failed")
+      And("suite `StackSpec` completed")
+      addRunOfStackSpecWherePopsEndedWith(consolidation, "TestFailed")
+
+      val root = whenTheConsolidationEnds(consolidation)
+
+      Then("suite `StackSpec` should have no outcome")
       root.nodeNamed("StackSpec").execution.outcome shouldBe None
     }
 
@@ -155,7 +164,7 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
 
       whenTheConsolidationEnds(consolidation)
 
-      Then("the consolidation state should not be failed")
+      Then("Priya's test command should not fail")
       consolidation.state.failed shouldBe false
     }
   }

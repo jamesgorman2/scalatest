@@ -4,17 +4,20 @@ import org.scalatest.GivenWhenThen
 import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
+import org.scalatest.tools.DistributedTestRunnerSuite
 
-final class NodesThatRanWithoutAClosingEventSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with EmittedRuns {
+final class NodesThatRanWithoutAClosingEventSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
 
   private val stackSpecWithPops: String = "run started\n" + eventLogOfStartedSuite("StackSpec", popsTest)
 
-  private def rootAfterTheEventStreamOf(eventLogParts: String*): ConsolidatedRoot = {
+  private def rootAfter(whenStep: String, eventLogParts: String*): ConsolidatedRoot = {
     val consolidation = started()
-    When("the run's event stream ends")
+    When(whenStep)
     consolidation.addRunOf(eventLogParts.map(TestRunPart.Events(_))*)
     consolidation.rootAfterEndingInto()
   }
+
+  private def rootAfterTheEventStreamOf(eventLogParts: String*): ConsolidatedRoot = rootAfter("the run's event stream ends", eventLogParts*)
 
   Feature("Nodes that ran without a closing event") {
     info(
@@ -40,26 +43,31 @@ final class NodesThatRanWithoutAClosingEventSpec extends AnyFeatureSpec with Giv
       Given("test `pops` of suite `StackSpec` was opened")
       val startedPops = """test "pops": TestStarting"""
       And("test `pops` has no closing event")
-      And("the run's event stream does not record how the run ended")
 
-      val root = rootAfterTheEventStreamOf(stackSpecWithPops, startedPops)
+      val root = rootAfter("the run does not finish", stackSpecWithPops, startedPops)
 
       Then("test `pops` should be aborted")
       root.nodeNamed("pops").execution.outcome shouldBe Some(NodeOutcome.Aborted)
     }
 
     Scenario("A pseudo-suite with no closing event is not aborted") {
-      Given("suite `StackSpec` mixes in `OneInstancePerTest`")
-      And("each test of suite `StackSpec` ran in a per-test instance that has no closing event")
-      And("suite `StackSpec` completed")
-      val eventLog = eventLogOfFrameworkRun(Seq(classOf[samples.StackSpec]))
-      val consolidation = started()
+      Given("the pseudo-suite `DistributedTestRunnerSuite` ran")
+      val pseudoSuiteRanPops =
+        s"""
+        run started
+        structure
+          suite "DistributedTestRunnerSuite", class "${classOf[DistributedTestRunnerSuite].getName}"
+            test "pops", label "- pops"
+        test "pops": TestStarting
+        test "pops": TestSucceeded
+        run ended completed
+        """
+      And("suite `DistributedTestRunnerSuite` has no closing event")
 
-      When("the run's event stream ends")
-      consolidation.addRunOf(eventLog)
+      val root = rootAfterTheEventStreamOf(pseudoSuiteRanPops)
 
-      Then("no suite of the run should be aborted")
-      consolidation.rootAfterEndingInto().namesOfAbortedSuites shouldBe empty
+      Then("suite `DistributedTestRunnerSuite` should not be aborted")
+      root.nodeNamed("DistributedTestRunnerSuite").execution.outcome should not be Some(NodeOutcome.Aborted)
     }
   }
 }

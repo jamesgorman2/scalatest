@@ -16,12 +16,14 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
     And("test `pops` has no closing event")
   }
 
-  private def runAfterTheEventStreamOf(eventLogParts: String*): ConsolidatedRun = {
+  private def runAfter(whenStep: String, eventLogParts: String*): ConsolidatedRun = {
     val consolidation = started()
-    When("the run's event stream ends")
+    When(whenStep)
     consolidation.addRunOf(eventLogParts.map(TestRunPart.Events(_))*)
     consolidation.rootAfterEndingInto().onlyRunOfCoreTest
   }
+
+  private def runAfterTheEventStreamOf(eventLogParts: String*): ConsolidatedRun = runAfter("the run's event stream ends", eventLogParts*)
 
   private def shouldBeAbortedWithReasonProcessFailed(run: ConsolidatedRun): Unit = {
     Then("the run should be aborted with reason process failed")
@@ -29,6 +31,7 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
   }
 
   Feature("Runs aborted with reason process failed") {
+    info("The consolidation aborts a run with reason process failed in each case that a Rule of this Feature states.")
     info("A suite, scope or test ran where an event that ScalaTest sends reports it or a node below it. A node's closing event is the event that reports how that node ended.")
     info(
       "A suite, scope or test is opened where an event that ScalaTest sends reports that the node started. A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened."
@@ -37,9 +40,7 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
     info("Rule: A run that does not finish is aborted with reason process failed")
 
     Scenario("A run that does not finish is aborted with reason process failed") {
-      Given("the event stream of the run of `core.test` does not record how the run ended")
-
-      val run = runAfterTheEventStreamOf("run started")
+      val run = runAfter("the run of `core.test` does not finish", "run started")
 
       shouldBeAbortedWithReasonProcessFailed(run)
     }
