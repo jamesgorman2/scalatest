@@ -29,16 +29,17 @@ final class Consolidation private[consolidation](
 
   /**
    * The consolidation state, read without waiting for the consolidation's lock. It becomes failed, and stays failed,
-   * once any node has failed (see [[ConsolidatedRoot#failed]]):
-   *   - as soon as a run's event stream reports a test as failed or canceled, a suite as aborted, or the run itself as
-   *     aborted or stopped, before the run's event stream ends;
-   *   - as soon as a failure is attached to a module or to the root; and
-   *   - for a node whose outcome is decided only once its run's event stream has ended, such as a test that has not run,
-   *     once it has ended, or once the run's test worker has ended without writing its result (see
+   * once any node has failed (see [[ConsolidatedRoot#failed]]). A node's failure fails the state:
+   *   - when a run's event stream reports a test as failed or canceled, a suite as aborted, or the run as aborted or
+   *     stopped, without waiting for the event stream to end;
+   *   - when a failure is attached to a module or to the root;
+   *   - when a run's event stream ends, for a node whose outcome is decided only then, such as a test that has not run;
+   *     and
+   *   - when the test worker of a run that reported that it completed ends without writing its result (see
    *     [[RunFeed#workerEnded]]).
    *
-   * While a run's event stream has not ended, a suite, scope or test that has not run, or that has no closing event,
-   * does not fail the state.
+   * Until its run's event stream ends, a suite, scope or test that has not run, or that has no closing event, does not
+   * fail the state.
    */
   def state: ConsolidationState = currentState
 
@@ -75,8 +76,8 @@ final class Consolidation private[consolidation](
     }
 
   /**
-   * The modules whose node has failed (see [[ConsolidatedModule#failed]]), ordered by name. A module is returned from the
-   * moment its failure fails the consolidation state (see [[state]]). A failure attached to the root returns no module.
+   * The modules that have failed (see [[ConsolidatedModule#failed]]), ordered by name. A module is returned from the
+   * moment it fails the consolidation state (see [[state]]). A failure attached to the root adds no module.
    */
   def modulesFailingTheTestCommand: Vector[ModuleName] =
     synchronized {
@@ -369,7 +370,7 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
    * or after the run's event stream ends. Calling it again with the same value changes nothing.
    *
    * A run that reported that it completed, and whose worker ended without writing its result, is aborted with reason
-   * process failed once its event stream has ended. The run and its module have then failed, and its module has ended
+   * process failed once its event stream has ended. The run and its module have then failed, and the module has ended
    * abnormally. A run that reported that it aborted or stopped keeps that outcome. A run for which this is never called
    * keeps the outcome its event stream gives.
    *
