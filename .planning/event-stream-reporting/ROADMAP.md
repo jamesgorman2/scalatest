@@ -283,7 +283,7 @@ Risks:
 
 ## Deferred
 
-- A marker trait that lets users declare a suite of their own that exists only to run another suite's tests, so that the suite is not aborted where it ran and has no closing event (`SPECIFICATION.md` R-095b). Every suite that ran and has no closing event is aborted, whoever created it.
+- A marker trait that lets users declare a suite of their own that exists only to run another suite's tests, so that, where the suite ran and has no closing event, the suite is not aborted and does not abort a run that reported that it completed. Every suite that ran and has no closing event is aborted, whoever created it, and aborts a run that reported that it completed unless `SPECIFICATION.md` R-102 exempts the suite.
 - Showing a test that ran more than once, such as one a retry wrapper reruns, as one line in the human-readable output. Each time it ran is shown as its own line.
 - Mill retrying the test command's nested evaluation of the modules' tests, as where another launcher shares the daemon (`decisions/architecture-running-tests.md`). The retried tests run a second time into the same consolidation.
 - Distinguishing suites that share a suite name but have different IDs, and relating runs of one suite ID under different suite names, in both the human-readable and JSON outputs. Siblings are ordered by suite name (R-105), so the former interleave indistinguishably by start order and the latter are not recognisable as the same suite.
