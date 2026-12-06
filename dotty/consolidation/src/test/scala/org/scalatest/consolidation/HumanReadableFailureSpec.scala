@@ -93,9 +93,7 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
           |  [info] checked""".stripExpectedMargin
       )
       val lines = output.unindentedTreeLines
-      val testLine = lines.find(_.contains("- must have size 0 !!! CANCELED !!!")).getOrElse(fail("no line shows the test"))
-      val messageLine = lines.find(_.contains("no stack (StackFlatSpec.scala:7)")).getOrElse(fail("no line shows the message"))
-      colourMarkerOf(messageLine) shouldBe colourMarkerOf(testLine)
+      colourMarkerOf(lineHolding(lines, "no stack (StackFlatSpec.scala:7)")) shouldBe colourMarkerOf(lineHolding(lines, "- must have size 0 !!! CANCELED !!!"))
     }
 
     Scenario("A failure whose message differs from its `StackDepth` throwable's shows its own message with the failed code's file and line") {

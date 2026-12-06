@@ -210,10 +210,9 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
       val lines = outputOfRunHolding(suite).unindentedTreeLines
 
       Then("the second line of the scope's label is coloured like its first, with its own colour codes")
-      val firstLine = lines.find(_.contains("A calculator")).getOrElse(fail("no line holds the scope's label"))
-      val secondLine = lines.find(_.contains("in base 2")).getOrElse(fail("no line holds the second line of the scope's label"))
-      colourMarkerOf(secondLine) should not be empty
-      colourMarkerOf(secondLine) shouldBe colourMarkerOf(firstLine)
+      val secondLineMarker = colourMarkerOf(lineHolding(lines, "in base 2"))
+      secondLineMarker shouldBe defined
+      secondLineMarker shouldBe colourMarkerOf(lineHolding(lines, "A calculator"))
     }
   }
 

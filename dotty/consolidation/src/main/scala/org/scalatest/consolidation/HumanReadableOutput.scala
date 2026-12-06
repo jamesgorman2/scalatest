@@ -65,7 +65,6 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
       shownRuns.flatMap(runLines(_, depth + 1)) ++ outcomeAndAttachmentLines(moduleAbortedLine, module.outcome, module.attachments, depth + 1)
   }
 
-  // The line that heads the root, a module or a run.
   private def headingLines(text: String, duration: Option[Duration], failed: Boolean, depth: Int): Vector[OutputLine] =
     inRedWhereFailed(failed, linesOf(withDuration(text, duration), depth, AnsiCyan))
 

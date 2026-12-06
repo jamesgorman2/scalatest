@@ -326,8 +326,10 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
       scopeNode("A calculator", BuiltExecution.aborted)(testNode("adds", BuiltExecution.succeeded)).copy(label = "A calculator\nin base 2")
     )
 
-  /** The colour marker that opens a colour-marked line, such as `{red}`, or `""` where the line opens with none. */
-  def colourMarkerOf(line: String): String = if (line.startsWith("{")) line.take(line.indexOf('}') + 1) else ""
+  def colourMarkerOf(line: String): Option[String] = Option.when(line.startsWith("{"))(line.take(line.indexOf('}') + 1))
+
+  def lineHolding(lines: Vector[String], text: String): String =
+    lines.find(_.contains(text)).getOrElse(fail(s"no line of the human-readable output holds `$text`"))
 
   def runOfCalculatorSuite(events: String*): TestRunPart = runOfCalculatorSuiteEndingWith(completedRunEnding, events*)
 

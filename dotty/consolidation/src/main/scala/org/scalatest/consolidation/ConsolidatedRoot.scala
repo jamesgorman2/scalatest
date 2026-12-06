@@ -12,10 +12,10 @@ private[consolidation] trait ConsolidatedNode {
    * True where the node has a failing outcome, has a failure attached, or has a child that failed. Every outcome other
    * than `Succeeded`, `Ignored` and `Pending` is failing.
    */
-  def failed: Boolean = failedOnceWorkedOut
+  def failed: Boolean = hasFailed
 
   // Each node's children are fixed when it is built, so the answer is worked out once, not once for each ancestor.
-  private lazy val failedOnceWorkedOut: Boolean = outcome.exists(_.isFailing) || failureAttached || childFailed
+  private lazy val hasFailed: Boolean = outcome.exists(_.isFailing) || failureAttached || childFailed
 }
 
 private[consolidation] final case class ConsolidatedRun(number: RunNumber, assembled: AssembledRun) {

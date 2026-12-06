@@ -33,9 +33,6 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
     lines.headOption.getOrElse(fail(s"no line of the human-readable output reads `$text`"))
   }
 
-  private def lineHolding(lines: Vector[String], text: String): String =
-    lines.find(_.contains(text)).getOrElse(fail(s"no line of the human-readable output holds `$text`"))
-
   private def linesOfScopeAStack(root: ConsolidatedRoot): Vector[String] =
     plainLinesUnder(FilteringCharacter.SucceededTests)(root).filter(_.startsWith("A Stack"))
 
