@@ -210,11 +210,11 @@
           "type": "boolean"
         },
         "outcome": {
-          "description": "The run's outcome where it aborted or stopped. A run that does not finish, whose event stream ends without recording how the run ended, is `aborted`. Absent where the run completed.",
+          "description": "The run's outcome where it aborted or stopped: `stopped` where the run's event stream records that it stopped, and `aborted` where the event stream records that it aborted or where `reason` is present. Absent otherwise, as where the run completed.",
           "enum": ["aborted", "stopped"]
         },
         "reason": {
-          "description": "Why the run aborted, `processFailed`, on a run that does not finish. Its `outcome` is `aborted`.",
+          "description": "Why the run aborted, `processFailed`, where: the run does not finish, as its event stream does not record how it ended; its event stream records that it completed, and its test worker then ended without writing the worker's result for Mill, the record of the worker's tests that the worker writes for Mill as it ends normally; or its event stream records that it completed while a suite, scope or test that ran in it, other than a pseudo-suite or a suite that was never opened, has no closing event and is not below a suite whose closing event is `SuiteAborted`. `testNode` defines ran, opened, closing event and pseudo-suite. Its `outcome` is `aborted`.",
           "const": "processFailed"
         },
         "message": {
@@ -343,7 +343,7 @@
       "additionalProperties": false
     },
     "testNode": {
-      "description": "A suite, scope or test: one execution of it, so a node that ran more than once is one node for each time it ran. A node's opening event is the first `SuiteStarting`, `ScopeOpened` or `TestStarting` that reports it. Its closing event is the event that reports how the node ended. No node's outcome is rolled up from its children.",
+      "description": "A suite, scope or test: one execution of it, so a node that ran more than once is one node for each time it ran. A node ran where an event that ScalaTest sends reports it or a node below it. Its opening event is the first `SuiteStarting`, `ScopeOpened` or `TestStarting` that reports it, and it is opened where it has one. Its closing event is the event that reports how the node ended. A pseudo-suite is a suite that ScalaTest creates only to run another suite's tests, such as `DistributedTestRunnerSuite`. No node's outcome is rolled up from its children.",
       "type": "object",
       "properties": {
         "kind": {
@@ -371,7 +371,7 @@
           "type": "boolean"
         },
         "outcome": {
-          "description": "How the node ended, in ScalaTest's spelling: a test's may be any of these, a scope's `pending` or `aborted`, and a suite's `aborted`. A node with an opening event and no closing event is `aborted`. Absent where the node has none, as on a suite that completed.",
+          "description": "How the node ended, in ScalaTest's spelling: a test's may be any of these, a scope's `pending` or `aborted`, and a suite's `aborted`. A node that ran and has no closing event, other than a pseudo-suite, is `aborted` once its run's event stream has ended, whatever the run's outcome and whether or not the node was opened. The schema accepts `aborted` on every suite, scope or test that ran and has no closing event, whether or not it was opened. Absent where the node has none, as on a suite that completed.",
           "enum": ["succeeded", "failed", "canceled", "ignored", "pending", "aborted"]
         },
         "reason": {
