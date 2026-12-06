@@ -23,6 +23,12 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers with Tim
 
   private val firstWatchTimeout: FiniteDuration = 30.seconds
 
+  private final class EventLogFileThatThrowsOnOpen(thrown: Throwable) extends EventLogFile {
+    val name: String = "event log file that throws on open"
+    def exists: Boolean = true
+    def open(): EventLogInput = throw thrown
+  }
+
   private final class Reading(eventLogFile: EventLogFile) {
     private val consolidationUnderTest = new ConsolidationUnderTest
     val consolidation: Consolidation = consolidationUnderTest.consolidation
@@ -115,7 +121,7 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers with Tim
     }
 
     "the event log file never opens" should {
-      "fail with what opening it threw" in {
+      "give what opening it threw" in {
         val reading = new Reading(InMemoryEventLogFile.neverOpening(holding = completedRun))
         reading.processExited.set(true)
         reading.reader.start()
@@ -179,6 +185,35 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers with Tim
         intercept[MalformedTestEventLogException](reading.stateAfterEnd())
         reading.consolidation.end()
         reading.consolidation.state shouldBe ConsolidationState.EndedFailed
+      }
+    }
+
+    "reading the run fails" should {
+      "give the run alongside what reading threw" in {
+        val reading = new Reading(InMemoryEventLogFile.holding(runWithUndecodableLine))
+        reading.reader.start()
+        val streamEnd = reading.reader.awaitStreamEnd()
+        streamEnd.addedRun shouldBe defined
+        streamEnd.failure shouldBe defined
+      }
+    }
+
+    "opening the event log file throws a fatal error" should {
+      "rethrow it once awaited" in {
+        val reading = new Reading(new EventLogFileThatThrowsOnOpen(new LinkageError("a class cannot be loaded")))
+        reading.reader.start()
+        intercept[LinkageError](reading.reader.awaitStreamEnd()).getMessage shouldBe "a class cannot be loaded"
+      }
+    }
+
+    "adding the run throws" should {
+      "give what adding it threw, with no run" in {
+        val reading = new Reading(InMemoryEventLogFile.holding(completedRun))
+        reading.consolidation.end()
+        reading.reader.start()
+        val streamEnd = reading.reader.awaitStreamEnd()
+        streamEnd.addedRun shouldBe None
+        streamEnd.failure.map(_.getMessage) shouldBe Some("the consolidation has ended")
       }
     }
 
