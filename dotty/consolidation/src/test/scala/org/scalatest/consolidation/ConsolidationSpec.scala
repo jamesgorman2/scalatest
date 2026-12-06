@@ -311,6 +311,15 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
+    "given the end of a run's worker a second time" should {
+      "be refused, naming the run's module" in {
+        val feed = started().addRunOfWorker(runWithSucceededTest)
+        feed.workerEnded(wroteResult = false)
+        the[IllegalStateException] thrownBy feed.workerEnded(wroteResult = true) should have message
+          "the worker of a run under core.test has already ended"
+      }
+    }
+
     "given a captured line after the run's event stream has ended" should {
       "show the line under the run" in {
         val output = new HumanReadableLines

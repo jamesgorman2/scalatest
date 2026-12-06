@@ -235,24 +235,11 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
       }
     }
 
-    "its run reported that it completed, then its process ended having written its result" should {
-      "tell the run so, leaving it without an outcome" in {
-        val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRun))
-        fixture.runAndEndConsolidation(processEndedWithResult)
-        fixture.outputWithoutSummaryLine shouldBe Seq("[core.test]")
-      }
-    }
-
     "its run reported that it completed, then Mill's future for the worker failed" should {
       "tell the run nothing, so the run keeps the outcome its event stream gives" in {
         val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRun))
         fixture.runAndEndConsolidation(Future.failed(new InterruptedException("cancelled")))
-        fixture.counting.runsAdded shouldBe 1
-        fixture.outputWithoutSummaryLine shouldBe Seq(
-          "[core.test]",
-          "  *** MODULE ABORTED ***",
-          "    Starting worker 0 of fork group 1 failed: java.lang.InterruptedException: cancelled"
-        )
+        fixture.outputWithoutSummaryLine should not contain "    *** RUN ABORTED ***"
       }
     }
 

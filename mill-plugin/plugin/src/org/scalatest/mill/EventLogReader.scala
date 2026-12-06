@@ -37,8 +37,8 @@ private[mill] final class EventLogReader(
     failure.foreach(throwable => throw throwable)
   }
 
-  // Tells the run this reader added, if any, so call it once the reader has ended. A run's event stream ends when its
-  // process exits, which can be before Mill learns whether the worker wrote its result.
+  // Call once the reader has ended, so that the run it adds exists. Mill learns whether the worker wrote its result
+  // only after the worker's process exits, which can be after the run's event stream has ended.
   def tellRunWhetherWorkerWroteResult(wroteResult: Boolean): Unit = addedRun.foreach(_.workerEnded(wroteResult))
 
   private def readCapturingFailure(): Unit =

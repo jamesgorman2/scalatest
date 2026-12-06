@@ -358,10 +358,15 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
    * process failed once its event stream has ended, and its module has ended abnormally. A run that reported that it
    * aborted or stopped keeps that outcome. A run whose worker is never given keeps the outcome its event stream gives.
    *
-   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`.
+   *                                         Also if the run's worker has already been given. The message then names the
+   *                                         run's module, such as `the worker of a run under core.test has already ended`.
    */
   def workerEnded(wroteResult: Boolean): Unit =
     consolidation.feed {
+      if (run.get.workerHasEnded) {
+        throw new IllegalStateException(s"the worker of a run under ${ run.get.module.value } has already ended")
+      }
       run.set(run.get.withWorkerEnded(wroteResult))
       if (endedEventStream.get.nonEmpty) {
         endWith(run.get.assembledWholeEventStream)
