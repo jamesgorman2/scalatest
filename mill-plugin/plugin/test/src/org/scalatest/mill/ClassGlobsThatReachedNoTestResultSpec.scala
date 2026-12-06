@@ -21,8 +21,6 @@ final class ClassGlobsThatReachedNoTestResultSpec extends AnyFeatureSpec with Gi
 
   private val stackSpecWithAnOpenedTestThatHasNoClosingEvent: SampleSuite = SampleSuite("StackSpec", Seq(SampleTest.withoutClosingEvent("pushes")))
 
-  private val completedRunWithNoTestResult: Seq[String] = Seq(EventLogs.runStarted, EventLogs.runEndedCompleted)
-
   private def failuresOfCoreTestOnceTheLastTestWorkerEnds(consolidationUnderTest: ConsolidationUnderTest, workerEndings: Seq[WorkerRun.Ending]): Seq[String] = {
     JvmTestModuleRun.reportNoTestResultForClassGlobs(consolidationUnderTest.consolidation, coreTest, classGlobs, everyForkGroupLaidOut = true, workerEndings)
     consolidationUnderTest.end()
@@ -56,10 +54,8 @@ final class ClassGlobsThatReachedNoTestResultSpec extends AnyFeatureSpec with Gi
     Scenario("Class globs that reached no test result add an error where every test worker of the module wrote its result") {
       val consolidationUnderTest = givenTheBackground()
       Given("every other test worker of `core.test` ended having written its result")
-      EventLogs.addRunReading(consolidationUnderTest.consolidation, coreTest, completedRunWithNoTestResult)
 
       When("the last test worker of `core.test` ends having written its result")
-      EventLogs.addRunReading(consolidationUnderTest.consolidation, coreTest, completedRunWithNoTestResult)
       val failureMessages = failuresOfCoreTestOnceTheLastTestWorkerEnds(consolidationUnderTest, Seq(EndedWithResult, EndedWithResult))
 
       Then("the error for class globs that reached no test result should be attached to `core.test`")
