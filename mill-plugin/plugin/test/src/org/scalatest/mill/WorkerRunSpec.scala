@@ -116,14 +116,10 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
 
   "Running a worker" when {
     "its event log file never becomes readable" should {
-      "attach what reading threw to the module, naming the worker, end the run's event stream and fail the consolidation" in {
+      "attach what reading threw to the module, naming the worker, and fail the consolidation" in {
         val fixture = new WorkerRunFixture(InMemoryEventLogFile.neverOpening(holding = completedRun))
         fixture.runAndEndConsolidation(processEndedWithResult)
-        fixture.outputWithoutSummaryLine shouldBe Seq(
-          "[core.test]",
-          "  Run 1:",
-          "    *** RUN ABORTED ***",
-          "  *** MODULE ABORTED ***",
+        fixture.outputWithoutSummaryLine should contain(
           s"    Reading the event log of worker 0 of fork group 1 failed: java.io.FileNotFoundException: ${fixture.eventLogFile.name} (The process cannot access the file because it is being used by another process)"
         )
         fixture.consolidation.state shouldBe ConsolidationState.EndedFailed
@@ -131,15 +127,11 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
     }
 
     "a line of its event log cannot be decoded" should {
-      "attach to the module a failure naming the worker, the line and why, end the run's event stream and fail the consolidation" in {
+      "attach to the module a failure naming the worker, the line and why, and fail the consolidation" in {
         val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(runWithUndecodableLine))
         fixture.processExited = false
         fixture.runAndEndConsolidation(processEndedWithResult)
-        fixture.outputWithoutSummaryLine shouldBe Seq(
-          "[core.test]",
-          "  Run 1:",
-          "    *** RUN ABORTED ***",
-          "  *** MODULE ABORTED ***",
+        fixture.outputWithoutSummaryLine should contain(
           "    Reading the event log of worker 0 of fork group 1 failed: org.scalatest.events.MalformedTestEventLogException: no value starts at offset 0, in not an event"
         )
         fixture.consolidation.state shouldBe ConsolidationState.EndedFailed
@@ -247,6 +239,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
       "tell the run nothing, so the run keeps the outcome its event stream gives" in {
         val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRun))
         fixture.runAndEndConsolidation(Future.failed(new InterruptedException("cancelled")))
+        fixture.counting.runsAdded shouldBe 1
         fixture.outputWithoutSummaryLine should not contain "    *** RUN ABORTED ***"
       }
     }

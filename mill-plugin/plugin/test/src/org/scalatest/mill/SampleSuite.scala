@@ -9,7 +9,6 @@ import org.scalatest.events.TestClassName
 
 /**
  * @param failureWhenRun runs the test, and gives the message it fails with, or none where it succeeds
- * @param hasClosingEvent false where the run reports that the test started and never reports how it ended
  */
 private[mill] final class SampleTest(val name: String, val stdoutLines: Seq[String], failureWhenRun: () => Option[String], val hasClosingEvent: Boolean = true) {
 

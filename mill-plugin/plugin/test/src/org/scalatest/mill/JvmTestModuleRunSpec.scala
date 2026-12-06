@@ -223,7 +223,15 @@ final class JvmTestModuleRunSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "class globs are given, the JVM of a worker of the module ended without writing its result before any run existed in it, and no run of the module reported a test result" should {
+    "class globs are given, a worker of the module ended without writing its result, no failure is attached to the module, no run of it is aborted or stopped, and no run of it reported a test result" should {
+      "attach to the module the failure Mill's testOnly fails with" in {
+        val consolidationUnderTest =
+          consolidationEndedAfterReportingNoTestResult(addCompletedRunWithNoSuite, everyForkGroupLaidOut = true, Seq(EndedWithResult, EndedWithoutResult))
+        consolidationUnderTest.output should contain("    Test selector does not match any test: samples.Alpha1 samples.Beta*")
+      }
+    }
+
+    "class globs are given, a worker of the module ended without writing its result before any run existed in it, and no run of the module reported a test result" should {
       "not attach the failure Mill's testOnly fails with" in {
         val consolidationUnderTest =
           consolidationEndedAfterReportingNoTestResult(_.addProcessEndedBeforeAnyRun(module), everyForkGroupLaidOut = true, Seq(EndedWithoutResult))
