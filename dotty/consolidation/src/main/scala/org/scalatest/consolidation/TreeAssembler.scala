@@ -167,9 +167,8 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
 
   private def outcomeOf(node: StructureNode, execution: Option[RecordedExecution], started: Boolean): Option[NodeOutcome] =
     (node, execution) match {
-      case (_: StructureNode.Suite, _) =>
-        if (!started) NodeOutcome.notRunWhere(run.eventStreamEnded)
-        else execution.fold(NodeOutcome.abortedWhere(run.eventStreamEnded))(_.outcome(abortedIfNoClosingEvent = run.eventStreamEnded))
+      case (_: StructureNode.Suite, _) if !started => NodeOutcome.notRunWhere(run.eventStreamEnded)
+      case (_: StructureNode.Suite, None) => NodeOutcome.abortedWhere(run.eventStreamEnded)
       case (test: StructureNode.Test, None) => if (test.ignored) Some(NodeOutcome.Ignored) else NodeOutcome.notRunWhere(run.eventStreamEnded)
       case (_, None) => NodeOutcome.notRunWhere(run.eventStreamEnded)
       case (_, Some(execution)) => execution.outcome(abortedIfNoClosingEvent = run.eventStreamEnded)
