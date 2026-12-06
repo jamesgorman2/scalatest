@@ -128,15 +128,15 @@ private[consolidation] trait ConsolidatedNode {
 
   def outcome: Option[NodeOutcome]
 
-  protected def errorAttached: Boolean
+  protected def failureAttached: Boolean
 
   protected def childFailed: Boolean
 
   /**
-   * True where the node has a failing outcome, has an error attached, or has a child that failed. Every outcome other
+   * True where the node has a failing outcome, has a failure attached, or has a child that failed. Every outcome other
    * than `Succeeded`, `Ignored` and `Pending` is failing.
    */
-  final lazy val failed: Boolean = outcome.exists(_.isFailing) || errorAttached || childFailed
+  final lazy val failed: Boolean = outcome.exists(_.isFailing) || failureAttached || childFailed
 }
 
 private[consolidation] final case class OrderedChildren(inDeclaredOrder: Vector[StructureNode], unplacedSuites: Vector[StructureNode])
@@ -170,7 +170,7 @@ private[consolidation] final case class AssembledNode(node: StructureNode, execu
 
   def outcome: Option[NodeOutcome] = execution.outcome
 
-  protected def errorAttached: Boolean = false
+  protected def failureAttached: Boolean = false
 
   protected def childFailed: Boolean = execution.children.exists(_.failed)
 

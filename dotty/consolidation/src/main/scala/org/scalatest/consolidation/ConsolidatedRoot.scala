@@ -7,7 +7,7 @@ private[consolidation] final case class ConsolidatedRun(
   assembled: AssembledRun
 ) extends ConsolidatedNode {
 
-  protected def errorAttached: Boolean = false
+  protected def failureAttached: Boolean = false
 
   protected def childFailed: Boolean = assembled.eventStream.topLevelSuites.exists(_.failed)
 }
@@ -25,7 +25,7 @@ final class ConsolidatedModule private[consolidation] (
   private[consolidation] val attachments: Attachments
 ) extends ConsolidatedNode {
 
-  protected def errorAttached: Boolean = attachments.failures.nonEmpty
+  protected def failureAttached: Boolean = attachments.failures.nonEmpty
 
   protected def childFailed: Boolean = runs.exists(_.failed)
 }
@@ -56,7 +56,7 @@ final class ConsolidatedRoot private[consolidation] (
   private[consolidation] val attachments:     Attachments
 ) extends ConsolidatedNode {
 
-  protected def errorAttached: Boolean = attachments.failures.nonEmpty
+  protected def failureAttached: Boolean = attachments.failures.nonEmpty
 
   protected def childFailed: Boolean = modules.exists(_.failed)
 
