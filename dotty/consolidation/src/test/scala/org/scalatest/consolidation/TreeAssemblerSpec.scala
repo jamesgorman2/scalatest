@@ -4,7 +4,6 @@ import java.time.Instant
 import org.scalatest.events.StructureNode
 import org.scalatest.events.TestClassName
 import org.scalatest.matchers.should
-import org.scalatest.tools.DistributedTestRunnerSuite
 import org.scalatest.wordspec.AnyWordSpec
 
 final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns {
@@ -262,23 +261,6 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
           run ended completed
           """
         Vector("InnerSuite", "inner").map(abortsACompletedRun(_, eventLog)) shouldBe Vector(false, false)
-      }
-    }
-
-    "a DistributedTestRunnerSuite opened and has no closing event, in a run that completed" should {
-      "not abort the completed run" in {
-        val eventLog =
-          s"""
-          run started
-          structure
-            suite "DistributedTestRunnerSuite", class "${classOf[DistributedTestRunnerSuite].getName}"
-              test "pushes", label "- pushes"
-          suite "DistributedTestRunnerSuite": SuiteStarting
-          test "pushes": TestStarting
-          test "pushes": TestSucceeded
-          run ended completed
-          """
-        abortsACompletedRun("DistributedTestRunnerSuite", eventLog) shouldBe false
       }
     }
 

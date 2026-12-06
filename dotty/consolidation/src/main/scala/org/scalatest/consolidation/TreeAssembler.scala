@@ -6,9 +6,7 @@ import org.scalatest.events.NodeId
 import org.scalatest.events.NodePlace
 import org.scalatest.events.StructureNode
 import org.scalatest.events.SuiteId
-import org.scalatest.events.TestClassName
 import org.scalatest.events.TestName
-import org.scalatest.tools.DistributedTestRunnerSuite
 
 private[consolidation] final case class AttributionKey(suiteId: SuiteId, testName: TestName)
 
@@ -169,11 +167,9 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
 
   private def outcomeOf(node: StructureNode, execution: Option[RecordedExecution], started: Boolean): Option[NodeOutcome] =
     (node, execution) match {
-      case (suite: StructureNode.Suite, _) => {
-        val abortedIfNoClosingEvent = run.eventStreamEnded && !TreeAssembler.isPseudoSuite(suite)
+      case (_: StructureNode.Suite, _) =>
         if (!started) NodeOutcome.notRunWhere(run.eventStreamEnded)
-        else execution.fold(NodeOutcome.abortedWhere(abortedIfNoClosingEvent))(_.outcome(abortedIfNoClosingEvent))
-      }
+        else execution.fold(NodeOutcome.abortedWhere(run.eventStreamEnded))(_.outcome(abortedIfNoClosingEvent = run.eventStreamEnded))
       case (test: StructureNode.Test, None) => if (test.ignored) Some(NodeOutcome.Ignored) else NodeOutcome.notRunWhere(run.eventStreamEnded)
       case (_, None) => NodeOutcome.notRunWhere(run.eventStreamEnded)
       case (_, Some(execution)) => execution.outcome(abortedIfNoClosingEvent = run.eventStreamEnded)
@@ -185,13 +181,7 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
 
 private[consolidation] object TreeAssembler {
 
-  // Only `DistributedTestRunnerSuite` is listed: ScalaTest's other pseudo-suites, such as the per-test instances of
-  // `OneInstancePerTest`, send their events under the suite ID of the suite whose tests they run.
-  private val pseudoSuiteClasses: Set[TestClassName] = Set(TestClassName(classOf[DistributedTestRunnerSuite].getName))
-
   def topLevelSuitesOf(run: RecordedRun): Vector[AssembledNode] = new TreeAssembler(run).topLevelSuites
-
-  private def isPseudoSuite(suite: StructureNode.Suite): Boolean = pseudoSuiteClasses.contains(suite.className)
 
   private def attributionKeyOf(id: NodeId): Option[AttributionKey] =
     id.places.takeRight(2) match {

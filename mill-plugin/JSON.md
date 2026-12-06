@@ -76,9 +76,9 @@ One run's own state, including how the run ended, and its top-level suites. Besi
 - `reason` — string, always `processFailed`: why the run aborted, where:
   - the run does not finish: its event stream does not record how it ended;
   - its event stream records that it completed, and its test worker then ended without writing its result; or
-  - its event stream records that it completed while a suite, scope or test that ran in it has no closing event. A pseudo-suite, a suite that was never opened, and a node below a suite whose closing event is `SuiteAborted` do not count.
+  - its event stream records that it completed while a suite, scope or test that ran in it has no closing event. A suite that was never opened and a node below a suite whose closing event is `SuiteAborted` do not count.
 
-  A test worker's result is the record of the worker's tests that the worker writes for Mill as it ends normally. A worker whose JVM dies writes none. *Ran*, *opened*, *closing event* and *pseudo-suite* are as [Test node](#test-node) defines them.
+  A test worker's result is the record of the worker's tests that the worker writes for Mill as it ends normally. A worker whose JVM dies writes none. *Ran*, *opened* and *closing event* are as [Test node](#test-node) defines them.
 
   Present only where `outcome` is `aborted`; absent otherwise.
 - `message` — string: the message of the run's `RunAborted`. Absent where the run reported no `RunAborted`.
@@ -126,7 +126,6 @@ This section uses these terms:
   - for a suite, `SuiteCompleted` or `SuiteAborted`;
   - for a scope, `ScopeClosed` or `ScopePending`;
   - for a test, `TestSucceeded`, `TestFailed`, `TestCanceled`, `TestIgnored`, `TestPending`, or the `SuiteAborted` of the `DistributedTestRunnerSuite` that ran it.
-- *pseudo-suite* — a suite that ScalaTest creates only to run another suite's tests, such as `DistributedTestRunnerSuite`.
 
 No node's outcome is rolled up from its children.
 
@@ -142,11 +141,8 @@ No node's outcome is rolled up from its children.
     - on a test whose closing event is `TestSucceeded`, `TestFailed`, `TestCanceled`, `TestIgnored`, `TestPending` or `SuiteAborted`: `succeeded`, `failed`, `canceled`, `ignored`, `pending` or `aborted` respectively;
     - on a scope whose closing event is `ScopePending`: `pending`;
     - on a suite whose closing event is `SuiteAborted`: `aborted`;
-    - on a node other than a pseudo-suite that ran and has no closing event, opened or not: `aborted` once its run's event stream has ended, whatever its run's outcome.
-  - It writes no outcome on:
-    - a suite whose closing event is `SuiteCompleted`, or a scope whose closing event is `ScopeClosed`;
-    - a pseudo-suite that ran and has no closing event.
-  - The schema accepts `aborted` on every suite, scope or test that ran and has no closing event, whether or not it was opened.
+    - on a node that ran and has no closing event, opened or not: `aborted` once its run's event stream has ended, whatever its run's outcome.
+  - It writes no outcome on a suite whose closing event is `SuiteCompleted`, or on a scope whose closing event is `ScopeClosed`.
 - `reason` — string, always `notRun`: why the node aborted, on a node that never ran. Present only where `outcome` is `aborted`; absent otherwise.
 - `message` — string: the message of the node's closing event, where that is a `TestFailed`, `TestCanceled` or `SuiteAborted`. Absent where the node has no such closing event.
 - `throwable` — [Throwable](#throwable) record: the throwable of the node's closing event, where that is a `TestFailed`, `TestCanceled` or `SuiteAborted`. Absent where the node has no such closing event, or where that event carries none. Present only where `message` is.

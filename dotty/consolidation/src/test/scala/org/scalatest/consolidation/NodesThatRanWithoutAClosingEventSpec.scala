@@ -3,7 +3,6 @@ package org.scalatest.consolidation
 import org.scalatest.GivenWhenThen
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
-import org.scalatest.tools.DistributedTestRunnerSuite
 
 final class NodesThatRanWithoutAClosingEventSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
 
@@ -13,7 +12,7 @@ final class NodesThatRanWithoutAClosingEventSpec extends AnyFeatureSpec with Giv
     info(
       "A suite, scope or test ran where an event that ScalaTest sends reports it or a node below it. A suite, scope or test is opened where an event that ScalaTest sends reports that the node started. A node's closing event is the event that reports how that node ended."
     )
-    info("A suite, scope or test that ran and has no closing event, other than a pseudo-suite, is aborted once its run's event stream has ended, whether or not the node was opened.")
+    info("A suite, scope or test that ran and has no closing event is aborted once its run's event stream has ended, whether or not the node was opened.")
     info("Whether a run completed, aborted, stopped or does not finish does not change which of its suites, scopes and tests are aborted for having no closing event.")
 
     Scenario("A test that ran by sending only a message is aborted in a run that completed") {
@@ -40,27 +39,6 @@ final class NodesThatRanWithoutAClosingEventSpec extends AnyFeatureSpec with Giv
 
       Then("test `pops` should be aborted")
       root.nodeNamed("pops").execution.outcome shouldBe Some(NodeOutcome.Aborted)
-    }
-
-    Scenario("A pseudo-suite with no closing event is not aborted") {
-      Given("the pseudo-suite `DistributedTestRunnerSuite` ran")
-      val pseudoSuiteRanPops =
-        s"""
-        run started
-        structure
-          suite "DistributedTestRunnerSuite", class "${classOf[DistributedTestRunnerSuite].getName}"
-            test "pops", label "- pops"
-        test "pops": TestStarting
-        test "pops": TestSucceeded
-        run ended completed
-        """
-      And("suite `DistributedTestRunnerSuite` has no closing event")
-
-      When("the run's event stream ends")
-      val root = rootAfterRunOf(pseudoSuiteRanPops)
-
-      Then("suite `DistributedTestRunnerSuite` should not be aborted")
-      root.nodeNamed("DistributedTestRunnerSuite").execution.outcome should not be Some(NodeOutcome.Aborted)
     }
   }
 }

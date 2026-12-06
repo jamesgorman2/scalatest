@@ -54,7 +54,6 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
 
     info("Rule: A run that reported that it completed is aborted with reason process failed where a suite, scope or test that ran in it has no closing event")
     info("A suite, scope or test that has no closing event does not abort the run where it is:")
-    info("- a pseudo-suite;")
     info("- a suite that was never opened; or")
     info("- below a suite whose closing event reports that the suite aborted.")
     info("A run that reported that it aborted or stopped keeps that outcome, whether or not a suite, scope or test that ran in it has no closing event.")

@@ -63,9 +63,8 @@ final class Consolidation private[consolidation](
    *     - the event stream did not record how the run ended;
    *     - the run reported that it completed, and its test worker then ended without writing its result for the build
    *       tool (see [[EndedRun#workerEnded]]); or
-   *     - the run reported that it completed while a suite, scope or test that ran in it has no closing event. A
-   *       pseudo-suite, a suite that was never opened, or a node below a suite that reported that it aborted does not
-   *       count.
+   *     - the run reported that it completed while a suite, scope or test that ran in it has no closing event. A suite
+   *       that was never opened, or a node below a suite that reported that it aborted, does not count.
    *
    * A failed or canceled test, a suite that reported that it aborted, and a node with the outcome not run in a completed
    * run do not end the module abnormally, although each fails the module (see [[modulesFailingTheTestCommand]]).
