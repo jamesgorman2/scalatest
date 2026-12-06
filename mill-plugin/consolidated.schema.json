@@ -214,7 +214,7 @@
           "enum": ["aborted", "stopped"]
         },
         "reason": {
-          "description": "Why the run aborted, `processFailed`, where: the run does not finish, as its event stream does not record how it ended; its event stream records that it completed, and its test worker then ended without writing the worker's result for Mill, the record of the worker's tests that the worker writes for Mill as it ends normally; or its event stream records that it completed while a suite, scope or test that ran in it, other than a pseudo-suite or a suite that was never opened, has no closing event and is not below a suite whose closing event is `SuiteAborted`. `testNode` defines ran, opened, closing event and pseudo-suite. Its `outcome` is `aborted`.",
+          "description": "Why the run aborted, `processFailed`, where: the run does not finish, as its event stream does not record how it ended; its event stream records that it completed, and its test worker then ended without writing its result, the record of its tests that a worker writes for Mill as it ends normally; or its event stream records that it completed while a suite, scope or test that ran in it, other than a pseudo-suite or a suite that was never opened, has no closing event and is not below a suite whose closing event is `SuiteAborted`. `testNode` defines ran, opened, closing event and pseudo-suite. Its `outcome` is `aborted`.",
           "const": "processFailed"
         },
         "message": {

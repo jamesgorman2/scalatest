@@ -75,8 +75,10 @@ One run's own state, including how the run ended, and its top-level suites. Besi
 - `outcome` — string, `aborted` or `stopped`: the run's outcome where it aborted or stopped. It is `stopped` where the run's event stream records that it stopped, and `aborted` where the event stream records that it aborted or where `reason` is present. Absent otherwise, as where the run completed.
 - `reason` — string, always `processFailed`: why the run aborted, where:
   - the run does not finish: its event stream does not record how it ended;
-  - its event stream records that it completed, and its test worker then ended without writing the worker's result for Mill. A test worker's result is the record of the worker's tests that the worker writes for Mill as it ends normally. A worker whose JVM dies writes none; or
-  - its event stream records that it completed while a suite, scope or test that ran in it, other than a pseudo-suite or a suite that was never opened, has no closing event and is not below a suite whose closing event is `SuiteAborted`. *Ran*, *opened*, *closing event* and *pseudo-suite* are as [Test node](#test-node) defines them.
+  - its event stream records that it completed, and its test worker then ended without writing its result; or
+  - its event stream records that it completed while a suite, scope or test that ran in it, other than a pseudo-suite or a suite that was never opened, has no closing event and is not below a suite whose closing event is `SuiteAborted`.
+
+  A test worker's result is the record of the worker's tests that the worker writes for Mill as it ends normally. A worker whose JVM dies writes none. *Ran*, *opened*, *closing event* and *pseudo-suite* are as [Test node](#test-node) defines them.
 
   Present only where `outcome` is `aborted`; absent otherwise.
 - `message` — string: the message of the run's `RunAborted`. Absent where the run reported no `RunAborted`.
@@ -140,7 +142,7 @@ No node's outcome is rolled up from its children.
     - on a test whose closing event is `TestSucceeded`, `TestFailed`, `TestCanceled`, `TestIgnored`, `TestPending` or `SuiteAborted`: `succeeded`, `failed`, `canceled`, `ignored`, `pending` or `aborted` respectively;
     - on a scope whose closing event is `ScopePending`: `pending`;
     - on a suite whose closing event is `SuiteAborted`: `aborted`;
-    - on a node that ran and has no closing event, other than a pseudo-suite: `aborted`, once its run's event stream has ended, in every run, whatever the run's outcome, and whether or not the node was opened.
+    - on a node that ran and has no closing event, other than a pseudo-suite: `aborted`, once its run's event stream has ended, whatever the run's outcome, and whether or not the node was opened.
   - It writes no outcome on:
     - a suite whose closing event is `SuiteCompleted`, or a scope whose closing event is `ScopeClosed`;
     - a pseudo-suite that ran and has no closing event.
