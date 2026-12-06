@@ -205,18 +205,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
     }
   }
 
-  Feature("Each line of a multi-line label takes its first line's depth and colour") {
-
-    Scenario("A test that succeeded shows each line of its label at its depth, each in green") {
-      Given("an event log of a succeeding test whose label holds two lines")
-      val node = addsEndedAs(NodeOutcome.Succeeded).copy(label = "- adds\nand carries")
-
-      When("the library consolidates it")
-      val output = outputOfOutcomeSpecHolding(node)
-
-      Then("each line of the test's label sits at the test's depth, coloured on its own")
-      output.tree should include("\n    {green}- adds{reset}\n    {green}and carries{reset}")
-    }
+  Feature("Each line of a multi-line label sits at its first line's depth") {
 
     Scenario("A scope open when its suite aborted shows each line of its label at the scope's depth") {
       Given("an event log of a suite that aborted while a scope whose label holds two lines was open")
@@ -227,6 +216,20 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
 
       Then("each line of the scope's label sits at the scope's depth")
       output.plainTree should include("\n    A calculator\n    in base 2")
+    }
+  }
+
+  Feature("Each line of a multi-line label takes its first line's colour") {
+
+    Scenario("A test that succeeded shows each line of its label in green") {
+      Given("an event log of a succeeding test whose label holds two lines")
+      val node = addsEndedAs(NodeOutcome.Succeeded).copy(label = "- adds\nand carries")
+
+      When("the library consolidates it")
+      val output = outputOfOutcomeSpecHolding(node)
+
+      Then("each line of the test's label is green, coloured on its own")
+      output.unindentedTreeLines should contain allOf ("{green}- adds{reset}", "{green}and carries{reset}")
     }
 
     Scenario("A scope open when its suite aborted shows each line of its label in red") {

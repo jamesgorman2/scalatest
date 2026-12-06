@@ -13,18 +13,17 @@ final class EmittedRunSpec extends AnyFeatureSpec with GivenWhenThen with should
       And("the suite runs through `Framework`, outside Mill, given the ScalaTest runner argument that writes the run's test event log to a file")
       val eventLog = eventLogOfFrameworkRun(Seq(classOf[samples.UnicodeSuite]))
 
-      And("the consolidation library is used directly, without Mill")
       When("the library consolidates that test event log")
       val output = colourMarkedOutputFrom(eventLog)
-      val lines = output.plainTreeLines
+      val lines = output.plainTreeLines.map(_.trim)
 
-      Then("the lines under the failed test begin with the message unchanged, ending with the failing code's file and line")
-      val failedLine = lines.indexOf("    - reports *** FAILED ***")
+      Then("the two lines under the failed test's line begin with the message's two lines, unchanged")
+      val failedLine = lines.indexOf("- reports *** FAILED ***")
       withClue(output.plainTree) {
         failedLine should be >= 0
-        lines.slice(failedLine + 1, failedLine + 3).mkString("\n") shouldBe
-          """      first line
-            |      second line: ü ß 日本 ✓ (UnicodeSuite.scala:6)""".stripExpectedMargin
+        // The message's last line goes on to the failing code's file and line, which another rule owns.
+        lines(failedLine + 1) should startWith("first line")
+        lines(failedLine + 2) should startWith("second line: ü ß 日本 ✓")
       }
     }
   }
