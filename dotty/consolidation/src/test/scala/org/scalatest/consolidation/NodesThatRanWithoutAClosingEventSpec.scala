@@ -24,17 +24,9 @@ final class NodesThatRanWithoutAClosingEventSpec extends AnyFeatureSpec with Giv
   }
 
   Feature("Nodes that ran without a closing event") {
-    info("A suite, scope or test ran where an event that ScalaTest sends reports it or a node below it.")
-    info("A node's closing event is the event that reports how that node ended.")
-    info(
-      "A pseudo-suite is a suite that ScalaTest creates only to run another suite's tests, such as `DistributedTestRunnerSuite`, the instance that `ConfigMapWrapperSuite` wraps, or the per-test instance that `OneInstancePerTest`, `RandomTestOrder` or `ParallelTestExecution` creates."
-    )
-
-    info("Rule: A suite, scope or test that ran and has no closing event, other than a pseudo-suite, is aborted once its run's event stream has ended")
-    info("This holds in every run: a run that completed, aborted or stopped, and a run that does not finish.")
-    info("A run does not finish where its event stream ends without recording how the run ended, as when its process dies.")
-    info("This holds whether or not the node's start was reported.")
-    info("A suite that user code runs itself, such as a suite that a test runs, is not a pseudo-suite.")
+    info("A suite, scope or test ran where an event that ScalaTest sends reports it or a node below it. A node's closing event is the event that reports how that node ended.")
+    info("A suite, scope or test that ran and has no closing event, other than a pseudo-suite, is aborted once its run's event stream has ended, whether or not the node's start was reported.")
+    info("Whether a run completed, aborted, stopped or does not finish does not change which of its suites, scopes and tests are aborted for having no closing event.")
 
     Scenario("A test that ran by sending only a message is aborted in a run that completed") {
       Given("test `pops` of suite `StackSpec` sent the info `pushing 3`")
