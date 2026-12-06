@@ -93,7 +93,7 @@ _Avoid_: End event, completion event
 **Failed node**:
 A node that has a failing outcome or an attached failure, or that has a failed node among its children. A failing outcome is any outcome other than succeeded, ignored or pending. Whether a node failed is a yes-or-no fact about it, separate from its outcome: a suite can fail without having any outcome.
 _Avoid_: Red node, node with failures, rolled-up outcome
-_Context_: A node of the test structure; not the test outcome *failed*, which is one failing outcome
+_Context_: A node of the test structure; not the outcome *failed* of a test, which is one failing outcome
 
 **Pseudo-suite**:
 A suite that ScalaTest creates only to run another suite's tests. Examples are `DistributedTestRunnerSuite`, the instance that `ConfigMapWrapperSuite` wraps, and the per-test instance that `OneInstancePerTest`, `RandomTestOrder` or `ParallelTestExecution` creates. A suite that user code runs itself is not a pseudo-suite.
@@ -209,7 +209,7 @@ An argument of the test command after its first `--` and before any second `--`,
 _Avoid_: Class selector, test selector, class filter
 
 **Test result**:
-A report, in an event that ScalaTest sends to its reporters, of a test as succeeded, failed, ignored, pending or canceled, or of a suite as aborted. A suite or test that is aborted only for having no closing event is not a test result.
+A report, in an event that ScalaTest sends to its reporters, of a test as succeeded, failed, ignored, pending or canceled, or of a suite as aborted. A suite or test that is aborted only for having no closing event, such as with reason *not run*, is not a test result.
 _Avoid_: Test outcome
 _Context_: Events; not a node's outcome
 

@@ -105,8 +105,8 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 - R-097b All output is attached to the most specific identifiable node.
 - R-043 All captured output keeps its order within a node, whatever its source.
 - R-072a A runner that is not a run, such as Mill's discovery runner, does not create a node.
-- R-155 An error that no run, suite, scope or test records, and that can be attributed to one selected test module, is attached to that module's node, as where the module's discovery runner failed.
-- R-156 An error that no run, suite, scope or test records, and that cannot be attributed to one selected test module, is attached to the root.
+- R-155 A failure that no run, suite, scope or test records, and that can be attributed to one selected test module, is attached to that module's node, as where the module's discovery runner failed.
+- R-156 A failure that no run, suite, scope or test records, and that cannot be attributed to one selected test module, is attached to the root.
 
 ### Outcomes and durations
 
@@ -124,7 +124,7 @@ Requirements:
 - R-098b An execution of a scope has an outcome only when that execution is pending or aborted.
 - R-098c An execution of a suite has an outcome only when that execution is aborted. 
 - R-098d A run has an outcome only when the run is aborted or stopped. 
-- R-098e A module or the root has an outcome only when an error is attached to it.
+- R-098e A module or the root has an outcome only when a failure is attached to it.
 - R-095a A suite, scope or test that never ran and is not attributed is reported as aborted with reason *not run* where it is:
   - the suite of an assigned test class that no run ran; or
   - recorded in its run's test structure.
@@ -137,7 +137,7 @@ A *failing outcome* is any outcome other than succeeded, ignored or pending.
 
 - R-046c A node fails if, and only if:
   - the node has a failing outcome;
-  - an error, a compilation error included, is attached to the node; or
+  - a failure, a compilation error included, is attached to the node; or
   - one of the node's children fails.
 
 ## The consolidation library
@@ -234,7 +234,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-106e Human-readable output prints the output attached to each node, less what the filtering characters given omit
 - R-106f Human-readable output prints in colour, unless the `w` formatting character is given
 - R-106g Human-readable output prints durations only when the `d` formatting character is given
-- R-143 Human-readable output shows the root only where an error or output is attached to the root.
+- R-143 Human-readable output shows the root only where a failure or output is attached to the root.
 - R-144 Human-readable output shows a run only where the run has output attached, the run aborted or stopped, or the run was assigned test classes and ran none of them.
 - R-149 Where human-readable output prints in colour, it shows each failed node as failed.
 - R-140 Human-readable output starts after the last progress output, if human-readable and progress output are enabled together

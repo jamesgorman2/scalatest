@@ -32,7 +32,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 - `mill-plugin/JSON.md` § Run node gains a `reason` entry. The `outcome` and `reason` entries of `mill-plugin/JSON.md` § Run node, and `mill-plugin/consolidated.schema.json` `$defs/run`, `reason`, state the outcomes and reasons that this feature writes on runs.
 - The human-readable output follows the Rule **A failed node's own lines are red where the human-readable output prints in colour**, and `mill-plugin/README.md` § Running the test command states the rule beside the `w` formatting character.
 - The human-readable output follows the Rule **A scope that has failed is kept where filtering characters omit all its children**, and `mill-plugin/README.md` § Running the test command states the rule in place of that section's item that omits a scope, whatever the scope's outcome, where all the scope's child scopes and tests are omitted.
-- `mill-plugin/README.md` § Running the test command states that the failure for class globs that reached no test result is left out where "a run of the module did not complete". That section replaces this condition with the condition that the Feature **Failure for class globs that reached no test result** states.
+- `mill-plugin/README.md` § Running the test command states, in place of the condition "a run of the module did not complete", that the failure for class globs that reached no test result is left out where the Feature **Failure for class globs that reached no test result** leaves it out.
 
 ### Out of scope
 
@@ -65,7 +65,7 @@ Feature: Failed nodes
 
   Rule: A node to which a failure is attached fails
     Failures are attached only to the root and to modules.
-    The JSON output lists a node's attached failures, such as a module's compilation error, on that node.
+    A module's compilation error is a failure attached to the module.
     A message that carries an exception is not a failure attached to its node.
 
     Scenario: AC-002 A module to which a compilation error is attached has failed
@@ -151,7 +151,6 @@ Feature: Nodes that ran without a closing event
 Feature: Runs aborted with reason process failed
   A suite, scope or test ran where an event that ScalaTest sends reports it or a node below it. A node's closing event is the event that reports how that node ended.
   A suite, scope or test is opened where an event that ScalaTest sends reports that the node started. A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened.
-  A test worker's result is the record of the worker's tests that the worker writes for Mill as the worker ends normally.
 
   Rule: A run that does not finish is aborted with reason process failed
 
@@ -200,7 +199,11 @@ Feature: Runs aborted with reason process failed
 ```gherkin
 Feature: Failure for class globs that reached no test result
   Where class globs are given, the failure for class globs that reached no test result is attached to a module once every test worker of the module has ended and no run of the module has reported a test result.
-  The failure is left out where a test worker of the module ended without writing its result while another failure is attached to the module or a run of the module is aborted or stopped.
+  The failure for class globs that reached no test result is left out where:
+  - laying out the files of a fork group of the module, or starting or running a test worker of the module, failed; or
+  - a test worker of the module ended without writing its result and, once every test worker of the module has ended, either:
+    - another failure is attached to the module; or
+    - a run of the module is aborted or stopped.
 
   Background:
     Given Priya's test command was given the class glob `samples.StackSpec`
@@ -219,7 +222,7 @@ Feature: Failure for class globs that reached no test result
 
 ```gherkin
 Feature: Failed nodes in the human-readable output
-  The human-readable output shows which nodes have failed, through the colour of their lines and the scopes it keeps.
+  The human-readable output marks a failed node by the colour of its own lines, and keeps a failed scope whose child scopes and tests are all omitted.
   The human-readable output prints in colour unless the formatting character `w` is given.
 
   Rule: A failed node's own lines are red where the human-readable output prints in colour
