@@ -64,7 +64,7 @@ Feature: Failed nodes
 
   Rule: A node to which an error is attached fails
     Errors are attached only to the root and to modules.
-    An error attached to the root or to a module, such as a module's compilation error, is what the JSON output records as a failure of that node.
+    The JSON output records an attached error, such as a module's compilation error, as a failure of its node.
     A message that carries an exception is not an error attached to its node.
 
     Scenario: AC-002 A module to which a compilation error is attached has failed
@@ -158,6 +158,14 @@ Feature: Runs aborted with reason process failed
       When the run's event stream ends
       Then the run should be aborted with reason process failed
 
+  Rule: A run that reported that it completed is aborted with reason process failed where its test worker then ends without writing its result
+
+    Scenario: AC-027 A completed run whose test worker ends without writing its result is aborted with reason process failed
+      Given the run of `core.test` reported that it completed
+      And every suite, scope and test that ran in the run has a closing event
+      When the run's test worker ends without writing its result
+      Then the run should be aborted with reason process failed
+
   Rule: A run that reported that it completed is aborted with reason process failed where a suite, scope or test that ran in it has no closing event
     A suite, scope or test that has no closing event does not abort the run where it is:
     - a pseudo-suite;
@@ -205,11 +213,10 @@ Feature: Error for class globs that reached no test result
     When the last test worker of `core.test` ends without writing its result
     Then the error for class globs that reached no test result should not be attached to `core.test`
 
-  Scenario: AC-021 Class globs that reached no test result add an error where no run of the module is aborted
-    Given no run of `core.test` is aborted
-    And no run of `core.test` is stopped
+  Scenario: AC-021 Class globs that reached no test result add an error where every test worker of the module wrote its result
+    Given every other test worker of `core.test` ended having written its result
     And no error is attached to `core.test`
-    When the last test worker of `core.test` ends without writing its result
+    When the last test worker of `core.test` ends having written its result
     Then the error for class globs that reached no test result should be attached to `core.test`
 ```
 
@@ -281,7 +288,7 @@ Feature: Failed nodes in the JSON output
 | R-046c           | AC-001, AC-026, AC-002, AC-014, AC-004 |
 | R-137            | AC-005, AC-022                         |
 | R-095b           | AC-006, AC-008, AC-019                 |
-| R-102            | AC-015, AC-009, AC-025, AC-024         |
+| R-102            | AC-015, AC-027, AC-009, AC-025, AC-024 |
 | R-148            | AC-013                                 |
 | R-149            | AC-011, AC-017, AC-018                 |
 | R-127b           | AC-012, AC-023                         |

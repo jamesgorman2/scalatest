@@ -1,6 +1,6 @@
 # Decisions: a run that does not finish
 
-Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, what the consolidated output holds when a run's process dies or the test command is interrupted, and which nodes with no closing event abort a run that reported that it completed.
+Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, what the consolidated output holds when a run's process dies or the test command is interrupted, and what aborts a run that reported that it completed.
 
 ## When a run's process dies, the consolidated output holds everything the run handed to the operating system before it died.
 
@@ -92,5 +92,20 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 **Settled by** [Does a suite that a test ran abort its completed run with reason process failed?](https://github.com/jamesgorman2/scalatest/issues/403).
 
 **See** `../../../jvm/core/src/main/scala/org/scalatest/DocSpecLike.scala`, `DocSpecLike.runNestedSuites`.
+
+---
+
+## A run that reported that it completed is aborted with reason *process failed* where its worker then ends without writing its result (`../SPECIFICATION.md` R-102).
+
+**Alternatives**
+
+- Leaving the case to `../ROADMAP.md` § 8. JVM runs that do not complete, as a run that loses one of its processes, lets the test command pass until that feature is built, although a worker died.
+- Failing the test command for a worker that dies, as `../../../mill-plugin/README.md` § Running the test command did, fails it where no node has failed, so the output shows nothing that failed.
+
+**Reasoning** A worker that ends without writing its result has died, so its run is treated as a run whose event log does not record how it ended: the run is aborted with reason *process failed*, whatever the run reported. The test command then fails through the run's node, as it does for any failed node.
+
+**Costs** A run that reported that it completed, and whose every suite, scope and test has a closing event, is shown as aborted. The consolidation must learn from the test command whether each worker wrote its result.
+
+**Settled by** [Does a completed run whose test worker ends without writing its result fail?](https://github.com/jamesgorman2/scalatest/issues/404).
 
 ---
