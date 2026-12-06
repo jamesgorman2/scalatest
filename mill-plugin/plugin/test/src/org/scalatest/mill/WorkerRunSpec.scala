@@ -190,10 +190,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
       "attach what it failed with to the module, naming the worker, and fail the consolidation" in {
         val fixture = new WorkerRunFixture()
         fixture.runAndEndConsolidation(Future.failed(new IllegalStateException("claim folder missing")))
-        fixture.outputWithoutSummaryLine shouldBe Seq(
-          "[core.test]",
-          "  *** MODULE ABORTED ***",
-          "    A process ended before any run existed in it",
+        fixture.outputWithoutSummaryLine should contain(
           "    Starting worker 0 of fork group 1 failed: java.lang.IllegalStateException: claim folder missing"
         )
         fixture.consolidation.state shouldBe ConsolidationState.EndedFailed

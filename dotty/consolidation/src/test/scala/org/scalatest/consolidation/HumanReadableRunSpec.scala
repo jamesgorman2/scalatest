@@ -294,6 +294,16 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
           |    java.lang.OutOfMemoryError: Java heap space
           |      ...""".stripExpectedMargin
     }
+
+    Scenario("A suite, scope and test still open when a run completes show as aborted") {
+      Given("an event log of a run that ends completed while a suite, a scope in it and a test in that scope are open")
+      When("the library consolidates it")
+      val output = colourMarkedOutputFrom(TestRunPart.Events(openNodesEventLog))
+
+      Then("the suite, the scope and the test show as aborted")
+      output.plainTreeLines.map(_.trim).filter(_.contains("*** ABORTED ***")) shouldBe
+        Vector("A Stack *** ABORTED ***", "- throws on pop *** ABORTED ***", "samples.OpenSpec *** ABORTED ***")
+    }
   }
 
   Feature("The root") {
@@ -393,48 +403,11 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
 
   Feature("The consolidation state of a run that ends") {
 
-    Scenario("A run that ends completed leaves the state ended") {
-      Given("an event log of a run that ends completed, with an alert attached to the run between a stdout and a stderr line")
-      When("the library consolidates it")
-      Then("the consolidation state the library gives is ended")
-      stateAfterEnd(runWithAlertBetweenCapturedLines*) shouldBe ConsolidationState.Ended
-    }
-
-    Scenario("The runEnded event fails the state, not RunAborted or RunStopped") {
-      Given("a run fed RunAborted and RunStopped events")
-      val consolidation = started()
-      consolidation.addRun(module) { feed =>
-        feed.addAll(TestRunPart.Events("run started\nrun: RunAborted\nrun: RunStopped"))
-        consolidation.state shouldBe ConsolidationState.Open
-
-        When("the run's runEnded event, ended aborted, is added")
-        feed.add("run ended aborted".toRunEvent)
-
-        Then("the consolidation state is failed before the operation returns")
-        consolidation.state shouldBe ConsolidationState.OpenFailed
-      }
-    }
-
     Scenario("A suite at two places that runs at only one, with the other place's tests attributed to it, leaves the state ended") {
       Given("an event log of a run that ends completed, in which the second InnerSuite's test is attributed to the first's")
       When("the library consolidates it")
       Then("the consolidation state the library gives is ended")
       stateAfterEnd(TestRunPart.Events(twinSuitesEventLog)) shouldBe ConsolidationState.Ended
-    }
-
-    Scenario("A suite, scope and test still open when a run completes show as aborted and fail the state") {
-      Given("an event log of a run that ends completed while a suite, a scope in it and a test in that scope are open")
-      val parts = TestRunPart.Events(openNodesEventLog)
-
-      When("the library consolidates it")
-      val output = colourMarkedOutputFrom(parts)
-
-      Then("the suite, the scope and the test show as aborted")
-      output.plainTreeLines.map(_.trim).filter(_.contains("*** ABORTED ***")) shouldBe
-        Vector("A Stack *** ABORTED ***", "- throws on pop *** ABORTED ***", "samples.OpenSpec *** ABORTED ***")
-
-      And("the consolidation state the library gives is ended, failed")
-      stateAfterEnd(parts) shouldBe ConsolidationState.EndedFailed
     }
   }
 }

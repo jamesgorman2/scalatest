@@ -63,8 +63,6 @@ private[consolidation] final case class RecordedExecution(
 
   def added(message: ReceivedMessage): RecordedExecution = copy(messages = messages :+ message)
 
-  def holds(isOfKind: DecodedEvent => Boolean): Boolean = events.exists(isOfKind)
-
   def suiteAborted: Option[DecodedEvent.SuiteAborted] = events.collectFirst { case aborted: DecodedEvent.SuiteAborted => aborted }
 
   def closingEvent: Option[DecodedEvent.NodeClosing] =
@@ -78,24 +76,11 @@ private[consolidation] final case class RecordedExecution(
 
   def failureEnding: Option[FailureEnding] = closingEvent.collect { case failure: DecodedEvent.NodeFailure => FailureEnding.of(failure) }
 
-  def suiteOutcome(abortedWithoutClosingEvent: Boolean): Option[NodeOutcome] =
-    if (suiteAborted.nonEmpty)
-      Some(NodeOutcome.Aborted)
-    else if (holds(_.isInstanceOf[DecodedEvent.SuiteCompleted]))
-      None
-    else
-      NodeOutcome.abortedWhere(abortedWithoutClosingEvent)
-
-  def scopeOutcome(abortedWithoutClosingEvent: Boolean): Option[NodeOutcome] =
-    if (holds(_.isInstanceOf[DecodedEvent.ScopePending]))
-      Some(NodeOutcome.Pending)
-    else if (holds(_.isInstanceOf[DecodedEvent.ScopeClosed]))
-      None
-    else
-      NodeOutcome.abortedWhere(abortedWithoutClosingEvent)
-
-  def testOutcome(abortedWithoutClosingEvent: Boolean): Option[NodeOutcome] =
-    closingEvent.flatMap(NodeOutcome.carriedBy).orElse(NodeOutcome.abortedWhere(abortedWithoutClosingEvent))
+  def outcome(abortedWithoutClosingEvent: Boolean): Option[NodeOutcome] =
+    closingEvent match {
+      case Some(closing) => NodeOutcome.carriedBy(closing)
+      case None => NodeOutcome.abortedWhere(abortedWithoutClosingEvent)
+    }
 }
 
 /**
@@ -134,7 +119,7 @@ object NodeOutcome {
       case _: (DecodedEvent.SuiteCompleted | DecodedEvent.ScopeClosed) => None
     }
 
-  private[consolidation] def ofRun(outcome: RunOutcome): Option[NodeOutcome] =
+  private[consolidation] def from(outcome: RunOutcome): Option[NodeOutcome] =
     outcome match {
       case RunOutcome.Aborted => Some(Aborted)
       case RunOutcome.Stopped => Some(Stopped)
@@ -305,7 +290,7 @@ private[consolidation] final case class AssembledEventStream(
     if (isAbortedForProcessFailure)
       Some(NodeOutcome.Aborted)
     else
-      recordedOutcome.flatMap(NodeOutcome.ofRun)
+      recordedOutcome.flatMap(NodeOutcome.from)
 
   def abortReason: Option[RunAbortReason] = Option.when(isAbortedForProcessFailure)(RunAbortReason.ProcessFailed)
 
@@ -415,7 +400,7 @@ private[consolidation] object RunAssembly {
   def carriesFailingOutcome(event: TestEventLogEvent): Boolean =
     event match {
       case TestEventLogEvent.ScalaTestEvent(Some(_), closing: DecodedEvent.NodeClosing) => NodeOutcome.carriedBy(closing).exists(_.isFailing)
-      case TestEventLogEvent.RunEnded(outcome) => NodeOutcome.ofRun(outcome).exists(_.isFailing)
+      case TestEventLogEvent.RunEnded(outcome) => NodeOutcome.from(outcome).exists(_.isFailing)
       case _ => false
     }
 

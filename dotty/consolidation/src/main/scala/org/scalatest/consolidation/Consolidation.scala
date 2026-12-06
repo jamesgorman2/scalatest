@@ -30,8 +30,8 @@ final class Consolidation private[consolidation](
   /**
    * The consolidation state, read without waiting for the consolidation's lock. It becomes failed, and stays failed,
    * once any node has failed (see [[ConsolidatedRoot#failed]]):
-   *   - as soon as a run's event stream reports a suite, scope or test as failed, canceled or aborted, or the run itself
-   *     as aborted or stopped, before the run's event stream ends;
+   *   - as soon as a run's event stream reports a test as failed or canceled, a suite as aborted, or the run itself as
+   *     aborted or stopped, before the run's event stream ends;
    *   - as soon as a failure is attached to a module or to the root; and
    *   - for a node whose outcome is decided only once its run's event stream has ended, such as a test that has not run,
    *     once it has ended, or once the run's test worker has ended without writing its result (see
@@ -118,7 +118,7 @@ final class Consolidation private[consolidation](
    *
    * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
-  def addProcessEndedBeforeAnyRun(module: ModuleName): Unit = addModuleFailure(module, Consolidation.processEndedBeforeAnyRun)
+  def addProcessEndedBeforeAnyRun(module: ModuleName): Unit = addModuleFailure(module, Consolidation.processEndedBeforeAnyRunFailure)
 
   /**
    * Attaches to the module a line captured from a runner that is not a run, such as a build tool's discovery runner.
@@ -272,7 +272,6 @@ final class Consolidation private[consolidation](
     modulesEndedAbnormally += module
   }
 
-  /** Records that a node of the module has failed, which fails the module's node and the root. */
   private[consolidation] def recordFailed(module: ModuleName): Unit = {
     assertLockHeld()
     failedModules += module
@@ -300,7 +299,7 @@ object Consolidation {
   /** The version of `com.edc:scalatest-core_3` that this library was built with. The JSON output writes it as `scalaTestVersion`. */
   val scalaTestVersion: String = ScalaTestVersions.ScalaTestVersion
 
-  private[consolidation] val processEndedBeforeAnyRun: String = "A process ended before any run existed in it"
+  private[consolidation] val processEndedBeforeAnyRunFailure: String = "A process ended before any run existed in it"
 
   /**
    * Starts a consolidation, whose start time is `now`.

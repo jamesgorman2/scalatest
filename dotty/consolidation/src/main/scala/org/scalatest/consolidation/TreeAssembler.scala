@@ -171,11 +171,10 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
       case (suite: StructureNode.Suite, _) =>
         val abortedWithoutClosingEvent = run.eventStreamEnded && !TreeAssembler.isPseudoSuite(suite)
         if (!started) NodeOutcome.notRunWhere(run.eventStreamEnded)
-        else execution.fold(NodeOutcome.abortedWhere(abortedWithoutClosingEvent))(_.suiteOutcome(abortedWithoutClosingEvent))
+        else execution.fold(NodeOutcome.abortedWhere(abortedWithoutClosingEvent))(_.outcome(abortedWithoutClosingEvent))
       case (test: StructureNode.Test, None) => if (test.ignored) Some(NodeOutcome.Ignored) else NodeOutcome.notRunWhere(run.eventStreamEnded)
       case (_, None) => NodeOutcome.notRunWhere(run.eventStreamEnded)
-      case (_: StructureNode.Scope, Some(execution)) => execution.scopeOutcome(abortedWithoutClosingEvent = run.eventStreamEnded)
-      case (_: StructureNode.Test, Some(execution)) => execution.testOutcome(abortedWithoutClosingEvent = run.eventStreamEnded)
+      case (_, Some(execution)) => execution.outcome(abortedWithoutClosingEvent = run.eventStreamEnded)
     }
 
   private def abortTime(abortedSuiteAround: Option[DecodedEvent.SuiteAborted]): Option[Instant] =
