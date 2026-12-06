@@ -95,7 +95,7 @@ When a JVM worker dies, the consolidated output still contains everything the ru
 - test classes left in a fork group's queue when its last worker ended shown as not run;
 - each test class a stopped run's worker claimed, and that no run reported as a suite, shown once by class name, as where the worker goes on claiming classes from Mill's test queue after its run was stopped.
 
-Builds on features 2 and 3, and on [Failed nodes](https://github.com/jamesgorman2/scalatest/issues/390). Failed nodes aborts a run that does not finish, with reason *process failed*. It also aborts each suite, scope and test that ran in that run and has no closing event.
+Builds on features 2 and 3, and on [Failed nodes](https://github.com/jamesgorman2/scalatest/issues/390). Failed nodes aborts a run that does not finish, with reason *process failed*. Failed nodes also aborts each suite, scope and test that ran in a run that does not finish and has no closing event.
 
 Enables:
 
@@ -283,7 +283,7 @@ Risks:
 
 ## Deferred
 
-- A marker trait that lets users declare a suite of their own that exists only to run another suite's tests, so that, where the suite ran and has no closing event, the suite is not aborted and does not abort a run that reported that it completed. Every suite that ran and has no closing event is aborted, whoever created it, and aborts a run that reported that it completed unless `SPECIFICATION.md` R-102 exempts the suite.
+- A marker trait with which users declare a suite of their own that exists only to run another suite's tests, so that a declared suite that ran and has no closing event is not aborted and does not abort a run that reported that it completed. Until then, every suite that ran and has no closing event is aborted, whoever created the suite, and it aborts a run that reported that it completed unless `SPECIFICATION.md` R-102 exempts it from doing so.
 - Showing a test that ran more than once, such as one a retry wrapper reruns, as one line in the human-readable output. Each time it ran is shown as its own line.
 - Mill retrying the test command's nested evaluation of the modules' tests, as where another launcher shares the daemon (`decisions/architecture-running-tests.md`). The retried tests run a second time into the same consolidation.
 - Distinguishing suites that share a suite name but have different IDs, and relating runs of one suite ID under different suite names, in both the human-readable and JSON outputs. Siblings are ordered by suite name (R-105), so the former interleave indistinguishably by start order and the latter are not recognisable as the same suite.
