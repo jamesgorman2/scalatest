@@ -8,6 +8,9 @@ private[scalatest] enum CapturedStream {
 }
 
 private[scalatest] enum TestRunPart {
+  /** Event-log notation, parsed on its own: its least-indented line is its outermost level.
+    * Put pieces with different indentation in separate `Events` parts; the parts of one
+    * `TestRunBuilder.build` share one run. */
   case Events(notation: String)
   case CapturedLine(stream: CapturedStream, line: String)
 }
