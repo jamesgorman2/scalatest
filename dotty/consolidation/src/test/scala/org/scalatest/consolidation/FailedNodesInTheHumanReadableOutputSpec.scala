@@ -15,6 +15,11 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
 
   private def rootOfStackSpec(execution: BuiltExecution): ConsolidatedRoot = rootOfRunHolding(suiteNode("StackSpec", execution)(pushesSucceeded))
 
+  private def colouredTreeLinesOfStackSpec(execution: BuiltExecution): Vector[String] = humanReadableOutputOf(rootOfStackSpec(execution)).treeLines
+
+  private def uncolouredLinesOfStackSpec(execution: BuiltExecution): Vector[String] =
+    linesWrittenFrom(rootOfStackSpec(execution))(_.uncoloured).linesWithoutSummaryLine
+
   private def stackSpecHoldingAStack(suite: BuiltExecution, aStack: BuiltExecution): BuiltNode.Suite =
     suiteNode("StackSpec", suite)(scopeNode("A Stack", aStack)(pushesSucceeded, testNode("pops", BuiltExecution.succeeded)))
 
@@ -71,25 +76,24 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
       Given("suite `StackSpec` has failed")
       And("suite `StackSpec` sent the info `loading fixtures`")
       val loadingFixtures = providedInfo("loading fixtures")
-      val root = rootOfStackSpec(stackSpecAborted.withMessages(loadingFixtures))
+      val stackSpecAbortedWithInfo = stackSpecAborted.withMessages(loadingFixtures)
 
       When("the consolidation writes the human-readable output in colour")
-      val lines = humanReadableOutputOf(root).treeLines
+      val lines = colouredTreeLinesOfStackSpec(stackSpecAbortedWithInfo)
 
       Then("the info `loading fixtures` should be printed as it is for a suite that has not failed")
-      val linesWhereStackSpecHasNotFailed = humanReadableOutputOf(rootOfStackSpec(stackSpecCompleted.withMessages(loadingFixtures))).treeLines
+      val linesWhereStackSpecHasNotFailed = colouredTreeLinesOfStackSpec(stackSpecCompleted.withMessages(loadingFixtures))
       lineHolding(lines, "loading fixtures") shouldBe lineHolding(linesWhereStackSpecHasNotFailed, "loading fixtures")
     }
 
     Scenario("The line of a failed suite has no mark without colour") {
       Given("suite `StackSpec` has failed")
-      val root = rootOfStackSpec(stackSpecAborted)
 
       When("the consolidation writes the human-readable output with the formatting character `w`")
-      val lines = linesWrittenFrom(root)(_.uncoloured).linesWithoutSummaryLine
+      val lines = uncolouredLinesOfStackSpec(stackSpecAborted)
 
       Then("the line of suite `StackSpec` should be printed as it is for a suite that has not failed")
-      val linesWhereStackSpecHasNotFailed = linesWrittenFrom(rootOfStackSpec(stackSpecCompleted))(_.uncoloured).linesWithoutSummaryLine
+      val linesWhereStackSpecHasNotFailed = uncolouredLinesOfStackSpec(stackSpecCompleted)
       lineHolding(lines, "StackSpec") shouldBe lineHolding(linesWhereStackSpecHasNotFailed, "StackSpec")
     }
 
