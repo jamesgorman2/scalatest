@@ -45,13 +45,14 @@ final class Consolidation private[consolidation](
    *   - a failure is attached to the module;
    *   - a process of the module ended before any run existed in it;
    *   - one of the module's runs reported that it aborted or stopped; or
-   *   - one of the module's runs is aborted with reason process failed once its event stream has ended: its event
-   *     stream ended without recording how the run ended, or the run reported that it completed while a suite, scope or
-   *     test that ran in it has no closing event. A pseudo-suite, a suite that was never opened, and a node below a
-   *     suite that reported that it aborted do not abort the run.
+   *   - one of the module's runs is aborted with reason process failed, because, once its event stream has ended:
+   *     - the event stream did not record how the run ended; or
+   *     - the run reported that it completed while a suite, scope or test that ran in it has no closing event. A
+   *       pseudo-suite, a suite that was never opened, or a node below a suite that reported that it aborted does not
+   *       count.
    *
-   * A failed or canceled test, a suite that reported that it aborted, and a node not run inside a completed run do not
-   * end the module abnormally, although each fails the test command (see [[modulesFailingTheTestCommand]]).
+   * A failed or canceled test, a suite that reported that it aborted, and a node with the outcome not run in a completed
+   * run do not end the module abnormally, although each fails the test command (see [[modulesFailingTheTestCommand]]).
    */
   def hasEndedAbnormally(module: ModuleName): Boolean =
     synchronized {
@@ -352,7 +353,7 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
         val module = run.get.module
         val eventStream = run.get.assembledWholeEventStream
         endedEventStream.set(Some(eventStream))
-        // A run that has an outcome may have lost some of its module's test results.
+        // A run that aborted or stopped may have lost some of its module's test results.
         if (eventStream.endsItsModuleAbnormally) {
           consolidation.endModuleAbnormally(module)
         } else if (eventStream.failsTestCommand) {

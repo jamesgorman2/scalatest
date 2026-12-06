@@ -293,7 +293,7 @@ private[consolidation] trait BuiltTrees {
 
   /**
    * A module that carries `outcome`, whatever is attached to it. Its runs are numbered from 1 in the order given. Each
-   * carries the outcome paired with it, and `reason`, whatever its event stream gives.
+   * run carries the outcome paired with it and `reason`, whatever its event stream gives.
    */
   def moduleOfRunsCarrying(
     runs: Seq[(Option[NodeOutcome], AssembledRun)],
