@@ -22,6 +22,9 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
 
   private def outcomeOf(name: String, eventLog: String): Option[NodeOutcome] = nodeNamed(name, eventLog).execution.outcome
 
+  private def outcomeOfEachNodeAmong(topLevelSuites: Vector[AssembledNode]): Vector[(String, Option[NodeOutcome])] =
+    topLevelSuites.flatMap(_.withDescendants).map(node => node.name -> node.execution.outcome)
+
   private val stackSpecStructure: String =
     structureOf(
       "StackSpec",
@@ -297,37 +300,22 @@ final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with Cons
           """test "pushes": TestStarting""",
           "run ended completed"
         )
-        topLevelSuitesBeforeTheEventStreamEndsFrom(eventLog).flatMap(_.withDescendants).map(node => node.name -> node.execution.outcome) shouldBe
+        outcomeOfEachNodeAmong(topLevelSuitesBeforeTheEventStreamEndsFrom(eventLog)) shouldBe
           Vector("StackSpec" -> None, "A stack" -> None, "pushes" -> None)
       }
     }
 
     "a suite, scope and test are in the run's test structure and never ran, and the event stream has not ended" should {
       "give none of them an outcome" in {
-        topLevelSuitesBeforeTheEventStreamEndsFrom(stackSpecRunOf()).flatMap(_.withDescendants).map(node => node.name -> node.execution.outcome) shouldBe
+        outcomeOfEachNodeAmong(topLevelSuitesBeforeTheEventStreamEndsFrom(stackSpecRunOf())) shouldBe
           Vector("StackSpec" -> None, "A stack" -> None, "pushes" -> None)
       }
     }
 
     "a suite, scope and test are in the run's test structure and never ran, and the event stream has ended" should {
       "give each of them the outcome not run" in {
-        topLevelSuitesFrom(stackSpecRunOf()).flatMap(_.withDescendants).map(node => node.name -> node.execution.outcome) shouldBe
+        outcomeOfEachNodeAmong(topLevelSuitesFrom(stackSpecRunOf())) shouldBe
           Vector("StackSpec" -> Some(NodeOutcome.NotRun), "A stack" -> Some(NodeOutcome.NotRun), "pushes" -> Some(NodeOutcome.NotRun))
-      }
-      "fail the suite" in {
-        nodeNamed("StackSpec", stackSpecRunOf()).failed shouldBe true
-      }
-    }
-
-    "a test succeeded after running a suite whose test failed" should {
-      "fail the test" in {
-        val eventLog = outerSpecRunOfHelperSpecWhose(
-          """suite "HelperSpec": SuiteStarting""",
-          """test "helps": TestStarting""",
-          """test "helps": TestFailed""",
-          """suite "HelperSpec": SuiteCompleted"""
-        )
-        nodeNamed("runs the helper", eventLog).failed shouldBe true
       }
     }
   }

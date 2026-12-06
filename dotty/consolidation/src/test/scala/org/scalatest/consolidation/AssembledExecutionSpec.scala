@@ -3,16 +3,15 @@ package org.scalatest.consolidation
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
-final class AssembledExecutionSpec extends AnyWordSpec with should.Matchers with BuiltTrees {
+final class AssembledExecutionSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns {
 
-  private def failed(name: String, suite: BuiltNode.Suite): Boolean =
-    assembledTopLevelSuites(suite).flatMap(_.withDescendants).find(_.name == name).getOrElse(fail(s"the tree holds no node named $name")).failed
+  private def nodeFailed(name: String, suite: BuiltNode.Suite): Boolean = nodeNamedAmong(assembledTopLevelSuites(suite), name).failed
 
   private def testFailedWith(outcome: NodeOutcome): Boolean =
-    failed("pops", suiteNode("StackSpec")(testNode("pops", BuiltExecution.endedAs(outcome))))
+    nodeFailed("pops", suiteNode("StackSpec")(testNode("pops", BuiltExecution.endedAs(outcome))))
 
   private def scopeFailedWith(execution: BuiltExecution): Boolean =
-    failed("A Stack", suiteNode("StackSpec")(scopeNode("A Stack", execution)(testNode("pops", BuiltExecution.succeeded))))
+    nodeFailed("A Stack", suiteNode("StackSpec")(scopeNode("A Stack", execution)(testNode("pops", BuiltExecution.succeeded))))
 
   "A test" when {
     "it succeeded" should {
@@ -40,6 +39,12 @@ final class AssembledExecutionSpec extends AnyWordSpec with should.Matchers with
         testFailedWith(NodeOutcome.NotRun) shouldBe true
       }
     }
+    "it succeeded after running a suite whose test failed" should {
+      "have failed" in {
+        val helperSpec = suiteNode("HelperSpec")(testNode("helps", BuiltExecution.endedAs(NodeOutcome.Failed)))
+        nodeFailed("runs the helper", suiteNode("OuterSpec")(testNodeRunning("runs the helper", BuiltExecution.succeeded)(helperSpec))) shouldBe true
+      }
+    }
   }
 
   "A scope whose tests all succeeded" when {
@@ -53,11 +58,6 @@ final class AssembledExecutionSpec extends AnyWordSpec with should.Matchers with
         scopeFailedWith(BuiltExecution.aborted) shouldBe true
       }
     }
-    "it is not run" should {
-      "have failed" in {
-        scopeFailedWith(BuiltExecution.notRun) shouldBe true
-      }
-    }
     "it has no outcome" should {
       "not have failed" in {
         scopeFailedWith(BuiltExecution()) shouldBe false
@@ -65,10 +65,26 @@ final class AssembledExecutionSpec extends AnyWordSpec with should.Matchers with
     }
   }
 
+  "A scope whose only test is ignored" when {
+    "it is not run" should {
+      "have failed" in {
+        nodeFailed("A Stack", suiteNode("StackSpec")(scopeNode("A Stack", BuiltExecution.notRun)(testNode("pops", BuiltExecution.ignored)))) shouldBe true
+      }
+    }
+  }
+
   "A suite whose tests all succeeded" when {
     "it is aborted" should {
       "have failed" in {
-        failed("StackSpec", suiteNode("StackSpec", BuiltExecution.aborted)(testNode("pops", BuiltExecution.succeeded))) shouldBe true
+        nodeFailed("StackSpec", suiteNode("StackSpec", BuiltExecution.aborted)(testNode("pops", BuiltExecution.succeeded))) shouldBe true
+      }
+    }
+  }
+
+  "A suite whose only test is ignored" when {
+    "it is not run" should {
+      "have failed" in {
+        nodeFailed("StackSpec", suiteNode("StackSpec", BuiltExecution.notRun)(testNode("pops", BuiltExecution.ignored))) shouldBe true
       }
     }
   }

@@ -131,6 +131,12 @@ object NodeOutcome {
   private[consolidation] def notRunWhere(eventStreamEnded: Boolean): Option[NodeOutcome] = Option.when(eventStreamEnded)(NotRun)
 }
 
+private[consolidation] object FailedNode {
+
+  def whether(outcome: Option[NodeOutcome], errorAttached: Boolean, childFailed: Boolean): Boolean =
+    outcome.exists(_.isFailing) || errorAttached || childFailed
+}
+
 private[consolidation] final case class OrderedChildren(inDeclaredOrder: Vector[StructureNode], unplacedSuites: Vector[StructureNode])
 
 private[consolidation] final case class PlacedMessage(message: ProvidedMessage, childrenBefore: Int)
@@ -147,7 +153,7 @@ private[consolidation] final case class AssembledExecution(
   children: Vector[AssembledNode]
 ) {
 
-  val failed: Boolean = outcome.exists(_.isFailing) || children.exists(_.failed)
+  val failed: Boolean = FailedNode.whether(outcome, errorAttached = false, childFailed = children.exists(_.failed))
 
   def started: Boolean = index.nonEmpty || children.exists(_.started)
 

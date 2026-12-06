@@ -21,6 +21,8 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
 
   private def yesOrNo(answer: Boolean): String = if (answer) "yes" else "no"
 
+  private final case class TestOutcomeExample(outcome: String, closingEvent: String, failed: Boolean)
+
   Feature("Failed nodes") {
     info("Each node of the consolidated output is the root, a module, a run, a suite, a scope or a test.")
     info("A node fails only where it has a failing outcome, has an error attached, or has a failed child.")
@@ -32,16 +34,19 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
     info("A failing outcome is any outcome other than succeeded, ignored or pending.")
 
     info("Examples: A failing outcome and an outcome that is not failing")
-    Vector("canceled" -> ("TestCanceled", true), "pending" -> ("TestPending", false)).foreach { case (outcome, (closingEvent, failed)) =>
-      Scenario(s"Whether a test failed follows from whether its outcome is a failing outcome: $outcome") {
+    Vector(
+      TestOutcomeExample(outcome = "canceled", closingEvent = "TestCanceled", failed = true),
+      TestOutcomeExample(outcome = "pending", closingEvent = "TestPending", failed = false)
+    ).foreach { example =>
+      Scenario(s"Whether a test failed follows from whether its outcome is a failing outcome: ${example.outcome}") {
         val consolidation = started()
-        Given(s"test `pops` of suite `StackSpec` in `core.test` ended $outcome")
-        addRunOfStackSpec(consolidation, popsInStackSpec, """test "pops": TestStarting""", s"""test "pops": $closingEvent""", stackSpecCompleted)
+        Given(s"test `pops` of suite `StackSpec` in `core.test` ended ${example.outcome}")
+        addRunOfStackSpec(consolidation, popsInStackSpec, """test "pops": TestStarting""", s"""test "pops": ${example.closingEvent}""", stackSpecCompleted)
 
         val root = whenTheConsolidationEnds(consolidation)
 
-        Then(s"whether test `pops` failed should be ${yesOrNo(failed)}")
-        root.nodeNamed("pops").failed shouldBe failed
+        Then(s"whether test `pops` failed should be ${yesOrNo(example.failed)}")
+        root.nodeNamed("pops").failed shouldBe example.failed
       }
     }
 

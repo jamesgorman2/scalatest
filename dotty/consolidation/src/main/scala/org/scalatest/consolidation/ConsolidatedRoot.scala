@@ -7,7 +7,7 @@ private[consolidation] final case class ConsolidatedRun(
   assembled: AssembledRun
 ) {
 
-  val failed: Boolean = outcome.exists(_.isFailing) || assembled.eventStream.topLevelSuites.exists(_.failed)
+  val failed: Boolean = FailedNode.whether(outcome, errorAttached = false, childFailed = assembled.eventStream.topLevelSuites.exists(_.failed))
 }
 
 /**
@@ -28,7 +28,7 @@ final class ConsolidatedModule private[consolidation] (
    * it has a failing outcome or holds a suite that failed, and a suite, scope or test fails where it has a failing
    * outcome or one of its children failed. Every outcome other than `Succeeded`, `Ignored` and `Pending` is failing.
    */
-  val failed: Boolean = outcome.exists(_.isFailing) || attachments.failures.nonEmpty || runs.exists(_.failed)
+  val failed: Boolean = FailedNode.whether(outcome, errorAttached = attachments.failures.nonEmpty, childFailed = runs.exists(_.failed))
 }
 
 private[consolidation] object ConsolidatedModule {
@@ -58,7 +58,7 @@ final class ConsolidatedRoot private[consolidation] (
 ) {
 
   /** True where the root has a failing outcome, has a failure attached, or holds a module that failed (see [[ConsolidatedModule#failed]]). */
-  val failed: Boolean = outcome.exists(_.isFailing) || attachments.failures.nonEmpty || modules.exists(_.failed)
+  val failed: Boolean = FailedNode.whether(outcome, errorAttached = attachments.failures.nonEmpty, childFailed = modules.exists(_.failed))
 
   private[consolidation] def runs: Vector[AssembledRun] = modules.flatMap(_.runs.map(_.assembled))
 }
