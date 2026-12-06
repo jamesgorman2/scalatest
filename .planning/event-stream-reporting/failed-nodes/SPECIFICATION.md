@@ -23,6 +23,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 - The consolidation state, and the modules that failed the test command, follow the Rule **The test command fails where any node has failed**. The test command's failure names those modules. The test command's failure names the root only where an error is attached to the root.
 - `mill-plugin/README.md` § Running the test command states that a failed node fails the test command, in place of that section's items for a failed or canceled test, an aborted suite, an aborted or stopped run and a test worker that dies.
 - **Read the root** (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library) gives whether the root and each module failed.
+- **Add a run** (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library) gains whether the run's test worker wrote its result for Mill, which the test command gives once the test worker has ended.
 - **Add a process that ended before any run existed in it** (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library) follows the Rule **The module of a process that ends before any run exists in it has an error attached**.
 - The consolidation aborts suites, scopes, tests and runs as the Features **Nodes that ran without a closing event** and **Runs aborted with reason process failed** state.
 - The JSON output records whether a node failed as the boolean key `failed`, on each node that the Feature **Failed nodes in the JSON output** names. `mill-plugin/consolidated.schema.json` and `mill-plugin/JSON.md` gain the key.
@@ -37,7 +38,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 
 - Filtering characters on JSON output, including the omission of a scope whose children are all omitted (`../ROADMAP.md` § 18. Filtering characters on JSON output).
 - `--halt-on-failure` (`../ROADMAP.md` § 7. `--halt-on-failure`).
-- A run that loses one of its processes (`../ROADMAP.md` § 8. JVM runs that do not complete).
+- A run that loses one of its processes, other than a run whose test worker ends without writing its result after the run reported that it completed (`../ROADMAP.md` § 8. JVM runs that do not complete).
 - The reason, if any, that a suite, scope or test carries where it is aborted for having no closing event in a run that does not finish (`../ROADMAP.md` § 8. JVM runs that do not complete).
 - A count of aborted tests in the summary line (`../ROADMAP.md` § 9. Progress output on Mill's console).
 
@@ -64,7 +65,7 @@ Feature: Failed nodes
 
   Rule: A node to which an error is attached fails
     Errors are attached only to the root and to modules.
-    The JSON output records an attached error, such as a module's compilation error, as a failure of its node.
+    An attached error, such as a module's compilation error, is one of the failures that the JSON output lists on its node.
     A message that carries an exception is not an error attached to its node.
 
     Scenario: AC-002 A module to which a compilation error is attached has failed
@@ -150,6 +151,7 @@ Feature: Nodes that ran without a closing event
 Feature: Runs aborted with reason process failed
   A suite, scope or test ran where an event that ScalaTest sends reports it or a node below it. A node's closing event is the event that reports how that node ended.
   A suite, scope or test is opened where an event that ScalaTest sends reports that the node started. A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened.
+  A test worker's result is the record of the worker's tests that the worker writes for Mill as the worker ends normally.
 
   Rule: A run that does not finish is aborted with reason process failed
 
@@ -160,7 +162,7 @@ Feature: Runs aborted with reason process failed
 
   Rule: A run that reported that it completed is aborted with reason process failed where its test worker then ends without writing its result
 
-    Scenario: AC-027 A completed run whose test worker ends without writing its result is aborted with reason process failed
+    Scenario: AC-027 A run that reported that it completed is aborted with reason process failed where its test worker ends without writing its result
       Given the run of `core.test` reported that it completed
       And every suite, scope and test that ran in the run has a closing event
       When the run's test worker ends without writing its result
@@ -202,6 +204,7 @@ Feature: Error for class globs that reached no test result
   - every test worker of the module has ended; and
   - no run of the module has reported a test result.
   A test result is a report, in an event that ScalaTest sends, of a test as succeeded, failed, ignored, pending or canceled, or of a suite as aborted.
+  A test worker's result is the record of the worker's tests that the worker writes for Mill as the worker ends normally.
   The error for class globs that reached no test result is left out where a test worker ended without writing its result while a run of the worker's module is aborted or stopped. The error is left out whatever aborted that run, including where the run was aborted with reason process failed after the run reported that it completed.
 
   Background:
@@ -215,7 +218,6 @@ Feature: Error for class globs that reached no test result
 
   Scenario: AC-021 Class globs that reached no test result add an error where every test worker of the module wrote its result
     Given every other test worker of `core.test` ended having written its result
-    And no error is attached to `core.test`
     When the last test worker of `core.test` ends having written its result
     Then the error for class globs that reached no test result should be attached to `core.test`
 ```

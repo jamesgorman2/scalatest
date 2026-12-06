@@ -95,16 +95,16 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 
 ---
 
-## A run that reported that it completed is aborted with reason *process failed* where its worker then ends without writing its result (`../SPECIFICATION.md` R-102).
+## A run that reported that it completed is aborted with reason *process failed* where its worker then ends without writing the worker's result for Mill (`../SPECIFICATION.md` R-102).
 
 **Alternatives**
 
-- Leaving the case to `../ROADMAP.md` § 8. JVM runs that do not complete, as a run that loses one of its processes, lets the test command pass until that feature is built, although a worker died.
-- Failing the test command for a worker that dies, as `../../../mill-plugin/README.md` § Running the test command did, fails it where no node has failed, so the output shows nothing that failed.
+- Treating a run whose worker ends without writing the worker's result for Mill, after the run reported that it completed, as a run that loses one of its processes fails no node before `../ROADMAP.md` § "8. JVM runs that do not complete" is built, so the test command passes although the worker died.
+- Failing the test command directly for a worker that dies fails it where no node has failed, so the output shows nothing that failed.
 
-**Reasoning** A worker that ends without writing its result has died, so its run is treated as a run whose event log does not record how it ended: the run is aborted with reason *process failed*, whatever the run reported. The test command then fails through the run's node, as it does for any failed node.
+**Reasoning** A worker that ends without writing its result for Mill has died. A run that reported that it completed before its worker died is therefore treated like a run that does not finish, and is aborted with reason *process failed*. The test command then fails through the run's node, as it does for any failed node.
 
-**Costs** A run that reported that it completed, and whose every suite, scope and test has a closing event, is shown as aborted. The consolidation must learn from the test command whether each worker wrote its result.
+**Costs** A run that reported that it completed, and whose every suite, scope and test has a closing event, is shown as aborted. The consolidation must learn from the test command whether each worker wrote its result for Mill.
 
 **Settled by** [Does a completed run whose test worker ends without writing its result fail?](https://github.com/jamesgorman2/scalatest/issues/404).
 
