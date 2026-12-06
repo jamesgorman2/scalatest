@@ -26,12 +26,8 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with Gherk
     addRunOfStackSpecIn(consolidation, runModule, popsTest, """test "pops": TestStarting""", s"""test "pops": $closingEvent""", stackSpecCompleted)
 
   Feature("Failed nodes") {
-    info("Each node of the consolidated output is the root, a module, a run, a suite, a scope or a test.")
-    info("A node fails only where it has a failing outcome, has a failure attached, or has a failed child.")
-    info("Whether a node failed is a yes-or-no fact about the node, separate from its outcome.")
-
     Rule("A node with a failing outcome fails") {
-      info("A failing outcome is any outcome other than succeeded, ignored or pending.")
+      // A failing outcome is any outcome other than succeeded, ignored or pending.
 
       Scenario("A canceled test has failed") {
         val consolidation = started()
@@ -57,9 +53,7 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with Gherk
     }
 
     Rule("A node to which a failure is attached fails") {
-      info("Failures are attached only to the root and to modules.")
-      info("A module's compilation error is a failure attached to the module.")
-      info("A message that carries an exception is not a failure attached to its node.")
+      // Failures are attached only to the root and to modules.
 
       Scenario("A module to which a compilation error is attached has failed") {
         val consolidation = started()
@@ -142,8 +136,6 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with Gherk
     }
 
     Rule("The test command fails where any node has failed") {
-      info("The modules that failed the test command are the modules that have failed.")
-
       Scenario("Only the module that has failed fails the test command") {
         val consolidation = started()
         Given("Priya's test command ran the tests of `core.test` and `lib.test`")

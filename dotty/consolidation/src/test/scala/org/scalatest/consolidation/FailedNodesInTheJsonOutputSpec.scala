@@ -7,8 +7,6 @@ import org.scalatest.matchers.should
 final class FailedNodesInTheJsonOutputSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with JsonOutputs {
 
   Feature("Failed nodes in the JSON output") {
-    info("The JSON output shows whether each node failed: the root, each module, each run, and each suite, scope and test.")
-
     Scenario("The JSON output shows a failed suite as failed where its test has not failed") {
       Given("suite `StackSpec` has failed")
       And("test `pushes` of suite `StackSpec` has not failed")

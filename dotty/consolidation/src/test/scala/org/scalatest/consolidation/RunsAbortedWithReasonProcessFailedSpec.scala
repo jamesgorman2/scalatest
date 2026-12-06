@@ -22,11 +22,9 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
   }
 
   Feature("Runs aborted with reason process failed") {
-    info("The consolidation aborts a run with reason process failed in each case that a Rule of this Feature states.")
-    info("A suite, scope or test ran where an event that ScalaTest sends reports it or a node below it. A node's closing event is the event that reports how that node ended.")
-    info(
-      "A suite, scope or test is opened where an event that ScalaTest sends reports that the node started. A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened."
-    )
+    // A suite, scope or test ran where ScalaTest sent an event for it or for a node below it.
+    // A suite, scope or test is opened where an event that ScalaTest sends reports that the node started.
+    // A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened.
 
     Rule("A run that does not finish is aborted with reason process failed") {
       Scenario("A run that does not finish is aborted with reason process failed") {
@@ -53,10 +51,8 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
     }
 
     Rule("A run that reported that it completed is aborted with reason process failed where a suite, scope or test that ran in it has no closing event") {
-      info("A suite, scope or test that has no closing event does not abort the run where it is:")
-      info("- a suite that was never opened; or")
-      info("- below a suite whose closing event reports that the suite aborted.")
-      info("A run that reported that it aborted or stopped keeps that outcome, whether or not a suite, scope or test that ran in it has no closing event.")
+      // A suite that was never opened does not abort the run for having no closing event.
+      // A run that reported that it aborted keeps the outcome aborted where a suite, scope or test that ran in it has no closing event.
 
       Scenario("A run that reported that it completed while an opened test has no closing event is aborted with reason process failed") {
         givenTheBackground()

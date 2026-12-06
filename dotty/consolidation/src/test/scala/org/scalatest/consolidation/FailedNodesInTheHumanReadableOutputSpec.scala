@@ -37,23 +37,11 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
     plainLinesUnder(FilteringCharacter.SucceededTests)(root).filter(_.startsWith("A Stack"))
 
   Feature("Failed nodes in the human-readable output") {
-    info(
-      "The human-readable output marks a failed node by the colour of its own lines, and keeps a failed scope whose child scopes and tests are all omitted."
-    )
-    info("The human-readable output prints in colour unless the formatting character `w` is given.")
-
     Rule("A failed node's own lines are red where the human-readable output prints in colour") {
-      info(
-        "A node's own lines are the node's line, the lines of its closing event's throwable, and the lines that show the node's outcome, its outcome message and any failure attached to it."
-      )
-      info("A node's line is:")
-      info("- `Consolidated tests:` for the root;")
-      info("- `[core.test]` for a module;")
-      info("- `Run 1:` for a run; and")
-      info("- the line that shows a suite's, scope's or test's label or name, for that suite, scope or test.")
-      info("Failing does not make the human-readable output show the root's line or a run's line where the output would not otherwise show that line.")
-      info("A failed node's messages, such as an info, and the test output captured against it, are printed as they are for a node that has not failed.")
-      info("With the formatting character `w`, a failed node's lines are printed as they are for a node that has not failed.")
+      // A node's own lines are its line and the lines that show its outcome, outcome message, throwable and any failure attached to it.
+      // The root's line is "Consolidated tests:", a module's is like "[core.test]" and a run's is like "Run 1:".
+      // A failed root or run does not make its line appear where the output would otherwise omit it.
+      // Test output captured against a failed node keeps its colour.
 
       Scenario("The line of a failed suite is red") {
         Given("suite `StackSpec` has failed")
@@ -96,9 +84,7 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
     }
 
     Rule("A scope that has failed is kept where filtering characters omit all its children") {
-      info(
-        "A scope that has at least one child scope or test, and whose child scopes and tests are all omitted, is omitted where, and only where, the scope has not failed."
-      )
+      // This rule covers only a scope that has at least one child scope or test.
 
       Scenario("A scope that has failed is kept where succeeded tests are omitted") {
         Given("scope `A Stack` of suite `StackSpec` has failed")

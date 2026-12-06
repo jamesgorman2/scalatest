@@ -28,14 +28,13 @@ final class ClassGlobsThatReachedNoTestResultSpec extends AnyFeatureSpec with Gi
   }
 
   Feature("Failure for class globs that reached no test result") {
-    info(
-      "Where class globs are given, the failure for class globs that reached no test result is attached to a module once every test worker of the module has ended and no run of the module has reported a test result."
-    )
-    info("The failure for class globs that reached no test result is left out where:")
-    info("- laying out the files of a fork group of the module, or starting or running a test worker of the module, failed; or")
-    info("- a test worker of the module ended without writing its result and, once every test worker of the module has ended, either:")
-    info("  - another failure is attached to the module; or")
-    info("  - a run of the module is aborted or stopped.")
+    // Where class globs are given, the failure for class globs that reached no test result is attached to a module
+    // once every test worker of the module has ended and no run of the module has reported a test result.
+    // The failure for class globs that reached no test result is left out where:
+    //   - laying out the files of a fork group of the module, or starting or running a test worker of the module, failed; or
+    //   - a test worker of the module ended without writing its result and, once every test worker of the module has ended, either:
+    //     - another failure is attached to the module; or
+    //     - a run of the module is aborted or stopped.
 
     Scenario("Class globs that reached no test result add no failure where a run of the module is aborted") {
       val consolidationUnderTest = givenTheBackground()

@@ -8,10 +8,6 @@ import org.scalatest.matchers.should
 final class OutcomesOfModulesAndRunsSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers with TestCommandSteps {
 
   Feature("The outcomes of modules and runs") {
-    info("A module of the consolidated output stands for one selected test module, and contains the runs of that module's tests.")
-    info("A run is one ScalaTest execution of tests, such as the execution of the tests in one test-worker JVM.")
-    info("An outcome says how a node of the consolidated output ended.")
-
     Rule("A module has the outcome aborted when a failure is attached to it, and no outcome otherwise") {
       Scenario("A module with a failure attached has the outcome aborted") {
         val consolidation = givenTheBuildHasCoreTest()
@@ -38,9 +34,7 @@ final class OutcomesOfModulesAndRunsSpec extends AnyFeatureSpec with GivenWhenTh
     }
 
     Rule("A run has an outcome only when it is aborted or stopped") {
-      info("A run that aborted has the outcome aborted.")
-      info("A run that stopped has the outcome stopped.")
-      info("A run that completed has no outcome unless it is aborted with reason process failed.")
+      // A run that reported that it completed can still be aborted with reason process failed.
 
       Scenario("A stopped run has the outcome stopped") {
         val consolidation = givenTheBuildHasCoreTest()
