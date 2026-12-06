@@ -24,8 +24,10 @@ final class NodesThatRanWithoutAClosingEventSpec extends AnyFeatureSpec with Giv
   }
 
   Feature("Nodes that ran without a closing event") {
-    info("A suite, scope or test ran where an event that ScalaTest sends reports it or a node below it. A node's closing event is the event that reports how that node ended.")
-    info("A suite, scope or test that ran and has no closing event, other than a pseudo-suite, is aborted once its run's event stream has ended, whether or not the node's start was reported.")
+    info(
+      "A suite, scope or test ran where an event that ScalaTest sends reports it or a node below it. A suite, scope or test is opened where an event that ScalaTest sends reports that the node started. A node's closing event is the event that reports how that node ended."
+    )
+    info("A suite, scope or test that ran and has no closing event, other than a pseudo-suite, is aborted once its run's event stream has ended, whether or not the node was opened.")
     info("Whether a run completed, aborted, stopped or does not finish does not change which of its suites, scopes and tests are aborted for having no closing event.")
 
     Scenario("A test that ran by sending only a message is aborted in a run that completed") {
@@ -68,8 +70,8 @@ final class NodesThatRanWithoutAClosingEventSpec extends AnyFeatureSpec with Giv
       root.nodeNamed("HelperSpec").execution.outcome shouldBe Some(NodeOutcome.Aborted)
     }
 
-    Scenario("A started test is aborted in a run that does not finish") {
-      Given("test `pops` of suite `StackSpec` started")
+    Scenario("An opened test is aborted in a run that does not finish") {
+      Given("test `pops` of suite `StackSpec` was opened")
       val startedPops = """test "pops": TestStarting"""
       And("test `pops` has no closing event")
       And("the run's event stream does not record how the run ended")

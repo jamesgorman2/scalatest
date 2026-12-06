@@ -39,15 +39,17 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
       shouldBeAbortedWithReasonProcessFailed(run)
     }
 
-    info(
-      "Rule: A run that reported that it completed is aborted with reason process failed where a suite, scope or test that ran in it, other than a pseudo-suite or a suite that was never opened, has no closing event and is not below a suite whose closing event reports that the suite aborted"
-    )
+    info("Rule: A run that reported that it completed is aborted with reason process failed where a suite, scope or test that ran in it has no closing event")
+    info("A suite, scope or test that has no closing event does not abort the run where it is:")
+    info("- a pseudo-suite;")
+    info("- a suite that was never opened; or")
+    info("- below a suite whose closing event reports that the suite aborted.")
     info("A run that reported that it aborted or stopped keeps that outcome, whether or not a suite, scope or test that ran in it has no closing event.")
 
-    Scenario("A run that reported that it completed while a started test has no closing event is aborted with reason process failed") {
+    Scenario("A run that reported that it completed while an opened test has no closing event is aborted with reason process failed") {
       Given("the run of `core.test` reported that it completed")
       val completed = completedRunEnding
-      And("suite `StackSpec` completed in that run while its test `pops` was running")
+      And("suite `StackSpec` completed in that run after its test `pops` was opened")
       val stackSpecCompleted = """suite "StackSpec": SuiteCompleted"""
       And("test `pops` has no closing event")
 
@@ -56,10 +58,10 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
       shouldBeAbortedWithReasonProcessFailed(run)
     }
 
-    Scenario("A run that reported that it completed while a started test has no closing event is not aborted where the test's suite aborted") {
+    Scenario("A run that reported that it completed is not aborted where an opened test that has no closing event is below a suite that aborted") {
       Given("the run of `core.test` reported that it completed")
       val completed = completedRunEnding
-      And("suite `StackSpec` aborted in that run while its test `pops` was running")
+      And("suite `StackSpec` aborted in that run after its test `pops` was opened")
       val stackSpecAborted = """suite "StackSpec": SuiteAborted"""
       And("test `pops` has no closing event")
 
@@ -69,10 +71,10 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
       run.outcome should not be Some(NodeOutcome.Aborted)
     }
 
-    Scenario("A run that reported that it stopped while a started test has no closing event stays stopped") {
+    Scenario("A run that reported that it stopped while an opened test has no closing event stays stopped") {
       Given("the run of `core.test` reported that it stopped")
       val stopped = Vector("run ended stopped")
-      And("test `pops` started in that run")
+      And("test `pops` was opened in that run")
       And("test `pops` has no closing event")
 
       val run = runAfterTheEventStreamOf(runEndingWith(stopped, stackSpecWithPops, startedPops))
