@@ -3,7 +3,7 @@ package org.scalatest.consolidation
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
-final class AssembledExecutionSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns {
+final class AssembledNodeSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns {
 
   private def nodeFailed(name: String, suite: BuiltNode.Suite): Boolean = nodeNamedAmong(assembledTopLevelSuites(suite), name).failed
 
