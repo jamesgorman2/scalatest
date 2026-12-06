@@ -106,7 +106,7 @@ Settles:
 - Whether a suite that has no events, and that a run was to execute, is written inside that run's node or as a child of its module (R-095a).
 - Whether the `name` of a suite scheduled to run that has no events is its simple or its fully qualified class name (R-095a).
 - Whether an assigned test class that a ScalaTest argument such as `-m` or `-w` keeps from running counts as scheduled to be run, and so is shown as not run (R-095a).
-- How a module records a process that ended before any run existed in it, and the output captured from that process's stdout and stderr (R-097b).
+- How a module records the output captured from the stdout and stderr of a process that ended before any run existed in it (R-097b).
 - The reason, if any, that an unfinished run's suites, scopes and tests that ran and have no closing event carry (R-095b aborts them and does not state a reason; R-102 gives the run *process failed*, and R-095a gives registered suites, scopes and tests that have no events *not run*).
 
 Risks:

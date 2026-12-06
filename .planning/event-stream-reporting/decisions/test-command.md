@@ -228,7 +228,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 - Failing only on a node's own state leaves a suite, run or module not failed when a test below it failed, so the test command's result, `--halt-on-failure` and the modules the test command's failure names would each have to walk the tree itself.
 - Rolling failure into the outcome gives a node an outcome that no event carries, against R-098a–R-098e.
 
-**Reasoning** The test command's result, `--halt-on-failure` and the modules the test command's failure names all ask whether anything at or below a node failed (R-137, R-055). One rule that passes failure up the tree answers all three, and the human-readable and JSON outputs show its answer (R-148, R-149), so a reader does not walk the tree either.
+**Reasoning** The test command's result, `--halt-on-failure` and the modules the test command's failure names all ask whether anything at or below a node failed (R-137, R-055). One rule that passes failure up the tree answers all three. The JSON output, and the human-readable output where it prints in colour, show its answer (R-148, R-149), so a reader does not walk the tree either.
 
 **Costs** Each node carries two facts that a reader can confuse: a suite that completed has no outcome and can still have failed.
 
