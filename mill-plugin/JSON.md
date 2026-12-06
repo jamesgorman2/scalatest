@@ -71,7 +71,7 @@ One run's own state, including how the run ended, and its top-level suites. Besi
 - `testCount` — integer: the expected test count of the run's `RunStarting`. Absent where that count is 0, as it is under Mill, or where the run reported no `RunStarting`.
 - `configMap` — [Config map](#config-map) object: the config map of the run's `RunStarting`. Absent where the run reported no `RunStarting`.
 - `discovery` — [Discovery](#discovery) object: the run's discovery of its suites. Absent unless the run reported both `DiscoveryStarting` and `DiscoveryCompleted`.
-- `failed` — boolean: `true` where the run failed, else `false`. A node fails where it has a failing outcome, has an error attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. Errors are attached only to the root and to modules, as their `failures`.
+- `failed` — boolean: `true` where the run failed, else `false`. A node fails where it has a failing outcome, has an error attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. No error is attached to a run.
 - `outcome` — string, `aborted` or `stopped`: the run's outcome where it aborted or stopped. Absent where the run completed, or where its event stream does not record how it ended. The schema also accepts `aborted` on a run whose event stream does not record how it ended, with `reason` set to `processFailed`; this release writes neither key on such a run.
 - `message` — string: the message of the run's `RunAborted`. Absent where the run reported no `RunAborted`.
 - `throwable` — [Throwable](#throwable) record: the throwable of the run's `RunAborted`. Absent where the run reported no `RunAborted`, or where that event carries none. Present only where `message` is.
@@ -126,7 +126,7 @@ No node's outcome is rolled up from its children.
 - `label` — string: a scope's or test's label, such as `when b` or `- should c`, without its indentation. Present on every scope and test; absent on a suite.
 - `suiteId` — string: a suite's suite ID. Present on every suite; absent on a scope or test.
 - `location` — [Location](#location) object: for a suite, its class name and the source file its own scopes and tests share; for a scope or test, the location its opening or closing event gives. Present on every suite; absent on a scope or test whose events give none.
-- `failed` — boolean: `true` where the node failed, else `false`. A node fails where it has a failing outcome, has an error attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. Errors are attached only to the root and to modules, as their `failures`.
+- `failed` — boolean: `true` where the node failed, else `false`. A node fails where it has a failing outcome, has an error attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. No error is attached to a suite, scope or test.
 - `outcome` — string, in ScalaTest's spelling: `succeeded`, `failed`, `canceled`, `ignored`, `pending` or `aborted`. A test's may be any of these, a scope's `pending` or `aborted`, and a suite's `aborted`.
   - This release writes:
     - on a node that never ran: `aborted`, with `reason`, except on a test declared ignored, which is `ignored`;

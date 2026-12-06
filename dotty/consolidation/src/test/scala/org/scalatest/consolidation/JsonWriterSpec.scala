@@ -538,7 +538,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       }
     }
 
-    "none of its scopes and tests failed" should {
+    "its tests succeeded" should {
       "show the suite as not failed" in {
         rowSuiteNode(suiteNode("RowSuite")(testNode("adds", BuiltExecution.succeeded)))("failed") shouldBe bool(false)
       }

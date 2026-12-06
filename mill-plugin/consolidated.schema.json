@@ -206,7 +206,7 @@
           "$ref": "#/$defs/discovery"
         },
         "failed": {
-          "description": "Whether the run failed. A node fails where it has a failing outcome, has an error attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. Errors are attached only to the root and to modules, as their `failures`.",
+          "description": "Whether the run failed. A node fails where it has a failing outcome, has an error attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. No error is attached to a run.",
           "type": "boolean"
         },
         "outcome": {
@@ -367,7 +367,7 @@
           "$ref": "#/$defs/location"
         },
         "failed": {
-          "description": "Whether the node failed. A node fails where it has a failing outcome, has an error attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. Errors are attached only to the root and to modules, as their `failures`.",
+          "description": "Whether the node failed. A node fails where it has a failing outcome, has an error attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. No error is attached to a suite, scope or test.",
           "type": "boolean"
         },
         "outcome": {
