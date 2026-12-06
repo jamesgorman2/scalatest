@@ -116,6 +116,8 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
 
   def integer(value: Long): JsonValue = JsonValue.Integer(value)
 
+  def bool(value: Boolean): JsonValue = JsonValue.Bool(value)
+
   def objectOf(fields: (String, JsonValue)*): JsonValue = JsonValue.Object(fields.toVector)
 
   def arrayOf(items: JsonValue*): JsonValue = JsonValue.Array(items.toVector)

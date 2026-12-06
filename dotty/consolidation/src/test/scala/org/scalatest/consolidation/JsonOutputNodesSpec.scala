@@ -374,7 +374,7 @@ final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with s
       val json = jsonOutputOfRowSuiteHolding(aStack)
 
       Then("each node holds only keys of the layout, none of which identifies it")
-      val layoutKeys = Set("kind", "name", "label", "suiteId", "location", "outcome", "reason", "message", "throwable", "startedAt", "endedAt", "duration", "threadName", "contents", "output")
+      val layoutKeys = Set("kind", "name", "label", "suiteId", "location", "failed", "outcome", "reason", "message", "throwable", "startedAt", "endedAt", "duration", "threadName", "contents", "output")
       Vector(json.node(NodeKind.Suite, "RowSuite"), json.node(NodeKind.Scope, "A Stack"), json.node(NodeKind.Test, "pops")).foreach { found =>
         found.keys.toSet.diff(layoutKeys) shouldBe empty
       }
