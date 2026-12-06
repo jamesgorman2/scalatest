@@ -325,7 +325,12 @@ Where a goal before the test command on the same `mill` command line fails and M
 
 The test command also fails when:
 
-- a node of the consolidated output has failed. The nodes are the root, the modules, the runs, and the suites, scopes and tests ([JSON.md](JSON.md)). A node has failed where it has a failing outcome, a failure is attached to it, or one of its child nodes has failed. A failing outcome is any outcome other than succeeded, ignored or pending, such as that of a failed or cancelled test, an aborted suite, or an aborted or stopped run. Failures are attached only to the root and to modules, as in the cases below. A test worker that dies leaves a failed node: its run, which is aborted where it had not already aborted or stopped ([JSON.md](JSON.md) § Run node), or, where no run existed in it, its module (below);
+- a node of the consolidated output has failed ([JSON.md](JSON.md)). The nodes are the root, the modules, the runs, and the suites, scopes and tests. A node has failed where:
+  - it has a failing outcome: any outcome other than succeeded, ignored or pending, such as that of a failed or cancelled test, an aborted suite, or an aborted or stopped run;
+  - a failure is attached to it. Failures are attached only to the root and to modules, as in the cases below; or
+  - one of its child nodes has failed.
+
+  A test worker that dies leaves a failed node. Where a run existed in the worker, that node is the run, which is aborted unless it had already aborted or stopped ([JSON.md](JSON.md) § Run node). Otherwise it is the worker's module (below);
 - an `-fH` or `-fJ` file cannot be written. Every other output, on stdout and in the other files, is still written. A partly written file is deleted. The failure names each file that cannot be written, one to a line, in the order of the arguments. Where a file or symbolic link is put at the path after the arguments are accepted, such as by a test, the write also fails and that file or link is left as it was;
 - a root failure occurs. A root failure is either:
   - an exception that cannot be attributed to a module, a run or a test, thrown from when the test command starts consolidating the selected modules' results until it has attached the modules' failures after their tests have ended. An example is the exception that Mill's evaluation of the selected modules' tests throws; or
@@ -347,9 +352,15 @@ It also fails when one of the cases below happens to a selected module. The cons
 - the module's dependencies fail to resolve, or a task that its tests depend on fails, such as its compile. The module's tests do not start. The failure holds the resolution's error, or names each failed task as Mill writes its name, with that task's error;
 - Mill's test discovery for the module throws. The failure holds the error;
 - class globs are given and none of them matches a test class of the module. No test of the module runs. The failure is the one Mill's `testOnly` gives: `Test selector does not match any test: <class globs>`, then `Run discoveredTestClasses to see available tests` on the next line;
-- class globs are given, and once every test worker of the module has ended, no run of the module has reported a test as succeeded, failed, ignored, pending or cancelled, or a suite as aborted. This happens, for example, where `-- samples.Alpha1 -- -z nothing-matches` leaves no test of `samples.Alpha1` to run. The module's node holds its runs and the same failure. The failure is left out where laying out a fork group's files, or starting or running a test worker of the module, failed. It is also left out where a test worker's JVM ended without writing its result and one of these holds: the module already holds a failure, as where a test worker of the module started a process that ended before any run existed in it; or a run of the module is aborted or stopped, whatever aborted it, including a run aborted with reason *process failed* after it reported that it completed ([JSON.md](JSON.md) § Run node). The following do not count as such a report:
+- class globs are given, and once every test worker of the module has ended, no run of the module has reported a test as succeeded, failed, ignored, pending or cancelled, or a suite as aborted. This happens, for example, where `-- samples.Alpha1 -- -z nothing-matches` leaves no test of `samples.Alpha1` to run. The module's node holds its runs and the same failure. The following do not count as such a report:
   - a test shown as ignored only because its suite's structure marks it ignored;
-  - a suite or test shown as aborted only because it has no closing event, such as one with reason *not run*;
+  - a suite or test shown as aborted only because it has no closing event, such as one with reason *not run*.
+
+  The failure is left out where:
+  - laying out a fork group's files, or starting or running a test worker of the module, failed; or
+  - a test worker's JVM ended without writing its result, and either:
+    - the module already holds a failure, as where a test worker of the module started a process that ended before any run existed in it; or
+    - a run of the module is aborted or stopped, including one aborted with reason *process failed* after it reported that it completed ([JSON.md](JSON.md) § Run node);
 - laying out a fork group's files fails, or starting or running a test worker fails;
 - a test worker of the module started a process that ended before any run existed in it, and starting or running the worker did not fail (above). The failure is `A process ended before any run existed in it`;
 - the test command fails to capture a test worker's output, which goes to Mill's console instead;

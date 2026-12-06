@@ -72,11 +72,11 @@ One run's own state, including how the run ended, and its top-level suites. Besi
 - `configMap` — [Config map](#config-map) object: the config map of the run's `RunStarting`. Absent where the run reported no `RunStarting`.
 - `discovery` — [Discovery](#discovery) object: the run's discovery of its suites. Absent unless the run reported both `DiscoveryStarting` and `DiscoveryCompleted`.
 - `failed` — boolean: `true` where the run failed, else `false`. A node fails where it has a failing outcome, has an error attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. No error is attached to a run.
-- `outcome` — string, `aborted` or `stopped`: the run's outcome where it aborted or stopped. It is `stopped` where the run's event stream records that it stopped, and `aborted` where the event stream records that it aborted or where `reason` is present. Absent otherwise, as where the run completed.
+- `outcome` — string, `aborted` or `stopped`: `stopped` where the run's event stream records that it stopped; `aborted` where the event stream records that it aborted, or where `reason` is present. Absent otherwise, as where the run completed.
 - `reason` — string, always `processFailed`: why the run aborted, where:
   - the run does not finish: its event stream does not record how it ended;
   - its event stream records that it completed, and its test worker then ended without writing its result; or
-  - its event stream records that it completed while a suite, scope or test that ran in it, other than a pseudo-suite or a suite that was never opened, has no closing event and is not below a suite whose closing event is `SuiteAborted`.
+  - its event stream records that it completed while a suite, scope or test that ran in it has no closing event. A pseudo-suite, a suite that was never opened, and a node below a suite whose closing event is `SuiteAborted` do not count.
 
   A test worker's result is the record of the worker's tests that the worker writes for Mill as it ends normally. A worker whose JVM dies writes none. *Ran*, *opened*, *closing event* and *pseudo-suite* are as [Test node](#test-node) defines them.
 
@@ -142,7 +142,7 @@ No node's outcome is rolled up from its children.
     - on a test whose closing event is `TestSucceeded`, `TestFailed`, `TestCanceled`, `TestIgnored`, `TestPending` or `SuiteAborted`: `succeeded`, `failed`, `canceled`, `ignored`, `pending` or `aborted` respectively;
     - on a scope whose closing event is `ScopePending`: `pending`;
     - on a suite whose closing event is `SuiteAborted`: `aborted`;
-    - on a node that ran and has no closing event, other than a pseudo-suite: `aborted`, once its run's event stream has ended, whatever the run's outcome, and whether or not the node was opened.
+    - on a node other than a pseudo-suite that ran and has no closing event, opened or not: `aborted` once its run's event stream has ended, whatever its run's outcome.
   - It writes no outcome on:
     - a suite whose closing event is `SuiteCompleted`, or a scope whose closing event is `ScopeClosed`;
     - a pseudo-suite that ran and has no closing event.
