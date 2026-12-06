@@ -9,8 +9,6 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class TreeAssemblerSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns {
 
-  private def topLevelSuitesFrom(eventLog: String): Vector[AssembledNode] = TreeAssembler.topLevelSuitesOf(recordedRunOf(eventLog).withEventStreamEnded)
-
   private def topLevelSuitesBeforeTheEventStreamEndsFrom(eventLog: String): Vector[AssembledNode] =
     TreeAssembler.topLevelSuitesOf(recordedRunOf(eventLog))
 

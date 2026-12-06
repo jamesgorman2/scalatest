@@ -193,6 +193,11 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   def recordedRunOf(events: Seq[TestEventLogEvent]): RecordedRun = events.foldLeft(RecordedRun.empty)(_.added(_))
 
+  def topLevelSuitesFrom(eventLog: String): Vector[AssembledNode] = topLevelSuitesFrom(eventsOf(eventLog))
+
+  def topLevelSuitesFrom(events: Seq[TestEventLogEvent]): Vector[AssembledNode] =
+    TreeAssembler.topLevelSuitesOf(recordedRunOf(events).withEventStreamEnded)
+
   private def runEventOf(built: BuiltEvent): RunEvent = RunEvent.of(built.event)
 
   private def capturedLineOf(stream: CapturedStream, line: String): CapturedLine =

@@ -5,10 +5,8 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class PseudoSuitesSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns with EmittedRuns {
 
-  private def abortedSuitesOfARunOf(suiteClass: Class[?]): Vector[String] = {
-    val run = recordedRunOf(eventLogOfFrameworkRun(Seq(suiteClass)).map(_.decoded)).withEventStreamEnded
-    abortedSuitesAmong(TreeAssembler.topLevelSuitesOf(run))
-  }
+  private def abortedSuitesOfARunOf(suiteClass: Class[?]): Vector[String] =
+    abortedSuitesAmong(topLevelSuitesFrom(eventLogOfFrameworkRun(Seq(suiteClass)).map(_.decoded)))
 
   "The tree assembler" when {
 
