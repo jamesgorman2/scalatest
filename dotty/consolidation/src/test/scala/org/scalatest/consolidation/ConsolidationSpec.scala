@@ -330,6 +330,15 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
         }
         outcomesOfTheRuns shouldBe Vector(None)
       }
+      "show the module as not failed while the run holds a test in its test structure that has not run" in {
+        val consolidation = started()
+        var moduleFailed = Option.empty[Boolean]
+        consolidation.addRun(module) { feed =>
+          feed.addAll(TestRunPart.Events(runEndingWith(Vector.empty, eventLogOfSuite("CalculatorSuite", addsTest))))
+          moduleFailed = Some(consolidation.root.coreTest.failed)
+        }
+        moduleFailed shouldBe Some(false)
+      }
     }
 
     "one module is given a run, another is started and a third is given a failure, not in order by name" should {

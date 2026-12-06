@@ -120,11 +120,15 @@ enum NodeOutcome {
   case Stopped
 
   private[consolidation] def isAbortedOrNotRun: Boolean = this == Aborted || this == NotRun
+
+  private[consolidation] def isFailing: Boolean = this != Succeeded && this != Ignored && this != Pending
 }
 
 object NodeOutcome {
 
   private[consolidation] def abortedWhere(aborted: Boolean): Option[NodeOutcome] = Option.when(aborted)(Aborted)
+
+  private[consolidation] def notRunWhere(eventStreamEnded: Boolean): Option[NodeOutcome] = Option.when(eventStreamEnded)(NotRun)
 }
 
 private[consolidation] final case class OrderedChildren(inDeclaredOrder: Vector[StructureNode], unplacedSuites: Vector[StructureNode])
@@ -142,6 +146,8 @@ private[consolidation] final case class AssembledExecution(
   messages: Vector[PlacedMessage],
   children: Vector[AssembledNode]
 ) {
+
+  val failed: Boolean = outcome.exists(_.isFailing) || children.exists(_.failed)
 
   def started: Boolean = index.nonEmpty || children.exists(_.started)
 
@@ -174,6 +180,8 @@ private[consolidation] final case class AssembledNode(node: StructureNode, execu
     }
 
   def started: Boolean = execution.started
+
+  def failed: Boolean = execution.failed
 
   def descendants: Vector[AssembledNode] = execution.descendants
 
