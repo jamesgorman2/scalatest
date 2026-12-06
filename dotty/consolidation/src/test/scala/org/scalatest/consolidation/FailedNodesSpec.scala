@@ -29,7 +29,7 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
 
   Feature("Failed nodes") {
     info("Each node of the consolidated output is the root, a module, a run, a suite, a scope or a test.")
-    info("A node fails only where it has a failing outcome, has an error attached, or has a failed child.")
+    info("A node fails only where it has a failing outcome, has a failure attached, or has a failed child.")
     info(
       "Whether a node failed is a yes-or-no fact about the node, separate from its outcome: a suite that completed has no outcome and can still have failed."
     )
@@ -59,10 +59,10 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       root.nodeNamed("pops").failed shouldBe false
     }
 
-    info("Rule: A node to which an error is attached fails")
-    info("Errors are attached only to the root and to modules.")
-    info("An attached error, such as a module's compilation error, is one of the failures that the JSON output lists on its node.")
-    info("A message that carries an exception is not an error attached to its node.")
+    info("Rule: A node to which a failure is attached fails")
+    info("Failures are attached only to the root and to modules.")
+    info("A module's compilation error is a failure attached to the module.")
+    info("A message that carries an exception is not a failure attached to its node.")
 
     Scenario("A module to which a compilation error is attached has failed") {
       val consolidation = started()
@@ -90,14 +90,14 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       root.nodeNamed("StackSpec").failed shouldBe false
     }
 
-    info("Rule: The module of a process that ends before any run exists in it has an error attached")
+    info("Rule: The module of a process that ends before any run exists in it has a failure attached")
 
-    Scenario("A process of a module that ends before any run exists in it leaves an error on the module") {
+    Scenario("A process of a module that ends before any run exists in it leaves a failure on the module") {
       val consolidation = started()
       When("a process of `core.test` ends before any run exists in it")
       consolidation.addProcessEndedBeforeAnyRun(module)
 
-      Then("`core.test` should have an error attached saying that a process ended before any run existed in it")
+      Then("`core.test` should have a failure attached saying that a process ended before any run existed in it")
       consolidation.root.coreTest.attachments.failures should contain("A process ended before any run existed in it")
     }
 

@@ -35,7 +35,6 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
     info(
       "A suite, scope or test is opened where an event that ScalaTest sends reports that the node started. A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened."
     )
-    info("A test worker's result is the record of the worker's tests that the worker writes for Mill as the worker ends normally.")
 
     info("Rule: A run that does not finish is aborted with reason process failed")
 

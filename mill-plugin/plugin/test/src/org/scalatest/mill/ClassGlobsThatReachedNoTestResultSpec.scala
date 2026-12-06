@@ -27,38 +27,36 @@ final class ClassGlobsThatReachedNoTestResultSpec extends AnyFeatureSpec with Gi
     consolidationUnderTest.jsonOutput.moduleNode(coreTest).failureMessages
   }
 
-  Feature("Error for class globs that reached no test result") {
-    info("The error for class globs that reached no test result can be attached to a module once:")
-    info("- class globs are given;")
-    info("- every test worker of the module has ended; and")
-    info("- no run of the module has reported a test result.")
-    info("A test result is a report, in an event that ScalaTest sends, of a test as succeeded, failed, ignored, pending or canceled, or of a suite as aborted.")
-    info("A test worker's result is the record of the worker's tests that the worker writes for Mill as the worker ends normally.")
+  Feature("Failure for class globs that reached no test result") {
     info(
-      "The error for class globs that reached no test result is left out where a test worker ended without writing its result while a run of the worker's module is aborted or stopped. " +
-        "The error is left out whatever aborted that run, including where the run was aborted with reason process failed after the run reported that it completed."
+      "Where class globs are given, the failure for class globs that reached no test result is attached to a module once every test worker of the module has ended and no run of the module has reported a test result."
     )
+    info("The failure for class globs that reached no test result is left out where:")
+    info("- laying out the files of a fork group of the module, or starting or running a test worker of the module, failed; or")
+    info("- a test worker of the module ended without writing its result and, once every test worker of the module has ended, either:")
+    info("  - another failure is attached to the module; or")
+    info("  - a run of the module is aborted or stopped.")
 
-    Scenario("Class globs that reached no test result add no error where a run that reported that it completed was aborted with reason process failed") {
+    Scenario("Class globs that reached no test result add no failure where a run of the module is aborted") {
       val consolidationUnderTest = givenTheBackground()
-      Given("a run of `core.test` was aborted with reason process failed after it reported that it completed")
+      Given("a run of `core.test` is aborted")
       SampleSuite.addRun(consolidationUnderTest.consolidation, coreTest, Seq(stackSpecWithAnOpenedTestThatHasNoClosingEvent))
 
       When("the last test worker of `core.test` ends without writing its result")
       val failureMessages = failuresOfCoreTestOnceTheLastTestWorkerEnds(consolidationUnderTest, Seq(EndedWithoutResult))
 
-      Then("the error for class globs that reached no test result should not be attached to `core.test`")
+      Then("the failure for class globs that reached no test result should not be attached to `core.test`")
       failureMessages should not contain ClassGlob.noTestMatchedMessage(classGlobs)
     }
 
-    Scenario("Class globs that reached no test result add an error where every test worker of the module wrote its result") {
+    Scenario("Class globs that reached no test result add a failure where every test worker of the module wrote its result") {
       val consolidationUnderTest = givenTheBackground()
       Given("every other test worker of `core.test` ended having written its result")
 
       When("the last test worker of `core.test` ends having written its result")
       val failureMessages = failuresOfCoreTestOnceTheLastTestWorkerEnds(consolidationUnderTest, Seq(EndedWithResult, EndedWithResult))
 
-      Then("the error for class globs that reached no test result should be attached to `core.test`")
+      Then("the failure for class globs that reached no test result should be attached to `core.test`")
       failureMessages should contain(ClassGlob.noTestMatchedMessage(classGlobs))
     }
   }

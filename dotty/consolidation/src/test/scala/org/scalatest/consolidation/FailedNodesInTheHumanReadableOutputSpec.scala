@@ -11,6 +11,8 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
 
   private val stackSpecAborted: BuiltExecution = abortedByRuntimeException("database unreachable")
 
+  private val stackSpecCompleted: BuiltExecution = BuiltExecution()
+
   private def rootOfStackSpec(execution: BuiltExecution): ConsolidatedRoot = rootOfRunHolding(suiteNode("StackSpec", execution)(pushesSucceeded))
 
   private def stackSpecHoldingAStack(suite: BuiltExecution, aStack: BuiltExecution): BuiltNode.Suite =
@@ -26,15 +28,21 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
     lines.headOption.getOrElse(fail(s"no line of the human-readable output reads `$text`"))
   }
 
+  private def lineHolding(lines: Vector[String], text: String): String =
+    lines.find(_.contains(text)).getOrElse(fail(s"no line of the human-readable output holds `$text`"))
+
   private def linesOfScopeAStack(root: ConsolidatedRoot): Vector[String] =
     plainLinesUnder(FilteringCharacter.SucceededTests)(root).filter(_.startsWith("A Stack"))
 
   Feature("Failed nodes in the human-readable output") {
+    info(
+      "The human-readable output marks a failed node by the colour of its own lines, and keeps a failed scope whose child scopes and tests are all omitted."
+    )
     info("The human-readable output prints in colour unless the formatting character `w` is given.")
 
     info("Rule: A failed node's own lines are red where the human-readable output prints in colour")
     info(
-      "A node's own lines are the node's line, the lines of its closing event's throwable, and the lines that show the node's outcome, its outcome message and any error attached to it."
+      "A node's own lines are the node's line, the lines of its closing event's throwable, and the lines that show the node's outcome, its outcome message and any failure attached to it."
     )
     info("A node's line is:")
     info("- `Consolidated tests:` for the root;")
@@ -50,7 +58,7 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
       And("test `pushes` of suite `StackSpec` has not failed")
       val root = rootOfStackSpec(stackSpecAborted)
 
-      When("Priya's human-readable output is written in colour")
+      When("the consolidation writes the human-readable output in colour")
       val output = humanReadableOutputOf(root)
 
       Then("the line of suite `StackSpec` should be red")
@@ -62,24 +70,27 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
     Scenario("The info of a failed suite keeps its colour") {
       Given("suite `StackSpec` has failed")
       And("suite `StackSpec` sent the info `loading fixtures`")
-      val root = rootOfStackSpec(stackSpecAborted.withMessages(providedInfo("loading fixtures")))
+      val loadingFixtures = providedInfo("loading fixtures")
+      val root = rootOfStackSpec(stackSpecAborted.withMessages(loadingFixtures))
 
-      When("Priya's human-readable output is written in colour")
-      val output = humanReadableOutputOf(root)
+      When("the consolidation writes the human-readable output in colour")
+      val lines = humanReadableOutputOf(root).treeLines
 
-      Then("the info `loading fixtures` should be green")
-      lineReading(output, "[info] loading fixtures") shouldBe "{green}[info] loading fixtures{reset}"
+      Then("the info `loading fixtures` should be printed as it is for a suite that has not failed")
+      val linesWhereStackSpecHasNotFailed = humanReadableOutputOf(rootOfStackSpec(stackSpecCompleted.withMessages(loadingFixtures))).treeLines
+      lineHolding(lines, "loading fixtures") shouldBe lineHolding(linesWhereStackSpecHasNotFailed, "loading fixtures")
     }
 
     Scenario("The line of a failed suite has no mark without colour") {
       Given("suite `StackSpec` has failed")
       val root = rootOfStackSpec(stackSpecAborted)
 
-      When("Priya's human-readable output is written with the formatting character `w`")
+      When("the consolidation writes the human-readable output with the formatting character `w`")
       val lines = linesWrittenFrom(root)(_.uncoloured).linesWithoutSummaryLine
 
-      Then("the line of suite `StackSpec` should read `StackSpec:`")
-      lines.map(_.trim) should contain("StackSpec:")
+      Then("the line of suite `StackSpec` should be printed as it is for a suite that has not failed")
+      val linesWhereStackSpecHasNotFailed = linesWrittenFrom(rootOfStackSpec(stackSpecCompleted))(_.uncoloured).linesWithoutSummaryLine
+      lineHolding(lines, "StackSpec") shouldBe lineHolding(linesWhereStackSpecHasNotFailed, "StackSpec")
     }
 
     info("Rule: A scope that has failed is kept where filtering characters omit all its children")
@@ -92,7 +103,7 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
       And("every test in scope `A Stack` succeeded")
       val root = rootWhereAStackAbortedWithItsRun
 
-      When("Priya's human-readable output is written with the filtering character `c`")
+      When("the consolidation writes the human-readable output with the filtering character `c`")
       val lines = linesOfScopeAStack(root)
 
       Then("the output should show scope `A Stack`")
@@ -104,7 +115,7 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
       And("every test in scope `A Stack` succeeded")
       val root = rootWhereAStackClosed
 
-      When("Priya's human-readable output is written with the filtering character `c`")
+      When("the consolidation writes the human-readable output with the filtering character `c`")
       val lines = linesOfScopeAStack(root)
 
       Then("the output should not show scope `A Stack`")
