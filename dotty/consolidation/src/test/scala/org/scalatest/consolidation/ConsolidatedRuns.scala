@@ -146,12 +146,13 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   def humanReadableOutputUnder(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): ColourMarkedOutput =
     humanReadableOutputOf(root, filteringCharacters = filteringCharacters.toSet)
 
-  /** The tree lines of the output under `filteringCharacters`, without colour markers or indentation. Fails where the output holds no tree line. */
   def plainLinesUnder(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): Vector[String] = {
     val lines = humanReadableOutputUnder(filteringCharacters*)(root).plainTreeLines.map(_.trim)
     shouldHoldALine(lines)
     lines
   }
+
+  def plainLinesOf(root: ConsolidatedRoot): Vector[String] = plainLinesUnder()(root)
 
   def outputOfModule(
     module: ConsolidatedModule,

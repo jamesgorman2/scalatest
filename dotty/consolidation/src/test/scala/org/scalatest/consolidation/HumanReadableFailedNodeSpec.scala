@@ -30,7 +30,7 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
 
     "the root failed only through a module" should {
       "print no root line" in {
-        plainLinesUnder()(rootOfModuleWhoseAddsFailed) should not contain "Consolidated tests:"
+        plainLinesOf(rootOfModuleWhoseAddsFailed) should not contain "Consolidated tests:"
       }
     }
 
@@ -75,7 +75,7 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
 
     "a run whose line is not shown failed only through a test" should {
       "print no run line" in {
-        plainLinesUnder()(rootOfModuleWhoseAddsFailed) should not contain "Run 1:"
+        plainLinesOf(rootOfModuleWhoseAddsFailed) should not contain "Run 1:"
       }
     }
 
