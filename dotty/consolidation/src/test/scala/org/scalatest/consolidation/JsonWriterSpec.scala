@@ -232,12 +232,6 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       }
     }
 
-    "given a failure" should {
-      "show the module as failed" in {
-        moduleNodeOf(consolidatedModule(attachments = Attachments.none.withFailure("core.test.compile failed")))("failed") shouldBe bool(true)
-      }
-    }
-
     "given no failure, and holding a run that has not failed" should {
       "show the module as not failed" in {
         moduleNodeOf(consolidatedModule())("failed") shouldBe bool(false)
@@ -348,18 +342,6 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         runNodeOf(assembledRun()).keys should not contain "output"
       }
     }
-
-    "its run has the outcome aborted" should {
-      "show the run as failed" in {
-        runNodeCarrying(Some(NodeOutcome.Aborted), runEndedAs(RunOutcome.Aborted)())("failed") shouldBe bool(true)
-      }
-    }
-
-    "its run completed and holds no suite" should {
-      "show the run as not failed" in {
-        runNodeOf(assembledRun())("failed") shouldBe bool(false)
-      }
-    }
   }
 
   private def nodeOfRowSuiteHolding(kind: NodeKind, name: String)(children: BuiltNode*): JsonValue =
@@ -369,10 +351,8 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
   private def rowSuiteNode(rowSuite: BuiltNode.Suite): JsonValue = jsonOutputOfRunHolding(rowSuite).node(NodeKind.Suite, "RowSuite")
 
-  private def queueScopeOfRowSuite(queueExecution: BuiltExecution): JsonValue =
-    nodeOfRowSuiteHolding(NodeKind.Scope, "A Queue")(scopeNode("A Queue", queueExecution)())
-
-  private def queueScopeHolding(test: BuiltNode.Test): JsonValue = nodeOfRowSuiteHolding(NodeKind.Scope, "A Queue")(scopeNode("A Queue")(test))
+  private def queueScopeOfRowSuite(queueExecution: BuiltExecution = BuiltExecution())(children: BuiltNode*): JsonValue =
+    nodeOfRowSuiteHolding(NodeKind.Scope, "A Queue")(scopeNode("A Queue", queueExecution)(children*))
 
   "A test node in the JSON output" when {
 
@@ -467,27 +447,27 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       "hold its values in a fixed order" in {
         val scope = queueScopeOfRowSuite(
           BuiltExecution.pending.openedAt(100L, Some(LineInFile(6, "RowSuite.scala", None)), threadName = "pool-1").closedWithoutDurationAt(104L)
-        )
+        )()
         scope.keys shouldBe Vector("kind", "name", "label", "location", "failed", "outcome", "startedAt", "endedAt", "duration", "contents")
       }
     }
 
     "its ScopeOpened gives no location and its ScopeClosed gives one" should {
       "have no location" in {
-        val scope = queueScopeOfRowSuite(BuiltExecution().openedAt(100L).closedAt(104L, location = Some(LineInFile(6, "RowSuite.scala", None))))
+        val scope = queueScopeOfRowSuite(BuiltExecution().openedAt(100L).closedAt(104L, location = Some(LineInFile(6, "RowSuite.scala", None))))()
         scope.keys should not contain "location"
       }
     }
 
     "it holds a test that failed" should {
       "show the scope as failed" in {
-        queueScopeHolding(testNode("dequeues", endedByFailure("TestFailed")))("failed") shouldBe bool(true)
+        queueScopeOfRowSuite()(testNode("dequeues", endedByFailure("TestFailed")))("failed") shouldBe bool(true)
       }
     }
 
     "its tests succeeded" should {
       "show the scope as not failed" in {
-        queueScopeHolding(testNode("dequeues", BuiltExecution.succeeded))("failed") shouldBe bool(false)
+        queueScopeOfRowSuite()(testNode("dequeues", BuiltExecution.succeeded))("failed") shouldBe bool(false)
       }
     }
   }

@@ -27,7 +27,7 @@ object JsonOutput {
         "buildTool" -> Some(root.buildTool.toJson),
         "moduleSelectors" -> Some(JsonValue.Array(root.moduleSelectors.toVector.map(_.toJson)))
       ) ++
-        failedAndOutcomeFields(root, root.attachments) ++
+        failedOutcomeAndFailureFields(root, root.attachments) ++
         timeFields(root.times) ++
         Vector[Field](
           "contents" -> Some(JsonValue.Array(root.modules.map(moduleNode))),
@@ -41,7 +41,7 @@ object JsonOutput {
         "kind" -> Some(JsonValue.Text("module")),
         "name" -> Some(JsonValue.Text(module.name.value))
       ) ++
-        failedAndOutcomeFields(module, module.attachments) ++
+        failedOutcomeAndFailureFields(module, module.attachments) ++
         timeFields(module.times) ++
         Vector[Field](
           "contents" -> Some(JsonValue.Array(module.runs.map(runNode))),
@@ -49,7 +49,7 @@ object JsonOutput {
         )
     )
 
-  private def failedAndOutcomeFields(node: ConsolidatedNode, attachments: Attachments): Vector[Field] =
+  private def failedOutcomeAndFailureFields(node: ConsolidatedNode, attachments: Attachments): Vector[Field] =
     Vector(
       failedField(node),
       "outcome" -> node.outcome.map(outcomeValue),
