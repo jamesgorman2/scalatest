@@ -9,7 +9,7 @@ final class EmittedRunSpec extends AnyFeatureSpec with GivenWhenThen with should
   Feature("A failure message reaches the human-readable output unchanged") {
 
     Scenario("A multi-line, non-ASCII failure message") {
-      Given("a suite whose test fails with a multi-line, non-ASCII message")
+      Given("a suite whose test fails with the two-line message `first line` and `second line: ü ß 日本 ✓`")
       And("the suite runs through `Framework`, outside Mill, given the ScalaTest runner argument that writes the run's test event log to a file")
       val eventLog = eventLogOfFrameworkRun(Seq(classOf[samples.UnicodeSuite]))
 
@@ -17,12 +17,12 @@ final class EmittedRunSpec extends AnyFeatureSpec with GivenWhenThen with should
       val output = colourMarkedOutputFrom(eventLog)
       val lines = output.plainTreeLines.map(_.trim)
 
-      Then("the two lines under the failed test's line begin with the message's two lines, unchanged")
+      Then("the two lines under the failed test's line begin with `first line` and `second line: ü ß 日本 ✓`, unchanged")
       val failedLine = lines.indexOf("- reports *** FAILED ***")
       withClue(output.plainTree) {
         failedLine should be >= 0
         // The message's last line goes on to the failing code's file and line, which another rule owns.
-        lines(failedLine + 1) should startWith("first line")
+        lines(failedLine + 1) shouldBe "first line"
         lines(failedLine + 2) should startWith("second line: ü ß 日本 ✓")
       }
     }

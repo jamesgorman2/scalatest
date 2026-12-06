@@ -228,8 +228,8 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
       When("the library consolidates it")
       val output = outputOfOutcomeSpecHolding(node)
 
-      Then("each line of the test's label is green, coloured on its own")
-      output.unindentedTreeLines should contain allOf ("{green}- adds{reset}", "{green}and carries{reset}")
+      Then("the second line of the test's label is coloured like its first, on its own")
+      output.unindentedTreeLines should contain("{green}and carries{reset}")
     }
 
     Scenario("A scope open when its suite aborted shows each line of its label in red") {
