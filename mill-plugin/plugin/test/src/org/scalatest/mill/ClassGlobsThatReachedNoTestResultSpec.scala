@@ -1,9 +1,7 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
-import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.RunEvent
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.WorkerRun.Ending.EndedWithResult
@@ -21,11 +19,9 @@ final class ClassGlobsThatReachedNoTestResultSpec extends AnyFeatureSpec with Gi
     new ConsolidationUnderTest
   }
 
-  private def addCompletedRunWithNoTestResult(consolidation: Consolidation, workerWroteResult: Boolean): Unit =
-    consolidation.addRun(coreTest) { feed =>
-      Seq(EventLogs.runStarted, EventLogs.runEndedCompleted).foreach(line => feed.add(RunEvent.decode(line)))
-      feed.workerEnded(workerWroteResult)
-    }
+  private val stackSpecWithAnOpenedTestThatHasNoClosingEvent: SampleSuite = SampleSuite("StackSpec", Seq(SampleTest.withoutClosingEvent("pushes")))
+
+  private val completedRunWithNoTestResult: Seq[String] = Seq(EventLogs.runStarted, EventLogs.runEndedCompleted)
 
   private def failuresOfCoreTestOnceTheLastTestWorkerEnds(consolidationUnderTest: ConsolidationUnderTest, workerEndings: Seq[WorkerRun.Ending]): Seq[String] = {
     JvmTestModuleRun.reportNoTestResultForClassGlobs(consolidationUnderTest.consolidation, coreTest, classGlobs, everyForkGroupLaidOut = true, workerEndings)
@@ -48,7 +44,7 @@ final class ClassGlobsThatReachedNoTestResultSpec extends AnyFeatureSpec with Gi
     Scenario("Class globs that reached no test result add no error where a run that reported that it completed was aborted with reason process failed") {
       val consolidationUnderTest = givenTheBackground()
       Given("a run of `core.test` was aborted with reason process failed after it reported that it completed")
-      addCompletedRunWithNoTestResult(consolidationUnderTest.consolidation, workerWroteResult = false)
+      SampleSuite.addRun(consolidationUnderTest.consolidation, coreTest, Seq(stackSpecWithAnOpenedTestThatHasNoClosingEvent))
 
       When("the last test worker of `core.test` ends without writing its result")
       val failureMessages = failuresOfCoreTestOnceTheLastTestWorkerEnds(consolidationUnderTest, Seq(EndedWithoutResult))
@@ -60,10 +56,10 @@ final class ClassGlobsThatReachedNoTestResultSpec extends AnyFeatureSpec with Gi
     Scenario("Class globs that reached no test result add an error where every test worker of the module wrote its result") {
       val consolidationUnderTest = givenTheBackground()
       Given("every other test worker of `core.test` ended having written its result")
-      addCompletedRunWithNoTestResult(consolidationUnderTest.consolidation, workerWroteResult = true)
+      EventLogs.addRunReading(consolidationUnderTest.consolidation, coreTest, completedRunWithNoTestResult)
 
       When("the last test worker of `core.test` ends having written its result")
-      addCompletedRunWithNoTestResult(consolidationUnderTest.consolidation, workerWroteResult = true)
+      EventLogs.addRunReading(consolidationUnderTest.consolidation, coreTest, completedRunWithNoTestResult)
       val failureMessages = failuresOfCoreTestOnceTheLastTestWorkerEnds(consolidationUnderTest, Seq(EndedWithResult, EndedWithResult))
 
       Then("the error for class globs that reached no test result should be attached to `core.test`")

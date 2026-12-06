@@ -7,8 +7,11 @@ import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.RunEvent
 import org.scalatest.events.TestClassName
 
-/** @param failureWhenRun runs the test, and gives the message it fails with, or none where it succeeds */
-private[mill] final class SampleTest(val name: String, val stdoutLines: Seq[String], failureWhenRun: () => Option[String]) {
+/**
+ * @param failureWhenRun runs the test, and gives the message it fails with, or none where it succeeds
+ * @param hasClosingEvent false where the run reports that the test started and never reports how it ended
+ */
+private[mill] final class SampleTest(val name: String, val stdoutLines: Seq[String], failureWhenRun: () => Option[String], val hasClosingEvent: Boolean = true) {
 
   def run(): Option[String] = failureWhenRun()
 
@@ -20,7 +23,8 @@ private[mill] final class SampleTest(val name: String, val stdoutLines: Seq[Stri
       () => {
         effect
         failureWhenRun()
-      }
+      },
+      hasClosingEvent
     )
 }
 
@@ -31,6 +35,9 @@ private[mill] object SampleTest {
 
   /** A test that succeeds, and each time it runs, does what `run` does. */
   def running(name: String)(run: => Unit): SampleTest = SampleTest(name).alsoRunning(run)
+
+  /** A test that the run reports as started, and never reports as ended. */
+  def withoutClosingEvent(name: String): SampleTest = new SampleTest(name, Nil, () => None, hasClosingEvent = false)
 }
 
 private[mill] final case class SampleSuite(name: String, tests: Seq[SampleTest]) {
@@ -64,7 +71,8 @@ private[mill] final case class SampleSuite(name: String, tests: Seq[SampleTest])
   private def run(): Seq[String] = {
     val testEvents = tests.flatMap { test =>
       val ended = test.run().fold(""""event":"TestSucceeded"""")(message => s""""event":"TestFailed","message":"$message"""")
-      Seq(s""""node":${testId(test)},"executions":[1,1],"event":"TestStarting"""", s""""node":${testId(test)},"executions":[1,1],$ended""")
+      val started = s""""node":${testId(test)},"executions":[1,1],"event":"TestStarting""""
+      if (test.hasClosingEvent) Seq(started, s""""node":${testId(test)},"executions":[1,1],$ended""") else Seq(started)
     }
     (s""""node":$id,"executions":[1],"event":"SuiteStarting"""" +: testEvents) :+ s""""node":$id,"executions":[1],"event":"SuiteCompleted""""
   }
