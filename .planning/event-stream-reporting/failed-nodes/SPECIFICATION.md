@@ -48,7 +48,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 Feature: Failed nodes
   Each node of the consolidated output is the root, a module, a run, a suite, a scope or a test.
   A node fails only where it has a failing outcome, has a failure attached, or has a failed child.
-  Whether a node failed is a yes-or-no fact about the node, separate from its outcome: a suite that completed has no outcome and can still have failed.
+  Whether a node failed is a yes-or-no fact about the node, separate from its outcome.
 
   Rule: A node with a failing outcome fails
     A failing outcome is any outcome other than succeeded, ignored or pending.
@@ -82,7 +82,7 @@ Feature: Failed nodes
 
   Rule: The module of a process that ends before any run exists in it has a failure attached
 
-    Scenario: AC-003 A module whose process ends before any run exists in it has a failure attached
+    Scenario: AC-003 A module has a failure attached where one of its processes ends before any run exists in that process
       When a process of `core.test` ends before any run exists in it
       Then `core.test` should have a failure attached saying that a process ended before any run existed in it
 
@@ -100,7 +100,7 @@ Feature: Failed nodes
         | `core.test`       |
         | the root          |
 
-  Rule: A node takes no outcome from a failed child
+  Rule: Failing because of a failed child gives a node no outcome
 
     Scenario: AC-028 A completed suite whose test has failed has no outcome
       Given test `pops` of suite `StackSpec` has failed
@@ -141,12 +141,11 @@ Feature: Nodes that ran without a closing event
   Scenario: AC-008 An opened test is aborted in a run that does not finish
     Given test `pops` of suite `StackSpec` was opened
     And test `pops` has no closing event
-    And the run does not finish
-    When the run's event stream ends
+    When the run does not finish
     Then test `pops` should be aborted
 
   Scenario: AC-019 A pseudo-suite with no closing event is not aborted
-    Given the pseudo-suite `DistributedTestRunnerSuite` ran test `pops` of suite `StackSpec`
+    Given the pseudo-suite `DistributedTestRunnerSuite` ran
     And suite `DistributedTestRunnerSuite` has no closing event
     When the run's event stream ends
     Then suite `DistributedTestRunnerSuite` should not be aborted
@@ -154,15 +153,14 @@ Feature: Nodes that ran without a closing event
 
 ```gherkin
 Feature: Runs aborted with reason process failed
-  The consolidation aborts a run with reason process failed where a process of the run failed before the run's events or its test worker's result were all written, in the cases that the Rules below state.
+  The consolidation aborts a run with reason process failed in each case that a Rule of this Feature states.
   A suite, scope or test ran where an event that ScalaTest sends reports it or a node below it. A node's closing event is the event that reports how that node ended.
   A suite, scope or test is opened where an event that ScalaTest sends reports that the node started. A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened.
 
   Rule: A run that does not finish is aborted with reason process failed
 
     Scenario: AC-015 A run that does not finish is aborted with reason process failed
-      Given the run of `core.test` does not finish
-      When the run's event stream ends
+      When the run of `core.test` does not finish
       Then the run should be aborted with reason process failed
 
   Rule: A run that reported that it completed is aborted with reason process failed where its test worker then ends without writing its result
@@ -290,12 +288,12 @@ Feature: Failed nodes in the JSON output
 
 ### Epic coverage
 
-| Epic requirement | Covered by                                             |
-|------------------|--------------------------------------------------------|
-| R-046c           | AC-001, AC-026, AC-002, AC-014, AC-003, AC-004, AC-028 |
-| R-137            | AC-005, AC-022                                         |
-| R-095b           | AC-006, AC-008, AC-019                                 |
-| R-102            | AC-015, AC-027, AC-009, AC-025, AC-024                 |
-| R-148            | AC-013                                                 |
-| R-149            | AC-011, AC-017, AC-018                                 |
-| R-127b           | AC-012, AC-023                                         |
+| Epic requirement | Covered by                                     |
+|------------------|------------------------------------------------|
+| R-046c           | AC-001, AC-026, AC-002, AC-014, AC-003, AC-004 |
+| R-137            | AC-005, AC-022                                 |
+| R-095b           | AC-006, AC-008, AC-019                         |
+| R-102            | AC-015, AC-027, AC-009, AC-025, AC-024         |
+| R-148            | AC-013                                         |
+| R-149            | AC-011, AC-017, AC-018                         |
+| R-127b           | AC-012, AC-023                                 |

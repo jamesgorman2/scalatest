@@ -56,7 +56,7 @@ _Avoid_: Attempt, invocation, retry
 _Context_: A node of the test structure; unrelated to execution mode
 
 **Node**:
-An element in the test structure hierarchy as it is planned and/or executed. A single declaration (eg, suite, scope, test) may be referenced by multiple nodes when it is executed multiple times.
+An element in the test structure hierarchy as it is planned and/or executed, or the root or a module of a consolidated output. A single declaration (eg, suite, scope, test) may be referenced by multiple nodes when it is executed multiple times.
 _Avoid_: Element, item, entry, test case
 
 **Node path**:
