@@ -76,3 +76,8 @@ See `mill-plugin/README.md` § Testing the plugin and § Running one area's inte
 ### BDD Gherkins
 
 `GherkinSpec` is not currently available for this repo, so use `AnyFeatureSpec` with `GivenWhenThen` instead.
+
+- Mix in the test module's `GherkinKeywords` for the keywords `GivenWhenThen` lacks: write a Rule as `Rule("…") { … }` around its scenarios, and a `But` step as `But("…")`.
+- Do not carry a Feature or Rule description into the test, in `info` or otherwise. The test checks only its steps.
+- Use `info` only for what the test output needs. Never use it for a comment or a step.
+- Where a description states something no title or step says, write it as a plain comment only if it meets the bar for comments.
