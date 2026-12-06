@@ -164,12 +164,12 @@ Feature: Runs aborted with reason process failed
       When the run's event stream ends
       Then the run should be aborted with reason process failed
 
-  Rule: A run that reported that it completed is aborted with reason process failed where a suite, scope or test that ran in it, other than a pseudo-suite, has no closing event
+  Rule: A run that reported that it completed is aborted with reason process failed where a suite, scope or test that ran in it, other than a pseudo-suite, has no closing event and is not below a suite whose closing event reports that the suite aborted
     A run that reported that it aborted or stopped keeps that outcome, whether or not a suite, scope or test that ran in it has no closing event.
 
     Scenario: AC-009 A run that reported that it completed while a started test has no closing event is aborted with reason process failed
       Given the run of `core.test` reported that it completed
-      And test `pops` started in that run
+      And suite `StackSpec` completed in that run while its test `pops` was running
       And test `pops` has no closing event
       When the run's event stream ends
       Then the run should be aborted with reason process failed
@@ -178,6 +178,13 @@ Feature: Runs aborted with reason process failed
       Given the run of `core.test` reported that it completed
       And each test of suite `StackSpec` ran in a per-test instance that `OneInstancePerTest` created and that has no closing event
       And suite `StackSpec` completed
+      When the run's event stream ends
+      Then the run should not be aborted
+
+    Scenario: AC-025 A run that reported that it completed while a started test has no closing event is not aborted where the test's suite aborted
+      Given the run of `core.test` reported that it completed
+      And suite `StackSpec` aborted in that run while its test `pops` was running
+      And test `pops` has no closing event
       When the run's event stream ends
       Then the run should not be aborted
 
@@ -267,11 +274,11 @@ Feature: Failed nodes in the JSON output
 
 ### Epic coverage
 
-| Epic requirement | Covered by                     |
-|------------------|--------------------------------|
-| R-046c           | AC-001, AC-002, AC-014, AC-004 |
-| R-095b           | AC-006, AC-007, AC-008, AC-019 |
-| R-102            | AC-015, AC-009, AC-020, AC-024 |
-| R-148            | AC-013                         |
-| R-149            | AC-011, AC-017, AC-018         |
-| R-127b           | AC-012, AC-023                 |
+| Epic requirement | Covered by                             |
+|------------------|----------------------------------------|
+| R-046c           | AC-001, AC-002, AC-014, AC-004         |
+| R-095b           | AC-006, AC-007, AC-008, AC-019         |
+| R-102            | AC-015, AC-009, AC-020, AC-025, AC-024 |
+| R-148            | AC-013                                 |
+| R-149            | AC-011, AC-017, AC-018                 |
+| R-127b           | AC-012, AC-023                         |

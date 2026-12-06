@@ -267,7 +267,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-102 A run is aborted with reason *process failed* where:
   - it does not finish;
   - it loses one of its processes; or
-  - it reports that it completed while a suite, scope or test that ran in it, other than a pseudo-suite, has no closing event.
+  - it reports that it completed while a suite, scope or test that ran in it, other than a pseudo-suite, has no closing event and is not below a suite whose closing event reports that the suite aborted.
 - R-073 When a run's process dies, the consolidated output holds every event and all output that the run handed to the operating system before the process died.
 
 ### The test command does not run

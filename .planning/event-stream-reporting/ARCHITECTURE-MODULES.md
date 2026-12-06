@@ -68,12 +68,9 @@ Its own components are:
   - Assembly keeps each event against its node path and execution path, apart from the structure. The writers report each suite's latest structure, with those events.
   - Each node path takes the parent that the `structure` containing it declares. For a suite or scope, the format requires that parent to be the node path without its last place. A suite or scope takes its name from the `structure` that contains it. A test takes its parent scope, its name and its label from the latest `structure` that contains the test.
   - A node the latest structure lacks stays at the place it last had, whether or not it has events (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin, "What the run sends").
-- **Runs that do not complete** — applies `SPECIFICATION.md` R-102 to each run that:
-  - does not finish, which is a run whose event stream ends without its `runEnded` event (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin, "What the library takes");
-  - loses one of its processes; or
-  - has a `runEnded` event that records the run as completed while a suite, scope or test that ran in the run, other than a pseudo-suite, has no closing event.
-
-  It gives each such run the outcome `Aborted`, even where the run's `runEnded` event records the run as completed.
+- **Runs that do not complete** — applies `SPECIFICATION.md` R-102 to each run.
+  - A run does not finish where its event stream ends without its `runEnded` event (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin, "What the library takes").
+  - **Runs that do not complete** gives each run that R-102 aborts the outcome `Aborted`, even where the run's `runEnded` event records the run as completed.
 - **Consolidation** — builds the one node tree every output uses (`SPECIFICATION.md` R-154, R-096a) from each run's event stream, each process's assigned test classes, and what the caller adds of the test command's own execution (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library). It builds the root, each module under the root, and each run under its module.
   - A run is one execution of `Runner`, so each module whose tests start has at least one run (`.docs/ubiquitous-language.md` **Run**).
   - Every run is a run node under its module, and the run's top-level suites sit under that run node (`SPECIFICATION.md` R-135). The run node carries the run's own state, its outcome and the output captured against the run.
