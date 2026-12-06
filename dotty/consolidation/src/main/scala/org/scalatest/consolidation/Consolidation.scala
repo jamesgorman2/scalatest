@@ -365,18 +365,9 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
    */
   def workerEnded(wroteResult: Boolean): Unit =
     consolidation.feed {
-      val end = WorkerEnd.from(wroteResult)
-      run.get.workerEnd match {
-        case WorkerEnd.NotGiven =>
-          run.set(run.get.withWorkerEnd(end))
-          if (endedEventStream.get.nonEmpty) {
-            endWith(run.get.assembledWholeEventStream)
-          }
-        case earlier if earlier == end => ()
-        case WorkerEnd.WithResult =>
-          throw new IllegalStateException(s"the worker of a run under ${ run.get.module.value } has already ended having written its result")
-        case WorkerEnd.WithoutResult =>
-          throw new IllegalStateException(s"the worker of a run under ${ run.get.module.value } has already ended without writing its result")
+      run.set(run.get.withWorkerEnd(WorkerEnd.from(wroteResult)))
+      if (endedEventStream.get.nonEmpty) {
+        endWith(run.get.assembledWholeEventStream)
       }
     }
 

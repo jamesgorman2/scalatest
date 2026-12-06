@@ -321,13 +321,14 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
     }
 
     "given a second end of a run's worker that repeats the first" should {
-      "keep the run aborted with reason process failed" in {
-        val run = rootAfter { consolidation =>
+      "change nothing" in {
+        val endedOnce = rootAfter(_.addRunOfWorker(runWithSucceededTest).workerEnded(wroteResult = false))
+        val endedTwice = rootAfter { consolidation =>
           val feed = consolidation.addRunOfWorker(runWithSucceededTest)
           feed.workerEnded(wroteResult = false)
           feed.workerEnded(wroteResult = false)
-        }.onlyRunOfCoreTest
-        (run.outcome, run.reason) shouldBe ((Some(NodeOutcome.Aborted), Some(RunAbortReason.ProcessFailed)))
+        }
+        endedTwice.onlyRunOfCoreTest shouldBe endedOnce.onlyRunOfCoreTest
       }
     }
 

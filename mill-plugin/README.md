@@ -144,6 +144,7 @@ For a change to one of these, run the tags of every suite that uses it, directly
 | `CapturedOutputBuilds`, `CapturedOutputFixture` | `Capture` |
 | `CoreTestCommandStep`, `HumanReadableOutputFile`, `StackSuiteFixture` | `Json`, `HumanReadable` |
 | `EveryWorkerFixture`, `JUnitXmlReports`, `SingleModuleFixture`, `StepTable`, `WorkerLaunchRun` | `Workers` |
+| `ResultFixture` | `Workers`, `HumanReadable` |
 | `SeveralModulesFixture` | `Arguments`, `Modules`, `Capture` |
 | `SampleTests` | `Arguments`, `Modules`, `Workers`, `Capture` |
 | `JsonOutputFixture` | `Arguments`, `Modules`, `Capture`, `Json` |

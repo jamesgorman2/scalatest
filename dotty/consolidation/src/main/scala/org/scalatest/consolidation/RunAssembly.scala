@@ -322,10 +322,9 @@ private[consolidation] enum RunAbortReason {
   case ProcessFailed
 }
 
-private[consolidation] enum WorkerEnd {
-  case NotGiven
-  case WithResult
-  case WithoutResult
+private[consolidation] enum WorkerEnd(val description: String) {
+  case WithResult    extends WorkerEnd("having written its result")
+  case WithoutResult extends WorkerEnd("without writing its result")
 }
 
 private[consolidation] object WorkerEnd {
@@ -358,7 +357,7 @@ private[consolidation] final case class RunAssembly private (
   recorded: RecordedRun,
   output: Vector[RunOutput],
   assignedTestClasses: Vector[TestClassName],
-  workerEnd: WorkerEnd
+  workerEnd: Option[WorkerEnd]
 ) {
 
   def added(event: TestEventLogEvent): RunAssembly =
@@ -370,7 +369,12 @@ private[consolidation] final case class RunAssembly private (
 
   def withEventStreamEnded: RunAssembly = copy(recorded = recorded.withEventStreamEnded)
 
-  def withWorkerEnd(end: WorkerEnd): RunAssembly = copy(workerEnd = end)
+  def withWorkerEnd(end: WorkerEnd): RunAssembly =
+    workerEnd match {
+      case Some(earlier) if earlier != end =>
+        throw new IllegalStateException(s"the worker of a run under ${ module.value } has already ended ${ earlier.description }")
+      case _ => copy(workerEnd = Some(end))
+    }
 
   def assembledWholeEventStream: AssembledEventStream =
     AssembledEventStream(
@@ -382,7 +386,7 @@ private[consolidation] final case class RunAssembly private (
       recorded.suiteClasses,
       assembleTopLevelSuites(recorded),
       recorded.eventStreamEnded,
-      workerEnd == WorkerEnd.WithoutResult
+      workerEnd.contains(WorkerEnd.WithoutResult)
     )
 
   def assembled(eventStream: AssembledEventStream): AssembledRun = AssembledRun(module, worker, eventStream, output, assignedTestClasses)
@@ -393,7 +397,7 @@ private[consolidation] object RunAssembly {
   def apply(module: ModuleName, worker: Option[Worker]): RunAssembly = apply(module, worker, TreeAssembler.topLevelSuitesOf)
 
   def apply(module: ModuleName, worker: Option[Worker], assembleTopLevelSuites: RecordedRun => Vector[AssembledNode]): RunAssembly =
-    new RunAssembly(module, worker, assembleTopLevelSuites, RecordedRun.empty, Vector.empty, Vector.empty, WorkerEnd.NotGiven)
+    new RunAssembly(module, worker, assembleTopLevelSuites, RecordedRun.empty, Vector.empty, Vector.empty, None)
 
   def reportsFailure(event: TestEventLogEvent): Boolean =
     event match {
