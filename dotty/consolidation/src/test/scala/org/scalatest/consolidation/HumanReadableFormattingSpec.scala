@@ -62,11 +62,11 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     And(s"a run of StackSpec, whose nodes took these durations:\n$stackSpecDurations")
   }
 
-  private final case class EndedRun(outcomeName: String, closingEvent: String, endedAs: RunOutcome, carriedOutcome: NodeOutcome, abort: Option[String])
+  private final case class EndedRun(outcomeName: String, closingEvent: String, endedAs: RunOutcome, abort: Option[String])
 
   private val endedRunsWithADuration = Vector(
-    EndedRun("stopped", "RunStopped", RunOutcome.Stopped, NodeOutcome.Stopped, abort = None),
-    EndedRun("aborted", "RunAborted", RunOutcome.Aborted, NodeOutcome.Aborted, abort = Some("""RunAborted(message: "out of memory", duration: 850)"""))
+    EndedRun("stopped", "RunStopped", RunOutcome.Stopped, abort = None),
+    EndedRun("aborted", "RunAborted", RunOutcome.Aborted, abort = Some("""RunAborted(message: "out of memory", duration: 850)"""))
   )
 
   private final case class NodeWithoutADuration(kind: String, name: String, line: String)
@@ -199,7 +199,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
         )
 
         When("the library consolidates it into an output with `d`")
-        val lines = treeLinesWithDurations(moduleOfRunsCarrying(Vector(Some(ended.carriedOutcome) -> assembledRun(eventStream))))
+        val lines = treeLinesWithDurations(consolidatedModule(Vector(assembledRun(eventStream))))
 
         Then("the run's line is `Run 1: (850 milliseconds)`")
         lines should contain("Run 1: (850 milliseconds)")

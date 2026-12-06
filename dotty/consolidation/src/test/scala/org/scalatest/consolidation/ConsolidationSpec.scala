@@ -107,35 +107,23 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
     "given a completed run whose worker then ended without writing its result" should {
       "answer that the run's module, and no other, has ended abnormally" in {
         val consolidation = started()
-        consolidation.addRunOfWorker(runWithSucceededTest).workerEnded(wroteResult = false)
+        consolidation.addRunIn(workerAt(0, 0), runWithSucceededTest).workerEnded(wroteResult = false)
         consolidation.addModuleWithNothingAttached(otherModule)
         (consolidation.hasEndedAbnormally(module), consolidation.hasEndedAbnormally(otherModule)) shouldBe ((true, false))
       }
 
       "fail, naming the run's module, only once told how the worker ended" in {
         val consolidation = started()
-        val feed = consolidation.addRunOfWorker(runWithSucceededTest)
+        val run = consolidation.addRunIn(workerAt(0, 0), runWithSucceededTest)
         val beforeTold = stateAndFailedModulesOf(consolidation)
-        feed.workerEnded(wroteResult = false)
+        run.workerEnded(wroteResult = false)
         (beforeTold, stateAndFailedModulesOf(consolidation)) shouldBe ((openWithNoFailedModule, failedNamingTheRunsModule))
-      }
-    }
-
-    "given a completed run whose worker ended without writing its result before the run's event stream ended" should {
-      "abort the run with reason process failed" in {
-        val run = rootAfter { consolidation =>
-          consolidation.addRun(module, Some(workerAt(0, 0))) { feed =>
-            feed.addAll(runWithSucceededTest)
-            feed.workerEnded(wroteResult = false)
-          }
-        }.onlyRunOfCoreTest
-        (run.outcome, run.reason) shouldBe ((Some(NodeOutcome.Aborted), Some(RunAbortReason.ProcessFailed)))
       }
     }
 
     "given a completed run whose worker then ended having written its result" should {
       "give the run no outcome" in {
-        rootAfter(_.addRunOfWorker(runWithSucceededTest).workerEnded(wroteResult = true)).onlyRunOfCoreTest.outcome shouldBe None
+        rootAfter(_.addRunIn(workerAt(0, 0), runWithSucceededTest).workerEnded(wroteResult = true)).onlyRunOfCoreTest.outcome shouldBe None
       }
     }
 
@@ -227,6 +215,15 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
         val consolidation = started()
         consolidation.addProcessEndedBeforeAnyRun(module)
         consolidation.end().state shouldBe ConsolidationState.EndedFailed
+      }
+    }
+
+    "ended after a module failed" should {
+      "still name that module" in {
+        val consolidation = started()
+        consolidation.addModuleFailure(module, "core.test.compile failed")
+        consolidation.end()
+        consolidation.modulesFailingTheTestCommand shouldBe Vector(module)
       }
     }
 
@@ -395,20 +392,20 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
 
     "told how a run's worker ended, then told the opposite" should {
       "refuse the second, naming the run's module and how its worker first ended" in {
-        val feed = started().addRunOfWorker(runWithSucceededTest)
-        feed.workerEnded(wroteResult = false)
-        the[IllegalStateException] thrownBy feed.workerEnded(wroteResult = true) should have message
+        val run = started().addRunIn(workerAt(0, 0), runWithSucceededTest)
+        run.workerEnded(wroteResult = false)
+        the[IllegalStateException] thrownBy run.workerEnded(wroteResult = true) should have message
           "the worker of a run under core.test has already ended without writing its result"
       }
     }
 
     "told twice that a run's worker ended without writing its result" should {
       "change nothing" in {
-        val endedOnce = rootAfter(_.addRunOfWorker(runWithSucceededTest).workerEnded(wroteResult = false))
+        val endedOnce = rootAfter(_.addRunIn(workerAt(0, 0), runWithSucceededTest).workerEnded(wroteResult = false))
         val endedTwice = rootAfter { consolidation =>
-          val feed = consolidation.addRunOfWorker(runWithSucceededTest)
-          feed.workerEnded(wroteResult = false)
-          feed.workerEnded(wroteResult = false)
+          val run = consolidation.addRunIn(workerAt(0, 0), runWithSucceededTest)
+          run.workerEnded(wroteResult = false)
+          run.workerEnded(wroteResult = false)
         }
         endedTwice.onlyRunOfCoreTest shouldBe endedOnce.onlyRunOfCoreTest
       }

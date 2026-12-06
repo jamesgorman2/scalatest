@@ -131,8 +131,9 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
   ): AssembledExecution = {
     val id = node.id
     val execution = executionOf(id, index)
-    // Only a suite's own `SuiteAborted` gives the abort time of the nodes below it that have no closing event. A test's
-    // execution can hold the `SuiteAborted` of the `DistributedTestRunnerSuite` that ran it, which applies only to that test.
+    // Only a suite's own `SuiteAborted` decides, for the nodes below it that have no closing event, their abort time and
+    // that they do not abort a completed run. A test's execution can hold the `SuiteAborted` of the
+    // `DistributedTestRunnerSuite` that ran it, which applies only to that test.
     val abortedSuiteHere = node match {
       case _: StructureNode.Suite => execution.flatMap(_.suiteAborted).orElse(abortedSuiteAround)
       case _ => abortedSuiteAround
@@ -168,13 +169,14 @@ private[consolidation] final class TreeAssembler(run: RecordedRun) {
 
   private def outcomeOf(node: StructureNode, execution: Option[RecordedExecution], started: Boolean): Option[NodeOutcome] =
     (node, execution) match {
-      case (suite: StructureNode.Suite, _) =>
-        val abortedWithoutClosingEvent = run.eventStreamEnded && !TreeAssembler.isPseudoSuite(suite)
+      case (suite: StructureNode.Suite, _) => {
+        val abortedIfNoClosingEvent = run.eventStreamEnded && !TreeAssembler.isPseudoSuite(suite)
         if (!started) NodeOutcome.notRunWhere(run.eventStreamEnded)
-        else execution.fold(NodeOutcome.abortedWhere(abortedWithoutClosingEvent))(_.outcome(abortedWithoutClosingEvent))
+        else execution.fold(NodeOutcome.abortedWhere(abortedIfNoClosingEvent))(_.outcome(abortedIfNoClosingEvent))
+      }
       case (test: StructureNode.Test, None) => if (test.ignored) Some(NodeOutcome.Ignored) else NodeOutcome.notRunWhere(run.eventStreamEnded)
       case (_, None) => NodeOutcome.notRunWhere(run.eventStreamEnded)
-      case (_, Some(execution)) => execution.outcome(abortedWithoutClosingEvent = run.eventStreamEnded)
+      case (_, Some(execution)) => execution.outcome(abortedIfNoClosingEvent = run.eventStreamEnded)
     }
 
   private def abortTime(abortedSuiteAround: Option[DecodedEvent.SuiteAborted]): Option[Instant] =

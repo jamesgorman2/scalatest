@@ -1,6 +1,9 @@
 package org.scalatest.mill
 
 import java.io.FileNotFoundException
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
+import org.scalatest.consolidation.EndedRun
 import org.scalatest.consolidation.RunEvent
 import org.scalatest.consolidation.RunFeed
 import org.scalatest.consolidation.RunProcess
@@ -12,16 +15,15 @@ import scala.util.Try
 
 private[mill] final class EventLogReader(
     eventLogFile: EventLogFile,
-    addRun: (RunFeed => Unit) => Unit,
+    addRun: (RunFeed => Unit) => EndedRun,
     addProcessEndedBeforeAnyRun: () => Unit,
     hasExited: RunProcess => Boolean,
     pollInterval: FiniteDuration
 ) {
 
   @volatile private var workerEnd: Option[EventLogReader.WorkerEnd] = None
-  @volatile private var failure: Option[Throwable] = None
-  @volatile private var addedRun: Option[RunFeed] = None
-  private val thread: Thread = new Thread(() => readCapturingFailure(), EventLogReader.threadName(eventLogFile))
+  private val reading: FutureTask[Option[EndedRun]] = new FutureTask(() => read())
+  private val thread: Thread = new Thread(reading, EventLogReader.threadName(eventLogFile))
   thread.setDaemon(true)
 
   def start(): Unit = thread.start()
@@ -33,30 +35,30 @@ private[mill] final class EventLogReader(
   // that then finds no event log file adds no process that ended before any run existed in it.
   def workerEndIsUnknown(): Unit = endWorker(EventLogReader.WorkerEnd.Unknown)
 
-  def awaitStreamEnd(): Unit = {
+  // Returns the run the reader added, if it added one, or throws what reading threw. A reader that was never started
+  // has added nothing.
+  def awaitStreamEnd(): Option[EndedRun] = {
     thread.join()
-    failure.foreach(throwable => throw throwable)
+    if (!reading.isDone)
+      None
+    else
+      try {
+        reading.get()
+      } catch {
+        case thrown: ExecutionException => throw thrown.getCause
+      }
   }
 
-  // Call once the reader has ended, so that the run it adds exists. Mill learns whether the worker wrote its result
-  // only after the worker's process exits, which can be after the run's event stream has ended.
-  def tellRunWhetherWorkerWroteResult(wroteResult: Boolean): Unit = addedRun.foreach(_.workerEnded(wroteResult))
-
-  private def readCapturingFailure(): Unit =
-    try {
-      awaitEventLogFile() match {
-        case EventLogReader.EventLogFileArrival.Appeared =>
-          addRun { feed =>
-            addedRun = Some(feed)
-            readRun(feed)
-          }
-        case EventLogReader.EventLogFileArrival.WillNotAppear =>
-          if (workerEnd.contains(EventLogReader.WorkerEnd.StartedAProcess)) {
-            addProcessEndedBeforeAnyRun()
-          }
+  private def read(): Option[EndedRun] =
+    awaitEventLogFile() match {
+      case EventLogReader.EventLogFileArrival.Appeared =>
+        Some(addRun(readRun))
+      case EventLogReader.EventLogFileArrival.WillNotAppear => {
+        if (workerEnd.contains(EventLogReader.WorkerEnd.StartedAProcess)) {
+          addProcessEndedBeforeAnyRun()
+        }
+        None
       }
-    } catch {
-      case throwable: Throwable => failure = Some(throwable)
     }
 
   private def endWorker(end: EventLogReader.WorkerEnd): Unit =

@@ -54,7 +54,7 @@ final class HumanReadableModuleOutputSpec extends AnyFeatureSpec with GivenWhenT
       And(s"`core.test` has these attached:\n${stdoutLineAndFailure.table}")
 
       When("the library consolidates it")
-      val output = outputOfModule(moduleOfRunsCarrying(Vector(aborted -> runEndedAborted), aborted, stdoutLineAndFailure.attachments))
+      val output = outputOfModule(consolidatedModule(Vector(runEndedAborted), outcome = aborted, attachments = stdoutLineAndFailure.attachments))
 
       Then("the run's line and its abort come first, then the module's captured line and abort, each one level under the module's line")
       output.plainTree shouldBe

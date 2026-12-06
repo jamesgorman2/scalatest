@@ -31,8 +31,6 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
   private def moduleNodeOf(module: ConsolidatedModule): JsonValue = jsonOutputOf(consolidatedRoot(Vector(module))).module
 
-  private def runNodeOf(run: AssembledRun): JsonValue = jsonOutputOf(rootOfRuns(run)).runNode
-
   private def runNodeOf(eventStream: AssembledEventStream): JsonValue = runNodeOf(assembledRun(eventStream))
 
   private def runNodeHolding(messages: DecodedEvent.Message*): JsonValue =
@@ -260,7 +258,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
           ),
           output = Vector(stdout("dividing\n"))
         )
-        runNodeCarrying(Some(NodeOutcome.Aborted), run) shouldBe objectOf(
+        runNodeOf(run) shouldBe objectOf(
           "kind" -> text("run"),
           "number" -> integer(1L),
           "testCount" -> integer(3L),
@@ -313,16 +311,15 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       }
     }
 
-    "its run carries the reason process failed, though its runEnded event recorded it as completed" should {
+    "its run is aborted with reason process failed, though its runEnded event recorded it as completed" should {
       "hold the reason processFailed" in {
-        runNodeCarrying(Some(NodeOutcome.Aborted), runEndedAs(RunOutcome.Completed)(), reason = Some(RunAbortReason.ProcessFailed))("reason") shouldBe
-          text("processFailed")
+        runNodeOf(assembledEventStream(recordedOutcome = Some(RunOutcome.Completed), workerEndedWithoutResult = true))("reason") shouldBe text("processFailed")
       }
     }
 
     "its run has the outcome aborted, but its event stream holds no RunAborted" should {
       "have no message" in {
-        runNodeCarrying(Some(NodeOutcome.Aborted), assembledRun(assembledEventStream(recordedOutcome = Some(RunOutcome.Aborted), abort = None))).keys should not contain "message"
+        runNodeOf(assembledEventStream(recordedOutcome = Some(RunOutcome.Aborted), abort = None)).keys should not contain "message"
       }
     }
 

@@ -36,7 +36,7 @@ final class Consolidation private[consolidation](
    *   - when a run's event stream ends, for a node whose outcome is decided only then, such as a test that has not run;
    *     and
    *   - when the test worker of a run that reported that it completed ends without writing its result (see
-   *     [[RunFeed#workerEnded]]).
+   *     [[EndedRun#workerEnded]]).
    *
    * Until its run's event stream ends, a suite, scope or test that has not run, or that has no closing event, does not
    * fail the state.
@@ -62,7 +62,7 @@ final class Consolidation private[consolidation](
    *   - one of the module's runs is aborted with reason process failed, because, once its event stream has ended:
    *     - the event stream did not record how the run ended;
    *     - the run reported that it completed, and its test worker then ended without writing its result for the build
-   *       tool (see [[RunFeed#workerEnded]]); or
+   *       tool (see [[EndedRun#workerEnded]]); or
    *     - the run reported that it completed while a suite, scope or test that ran in it has no closing event. A
    *       pseudo-suite, a suite that was never opened, or a node below a suite that reported that it aborted does not
    *       count.
@@ -95,7 +95,8 @@ final class Consolidation private[consolidation](
    *
    * @param module the run's module. The run appears under this module's line in the human-readable output.
    * @param worker the worker the run ran in. The run node in the JSON output records the worker's fork group but not its index.
-   *               Once the worker has ended, call the feed's [[RunFeed#workerEnded]] with whether it wrote its result.
+   *               Once the worker has ended, call the returned run's [[EndedRun#workerEnded]] with whether it wrote its
+   *               result.
    * @return the run, whose event stream has ended
    * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`
    */
@@ -147,7 +148,7 @@ final class Consolidation private[consolidation](
       requireOpen()
       attachToModule(module, _.withFailure(message))
       endModuleAbnormally(module)
-      recordWhetherFailed(module)
+      recordFailed(module)
     }
 
   /**
@@ -174,9 +175,7 @@ final class Consolidation private[consolidation](
     synchronized {
       requireOpen()
       rootAttachments = rootAttachments.withFailure(message)
-      if (root.failed) {
-        fail()
-      }
+      fail()
     }
 
   /**
@@ -279,14 +278,6 @@ final class Consolidation private[consolidation](
     fail()
   }
 
-  // Builds the trees of the module's runs, so a run calls it once its event stream has ended, not for each event.
-  private[consolidation] def recordWhetherFailed(module: ModuleName): Unit = {
-    assertLockHeld()
-    if (moduleNodeOf(module, runs.toVector.filter(_.module == module).map(_.assembled)).failed) {
-      recordFailed(module)
-    }
-  }
-
   private[consolidation] def assertLockHeld(): Unit = assert(Thread.holdsLock(this), "the consolidation's lock is not held")
 
   private def requireOpen(): Unit =
@@ -365,26 +356,11 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
       run.set(run.get.added(line))
     }
 
-  /**
-   * Records whether the run's test worker wrote its result for the build tool. Call it once the worker has ended, before
-   * or after the run's event stream ends. Calling it again with the same value changes nothing.
-   *
-   * A run that reported that it completed, and whose worker ended without writing its result, is aborted with reason
-   * process failed once its event stream has ended. The run and its module have then failed, and the module has ended
-   * abnormally. A run that reported that it aborted or stopped keeps that outcome. A run for which this is never called
-   * keeps the outcome its event stream gives.
-   *
-   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`.
-   *                                         Also if it was already called with the other value. The message then
-   *                                         names the run's module and how its worker first ended, such as
-   *                                         `the worker of a run under core.test has already ended without writing its result`.
-   */
-  def workerEnded(wroteResult: Boolean): Unit =
+  // Called only through `EndedRun`, so the event stream has ended.
+  private[consolidation] def workerEnded(wroteResult: Boolean): Unit =
     consolidation.feed {
       run.set(run.get.withWorkerEnd(WorkerEnd.from(wroteResult)))
-      if (endedEventStream.get.nonEmpty) {
-        endWith(run.get.assembledWholeEventStream)
-      }
+      recordEndedEventStream()
     }
 
   private[consolidation] def module: ModuleName = run.get.module
@@ -393,17 +369,23 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
     consolidation.feed {
       if (endedEventStream.get.isEmpty) {
         run.set(run.get.withEventStreamEnded)
-        endWith(run.get.assembledWholeEventStream)
+        recordEndedEventStream()
       }
     }
 
-  private def endWith(eventStream: AssembledEventStream): Unit = {
+  // A live run's failing closing events, and every failure attached to its module, are recorded as they are added, so
+  // only this run's nodes that are decided once its event stream has ended, or once its worker has ended, can newly fail
+  // its module.
+  private def recordEndedEventStream(): Unit = {
+    val eventStream = run.get.assembledWholeEventStream
     endedEventStream.set(Some(eventStream))
     // A run that aborted or stopped may have lost some of its module's test results.
     if (eventStream.endsItsModuleAbnormally) {
       consolidation.endModuleAbnormally(module)
     }
-    consolidation.recordWhetherFailed(module)
+    if (eventStream.failed) {
+      consolidation.recordFailed(module)
+    }
   }
 
   private[consolidation] def addAssigned(classes: Iterable[TestClassName]): Unit =
@@ -435,6 +417,22 @@ final class EndedConsolidation private[consolidation](consolidation: Consolidati
 
 /** A run whose event stream has ended. */
 final class EndedRun private[consolidation](feed: RunFeed) {
+
+  /**
+   * Records whether the run's test worker wrote its result for the build tool. Call it once the worker has ended.
+   * Calling it again with the same value changes nothing.
+   *
+   * A run that reported that it completed, and whose worker ended without writing its result, is aborted with reason
+   * process failed. The run and its module have then failed, and the module has ended abnormally. A run that reported
+   * that it aborted or stopped keeps that outcome. A run for which this is never called keeps the outcome its event
+   * stream gives.
+   *
+   * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`.
+   *                                         Also if it was already called with the other value. The message then
+   *                                         names the run's module and how its worker first ended, such as
+   *                                         `the worker of a run under core.test has already ended without writing its result`.
+   */
+  def workerEnded(wroteResult: Boolean): Unit = feed.workerEnded(wroteResult)
 
   /**
    * Records the test classes that were assigned to the run. A run that was assigned test classes but ran none of them

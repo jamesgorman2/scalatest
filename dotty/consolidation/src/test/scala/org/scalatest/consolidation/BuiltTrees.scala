@@ -291,24 +291,4 @@ private[consolidation] trait BuiltTrees {
     new ConsolidatedRoot(buildTool, moduleSelectors, outcome, times, modules.toVector, attachments)
 
   def rootOfRuns(runs: AssembledRun*): ConsolidatedRoot = consolidatedRoot(Vector(consolidatedModule(runs)))
-
-  /**
-   * A module that carries `outcome`, whatever is attached to it. Its runs are numbered from 1 in the order given. Each
-   * run carries the outcome paired with it and `reason`, whatever its event stream gives.
-   */
-  def moduleOfRunsCarrying(
-    runs: Seq[(Option[NodeOutcome], AssembledRun)],
-    outcome: Option[NodeOutcome] = None,
-    attachments: Attachments = Attachments.none,
-    reason: Option[RunAbortReason] = None
-  ): ConsolidatedModule = {
-    val numberedRuns = runs.toVector.zipWithIndex.map { case ((runOutcome, run), index) => ConsolidatedRun(RunNumber(index + 1), runOutcome, reason, run) }
-    new ConsolidatedModule(module, outcome, TimeRange.unmeasured, numberedRuns, attachments)
-  }
-
-  def rootOfRunsCarrying(runs: (Option[NodeOutcome], AssembledRun)*): ConsolidatedRoot = consolidatedRoot(Vector(moduleOfRunsCarrying(runs)))
-
-  /** A root whose one module holds `run` as run 1. The run carries `outcome` and `reason`, whatever its event stream gives. */
-  def rootOfRunCarrying(outcome: Option[NodeOutcome], run: AssembledRun, reason: Option[RunAbortReason] = None): ConsolidatedRoot =
-    consolidatedRoot(Vector(moduleOfRunsCarrying(Vector(outcome -> run), reason = reason)))
 }

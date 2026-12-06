@@ -32,9 +32,6 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
     Attached.Failure("the tests of api.test were still running when Mill's evaluation of the selected modules' tests returned")
   )
 
-  private def outputOfRunCarrying(outcome: NodeOutcome, parts: TestRunPart*): ColourMarkedOutput =
-    outputOfRunsCarrying(Some(outcome) -> runAssembledFrom(RunAssembly(module, None), parts*))
-
   Feature("A run's line") {
 
     Scenario("A captured line fed before one of the run's messages comes before that message") {
@@ -220,7 +217,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       And("the run has the outcome aborted")
       And("a captured stderr line was fed after the run's alert that the test was still running")
       When("the library consolidates it")
-      val output = outputOfRunCarrying(NodeOutcome.Aborted, abortedRun*)
+      val output = outputAssembledFrom(abortedRun*)
 
       Then("the open nodes are aborted, the nodes that never started are not run, and the run's abort comes last under the run's line")
       linesFromRunLineOf(output) shouldBe
@@ -246,7 +243,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       Given("an event log of a run that stops after the first of two nested suites")
       And("the run has the outcome stopped")
       When("the library consolidates it")
-      val output = outputOfRunCarrying(NodeOutcome.Stopped, stoppedRun)
+      val output = outputAssembledFrom(stoppedRun)
 
       Then("the suite that never started is not run, and the run's stop comes last under the run's line")
       linesFromRunLineOf(output) shouldBe
@@ -264,7 +261,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       Given("an event log of a run that starts and ends aborted")
       And("the run has the outcome aborted")
       When("the library consolidates it")
-      val output = outputOfRunCarrying(NodeOutcome.Aborted, TestRunPart.Events("run started\nrun ended aborted"))
+      val output = outputAssembledFrom(TestRunPart.Events("run started\nrun ended aborted"))
 
       Then("the run's line holds only the run's abort line")
       linesFromRunLineOf(output) shouldBe
@@ -284,7 +281,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
         """
 
       When("the library consolidates it")
-      val output = outputOfRunCarrying(NodeOutcome.Aborted, TestRunPart.Events(eventLog))
+      val output = outputAssembledFrom(TestRunPart.Events(eventLog))
 
       Then("the run's abort line holds the first RunAborted's message and throwable, and nothing of the second")
       linesFromRunLineOf(output) shouldBe
@@ -356,7 +353,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       val rootAttachments = Attachments(Vector.empty, Vector(CapturedLine.Stdout("discovering tests")))
 
       When("the library consolidates it")
-      val output = outputOfModule(moduleOfRunsCarrying(Vector(Some(NodeOutcome.Aborted) -> runEndedAborted)), rootAttachments)
+      val output = outputOfModule(consolidatedModule(Vector(runEndedAborted)), rootAttachments)
 
       Then("the run's line and its abort sit under the module's line, itself under the root's line")
       output should showLines(

@@ -2,6 +2,7 @@ package org.scalatest.mill
 
 import java.util.concurrent.ExecutionException
 import org.scalatest.consolidation.Consolidation
+import org.scalatest.consolidation.EndedRun
 import org.scalatest.consolidation.ModuleName
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
@@ -39,10 +40,15 @@ private[mill] final class WorkerRun(
     ended.foreach(_ => capture.endStreams())
     tellReaderOfEnd(ended)
     val startedUncaptured = ended.toOption.exists(_.started) && startReadingLate()
-    val reading = if (closeReader()) Try(reader.awaitStreamEnd()) else Success(())
+    val reading = if (closeReader()) Try(reader.awaitStreamEnd()) else Success(None)
     // Where Mill's future failed, whether the worker wrote its result is unknown, so its run keeps the outcome its
     // event stream gives.
-    ended.toOption.flatMap(_.wroteResult).foreach(reader.tellRunWhetherWorkerWroteResult)
+    for {
+      process <- ended.toOption
+      run <- reading.toOption.flatten
+    } {
+      WorkerRun.tellHowWorkerEnded(run, process)
+    }
     ended.failed.foreach(throwable => consolidation.addModuleFailure(module, s"Starting $workerName failed: ${WorkerRun.unboxed(throwable)}"))
     if (startedUncaptured) {
       consolidation.addModuleFailure(module, s"Capturing the output of $workerName failed: the worker ran outside the test command's capture, so its output went to Mill's console")
@@ -143,6 +149,14 @@ private[mill] object WorkerRun {
     } finally {
       // A failed worker can go on writing output, which must not reach a run that has ended.
       workerRuns.foreach(_.stopCapturing())
+    }
+
+  private def tellHowWorkerEnded(run: EndedRun, process: WorkerProcess): Unit =
+    process match {
+      case WorkerProcess.EndedWithResult => run.workerEnded(wroteResult = true)
+      case WorkerProcess.EndedWithoutResult => run.workerEnded(wroteResult = false)
+      // A worker that started no process wrote no result and has no run to tell.
+      case WorkerProcess.NotStarted => ()
     }
 
   private def unboxed(throwable: Throwable): Throwable =

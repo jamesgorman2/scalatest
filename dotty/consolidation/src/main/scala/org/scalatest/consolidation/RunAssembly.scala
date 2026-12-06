@@ -76,8 +76,8 @@ private[consolidation] final case class RecordedExecution(
 
   def failureEnding: Option[FailureEnding] = closingEvent.collect { case failure: DecodedEvent.NodeFailure => FailureEnding.of(failure) }
 
-  def outcome(abortedWithoutClosingEvent: Boolean): Option[NodeOutcome] =
-    closingEvent.fold(NodeOutcome.abortedWhere(abortedWithoutClosingEvent))(NodeOutcome.carriedBy)
+  def outcome(abortedIfNoClosingEvent: Boolean): Option[NodeOutcome] =
+    closingEvent.fold(NodeOutcome.abortedWhere(abortedIfNoClosingEvent))(NodeOutcome.carriedBy)
 }
 
 /**
@@ -103,7 +103,7 @@ object NodeOutcome {
 
   private[consolidation] def abortedWhere(aborted: Boolean): Option[NodeOutcome] = Option.when(aborted)(Aborted)
 
-  private[consolidation] def notRunWhere(eventStreamEnded: Boolean): Option[NodeOutcome] = Option.when(eventStreamEnded)(NotRun)
+  private[consolidation] def notRunWhere(notRun: Boolean): Option[NodeOutcome] = Option.when(notRun)(NotRun)
 
   private[consolidation] def carriedBy(closing: DecodedEvent.NodeClosing): Option[NodeOutcome] =
     closing match {
@@ -122,21 +122,6 @@ object NodeOutcome {
       case RunOutcome.Stopped => Some(Stopped)
       case RunOutcome.Completed => None
     }
-}
-
-private[consolidation] trait ConsolidatedNode {
-
-  def outcome: Option[NodeOutcome]
-
-  protected def failureAttached: Boolean
-
-  protected def childFailed: Boolean
-
-  /**
-   * True where the node has a failing outcome, has a failure attached, or has a child that failed. Every outcome other
-   * than `Succeeded`, `Ignored` and `Pending` is failing.
-   */
-  final lazy val failed: Boolean = outcome.exists(_.isFailing) || failureAttached || childFailed
 }
 
 private[consolidation] final case class OrderedChildren(inDeclaredOrder: Vector[StructureNode], unplacedSuites: Vector[StructureNode])
@@ -279,7 +264,7 @@ private[consolidation] final case class AssembledEventStream(
   topLevelSuites: Vector[AssembledNode],
   ended: Boolean,
   workerEndedWithoutResult: Boolean
-) {
+) extends ConsolidatedNode {
 
   def startedAt: Option[Instant] = starting.map(started => Instant.ofEpochMilli(started.timeStamp))
 
@@ -291,9 +276,14 @@ private[consolidation] final case class AssembledEventStream(
 
   def abortReason: Option[RunAbortReason] = Option.when(isAbortedForProcessFailure)(RunAbortReason.ProcessFailed)
 
+  // A run's only outcomes are aborted and stopped, and each ends the run's module abnormally.
   def endsItsModuleAbnormally: Boolean = outcome.nonEmpty
 
-  private def isAbortedForProcessFailure: Boolean =
+  protected def failureAttached: Boolean = false
+
+  protected def childFailed: Boolean = topLevelSuites.exists(_.failed)
+
+  private lazy val isAbortedForProcessFailure: Boolean =
     ended && {
       recordedOutcome match {
         case None => true

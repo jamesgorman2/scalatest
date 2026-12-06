@@ -4,6 +4,9 @@ import java.io.FileNotFoundException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import org.scalatest.concurrent.Signaler
+import org.scalatest.concurrent.ThreadSignaler
+import org.scalatest.concurrent.TimeLimits
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ConsolidationState
 import org.scalatest.consolidation.ModuleName
@@ -16,7 +19,7 @@ import scala.collection.mutable
 import scala.concurrent.duration.DurationInt
 import scala.concurrent.duration.FiniteDuration
 
-final class EventLogReaderSpec extends AnyWordSpec with should.Matchers {
+final class EventLogReaderSpec extends AnyWordSpec with should.Matchers with TimeLimits {
 
   private val firstWatchTimeout: FiniteDuration = 30.seconds
 
@@ -177,6 +180,14 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers {
         intercept[MalformedTestEventLogException](reading.stateAfterEnd())
         reading.consolidation.end()
         reading.consolidation.state shouldBe ConsolidationState.EndedFailed
+      }
+    }
+
+    "it was never started" should {
+      "give no run once awaited, at once" in {
+        val reading = new Reading(InMemoryEventLogFile.holding(completedRun))
+        implicit val signaler: Signaler = ThreadSignaler
+        failAfter(firstWatchTimeout)(reading.reader.awaitStreamEnd()) shouldBe None
       }
     }
   }

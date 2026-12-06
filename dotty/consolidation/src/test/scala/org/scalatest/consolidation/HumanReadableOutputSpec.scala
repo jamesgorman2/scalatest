@@ -16,9 +16,6 @@ final class HumanReadableOutputSpec extends AnyWordSpec with should.Matchers wit
 
   private def colouredLinesOfRun(run: AssembledRun): Vector[String] = outputOfRuns(run).unindentedTreeLines
 
-  private def colouredLinesOfRunCarrying(outcome: NodeOutcome, run: AssembledRun): Vector[String] =
-    outputOfRunsCarrying(Some(outcome) -> run).unindentedTreeLines
-
   private def colouredLinesOfTestWithMessage(message: String): Vector[String] =
     outputOfRunHolding(suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.succeeded.withMessages(providedMessage(message))))).unindentedTreeLines
 
@@ -97,7 +94,7 @@ final class HumanReadableOutputSpec extends AnyWordSpec with should.Matchers wit
 
   "A run that has the outcome stopped" should {
     "end with the run's stop line, in red" in {
-      colouredLinesOfRunCarrying(NodeOutcome.Stopped, assembledRun(assembledEventStream(recordedOutcome = Some(RunOutcome.Stopped)))).lastOption shouldBe
+      colouredLinesOfRun(assembledRun(assembledEventStream(recordedOutcome = Some(RunOutcome.Stopped)))).lastOption shouldBe
         Some("{red}*** RUN STOPPED ***{reset}")
     }
   }
@@ -105,7 +102,7 @@ final class HumanReadableOutputSpec extends AnyWordSpec with should.Matchers wit
   "A run that has the outcome aborted" should {
     "show the run's abort and the lines under it in red" in {
       val abort = runAbortedBy("""RunAborted(message: "out of memory", throwable: java.lang.OutOfMemoryError "Java heap space")""")
-      colouredLinesOfRunCarrying(NodeOutcome.Aborted, assembledRun(assembledEventStream(recordedOutcome = Some(RunOutcome.Aborted), abort = Some(abort)))).drop(2) shouldBe Vector(
+      colouredLinesOfRun(assembledRun(assembledEventStream(recordedOutcome = Some(RunOutcome.Aborted), abort = Some(abort)))).drop(2) shouldBe Vector(
         "{red}*** RUN ABORTED ***{reset}",
         "{red}out of memory{reset}",
         "{red}java.lang.OutOfMemoryError: Java heap space{reset}",

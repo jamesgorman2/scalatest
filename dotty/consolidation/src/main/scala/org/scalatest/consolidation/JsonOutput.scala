@@ -27,7 +27,7 @@ object JsonOutput {
         "buildTool" -> Some(root.buildTool.toJson),
         "moduleSelectors" -> Some(JsonValue.Array(root.moduleSelectors.toVector.map(_.toJson)))
       ) ++
-        failedOutcomeAndFailureFields(root, root.attachments) ++
+        (failedField(root.failed) +: outcomeAndFailuresFields(root.outcome, root.attachments)) ++
         timeFields(root.times) ++
         Vector[Field](
           "contents" -> Some(JsonValue.Array(root.modules.map(moduleNode))),
@@ -41,7 +41,7 @@ object JsonOutput {
         "kind" -> Some(JsonValue.Text("module")),
         "name" -> Some(JsonValue.Text(module.name.value))
       ) ++
-        failedOutcomeAndFailureFields(module, module.attachments) ++
+        (failedField(module.failed) +: outcomeAndFailuresFields(module.outcome, module.attachments)) ++
         timeFields(module.times) ++
         Vector[Field](
           "contents" -> Some(JsonValue.Array(module.runs.map(runNode))),
@@ -49,14 +49,13 @@ object JsonOutput {
         )
     )
 
-  private def failedOutcomeAndFailureFields(node: ConsolidatedNode, attachments: Attachments): Vector[Field] =
+  private def outcomeAndFailuresFields(outcome: Option[NodeOutcome], attachments: Attachments): Vector[Field] =
     Vector(
-      failedField(node),
-      "outcome" -> node.outcome.map(outcomeValue),
+      "outcome" -> outcome.map(outcomeValue),
       "failures" -> nonEmptyArray(attachments.failures.map(failure => objectOf(Vector[Field]("message" -> Some(JsonValue.Text(failure))))))
     )
 
-  private def failedField(node: ConsolidatedNode): Field = "failed" -> Some(JsonValue.Bool(node.failed))
+  private def failedField(failed: Boolean): Field = "failed" -> Some(JsonValue.Bool(failed))
 
   private def capturedOutputField(attachments: Attachments): Option[JsonValue] = nonEmptyArray(attachments.output.map(capturedOutputItem))
 
@@ -80,7 +79,7 @@ object JsonOutput {
         "testCount" -> starting.map(_.testCount).filter(_ != 0).map(count => JsonValue.Integer(count.toLong)),
         "configMap" -> starting.map(_.configMap.toJson),
         "discovery" -> eventStream.discovery.map(_.toJson),
-        failedField(run),
+        failedField(run.failed),
         "outcome" -> run.outcome.map(outcomeValue),
         "reason" -> run.reason.map(reasonValue),
         "message" -> eventStream.abort.map(aborted => JsonValue.Text(aborted.message)),
@@ -106,7 +105,7 @@ object JsonOutput {
         "label" -> assembled.label.map(JsonValue.Text(_)),
         "suiteId" -> assembled.suiteId.map(suiteId => JsonValue.Text(suiteId.value)),
         "location" -> locationOf(assembled),
-        failedField(assembled),
+        failedField(assembled.failed),
         "outcome" -> execution.outcome.map(outcomeValue),
         "reason" -> execution.outcome.filter(_ == NodeOutcome.NotRun).map(_ => JsonValue.Text("notRun")),
         "message" -> ending.map(failure => JsonValue.Text(failure.message)),

@@ -53,10 +53,10 @@ final class RunsAbortedWithReasonProcessFailedSpec extends AnyFeatureSpec with G
       And("every suite, scope and test that ran in the run has a closing event")
       val consolidation = started()
       val stackSpecWithPopsSucceeded = eventLogOfSuite("StackSpec", popsTest, startedPops, """test "pops": TestSucceeded""")
-      val feed = consolidation.addRunOfWorker(TestRunPart.Events(completedRunOf(stackSpecWithPopsSucceeded)))
+      val run = consolidation.addRunIn(workerAt(0, 0), TestRunPart.Events(completedRunOf(stackSpecWithPopsSucceeded)))
 
       When("the run's test worker ends without writing its result")
-      feed.workerEnded(wroteResult = false)
+      run.workerEnded(wroteResult = false)
 
       shouldBeAbortedWithReasonProcessFailed(consolidation.rootAfterEndingInto().onlyRunOfCoreTest)
     }

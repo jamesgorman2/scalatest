@@ -63,7 +63,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val calculatorSuite: BuiltNode.Suite = suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.succeeded))
 
-  private val rootOfAStoppedRun: ConsolidatedRoot = rootOfRunCarrying(Some(NodeOutcome.Stopped), runEndedAs(RunOutcome.Stopped)(calculatorSuite))
+  private val rootOfAStoppedRun: ConsolidatedRoot = rootOfRuns(runEndedAs(RunOutcome.Stopped)(calculatorSuite))
 
   private val runWithMessages: AssembledRun =
     assembledRun(

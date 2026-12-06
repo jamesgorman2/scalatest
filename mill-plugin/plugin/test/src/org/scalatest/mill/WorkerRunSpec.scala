@@ -8,6 +8,7 @@ import org.scalatest.concurrent.ThreadSignaler
 import org.scalatest.concurrent.TimeLimits
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ConsolidationState
+import org.scalatest.consolidation.EndedRun
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.RunFeed
 import org.scalatest.matchers.should
@@ -91,7 +92,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
       started
     }
 
-    private def addCapturedRun(readRun: RunFeed => Unit): Unit =
+    private def addCapturedRun(readRun: RunFeed => Unit): EndedRun =
       counting.addRun { feed =>
         capture.addTo(feed.add)
         readRun(feed)

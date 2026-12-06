@@ -6,6 +6,27 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class AssembledEventStreamSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns {
 
+  private def failedWhereItsRunEndedAs(outcome: RunOutcome): Boolean =
+    assembledEventStream(Vector(suiteNode("StackSpec")(testNode("pops", BuiltExecution.succeeded))), recordedOutcome = Some(outcome)).failed
+
+  "An assembled event stream whose suites have not failed" when {
+    "its run reported that it aborted" should {
+      "have failed" in {
+        failedWhereItsRunEndedAs(RunOutcome.Aborted) shouldBe true
+      }
+    }
+    "its run reported that it stopped" should {
+      "have failed" in {
+        failedWhereItsRunEndedAs(RunOutcome.Stopped) shouldBe true
+      }
+    }
+    "its run reported that it completed" should {
+      "not have failed" in {
+        failedWhereItsRunEndedAs(RunOutcome.Completed) shouldBe false
+      }
+    }
+  }
+
   "An assembled event stream" when {
 
     "its run reported that it aborted while an opened test has no closing event" should {
