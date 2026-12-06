@@ -32,6 +32,8 @@ private[consolidation] object Segment {
 private[consolidation] final case class OutputLine(depth: Int, segments: Vector[Segment]) {
 
   def rendered(coloured: Boolean): String = ("  " * depth) + segments.map(_.rendered(coloured)).mkString
+
+  def inRed: OutputLine = copy(segments = Vector(Segment(segments.map(_.text).mkString, AnsiRed)))
 }
 
 private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, showsDurations: Boolean, filteringCharacters: Set[FilteringCharacter]) {
@@ -52,16 +54,19 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
   private def treeLines(root: ConsolidatedRoot): Vector[OutputLine] =
     if (root.attachments.isEmpty) root.modules.flatMap(moduleLines(_, 0))
     else
-      linesOf(withDuration(rootLine, root.times.duration), 0, AnsiCyan) ++ root.modules.flatMap(moduleLines(_, 1)) ++
+      rootModuleOrRunLine(root, rootLine, root.times.duration, 0) ++ root.modules.flatMap(moduleLines(_, 1)) ++
         outcomeAndAttachmentLines(rootAbortedLine, root.outcome, root.attachments, 1)
 
   private def moduleLines(module: ConsolidatedModule, depth: Int): Vector[OutputLine] = {
     val (shownRuns, hiddenRuns) = module.runs.partition(showsItsLine)
     // A stable sort keeps suites that share a name in order of their runs' numbers, then in the order each run lists them.
     val hiddenRunsSuites = hiddenRuns.flatMap(_.assembled.eventStream.topLevelSuites).sortBy(_.name)
-    linesOf(withDuration("[" + module.name.value + "]", module.times.duration), depth, AnsiCyan) ++ hiddenRunsSuites.flatMap(nodeLines(_, depth + 1)) ++
+    rootModuleOrRunLine(module, "[" + module.name.value + "]", module.times.duration, depth) ++ hiddenRunsSuites.flatMap(nodeLines(_, depth + 1)) ++
       shownRuns.flatMap(runLines(_, depth + 1)) ++ outcomeAndAttachmentLines(moduleAbortedLine, module.outcome, module.attachments, depth + 1)
   }
+
+  private def rootModuleOrRunLine(node: ConsolidatedNode, text: String, duration: Option[Duration], depth: Int): Vector[OutputLine] =
+    inRedWhereFailed(node, linesOf(withDuration(text, duration), depth, AnsiCyan))
 
   private def showsItsLine(run: ConsolidatedRun): Boolean = {
     val assembled = run.assembled
@@ -76,7 +81,7 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
   private def runLines(run: ConsolidatedRun, depth: Int): Vector[OutputLine] = {
     val assembled = run.assembled
     val runDuration = assembled.eventStream.closing.flatMap(_.duration)
-    linesOf(withDuration(s"Run ${run.number.value}:", runDuration), depth, AnsiCyan) ++ assembled.eventStream.topLevelSuites.flatMap(nodeLines(_, depth + 1)) ++
+    rootModuleOrRunLine(run, s"Run ${run.number.value}:", runDuration, depth) ++ assembled.eventStream.topLevelSuites.flatMap(nodeLines(_, depth + 1)) ++
       assembled.output.flatMap(outputLines(_, depth + 1)) ++ runEndLines(run, depth + 1)
   }
 
@@ -133,17 +138,20 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
     val omitsAllChildren = childLines.nonEmpty && !keepsAChild
     val isOmitted = node.kind match {
       case NodeKind.Suite => false
-      case NodeKind.Scope => (isNamed && !keepsAChild) || omitsAllChildren
+      case NodeKind.Scope => (isNamed && !keepsAChild) || (omitsAllChildren && !node.failed)
       case NodeKind.Test => isNamed && !keepsAChild
     }
     if (isOmitted)
       Vector.empty
     else {
       val messages = if (isKeptAsHeader) Vector.empty else execution.messages
-      ownLines(node, depth) ++ contentLines(execution, messages, childLines, depth + 1) ++ endingLines(node, depth + 1) ++
-        notRunCountLines(execution, depth + 1)
+      inRedWhereFailed(node, ownLines(node, depth)) ++ contentLines(execution, messages, childLines, depth + 1) ++
+        endingLines(node, depth + 1) ++ notRunCountLines(execution, depth + 1)
     }
   }
+
+  private def inRedWhereFailed(node: ConsolidatedNode, lines: Vector[OutputLine]): Vector[OutputLine] =
+    if (node.failed) lines.map(_.inRed) else lines
 
   private def ownLines(node: AssembledNode, depth: Int): Vector[OutputLine] = {
     val execution = node.execution

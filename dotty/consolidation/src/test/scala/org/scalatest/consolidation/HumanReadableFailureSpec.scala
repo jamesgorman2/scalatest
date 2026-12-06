@@ -86,13 +86,13 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
       When("the library consolidates it")
       val output = outputOfStackFlatSpecHolding(test)
 
-      Then("the message and the failed code's file and line sit under the test's line, in yellow, before its messages")
+      Then("the message and the failed code's file and line sit under the test's line, in red, before its messages")
       output should showLines(
         """- must have size 0 !!! CANCELED !!!
           |  no stack (StackFlatSpec.scala:7)
           |  [info] checked""".stripExpectedMargin
       )
-      output.unindentedTreeLines should contain("{yellow}no stack (StackFlatSpec.scala:7){reset}")
+      output.unindentedTreeLines should contain("{red}no stack (StackFlatSpec.scala:7){reset}")
     }
 
     Scenario("A failure whose message differs from its `StackDepth` throwable's shows its own message with the failed code's file and line") {

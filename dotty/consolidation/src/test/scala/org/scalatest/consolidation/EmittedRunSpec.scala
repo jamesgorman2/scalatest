@@ -20,7 +20,7 @@ final class EmittedRunSpec extends AnyFeatureSpec with GivenWhenThen with should
       Then("the output is under `core.test`, and the lines under the failed test begin with the message in red, ending with the failing code's file and line")
       val failedLine = output.indexOf("    {red}- reports *** FAILED ***{reset}")
       withClue(output.mkString("\n")) {
-        output.headOption shouldBe Some("{cyan}[core.test]{reset}")
+        output.headOption shouldBe Some("{red}[core.test]{reset}")
         failedLine should be >= 0
         output.slice(failedLine + 1, failedLine + 3).mkString("\n") shouldBe
           """      {red}first line{reset}

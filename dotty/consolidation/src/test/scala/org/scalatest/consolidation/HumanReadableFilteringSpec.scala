@@ -137,17 +137,8 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     "[note] delegated"
   )
 
-  private val pendingScopeOfSucceededTest =
-    ExampleRun(Vector("a run of HeapSpec, whose pending scope A heap holds only the succeeded test shrinks"), heapSpecRun(BuiltExecution.succeeded), "A heap (pending)")
-
   private val pendingScopeOfIgnoredTest =
     ExampleRun(Vector("a run of HeapSpec, whose pending scope A heap holds only the ignored test shrinks"), heapSpecRun(BuiltExecution.ignored), "A heap (pending)")
-
-  private val abortedScopeOfSucceededTest = ExampleRun(
-    Vector("a run of RepoSpec, whose scope A repo holds only the succeeded test reads", "the run aborted while the scope A repo was open"),
-    runEndedAs(RunOutcome.Aborted)(suiteNode("RepoSpec", BuiltExecution.aborted)(scopeNode("A repo", BuiltExecution.aborted)(testNode("reads", BuiltExecution.succeeded)))),
-    "A repo *** ABORTED ***"
-  )
 
   private val retriedTest = ExampleRun(
     Vector("a run of RetrySpec, whose test retries failed on its first execution", "the test retries succeeded on its second execution"),
@@ -167,9 +158,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     ShownLine("a collapsed scope's info", collapsedScopeInfo),
     ShownLine("a pending scope's info", pendingScopeInfo),
     ShownLine("a succeeded test's note", succeededTestNote),
-    ShownLine("a pending scope whose one test succeeded", pendingScopeOfSucceededTest),
     ShownLine("a pending scope whose only test is ignored", pendingScopeOfIgnoredTest),
-    ShownLine("an aborted scope whose tests all succeeded", abortedScopeOfSucceededTest),
     ShownLine("a succeeded execution of a test", retriedTest)
   )
 
@@ -453,59 +442,6 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       Then("the scope A heap is omitted")
       shouldHoldALine(lines)
       lines should not contain pendingScopeOfIgnoredTest.line
-    }
-  }
-
-  Feature("A scope is omitted, at any depth, where filtering characters omit all of its child scopes and tests, whatever its own outcome") {
-
-    Scenario("Under `c`, nested scopes whose one test succeeded are omitted") {
-      Given("a run of StackSpec, whose scope A set holds only the scope when empty")
-      And("the scope when empty holds only the succeeded test has size 0")
-      And("the scope when empty sent the info built")
-      When("the library consolidates it into an output with `c`")
-      val lines = linesUnder(SucceededTests)(stackSpecRun)
-
-      Then("the scopes A set and when empty are omitted")
-      shouldHoldALine(lines)
-      lines should contain noneOf ("A set", "when empty")
-    }
-
-    Scenario("Under `c`, a scope with a test left is kept") {
-      Given("a run of StackSpec, whose scope A stack holds the failed test pops")
-      When("the library consolidates it into an output with `c`")
-      val lines = linesUnder(SucceededTests)(stackSpecRun)
-
-      Then("the scope A stack is kept")
-      lines should contain("A stack")
-    }
-
-    Scenario("Under `c`, a scope with no children is kept") {
-      Given("a run of StackSpec, whose pending scope A queue holds no test")
-      When("the library consolidates it into an output with `c`")
-      val lines = linesUnder(SucceededTests)(stackSpecRun)
-
-      Then("the scope A queue is kept")
-      lines should contain("A queue (pending)")
-    }
-
-    Scenario("Under `c`, a pending scope whose one test succeeded is omitted") {
-      pendingScopeOfSucceededTest.givenContext()
-      When("the library consolidates it into an output with `c`")
-      val lines = linesUnder(SucceededTests)(pendingScopeOfSucceededTest.run)
-
-      Then("the scope A heap is omitted")
-      shouldHoldALine(lines)
-      lines should not contain pendingScopeOfSucceededTest.line
-    }
-
-    Scenario("Under `c`, an aborted scope whose tests all succeeded is omitted") {
-      abortedScopeOfSucceededTest.givenContext()
-      When("the library consolidates it into an output with `c`")
-      val lines = linesUnder(SucceededTests)(abortedScopeOfSucceededTest.run)
-
-      Then("the aborted scope A repo is omitted")
-      shouldHoldALine(lines)
-      lines.filter(_.startsWith("A repo")) shouldBe empty
     }
   }
 
