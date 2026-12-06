@@ -5,7 +5,7 @@ import org.scalatest.events.RunOutcome
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
-final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
+final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with GivenWhenThen with ButStep with should.Matchers with ConsolidatedRuns {
 
   private val pushesSucceeded: BuiltNode.Test = testNode("pushes", BuiltExecution.succeeded)
 
@@ -65,7 +65,7 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
 
       Then("the line of suite `StackSpec` should be red")
       lineReading(output, "StackSpec:") shouldBe "{red}StackSpec:{reset}"
-      info("But the line of test `pushes` should not be red")
+      But("the line of test `pushes` should not be red")
       lineReading(output, "- pushes") should not startWith "{red}"
     }
 
