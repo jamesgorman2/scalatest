@@ -140,9 +140,8 @@ The Mill plugin is the library's only caller outside the library's own tests (`d
     - Mill's test-runner subprocess call affects whether the test command fails only through whether the worker that the call runs wrote its result for Mill. The caller gives that fact to **Add a run**.
 - **Read whether a module has a test result**: given a module, returns, at any time from **Start** and under the consolidation's lock, whether an event reporting a test as succeeded, failed, ignored, pending or canceled, or a suite as aborted, has been added to the event stream of any of the module's runs. The library's own aborting of a suite, such as with reason *not run* (`SPECIFICATION.md` R-095a), does not count. The test command reads it once every test process of the module has ended and before **End** (`ARCHITECTURE-MODULES.md` § Mill plugin, Test command).
 - **Read whether a module has ended abnormally**: given a module, returns, at any time from **Start** and under the consolidation's lock, whether:
-  - a failure is attached to the module;
-  - any of the module's runs has an outcome; or
-  - a process of the module ended before any run existed in it.
+  - a failure is attached to the module; or
+  - any of the module's runs has an outcome.
 
   A failure attached to another module does not count. The test command reads it once every test process of the module has ended and before **End** (`ARCHITECTURE-MODULES.md` § Mill plugin, Test command).
 - **Read the modules that failed the test command**: returns, at any time from **Start** and under the consolidation's lock, the modules, ordered by name, whose node has failed (`SPECIFICATION.md` R-046c, R-137).

@@ -20,11 +20,11 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 ## Scope
 
 - The consolidation decides, for each node, whether the node failed.
-- The consolidation state, and the modules that failed the test command, follow the Rule **The test command fails where any node has failed**. The test command's failure names those modules. The test command's failure names the root only where an error is attached to the root.
+- The consolidation state, and the modules that failed the test command, follow the Rule **The test command fails where any node has failed**. The test command's failure names those modules. The test command's failure names the root only where a failure is attached to the root.
 - `mill-plugin/README.md` § Running the test command states that a failed node fails the test command, in place of that section's items for a failed or canceled test, an aborted suite, an aborted or stopped run and a test worker that dies.
 - **Read the root** (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library) gives whether the root and each module failed.
 - **Add a run** (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library) gains a value saying whether the run's test worker wrote its result for Mill. The test command gives that value once the test worker has ended.
-- **Add a process that ended before any run existed in it** (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library) follows the Rule **The module of a process that ends before any run exists in it has an error attached**.
+- **Add a process that ended before any run existed in it** (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library) follows the Rule **The module of a process that ends before any run exists in it has a failure attached**.
 - The consolidation aborts suites, scopes, tests and runs as the Features **Nodes that ran without a closing event** and **Runs aborted with reason process failed** state.
 - The JSON output records whether a node failed as the boolean key `failed`, on each node that the Feature **Failed nodes in the JSON output** names. `mill-plugin/consolidated.schema.json` and `mill-plugin/JSON.md` gain the key.
 - `mill-plugin/JSON.md` § Test node, `outcome`, states the outcomes that this feature writes on suites, scopes and tests, and states what `mill-plugin/consolidated.schema.json` accepts.
@@ -32,7 +32,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 - `mill-plugin/JSON.md` § Run node gains a `reason` entry. The `outcome` and `reason` entries of `mill-plugin/JSON.md` § Run node, and `mill-plugin/consolidated.schema.json` `$defs/run`, `reason`, state the outcomes and reasons that this feature writes on runs.
 - The human-readable output follows the Rule **A failed node's own lines are red where the human-readable output prints in colour**, and `mill-plugin/README.md` § Running the test command states the rule beside the `w` formatting character.
 - The human-readable output follows the Rule **A scope that has failed is kept where filtering characters omit all its children**, and `mill-plugin/README.md` § Running the test command states the rule in place of that section's item that omits a scope, whatever the scope's outcome, where all the scope's child scopes and tests are omitted.
-- `mill-plugin/README.md` § Running the test command states that the error for class globs that reached no test result is left out where "a run of the module did not complete". That section replaces this condition with the condition that the Feature **Error for class globs that reached no test result** states.
+- `mill-plugin/README.md` § Running the test command states that the failure for class globs that reached no test result is left out where "a run of the module did not complete". That section replaces this condition with the condition that the Feature **Failure for class globs that reached no test result** states.
 
 ### Out of scope
 
@@ -47,7 +47,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 ```gherkin
 Feature: Failed nodes
   Each node of the consolidated output is the root, a module, a run, a suite, a scope or a test.
-  A node fails only where it has a failing outcome, has an error attached, or has a failed child.
+  A node fails only where it has a failing outcome, has a failure attached, or has a failed child.
   Whether a node failed is a yes-or-no fact about the node, separate from its outcome: a suite that completed has no outcome and can still have failed.
 
   Rule: A node with a failing outcome fails
@@ -63,10 +63,10 @@ Feature: Failed nodes
       When the consolidation ends
       Then test `pops` should not have failed
 
-  Rule: A node to which an error is attached fails
-    Errors are attached only to the root and to modules.
-    An attached error, such as a module's compilation error, is one of the failures that the JSON output lists on its node.
-    A message that carries an exception is not an error attached to its node.
+  Rule: A node to which a failure is attached fails
+    Failures are attached only to the root and to modules.
+    The JSON output lists a node's attached failures, such as a module's compilation error, on that node.
+    A message that carries an exception is not a failure attached to its node.
 
     Scenario: AC-002 A module to which a compilation error is attached has failed
       Given a compilation error is attached to `core.test`
@@ -80,11 +80,11 @@ Feature: Failed nodes
       When the consolidation ends
       Then suite `StackSpec` should not have failed
 
-  Rule: The module of a process that ends before any run exists in it has an error attached
+  Rule: The module of a process that ends before any run exists in it has a failure attached
 
-    Scenario: AC-003 A process of a module that ends before any run exists in it leaves an error on the module
+    Scenario: AC-003 A process of a module that ends before any run exists in it leaves a failure on the module
       When a process of `core.test` ends before any run exists in it
-      Then `core.test` should have an error attached saying that a process ended before any run existed in it
+      Then `core.test` should have a failure attached saying that a process ended before any run existed in it
 
   Rule: A node with a failed child fails
     A node takes no outcome from a failed child.
@@ -198,36 +198,32 @@ Feature: Runs aborted with reason process failed
 ```
 
 ```gherkin
-Feature: Error for class globs that reached no test result
-  The error for class globs that reached no test result can be attached to a module once:
-  - class globs are given;
-  - every test worker of the module has ended; and
-  - no run of the module has reported a test result.
-  A test result is a report, in an event that ScalaTest sends, of a test as succeeded, failed, ignored, pending or canceled, or of a suite as aborted.
-  A test worker's result is the record of the worker's tests that the worker writes for Mill as the worker ends normally.
-  The error for class globs that reached no test result is left out where a test worker ended without writing its result while a run of the worker's module is aborted or stopped. The error is left out whatever aborted that run, including where the run was aborted with reason process failed after the run reported that it completed.
+Feature: Failure for class globs that reached no test result
+  Where class globs are given, the failure for class globs that reached no test result is attached to a module once every test worker of the module has ended and no run of the module has reported a test result.
+  The failure is left out where a test worker of the module ended without writing its result while another failure is attached to the module or a run of the module is aborted or stopped.
 
   Background:
     Given Priya's test command was given the class glob `samples.StackSpec`
     And no run of `core.test` reported a test result
 
-  Scenario: AC-016 Class globs that reached no test result add no error where a run that reported that it completed was aborted with reason process failed
-    Given a run of `core.test` was aborted with reason process failed after it reported that it completed
+  Scenario: AC-016 Class globs that reached no test result add no failure where a run of the module is aborted
+    Given a run of `core.test` is aborted
     When the last test worker of `core.test` ends without writing its result
-    Then the error for class globs that reached no test result should not be attached to `core.test`
+    Then the failure for class globs that reached no test result should not be attached to `core.test`
 
-  Scenario: AC-021 Class globs that reached no test result add an error where every test worker of the module wrote its result
+  Scenario: AC-021 Class globs that reached no test result add a failure where every test worker of the module wrote its result
     Given every other test worker of `core.test` ended having written its result
     When the last test worker of `core.test` ends having written its result
-    Then the error for class globs that reached no test result should be attached to `core.test`
+    Then the failure for class globs that reached no test result should be attached to `core.test`
 ```
 
 ```gherkin
 Feature: Failed nodes in the human-readable output
+  The human-readable output shows which nodes have failed, through the colour of their lines and the scopes it keeps.
   The human-readable output prints in colour unless the formatting character `w` is given.
 
   Rule: A failed node's own lines are red where the human-readable output prints in colour
-    A node's own lines are the node's line, the lines of its closing event's throwable, and the lines that show the node's outcome, its outcome message and any error attached to it.
+    A node's own lines are the node's line, the lines of its closing event's throwable, and the lines that show the node's outcome, its outcome message and any failure attached to it.
     A node's line is:
     - `Consolidated tests:` for the root;
     - `[core.test]` for a module;
@@ -240,20 +236,20 @@ Feature: Failed nodes in the human-readable output
     Scenario: AC-011 The line of a failed suite is red
       Given suite `StackSpec` has failed
       And test `pushes` of suite `StackSpec` has not failed
-      When Priya's human-readable output is written in colour
+      When the consolidation writes the human-readable output in colour
       Then the line of suite `StackSpec` should be red
       But the line of test `pushes` should not be red
 
     Scenario: AC-017 The info of a failed suite keeps its colour
       Given suite `StackSpec` has failed
       And suite `StackSpec` sent the info `loading fixtures`
-      When Priya's human-readable output is written in colour
-      Then the info `loading fixtures` should be green
+      When the consolidation writes the human-readable output in colour
+      Then the info `loading fixtures` should be printed as it is for a suite that has not failed
 
     Scenario: AC-018 The line of a failed suite has no mark without colour
       Given suite `StackSpec` has failed
-      When Priya's human-readable output is written with the formatting character `w`
-      Then the line of suite `StackSpec` should read `StackSpec:`
+      When the consolidation writes the human-readable output with the formatting character `w`
+      Then the line of suite `StackSpec` should be printed as it is for a suite that has not failed
 
   Rule: A scope that has failed is kept where filtering characters omit all its children
     A scope that has at least one child scope or test, and whose child scopes and tests are all omitted, is omitted where, and only where, the scope has not failed.
@@ -261,13 +257,13 @@ Feature: Failed nodes in the human-readable output
     Scenario: AC-012 A scope that has failed is kept where succeeded tests are omitted
       Given scope `A Stack` of suite `StackSpec` has failed
       And every test in scope `A Stack` succeeded
-      When Priya's human-readable output is written with the filtering character `c`
+      When the consolidation writes the human-readable output with the filtering character `c`
       Then the output should show scope `A Stack`
 
     Scenario: AC-023 A scope that has not failed is omitted where succeeded tests are omitted
       Given scope `A Stack` of suite `StackSpec` has not failed
       And every test in scope `A Stack` succeeded
-      When Priya's human-readable output is written with the filtering character `c`
+      When the consolidation writes the human-readable output with the filtering character `c`
       Then the output should not show scope `A Stack`
 ```
 
@@ -275,22 +271,22 @@ Feature: Failed nodes in the human-readable output
 Feature: Failed nodes in the JSON output
   The JSON output shows whether each node failed: the root, each module, each run, and each suite, scope and test.
 
-  Scenario: AC-013 The JSON output shows which nodes failed
+  Scenario: AC-013 The JSON output shows a failed suite as failed where its test has not failed
     Given suite `StackSpec` has failed
     And test `pushes` of suite `StackSpec` has not failed
-    When the JSON output is written
+    When the consolidation writes the JSON output
     Then the JSON output should show suite `StackSpec` as failed
     And the JSON output should show test `pushes` as not failed
 ```
 
 ### Epic coverage
 
-| Epic requirement | Covered by                             |
-|------------------|----------------------------------------|
-| R-046c           | AC-001, AC-026, AC-002, AC-014, AC-004 |
-| R-137            | AC-005, AC-022                         |
-| R-095b           | AC-006, AC-008, AC-019                 |
-| R-102            | AC-015, AC-027, AC-009, AC-025, AC-024 |
-| R-148            | AC-013                                 |
-| R-149            | AC-011, AC-017, AC-018                 |
-| R-127b           | AC-012, AC-023                         |
+| Epic requirement | Covered by                                     |
+|------------------|------------------------------------------------|
+| R-046c           | AC-001, AC-026, AC-002, AC-014, AC-003, AC-004 |
+| R-137            | AC-005, AC-022                                 |
+| R-095b           | AC-006, AC-008, AC-019                         |
+| R-102            | AC-015, AC-027, AC-009, AC-025, AC-024         |
+| R-148            | AC-013                                         |
+| R-149            | AC-011, AC-017, AC-018                         |
+| R-127b           | AC-012, AC-023                                 |

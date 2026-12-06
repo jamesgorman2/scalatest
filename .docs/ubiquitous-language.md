@@ -32,6 +32,10 @@ _Avoid_: Label, test run label
 A JVM process that Mill starts to run some of a module's test classes. A worker hosts at most one run.
 _Avoid_: Fork, test JVM, subprocess
 
+**Worker's result**:
+The record of a worker's tests that the worker writes for Mill as the worker ends normally. A worker that dies writes none.
+_Avoid_: Mill result, test report
+
 **Fork group**:
 One of the sets of test classes a Mill module's `testForkGrouping` divides its tests into. Only the workers of a fork group run that group's classes.
 _Avoid_: Test group, partition
@@ -87,7 +91,7 @@ The event that reports how a node ended, such as `TestSucceeded`, `ScopeClosed` 
 _Avoid_: End event, completion event
 
 **Failed node**:
-A node that has a failing outcome or an attached error, or that has a failed node among its children. A failing outcome is any outcome other than succeeded, ignored or pending. Whether a node failed is a yes-or-no fact about it, separate from its outcome: a suite can fail without having any outcome.
+A node that has a failing outcome or an attached failure, or that has a failed node among its children. A failing outcome is any outcome other than succeeded, ignored or pending. Whether a node failed is a yes-or-no fact about it, separate from its outcome: a suite can fail without having any outcome.
 _Avoid_: Red node, node with failures, rolled-up outcome
 _Context_: A node of the test structure; not the test outcome *failed*, which is one failing outcome
 
@@ -203,6 +207,11 @@ _Avoid_: Selector, task selector
 **Class glob**:
 An argument of the test command after its first `--` and before any second `--`, as Mill's `testOnly` reads its arguments. In each test module the test command selects, the class glob keeps each test class whose fully qualified name it matches. Each `*` in it matches any run of characters, including none.
 _Avoid_: Class selector, test selector, class filter
+
+**Test result**:
+A report, in an event that ScalaTest sends to its reporters, of a test as succeeded, failed, ignored, pending or canceled, or of a suite as aborted. A suite or test that is aborted only for having no closing event is not a test result.
+_Avoid_: Test outcome
+_Context_: Events; not a node's outcome
 
 **Framework argument**:
 An argument of the test command after its second `--`, as Mill's `testOnly` reads its arguments. Every run of each test module the test command selects receives the test command's framework arguments.
