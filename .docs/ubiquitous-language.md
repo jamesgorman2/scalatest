@@ -93,7 +93,7 @@ _Avoid_: End event, completion event
 **Failed node**:
 A node that has a failing outcome or an attached failure, or that has a failed node among its children. A failing outcome is any outcome other than succeeded, ignored or pending. Whether a node failed is a yes-or-no fact about it, separate from its outcome: a suite can fail without having any outcome.
 _Avoid_: Red node, node with failures, rolled-up outcome
-_Context_: A node of the test structure; not the outcome *failed* of a test, which is one failing outcome
+_Context_: A node of the consolidated output: the root, a module, a run, a suite, a scope or a test; not the outcome *failed* of a test, which is one failing outcome
 
 **Pseudo-suite**:
 A suite that ScalaTest creates only to run another suite's tests. Examples are `DistributedTestRunnerSuite`, the instance that `ConfigMapWrapperSuite` wraps, and the per-test instance that `OneInstancePerTest`, `RandomTestOrder` or `ParallelTestExecution` creates. A suite that user code runs itself is not a pseudo-suite.
