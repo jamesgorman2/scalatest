@@ -352,24 +352,31 @@ final class RunFeed private[consolidation](consolidation: Consolidation, newRun:
 
   /**
    * Records whether the run's test worker wrote its result for the build tool, given once the worker has ended. It can
-   * be given before or after the run's event stream ends.
+   * be given before or after the run's event stream ends. Giving the same value again changes nothing.
    *
    * A run that reported that it completed, and whose worker ended without writing its result, is aborted with reason
    * process failed once its event stream has ended, and its module has ended abnormally. A run that reported that it
    * aborted or stopped keeps that outcome. A run whose worker is never given keeps the outcome its event stream gives.
    *
    * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`.
-   *                                         Also if the run's worker has already been given. The message then names the
-   *                                         run's module, such as `the worker of a run under core.test has already ended`.
+   *                                         Also if the run's worker has already been given the other value. The
+   *                                         message then names the run's module and that value, such as
+   *                                         `the worker of a run under core.test has already ended without writing its result`.
    */
   def workerEnded(wroteResult: Boolean): Unit =
     consolidation.feed {
-      if (run.get.workerHasEnded) {
-        throw new IllegalStateException(s"the worker of a run under ${ run.get.module.value } has already ended")
-      }
-      run.set(run.get.withWorkerEnded(wroteResult))
-      if (endedEventStream.get.nonEmpty) {
-        endWith(run.get.assembledWholeEventStream)
+      val end = WorkerEnd.from(wroteResult)
+      run.get.workerEnd match {
+        case WorkerEnd.NotGiven =>
+          run.set(run.get.withWorkerEnd(end))
+          if (endedEventStream.get.nonEmpty) {
+            endWith(run.get.assembledWholeEventStream)
+          }
+        case earlier if earlier == end => ()
+        case WorkerEnd.WithResult =>
+          throw new IllegalStateException(s"the worker of a run under ${ run.get.module.value } has already ended having written its result")
+        case WorkerEnd.WithoutResult =>
+          throw new IllegalStateException(s"the worker of a run under ${ run.get.module.value } has already ended without writing its result")
       }
     }
 

@@ -311,12 +311,23 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
       }
     }
 
-    "given the end of a run's worker a second time" should {
-      "be refused, naming the run's module" in {
+    "given a second end of a run's worker that contradicts the first" should {
+      "be refused, naming the run's module and how its worker ended" in {
         val feed = started().addRunOfWorker(runWithSucceededTest)
         feed.workerEnded(wroteResult = false)
         the[IllegalStateException] thrownBy feed.workerEnded(wroteResult = true) should have message
-          "the worker of a run under core.test has already ended"
+          "the worker of a run under core.test has already ended without writing its result"
+      }
+    }
+
+    "given a second end of a run's worker that repeats the first" should {
+      "keep the run aborted with reason process failed" in {
+        val run = rootAfter { consolidation =>
+          val feed = consolidation.addRunOfWorker(runWithSucceededTest)
+          feed.workerEnded(wroteResult = false)
+          feed.workerEnded(wroteResult = false)
+        }.onlyRunOfCoreTest
+        (run.outcome, run.reason) shouldBe ((Some(NodeOutcome.Aborted), Some(RunAbortReason.ProcessFailed)))
       }
     }
 
