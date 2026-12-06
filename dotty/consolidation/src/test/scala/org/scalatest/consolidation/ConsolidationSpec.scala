@@ -29,6 +29,25 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
 
   private def runOutcomeAfter(run: TestRunPart): Option[NodeOutcome] = rootAfter(_.addRunOf(run)).onlyRunOfCoreTest.outcome
 
+  private def stateAndFailedModulesOf(consolidation: Consolidation): (ConsolidationState, Vector[ModuleName]) =
+    (consolidation.state, consolidation.modulesFailingTheTestCommand)
+
+  private def stateAndFailedModulesWhileFeeding(parts: TestRunPart*): (ConsolidationState, Vector[ModuleName]) = {
+    val consolidation = started()
+    var whileFeeding = Option.empty[(ConsolidationState, Vector[ModuleName])]
+    consolidation.addRun(module) { feed =>
+      feed.addAll(parts*)
+      whileFeeding = Some(stateAndFailedModulesOf(consolidation))
+    }
+    whileFeeding.getOrElse(fail("the consolidation never fed the run"))
+  }
+
+  private def stateAndFailedModulesAfterRunOf(parts: TestRunPart*): (ConsolidationState, Vector[ModuleName]) = {
+    val consolidation = started()
+    consolidation.addRunOf(parts*)
+    stateAndFailedModulesOf(consolidation)
+  }
+
   private def stateAfterRunOf(testEvents: String*): ConsolidationState = {
     val consolidation = started()
     consolidation.addRunOf(runOfCalculatorSuite(testEvents*))
@@ -113,6 +132,64 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
     "given a completed run whose worker then ended having written its result" should {
       "give the run no outcome" in {
         rootAfter(_.addRunOfWorker(runWithSucceededTest).workerEnded(wroteResult = true)).onlyRunOfCoreTest.outcome shouldBe None
+      }
+    }
+
+    "fed a failed test in a run whose event stream has not ended" should {
+      "be open, failed, naming the run's module" in {
+        stateAndFailedModulesWhileFeeding(runOfCalculatorSuiteEndingWith(Vector.empty, """test "adds": TestStarting""", """test "adds": TestFailed""")) shouldBe
+          ((ConsolidationState.OpenFailed, Vector(module)))
+      }
+    }
+
+    "fed a run whose event stream has not ended and whose registered test has not run" should {
+      "stay open, naming no module" in {
+        stateAndFailedModulesWhileFeeding(TestRunPart.Events(runEndingWith(Vector.empty, eventLogOfSuite("CalculatorSuite", addsTest)))) shouldBe
+          ((ConsolidationState.Open, Vector.empty))
+      }
+    }
+
+    for (runOutcome <- Vector("aborted", "stopped")) {
+      s"given a run whose runEnded event records it as $runOutcome, and whose test succeeded" should {
+        "be failed, naming the run's module" in {
+          stateAndFailedModulesAfterRunOf(runOfCalculatorSuiteEndingWith(Vector(s"run ended $runOutcome"), addsSucceeds*)) shouldBe
+            ((ConsolidationState.OpenFailed, Vector(module)))
+        }
+      }
+    }
+
+    "given a completed run whose only test sent only a message" should {
+      "be failed, naming the run's module" in {
+        stateAndFailedModulesAfterRunOf(runOfCalculatorSuite("""test "adds": InfoProvided(message: "adding")""")) shouldBe
+          ((ConsolidationState.OpenFailed, Vector(module)))
+      }
+    }
+
+    "given a completed run whose worker then ended without writing its result" should {
+      "fail, naming the run's module, only once told how the worker ended" in {
+        val consolidation = started()
+        val feed = consolidation.addRunOfWorker(runWithSucceededTest)
+        val beforeTold = stateAndFailedModulesOf(consolidation)
+        feed.workerEnded(wroteResult = false)
+        (beforeTold, stateAndFailedModulesOf(consolidation)) shouldBe
+          (((ConsolidationState.Open, Vector.empty), (ConsolidationState.OpenFailed, Vector(module))))
+      }
+    }
+
+    "given a failure attached to the root" should {
+      "be failed, naming no module" in {
+        val consolidation = started()
+        consolidation.addRootFailure("discovery failed")
+        stateAndFailedModulesOf(consolidation) shouldBe ((ConsolidationState.OpenFailed, Vector.empty))
+      }
+    }
+
+    "given two modules that failed, not in order by name" should {
+      "name them ordered by name" in {
+        val consolidation = started()
+        consolidation.addRun(ModuleName("lib.test"))(_.addAll(runOfCalculatorSuite("""test "adds": TestStarting""", """test "adds": TestFailed""")))
+        consolidation.addModuleFailure(module, "core.test.compile failed")
+        consolidation.modulesFailingTheTestCommand shouldBe Vector(module, ModuleName("lib.test"))
       }
     }
 

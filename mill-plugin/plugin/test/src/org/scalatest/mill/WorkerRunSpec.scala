@@ -193,6 +193,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
         fixture.outputWithoutSummaryLine shouldBe Seq(
           "[core.test]",
           "  *** MODULE ABORTED ***",
+          "    A process ended before any run existed in it",
           "    Starting worker 0 of fork group 1 failed: java.lang.IllegalStateException: claim folder missing"
         )
         fixture.consolidation.state shouldBe ConsolidationState.EndedFailed

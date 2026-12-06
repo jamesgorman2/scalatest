@@ -95,14 +95,7 @@ private[consolidation] final case class RecordedExecution(
       NodeOutcome.abortedWhere(abortedWithoutClosingEvent)
 
   def testOutcome(abortedWithoutClosingEvent: Boolean): Option[NodeOutcome] =
-    closingEvent.collect {
-      case _: DecodedEvent.TestSucceeded => NodeOutcome.Succeeded
-      case _: DecodedEvent.TestFailed => NodeOutcome.Failed
-      case _: DecodedEvent.TestIgnored => NodeOutcome.Ignored
-      case _: DecodedEvent.TestPending => NodeOutcome.Pending
-      case _: DecodedEvent.TestCanceled => NodeOutcome.Canceled
-      case _: DecodedEvent.SuiteAborted => NodeOutcome.Aborted
-    }.orElse(NodeOutcome.abortedWhere(abortedWithoutClosingEvent))
+    closingEvent.flatMap(NodeOutcome.carriedBy).orElse(NodeOutcome.abortedWhere(abortedWithoutClosingEvent))
 }
 
 /**
@@ -129,6 +122,24 @@ object NodeOutcome {
   private[consolidation] def abortedWhere(aborted: Boolean): Option[NodeOutcome] = Option.when(aborted)(Aborted)
 
   private[consolidation] def notRunWhere(eventStreamEnded: Boolean): Option[NodeOutcome] = Option.when(eventStreamEnded)(NotRun)
+
+  private[consolidation] def carriedBy(closing: DecodedEvent.NodeClosing): Option[NodeOutcome] =
+    closing match {
+      case _: DecodedEvent.TestSucceeded => Some(Succeeded)
+      case _: DecodedEvent.TestFailed => Some(Failed)
+      case _: DecodedEvent.TestIgnored => Some(Ignored)
+      case _: (DecodedEvent.TestPending | DecodedEvent.ScopePending) => Some(Pending)
+      case _: DecodedEvent.TestCanceled => Some(Canceled)
+      case _: DecodedEvent.SuiteAborted => Some(Aborted)
+      case _: (DecodedEvent.SuiteCompleted | DecodedEvent.ScopeClosed) => None
+    }
+
+  private[consolidation] def ofRun(outcome: RunOutcome): Option[NodeOutcome] =
+    outcome match {
+      case RunOutcome.Aborted => Some(Aborted)
+      case RunOutcome.Stopped => Some(Stopped)
+      case RunOutcome.Completed => None
+    }
 }
 
 private[consolidation] trait ConsolidatedNode {
@@ -294,16 +305,11 @@ private[consolidation] final case class AssembledEventStream(
     if (isAbortedForProcessFailure)
       Some(NodeOutcome.Aborted)
     else
-      recordedOutcome.collect {
-        case RunOutcome.Aborted => NodeOutcome.Aborted
-        case RunOutcome.Stopped => NodeOutcome.Stopped
-      }
+      recordedOutcome.flatMap(NodeOutcome.ofRun)
 
   def abortReason: Option[RunAbortReason] = Option.when(isAbortedForProcessFailure)(RunAbortReason.ProcessFailed)
 
   def endsItsModuleAbnormally: Boolean = outcome.nonEmpty
-
-  def failsTestCommand: Boolean = nodes.exists(_.execution.outcome.exists(_.isAbortedOrNotRun))
 
   private def isAbortedForProcessFailure: Boolean =
     ended && {
@@ -399,18 +405,18 @@ private[consolidation] object RunAssembly {
   def apply(module: ModuleName, worker: Option[Worker], assembleTopLevelSuites: RecordedRun => Vector[AssembledNode]): RunAssembly =
     new RunAssembly(module, worker, assembleTopLevelSuites, RecordedRun.empty, Vector.empty, Vector.empty, None)
 
-  def reportsFailure(event: TestEventLogEvent): Boolean =
+  def reportsTestResult(event: TestEventLogEvent): Boolean =
     event match {
-      case TestEventLogEvent.ScalaTestEvent(_, _: DecodedEvent.NodeFailure) => true
+      case TestEventLogEvent.ScalaTestEvent(_, _: (DecodedEvent.NodeFailure | DecodedEvent.TestSucceeded | DecodedEvent.TestIgnored | DecodedEvent.TestPending)) => true
       case _ => false
     }
 
-  def reportsTestResult(event: TestEventLogEvent): Boolean =
-    reportsFailure(event) || {
-      event match {
-        case TestEventLogEvent.ScalaTestEvent(_, _: (DecodedEvent.TestSucceeded | DecodedEvent.TestIgnored | DecodedEvent.TestPending)) => true
-        case _ => false
-      }
+  // No event carries an outcome that is decided only once the run's event stream has ended, such as not run.
+  def carriesFailingOutcome(event: TestEventLogEvent): Boolean =
+    event match {
+      case TestEventLogEvent.ScalaTestEvent(Some(_), closing: DecodedEvent.NodeClosing) => NodeOutcome.carriedBy(closing).exists(_.isFailing)
+      case TestEventLogEvent.RunEnded(outcome) => NodeOutcome.ofRun(outcome).exists(_.isFailing)
+      case _ => false
     }
 
   def endsRunAbnormally(event: TestEventLogEvent): Boolean =

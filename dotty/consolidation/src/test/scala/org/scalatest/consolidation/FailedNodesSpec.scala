@@ -11,16 +11,21 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
 
   private val stackSpecCompleted: String = """suite "StackSpec": SuiteCompleted"""
 
+  private val libTest: ModuleName = ModuleName("lib.test")
+
   private def addRunOfStackSpec(consolidation: Consolidation, nodes: String, events: String*): Unit =
-    consolidation.addRunOf(TestRunPart.Events(completedRunOf(eventLogOfStartedSuite("StackSpec", nodes, events*))))
+    addRunOfStackSpecIn(consolidation, module, nodes, events*)
+
+  private def addRunOfStackSpecIn(consolidation: Consolidation, runModule: ModuleName, nodes: String, events: String*): Unit =
+    consolidation.addRun(runModule)(_.addAll(TestRunPart.Events(completedRunOf(eventLogOfStartedSuite("StackSpec", nodes, events*)))))
 
   private def whenTheConsolidationEnds(consolidation: Consolidation): ConsolidatedRoot = {
     When("the consolidation ends")
     consolidation.rootAfterEndingInto()
   }
 
-  private def addRunOfStackSpecWherePopsEndedWith(consolidation: Consolidation, closingEvent: String): Unit =
-    addRunOfStackSpec(consolidation, popsInStackSpec, """test "pops": TestStarting""", s"""test "pops": $closingEvent""", stackSpecCompleted)
+  private def addRunOfStackSpecWherePopsEndedWith(consolidation: Consolidation, closingEvent: String, runModule: ModuleName = module): Unit =
+    addRunOfStackSpecIn(consolidation, runModule, popsInStackSpec, """test "pops": TestStarting""", s"""test "pops": $closingEvent""", stackSpecCompleted)
 
   Feature("Failed nodes") {
     info("Each node of the consolidated output is the root, a module, a run, a suite, a scope or a test.")
@@ -56,7 +61,7 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
 
     info("Rule: A node to which an error is attached fails")
     info("Errors are attached only to the root and to modules.")
-    info("An error attached to the root or to a module, such as a module's compilation error, is what the JSON output records as a failure of that node.")
+    info("An attached error, such as a module's compilation error, is one of the failures that the JSON output lists on its node.")
     info("A message that carries an exception is not an error attached to its node.")
 
     Scenario("A module to which a compilation error is attached has failed") {
@@ -83,6 +88,17 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
 
       Then("suite `StackSpec` should not have failed")
       root.nodeNamed("StackSpec").failed shouldBe false
+    }
+
+    info("Rule: The module of a process that ends before any run exists in it has an error attached")
+
+    Scenario("A process of a module that ends before any run exists in it leaves an error on the module") {
+      val consolidation = started()
+      When("a process of `core.test` ends before any run exists in it")
+      consolidation.addProcessEndedBeforeAnyRun(module)
+
+      Then("`core.test` should have an error attached saying that a process ended before any run existed in it")
+      consolidation.root.coreTest.attachments.failures should contain("A process ended before any run existed in it")
     }
 
     info("Rule: A node with a failed child fails")
@@ -114,6 +130,35 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       nodesThatFailed.filterNot((_, failed) => failed).map((node, _) => node) shouldBe empty
       info("But suite `StackSpec` should have no outcome")
       root.nodeNamed("StackSpec").execution.outcome shouldBe None
+    }
+
+    info("Rule: The test command fails where any node has failed")
+    info("The modules that failed the test command are the modules that have failed.")
+
+    Scenario("Only the module that has failed fails the test command") {
+      val consolidation = started()
+      Given("Priya's test command ran the tests of `core.test` and `lib.test`")
+      And("`core.test` has failed")
+      addRunOfStackSpecWherePopsEndedWith(consolidation, "TestFailed")
+      And("`lib.test` has not failed")
+      addRunOfStackSpecWherePopsEndedWith(consolidation, "TestSucceeded", runModule = libTest)
+
+      whenTheConsolidationEnds(consolidation)
+
+      Then("the modules that failed the test command should be only `core.test`")
+      consolidation.modulesFailingTheTestCommand shouldBe Vector(module)
+    }
+
+    Scenario("The test command does not fail where no node has failed") {
+      val consolidation = started()
+      Given("Priya's test command ran the tests of `core.test` alone")
+      And("no node has failed")
+      addRunOfStackSpecWherePopsEndedWith(consolidation, "TestSucceeded")
+
+      whenTheConsolidationEnds(consolidation)
+
+      Then("the consolidation state should not be failed")
+      consolidation.state.failed shouldBe false
     }
   }
 }

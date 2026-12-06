@@ -23,15 +23,7 @@ private[consolidation] trait BuiltTreeRuns extends ConsolidatedRuns { this: Asse
       }
     )
 
-    export consolidation.{
-      addModuleFailure,
-      addProcessEndedBeforeAnyRun,
-      addRootFailure,
-      hasEndedAbnormally,
-      hasTestResult,
-      modulesFailingTheTestCommand,
-      state
-    }
+    export consolidation.{addModuleFailure, addProcessEndedBeforeAnyRun, hasEndedAbnormally, hasTestResult}
 
     def endInto(writers: ConsolidatedWriter*): ConsolidationState = BuiltTreeRuns.this.endInto(consolidation)(writers*)
 
