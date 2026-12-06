@@ -42,7 +42,7 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
         lines should contain("{red}[core.test]{reset}")
       }
 
-      "print the output captured against the module as it does for a module that has not failed" in {
+      "keep the colours of the output captured against the module" in {
         lines should contain allOf ("[stdout] compiling", "{yellow}[stderr] deprecated API{reset}")
       }
     }
@@ -60,7 +60,7 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
       }
     }
 
-    "a run with output captured against it failed only through a test" should {
+    "a run that holds captured output failed only through a test" should {
       val run = assembledRun(assembledEventStream(Vector(calculatorSuiteWhoseAddsFailed)), output = Vector(stdout("connecting"), stderr("slow query")))
       val lines = unindentedLines(rootOfRuns(run))
 
@@ -68,12 +68,12 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
         lines should contain("{red}Run 1:{reset}")
       }
 
-      "print the output captured against the run as it does for a run that has not failed" in {
+      "keep the colours of the output captured against the run" in {
         lines should contain allOf ("[stdout] connecting", "{yellow}[stderr] slow query{reset}")
       }
     }
 
-    "a run whose line is not shown failed only through a test" should {
+    "a run with no outcome and no captured output failed only through a test" should {
       "print no run line" in {
         plainLinesOf(rootOfModuleWhoseAddsFailed) should not contain "Run 1:"
       }
@@ -111,7 +111,7 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
 
   "The human-readable output with `c`" when {
 
-    "a scope holds a failed scope, whose tests all succeeded, and a succeeded test" should {
+    "a scope holds a succeeded test and a failed scope whose tests all succeeded" should {
       "keep both scopes" in {
         val repoSpec = suiteNode("RepoSpec", BuiltExecution.aborted)(
           scopeNode("A repo")(

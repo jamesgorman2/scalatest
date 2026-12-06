@@ -228,7 +228,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
       When("the library consolidates it")
       val output = outputOfOutcomeSpecHolding(node)
 
-      Then("the second line of the test's label is coloured like its first, on its own")
+      Then("the second line of the test's label is coloured like its first, with its own colour codes")
       output.unindentedTreeLines should contain("{green}and carries{reset}")
     }
 
