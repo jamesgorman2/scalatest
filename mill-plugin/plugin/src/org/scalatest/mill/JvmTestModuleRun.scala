@@ -158,8 +158,9 @@ private[mill] object JvmTestModuleRun {
     // Mill skips this check where a fork group failed to lay out, a worker failed to start or run, or a worker's JVM
     // ended without writing its result. The test command skips it for such a JVM only where the module has ended
     // abnormally, as where a run of it is aborted or stopped, so that the module still fails where Mill's does.
-    // `runWorkers` ends every worker, and `WorkerRun.end` tells each run how its worker ended, before this check. So a
-    // run that completed before its JVM ended without writing its result is already aborted with reason process failed.
+    // `runWorkers` calls this once `WorkerRun.end` has told each run whether its worker wrote its result. A run that
+    // reported that it completed before its JVM ended without writing its result is therefore already aborted with
+    // reason process failed.
     val missingTestResultExplained =
       !everyForkGroupLaidOut ||
         workerEndings.contains(WorkerRun.Ending.Failed) ||
