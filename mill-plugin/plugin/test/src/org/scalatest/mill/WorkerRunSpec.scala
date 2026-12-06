@@ -187,13 +187,14 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
     }
 
     "the worker started on a future fails after it started" should {
-      "attach what it failed with to the module, naming the worker, and fail the consolidation" in {
+      "attach what it failed with to the module, naming the worker, fail the consolidation, and add no process that ended before any run" in {
         val fixture = new WorkerRunFixture()
         fixture.runAndEndConsolidation(Future.failed(new IllegalStateException("claim folder missing")))
         fixture.outputWithoutSummaryLine should contain(
           "    Starting worker 0 of fork group 1 failed: java.lang.IllegalStateException: claim folder missing"
         )
         fixture.consolidation.state shouldBe ConsolidationState.EndedFailed
+        fixture.counting.processesEndedBeforeAnyRun shouldBe 0
       }
     }
 
@@ -272,10 +273,11 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
     }
 
     "starting the worker throws a fatal error before its event log exists" should {
-      "rethrow it once the reader is abandoned, so the reader adds the worker as a process that ended before any run" in {
+      "rethrow it once the reader is abandoned, so the reader ends without adding a process that ended before any run" in {
         val fixture = new WorkerRunFixture()
         a[StackOverflowError] should be thrownBy fixture.start(throw new StackOverflowError("worker"))
-        eventually(fixture.counting.processesEndedBeforeAnyRun shouldBe 1)
+        fixture.awaitReaderEnd()
+        fixture.counting.processesEndedBeforeAnyRun shouldBe 0
       }
     }
 
@@ -345,32 +347,32 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
     }
 
     "it starts its event log reader then throws, as where it runs on the calling thread, before the test command waits for it" should {
-      "end its event log reader then" in {
+      "end its event log reader then, adding no process that ended before any run" in {
         val fixture = new WorkerRunFixture()
         fixture.start(throw new IllegalStateException("claim log unreadable"))
         eventually(readerThreadsOf(fixture) shouldBe 0)
+        fixture.counting.processesEndedBeforeAnyRun shouldBe 0
         fixture.endWorker()
       }
     }
 
     "Mill starts it only once the test command has waited for it, as where Mill runs a cancelled task's body" should {
       "start no event log reader" in {
-        val fixture = new WorkerRunFixture()
+        val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRun))
         val millStartsWorker = fixture.startWithMillStartingItLater(Future.failed(new InterruptedException("cancelled")))
         fixture.endWorker()
         millStartsWorker()
         fixture.awaitReaderEnd()
-        fixture.counting.processesEndedBeforeAnyRun shouldBe 0
+        fixture.counting.runsAdded shouldBe 0
       }
     }
 
     "the worker ends without Mill having started it, as where Mill cancels the task first" should {
-      "add neither a run nor a process that ended before any run" in {
-        val fixture = new WorkerRunFixture()
+      "start no event log reader" in {
+        val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRun))
         fixture.startWithoutMillStartingIt(Future.failed(new InterruptedException("cancelled")))
         fixture.endWorker()
         fixture.counting.runsAdded shouldBe 0
-        fixture.counting.processesEndedBeforeAnyRun shouldBe 0
       }
     }
   }
@@ -407,7 +409,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
         }
 
         a[StackOverflowError] should be thrownBy WorkerRun.startEach(Seq(first, second))(startingTheSecondFatally)
-        eventually(first.counting.processesEndedBeforeAnyRun shouldBe 1)
+        eventually(readerThreadsOf(first) shouldBe 0)
       }
     }
   }
@@ -461,7 +463,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
         an[InterruptedException] should be thrownBy WorkerRun.endEach(Seq(first.workerRun, second.workerRun)) { _ =>
           throw new InterruptedException("cancelled")
         }
-        eventually(Seq(first, second).map(_.counting.processesEndedBeforeAnyRun) shouldBe Seq(1, 1))
+        eventually(Seq(first, second).map(readerThreadsOf) shouldBe Seq(0, 0))
       }
     }
   }

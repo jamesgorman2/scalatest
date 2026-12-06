@@ -25,6 +25,7 @@ private[mill] final class WorkerRun(
     started = WorkerRun.abandoningOnThrow(abandon())(Try(startWorker(() => startReading())))
     started match {
       case Success(workerEnd) => workerEnd.onComplete(tellReaderOfEnd)(using ExecutionContext.parasitic)
+      // A start that throws does not show that a process started.
       case Failure(_) => reader.workerEndIsUnknown()
     }
   }
@@ -52,6 +53,8 @@ private[mill] final class WorkerRun(
 
   def abandon(): Unit = {
     closeReader()
+    // The test command stops waiting for the worker once its start has thrown or before it has ended, so its reader
+    // adds no process that ended before any run existed in it.
     reader.workerEndIsUnknown()
     stopCapturing()
   }
@@ -59,6 +62,8 @@ private[mill] final class WorkerRun(
   private def tellReaderOfEnd(ended: Try[WorkerProcess]): Unit =
     ended match {
       case Success(process) => reader.workerHasEnded(process)
+      // A failed end, whether Mill's future failed, waiting for it threw, or it had not completed once awaited, does
+      // not show that a process started.
       case Failure(_) => reader.workerEndIsUnknown()
     }
 

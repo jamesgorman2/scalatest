@@ -27,10 +27,11 @@ private[mill] final class EventLogReader(
   def start(): Unit = thread.start()
 
   def workerHasEnded(process: WorkerProcess): Unit =
-    endWorker(if (process.started) EventLogReader.WorkerEnd.MayHaveStartedAProcess else EventLogReader.WorkerEnd.StartedNoProcess)
+    endWorker(if (process.started) EventLogReader.WorkerEnd.StartedAProcess else EventLogReader.WorkerEnd.StartedNoProcess)
 
-  // A worker whose start threw, or whose end is unknown, may have started a process.
-  def workerEndIsUnknown(): Unit = endWorker(EventLogReader.WorkerEnd.MayHaveStartedAProcess)
+  // Ends the wait for the event log file where nothing shows that the worker started a process and that the process
+  // ended, so a reader that finds no event log file adds no process that ended before any run existed in it.
+  def workerEndIsUnknown(): Unit = endWorker(EventLogReader.WorkerEnd.Unknown)
 
   def awaitStreamEnd(): Unit = {
     thread.join()
@@ -50,7 +51,7 @@ private[mill] final class EventLogReader(
             readRun(feed)
           }
         case EventLogReader.EventLogFileArrival.WillNotAppear =>
-          if (workerEnd.contains(EventLogReader.WorkerEnd.MayHaveStartedAProcess)) {
+          if (workerEnd.contains(EventLogReader.WorkerEnd.StartedAProcess)) {
             addProcessEndedBeforeAnyRun()
           }
       }
@@ -137,8 +138,9 @@ private[mill] object EventLogReader {
   private val retriedOpens: Int = 500
 
   private enum WorkerEnd {
-    case MayHaveStartedAProcess
+    case StartedAProcess
     case StartedNoProcess
+    case Unknown
   }
 
   private enum EventLogFileArrival {

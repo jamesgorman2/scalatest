@@ -41,8 +41,13 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers {
 
     def outputWithoutSummaryLine: Seq[String] = consolidationUnderTest.outputWithoutSummaryLine
 
-    def stateAfterEnd(workerProcess: WorkerProcess = WorkerProcess.EndedWithResult): ConsolidationState = {
-      reader.workerHasEnded(workerProcess)
+    def stateAfterEnd(workerProcess: WorkerProcess = WorkerProcess.EndedWithResult): ConsolidationState =
+      stateAfter(reader.workerHasEnded(workerProcess))
+
+    def stateAfterUnknownEnd(): ConsolidationState = stateAfter(reader.workerEndIsUnknown())
+
+    private def stateAfter(workerEnd: => Unit): ConsolidationState = {
+      workerEnd
       reader.awaitStreamEnd()
       consolidationUnderTest.end()
     }
@@ -69,6 +74,16 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers {
         val reading = new Reading(InMemoryEventLogFile())
         reading.reader.start()
         reading.stateAfterEnd(WorkerProcess.NotStarted) shouldBe ConsolidationState.Ended
+        reading.counting.runsAdded shouldBe 0
+        reading.counting.processesEndedBeforeAnyRun shouldBe 0
+      }
+    }
+
+    "its worker's end is unknown and it ends with no event log file" should {
+      "add neither a run nor a process, and leave the consolidation unfailed" in {
+        val reading = new Reading(InMemoryEventLogFile())
+        reading.reader.start()
+        reading.stateAfterUnknownEnd() shouldBe ConsolidationState.Ended
         reading.counting.runsAdded shouldBe 0
         reading.counting.processesEndedBeforeAnyRun shouldBe 0
       }
