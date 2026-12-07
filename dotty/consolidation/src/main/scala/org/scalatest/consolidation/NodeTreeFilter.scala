@@ -38,10 +38,6 @@ private[consolidation] final class NodeTreeFilter(filteringCharacters: Set[Filte
   private def names(message: ProvidedMessage): Boolean = filteringCharacters.exists(_.names(message))
 }
 
-/**
- * A node as filtering characters leave it: omitted, or kept. A kept node has an entry for each of its children, omitted
- * ones included, because a shown message's `childrenBefore` counts all the node's children.
- */
 private[consolidation] enum FilteredNode {
 
   case Omitted
