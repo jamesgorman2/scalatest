@@ -2,7 +2,7 @@ package org.scalatest.consolidation
 
 /**
  * A filtering character of an output argument, which omits one kind of node or message from that argument's
- * human-readable output.
+ * human-readable or JSON output.
  */
 enum FilteringCharacter(val character: Char) {
 

@@ -14,13 +14,13 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
 
   val moduleSelectedAsItself: ModuleSelector = ModuleSelector("core.test", Vector(module))
 
-  final class RecordingJsonWriter extends ConsolidatedWriter {
+  final class RecordingJsonWriter(filteringCharacters: Set[FilteringCharacter] = Set.empty) extends ConsolidatedWriter {
 
     private val received = mutable.ArrayBuffer.empty[String]
 
     def apply(consolidatedRoot: ConsolidatedRoot): Unit = {
       val text = new StringBuilder
-      JsonWriter(chunk => text.append(chunk))(consolidatedRoot)
+      JsonWriter(chunk => text.append(chunk), filteringCharacters)(consolidatedRoot)
       synchronized(received += text.toString)
     }
 
@@ -89,7 +89,10 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
     }
   }
 
-  def jsonOutputOf(root: ConsolidatedRoot): JsonOutputRoot = JsonOutputRoot(JsonOutput.rootNode(root))
+  def jsonOutputOf(root: ConsolidatedRoot): JsonOutputRoot = jsonOutputUnder()(root)
+
+  def jsonOutputUnder(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): JsonOutputRoot =
+    JsonOutputRoot(JsonOutput.rootNode(root, filteringCharacters.toSet))
 
   def runNodeOf(run: AssembledRun): JsonValue = jsonOutputOf(rootOfRuns(run)).runNode
 
