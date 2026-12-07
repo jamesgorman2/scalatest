@@ -54,8 +54,7 @@ final class JsonOutputFilteringSpec extends AnyWordSpec with should.Matchers wit
   }
 
   "The JSON root" when {
-    // The schema requires a root's times, which the consolidation always gives its root.
-    val root = consolidatedRoot(times = timesBetween(at(0L), at(0L)))
+    val root = timedRootOf(consolidatedModule())
 
     "written under every filtering character" should {
       "record each of them, in the order c, x, e, o, m, r" in {

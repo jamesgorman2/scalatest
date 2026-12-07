@@ -19,8 +19,7 @@ final class FilteringCharactersOnJsonOutputSpec
 
   private def jsonOutputWith(filteringCharacters: FilteringCharacter*)(runs: AssembledRun*): JsonOutputRoot = {
     val json = new RecordingJsonWriter(filteringCharacters.toSet)
-    // The schema requires a root's times, which the consolidation always gives its root.
-    consolidatedRoot(Vector(consolidatedModule(runs)), times = timesBetween(at(0L), at(0L))).writeTo(json)
+    timedRootOf(consolidatedModule(runs)).writeTo(json)
     JsonOutputRoot(json.schemaValidRoot)
   }
 
