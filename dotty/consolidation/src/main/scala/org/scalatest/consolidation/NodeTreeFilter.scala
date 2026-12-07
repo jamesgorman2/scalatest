@@ -23,7 +23,7 @@ private[consolidation] final class NodeTreeFilter(filteringCharacters: Set[Filte
     else {
       val isHeader = isNamed && keepsAChild
       val shownMessages = if (isHeader) Vector.empty else node.execution.messages.filterNot(placed => names(placed.message))
-      FilteredNode.Kept(node, isHeader, shownMessages, children)
+      FilteredNode.Kept(node, shownMessages, children)
     }
   }
 
@@ -46,7 +46,7 @@ private[consolidation] enum FilteredNode {
 
   case Omitted
 
-  case Kept(node: AssembledNode, isHeader: Boolean, shownMessages: Vector[PlacedMessage], children: Vector[FilteredNode])
+  case Kept(node: AssembledNode, shownMessages: Vector[PlacedMessage], children: Vector[FilteredNode])
 
   def isKept: Boolean =
     this match {

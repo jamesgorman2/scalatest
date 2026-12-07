@@ -41,20 +41,6 @@ final class NodeTreeFilterSpec extends AnyWordSpec with should.Matchers with Con
         keptOf(filtered).children.map(keptNodeOf) shouldBe Vector(None, Some(read))
       }
     }
-    "a filtering character names a scope that holds a kept test" should {
-      "keep the scope as a header" in {
-        val queueSpec = assembledTopLevelSuites(suiteNode("QueueSpec")(scopeNode("A queue", BuiltExecution.pending)(testNode("enqueues", BuiltExecution.succeeded))))
-        val aQueue = nodeNamedAmong(queueSpec, "A queue")
-        keptOf(new NodeTreeFilter(Set(FilteringCharacter.PendingScopes)).filtered(aQueue)).isHeader shouldBe true
-      }
-    }
-    "no filtering character names a scope that holds a kept test" should {
-      "keep the scope, not as a header" in {
-        val queueSpec = assembledTopLevelSuites(suiteNode("QueueSpec")(scopeNode("A queue")(testNode("enqueues", BuiltExecution.succeeded))))
-        val aQueue = nodeNamedAmong(queueSpec, "A queue")
-        keptOf(new NodeTreeFilter(Set(FilteringCharacter.PendingScopes)).filtered(aQueue)).isHeader shouldBe false
-      }
-    }
     "a filtering character names the middle of a kept test's three messages" should {
       "show the other two, in order" in {
         val stackSpec = assembledTopLevelSuites(
