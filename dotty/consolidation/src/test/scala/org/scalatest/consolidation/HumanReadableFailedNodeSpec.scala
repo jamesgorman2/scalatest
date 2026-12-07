@@ -87,28 +87,4 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
       }
     }
   }
-
-  "The human-readable output with `c`" when {
-
-    "a scope that has not failed holds only a scope whose tests all succeeded" should {
-      "omit both scopes" in {
-        val setSpec = suiteNode("SetSpec")(scopeNode("A set")(scopeNode("when empty")(testNode("has size 0", BuiltExecution.succeeded))))
-        plainLinesUnder(FilteringCharacter.SucceededTests)(rootOfRunHolding(setSpec)) should contain noneOf ("A set", "when empty")
-      }
-    }
-
-    "a scope that has not failed holds a pending test and a succeeded test" should {
-      "keep the scope" in {
-        val stackSpec = suiteNode("StackSpec")(scopeNode("A stack")(testNode("clears", BuiltExecution.pending), testNode("pushes", BuiltExecution.succeeded)))
-        plainLinesUnder(FilteringCharacter.SucceededTests)(rootOfRunHolding(stackSpec)) should contain("A stack")
-      }
-    }
-
-    "a scope that has not failed holds no scope or test" should {
-      "keep the scope" in {
-        val queueSpec = suiteNode("QueueSpec")(scopeNode("A queue", BuiltExecution.pending)())
-        plainLinesUnder(FilteringCharacter.SucceededTests)(rootOfRunHolding(queueSpec)) should contain("A queue (pending)")
-      }
-    }
-  }
 }

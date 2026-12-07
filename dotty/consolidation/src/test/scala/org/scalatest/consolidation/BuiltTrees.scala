@@ -291,4 +291,7 @@ private[consolidation] trait BuiltTrees {
     new ConsolidatedRoot(buildTool, moduleSelectors, outcome, times, modules.toVector, attachments)
 
   def rootOfRuns(runs: AssembledRun*): ConsolidatedRoot = consolidatedRoot(Vector(consolidatedModule(runs)))
+
+  // The schema requires a root's times, which the consolidation always gives its root.
+  def timedRootOf(modules: ConsolidatedModule*): ConsolidatedRoot = consolidatedRoot(modules, times = timesBetween(at(0L), at(0L)))
 }

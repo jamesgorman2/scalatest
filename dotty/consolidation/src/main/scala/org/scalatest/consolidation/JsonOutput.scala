@@ -16,26 +16,33 @@ import org.scalatest.events.TopOfMethod
 
 object JsonOutput {
   extension (consolidatedRoot: ConsolidatedRoot) {
-    def toJsonValue: JsonValue = JsonOutput.rootNode(consolidatedRoot)
+    def toJsonValue(filteringCharacters: Set[FilteringCharacter]): JsonValue = JsonOutput.rootNode(consolidatedRoot, filteringCharacters)
   }
 
-  def rootNode(root: ConsolidatedRoot): JsonValue =
+  /** The root's JSON value, which records `filteringCharacters` and leaves out the nodes and messages they omit. */
+  def rootNode(root: ConsolidatedRoot, filteringCharacters: Set[FilteringCharacter]): JsonValue = {
+    val nodeTreeFilter = new NodeTreeFilter(filteringCharacters)
     objectOf(
       Vector[Field](
         "kind" -> Some(JsonValue.Text("root")),
         "scalaTestVersion" -> Some(JsonValue.Text(Consolidation.scalaTestVersion)),
         "buildTool" -> Some(root.buildTool.toJson),
-        "moduleSelectors" -> Some(JsonValue.Array(root.moduleSelectors.toVector.map(_.toJson)))
+        "moduleSelectors" -> Some(JsonValue.Array(root.moduleSelectors.toVector.map(_.toJson))),
+        "filteringCharacters" -> appliedFilteringCharacters(filteringCharacters)
       ) ++
         (failedField(root.failed) +: outcomeAndFailuresFields(root.outcome, root.attachments)) ++
         timeFields(root.times) ++
         Vector[Field](
-          "contents" -> Some(JsonValue.Array(root.modules.map(moduleNode))),
+          "contents" -> Some(JsonValue.Array(root.modules.map(moduleNode(_, nodeTreeFilter)))),
           "output" -> capturedOutputField(root.attachments)
         )
     )
+  }
 
-  private def moduleNode(module: ConsolidatedModule): JsonValue =
+  private def appliedFilteringCharacters(filteringCharacters: Set[FilteringCharacter]): Option[JsonValue] =
+    nonEmptyArray(FilteringCharacter.values.toVector.filter(filteringCharacters.contains).map(applied => JsonValue.Text(applied.character.toString)))
+
+  private def moduleNode(module: ConsolidatedModule, nodeTreeFilter: NodeTreeFilter): JsonValue =
     objectOf(
       Vector[Field](
         "kind" -> Some(JsonValue.Text("module")),
@@ -44,7 +51,7 @@ object JsonOutput {
         (failedField(module.failed) +: outcomeAndFailuresFields(module.outcome, module.attachments)) ++
         timeFields(module.times) ++
         Vector[Field](
-          "contents" -> Some(JsonValue.Array(module.runs.map(runNode))),
+          "contents" -> Some(JsonValue.Array(module.runs.map(runNode(_, nodeTreeFilter)))),
           "output" -> capturedOutputField(module.attachments)
         )
     )
@@ -66,7 +73,7 @@ object JsonOutput {
       "duration" -> times.duration.map(millis)
     )
 
-  private def runNode(run: ConsolidatedRun): JsonValue = {
+  private def runNode(run: ConsolidatedRun, nodeTreeFilter: NodeTreeFilter): JsonValue = {
     val assembled = run.assembled
     val eventStream = assembled.eventStream
     val starting = eventStream.starting
@@ -88,36 +95,44 @@ object JsonOutput {
         "endedAt" -> closing.map(closed => epochMillis(closed.at)),
         "duration" -> closing.flatMap(_.duration).map(millis),
         "summary" -> closing.flatMap(_.summary).map(_.toJson),
-        "contents" -> Some(JsonValue.Array(eventStream.topLevelSuites.map(assembledNode))),
-        "output" -> nonEmptyArray(assembled.output.map(runOutputItem))
+        "contents" -> Some(
+          JsonValue.Array(
+            eventStream.topLevelSuites
+              .map(nodeTreeFilter.filtered)
+              .collect(toJsonValue)
+          )
+        ),
+        "output" -> nonEmptyArray(nodeTreeFilter.filtered(assembled.output).map(runOutputItem))
       )
     )
   }
 
-  private def assembledNode(assembled: AssembledNode): JsonValue = {
-    val execution = assembled.execution
-    val threadName = assembled.threadName
-    val ending = execution.ending
-    objectOf(
-      Vector[Field](
-        "kind" -> Some(JsonValue.Text(assembled.kind.word)),
-        "name" -> Some(JsonValue.Text(assembled.name)),
-        "label" -> assembled.label.map(JsonValue.Text(_)),
-        "suiteId" -> assembled.suiteId.map(suiteId => JsonValue.Text(suiteId.value)),
-        "location" -> locationOf(assembled),
-        failedField(assembled.failed),
-        "outcome" -> execution.outcome.map(outcomeValue),
-        "reason" -> execution.outcome.filter(_ == NodeOutcome.NotRun).map(_ => JsonValue.Text("notRun")),
-        "message" -> ending.map(failure => JsonValue.Text(failure.message)),
-        "throwable" -> ending.flatMap(_.throwable).map(throwableRecord),
-        "startedAt" -> assembled.startedAt.map(epochMillis),
-        "endedAt" -> assembled.endedAt.map(epochMillis),
-        "duration" -> assembled.duration.map(millis),
-        "threadName" -> threadName.map(JsonValue.Text(_)),
-        "contents" -> Some(JsonValue.Array(execution.children.map(assembledNode))),
-        "output" -> nonEmptyArray(execution.messages.map(placed => messageItem(placed.message, threadName)))
+  private val toJsonValue: PartialFunction[FilteredNode, JsonValue] = {
+    case kept: FilteredNode.Kept =>
+      val assembled = kept.node
+      val execution = assembled.execution
+      val threadName = assembled.threadName
+      val ending = execution.ending
+      objectOf(
+        Vector[Field](
+          "kind" -> Some(JsonValue.Text(assembled.kind.word)),
+          "name" -> Some(JsonValue.Text(assembled.name)),
+          "label" -> assembled.label.map(JsonValue.Text(_)),
+          "suiteId" -> assembled.suiteId.map(suiteId => JsonValue.Text(suiteId.value)),
+          "location" -> locationOf(assembled),
+          failedField(assembled.failed),
+          "outcome" -> execution.outcome.map(outcomeValue),
+          "reason" -> execution.outcome.filter(_ == NodeOutcome.NotRun).map(_ => JsonValue.Text("notRun")),
+          "message" -> ending.map(failure => JsonValue.Text(failure.message)),
+          "throwable" -> ending.flatMap(_.throwable).map(throwableRecord),
+          "startedAt" -> assembled.startedAt.map(epochMillis),
+          "endedAt" -> assembled.endedAt.map(epochMillis),
+          "duration" -> assembled.duration.map(millis),
+          "threadName" -> threadName.map(JsonValue.Text(_)),
+          "contents" -> Some(JsonValue.Array(kept.children.collect(toJsonValue))),
+          "output" -> nonEmptyArray(kept.shownMessages.map(placed => messageItem(placed.message, threadName)))
+        )
       )
-    )
   }
 
   private def locationOf(assembled: AssembledNode): Option[JsonValue] =

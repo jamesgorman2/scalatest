@@ -125,16 +125,16 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
         .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(true)))
     )
 
-  def humanReadableOutputUnder(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): ColourMarkedOutput =
+  def humanReadableOutputWith(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): ColourMarkedOutput =
     humanReadableOutputOf(root, filteringCharacters = filteringCharacters.toSet)
 
-  def plainLinesUnder(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): Vector[String] = {
-    val lines = humanReadableOutputUnder(filteringCharacters*)(root).plainTreeLines.map(_.trim)
+  def plainLinesWith(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): Vector[String] = {
+    val lines = humanReadableOutputWith(filteringCharacters*)(root).plainTreeLines.map(_.trim)
     shouldHoldALine(lines)
     lines
   }
 
-  def plainLinesOf(root: ConsolidatedRoot): Vector[String] = plainLinesUnder()(root)
+  def plainLinesOf(root: ConsolidatedRoot): Vector[String] = plainLinesWith()(root)
 
   def outputOfModule(
     module: ConsolidatedModule,

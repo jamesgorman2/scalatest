@@ -4,6 +4,8 @@ The consolidated JSON output is a UTF-8 encoded file containing a single RFC 825
 
 The file holds the consolidated JSON output of one consolidation, such as the file a test command writes for `-fJ <path>`. Its one object is the [Root](#root). A key is present unless its entry says when it is absent. An absent value is left out, never written as `null`. Epoch milliseconds are an integer count of milliseconds since the Unix epoch; a duration is an integer count of milliseconds.
 
+The filtering characters of an `-fJ`, such as `c` in `-fJc <path>`, omit nodes and messages from every `contents` and `output` in its file. The root's `filteringCharacters` records the characters, and [README.md](README.md) § Running the test command states what each omits.
+
 ## Root
 
 The consolidation as a whole, holding its modules.
@@ -12,6 +14,7 @@ The consolidation as a whole, holding its modules.
 - `scalaTestVersion` — string: the version of the release of this fork that wrote the output, such as `3.2.20`. The format may change between releases, so read the output against that release's documentation.
 - `buildTool` — [Build tool](#build-tool) object: the build tool that started the runs, which the consolidation library's caller gives.
 - `moduleSelectors` — array of [Module selector](#module-selector) objects, one for each module selector the test command was given. Empty where none was given.
+- `filteringCharacters` — array of one or more strings: the filtering characters the output was written with, each once, in the order `c`, `x`, `e`, `o`, `m`, `r`. Absent where no filtering character was applied.
 - `failed` — boolean: `true` where the root failed, else `false`. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. The failures attached to the root are its `failures`.
 - `outcome` — string, always `aborted`. Present exactly when `failures` is. No outcome is rolled up from the modules.
 - `failures` — array of one or more [Failure](#failure) objects: the root failures that the consolidation library's caller attaches to the root. Under the test command, examples are the exception that Mill's evaluation of the selected modules' tests throws, and the failure naming a module whose tests were still running when that evaluation returned ([README.md](README.md) § Running the test command). Present exactly when `outcome` is; absent where no failure is attached.
@@ -86,9 +89,9 @@ One run's own state, including how the run ended, and its top-level suites. Besi
 - `startedAt` — integer, epoch milliseconds: the time of the run's `RunStarting`.
 - `endedAt` — integer, epoch milliseconds: the time of the run's `RunCompleted`, `RunStopped` or `RunAborted`. Absent where the run reported none of these.
 - `duration` — integer, milliseconds: the duration that the run's `RunCompleted`, `RunStopped` or `RunAborted` carries. Absent where that event carries none. Present only where `endedAt` is.
-- `summary` — [Summary](#summary) object: the summary that the run's `RunCompleted`, `RunStopped` or `RunAborted` carries. Absent where that event carries none. Present only where `endedAt` is.
+- `summary` — [Summary](#summary) object: the summary that the run's `RunCompleted`, `RunStopped` or `RunAborted` carries. It counts every test, whatever the filtering characters omit. Absent where that event carries none. Present only where `endedAt` is.
 - `contents` — array of [Test node](#test-node) objects: the run's top-level suites. Empty where it has none.
-- `output` — array of one or more items, each a [Message](#message) or a [Captured output](#captured-output) item, told apart by `kind`: the messages sent outside any suite and the output captured against the run, in one sequence in the order they were received. Absent where there is none.
+- `output` — array of one or more items, each a [Message](#message) or a [Captured output](#captured-output) item, told apart by `kind`: the messages sent outside any suite and the output captured against the run, in one sequence in the order they were received. Absent where there is none, or where the filtering characters omit all of it.
 
 ## Config map
 
@@ -103,7 +106,7 @@ A run's discovery of its suites, from its `DiscoveryStarting` and `DiscoveryComp
 
 ## Summary
 
-ScalaTest's own counts for a run, as its closing event's summary gives them. Every key is an integer.
+ScalaTest's own counts for a run, as its closing event's summary gives them. They count every test and pending scope, whatever the filtering characters omit. Every key is an integer.
 
 - `testsSucceededCount` — the number of tests that succeeded.
 - `testsFailedCount` — the number of tests that failed.
@@ -150,8 +153,8 @@ No node's outcome is rolled up from its children.
 - `endedAt` — integer, epoch milliseconds: the time of the node's closing event. For an aborted node that ran and has no closing event, it is the time of the `SuiteAborted` of the nearest suite above it that has one, else of the run's `RunAborted`. Absent where there is none of these, and on a node that never ran.
 - `duration` — integer, milliseconds: for a suite or test, the duration its closing event carries; for a scope, or a node with no closing event, `endedAt` less `startedAt`. Absent where neither is known.
 - `threadName` — string: the thread of the node's opening event, else of its closing event. Never present on a scope; absent on a suite or test with neither event.
-- `contents` — array of [Test node](#test-node) objects: the node's children, a suite's nested suites, scopes and tests, a scope's scopes and tests, or the suites a test ran. Empty where it has none.
-- `output` — array of one or more [Message](#message) objects: the node's messages, in the order they were sent. Absent where there are none. The schema also accepts [Captured output](#captured-output) items here, in one sequence with the messages; this release writes none.
+- `contents` — array of [Test node](#test-node) objects: the node's children (a suite's nested suites, scopes and tests; a scope's scopes and tests; or the suites a test ran). Empty where it has none, or where the filtering characters omit them all.
+- `output` — array of one or more [Message](#message) objects: the node's messages, in the order they were sent. Absent where there are none, or where the filtering characters omit them all. The schema also accepts [Captured output](#captured-output) items here, in one sequence with the messages; this release writes none.
 
 ## Message
 

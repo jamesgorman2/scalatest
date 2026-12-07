@@ -2,7 +2,6 @@ package org.scalatest.mill
 
 import java.nio.file.Path
 import org.scalatest.consolidation.ConsolidatedWriter
-import org.scalatest.consolidation.JsonWriter
 import scala.collection.mutable
 
 /**
@@ -35,7 +34,7 @@ private[mill] final class ConsolidatedOutputFiles(
     root => writeRecordingFailure(humanReadable.target, writeText => humanReadable.characters.humanReadableWriter(line => writeText(line + lineSeparator))(root))
 
   private def jsonWriter(json: ConsolidatedOutputFiles.TargetAndCharacters): ConsolidatedWriter =
-    root => writeRecordingFailure(json.target, writeText => JsonWriter(writeText)(root))
+    root => writeRecordingFailure(json.target, writeText => json.characters.jsonWriter(writeText)(root))
 
   private def outputsOf(letter: OutputLetter): Seq[ConsolidatedOutputFiles.TargetAndCharacters] = outputs.filter(_.letter == letter)
 

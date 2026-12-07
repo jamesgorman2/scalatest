@@ -25,9 +25,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
     chunks
   }
 
-  // The schema requires a root's times, which the consolidation always gives its root.
-  private def jsonOutputOfTimedRoot(modules: ConsolidatedModule*): JsonOutputRoot =
-    jsonOutputOf(consolidatedRoot(modules, times = timesBetween(at(0L), at(0L))))
+  private def jsonOutputOfTimedRoot(modules: ConsolidatedModule*): JsonOutputRoot = jsonOutputOf(timedRootOf(modules*))
 
   private def moduleNodeOf(module: ConsolidatedModule): JsonValue = jsonOutputOf(consolidatedRoot(Vector(module))).module
 
@@ -59,13 +57,21 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         JsonReader.read(chunks.mkString)("failures").only("message") shouldBe text(message)
       }
     }
+
+    "given a filtering character" should {
+      "write the JSON output with it" in {
+        val json = new RecordingJsonWriter(Set(FilteringCharacter.MarkupMessages))
+        consolidatedRoot().writeTo(json)
+        json.root("filteringCharacters") shouldBe arrayOf(text("m"))
+      }
+    }
   }
 
   "The JSON output's root" when {
 
-    "given a build tool, module selectors, a failure, output and times" should {
+    "given a build tool, module selectors, a filtering character, a failure, output and times" should {
       "hold its module selectors, and its keys in a fixed order" in {
-        val root = jsonOutputOf(
+        val root = jsonOutputWith(FilteringCharacter.IgnoredTests)(
           consolidatedRoot(
             modules = Vector.empty,
             outcome = Some(NodeOutcome.Aborted),
@@ -75,7 +81,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
           )
         ).root
         root.keys shouldBe
-          Vector("kind", "scalaTestVersion", "buildTool", "moduleSelectors", "failed", "outcome", "failures", "startedAt", "endedAt", "duration", "contents", "output")
+          Vector("kind", "scalaTestVersion", "buildTool", "moduleSelectors", "filteringCharacters", "failed", "outcome", "failures", "startedAt", "endedAt", "duration", "contents", "output")
         root("moduleSelectors") shouldBe arrayOf(
           objectOf("selector" -> text("__.test"), "modules" -> arrayOf(text("app.test"), text("core.test"))),
           objectOf("selector" -> text("core.test"), "modules" -> arrayOf(text("core.test")))

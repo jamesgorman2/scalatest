@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Consolidated JSON output",
-  "description": "The consolidated JSON output of one consolidation, such as the file a test command writes for `-fJ <path>`. It is one object, the root, whose absent values are left out rather than written as `null`.",
+  "description": "The consolidated JSON output of one consolidation, such as the file a test command writes for `-fJ <path>`. It is one object, the root, whose absent values are left out rather than written as `null`. The filtering characters recorded in the root's `filteringCharacters` omit nodes and messages from every `contents` and `output` (mill-plugin/README.md § Running the test command).",
   "$ref": "#/$defs/root",
   "$defs": {
     "root": {
@@ -24,6 +24,13 @@
           "description": "Each module selector the test command was given, with the test modules it resolved to. Empty where none was given.",
           "type": "array",
           "items": { "$ref": "#/$defs/moduleSelector" }
+        },
+        "filteringCharacters": {
+          "description": "The filtering characters the JSON output was written with, one string per filtering character, in the order `c`, `x`, `e`, `o`, `m`, `r`. Absent where no filtering character was applied.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["c", "x", "e", "o", "m", "r"] }
         },
         "failed": {
           "description": "Whether the root failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. The failures attached to the root are its `failures`.",
@@ -238,7 +245,7 @@
           "$ref": "#/$defs/milliseconds"
         },
         "summary": {
-          "description": "The summary that the run's `RunCompleted`, `RunStopped` or `RunAborted` carries. Absent where that event carries none.",
+          "description": "The summary that the run's `RunCompleted`, `RunStopped` or `RunAborted` carries. It counts every test, whatever the filtering characters omit. Absent where that event carries none.",
           "$ref": "#/$defs/summary"
         },
         "contents": {
@@ -247,7 +254,7 @@
           "items": { "$ref": "#/$defs/testNode" }
         },
         "output": {
-          "description": "The messages sent outside any suite and the output captured against the run, in one sequence in the order they were received. Absent where there is none.",
+          "description": "The messages sent outside any suite and the output captured against the run, in one sequence in the order they were received. Absent where there is none, or where the filtering characters omit all of it.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -294,7 +301,7 @@
       "additionalProperties": false
     },
     "summary": {
-      "description": "ScalaTest's own counts for a run, as its closing event's summary gives them.",
+      "description": "ScalaTest's own counts for a run, as its closing event's summary gives them. They count every test and pending scope, whatever the filtering characters omit.",
       "type": "object",
       "properties": {
         "testsSucceededCount": {
@@ -403,12 +410,12 @@
           "type": "string"
         },
         "contents": {
-          "description": "The node's children: a suite's nested suites, scopes and tests, a scope's scopes and tests, or the suites a test ran. Empty where it has none.",
+          "description": "The node's children: a suite's nested suites, scopes and tests; a scope's scopes and tests; or the suites a test ran. Empty where it has none, or where the filtering characters omit them all.",
           "type": "array",
           "items": { "$ref": "#/$defs/testNode" }
         },
         "output": {
-          "description": "The node's messages and the output captured against it, in one sequence in the order they were sent or written. Absent where there is none.",
+          "description": "The node's messages and the output captured against it, in one sequence in the order they were sent or written. Absent where there is none, or where the filtering characters omit all of it.",
           "type": "array",
           "minItems": 1,
           "items": {

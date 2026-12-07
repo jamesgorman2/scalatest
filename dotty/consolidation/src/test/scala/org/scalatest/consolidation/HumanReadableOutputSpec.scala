@@ -148,6 +148,15 @@ final class HumanReadableOutputSpec extends AnyWordSpec with should.Matchers wit
       }
     }
 
+    "a suite sent it after its first test, which a filtering character omits" should {
+      "sit before the suite's second test" in {
+        val emptiedAfterPushes = BuiltExecution(messages = Vector(PlacedMessage(providedInfo("emptied"), childrenBefore = 1)))
+        val stackSpec = suiteNode("StackSpec", emptiedAfterPushes)(testNode("pushes", BuiltExecution.succeeded), testNode("pops", endedByFailure("""TestFailed(message: "the stack is empty")""")))
+        val lines = plainLinesWith(FilteringCharacter.SucceededTests)(rootOfRunHolding(stackSpec))
+        lines.dropWhile(_ != "[info] emptied").take(2) shouldBe Vector("[info] emptied", "- pops *** FAILED ***")
+      }
+    }
+
     "it carries a throwable" should {
       "show the throwable's lines in the message's colour" in {
         colouredLinesOfTestWithMessage("""AlertProvided(message: "slow", throwable: java.lang.IllegalStateException "late")""").takeRight(2) shouldBe Vector(
