@@ -30,7 +30,7 @@ final class JsonOutputFilteringSpec extends AnyWordSpec with should.Matchers wit
       }
     }
 
-    "a kept test sent messages the filtering character omits among kept messages" should {
+    "a kept test sent an omitted message between two kept messages" should {
       "hold only the kept messages in the test's output, in order" in {
         val pops = testNode("pops", popsFails.withMessages(providedNote("noted"), providedInfo("loaded"), providedAlert("alerted")))
         val output = jsonOutputOfStackSpecUnder(InfoMessages)(pops).node(NodeKind.Test, "pops")("output")
@@ -46,7 +46,7 @@ final class JsonOutputFilteringSpec extends AnyWordSpec with should.Matchers wit
     }
 
     "the filtering character omits a test between two kept tests" should {
-      "hold the kept tests alone in their parent's contents, in order" in {
+      "hold only the kept tests in their parent's contents, in order" in {
         val json = jsonOutputOfStackSpecUnder(SucceededTests)(testNode("pops", popsFails), testNode("pushes", BuiltExecution.succeeded), testNode("peeks", popsFails))
         json.node(NodeKind.Suite, "StackSpec")("contents").items.map(_("name")) shouldBe Vector(text("pops"), text("peeks"))
       }
