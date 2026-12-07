@@ -54,7 +54,6 @@ private[mill] final class JsonOutputRoot private (node: JsonOutputNode) {
       case tests => throw new IllegalArgumentException(s"the root holds ${tests.size} test nodes named $name, not one")
     }
 
-  /** The test nodes named `name`, in any module. */
   def testNodesNamed(name: String): Seq[JsonOutputNode] = node.descendants.filter(descendant => descendant.kind == "test" && descendant.name == name)
 
   private def moduleNodesNamed(module: ModuleName): Seq[JsonOutputNode] = node.contents.filter(_.name == module.value)

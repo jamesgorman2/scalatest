@@ -20,7 +20,9 @@ final class FilteringCharactersOfAnOutputArgumentWritingJsonOutputSpec extends A
     OtherOutput("human-readable output", "-fH", OutputLetter.HumanReadable, Path.of("tests.txt"), humanReadableShouldShowTestPushes)
   )
 
-  private def jsonShouldShowTestPushes(text: String): Assertion = JsonOutputRoot.read(text).testNodesNamed("pushes").map(_.name) should not be empty
+  private def jsonShouldShowTestPushes(text: String): Assertion = testsNamedPushesIn(text) should not be empty
+
+  private def testsNamedPushesIn(jsonText: String): Seq[String] = JsonOutputRoot.read(jsonText).testNodesNamed("pushes").map(_.name)
 
   private def humanReadableShouldShowTestPushes(text: String): Assertion =
     HumanReadableLines.withoutColourOrIndent(text.linesIterator.toSeq) should contain("- pushes")
@@ -48,7 +50,7 @@ final class FilteringCharactersOfAnOutputArgumentWritingJsonOutputSpec extends A
         consolidation.end().write(files.writers)
 
         Then("`passed.json` should not show test `pushes`")
-        JsonOutputRoot.read(targets.written(passed)).testNodesNamed("pushes").map(_.name) shouldBe empty
+        testsNamedPushesIn(targets.written(passed)) shouldBe empty
 
         And(s"`${other.file}` should show test `pushes`")
         other.shouldShowTestPushes(targets.written(other.file))
