@@ -17,10 +17,10 @@ final class FilteringCharactersOnJsonOutputSpec
 
   import FilteringCharacter.*
 
-  private def jsonOutputWith(filteringCharacter: FilteringCharacter)(run: AssembledRun): JsonOutputRoot = {
-    val json = new RecordingJsonWriter(Set(filteringCharacter))
+  private def jsonOutputWith(filteringCharacters: FilteringCharacter*)(runs: AssembledRun*): JsonOutputRoot = {
+    val json = new RecordingJsonWriter(filteringCharacters.toSet)
     // The schema requires a root's times, which the consolidation always gives its root.
-    consolidatedRoot(Vector(consolidatedModule(Vector(run))), times = timesBetween(at(0L), at(0L))).writeTo(json)
+    consolidatedRoot(Vector(consolidatedModule(runs)), times = timesBetween(at(0L), at(0L))).writeTo(json)
     JsonOutputRoot(json.schemaValidRoot)
   }
 
@@ -243,6 +243,25 @@ final class FilteringCharactersOnJsonOutputSpec
 
         Then("the JSON output should show run 1's summary counting 1 succeeded test")
         runsOf(json, RunNumber(1), ModuleName("core.test")).map(_("summary")("testsSucceededCount")) shouldBe Vector(integer(1L))
+      }
+    }
+
+    Rule("The JSON output records the filtering characters it was written with") {
+
+      Scenario("The JSON output records the filtering characters it was written with in their fixed order") {
+        When("the consolidation writes the JSON output with the filtering characters `o` and `c`")
+        val json = jsonOutputWith(InfoMessages, SucceededTests)()
+
+        Then("the JSON output should record the filtering characters `c` then `o` as applied")
+        json.root("filteringCharacters") shouldBe arrayOf(text("c"), text("o"))
+      }
+
+      Scenario("The JSON output written without filtering characters records none") {
+        When("the consolidation writes the JSON output with no filtering character")
+        val json = jsonOutputWith()()
+
+        Then("the JSON output should record no filtering character as applied")
+        json.root.get("filteringCharacters") shouldBe None
       }
     }
   }

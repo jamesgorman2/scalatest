@@ -19,7 +19,7 @@ object JsonOutput {
     def toJsonValue(filteringCharacters: Set[FilteringCharacter]): JsonValue = JsonOutput.rootNode(consolidatedRoot, filteringCharacters)
   }
 
-  /** The root's JSON value, without the nodes and messages that `filteringCharacters` omit. */
+  /** The root's JSON value, which records `filteringCharacters` and leaves out the nodes and messages they omit. */
   def rootNode(root: ConsolidatedRoot, filteringCharacters: Set[FilteringCharacter]): JsonValue = {
     val nodeTreeFilter = new NodeTreeFilter(filteringCharacters)
     objectOf(
@@ -27,7 +27,8 @@ object JsonOutput {
         "kind" -> Some(JsonValue.Text("root")),
         "scalaTestVersion" -> Some(JsonValue.Text(Consolidation.scalaTestVersion)),
         "buildTool" -> Some(root.buildTool.toJson),
-        "moduleSelectors" -> Some(JsonValue.Array(root.moduleSelectors.toVector.map(_.toJson)))
+        "moduleSelectors" -> Some(JsonValue.Array(root.moduleSelectors.toVector.map(_.toJson))),
+        "filteringCharacters" -> appliedFilteringCharacters(filteringCharacters)
       ) ++
         (failedField(root.failed) +: outcomeAndFailuresFields(root.outcome, root.attachments)) ++
         timeFields(root.times) ++
@@ -37,6 +38,9 @@ object JsonOutput {
         )
     )
   }
+
+  private def appliedFilteringCharacters(filteringCharacters: Set[FilteringCharacter]): Option[JsonValue] =
+    nonEmptyArray(FilteringCharacter.values.toVector.filter(filteringCharacters.contains).map(applied => JsonValue.Text(applied.character.toString)))
 
   private def moduleNode(module: ConsolidatedModule, nodeTreeFilter: NodeTreeFilter): JsonValue =
     objectOf(

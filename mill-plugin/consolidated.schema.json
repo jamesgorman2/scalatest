@@ -25,6 +25,13 @@
           "type": "array",
           "items": { "$ref": "#/$defs/moduleSelector" }
         },
+        "filteringCharacters": {
+          "description": "The filtering characters the JSON output was written with, one string per filtering character, in the order `c`, `x`, `e`, `o`, `m`, `r`. Absent where no filtering character was applied.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "enum": ["c", "x", "e", "o", "m", "r"] }
+        },
         "failed": {
           "description": "Whether the root failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. The failures attached to the root are its `failures`.",
           "type": "boolean"
