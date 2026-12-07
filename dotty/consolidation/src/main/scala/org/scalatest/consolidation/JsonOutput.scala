@@ -95,39 +95,44 @@ object JsonOutput {
         "endedAt" -> closing.map(closed => epochMillis(closed.at)),
         "duration" -> closing.flatMap(_.duration).map(millis),
         "summary" -> closing.flatMap(_.summary).map(_.toJson),
-        "contents" -> Some(JsonValue.Array(keptNodes(eventStream.topLevelSuites.map(nodeTreeFilter.filtered)))),
+        "contents" -> Some(
+          JsonValue.Array(
+            eventStream.topLevelSuites
+              .map(nodeTreeFilter.filtered)
+              .collect(toJsonValue)
+          )
+        ),
         "output" -> nonEmptyArray(nodeTreeFilter.filtered(assembled.output).map(runOutputItem))
       )
     )
   }
 
-  private def keptNodes(filtered: Vector[FilteredNode]): Vector[JsonValue] = filtered.collect { case kept: FilteredNode.Kept => keptNode(kept) }
-
-  private def keptNode(kept: FilteredNode.Kept): JsonValue = {
-    val assembled = kept.node
-    val execution = assembled.execution
-    val threadName = assembled.threadName
-    val ending = execution.ending
-    objectOf(
-      Vector[Field](
-        "kind" -> Some(JsonValue.Text(assembled.kind.word)),
-        "name" -> Some(JsonValue.Text(assembled.name)),
-        "label" -> assembled.label.map(JsonValue.Text(_)),
-        "suiteId" -> assembled.suiteId.map(suiteId => JsonValue.Text(suiteId.value)),
-        "location" -> locationOf(assembled),
-        failedField(assembled.failed),
-        "outcome" -> execution.outcome.map(outcomeValue),
-        "reason" -> execution.outcome.filter(_ == NodeOutcome.NotRun).map(_ => JsonValue.Text("notRun")),
-        "message" -> ending.map(failure => JsonValue.Text(failure.message)),
-        "throwable" -> ending.flatMap(_.throwable).map(throwableRecord),
-        "startedAt" -> assembled.startedAt.map(epochMillis),
-        "endedAt" -> assembled.endedAt.map(epochMillis),
-        "duration" -> assembled.duration.map(millis),
-        "threadName" -> threadName.map(JsonValue.Text(_)),
-        "contents" -> Some(JsonValue.Array(keptNodes(kept.children))),
-        "output" -> nonEmptyArray(kept.shownMessages.map(placed => messageItem(placed.message, threadName)))
+  private val toJsonValue: PartialFunction[FilteredNode, JsonValue] = {
+    case kept: FilteredNode.Kept =>
+      val assembled = kept.node
+      val execution = assembled.execution
+      val threadName = assembled.threadName
+      val ending = execution.ending
+      objectOf(
+        Vector[Field](
+          "kind" -> Some(JsonValue.Text(assembled.kind.word)),
+          "name" -> Some(JsonValue.Text(assembled.name)),
+          "label" -> assembled.label.map(JsonValue.Text(_)),
+          "suiteId" -> assembled.suiteId.map(suiteId => JsonValue.Text(suiteId.value)),
+          "location" -> locationOf(assembled),
+          failedField(assembled.failed),
+          "outcome" -> execution.outcome.map(outcomeValue),
+          "reason" -> execution.outcome.filter(_ == NodeOutcome.NotRun).map(_ => JsonValue.Text("notRun")),
+          "message" -> ending.map(failure => JsonValue.Text(failure.message)),
+          "throwable" -> ending.flatMap(_.throwable).map(throwableRecord),
+          "startedAt" -> assembled.startedAt.map(epochMillis),
+          "endedAt" -> assembled.endedAt.map(epochMillis),
+          "duration" -> assembled.duration.map(millis),
+          "threadName" -> threadName.map(JsonValue.Text(_)),
+          "contents" -> Some(JsonValue.Array(kept.children.collect(toJsonValue))),
+          "output" -> nonEmptyArray(kept.shownMessages.map(placed => messageItem(placed.message, threadName)))
+        )
       )
-    )
   }
 
   private def locationOf(assembled: AssembledNode): Option[JsonValue] =
