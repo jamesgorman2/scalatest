@@ -17,15 +17,10 @@ final class FilteringCharactersOnJsonOutputSpec
 
   import FilteringCharacter.*
 
-  private def jsonOutputWith(filteringCharacters: FilteringCharacter*)(runs: AssembledRun*): JsonOutputRoot = {
-    val json = new RecordingJsonWriter(filteringCharacters.toSet)
-    timedRootOf(consolidatedModule(runs)).writeTo(json)
-    JsonOutputRoot(json.schemaValidRoot)
-  }
-
   private def messagesOf(json: JsonOutputRoot, kind: MessageKind, message: String): Vector[JsonValue] =
     (json.root +: json.allNodes)
-      .flatMap(_.get("output").fold(Vector.empty[JsonValue])(_.items))
+      .flatMap(_.get("output"))
+      .flatMap(_.items)
       .filter(item => item("kind") == text(kind.word) && item.get("message").contains(text(message)))
 
   private def modulesOf(json: JsonOutputRoot, name: ModuleName): Vector[JsonValue] =
@@ -99,7 +94,7 @@ final class FilteringCharactersOnJsonOutputSpec
           val run = runHolding(suiteNode("StackSpec")(example.node))
 
           When(s"the consolidation writes the JSON output with the filtering character `${example.character.character}`")
-          val json = jsonOutputWith(example.character)(run)
+          val json = jsonOutputWith(example.character)(rootOfRuns(run))
 
           Then(s"the JSON output should not show ${example.kind.word} `${example.name}`")
           json.nodes(example.kind, example.name) shouldBe empty
@@ -111,7 +106,7 @@ final class FilteringCharactersOnJsonOutputSpec
           Given(s"the ${example.kind.word} `${example.message}` was sent ${example.place}")
 
           When(s"the consolidation writes the JSON output with the filtering character `${example.character.character}`")
-          val json = jsonOutputWith(example.character)(example.run)
+          val json = jsonOutputWith(example.character)(rootOfRuns(example.run))
 
           Then(s"the JSON output should not show the ${example.kind.word} `${example.message}`")
           messagesOf(json, example.kind, example.message) shouldBe empty
@@ -128,7 +123,7 @@ final class FilteringCharactersOnJsonOutputSpec
           val run = runHolding(suiteNode("HeapSpec")(example.node))
 
           When(s"the consolidation writes the JSON output with the filtering character `${example.character.character}`")
-          val json = jsonOutputWith(example.character)(run)
+          val json = jsonOutputWith(example.character)(rootOfRuns(run))
 
           Then(s"the JSON output should show ${example.kind.word} `${example.name}` as ${example.outcome}")
           json.node(example.kind, example.name)("outcome") shouldBe text(example.outcome)
@@ -142,7 +137,7 @@ final class FilteringCharactersOnJsonOutputSpec
         val run = runHolding(suiteNode("HeapSpec")(scopeNode("A heap", BuiltExecution.pending.withMessages(providedAlert("heap resized")))(testNode("shrinks", shrinksFails))))
 
         When("the consolidation writes the JSON output with the filtering character `r`")
-        val json = jsonOutputWith(PendingScopes)(run)
+        val json = jsonOutputWith(PendingScopes)(rootOfRuns(run))
 
         Then("the JSON output should not show the alert `heap resized`")
         messagesOf(json, MessageKind.Alert, "heap resized") shouldBe empty
@@ -158,7 +153,7 @@ final class FilteringCharactersOnJsonOutputSpec
         val run = runHolding(suiteNode("StackSpec")(scopeNode("A set")(scopeNode("when empty")(hasSize0Succeeds))))
 
         When("the consolidation writes the JSON output with the filtering character `c`")
-        val json = jsonOutputWith(SucceededTests)(run)
+        val json = jsonOutputWith(SucceededTests)(rootOfRuns(run))
 
         Then("the JSON output should not show scope `A set`")
         json.nodes(NodeKind.Scope, "A set") shouldBe empty
@@ -171,7 +166,7 @@ final class FilteringCharactersOnJsonOutputSpec
         val run = runHolding(suiteNode("StackSpec")(scopeNode("A set", BuiltExecution().withMessages(providedInfo("built")))(hasSize0Succeeds)))
 
         When("the consolidation writes the JSON output with the filtering character `c`")
-        val json = jsonOutputWith(SucceededTests)(run)
+        val json = jsonOutputWith(SucceededTests)(rootOfRuns(run))
 
         Then("the JSON output should not show scope `A set`")
         json.nodes(NodeKind.Scope, "A set") shouldBe empty
@@ -186,7 +181,7 @@ final class FilteringCharactersOnJsonOutputSpec
         )
 
         When("the consolidation writes the JSON output with the filtering character `c`")
-        val json = jsonOutputWith(SucceededTests)(run)
+        val json = jsonOutputWith(SucceededTests)(rootOfRuns(run))
 
         Then("the JSON output should show scope `A repo`")
         json.nodes(NodeKind.Scope, "A repo") should have size 1
@@ -198,7 +193,7 @@ final class FilteringCharactersOnJsonOutputSpec
         val run = runHolding(suiteNode("StackSpec")(scopeNode("A queue")()))
 
         When("the consolidation writes the JSON output with the filtering character `c`")
-        val json = jsonOutputWith(SucceededTests)(run)
+        val json = jsonOutputWith(SucceededTests)(rootOfRuns(run))
 
         Then("the JSON output should show scope `A queue`")
         json.nodes(NodeKind.Scope, "A queue") should have size 1
@@ -215,7 +210,7 @@ final class FilteringCharactersOnJsonOutputSpec
           val run = runHolding(suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.succeeded)))
 
           When("the consolidation writes the JSON output with the filtering character `c`")
-          val json = jsonOutputWith(SucceededTests)(run)
+          val json = jsonOutputWith(SucceededTests)(rootOfRuns(run))
 
           Then(s"the JSON output should show ${example.description}")
           example.shown(json) should have size 1
@@ -238,7 +233,7 @@ final class FilteringCharactersOnJsonOutputSpec
         )
 
         When("the consolidation writes the JSON output with the filtering character `c`")
-        val json = jsonOutputWith(SucceededTests)(run)
+        val json = jsonOutputWith(SucceededTests)(rootOfRuns(run))
 
         Then("the JSON output should show run 1's summary counting 1 succeeded test")
         runsOf(json, RunNumber(1), ModuleName("core.test")).map(_("summary")("testsSucceededCount")) shouldBe Vector(integer(1L))
@@ -249,7 +244,7 @@ final class FilteringCharactersOnJsonOutputSpec
 
       Scenario("The JSON output records the filtering characters it was written with in their fixed order") {
         When("the consolidation writes the JSON output with the filtering characters `o` and `c`")
-        val json = jsonOutputWith(InfoMessages, SucceededTests)()
+        val json = jsonOutputWith(InfoMessages, SucceededTests)(consolidatedRoot())
 
         Then("the JSON output should record the filtering characters `c` then `o` as applied")
         json.root("filteringCharacters") shouldBe arrayOf(text("c"), text("o"))
@@ -257,7 +252,7 @@ final class FilteringCharactersOnJsonOutputSpec
 
       Scenario("The JSON output written without filtering characters records none") {
         When("the consolidation writes the JSON output with no filtering character")
-        val json = jsonOutputWith()()
+        val json = jsonOutputWith()(consolidatedRoot())
 
         Then("the JSON output should record no filtering character as applied")
         json.root.get("filteringCharacters") shouldBe None

@@ -55,10 +55,28 @@ final class NodeTreeFilterSpec extends AnyWordSpec with should.Matchers with Con
         keptOf(new NodeTreeFilter(Set(FilteringCharacter.PendingScopes)).filtered(aQueue)).isHeader shouldBe false
       }
     }
-    "a run's output holds only captured lines" should {
-      "keep every captured line under every filtering character" in {
-        val output = Vector(stdout("connecting"), stderr("slow response"))
-        new NodeTreeFilter(everyFilteringCharacter).filtered(output) shouldBe output
+    "a filtering character names the middle of a kept test's three messages" should {
+      "show the other two, in order" in {
+        val stackSpec = assembledTopLevelSuites(
+          suiteNode("StackSpec")(testNode("pops", endedByFailure("""TestFailed(message: "the stack is empty")""").withMessages(providedNote("noted"), providedInfo("loaded"), providedAlert("alerted"))))
+        )
+        val pops = nodeNamedAmong(stackSpec, "pops")
+        keptOf(new NodeTreeFilter(Set(FilteringCharacter.InfoMessages)).filtered(pops)).shownMessages.map(_.message.text) shouldBe Vector("noted", "alerted")
+      }
+    }
+    "a filtering character omits one of the two tests of a scope that has not failed" should {
+      "keep the scope" in {
+        val stackSpec = assembledTopLevelSuites(suiteNode("StackSpec")(scopeNode("A stack")(testNode("clears", BuiltExecution.pending), testNode("pushes", BuiltExecution.succeeded))))
+        val aStack = nodeNamedAmong(stackSpec, "A stack")
+        new NodeTreeFilter(Set(FilteringCharacter.SucceededTests)).filtered(aStack).isKept shouldBe true
+      }
+    }
+    "a run's output holds an info beside captured lines" should {
+      "keep only the captured lines under every filtering character" in {
+        val connecting = stdout("connecting")
+        val slowResponse = stderr("slow response")
+        val output = Vector(runMessage("""InfoProvided(message: "discovered 1 suite")"""), connecting, slowResponse)
+        new NodeTreeFilter(everyFilteringCharacter).filtered(output) shouldBe Vector(connecting, slowResponse)
       }
     }
   }

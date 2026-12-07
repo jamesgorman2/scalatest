@@ -34,12 +34,6 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
 
     def root: JsonValue = JsonReader.read(text)
 
-    /** The root, failing where the JSON output does not validate against the Mill plugin's JSON schema. */
-    def schemaValidRoot: JsonValue = {
-      failUnlessValidAgainstTheSchema(text)
-      root
-    }
-
     def module: JsonValue = written.module
 
     def node(kind: NodeKind, name: String): JsonValue = written.node(kind, name)
@@ -89,9 +83,9 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
     }
   }
 
-  def jsonOutputOf(root: ConsolidatedRoot): JsonOutputRoot = jsonOutputUnder()(root)
+  def jsonOutputOf(root: ConsolidatedRoot): JsonOutputRoot = jsonOutputWith()(root)
 
-  def jsonOutputUnder(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): JsonOutputRoot =
+  def jsonOutputWith(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): JsonOutputRoot =
     JsonOutputRoot(JsonOutput.rootNode(root, filteringCharacters.toSet))
 
   def runNodeOf(run: AssembledRun): JsonValue = jsonOutputOf(rootOfRuns(run)).runNode

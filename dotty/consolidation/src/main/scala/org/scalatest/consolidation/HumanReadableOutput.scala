@@ -159,9 +159,9 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
   private def contentLines(kept: FilteredNode.Kept, depth: Int): Vector[OutputLine] = {
     val messages = kept.shownMessages
     def messagesAfter(childrenBefore: Int): Vector[OutputLine] =
-      shownMessageLines(messages.filter(_.childrenBefore == childrenBefore).map(_.message), depth)
+      messages.filter(_.childrenBefore == childrenBefore).flatMap(placed => messageLines(placed.message, depth))
     if (kept.node.execution.isCollapsed)
-      shownMessageLines(messages.map(_.message), depth)
+      messages.flatMap(placed => messageLines(placed.message, depth))
     else {
       val childLines = kept.children.map(nodeLines(_, depth))
       childLines.zipWithIndex.flatMap((lines, childrenBefore) => messagesAfter(childrenBefore) ++ lines) ++ messagesAfter(childLines.size)
@@ -173,9 +173,6 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
       case suite: StructureNode.Suite => suiteEndingLines(suite, node.execution, depth)
       case _ => Vector.empty
     }
-
-  private def shownMessageLines(messages: Vector[ProvidedMessage], depth: Int): Vector[OutputLine] =
-    messages.flatMap(messageLines(_, depth))
 
   private def notRunCountLines(execution: AssembledExecution, depth: Int): Vector[OutputLine] = {
     val notRun = if (execution.isCollapsed) execution.descendants.filter(_.execution.outcome.contains(NodeOutcome.NotRun)) else Vector.empty

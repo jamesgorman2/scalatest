@@ -22,7 +22,7 @@ final class FilteringCharactersOfAnOutputArgumentWritingJsonOutputSpec extends A
 
   private def jsonShouldShowTestPushes(text: String): Assertion = testsNamedPushesIn(text) should not be empty
 
-  private def testsNamedPushesIn(jsonText: String): Seq[String] = JsonOutputRoot.read(jsonText).testNodesNamed("pushes").map(_.name)
+  private def testsNamedPushesIn(jsonText: String): Seq[JsonOutputNode] = JsonOutputRoot.read(jsonText).testNodesNamed("pushes")
 
   private def humanReadableShouldShowTestPushes(text: String): Assertion =
     HumanReadableLines.withoutColourOrIndent(text.linesIterator.toSeq) should contain("- pushes")
