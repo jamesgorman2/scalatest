@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Consolidated JSON output",
-  "description": "The consolidated JSON output of one consolidation, such as the file a test command writes for `-fJ <path>`. It is one object, the root, whose absent values are left out rather than written as `null`. The filtering characters recorded in the root's `filteringCharacters` omit nodes and messages from every `contents` and `output` (`JSON.md`).",
+  "description": "The consolidated JSON output of one consolidation, such as the file a test command writes for `-fJ <path>`. It is one object, the root, whose absent values are left out rather than written as `null`. The filtering characters recorded in the root's `filteringCharacters` omit nodes and messages from every `contents` and `output` (mill-plugin/README.md § Running the test command).",
   "$ref": "#/$defs/root",
   "$defs": {
     "root": {
