@@ -2,32 +2,6 @@
 
 No feature is released before the epic is complete. Behaviour a feature leaves to a later one is undefined until that later feature, and a feature specifies it only where its own acceptance criteria need it.
 
-## 18. Filtering characters on JSON output
-
-The filtering characters on a `-fJ` argument omit nodes and messages from the JSON output that argument names. Builds on features 2 and 16.
-
-- `c` omits succeeded tests, `x` ignored tests, `e` pending tests, `o` info, `m` markup and `r` pending scopes (R-127a).
-- A scope whose children have all been omitted is itself omitted, applied recursively (R-127b).
-- The characters apply only to the `-fJ` they are attached to: another `-f` or the `-o` of the same test command is unaffected (R-139)
-- `-fJ` with no filtering characters writes all nodes.
-
-Enables:
-
-- `SPECIFICATION.md` R-127a and R-127b (on JSON output), R-138 and R-139 (filtering characters on a `-fJ`), R-028 (the tree less what filtering characters omit)
-- `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Write: the JSON writer)
-
-Settles:
-
-- Where a `-fJ`'s filtering characters are applied (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Write: the JSON writer does not take characters).
-- Whether the JSON output records which filtering characters were applied, or that a node's `contents` had nodes or messages omitted (`../../mill-plugin/consolidated.schema.json` `$defs/testNode` and `$defs/message` are silent).
-- Where the output captured against an omitted test or scope goes (R-127a and R-127b are silent; R-097b attaches output to the most specific identifiable node).
-- Whether a scope is omitted when its tests and scopes are all omitted but a message remains in its `contents`, or output is captured against it (R-127b speaks of its children).
-- Whether a suite, run node or module is omitted when everything beneath it is omitted (R-127b names scopes only).
-
-Risks:
-
-- `../../mill-plugin/consolidated.schema.json` `$defs/testNode` ("No node's outcome is rolled up from its children."): a reader rolling up a filtered tree counts only the nodes left.
-
 ## 17. A module that presets a test command's arguments
 
 A build defines a module that presets a test command's arguments, such as module selectors and tags, so that a `mill` command naming only that module, such as `mill performanceTests` or `mill integrationTests`, runs that test command (R-126). The build, not the user, then knows which modules and tags make up a kind of test run. Builds on features 4 and 5.
