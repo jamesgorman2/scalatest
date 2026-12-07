@@ -71,8 +71,8 @@ final class NodeTreeFilterSpec extends AnyWordSpec with should.Matchers with Con
         new NodeTreeFilter(Set(FilteringCharacter.SucceededTests)).filtered(aStack).isKept shouldBe true
       }
     }
-    "a run's output holds an info beside captured lines" should {
-      "keep only the captured lines under every filtering character" in {
+    "every filtering character filters a run's output holding an info beside captured lines" should {
+      "keep only the captured lines" in {
         val connecting = stdout("connecting")
         val slowResponse = stderr("slow response")
         val output = Vector(runMessage("""InfoProvided(message: "discovered 1 suite")"""), connecting, slowResponse)

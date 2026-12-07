@@ -12,7 +12,7 @@ final class JsonOutputFilteringSpec extends AnyWordSpec with should.Matchers wit
   private def jsonOutputOfStackSpecWith(filteringCharacter: FilteringCharacter)(tests: BuiltNode*): JsonOutputRoot =
     jsonOutputWith(filteringCharacter)(rootOfRunHolding(suiteNode("StackSpec")(tests*)))
 
-  "The JSON output under a filtering character" when {
+  "The JSON output with a filtering character" when {
 
     "a run sent only messages the filtering character omits" should {
       "write the run without output" in {
@@ -39,14 +39,14 @@ final class JsonOutputFilteringSpec extends AnyWordSpec with should.Matchers wit
   "The JSON root" when {
     val root = timedRootOf(consolidatedModule())
 
-    "written under every filtering character" should {
+    "written with every filtering character" should {
       "record each of them, in the order c, x, e, o, m, r" in {
         val json = jsonOutputWith(FilteringCharacter.values.reverse*)(root)
         json.schemaValidRoot("filteringCharacters") shouldBe arrayOf(text("c"), text("x"), text("e"), text("o"), text("m"), text("r"))
       }
     }
 
-    "written under one filtering character" should {
+    "written with one filtering character" should {
       "record that filtering character alone" in {
         jsonOutputWith(PendingScopes)(root).schemaValidRoot("filteringCharacters") shouldBe arrayOf(text("r"))
       }

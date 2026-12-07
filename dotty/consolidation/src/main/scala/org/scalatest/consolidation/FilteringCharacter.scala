@@ -5,7 +5,7 @@ package org.scalatest.consolidation
  * omits from that writer's output the kind of node or message its case names, with the messages of each node it omits.
  *
  * - A node a character names is kept as a header, without its messages, where a node beneath it is kept.
- * - A scope that has not failed is omitted where all its child scopes and tests are omitted.
+ * - A scope that has not failed is omitted where it holds child scopes or tests and the characters omit them all.
  * - Modules, runs and suites are never omitted.
  * - Captured output is never omitted, and each run's summary still counts every test.
  *

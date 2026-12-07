@@ -158,10 +158,11 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
 
   private def contentLines(kept: FilteredNode.Kept, depth: Int): Vector[OutputLine] = {
     val messages = kept.shownMessages
-    def messagesAfter(childrenBefore: Int): Vector[OutputLine] =
-      messages.filter(_.childrenBefore == childrenBefore).flatMap(placed => messageLines(placed.message, depth))
+    def renderedLines(placedMessages: Vector[PlacedMessage]): Vector[OutputLine] =
+      placedMessages.flatMap(placed => messageLines(placed.message, depth))
+    def messagesAfter(childrenBefore: Int): Vector[OutputLine] = renderedLines(messages.filter(_.childrenBefore == childrenBefore))
     if (kept.node.execution.isCollapsed)
-      messages.flatMap(placed => messageLines(placed.message, depth))
+      renderedLines(messages)
     else {
       val childLines = kept.children.map(nodeLines(_, depth))
       childLines.zipWithIndex.flatMap((lines, childrenBefore) => messagesAfter(childrenBefore) ++ lines) ++ messagesAfter(childLines.size)

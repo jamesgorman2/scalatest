@@ -2,7 +2,7 @@ package org.scalatest.consolidation
 
 /**
  * Decides what a set of filtering characters omits from the node tree and from a run's output, for each writer that
- * takes filtering characters. Suites are never omitted.
+ * takes filtering characters.
  *
  * It filters a collapsed node's children the same way as any other node's.
  */

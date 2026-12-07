@@ -34,7 +34,7 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
   }
 
   private def linesOfScopeAStack(root: ConsolidatedRoot): Vector[String] =
-    plainLinesUnder(FilteringCharacter.SucceededTests)(root).filter(_.startsWith("A Stack"))
+    plainLinesWith(FilteringCharacter.SucceededTests)(root).filter(_.startsWith("A Stack"))
 
   Feature("Failed nodes in the human-readable output") {
     Rule("A failed node's own lines are red where the human-readable output prints in colour") {
