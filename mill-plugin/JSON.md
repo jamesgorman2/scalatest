@@ -153,7 +153,7 @@ No node's outcome is rolled up from its children.
 - `endedAt` — integer, epoch milliseconds: the time of the node's closing event. For an aborted node that ran and has no closing event, it is the time of the `SuiteAborted` of the nearest suite above it that has one, else of the run's `RunAborted`. Absent where there is none of these, and on a node that never ran.
 - `duration` — integer, milliseconds: for a suite or test, the duration its closing event carries; for a scope, or a node with no closing event, `endedAt` less `startedAt`. Absent where neither is known.
 - `threadName` — string: the thread of the node's opening event, else of its closing event. Never present on a scope; absent on a suite or test with neither event.
-- `contents` — array of [Test node](#test-node) objects: the node's children, a suite's nested suites, scopes and tests, a scope's scopes and tests, or the suites a test ran. Empty where it has none, or where the filtering characters omit them all.
+- `contents` — array of [Test node](#test-node) objects: the node's children (a suite's nested suites, scopes and tests; a scope's scopes and tests; or the suites a test ran). Empty where it has none, or where the filtering characters omit them all.
 - `output` — array of one or more [Message](#message) objects: the node's messages, in the order they were sent. Absent where there are none, or where the filtering characters omit them all. The schema also accepts [Captured output](#captured-output) items here, in one sequence with the messages; this release writes none.
 
 ## Message

@@ -410,7 +410,7 @@
           "type": "string"
         },
         "contents": {
-          "description": "The node's children: a suite's nested suites, scopes and tests, a scope's scopes and tests, or the suites a test ran. Empty where it has none, or where the filtering characters omit them all.",
+          "description": "The node's children: a suite's nested suites, scopes and tests; a scope's scopes and tests; or the suites a test ran. Empty where it has none, or where the filtering characters omit them all.",
           "type": "array",
           "items": { "$ref": "#/$defs/testNode" }
         },
