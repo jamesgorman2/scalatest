@@ -107,9 +107,9 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 | `Capture` | `OutputCapture`, `LineSplitter`, `StreamLines`, `EventLogReader`, `EventLogFile`, `EventLogLines`, `WorkerTaskCtx`, `WorkerLogLevel`, `TaskOutputCapture`, `TaskOutputConsole`, `TaskWrite`, `OutputNode`, `PromptKey`, `TaskNodes`, `TaskLabel`, `TaskLineText`, `NestedTaskLines`, `TestCommandStream`; `MillTaskOutputConsole` and `CapturingLogger` in `mill-plugin/plugin/src/mill/scalatest/` |
 | `Workers`, `Capture` | `JvmTestModuleInputs`, `MillWorkerLauncher`; `TickerDroppingLogger`, `DelegatingLogger` and `DelegatingPrompt` in `mill-plugin/plugin/src/mill/scalatest/` |
 | `Capture`, `Modules` | `ThrownException`, `UpstreamTasks` |
-| `HumanReadable` | `HumanReadableOutput`, `HumanReadableWriter`, `FormattingCharacter`, `FilteringCharacter` and `ConsolidationState` in the library |
+| `HumanReadable` | `HumanReadableOutput`, `HumanReadableWriter`, `FormattingCharacter` and `ConsolidationState` in the library |
 | `Json` | `JsonOutput`, `JsonWriter`, `JsonValues` and `AppendableChunkedWriter` in the library |
-| `Json`, `HumanReadable` | `ConsolidatedOutputFile`, `ConsolidatedOutputFiles`, `ConsolidatedOutputTarget`; `ConsolidatedWriter` in the library |
+| `Json`, `HumanReadable` | `ConsolidatedOutputFile`, `ConsolidatedOutputFiles`, `ConsolidatedOutputTarget`; `ConsolidatedWriter`, `FilteringCharacter` and `NodeTreeFilter` in the library |
 | `MillCoexistence` | `TestCommandModule`, other than the `test` command's name and parameters; the `plugin` module's dependencies and publishing settings in `mill-plugin/build.mill`; the plugin header of each fixture build |
 | `Arguments`, `Capture`, `Modules`, `Workers` | `TestCommandFailure` |
 | `Capture`, `HumanReadable`, `Json`, `Modules`, `Workers` | `MillTestCommandBuild` |

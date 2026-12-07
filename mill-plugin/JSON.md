@@ -106,7 +106,7 @@ A run's discovery of its suites, from its `DiscoveryStarting` and `DiscoveryComp
 
 ## Summary
 
-ScalaTest's own counts for a run, as its closing event's summary gives them. They count every test, suite and scope, whatever the filtering characters omit. Every key is an integer.
+ScalaTest's own counts for a run, as its closing event's summary gives them. They count every test and pending scope, whatever the filtering characters omit. Every key is an integer.
 
 - `testsSucceededCount` — the number of tests that succeeded.
 - `testsFailedCount` — the number of tests that failed.
