@@ -2,12 +2,14 @@ package org.scalatest.consolidation
 
 /**
  * A filtering character of an output argument. Given to a [[HumanReadableWriter]] or a [[JsonWriter]], each character
- * omits from that writer's output the kind of node or message its case names, with the messages of each node it omits.
+ * omits one kind of node or message from that writer's output, as its case states below.
  *
+ * - The messages of an omitted node are omitted with it.
  * - A node a character names is kept as a header, without its messages, where a node beneath it is kept.
  * - A scope that has not failed is omitted where it holds child scopes or tests and the characters omit them all.
  * - Modules, runs and suites are never omitted.
- * - Captured output is never omitted, and each run's summary still counts every test.
+ * - Captured output is never omitted.
+ * - Each run's summary still counts every test.
  *
  * `mill-plugin/README.md` § Running the test command, **Filtering characters**, states the rules in full.
  */
