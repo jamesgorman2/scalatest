@@ -3,13 +3,6 @@ package org.scalatest.consolidation
 /**
  * A filtering character of an output argument, which omits one kind of node or message from that argument's
  * human-readable output.
- *
- * - A node it names keeps its line as a header, without its messages, where a node beneath it is kept.
- * - A scope that has not failed is omitted where all its child scopes and tests are omitted. A scope with no child
- *   scope or test is kept unless a filtering character names it.
- * - Modules, runs, suites and the summary line are never omitted.
- * - No filtering character names a note or an alert, so a note or alert is omitted only where its node is omitted or
- *   kept as a header.
  */
 enum FilteringCharacter(val character: Char) {
 
