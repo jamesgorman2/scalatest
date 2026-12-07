@@ -1,9 +1,7 @@
 package org.scalatest.mill
 
 import java.nio.file.Path
-import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ConsolidatedWriter
-import org.scalatest.consolidation.FilteringCharacter
 import org.scalatest.consolidation.FormattingCharacter
 import org.scalatest.consolidation.HumanReadableWriter
 import org.scalatest.consolidation.ModuleName
@@ -30,25 +28,18 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
       argument: String,
       letters: Set[OutputLetter],
       path: Path,
-      formatting: Set[FormattingCharacter] = Set.empty,
-      filtering: Set[FilteringCharacter] = Set.empty
+      formatting: Set[FormattingCharacter] = Set.empty
   ): OutputFile =
-    OutputFile(argument, OutputCharacters(letters, formatting, filtering), path)
+    OutputFile(argument, OutputCharacters(letters, formatting), path)
 
   private def filesOf(targets: RecordingOutputTargets, outputFiles: OutputFile*): ConsolidatedOutputFiles =
     new ConsolidatedOutputFiles(outputFiles, targets.at, lineSeparator, write => write)
 
-  private def consolidate(into: ConsolidatedOutputFiles, alsoInto: Seq[ConsolidatedWriter] = Seq.empty): Unit =
-    consolidateAfter(_.addModuleFailure(module, "the module failed to compile"), into, alsoInto)
-
-  private def consolidateAfter(add: Consolidation => Unit, into: ConsolidatedOutputFiles, alsoInto: Seq[ConsolidatedWriter] = Seq.empty): Unit = {
+  private def consolidate(into: ConsolidatedOutputFiles, alsoInto: Seq[ConsolidatedWriter] = Seq.empty): Unit = {
     val consolidation = new ConsolidationUnderTest().consolidation
-    add(consolidation)
+    consolidation.addModuleFailure(module, "the module failed to compile")
     consolidation.end().write(alsoInto ++ into.writers)
   }
-
-  private def addRunWithSucceededTest(consolidation: Consolidation): Unit =
-    SampleSuite.addRun(consolidation, module, Seq(SampleSuite("Alpha1", Seq(SampleTest("adds")))))
 
   private def humanReadableLines(formatting: Set[FormattingCharacter]): (HumanReadableWriter, mutable.Buffer[String]) = {
     val lines = mutable.Buffer.empty[String]
@@ -96,20 +87,6 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
         consolidate(into = files, alsoInto = Seq(uncolouredWriter))
 
         targets.written(uncoloured) shouldBe uncolouredLines.map(_ + lineSeparator).mkString
-      }
-
-      "write to an -fJ file with a filtering character the same JSON output as to an -fJ file without one" in {
-        val filtered = Path.of("filtered.json")
-        val targets = new RecordingOutputTargets
-        val files = filesOf(
-          targets,
-          outputFile("-fJ", Set(Json), report),
-          outputFile("-fJc", Set(Json), filtered, filtering = Set(FilteringCharacter.SucceededTests))
-        )
-
-        consolidateAfter(addRunWithSucceededTest, into = files)
-
-        targets.written(filtered) shouldBe targets.written(report)
       }
 
       "write each file within its own call of the wrapper it was given" in {

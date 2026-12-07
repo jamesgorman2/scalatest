@@ -3,6 +3,7 @@ package org.scalatest.mill
 import org.scalatest.consolidation.FilteringCharacter
 import org.scalatest.consolidation.FormattingCharacter
 import org.scalatest.consolidation.HumanReadableWriter
+import org.scalatest.consolidation.JsonWriter
 
 private[mill] final case class OutputCharacters(
     outputLetters: Set[OutputLetter],
@@ -16,6 +17,8 @@ private[mill] final case class OutputCharacters(
 
   def humanReadableWriter(write: String => Unit): HumanReadableWriter =
     HumanReadableWriter(write, formattingCharacters, filteringCharacters)
+
+  def jsonWriter(write: String => Unit): JsonWriter = JsonWriter(write, filteringCharacters)
 }
 
 private[mill] object OutputCharacters {
