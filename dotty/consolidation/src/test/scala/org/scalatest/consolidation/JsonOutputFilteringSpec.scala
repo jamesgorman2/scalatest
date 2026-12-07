@@ -30,7 +30,7 @@ final class JsonOutputFilteringSpec extends AnyWordSpec with should.Matchers wit
       }
     }
 
-    "a kept test sent messages the filtering character omits among messages it keeps" should {
+    "a kept test sent messages the filtering character omits among kept messages" should {
       "hold only the kept messages in the test's output, in order" in {
         val pops = testNode("pops", popsFails.withMessages(providedNote("noted"), providedInfo("loaded"), providedAlert("alerted")))
         val output = jsonOutputOfStackSpecUnder(InfoMessages)(pops).node(NodeKind.Test, "pops")("output")
