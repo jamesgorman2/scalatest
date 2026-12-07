@@ -4,7 +4,7 @@ Scale: feature.
 
 ## Summary
 
-The test command accepts filtering characters on an `-fJ`, but the filtering characters leave that `-fJ`'s JSON output unchanged. An agent reading the JSON output of a large test command therefore reads every succeeded test and every info and markup message to find what failed. This feature makes the filtering characters on an `-fJ` omit nodes and messages from the JSON output in the file that `-fJ` names, as they omit them from the human-readable output. This feature also makes the JSON output record which filtering characters it was written with.
+The test command accepts filtering characters on an `-fJ`. Without this feature, those filtering characters would leave that `-fJ`'s JSON output unchanged. An agent reading the JSON output of a large test command would then read every succeeded test and every info and markup message to find what failed. This feature makes the filtering characters on an `-fJ` omit nodes and messages from the JSON output in the file that `-fJ` names, as they omit them from the human-readable output. This feature also makes the JSON output record which filtering characters it was written with.
 
 ## Plan
 
