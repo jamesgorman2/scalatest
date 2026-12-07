@@ -4,7 +4,7 @@ Scale: feature.
 
 ## Summary
 
-The test command accepts filtering characters on an `-fJ`, but they leave its JSON output unchanged. An agent reading the JSON output of a large test command therefore reads every succeeded test and every info and markup message to find what failed. This feature makes the filtering characters on an `-fJ` omit nodes and messages from that file's JSON output as they omit them from the human-readable output, and makes the JSON output record which filtering characters it was written with.
+The test command accepts filtering characters on an `-fJ`, but the filtering characters leave that `-fJ`'s JSON output unchanged. An agent reading the JSON output of a large test command therefore reads every succeeded test and every info and markup message to find what failed. This feature makes the filtering characters on an `-fJ` omit nodes and messages from the JSON output in the file that `-fJ` names, as they omit them from the human-readable output. This feature also makes the JSON output record which filtering characters it was written with.
 
 ## Plan
 
@@ -13,21 +13,18 @@ The test command accepts filtering characters on an `-fJ`, but they leave its JS
 ## Spec documents
 
 - [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — the decisions behind this document.
-- [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how both writers share the decisions on what the filtering characters omit.
-- [../SPECIFICATION.md](../SPECIFICATION.md) — the epic's specification. The epic coverage table in § Acceptance criteria cites its requirements.
-
-Terms are defined in `.docs/ubiquitous-language.md`. The human-readable output's filtering, which this feature applies to the JSON output, is defined by `mill-plugin/README.md` § Running the test command, the **Filtering characters** item.
+- [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how the human-readable and JSON writers share one rule for what the filtering characters omit.
+- [../SPECIFICATION.md](../SPECIFICATION.md) — the epic's specification. § Epic coverage cites the epic specification's requirements.
 
 ## Scope
 
-- The consolidation library's JSON writer takes the filtering characters of the `-fJ` that names its output (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, **Write**). The Mill plugin gives each `-fJ`'s JSON writer the filtering characters of that `-fJ` alone.
-- The JSON output omits nodes and messages as the Feature **Filtering characters on JSON output** states. An omitted node's `output` is omitted with it. A node kept as a header is written without its `output`.
-- The JSON root records the filtering characters applied, as the key `filteringCharacters`: an array of one or more strings, each one filtering character, in the order `c`, `x`, `e`, `o`, `m`, `r`. The key is absent where no filtering character was applied. The order does not depend on the order of the characters in the `-fJ`, so `-fJoc` and `-fJco` write the same JSON output.
+- The JSON output omits nodes and messages as the Feature **Filtering characters on JSON output** states.
+- The JSON root records the filtering characters applied as the key `filteringCharacters`. The key's value is an array of one or more strings, one per filtering character, in the order `c`, `x`, `e`, `o`, `m`, `r`. The key is absent where no filtering character was applied.
 - `mill-plugin/consolidated.schema.json` `$defs/root` and `mill-plugin/JSON.md` § Root gain `filteringCharacters`.
-- `mill-plugin/JSON.md` states that the filtering characters of the `-fJ` omit nodes and messages, referencing `mill-plugin/README.md` § Running the test command, and that a run's `testCount` and `summary` (§ Run node, § Summary) count every test whatever the filtering characters omit.
+- `mill-plugin/JSON.md` states that the filtering characters of an `-fJ` omit nodes and messages, and references `mill-plugin/README.md` § Running the test command. `mill-plugin/JSON.md` also states that a run's `summary` (§ Run node, § Summary) counts every test, whatever the filtering characters omit.
 - `mill-plugin/README.md` § Running the test command:
-  - The **Filtering characters** item applies to an `-fJ` as well as to an `-o` or `-f` with `H`. It states that, in the JSON output, an omitted node's `output` is omitted with it and a node kept as a header is written without its `output`. Its statement that the summary line still counts every suite and test stays specific to the human-readable output.
-  - The **`-fJ <path>`** item states that filtering characters omit what the **Filtering characters** item states, and that formatting characters leave the JSON output unchanged. It states that each `-fJ` file with the same filtering characters holds the same JSON output.
+  - The **Filtering characters** item applies to an `-fJ` as well as to an `-o` or `-f` with `H`. Its statement that the summary line still counts every suite and test stays specific to the human-readable output.
+  - The **`-fJ <path>`** item states that filtering characters omit what the **Filtering characters** item states, and that formatting characters leave the JSON output unchanged. The item also states that each file named by an `-fJ` with the same filtering characters holds the same JSON output.
 
 ## Acceptance criteria
 
@@ -37,7 +34,7 @@ Feature: Filtering characters on JSON output
   Rule: Each filtering character omits the nodes and messages it names
 
     Scenario Outline: AC-001 A filtering character omits each node it names
-      Given <kind> `<name>` of suite `StackSpec` is <outcome>
+      Given <kind> `<name>` of suite `StackSpec` has the outcome <outcome>
       And <kind> `<name>` holds no suite, scope or test
       When the consolidation writes the JSON output with the filtering character `<character>`
       Then the JSON output should not show <kind> `<name>`
@@ -61,20 +58,25 @@ Feature: Filtering characters on JSON output
 
   Rule: A node that a filtering character names is kept as a header where a node beneath it is kept
 
-    Background:
-      Given scope `A heap` of suite `HeapSpec` is pending
-      And test `shrinks` in scope `A heap` failed
+    Scenario Outline: AC-003 A <kind> named by a filtering character keeps its outcome where a node beneath it is kept
+      Given <kind> `<name>` of suite `HeapSpec` has the outcome <outcome>
+      And <kind> `<name>` holds only <child>
+      When the consolidation writes the JSON output with the filtering character `<character>`
+      Then the JSON output should show <kind> `<name>` as <outcome>
 
-    Scenario: AC-003 A pending scope holding a failed test keeps its outcome under `r`
-      When the consolidation writes the JSON output with the filtering character `r`
-      Then the JSON output should show scope `A heap` as pending
+      Examples: Each kind of node kept as a header
+        | character | kind  | name       | outcome   | child                     |
+        | r         | scope | A heap     | pending   | the failed test `shrinks` |
+        | c         | test  | runs inner | succeeded | suite `InnerSpec`         |
 
     Scenario: AC-004 A pending scope kept as a header is shown without its alert under `r`
-      Given scope `A heap` sent the alert `heap resized`
+      Given scope `A heap` of suite `HeapSpec` is pending
+      And test `shrinks` in scope `A heap` failed
+      And scope `A heap` sent the alert `heap resized`
       When the consolidation writes the JSON output with the filtering character `r`
       Then the JSON output should not show the alert `heap resized`
 
-  Rule: A scope that has not failed is omitted where filtering characters omit all its child scopes and tests
+  Rule: A scope that has not failed is omitted where it holds child scopes or tests and filtering characters omit them all
 
     Scenario: AC-005 A scope whose only child scope is omitted is itself omitted under `c`
       Given scope `A set` of suite `StackSpec` holds only scope `when empty`
@@ -92,7 +94,8 @@ Feature: Filtering characters on JSON output
 
     Scenario: AC-007 A failed scope is kept where its tests are all omitted under `c`
       Given scope `A repo` of suite `RepoSpec` has failed
-      And every test in scope `A repo` succeeded
+      And scope `A repo` holds only test `saves`
+      And test `saves` succeeded
       When the consolidation writes the JSON output with the filtering character `c`
       Then the JSON output should show scope `A repo`
 
@@ -106,7 +109,8 @@ Feature: Filtering characters on JSON output
 
     Scenario Outline: AC-009 A <node kind> holding only omitted tests is kept under `c`
       Given run 1 of `core.test` ran only suite `CalculatorSuite`
-      And every test of suite `CalculatorSuite` succeeded
+      And suite `CalculatorSuite` holds only test `adds`
+      And test `adds` succeeded
       When the consolidation writes the JSON output with the filtering character `c`
       Then the JSON output should show <node>
 
@@ -118,17 +122,18 @@ Feature: Filtering characters on JSON output
 
   Rule: A run's summary counts every test whatever filtering characters omit
 
-    Scenario: AC-010 A run's summary counts the succeeded tests omitted under `c`
-      Given run 1 of `core.test` ran 2 tests, which both succeeded
-      And run 1 reported a summary counting 2 succeeded tests
+    Scenario: AC-010 A run's summary counts the succeeded test omitted under `c`
+      Given run 1 of `core.test` ran only test `adds`
+      And test `adds` succeeded
+      And run 1 reported a summary counting 1 succeeded test
       When the consolidation writes the JSON output with the filtering character `c`
-      Then the JSON output should show run 1's summary counting 2 succeeded tests
+      Then the JSON output should show run 1's summary counting 1 succeeded test
 
   Rule: The JSON output records the filtering characters it was written with
 
-    Scenario: AC-011 The JSON output written under `c` records `c`
-      When the consolidation writes the JSON output with the filtering character `c`
-      Then the JSON output should record the filtering character `c` as applied
+    Scenario: AC-011 The JSON output records the filtering characters it was written with in their fixed order
+      When the consolidation writes the JSON output with the filtering characters `o` and `c`
+      Then the JSON output should record the filtering characters `c` then `o` as applied
 
     Scenario: AC-012 The JSON output written without filtering characters records none
       When the consolidation writes the JSON output with no filtering character
@@ -158,8 +163,8 @@ Feature: Filtering characters of an output argument writing JSON output
 
 | Epic requirement | Covered by                                 |
 |------------------|--------------------------------------------|
-| R-127a           | AC-001, AC-002, AC-003, AC-004, AC-009     |
-| R-127b           | AC-005, AC-006, AC-007, AC-008             |
+| R-127a           | AC-001, AC-002, AC-003, AC-004             |
+| R-127b           | AC-005, AC-006, AC-007, AC-008, AC-009     |
 | R-138            | AC-013                                     |
 | R-139            | AC-013                                     |
 | R-028            | AC-010, AC-011, AC-012                     |
