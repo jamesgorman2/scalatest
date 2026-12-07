@@ -20,7 +20,7 @@ object JsonOutput {
   }
 
   /** The root's JSON value, without the nodes and messages that `filteringCharacters` omit. */
-  def rootNode(root: ConsolidatedRoot, filteringCharacters: Set[FilteringCharacter] = Set.empty): JsonValue = {
+  def rootNode(root: ConsolidatedRoot, filteringCharacters: Set[FilteringCharacter]): JsonValue = {
     val nodeTreeFilter = new NodeTreeFilter(filteringCharacters)
     objectOf(
       Vector[Field](

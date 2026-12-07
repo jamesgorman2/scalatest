@@ -29,11 +29,11 @@ final class FilteringCharactersOnJsonOutputSpec
       .flatMap(_.get("output").fold(Vector.empty[JsonValue])(_.items))
       .filter(item => item("kind") == text(kind.word) && item.get("message").contains(text(message)))
 
-  private def modulesOf(json: JsonOutputRoot, name: String): Vector[JsonValue] =
-    json.allNodes.filter(found => found("kind") == text("module") && found("name") == text(name))
+  private def modulesOf(json: JsonOutputRoot, name: ModuleName): Vector[JsonValue] =
+    json.allNodes.filter(found => found("kind") == text("module") && found("name") == text(name.value))
 
-  private def runsOf(json: JsonOutputRoot, number: Long, moduleName: String): Vector[JsonValue] =
-    modulesOf(json, moduleName).flatMap(_("contents").items).filter(_("number") == integer(number))
+  private def runsOf(json: JsonOutputRoot, number: RunNumber, moduleName: ModuleName): Vector[JsonValue] =
+    modulesOf(json, moduleName).flatMap(_("contents").items).filter(_("number") == integer(number.value))
 
   private val shrinksFails: BuiltExecution = endedByFailure("""TestFailed(message: "too small")""")
 
@@ -67,7 +67,7 @@ final class FilteringCharactersOnJsonOutputSpec
     )
   )
 
-  private final case class HeaderNode(character: FilteringCharacter, kind: NodeKind, name: String, outcome: String, child: String, node: BuiltNode)
+  private final case class HeaderNode(character: FilteringCharacter, kind: NodeKind, name: String, outcome: String, childDescription: String, node: BuiltNode)
 
   private val nodesKeptAsHeaders = Vector(
     HeaderNode(PendingScopes, NodeKind.Scope, "A heap", "pending", "the failed test `shrinks`", scopeNode("A heap", BuiltExecution.pending)(testNode("shrinks", shrinksFails))),
@@ -81,11 +81,11 @@ final class FilteringCharactersOnJsonOutputSpec
     )
   )
 
-  private final case class NodeNeverOmitted(nodeKind: String, node: String, shown: JsonOutputRoot => Vector[JsonValue])
+  private final case class NodeNeverOmitted(nodeKind: String, description: String, shown: JsonOutputRoot => Vector[JsonValue])
 
   private val nodesNeverOmitted = Vector(
-    NodeNeverOmitted("module", "module `core.test`", modulesOf(_, "core.test")),
-    NodeNeverOmitted("run", "run 1 of `core.test`", runsOf(_, 1L, "core.test")),
+    NodeNeverOmitted("module", "module `core.test`", modulesOf(_, ModuleName("core.test"))),
+    NodeNeverOmitted("run", "run 1 of `core.test`", runsOf(_, RunNumber(1), ModuleName("core.test"))),
     NodeNeverOmitted("suite", "suite `CalculatorSuite`", _.nodes(NodeKind.Suite, "CalculatorSuite"))
   )
 
@@ -125,7 +125,7 @@ final class FilteringCharactersOnJsonOutputSpec
       for (example <- nodesKeptAsHeaders) {
         Scenario(s"A ${example.kind.word} named by a filtering character keeps its outcome where a node beneath it is kept") {
           Given(s"${example.kind.word} `${example.name}` of suite `HeapSpec` has the outcome ${example.outcome}")
-          And(s"${example.kind.word} `${example.name}` holds only ${example.child}")
+          And(s"${example.kind.word} `${example.name}` holds only ${example.childDescription}")
           val run = runHolding(suiteNode("HeapSpec")(example.node))
 
           When(s"the consolidation writes the JSON output with the filtering character `${example.character.character}`")
@@ -218,7 +218,7 @@ final class FilteringCharactersOnJsonOutputSpec
           When("the consolidation writes the JSON output with the filtering character `c`")
           val json = jsonOutputWith(SucceededTests)(run)
 
-          Then(s"the JSON output should show ${example.node}")
+          Then(s"the JSON output should show ${example.description}")
           example.shown(json) should have size 1
         }
       }
@@ -242,7 +242,7 @@ final class FilteringCharactersOnJsonOutputSpec
         val json = jsonOutputWith(SucceededTests)(run)
 
         Then("the JSON output should show run 1's summary counting 1 succeeded test")
-        runsOf(json, 1L, "core.test").map(_("summary")("testsSucceededCount")) shouldBe Vector(integer(1L))
+        runsOf(json, RunNumber(1), ModuleName("core.test")).map(_("summary")("testsSucceededCount")) shouldBe Vector(integer(1L))
       }
     }
   }
