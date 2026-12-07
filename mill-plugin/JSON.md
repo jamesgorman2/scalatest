@@ -4,6 +4,8 @@ The consolidated JSON output is a UTF-8 encoded file containing a single RFC 825
 
 The file holds the consolidated JSON output of one consolidation, such as the file a test command writes for `-fJ <path>`. Its one object is the [Root](#root). A key is present unless its entry says when it is absent. An absent value is left out, never written as `null`. Epoch milliseconds are an integer count of milliseconds since the Unix epoch; a duration is an integer count of milliseconds.
 
+The filtering characters of an `-fJ`, such as `c` in `-fJc <path>`, omit nodes and messages from its file. [README.md](README.md) § Running the test command states what each omits. A node or message they omit is absent from every `contents` and `output`. The root's `filteringCharacters` records them.
+
 ## Root
 
 The consolidation as a whole, holding its modules.
@@ -87,7 +89,7 @@ One run's own state, including how the run ended, and its top-level suites. Besi
 - `startedAt` — integer, epoch milliseconds: the time of the run's `RunStarting`.
 - `endedAt` — integer, epoch milliseconds: the time of the run's `RunCompleted`, `RunStopped` or `RunAborted`. Absent where the run reported none of these.
 - `duration` — integer, milliseconds: the duration that the run's `RunCompleted`, `RunStopped` or `RunAborted` carries. Absent where that event carries none. Present only where `endedAt` is.
-- `summary` — [Summary](#summary) object: the summary that the run's `RunCompleted`, `RunStopped` or `RunAborted` carries. Absent where that event carries none. Present only where `endedAt` is.
+- `summary` — [Summary](#summary) object: the summary that the run's `RunCompleted`, `RunStopped` or `RunAborted` carries. It counts every test, whatever the filtering characters omit. Absent where that event carries none. Present only where `endedAt` is.
 - `contents` — array of [Test node](#test-node) objects: the run's top-level suites. Empty where it has none.
 - `output` — array of one or more items, each a [Message](#message) or a [Captured output](#captured-output) item, told apart by `kind`: the messages sent outside any suite and the output captured against the run, in one sequence in the order they were received. Absent where there is none.
 
@@ -104,7 +106,7 @@ A run's discovery of its suites, from its `DiscoveryStarting` and `DiscoveryComp
 
 ## Summary
 
-ScalaTest's own counts for a run, as its closing event's summary gives them. Every key is an integer.
+ScalaTest's own counts for a run, as its closing event's summary gives them. They count every test, suite and scope, whatever the filtering characters omit. Every key is an integer.
 
 - `testsSucceededCount` — the number of tests that succeeded.
 - `testsFailedCount` — the number of tests that failed.

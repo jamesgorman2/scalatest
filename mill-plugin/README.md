@@ -231,7 +231,7 @@ For example, `mill scalatest/test core.test util.test`.
   - Two `-f` name one file where their paths, each resolved against the workspace root, are the same once their `.` and `..` segments are removed.
 - **An `-o` with `H`, such as `-oH` or `-oHP`, or no `-o`**: stdout holds the human-readable output, in colour unless the `-o` holds `w`, with durations where it holds `d`, and without the nodes and messages its filtering characters omit. Stdout is written after every `-f` file.
 - **An `-o` without `H`**, such as a bare `-o`, `-oP` or `-ow`: stdout holds no consolidated output. The tests still run and decide the result.
-- **`-fJ <path>`**: once every run has ended, the file at `<path>` holds the JSON output ([JSON.md](JSON.md)), whatever the tests' outcomes. Each `-fJ` file holds the same JSON output. Formatting and filtering characters on an `-fJ`, such as `-fJwc <path>`, leave its JSON output unchanged.
+- **`-fJ <path>`**: once every run has ended, the file at `<path>` holds the JSON output ([JSON.md](JSON.md)), whatever the tests' outcomes. Its filtering characters, such as `c` in `-fJwc <path>`, omit what the **Filtering characters** item (below) states. Its formatting characters, such as `w`, leave its JSON output unchanged. Each file named by an `-fJ` with the same filtering characters holds the same JSON output.
 - **An `-f` with `H`, such as `-fH <path>` or `-fHP <path>`**: once every run has ended, the file at `<path>` holds the human-readable output as an `-o` with the same characters writes it to stdout, without Mill's prefix, such as `1] `. Colour is written as ANSI escape codes. Each line ends with the platform's line separator.
 - **`w`** on an `-o` or `-f` with `H`: the human-readable output has no colour of its own. Escape codes that the tests write, such as in a test's stdout or in a message, are still written as they are.
   - Without `w`, each failed node's own lines are red. A node's own lines are:
@@ -247,7 +247,7 @@ For example, `mill scalatest/test core.test util.test`.
   - a run whose `RunCompleted`, `RunStopped` or `RunAborted` carries a duration, such as `Run 1: (850 milliseconds)`;
   - a suite or test whose closing event carries a duration;
   - a scope that has both an opening event and a closing event ([JSON.md](JSON.md) § Test node).
-- **Filtering characters** on an `-o` or `-f` with `H`: each omits one kind of node or message from the human-readable output:
+- **Filtering characters** on an `-o` or `-f` with `H`, or on an `-fJ`: each omits one kind of node or message from the human-readable or JSON output:
   - `c` omits succeeded tests. Where a test was executed more than once, it omits each execution that succeeded.
   - `x` omits ignored tests.
   - `e` omits pending tests.
@@ -258,7 +258,7 @@ For example, `mill scalatest/test core.test util.test`.
   - A scope that has failed is kept where the characters omit all its children, such as, under `c`, a scope whose tests all succeeded and that was open when its run aborted. A scope that has not failed is omitted, at any depth, where all its child scopes and tests are omitted. A scope with no child scope or test is kept unless a character names it.
   - Modules, runs and suites are never omitted.
   - The messages of an omitted node, or of a node kept as a header, are omitted. No character names a note or an alert, so these are omitted only where their node is omitted or kept as a header.
-  - The summary line still counts every suite and test.
+  - The human-readable output's summary line still counts every suite and test.
 - **An `-fH` or `-fJ` file**: a relative path resolves against the workspace root, the folder holding `build.mill`. Missing parent folders are created. Once the arguments are accepted, any file already at `<path>` is deleted. An `-fP` file is neither deleted nor written.
 - **`--`**: the arguments after it are read as `mill <module>.testOnly` reads its arguments: class globs, then framework arguments after a second `--`. For example, `mill scalatest/test core.test -- -- -n samples.Fast`. The test command accepts a framework argument only in one of these forms:
   - `-D` with a config map entry joined to it, such as `-Dcolour=blue`;
