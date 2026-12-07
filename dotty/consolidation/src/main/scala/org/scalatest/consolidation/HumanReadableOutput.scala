@@ -160,7 +160,6 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
     val messages = kept.shownMessages
     def messagesAfter(childrenBefore: Int): Vector[OutputLine] =
       shownMessageLines(messages.filter(_.childrenBefore == childrenBefore).map(_.message), depth)
-    // A collapsed node's children are not shown.
     if (kept.node.execution.isCollapsed)
       shownMessageLines(messages.map(_.message), depth)
     else {

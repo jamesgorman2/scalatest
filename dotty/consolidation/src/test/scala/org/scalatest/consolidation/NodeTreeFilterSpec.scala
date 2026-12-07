@@ -28,15 +28,17 @@ final class NodeTreeFilterSpec extends AnyWordSpec with should.Matchers with Con
         childEntriesOf(filtered) shouldBe Vector(None, Some(pops))
       }
     }
-    "a collapsed scope holds a test that did not run" should {
-      "give the scope a kept entry for that test" in {
+    "a filtering character omits the first of a collapsed scope's two tests" should {
+      "give each test an entry in order: omitted for the first, and holding the unchanged node for the second" in {
         val partlyRunSpec = assembledTopLevelSuites(
-          suiteNode("PartlyRunSpec", abortedByRuntimeException("database unreachable"))(scopeNode("A repo", BuiltExecution.aborted)(testNode("read", BuiltExecution.notRun)))
+          suiteNode("PartlyRunSpec", abortedByRuntimeException("database unreachable"))(
+            scopeNode("A repo", BuiltExecution.aborted)(testNode("peeks", BuiltExecution.ignored).copy(ignored = true), testNode("read", BuiltExecution.notRun))
+          )
         )
         val aRepo = nodeNamedAmong(partlyRunSpec, "A repo")
         val read = nodeNamedAmong(partlyRunSpec, "read")
-        val filtered = new NodeTreeFilter(everyFilteringCharacter).filtered(aRepo)
-        childEntriesOf(filtered) shouldBe Vector(Some(read))
+        val filtered = new NodeTreeFilter(Set(FilteringCharacter.IgnoredTests)).filtered(aRepo)
+        childEntriesOf(filtered) shouldBe Vector(None, Some(read))
       }
     }
     "a run's output holds only captured lines" should {
