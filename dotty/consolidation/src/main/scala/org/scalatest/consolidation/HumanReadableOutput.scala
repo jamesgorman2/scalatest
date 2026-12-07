@@ -160,12 +160,12 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
     val messages = kept.shownMessages
     def renderedLines(placedMessages: Vector[PlacedMessage]): Vector[OutputLine] =
       placedMessages.flatMap(placed => messageLines(placed.message, depth))
-    def messagesAfter(childrenBefore: Int): Vector[OutputLine] = renderedLines(messages.filter(_.childrenBefore == childrenBefore))
+    def messageLinesAfter(childrenBefore: Int): Vector[OutputLine] = renderedLines(messages.filter(_.childrenBefore == childrenBefore))
     if (kept.node.execution.isCollapsed)
       renderedLines(messages)
     else {
       val childLines = kept.children.map(nodeLines(_, depth))
-      childLines.zipWithIndex.flatMap((lines, childrenBefore) => messagesAfter(childrenBefore) ++ lines) ++ messagesAfter(childLines.size)
+      childLines.zipWithIndex.flatMap((lines, childrenBefore) => messageLinesAfter(childrenBefore) ++ lines) ++ messageLinesAfter(childLines.size)
     }
   }
 
