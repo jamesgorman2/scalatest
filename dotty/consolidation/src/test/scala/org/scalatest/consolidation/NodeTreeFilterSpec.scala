@@ -19,6 +19,12 @@ final class NodeTreeFilterSpec extends AnyWordSpec with should.Matchers with Con
       case FilteredNode.Omitted => None
     }
 
+  private def isHeaderOf(filtered: FilteredNode): Boolean =
+    filtered match {
+      case kept: FilteredNode.Kept => kept.isHeader
+      case FilteredNode.Omitted => fail("the node is omitted")
+    }
+
   "A node tree filter" when {
     "a filtering character omits the first of a suite's two tests" should {
       "give each test an entry in order: omitted for the first, and holding the unchanged node for the second" in {
@@ -39,6 +45,20 @@ final class NodeTreeFilterSpec extends AnyWordSpec with should.Matchers with Con
         val read = nodeNamedAmong(partlyRunSpec, "read")
         val filtered = new NodeTreeFilter(Set(FilteringCharacter.IgnoredTests)).filtered(aRepo)
         childEntriesOf(filtered) shouldBe Vector(None, Some(read))
+      }
+    }
+    "a filtering character names a scope that holds a kept test" should {
+      "keep the scope as a header" in {
+        val queueSpec = assembledTopLevelSuites(suiteNode("QueueSpec")(scopeNode("A queue", BuiltExecution.pending)(testNode("enqueues", BuiltExecution.succeeded))))
+        val aQueue = nodeNamedAmong(queueSpec, "A queue")
+        isHeaderOf(new NodeTreeFilter(Set(FilteringCharacter.PendingScopes)).filtered(aQueue)) shouldBe true
+      }
+    }
+    "no filtering character names a scope that holds a kept test" should {
+      "keep the scope, not as a header" in {
+        val queueSpec = assembledTopLevelSuites(suiteNode("QueueSpec")(scopeNode("A queue", BuiltExecution.succeeded)(testNode("enqueues", BuiltExecution.succeeded))))
+        val aQueue = nodeNamedAmong(queueSpec, "A queue")
+        isHeaderOf(new NodeTreeFilter(Set(FilteringCharacter.PendingScopes)).filtered(aQueue)) shouldBe false
       }
     }
     "a run's output holds only captured lines" should {
