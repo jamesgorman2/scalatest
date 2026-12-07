@@ -245,7 +245,7 @@
           "$ref": "#/$defs/milliseconds"
         },
         "summary": {
-          "description": "The summary that the run's `RunCompleted`, `RunStopped` or `RunAborted` carries. Absent where that event carries none.",
+          "description": "The summary that the run's `RunCompleted`, `RunStopped` or `RunAborted` carries. It counts every test, whatever the filtering characters omit. Absent where that event carries none.",
           "$ref": "#/$defs/summary"
         },
         "contents": {
@@ -254,7 +254,7 @@
           "items": { "$ref": "#/$defs/testNode" }
         },
         "output": {
-          "description": "The messages sent outside any suite and the output captured against the run, in one sequence in the order they were received. Absent where there is none.",
+          "description": "The messages sent outside any suite and the output captured against the run, in one sequence in the order they were received. Absent where there is none, or where the filtering characters omit all of it.",
           "type": "array",
           "minItems": 1,
           "items": {
@@ -301,7 +301,7 @@
       "additionalProperties": false
     },
     "summary": {
-      "description": "ScalaTest's own counts for a run, as its closing event's summary gives them.",
+      "description": "ScalaTest's own counts for a run, as its closing event's summary gives them. They count every test and pending scope, whatever the filtering characters omit.",
       "type": "object",
       "properties": {
         "testsSucceededCount": {
@@ -410,12 +410,12 @@
           "type": "string"
         },
         "contents": {
-          "description": "The node's children: a suite's nested suites, scopes and tests, a scope's scopes and tests, or the suites a test ran. Empty where it has none.",
+          "description": "The node's children: a suite's nested suites, scopes and tests, a scope's scopes and tests, or the suites a test ran. Empty where it has none, or where the filtering characters omit them all.",
           "type": "array",
           "items": { "$ref": "#/$defs/testNode" }
         },
         "output": {
-          "description": "The node's messages and the output captured against it, in one sequence in the order they were sent or written. Absent where there is none.",
+          "description": "The node's messages and the output captured against it, in one sequence in the order they were sent or written. Absent where there is none, or where the filtering characters omit all of it.",
           "type": "array",
           "minItems": 1,
           "items": {
