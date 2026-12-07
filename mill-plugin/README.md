@@ -247,7 +247,7 @@ For example, `mill scalatest/test core.test util.test`.
   - a run whose `RunCompleted`, `RunStopped` or `RunAborted` carries a duration, such as `Run 1: (850 milliseconds)`;
   - a suite or test whose closing event carries a duration;
   - a scope that has both an opening event and a closing event ([JSON.md](JSON.md) § Test node).
-- **Filtering characters** on an `-o` or `-f` with `H`, or on an `-fJ`: each omits one kind of node or message from the human-readable or JSON output:
+- **Filtering characters** on an `-o` or `-f` with `H`, or on an `-fJ`: each omits one kind of node or message from the output it names:
   - `c` omits succeeded tests. Where a test was executed more than once, it omits each execution that succeeded.
   - `x` omits ignored tests.
   - `e` omits pending tests.

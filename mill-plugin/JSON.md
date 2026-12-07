@@ -4,7 +4,7 @@ The consolidated JSON output is a UTF-8 encoded file containing a single RFC 825
 
 The file holds the consolidated JSON output of one consolidation, such as the file a test command writes for `-fJ <path>`. Its one object is the [Root](#root). A key is present unless its entry says when it is absent. An absent value is left out, never written as `null`. Epoch milliseconds are an integer count of milliseconds since the Unix epoch; a duration is an integer count of milliseconds.
 
-The filtering characters of an `-fJ`, such as `c` in `-fJc <path>`, omit nodes and messages from its file. [README.md](README.md) § Running the test command states what each omits. A node or message they omit is absent from every `contents` and `output`. The root's `filteringCharacters` records them.
+The filtering characters of an `-fJ`, such as `c` in `-fJc <path>`, omit nodes and messages from every `contents` and `output` in its file. The root's `filteringCharacters` records the characters, and [README.md](README.md) § Running the test command states what each omits.
 
 ## Root
 
