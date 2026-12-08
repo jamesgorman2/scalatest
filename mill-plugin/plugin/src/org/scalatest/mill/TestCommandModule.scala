@@ -30,7 +30,7 @@ object TestCommandModule extends ExternalModule {
    */
   def test(evaluator: Evaluator, arguments: mainargs.Leftover[String]): Task.Command[Unit] =
     Task.Command(exclusive = true) {
-      TestCommand.run(evaluator, arguments.value, Task.ctx())
+      TestCommand.run(evaluator, Task.ctx())(_ => arguments.value)
     }
 
   lazy val millDiscover: Discover = Discover[this.type]

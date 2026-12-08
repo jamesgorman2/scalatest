@@ -238,6 +238,7 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
         classOf[Consolidation.StdoutLetters],
         classOf[Consolidation.FileLetters],
         classOf[Consolidation.FileLettersWithoutPath],
+        classOf[Consolidation.FollowedByCharacters[?]],
         classOf[Consolidation.WithoutColourCharacter[?]],
         classOf[Consolidation.DurationsCharacter[?]],
         classOf[Consolidation.FilteringCharacters[?]],

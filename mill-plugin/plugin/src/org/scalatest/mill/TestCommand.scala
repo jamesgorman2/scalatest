@@ -2,6 +2,7 @@ package org.scalatest.mill
 
 import java.io.PrintStream
 import java.nio.charset.Charset
+import java.nio.file.Path
 import java.time.Instant
 import mill.api.BuildCtx
 import mill.api.BuildInfo
@@ -15,7 +16,11 @@ import org.scalatest.consolidation.BuildTool
 
 private[mill] object TestCommand {
 
-  def run(evaluator: Evaluator, arguments: Seq[String], ctx: TaskCtx): Result[Unit] = {
+  // `ownFolder` is the folder in Mill's output folder of the module whose command runs: the parent of the command's
+  // `dest` folder. The module folders sit under `modules/` in it.
+  def run(evaluator: Evaluator, ctx: TaskCtx)(argumentsIn: Path => Seq[String]): Result[Unit] = {
+    val ownFolder = ctx.dest / os.up
+    val arguments = argumentsIn(ownFolder.toNIO)
     val stdout = ctx.log.streams.out
     val originalStreams = SystemStreams.current.value
     val capture = new TaskOutputCapture(new MillTaskOutputConsole(ctx.log, originalStreams))
@@ -27,7 +32,7 @@ private[mill] object TestCommand {
         withPartialLinesPassed,
         BuildCtx.workspaceRoot.toNIO,
         ConsolidatedOutputFile(_, _),
-        module => ModuleFolder.cleared((ctx.dest / os.up / "modules").toNIO, module),
+        module => ModuleFolder.cleared((ownFolder / "modules").toNIO, module),
         line => stdout.println(line),
         BuildTool("Mill", BuildInfo.millVersion),
         System.lineSeparator(),

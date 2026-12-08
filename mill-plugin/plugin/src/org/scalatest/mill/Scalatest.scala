@@ -25,7 +25,8 @@ object Scalatest {
     val J: Json = new Json("")
 
     /** Starts an argument value holding the module selectors, such as `__.it`. */
-    def select(first: String, rest: String*): Arguments = new Arguments(Settings(moduleSelectors = (first +: rest).toVector))
+    def select(first: String, rest: String*): Arguments =
+      new Arguments(Settings(moduleSelectors = (first +: rest).map(ModuleSelectorArgument(_)).toVector))
 
     /** Starts an argument value selecting the test modules, such as `core.it`. */
     inline def select(first: mill.javalib.TestModule, rest: mill.javalib.TestModule*): Arguments =
@@ -36,7 +37,7 @@ object Scalatest {
 
       /** Adds the module selectors, such as `__.it`. */
       def select(first: String, rest: String*): Arguments =
-        new Arguments(settings.copy(moduleSelectors = settings.moduleSelectors ++ (first +: rest)))
+        changed(current => current.copy(moduleSelectors = current.moduleSelectors ++ (first +: rest).map(ModuleSelectorArgument(_))))
 
       /** Adds the test modules, such as `core.it`. */
       inline def select(first: mill.javalib.TestModule, rest: mill.javalib.TestModule*): Arguments =
@@ -85,11 +86,12 @@ object Scalatest {
       def fileReporter(letters: FileLettersWithoutPath): Arguments = f(letters)
 
       /** Adds the class globs, such as `samples.Ledger*`. */
-      def classes(first: String, rest: String*): Arguments = new Arguments(settings.copy(classGlobs = settings.classGlobs ++ (first +: rest)))
+      def classes(first: String, rest: String*): Arguments =
+        changed(current => current.copy(classGlobs = current.classGlobs ++ (first +: rest).map(ClassGlob(_))))
 
       /** Adds a `-D` for each key and value. A later value for a key replaces the earlier one. */
       def D(first: (String, String), rest: (String, String)*): Arguments =
-        new Arguments(settings.copy(configMapEntries = settings.configMapEntries ++ (first +: rest)))
+        changed(current => current.copy(configMapEntries = current.configMapEntries ++ (first +: rest)))
 
       /** Adds a `-D` for each key and value. A later value for a key replaces the earlier one. */
       def config(first: (String, String), rest: (String, String)*): Arguments = D(first, rest*)
@@ -107,7 +109,7 @@ object Scalatest {
       def excludeTags(tag: String): Arguments = l(tag)
 
       /** Sets the `-P` thread count, replacing any earlier one. */
-      def P(threadCount: Int): Arguments = new Arguments(settings.copy(threadCount = Some(threadCount)))
+      def P(threadCount: Int): Arguments = changed(_.copy(threadCount = Some(threadCount)))
 
       /** Sets the `-P` thread count, replacing any earlier one. */
       def parallel(threadCount: Int): Arguments = P(threadCount)
@@ -137,35 +139,35 @@ object Scalatest {
       def testNameSubstring(substring: String): Arguments = z(substring)
 
       /** Sets the `-F` span scale factor, replacing any earlier one. */
-      def F(factor: Double): Arguments = new Arguments(settings.copy(spanScaleFactor = Some(factor)))
+      def F(factor: Double): Arguments = changed(_.copy(spanScaleFactor = Some(factor)))
 
       /** Sets the `-F` span scale factor, replacing any earlier one. */
       def spanScaleFactor(factor: Double): Arguments = F(factor)
 
       /** Sets the `-T` test sorting timeout, in seconds, replacing any earlier one. */
-      def T(timeout: Double): Arguments = new Arguments(settings.copy(testSortingTimeout = Some(timeout)))
+      def T(timeout: Double): Arguments = changed(_.copy(testSortingTimeout = Some(timeout)))
 
       /** Sets the `-T` test sorting timeout, in seconds, replacing any earlier one. */
       def testSortingTimeout(timeout: Double): Arguments = T(timeout)
 
       /** Sets the `-S` seed, replacing any earlier one. */
-      def S(seed: Long): Arguments = new Arguments(settings.copy(seed = Some(seed)))
+      def S(seed: Long): Arguments = changed(_.copy(seed = Some(seed)))
 
       /** Sets the `-S` seed, replacing any earlier one. */
       def seed(seed: Long): Arguments = S(seed)
 
       /** Sets the `-W` slowpoke delay and period, in seconds, replacing any earlier ones. */
-      def W(delay: Int, period: Int): Arguments = new Arguments(settings.copy(slowpokeDetection = Some(SlowpokeDetection(delay, period))))
+      def W(delay: Int, period: Int): Arguments = changed(_.copy(slowpokeDetection = Some(SlowpokeDetection(delay, period))))
 
       /** Sets the `-W` slowpoke delay and period, in seconds, replacing any earlier ones. */
       def slowpokeDetection(delay: Int, period: Int): Arguments = W(delay, period)
 
       /** The test command's arguments, where `shortcutFolder` is the test command shortcut's own folder in Mill's output folder. */
       private[mill] def forTestCommand(shortcutFolder: Path): Seq[String] =
-        settings.moduleSelectors ++
+        settings.moduleSelectors.map(_.text) ++
           settings.stdout.map(_.argument) ++
           settings.outputFiles.flatMap(_.arguments(shortcutFolder)) ++
-          separated(settings.classGlobs, frameworkArguments)
+          afterSeparators
 
       private def frameworkArguments: Seq[String] =
         settings.configMapEntries.map((key, value) => s"${AllowedFlag.ConfigMapEntry.text}$key=$value").toSeq ++
@@ -178,22 +180,26 @@ object Scalatest {
 
       private def flagged[A](flag: AllowedFlag, number: Option[A]): Seq[String] = number.toSeq.flatMap(value => Seq(flag.text, value.toString))
 
-      private def separated(classGlobs: Seq[String], frameworkArguments: Seq[String]): Seq[String] = {
+      private def afterSeparators: Seq[String] = {
         val separator = TestCommandArguments.separator
-        if (frameworkArguments.nonEmpty)
-          (separator +: classGlobs) ++ (separator +: frameworkArguments)
+        val classGlobs = settings.classGlobs.map(_.text)
+        val givenFrameworkArguments = frameworkArguments
+        if (givenFrameworkArguments.nonEmpty)
+          (separator +: classGlobs) ++ (separator +: givenFrameworkArguments)
         else if (classGlobs.nonEmpty)
           separator +: classGlobs
         else
           Nil
       }
 
-      private def withStdout(stdout: StdoutReporter): Arguments = new Arguments(settings.copy(stdout = Some(stdout)))
+      private def withStdout(stdout: StdoutReporter): Arguments = changed(_.copy(stdout = Some(stdout)))
 
-      private def withFile(file: FileReporter): Arguments = new Arguments(settings.copy(outputFiles = settings.outputFiles :+ file))
+      private def withFile(file: FileReporter): Arguments = changed(current => current.copy(outputFiles = current.outputFiles :+ file))
 
       private def withTestSelection(flag: AllowedFlag, value: String): Arguments =
-        new Arguments(settings.copy(testSelections = settings.testSelections :+ TestSelection(flag, value)))
+        changed(current => current.copy(testSelections = current.testSelections :+ TestSelection(flag, value)))
+
+      private def changed(change: Settings => Settings): Arguments = new Arguments(change(settings))
     }
 
     /** The output letters, and formatting and filtering characters, of an output argument. */
@@ -216,25 +222,27 @@ object Scalatest {
       private[mill] def fileName: String
     }
 
-    /** Output letters that `w` may follow: all but `J`. */
-    sealed trait WithoutColourCharacter[Letters] {
+    /** Output letters that a formatting or filtering character may follow. */
+    sealed trait FollowedByCharacters[Letters] {
       protected def withCharacter(character: Char): Letters
+    }
+
+    /** Output letters that `w` may follow: all but `J`. */
+    sealed trait WithoutColourCharacter[Letters] extends FollowedByCharacters[Letters] {
 
       /** Without colour. */
       def w: Letters = withCharacter('w')
     }
 
     /** Output letters that `d` may follow: those holding `H`. */
-    sealed trait DurationsCharacter[Letters] {
-      protected def withCharacter(character: Char): Letters
+    sealed trait DurationsCharacter[Letters] extends FollowedByCharacters[Letters] {
 
       /** With durations. */
       def d: Letters = withCharacter('d')
     }
 
     /** Output letters that a filtering character may follow: all but `P` alone. */
-    sealed trait FilteringCharacters[Letters] {
-      protected def withCharacter(character: Char): Letters
+    sealed trait FilteringCharacters[Letters] extends FollowedByCharacters[Letters] {
 
       /** Omits succeeded tests. */
       def c: Letters = withCharacter('c')
@@ -354,10 +362,10 @@ object Scalatest {
      * @param testSelections in call order
      */
     private[Consolidation] final case class Settings(
-        moduleSelectors: Vector[String],
+        moduleSelectors: Vector[ModuleSelectorArgument],
         stdout: Option[StdoutReporter] = None,
         outputFiles: Vector[FileReporter] = Vector.empty,
-        classGlobs: Vector[String] = Vector.empty,
+        classGlobs: Vector[ClassGlob] = Vector.empty,
         configMapEntries: VectorMap[String, String] = VectorMap.empty,
         threadCount: Option[Int] = None,
         testSelections: Vector[TestSelection] = Vector.empty,

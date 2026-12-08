@@ -20,8 +20,7 @@ trait TestCommandShortcut extends DefaultTaskModule {
   /** Runs the test command with `arguments`. */
   def runTestCommand(evaluator: Evaluator): Task.Command[Unit] =
     Task.Command(exclusive = true) {
-      val ctx = Task.ctx()
-      TestCommand.run(evaluator, arguments.forTestCommand((ctx.dest / os.up).toNIO), ctx)
+      TestCommand.run(evaluator, Task.ctx())(arguments.forTestCommand)
     }
 
   // Final and declared without `override`, so that a module mixing in a test module trait, whose default task is
