@@ -67,9 +67,9 @@ object plugin extends PluginScalaModule, PublishModule {
     def sources: T[Seq[PathRef]] = Task { super.sources() ++ sharedSteps() }
   }
 
-  // Compiles against the Mill and os-lib classes that the plugin compiles against: Scala's overload resolution needs the
-  // parameter types of every overload, so a test can call the `String` form of a method only where the types its inline
-  // overloads name are on the compile classpath. Runs with no os-lib and no Mill beyond `mill-core-api-daemon` and its
+  // Compiles against the Mill and os-lib classes that the plugin compiles against. Scala needs the parameter types of
+  // every overload to resolve a call, so without them a test cannot call the `String` form of a method whose inline
+  // overloads take a Mill or os-lib type. Runs with no os-lib and no Mill beyond `mill-core-api-daemon` and its
   // dependencies.
   object test extends SharedStepsTests {
     def compileMvnDeps: T[Seq[Dep]] = Task { plugin.compileMvnDeps() }
@@ -81,11 +81,9 @@ object plugin extends PluginScalaModule, PublishModule {
     )
   }
 
-  // Tests of the classes in `mill.scalatest` and of `TestCommand`'s binding of the test command's own streams, which
-  // need the Mill classes that the plugin compiles against when they run. They are kept out of `plugin.test`, which
-  // compiles against those classes but runs with no os-lib and no Mill beyond `mill-core-api-daemon` and its
-  // dependencies. A class tested there that uses another Mill type, or any os-lib type, compiles, then fails its tests
-  // when they run.
+  // Tests of the classes in `mill.scalatest` and of `TestCommand`'s binding of the test command's own streams. They need
+  // the Mill classes that the plugin compiles against at run time, so they are kept out of `plugin.test`, where they
+  // would compile but fail.
   // `mill-core-internal` gives the tests Mill's `PrefixLogger`, which Mill's evaluation puts over the logger it is passed.
   object millTest extends SharedStepsTests {
     def mvnDeps: T[Seq[Dep]] = Task {
