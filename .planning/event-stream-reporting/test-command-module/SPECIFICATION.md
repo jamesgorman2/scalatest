@@ -12,7 +12,6 @@ A build's groups of tests, such as its integration tests or its performance test
 
 ## Spec documents
 
-- [../SPECIFICATION.md](../SPECIFICATION.md) — the epic's specification. This specification's § Epic coverage lists the acceptance criteria that address each epic requirement.
 - [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — why a build gives a test command shortcut its arguments as one typed value, why each test command shortcut keeps its own module folders, and why a later call of some methods replaces the earlier call.
 - [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how the argument value is built and converted, and how a test command shortcut's default task runs the test command.
 - [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md) — why `select` expands a module reference in the build's own code, and why the argument value converts to strings that the test command parses.
@@ -21,49 +20,53 @@ A build's groups of tests, such as its integration tests or its performance test
 
 - A *test command shortcut* is a module that a build defines to set a test command's arguments. A `mill` command naming only a test command shortcut runs the test command with the arguments the shortcut sets.
 - The test command treats the arguments a test command shortcut sets as it treats the arguments given to `mill scalatest/test`, including the arguments it refuses (`mill-plugin/README.md` § Running the test command), such as a thread count below 1, a `-D` entry with an empty key, two `-f` that name one file, as `.f(J).f(J.c)` do, or a module selector that resolves to no test module.
-- A build gives a test command shortcut its arguments as one value, written as a chain of calls that starts at `Scalatest.Consolidation.select`, such as `Scalatest.Consolidation.select(core.it).n("samples.Slow").f(J, "reports/integration.json")`. Each call returns a new value, and the value it is called on is unchanged.
+- A build gives a test command shortcut its arguments as one value, the *argument value*, written as a chain of calls that starts at `Scalatest.Consolidation.select`, such as `Scalatest.Consolidation.select(core.it).n("samples.Slow").f(J, "reports/integration.json")`. Each call returns a new argument value, and the argument value it is called on is unchanged. A test command shortcut *starts from* an argument value that the build defines elsewhere where the shortcut's own argument value is a chain of calls on that value.
+- A build makes one of its modules a test command shortcut by mixing in the plugin's trait `org.scalatest.mill.TestCommandShortcut` and defining the trait's one abstract member, `arguments`, to return the shortcut's argument value. A build in which a test module mixes in `TestCommandShortcut` fails to compile.
 - Each call names the argument it sets, and takes the argument's values as typed values, not as strings in the test command's syntax. For example, `.n("samples.Slow")` sets the framework argument that selects the tests tagged `samples.Slow`, which `mill scalatest/test` takes as the strings `-n samples.Slow`.
-- The value holds four kinds of argument:
+- The argument value holds four kinds of argument:
   - **Module selectors.** `select` takes one or more test modules as references in the build's code, such as `core.it`, `foo("2.13").test` for the cross module `foo` at `2.13`, or, in `build.mill`, `build.util.it` for the module `it` in the folder `util`. `select` also takes one or more module selectors as strings, such as `select("__.it")`. The chain's first `select` takes at least one module or module selector.
-  - **Output arguments.** `.o` sets the `-o`, and `.f` an `-f`. Each takes the argument's output letters and characters as one value: `H`, `P` or `J` for one output letter, or `P.H` or `H.P` for `H` with `P`, followed by its formatting and filtering characters as members, in any order, such as `P.H.w` or `J.c`. `Scalatest.Consolidation` holds `H`, `P` and `J`.
-    - `w` follows any output letters but `J`. `d` follows output letters that hold `H`. A filtering character follows any output letters but `P` alone.
+  - **Output arguments.** `.o` sets the `-o`, and `.f` an `-f`. Each takes one value holding the argument's output letters and characters. The value starts with its output letters: `H`, `P`, `J`, or `P.H` or `H.P` for `H` with `P`. Each formatting or filtering character follows the letters after a `.`, in any order, such as `P.H.w` or `J.c`. `Scalatest.Consolidation` holds `H`, `P` and `J`.
+    - A chain may put `w` after any output letters except `J`.
+    - A chain may put `d` only after output letters that hold `H`.
+    - A chain may put a filtering character after any output letters except `P` alone.
     - `.o` takes `H`, `P`, or `H` with `P`. `.o()` sets an `-o` with no output letter. A chain without `.o` sets no `-o`.
-    - `.f` takes `J`, `H`, `P`, or `H` with `P`, then a path, such as `.f(J.c, "reports/integration.json")`. `.fileReporter` takes the path first, such as `.fileReporter("reports/integration.json", J.c)`. A path is a `String`, an `os.Path` or an `os.SubPath`. A relative path resolves against the workspace root.
+    - `.f` takes `J`, `H`, `P`, or `H` with `P`, then a path, such as `.f(J.c, "reports/integration.json")`. A path is a `String`, an `os.Path` or an `os.SubPath`. A relative path resolves against the workspace root.
     - `.f` without a path takes `J`, `H`, or `H` with `P`, and names the file `consolidated.json` for `J`, or `consolidated.txt` otherwise, in the shortcut's own folder in Mill's output folder, such as `out/integrationTests/consolidated.json` for the shortcut `integrationTests`.
+    - `.fileReporter` takes the same values as `.f`, with the path first where it takes one, such as `.fileReporter("reports/integration.json", J.c)` or `.fileReporter(J)`.
   - **Class globs.** `.classes` sets class globs, such as `.classes("samples.LedgerWrite*")`.
-  - **Framework arguments.** Each flag that the test command passes on has a method named for the flag, and an alias with the name ScalaTest's `Runner` gives the flag's setting.
+  - **Framework arguments.** Each framework argument in the table below has a method named for its flag, such as `.n`. Each framework argument also has an alias, named as ScalaTest's `Runner` names the flag's setting, such as `.includeTags`.
 - Each argument is set by these methods:
 
-  | Argument         | Method     | Alias                 | Takes                                         | A later call                                         |
-  |------------------|------------|-----------------------|-----------------------------------------------|------------------------------------------------------|
-  | module selectors | `select`   |                       | one or more test modules, or `String`s        | adds                                                 |
-  | `-o`             | `.o`       | `.stdoutReporter`     | output letters and characters, or nothing     | replaces the earlier call                            |
-  | `-f`             | `.f`       | `.fileReporter`       | output letters and characters, and a path     | adds                                                 |
-  | class globs      | `.classes` |                       | one or more `String`s                         | adds                                                 |
-  | `-D`             | `.D`       | `.config`             | one or more pairs of `String`s, key and value | adds; an entry replaces an earlier entry for its key |
-  | `-n`             | `.n`       | `.includeTags`        | a `String`                                    | adds                                                 |
-  | `-l`             | `.l`       | `.excludeTags`        | a `String`                                    | adds                                                 |
-  | `-P`             | `.P`       | `.parallel`           | an `Int`, the thread count                    | replaces the earlier call                            |
-  | `-m`             | `.m`       | `.membersOnly`        | a `String`                                    | adds                                                 |
-  | `-w`             | `.w`       | `.wildcard`           | a `String`                                    | adds                                                 |
-  | `-t`             | `.t`       | `.testName`           | a `String`                                    | adds                                                 |
-  | `-z`             | `.z`       | `.testNameSubstring`  | a `String`                                    | adds                                                 |
-  | `-F`             | `.F`       | `.spanScaleFactor`    | a `Double`                                    | replaces the earlier call                            |
-  | `-T`             | `.T`       | `.testSortingTimeout` | a `Double`                                    | replaces the earlier call                            |
-  | `-S`             | `.S`       | `.seed`               | a `Long`                                      | replaces the earlier call                            |
-  | `-W`             | `.W`       | `.slowpokeDetection`  | two `Int`s                                    | replaces the earlier call                            |
+  | Argument         | Method     | Alias                 | Takes                                                                                    | A later call              |
+  |------------------|------------|-----------------------|------------------------------------------------------------------------------------------|---------------------------|
+  | module selectors | `select`   |                       | one or more test modules, or `String`s                                                   | adds                      |
+  | `-o`             | `.o`       | `.stdoutReporter`     | output letters and characters, or nothing                                                | replaces the earlier call |
+  | `-f`             | `.f`       | `.fileReporter`       | output letters and characters and a path, or `J`, `H`, or `H` with `P`, and no path      | adds                      |
+  | class globs      | `.classes` |                       | one or more `String`s                                                                    | adds                      |
+  | `-D`             | `.D`       | `.config`             | one or more pairs of `String`s, key and value                                            | adds                      |
+  | `-n`             | `.n`       | `.includeTags`        | a `String`                                                                               | adds                      |
+  | `-l`             | `.l`       | `.excludeTags`        | a `String`                                                                               | adds                      |
+  | `-P`             | `.P`       | `.parallel`           | an `Int`, the thread count                                                               | replaces the earlier call |
+  | `-m`             | `.m`       | `.membersOnly`        | a `String`                                                                               | adds                      |
+  | `-w`             | `.w`       | `.wildcard`           | a `String`                                                                               | adds                      |
+  | `-t`             | `.t`       | `.testName`           | a `String`                                                                               | adds                      |
+  | `-z`             | `.z`       | `.testNameSubstring`  | a `String`                                                                               | adds                      |
+  | `-F`             | `.F`       | `.spanScaleFactor`    | a `Double`                                                                               | replaces the earlier call |
+  | `-T`             | `.T`       | `.testSortingTimeout` | a `Double`                                                                               | replaces the earlier call |
+  | `-S`             | `.S`       | `.seed`               | a `Long`                                                                                 | replaces the earlier call |
+  | `-W`             | `.W`       | `.slowpokeDetection`  | two `Int`s                                                                               | replaces the earlier call |
 
   A method and its alias are one method: a call to `.parallel` replaces an earlier call to `.P`.
 - A chain does not compile where it gives:
   - output letters that the method does not take, such as `.o(J)`, or that cannot be combined, such as `J.H`;
   - a character that its output letters do not take, such as `J.w`;
-  - a method for a flag that the test command does not pass on, such as `.R`;
-  - a value of the wrong type, such as `.P("4")`;
   - a module that is not a test module, such as `select(core)`.
 - The test command that a test command shortcut runs keeps its module folders in the folder `modules` under the shortcut's own folder in Mill's output folder, such as `out/integrationTests/modules/core.it` for the module `core.it` under the shortcut `integrationTests`. The test command that `mill scalatest/test` runs does not move its module folders.
+- Mill writes a test command shortcut's own child modules and tasks in the shortcut's own folder too. Where a test command shortcut has a child module named `modules` or a task named `consolidated`, Mill and the shortcut's test command can write to the same path, and the outcome is undefined.
 - `mill-plugin/README.md` states:
   - how a build defines a test command shortcut and sets its arguments, and how a user runs one;
-  - in § The module folder, where the test command keeps its module folders when a test command shortcut runs it and when `mill scalatest/test` runs it, and that a test command shortcut must not have a child module named `modules`;
+  - that a test command shortcut must not have a child module named `modules` or a task named `consolidated`;
+  - in § The module folder, where the test command keeps its module folders when a test command shortcut runs it and when `mill scalatest/test` runs it;
   - in § Adding the plugin to a build, that a build defining a test command shortcut names the plugin in that shortcut's definition.
 
 ### Out of scope
@@ -126,25 +129,78 @@ Feature: Test command arguments set by a module
       When Priya runs the test command shortcut `integrationTests`
       Then `reports/integration.json` should hold the JSON output of the tests of `core.it`
 
-    Scenario: AC-007 An output argument set by a test command shortcut without a path writes its output in the shortcut's own folder
-      Given `integrationTests` sets an output argument that writes JSON output without naming its file
+    Scenario Outline: AC-007 An output argument set by a test command shortcut without a path writes its output in the shortcut's own folder
+      Given `integrationTests` sets an output argument that writes <output> without naming its file
       When Priya runs the test command shortcut `integrationTests`
-      Then `out/integrationTests/consolidated.json` should hold the JSON output of the tests of `core.it`
+      Then `out/integrationTests/<file>` should hold the <output> of the tests of `core.it`
+
+      Examples: Outputs that each have their own file name
+        | output                | file              |
+        | JSON output           | consolidated.json |
+        | human-readable output | consolidated.txt  |
+
+  Rule: A test command shortcut can override an argument of the argument value it starts from
+
+    Background:
+      Given the build has the test module `core.it`
+      And the argument value `shared` sets the module selector `core.it`
+      And `shared` sets an output argument that shows human-readable output
+
+    Scenario: AC-010 A later output argument that shows the consolidated output replaces the earlier one
+      Given the test command shortcut `integrationTests` starts from `shared`
+      And `integrationTests` sets an output argument that shows no consolidated output
+      When Priya runs the test command shortcut `integrationTests`
+      Then the consolidated output should not be shown
+
+    Scenario: AC-011 A test command shortcut leaves the argument value it starts from unchanged
+      Given the test command shortcut `integrationTests` starts from `shared`
+      And `integrationTests` sets an output argument that shows no consolidated output
+      And the test command shortcut `smokeTests` starts from `shared`
+      When Priya runs the test command shortcut `smokeTests`
+      Then the consolidated output should show the module `core.it`
+
+  Rule: A test command shortcut's test command keeps its module folders in the shortcut's own folder
+
+    Scenario: AC-012 A test command shortcut's test command keeps a selected module's folder under the shortcut's own folder
+      Given the build has the test module `core.it`
+      And the test command shortcut `integrationTests` sets the module selector `core.it`
+      When Priya runs the test command shortcut `integrationTests`
+      Then the module folder of `core.it` should be `out/integrationTests/modules/core.it`
+
+  Rule: A test command shortcut that the plugin does not take is refused
+
+    Scenario Outline: AC-008 A build defining a test command shortcut that the plugin does not take fails to compile
+      Given the build defines <test command shortcut>
+      When Priya compiles the build
+      Then the build should fail to compile
+
+      Examples: Test command shortcuts that the plugin's types refuse
+        | test command shortcut                                                                                                  |
+        | a test command shortcut with an output argument that shows JSON output                                                 |
+        | a test command shortcut with an output argument that writes JSON output without colour to `reports/integration.json` |
+        | a test command shortcut that selects the module `core`, which is not a test module, by its reference in the build      |
+        | a test module that is also a test command shortcut                                                                     |
+
+    Scenario: AC-009 A test command shortcut that sets a thread count below 1 fails before any test runs
+      Given the test command shortcut `integrationTests` sets a thread count of 0
+      When Priya runs the test command shortcut `integrationTests`
+      Then the test command should fail
+      But no tests should run
 
   Rule: Mill's test tasks do not run a test command shortcut's test command
 
     Scenario: AC-005 Mill's test tasks, run across the build, leave a test command shortcut's output unwritten
       Given the build has the test module `core.it`
       And the test command shortcut `integrationTests` sets an output argument that writes JSON output to `reports/integration.json`
-      When Priya runs `mill __.test`
+      When Priya runs `mill __.testForked`
       Then Mill should run the tests of `core.it`
       But `reports/integration.json` should not exist
 ```
 
 ### Epic coverage
 
-| Epic requirement | Covered by                                     |
-|------------------|------------------------------------------------|
-| R-126            | AC-001, AC-002, AC-003, AC-004, AC-006, AC-007 |
-| R-055            | AC-001, AC-002, AC-003                         |
-| R-092            | AC-001                                         |
+| Epic requirement | Covered by                                                                             |
+|------------------|----------------------------------------------------------------------------------------|
+| R-126            | AC-001, AC-002, AC-003, AC-004, AC-006, AC-007, AC-008, AC-009, AC-010, AC-011, AC-012 |
+| R-055            | AC-001, AC-002, AC-003                                                                 |
+| R-092            | AC-001                                                                                 |

@@ -2,12 +2,12 @@
 
 Decisions behind `SPECIFICATION.md`, oldest first.
 
-## A build gives a test command shortcut its arguments as one typed value, whose field for each kind of argument holds typed values, not strings in the test command's syntax.
+## A build gives a test command shortcut its arguments as one value whose kinds of argument hold typed values, not strings in the test command's syntax.
 
 **Alternatives**
 
 - One `Seq[String]` in the test command's syntax leaves the build to place each `--` that separates class globs from framework arguments.
-- A typed value whose fields hold strings in the test command's syntax, such as `-n samples.Slow`, shows a mistaken value only when the shortcut runs.
+- A value whose kinds of argument hold strings in the test command's syntax, such as `-n samples.Slow`, shows a mistaken value only when the shortcut runs.
 
 **Reasoning** A test command shortcut's arguments are the build author's API. Typed values name what each value is. Wherever a type can express the test command's rule, typed values also let the build's compilation reject a value that the test command would refuse.
 
