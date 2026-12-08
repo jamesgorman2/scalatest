@@ -4,17 +4,14 @@ import org.scalatest.matchers.should
 
 trait TestCommandShortcutBuilds extends FixtureBuilds { this: should.Matchers =>
 
-  /** @param arguments the chain of calls that sets the shortcut's arguments, which can name `Consolidation` */
-  protected def defineShortcut(build: FixtureBuild, shortcut: String, arguments: String): Unit =
+  protected def defineShortcut(build: FixtureBuild, shortcut: String, argumentsCode: String): Unit =
     build.appendToBuild(
       Seq(
         s"object $shortcut extends org.scalatest.mill.TestCommandShortcut {",
         "  import org.scalatest.mill.Scalatest.Consolidation",
         "",
-        s"  def arguments = $arguments",
+        s"  def arguments: Consolidation.Arguments = $argumentsCode",
         "}"
       ).mkString("\n")
     )
-
-  protected def runMill(build: FixtureBuild, arguments: String*): TestCommandResult = TestCommandResult(build.eval(arguments))
 }

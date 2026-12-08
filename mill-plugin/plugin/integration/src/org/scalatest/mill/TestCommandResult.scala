@@ -26,6 +26,8 @@ final case class TestCommandResult(eval: IntegrationTester.EvalResult) {
 
   def treeLines: Seq[String] = prefixedTreeLines.map(TestCommandResult.withoutMillPrefix)
 
+  def moduleLines: Seq[String] = treeLines.filter(TestCommandResult.isModuleLine)
+
   def colourMarkedTreeLines: Seq[String] = colourMarkedHumanReadableLines.take(prefixedTreeLines.size)
 
   def summaryLine: Option[String] = prefixedSummaryLine.map(TestCommandResult.withoutMillPrefix)

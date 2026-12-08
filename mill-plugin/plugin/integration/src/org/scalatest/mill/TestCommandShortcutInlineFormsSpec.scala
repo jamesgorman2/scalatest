@@ -16,22 +16,28 @@ final class TestCommandShortcutInlineFormsSpec extends AnyFreeSpec with should.M
       "}"
     ).mkString("\n")
 
-  private val reportsThroughF: Seq[os.SubPath] = Seq(os.sub / "reports" / "f-sub-path.json", os.sub / "reports" / "f-path.json")
+  private val reportThroughFWithSubPath: os.SubPath = os.sub / "reports" / "f-sub-path.json"
 
-  private val reportsThroughFileReporter: Seq[os.SubPath] =
-    Seq(os.sub / "reports" / "file-reporter-sub-path.json", os.sub / "reports" / "file-reporter-path.json")
+  private val reportThroughFWithPath: os.SubPath = os.sub / "reports" / "f-path.json"
 
-  private def asSubPath(report: os.SubPath): String = s"os.sub / ${report.segments.map(segment => s"\"$segment\"").mkString(" / ")}"
+  private val reportThroughFileReporterWithSubPath: os.SubPath = os.sub / "reports" / "file-reporter-sub-path.json"
 
-  private def asPath(report: os.SubPath): String = s"mill.api.BuildCtx.workspaceRoot / ${asSubPath(report)}"
+  private val reportThroughFileReporterWithPath: os.SubPath = os.sub / "reports" / "file-reporter-path.json"
+
+  private val reports: Seq[os.SubPath] =
+    Seq(reportThroughFWithSubPath, reportThroughFWithPath, reportThroughFileReporterWithSubPath, reportThroughFileReporterWithPath)
+
+  private def subPathCode(report: os.SubPath): String = s"os.sub / ${report.segments.map(segment => s"\"$segment\"").mkString(" / ")}"
+
+  private def pathCode(report: os.SubPath): String = s"mill.api.BuildCtx.workspaceRoot / ${subPathCode(report)}"
 
   private val writingEachReport: String =
     Seq(
       "Consolidation.select(foo(\"3.3.8\").test)",
-      s"  .f(Consolidation.J, ${asSubPath(reportsThroughF(0))})",
-      s"  .f(Consolidation.J, ${asPath(reportsThroughF(1))})",
-      s"  .fileReporter(${asSubPath(reportsThroughFileReporter(0))}, Consolidation.J)",
-      s"  .fileReporter(${asPath(reportsThroughFileReporter(1))}, Consolidation.J)"
+      s"  .f(Consolidation.J, ${subPathCode(reportThroughFWithSubPath)})",
+      s"  .f(Consolidation.J, ${pathCode(reportThroughFWithPath)})",
+      s"  .fileReporter(${subPathCode(reportThroughFileReporterWithSubPath)}, Consolidation.J)",
+      s"  .fileReporter(${pathCode(reportThroughFileReporterWithPath)}, Consolidation.J)"
     ).mkString("\n    ")
 
   "A test command shortcut that selects a cross module by its reference" - {
@@ -40,12 +46,12 @@ final class TestCommandShortcutInlineFormsSpec extends AnyFreeSpec with should.M
         build.appendToBuild(crossModule)
         defineShortcut(build, "crossReports", writingEachReport)
 
-        val result = runMill(build, "crossReports")
+        val result = build.runMill("crossReports")
 
         shouldSucceed(result)
         withClue(result.debugString) {
-          (reportsThroughF ++ reportsThroughFileReporter).map(report => JsonNode.read(build.workspace / report).contents.map(_.name)) shouldBe
-            Seq.fill(4)(Seq("foo.3_3_8.test"))
+          reports.map(report => JsonNode.read(build.workspace / report).contents.map(_.name)) shouldBe
+            Seq.fill(reports.size)(Seq("foo.3_3_8.test"))
         }
       }
     }

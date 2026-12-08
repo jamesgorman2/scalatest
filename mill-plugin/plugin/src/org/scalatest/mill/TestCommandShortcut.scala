@@ -1,6 +1,5 @@
 package org.scalatest.mill
 
-import java.time.Instant
 import mill.api.DefaultTaskModule
 import mill.api.Evaluator
 import mill.api.Task
@@ -22,7 +21,7 @@ trait TestCommandShortcut extends DefaultTaskModule {
   def runTestCommand(evaluator: Evaluator): Task.Command[Unit] =
     Task.Command(exclusive = true) {
       val ctx = Task.ctx()
-      TestCommand.run(evaluator, arguments.forTestCommand((ctx.dest / os.up).toNIO), ctx, () => Instant.now(), sys.props.get)
+      TestCommand.run(evaluator, arguments.forTestCommand((ctx.dest / os.up).toNIO), ctx)
     }
 
   // Final and declared without `override`, so that a module mixing in a test module trait, whose default task is

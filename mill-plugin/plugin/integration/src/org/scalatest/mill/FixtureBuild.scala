@@ -114,6 +114,8 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def eval(arguments: Seq[String]): IntegrationTester.EvalResult = tester.eval(arguments)
 
+  def runMill(arguments: String*): TestCommandResult = TestCommandResult(tester.eval(arguments))
+
   def runTestCommand(arguments: String*): TestCommandResult = runTestCommandWithMillArguments(Nil)(arguments*)
 
   def runTestCommandWithColour(arguments: String*): TestCommandResult = runTestCommandWithMillArguments(Seq("--color", "true"))(arguments*)

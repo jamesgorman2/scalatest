@@ -174,7 +174,7 @@ Run every test (`plugin.test.testForked + plugin.millTest.testForked + plugin.in
 
 - in `TestCommand.scala` or `TestCommandRun.scala`, anything that cuts across members, such as a class's constructor parameters or a member's signature that other members, `TestCommandModule` or `TestCommandShortcut` call;
 - `TestCommandBuild.scala`, `ModuleRun.scala` and `ModuleRunGate.scala`: the `TestCommandBuild` trait and the types passed through it (`SelectedModules`, `SelectedModule`, `RunnableModule`, `ModuleRun`, and the `ModuleRunGate` that each `ModuleRun` holds);
-- the name or parameters of the `test` command in `TestCommandModule`, because every scenario runs it;
+- the name or parameters of the `test` command in `TestCommandModule`, because every scenario other than the `Shortcuts` scenarios runs it;
 - `EnglishList`, or the alias in `mill-plugin/plugin/src/scalatest/package.scala`;
 - any library file the tables do not name, such as `Consolidation` or `TreeAssembler`;
 - the event-log format: `dotty/core/src/main/scala/org/scalatest/tools/TestEventLogEmitter.scala` and `dotty/core/src/main/scala/org/scalatest/events/TestEventLog*.scala`;

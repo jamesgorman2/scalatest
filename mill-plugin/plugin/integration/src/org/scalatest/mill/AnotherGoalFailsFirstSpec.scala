@@ -28,7 +28,7 @@ final class AnotherGoalFailsFirstSpec extends AnyFeatureSpec with GivenWhenThen 
   }
 
   private def runMillCommandLine(build: FixtureBuild, millArguments: String*): TestCommandResult =
-    TestCommandResult(build.eval(FixtureBuild.jobsArguments(2) ++ millArguments))
+    build.runMill(FixtureBuild.jobsArguments(2) ++ millArguments*)
 
   Feature("Another goal fails first") {
 
