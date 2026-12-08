@@ -146,7 +146,7 @@ The default-task route did not fail, so no other route was run. From the source:
 - Arguments given on the `mill` command after the module's name. `Resolve` passes them to the default command (`RS` lines 172–180), but the feature's scope leaves them out.
 - A trait whose command is not public (§ 2.2).
 - `globalExclusive = true` in place of `exclusive = true`.
-- A failing test, a module that does not compile, and `--keep-going`, under a test command module.
-- Two test command modules on one command line, or a test command module beside other goals.
+- A failing test, a module that does not compile, and `--keep-going`, under a test command shortcut.
+- Two test command shortcuts on one command line, or a test command shortcut beside other goals.
 - Arguments given to the trait as one typed value, as `.planning/event-stream-reporting/test-command-module/SPECIFICATION.md` § Scope requires; the probe used `Seq[String]`.
 - Scala.js and Native modules.
