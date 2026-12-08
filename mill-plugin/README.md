@@ -213,7 +213,7 @@ object core extends ScalaModule {
 }
 ```
 
-A build names the plugin only in its `build.mill` header and in its test command shortcuts' code, such as a shortcut's definition or an argument value that a shortcut starts from (§ Test command shortcuts). No test module's definition needs to name the plugin. Mill's own test tasks, such as `mill core.test`, behave as they do without it.
+A build names the plugin only in its `build.mill` header and in the build's code for its test command shortcuts, such as a shortcut's definition or an argument value that a shortcut starts from (§ Test command shortcuts). No test module's definition needs to name the plugin. Mill's own test tasks, such as `mill core.test`, behave as they do without it.
 
 ## Running the test command
 
@@ -386,7 +386,7 @@ Under the test command, ScalaTest prints no end-of-run summary of its own. Inste
 
 ## Test command shortcuts
 
-A test command shortcut is a module that sets the test command's arguments. A build defines one by mixing in the plugin's trait `org.scalatest.mill.TestCommandShortcut` and defining the trait's one abstract member, `arguments`, to return the shortcut's argument value. For example, where `core` (§ Adding the plugin to a build) also defines a test module `it`, as it defines `test`:
+A test command shortcut is a module that sets the test command's arguments. A build defines one by mixing in the plugin's trait `org.scalatest.mill.TestCommandShortcut` and defining the trait's one abstract member, `arguments`, to return the shortcut's argument value. For example, where `core` (§ Adding the plugin to a build) also defines a test module `it` the way it defines `test`:
 
 ```scala
 object integrationTests extends org.scalatest.mill.TestCommandShortcut {
@@ -399,10 +399,14 @@ object integrationTests extends org.scalatest.mill.TestCommandShortcut {
 
 A `mill` command naming only the shortcut, `mill integrationTests`, runs the test command with the shortcut's arguments. Here they are `core.it -fJ reports/integration.json -- -- -n samples.Slow`. `mill integrationTests.runTestCommand` does the same.
 
-- The test command treats these arguments as it treats the arguments of `mill scalatest/test`, and refuses those it refuses there (§ Running the test command), such as a thread count below 1, a `-D` entry with an empty key, two `-f` that name one file, as `.f(J).f(J.c)` do, or a module selector that resolves to no test module.
+- The test command treats these arguments as it treats the arguments of `mill scalatest/test`, and refuses those it refuses there (§ Running the test command), such as:
+  - a thread count below 1;
+  - a `-D` entry with an empty key;
+  - two `-f` that name one file, as `.f(J).f(J.c)` do;
+  - a module selector that resolves to no test module.
 - A `mill` command naming a test command shortcut takes no further argument. `mill integrationTests core.test` fails, and no test runs.
 - The test command keeps its module folders under the shortcut's own folder in Mill's output folder (§ The module folder).
-- A test module cannot be a test command shortcut, and a test command shortcut cannot have a child module or a task named `modules` or `consolidated`. A build in which a test module mixes in `TestCommandShortcut`, or a shortcut has a child module or task of either name, fails to compile.
+- A build fails to compile where a test module mixes in `TestCommandShortcut`, or where a test command shortcut has a child module or task named `modules` or `consolidated`.
 
 ### The argument value
 
@@ -431,17 +435,22 @@ Each call names the argument it sets, and takes the argument's values as typed v
 
 - A method and its alias are one method: a call to `.parallel` replaces an earlier call to `.P`.
 - The `-D` keys keep the order in which each was first given.
-- `select` takes test modules as references in the build's code, such as `core.it`, `foo("3.3.8").test` for the cross module `foo` at `3.3.8`, or, in `build.mill`, `build.util.it` for the module `it` in the folder `util`. It also takes module selectors as strings, such as `select("__.it")`.
-- `.o` sets the `-o`, and `.f` adds an `-f`. Each takes one value that starts with its output letters: `H`, `P`, `J`, or `H.P` or `P.H` for `H` with `P`. Each formatting or filtering character follows the letters after a `.`, in any order, such as `H.P.w` or `J.c`.
+- `select` takes test modules as references in the build's code, such as:
+  - `core.it`;
+  - `foo("3.3.8").test` for the cross module `foo` at `3.3.8`;
+  - in `build.mill`, `build.util.it` for the module `it` in the folder `util`.
+
+  It also takes module selectors as strings, such as `select("__.it")`.
+- `.o` sets the `-o`, and `.f` adds an `-f`. Each takes one value that starts with its output letters: `H`, `P`, `J`, or `H.P` or `P.H` for `H` with `P`. Formatting and filtering characters follow the letters, each after a `.`, in any order, such as `H.P.w` or `J.c`.
   - `w` follows any output letters except `J`.
-  - `d` follows only output letters that hold `H`.
+  - `d` follows only output letters that include `H`.
   - A filtering character follows any output letters except `P` alone.
 - `.o` takes `H`, `P`, or `H` with `P`. `.o()` sets an `-o` with no output letter. A chain without `.o` sets no `-o`.
 - `.f` takes `J`, `H`, `P`, or `H` with `P`, then a path, such as `.f(J.c, "reports/integration.json")`. A path is a `String`, an `os.Path` or an `os.SubPath`. A relative path resolves against the workspace root.
 - `.f` without a path takes `J`, `H`, or `H` with `P`. It names the file `consolidated.json` for `J`, or `consolidated.txt` otherwise, in the shortcut's own folder in Mill's output folder, such as `out/integrationTests/consolidated.json` for the shortcut `integrationTests`.
 - `.fileReporter` takes the same values as `.f`, with the path first where it takes one, such as `.fileReporter("reports/integration.json", J.c)` or `.fileReporter(J)`.
 
-A chain does not compile, and fails with the compiler's own error, where it gives:
+A chain fails to compile, with the compiler's own error, where it gives:
 
 - output letters that the method does not take, such as `.o(J)`, or that cannot be combined, such as `J.H`;
 - a character that its output letters do not take, such as `J.w`;
@@ -452,7 +461,7 @@ A chain does not compile, and fails with the compiler's own error, where it give
 The test command writes each selected module's files in its module folder in Mill's output folder (`out/` by default):
 
 - `out/org.scalatest.mill.TestCommandModule/modules/<module>` when `mill scalatest/test` runs it;
-- `modules/<module>` in the shortcut's own folder in Mill's output folder when a test command shortcut runs it, such as `out/integrationTests/modules/core.it` for the shortcut `integrationTests` (§ Test command shortcuts).
+- `modules/<module>` in the shortcut's own folder when a test command shortcut runs it, such as `out/integrationTests/modules/core.it` for the shortcut `integrationTests` (§ Test command shortcuts).
 
 `<module>` is the module's name as Mill writes it in a task name, such as `core.test`, or `core.3_3_8.test` for the `test` module of the cross module `core` at `3.3.8`.
 
