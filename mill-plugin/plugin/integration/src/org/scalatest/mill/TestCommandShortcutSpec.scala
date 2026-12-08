@@ -16,9 +16,9 @@ final class TestCommandShortcutSpec
     with TestCommandShortcutBuilds
     with SharedFixtureBuilds {
 
-  private val integrationTests: String = "integrationTests"
+  private val integrationTests: ShortcutName = ShortcutName("integrationTests")
 
-  private val shortcutFolder: os.SubPath = os.sub / "out" / integrationTests
+  private val shortcutFolder: os.SubPath = os.sub / "out" / integrationTests.value
 
   private val jsonReport: os.SubPath = os.sub / "reports" / "integration.json"
 
@@ -43,13 +43,12 @@ final class TestCommandShortcutSpec
       )
     )(_ => ())
 
-  private final case class OutputWithoutPath(output: String, letters: String, file: os.SubPath, shouldHoldTheOutputOfCoreIt: os.Path => Unit)
+  private final case class OutputWithoutPath(output: ShortcutOutput, file: os.SubPath, shouldHoldTheOutputOfCoreIt: os.Path => Unit)
 
   private val outputsWithoutPath: Seq[OutputWithoutPath] = Seq(
-    OutputWithoutPath("JSON output", "J", os.sub / "consolidated.json", file => JsonNode.read(file).contents.map(_.name) shouldBe Seq("core.it")),
+    OutputWithoutPath(ShortcutOutput.Json, os.sub / "consolidated.json", file => JsonNode.read(file).contents.map(_.name) shouldBe Seq("core.it")),
     OutputWithoutPath(
-      "human-readable output",
-      "H",
+      ShortcutOutput.HumanReadable,
       os.sub / "consolidated.txt",
       file => new HumanReadableOutputFile(file).trimmedUncolouredLines.take(3) shouldBe Seq("[core.it]", "LedgerIt:", "- writes the ledger")
     )
@@ -71,7 +70,7 @@ final class TestCommandShortcutSpec
           all(fixtureMillFiles(build).map(os.read)) should not include "org.scalatest.mill"
 
           When(s"Priya runs `mill $integrationTests`")
-          val result = build.runMill(integrationTests)
+          val result = build.runMill(integrationTests.value)
 
           withClue(result.debugString) {
             Then("the consolidated output should show the modules `core.it` and `util.it`")
@@ -103,18 +102,18 @@ final class TestCommandShortcutSpec
     Rule("A test command shortcut's output arguments choose the test command's outputs") {
 
       outputsWithoutPath.foreach { example =>
-        Scenario(s"An output argument set by a test command shortcut without a path writes its output in the shortcut's own folder: ${example.output}") {
+        Scenario(s"An output argument set by a test command shortcut without a path writes its output in the shortcut's own folder: ${example.output.description}") {
           sharedBuild.use { build =>
             givenTheBuildHasTheTestModules(coreIt)
             val shortcut = andTheShortcutSetsTheModuleSelectors(build, coreIt)
-            And(s"`$integrationTests` sets an output argument that writes ${example.output} without naming its file")
-            shortcut.addOutputArgumentWithoutPath(example.letters)
+            And(s"`$integrationTests` sets an output argument that writes ${example.output.description} without naming its file")
+            shortcut.addOutputArgument(OutputArgument.withoutPath(example.output))
 
             val result = whenPriyaRunsTheTestCommandShortcutSuccessfully(build)
 
             val file = shortcutFolder / example.file
             withClue(result.debugString) {
-              Then(s"`$file` should hold the ${example.output} of the tests of `core.it`")
+              Then(s"`$file` should hold the ${example.output.description} of the tests of `core.it`")
               example.shouldHoldTheOutputOfCoreIt(build.workspace / file)
             }
           }
@@ -146,7 +145,7 @@ final class TestCommandShortcutSpec
         sharedBuild.use { build =>
           givenTheBuildHasTheTestModules(coreIt)
           And(s"the test command shortcut `$integrationTests` sets an output argument that writes JSON output to `$jsonReport`")
-          defineShortcut(build, integrationTests, s"""${selecting(coreIt)}.f(Consolidation.J, "$jsonReport")""")
+          defineShortcut(build, integrationTests, Seq(coreIt.reference), OutputArgument.to(ShortcutOutput.Json, jsonReport))
 
           When("Priya runs `mill __.testForked`")
           val result = build.runMill("__.testForked")
@@ -165,8 +164,6 @@ final class TestCommandShortcutSpec
 
   private def fixtureMillFiles(build: FixtureBuild): Seq[os.Path] = os.walk(build.fixtureSource).filter(_.ext == "mill")
 
-  private def selecting(modules: FixtureTestModule*): String = s"Consolidation.select(${modules.map(_.reference.code).mkString(", ")})"
-
   private def nounAndNames(noun: String, modules: Seq[FixtureTestModule]): String = {
     val nouns = if (modules.size == 1) noun else s"${noun}s"
     s"$nouns ${EnglishList.of(modules.map(module => s"`${module.name.value}`"))}"
@@ -177,24 +174,20 @@ final class TestCommandShortcutSpec
 
   private def andTheShortcutSetsTheModuleSelectors(build: FixtureBuild, modules: FixtureTestModule*): TestCommandShortcutDefinition = {
     And(s"the test command shortcut `$integrationTests` sets the ${nounAndNames("module selector", modules)}")
-    defineShortcut(build, integrationTests, selecting(modules*))
+    defineShortcut(build, integrationTests, modules.map(_.reference))
   }
 
   private def whenPriyaRunsTheTestCommandShortcutSuccessfully(build: FixtureBuild): TestCommandResult = {
     When(s"Priya runs the test command shortcut `$integrationTests`")
-    val result = build.runMill(integrationTests)
+    val result = build.runMill(integrationTests.value)
     shouldSucceed(result)
     result
   }
 
   private def whenPriyaRunsTheTestCommandShortcutWithAFurtherArgument(build: FixtureBuild, argument: String): TestCommandResult = {
     When(s"Priya runs `mill $integrationTests $argument`")
-    val result = build.runMill(integrationTests, argument)
-    // Mill rejects the argument against the run command's signature only once the build compiles and the shortcut
-    // resolves to the run command.
-    withClue(result.debugString) {
-      result.consoleText should (include(s"Unknown argument: \"$argument\"") and include("Expected Signature: runTestCommand"))
-    }
+    val result = build.runMill(integrationTests.value, argument)
+    shouldRefuseTheFurtherArgument(result, argument)
     result
   }
 }

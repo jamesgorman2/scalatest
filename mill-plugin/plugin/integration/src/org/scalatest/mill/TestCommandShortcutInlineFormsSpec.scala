@@ -7,6 +7,8 @@ import org.scalatest.mill.tags.Shortcuts
 @Shortcuts
 final class TestCommandShortcutInlineFormsSpec extends AnyFreeSpec with should.Matchers with TestCommandShortcutBuilds {
 
+  private val crossReports: ShortcutName = ShortcutName("crossReports")
+
   private val crossModule: String =
     Seq(
       "object foo extends Cross[FooModule](\"3.3.8\")",
@@ -44,9 +46,9 @@ final class TestCommandShortcutInlineFormsSpec extends AnyFreeSpec with should.M
     "writes the module's JSON output to each file that .f and .fileReporter name with an os.Path or an os.SubPath" in {
       withFixtureBuild(FixtureName.testCommandShortcut) { build =>
         build.appendToBuild(crossModule)
-        defineShortcut(build, "crossReports", writingEachReport)
+        defineShortcutWithArgumentsCode(build, crossReports, writingEachReport)
 
-        val result = build.runMill("crossReports")
+        val result = build.runMill(crossReports.value)
 
         shouldSucceed(result)
         withClue(result.debugString) {
