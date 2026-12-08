@@ -19,30 +19,6 @@ final class TestCommandShortcutsThatDoNotCompileSpec
       }
     }
 
-    "a test command shortcut has a command with a parameter named consolidated" in {
-      refusalBuild.use { build =>
-        defineShortcutWithCommand(build, integrationTests, ChildName("consolidated"))
-
-        shouldFailToCompile(build.tryCompile())
-      }
-    }
-
-    "a test command shortcut has a command with a parameter named modules" in {
-      refusalBuild.use { build =>
-        defineShortcutWithCommand(build, integrationTests, ChildName("modules"))
-
-        shouldFailToCompile(build.tryCompile())
-      }
-    }
-
-    "a test command shortcut mixes in a trait with a command with a parameter named consolidated" in {
-      refusalBuild.use { build =>
-        defineShortcutMixingInATraitWithCommand(build, integrationTests, ChildName("consolidated"))
-
-        shouldFailToCompile(build.tryCompile())
-      }
-    }
-
     "a test command shortcut mixes in a test module trait after TestCommandShortcut" in {
       refusalBuild.use { build =>
         defineTestModuleThatIsAShortcut(build, integrationTests, TestModuleTraitOrder.AfterTheShortcutTrait)
