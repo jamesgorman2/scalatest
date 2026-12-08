@@ -67,7 +67,12 @@ object plugin extends PluginScalaModule, PublishModule {
     def sources: T[Seq[PathRef]] = Task { super.sources() ++ sharedSteps() }
   }
 
+  // Compiles against the Mill and os-lib classes that the plugin compiles against: Scala's overload resolution needs the
+  // parameter types of every overload, so a test can call the `String` form of a method only where the types its inline
+  // overloads name are on the compile classpath. Runs with no os-lib and no Mill beyond `mill-core-api-daemon` and its
+  // dependencies.
   object test extends SharedStepsTests {
+    def compileMvnDeps: T[Seq[Dep]] = Task { plugin.compileMvnDeps() }
     // The plugin depends on Mill compile-only, so the unit tests, which build Mill's `Result.SerializedException`, add
     // `mill-core-api-daemon` themselves.
     def mvnDeps: T[Seq[Dep]] = Seq(
@@ -77,8 +82,10 @@ object plugin extends PluginScalaModule, PublishModule {
   }
 
   // Tests of the classes in `mill.scalatest` and of `TestCommand`'s binding of the test command's own streams, which
-  // need the Mill classes that the plugin compiles against. They are kept out of `plugin.test`, whose classpath has no
-  // os-lib and no Mill beyond `mill-core-api-daemon` and its dependencies. A class tested there that uses another Mill type, or any os-lib type, then fails its tests.
+  // need the Mill classes that the plugin compiles against when they run. They are kept out of `plugin.test`, which
+  // compiles against those classes but runs with no os-lib and no Mill beyond `mill-core-api-daemon` and its
+  // dependencies. A class tested there that uses another Mill type, or any os-lib type, compiles, then fails its tests
+  // when they run.
   // `mill-core-internal` gives the tests Mill's `PrefixLogger`, which Mill's evaluation puts over the logger it is passed.
   object millTest extends SharedStepsTests {
     def mvnDeps: T[Seq[Dep]] = Task {
