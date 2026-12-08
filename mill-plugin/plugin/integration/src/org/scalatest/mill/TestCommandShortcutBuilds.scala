@@ -38,20 +38,6 @@ object OutputArgument {
   }
 }
 
-/** The name of a child module or task of a module. */
-opaque type ChildName = String
-
-object ChildName {
-
-  def apply(name: String): ChildName = name
-}
-
-/** Where a test module trait comes in a test module's parents, relative to `TestCommandShortcut`. */
-enum TestModuleTraitOrder {
-  case BeforeTheShortcutTrait
-  case AfterTheShortcutTrait
-}
-
 /** The traits that a test command shortcut's definition extends. */
 opaque type ShortcutParents = String
 
@@ -75,9 +61,9 @@ opaque type ShortcutMember = String
 
 object ShortcutMember {
 
-  def childModule(name: ChildName): ShortcutMember = s"object $name extends Module"
+  def childModule(name: ChildName): ShortcutMember = s"object ${name.value} extends Module"
 
-  def task(name: ChildName): ShortcutMember = s"""def $name: T[String] = Task { "" }"""
+  def task(name: ChildName): ShortcutMember = s"""def ${name.value}: T[String] = Task { "" }"""
 
   extension (member: ShortcutMember) {
     def code: String = member
@@ -89,7 +75,7 @@ final class TestCommandShortcutDefinition private (build: FixtureBuild, shortcut
   def addOutputArgument(argument: OutputArgument): Unit =
     build.editBuild { text =>
       val start = text.indexOf(TestCommandShortcutDefinition.opening(shortcut, ShortcutParents.onlyTheShortcutTrait))
-      require(start >= 0, s"the build file holds no test command shortcut $shortcut:\n$text")
+      require(start >= 0, s"the build file holds no test command shortcut ${shortcut.value}:\n$text")
       val endOfArguments = text.indexOf(TestCommandShortcutDefinition.closing, start)
       text.patch(endOfArguments, argument.code, 0)
     }
@@ -97,7 +83,7 @@ final class TestCommandShortcutDefinition private (build: FixtureBuild, shortcut
 
 object TestCommandShortcutDefinition {
 
-  private def opening(shortcut: ShortcutName, parents: ShortcutParents): String = s"object $shortcut extends ${parents.code} {"
+  private def opening(shortcut: ShortcutName, parents: ShortcutParents): String = s"object ${shortcut.value} extends ${parents.code} {"
 
   private val closing: String = "\n}"
 
@@ -131,46 +117,6 @@ trait TestCommandShortcutBuilds extends FixtureBuilds { this: should.Matchers =>
 
   protected def defineShortcutWithArgumentsCode(build: FixtureBuild, shortcut: ShortcutName, argumentsCode: String): Unit =
     TestCommandShortcutDefinition.appendTo(build, shortcut, argumentsCode)
-
-  private val argumentsSelectingCoreIt: String = "Consolidation.select(core.it)"
-
-  protected def defineShortcutWithChildModule(build: FixtureBuild, shortcut: ShortcutName, child: ChildName): Unit =
-    TestCommandShortcutDefinition.appendTo(build, shortcut, argumentsSelectingCoreIt, ShortcutMember.childModule(child))
-
-  protected def defineShortcutWithTask(build: FixtureBuild, shortcut: ShortcutName, task: ChildName): Unit =
-    TestCommandShortcutDefinition.appendTo(build, shortcut, argumentsSelectingCoreIt, ShortcutMember.task(task))
-
-  protected def defineTestModuleThatIsAShortcut(build: FixtureBuild, shortcut: ShortcutName, order: TestModuleTraitOrder): Unit =
-    defineShortcutInAScalaModule(build, shortcut, ShortcutParents.withSampleTests(order))
-
-  // The fixture's test module trait `SampleTests` belongs to `SampleModule`, so only a child of a module extending
-  // `SampleModule` can mix it in.
-  private def defineShortcutInAScalaModule(build: FixtureBuild, shortcut: ShortcutName, parents: ShortcutParents): Unit =
-    build.appendToBuild(
-      Seq(
-        "object reporting extends SampleModule {",
-        indented(1)(TestCommandShortcutDefinition.code(shortcut, parents, Nil, argumentsSelectingCoreIt)),
-        "}"
-      ).mkString("\n")
-    )
-
-  // Each refused definition is one of these with a reserved name in place of its child's name, or with a test module
-  // trait added, so a build holding it fails to compile only because of that change. The build file is left as it was.
-  protected def requireShortcutsLikeTheRefusedOnesCompile(build: FixtureBuild): Unit = {
-    val unchanged = build.buildText
-    defineShortcutWithChildModule(build, ShortcutName("withChildModule"), ChildName("reports"))
-    defineShortcutWithTask(build, ShortcutName("withTask"), ChildName("summary"))
-    defineShortcutInAScalaModule(build, ShortcutName("withoutTestModuleTrait"), ShortcutParents.onlyTheShortcutTrait)
-    build.compile()
-    build.editBuild(_ => unchanged)
-  }
-
-  // Mill's report that the build's own `compile` task failed, not the compiler's message.
-  protected def shouldFailToCompile(result: TestCommandResult): Unit =
-    withClue(result.debugString) {
-      result.succeeded shouldBe false
-      result.consoleText should include("[error] compile Compilation failed")
-    }
 
   // Mill prints the run command's signature only after the build compiles and the shortcut resolves to the run command,
   // so matching it checks both.
