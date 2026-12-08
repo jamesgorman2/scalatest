@@ -162,10 +162,10 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 **Alternatives**
 
 - Failing before any test starts on every unsupported Mill release, as `../SPECIFICATION.md` R-167 does for an unsupported test module, blocks every Mill upgrade until a release of the fork lists the new one.
-- Failing the meta-build also breaks Mill's own test tasks and IDE and BSP import, which R-060 and R-003 require to work on every Mill release the plugin runs on.
+- Failing the meta-build also breaks Mill's own test tasks and IDE and BSP import in every build that uses the plugin, until a release of the fork lists the new Mill release.
 - A runtime check for the Mill internals the test command needs cannot show that R-044 and R-089 hold, since a Mill change can break them without a runtime failure.
 
-**Reasoning** The warning tells every reader of the output that its guarantees do not hold there. No other requirement can be guaranteed there, since any of them may fail silently or loudly when a Mill internal it depends on changes, and integration tests have not run on that release. R-060 and R-003 still hold on every Mill 1.x release from the one the plugin is built against onward, because Mill keeps its stable API backward binary compatible within a major version and only classes that the test command alone loads use API beyond it.
+**Reasoning** The warning tells every reader of the output that its guarantees do not hold there. No other requirement can be guaranteed there, since any of them may fail silently or loudly when a Mill internal it depends on changes, and integration tests have not run on that release.
 
 **Costs** On an unsupported Mill release the test command guarantees only the warning. Below the release the plugin is built against, a failure is whatever the JVM throws, possibly a linkage error as the meta-build loads.
 

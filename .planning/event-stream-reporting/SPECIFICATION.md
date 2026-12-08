@@ -73,11 +73,11 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 
 ### Compatibility with IDEs and Mill's test tasks
 
-- R-003 Test runs launched by Metals, Bloop and IntelliJ behave as they do against ScalaTest 3.2.20, including in a build that uses the Mill plugin, on every Mill release the plugin runs on, whether or not it is a supported Mill release. IntelliJ's test runs behave so in each mode in which IntelliJ's Scala plugin runs ScalaTest:
+- R-003 Test runs launched by Metals, Bloop and IntelliJ behave as they do against ScalaTest 3.2.20, including in a build that uses the Mill plugin, on every supported Mill release the plugin runs on. IntelliJ's test runs behave so in each mode in which IntelliJ's Scala plugin runs ScalaTest:
   - *forked*: the IDE calls `Runner.run` with only its own `-C` reporter, compiled against ScalaTest 3.2.20;
   - *sbt shell*: the IDE forces `-oDU` and parses the text ScalaTest prints;
   - *BSP*: the build server runs `Framework` and forwards its test-interface events.
-- R-060 In a build that uses the Mill plugin, on every Mill release the plugin runs on, whether or not it is a supported Mill release, Mill's test tasks (`testForked`, `testOnly`, `testCached` and `testLocal`), including when run as `mill __.test`, behave as they do without the plugin.
+- R-060 In a build that uses the Mill plugin, on every supported Mill release the plugin runs on, Mill's test tasks (`testForked`, `testOnly`, `testCached` and `testLocal`), including when run as `mill __.test`, behave as they do without the plugin.
 
 ## What each run reports
 
