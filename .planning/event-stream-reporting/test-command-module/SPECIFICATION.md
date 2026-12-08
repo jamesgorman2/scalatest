@@ -177,7 +177,7 @@ Feature: Test command arguments set by a module
       When Priya runs the test command shortcut `integrationTests`
       Then the module folder of `core.it` should be `out/integrationTests/modules/core.it`
 
-  Rule: Only a test command shortcut that the plugin takes compiles
+  Rule: A test command shortcut that the plugin does not take is refused
 
     Scenario Outline: AC-008 A build defining a test command shortcut that the plugin does not take fails to compile
       Given the build defines <test command shortcut>
@@ -192,16 +192,18 @@ Feature: Test command arguments set by a module
         | a test module that is also a test command shortcut                                                                   |
         | a test command shortcut with a command named `consolidated` that takes no parameters                                 |
 
-    Scenario: AC-013 A build defining a test command shortcut with a command named `consolidated` that takes a parameter compiles
-      Given the test command shortcut `integrationTests` has a command named `consolidated` that takes a parameter
-      When Priya compiles the build
-      Then the build should compile
-
     Scenario: AC-009 A test command shortcut that sets a thread count below 1 fails before any test runs
       Given the test command shortcut `integrationTests` sets a thread count of 0
       When Priya runs the test command shortcut `integrationTests`
       Then the test command should fail
       But no tests should run
+
+  Rule: A test command shortcut's command that takes parameters may have a reserved name
+
+    Scenario: AC-013 A build defining a test command shortcut with a command named `consolidated` that takes a parameter compiles
+      Given the test command shortcut `integrationTests` has a command named `consolidated` that takes a parameter
+      When Priya compiles the build
+      Then the build should compile
 
   Rule: Mill's test tasks do not run a test command shortcut's test command
 
