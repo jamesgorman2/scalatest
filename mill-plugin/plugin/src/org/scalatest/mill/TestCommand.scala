@@ -16,11 +16,9 @@ import org.scalatest.consolidation.BuildTool
 
 private[mill] object TestCommand {
 
-  // `ownFolder` is the folder in Mill's output folder of the module whose command runs: the parent of the command's
-  // `dest` folder. The module folders sit under `modules/` in it.
-  def run(evaluator: Evaluator, ctx: TaskCtx)(argumentsIn: Path => Seq[String]): Result[Unit] = {
-    val ownFolder = ctx.dest / os.up
-    val arguments = argumentsIn(ownFolder.toNIO)
+  def run(evaluator: Evaluator, ctx: TaskCtx)(argumentsForModuleOutputFolder: Path => Seq[String]): Result[Unit] = {
+    val moduleOutputFolder = ctx.dest / os.up
+    val arguments = argumentsForModuleOutputFolder(moduleOutputFolder.toNIO)
     val stdout = ctx.log.streams.out
     val originalStreams = SystemStreams.current.value
     val capture = new TaskOutputCapture(new MillTaskOutputConsole(ctx.log, originalStreams))
@@ -32,7 +30,7 @@ private[mill] object TestCommand {
         withPartialLinesPassed,
         BuildCtx.workspaceRoot.toNIO,
         ConsolidatedOutputFile(_, _),
-        module => ModuleFolder.cleared((ownFolder / "modules").toNIO, module),
+        module => ModuleFolder.cleared((moduleOutputFolder / "modules").toNIO, module),
         line => stdout.println(line),
         BuildTool("Mill", BuildInfo.millVersion),
         System.lineSeparator(),

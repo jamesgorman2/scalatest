@@ -26,7 +26,7 @@ object Scalatest {
 
     /** Starts an argument value holding the module selectors, such as `__.it`. */
     def select(first: String, rest: String*): Arguments =
-      new Arguments(Settings(moduleSelectors = (first +: rest).map(ModuleSelectorArgument(_)).toVector))
+      new Arguments(Settings(moduleSelectors = moduleSelectorsFrom(first, rest)))
 
     /** Starts an argument value selecting the test modules, such as `core.it`. */
     inline def select(first: mill.javalib.TestModule, rest: mill.javalib.TestModule*): Arguments =
@@ -37,7 +37,7 @@ object Scalatest {
 
       /** Adds the module selectors, such as `__.it`. */
       def select(first: String, rest: String*): Arguments =
-        changed(current => current.copy(moduleSelectors = current.moduleSelectors ++ (first +: rest).map(ModuleSelectorArgument(_))))
+        changed(current => current.copy(moduleSelectors = current.moduleSelectors ++ Consolidation.moduleSelectorsFrom(first, rest)))
 
       /** Adds the test modules, such as `core.it`. */
       inline def select(first: mill.javalib.TestModule, rest: mill.javalib.TestModule*): Arguments =
@@ -169,7 +169,7 @@ object Scalatest {
           settings.outputFiles.flatMap(_.arguments(shortcutFolder)) ++
           afterSeparators
 
-      private def frameworkArguments: Seq[String] =
+      private lazy val frameworkArguments: Seq[String] =
         settings.configMapEntries.map((key, value) => s"${AllowedFlag.ConfigMapEntry.text}$key=$value").toSeq ++
           settings.threadCount.map(count => s"${AllowedFlag.Parallel.text}$count") ++
           settings.testSelections.flatMap(_.arguments) ++
@@ -183,9 +183,8 @@ object Scalatest {
       private def afterSeparators: Seq[String] = {
         val separator = TestCommandArguments.separator
         val classGlobs = settings.classGlobs.map(_.text)
-        val givenFrameworkArguments = frameworkArguments
-        if (givenFrameworkArguments.nonEmpty)
-          (separator +: classGlobs) ++ (separator +: givenFrameworkArguments)
+        if (frameworkArguments.nonEmpty)
+          (separator +: classGlobs) ++ (separator +: frameworkArguments)
         else if (classGlobs.nonEmpty)
           separator +: classGlobs
         else
@@ -319,6 +318,9 @@ object Scalatest {
     }
 
     private val textFileName: String = "consolidated.txt"
+
+    private def moduleSelectorsFrom(first: String, rest: Seq[String]): Vector[ModuleSelectorArgument] =
+      (first +: rest).map(ModuleSelectorArgument(_)).toVector
 
     private def adding(character: Char, characters: String): String =
       if (characters.contains(character)) characters else characters :+ character
