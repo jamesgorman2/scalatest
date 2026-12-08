@@ -43,12 +43,12 @@ final class TestCommandShortcutSpec
       )
     )(_ => ())
 
-  private final case class OutputWithoutPath(output: ShortcutOutput, file: os.SubPath, shouldHoldTheOutputOfCoreIt: os.Path => Unit)
+  private final case class OutputWithoutPath(letter: OutputLetter, file: os.SubPath, shouldHoldTheOutputOfCoreIt: os.Path => Unit)
 
   private val outputsWithoutPath: Seq[OutputWithoutPath] = Seq(
-    OutputWithoutPath(ShortcutOutput.Json, os.sub / "consolidated.json", file => JsonNode.read(file).contents.map(_.name) shouldBe Seq("core.it")),
+    OutputWithoutPath(OutputLetter.Json, os.sub / "consolidated.json", file => JsonNode.read(file).contents.map(_.name) shouldBe Seq("core.it")),
     OutputWithoutPath(
-      ShortcutOutput.HumanReadable,
+      OutputLetter.HumanReadable,
       os.sub / "consolidated.txt",
       file => new HumanReadableOutputFile(file).trimmedUncolouredLines.take(3) shouldBe Seq("[core.it]", "LedgerIt:", "- writes the ledger")
     )
@@ -102,18 +102,18 @@ final class TestCommandShortcutSpec
     Rule("A test command shortcut's output arguments choose the test command's outputs") {
 
       outputsWithoutPath.foreach { example =>
-        Scenario(s"An output argument set by a test command shortcut without a path writes its output in the shortcut's own folder: ${example.output.description}") {
+        Scenario(s"An output argument set by a test command shortcut without a path writes its output in the shortcut's own folder: ${example.letter.outputName}") {
           sharedBuild.use { build =>
             givenTheBuildHasTheTestModules(coreIt)
             val shortcut = andTheShortcutSetsTheModuleSelectors(build, coreIt)
-            And(s"`$integrationTests` sets an output argument that writes ${example.output.description} without naming its file")
-            shortcut.addOutputArgument(OutputArgument.withoutPath(example.output))
+            And(s"`$integrationTests` sets an output argument that writes ${example.letter.outputName} without naming its file")
+            shortcut.addOutputArgument(OutputArgument.withoutPath(example.letter))
 
             val result = whenPriyaRunsTheTestCommandShortcutSuccessfully(build)
 
             val file = shortcutFolder / example.file
             withClue(result.debugString) {
-              Then(s"`$file` should hold the ${example.output.description} of the tests of `core.it`")
+              Then(s"`$file` should hold the ${example.letter.outputName} of the tests of `core.it`")
               example.shouldHoldTheOutputOfCoreIt(build.workspace / file)
             }
           }
@@ -145,7 +145,7 @@ final class TestCommandShortcutSpec
         sharedBuild.use { build =>
           givenTheBuildHasTheTestModules(coreIt)
           And(s"the test command shortcut `$integrationTests` sets an output argument that writes JSON output to `$jsonReport`")
-          defineShortcut(build, integrationTests, Seq(coreIt.reference), OutputArgument.to(ShortcutOutput.Json, jsonReport))
+          defineShortcut(build, integrationTests, coreIt.reference).addOutputArgument(OutputArgument.to(OutputLetter.Json, jsonReport))
 
           When("Priya runs `mill __.testForked`")
           val result = build.runMill("__.testForked")
@@ -172,9 +172,13 @@ final class TestCommandShortcutSpec
   private def givenTheBuildHasTheTestModules(modules: FixtureTestModule*): Unit =
     Given(s"the build has the ${nounAndNames("test module", modules)}")
 
-  private def andTheShortcutSetsTheModuleSelectors(build: FixtureBuild, modules: FixtureTestModule*): TestCommandShortcutDefinition = {
-    And(s"the test command shortcut `$integrationTests` sets the ${nounAndNames("module selector", modules)}")
-    defineShortcut(build, integrationTests, modules.map(_.reference))
+  private def andTheShortcutSetsTheModuleSelectors(
+      build: FixtureBuild,
+      firstModule: FixtureTestModule,
+      otherModules: FixtureTestModule*
+  ): TestCommandShortcutDefinition = {
+    And(s"the test command shortcut `$integrationTests` sets the ${nounAndNames("module selector", firstModule +: otherModules)}")
+    defineShortcut(build, integrationTests, firstModule.reference, otherModules.map(_.reference)*)
   }
 
   private def whenPriyaRunsTheTestCommandShortcutSuccessfully(build: FixtureBuild): TestCommandResult = {

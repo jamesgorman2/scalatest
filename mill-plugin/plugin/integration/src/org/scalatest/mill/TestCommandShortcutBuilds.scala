@@ -25,18 +25,17 @@ object ShortcutName {
   }
 }
 
-enum ShortcutOutput(val letter: Char, val description: String) {
-  case Json extends ShortcutOutput('J', "JSON output")
-  case HumanReadable extends ShortcutOutput('H', "human-readable output")
-}
-
-final case class OutputArgument private (code: String)
+opaque type OutputArgument = String
 
 object OutputArgument {
 
-  def withoutPath(output: ShortcutOutput): OutputArgument = OutputArgument(s".f(Consolidation.${output.letter})")
+  def withoutPath(letter: OutputLetter): OutputArgument = s".f(Consolidation.${letter.character})"
 
-  def to(output: ShortcutOutput, file: os.SubPath): OutputArgument = OutputArgument(s""".f(Consolidation.${output.letter}, "$file")""")
+  def to(letter: OutputLetter, file: os.SubPath): OutputArgument = s""".f(Consolidation.${letter.character}, "$file")"""
+
+  extension (argument: OutputArgument) {
+    def code: String = argument
+  }
 }
 
 final class TestCommandShortcutDefinition private (build: FixtureBuild, shortcut: ShortcutName) {
@@ -45,7 +44,8 @@ final class TestCommandShortcutDefinition private (build: FixtureBuild, shortcut
     build.editBuild { text =>
       val start = text.indexOf(TestCommandShortcutDefinition.header(shortcut))
       require(start >= 0, s"the build file holds no test command shortcut $shortcut:\n$text")
-      text.patch(text.indexOf(TestCommandShortcutDefinition.footer, start), argument.code, 0)
+      val endOfArguments = text.indexOf(TestCommandShortcutDefinition.footer, start)
+      text.patch(endOfArguments, argument.code, 0)
     }
 }
 
@@ -72,13 +72,13 @@ trait TestCommandShortcutBuilds extends FixtureBuilds { this: should.Matchers =>
   protected def defineShortcut(
       build: FixtureBuild,
       shortcut: ShortcutName,
-      modules: Seq[ModuleReference],
-      outputArguments: OutputArgument*
+      firstModule: ModuleReference,
+      otherModules: ModuleReference*
   ): TestCommandShortcutDefinition =
     TestCommandShortcutDefinition.appendTo(
       build,
       shortcut,
-      s"Consolidation.select(${modules.map(_.code).mkString(", ")})" + outputArguments.map(_.code).mkString
+      s"Consolidation.select(${(firstModule +: otherModules).map(_.code).mkString(", ")})"
     )
 
   protected def defineShortcutWithArgumentsCode(build: FixtureBuild, shortcut: ShortcutName, argumentsCode: String): Unit =
