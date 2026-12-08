@@ -48,3 +48,20 @@ Decisions behind `SPECIFICATION.md`, oldest first.
 **Settled by** [What is the typed model of a test command shortcut's arguments?](https://github.com/jamesgorman2/scalatest/issues/434)
 
 ---
+
+## A build compiles where a test command shortcut has a command named `modules` or `consolidated` that takes parameters.
+
+**Alternatives**
+
+- A context parameter on `TestCommandShortcut` whose given is a macro refuses every member of either name, but no cross module can then be a test command shortcut, because Mill builds each cross module's class without an implicit search and so never supplies the parameter.
+- A refusal when the test command shortcut runs lets a build with a wrongly named member compile, where invalid wiring must fail to compile.
+
+**Reasoning** No way was found to refuse a command that takes parameters while letting a cross module be a test command shortcut. Public final members named `modules` and `consolidated` refuse every child module, task and command without parameters of either name at compile time, and a cross module with these members compiles.
+
+**Costs** A command named `consolidated` that takes parameters writes its result to `consolidated.json` in the shortcut's own folder, the file that an `-f` for `J` without a path writes. A command named `modules` does not clash with the shortcut's `modules` folder.
+
+**Settled by** [A module that sets a test command's arguments - Respond to the review: refuse every member with a reserved name](https://github.com/jamesgorman2/scalatest/issues/446).
+
+**See** Mill `1.3.1`, `com.lihaoyi:mill-core-api_3`, `mill/api/internal/CrossMacros.scala`.
+
+---

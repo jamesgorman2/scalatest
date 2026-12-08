@@ -12,7 +12,7 @@ A build's groups of tests, such as its integration tests or its performance test
 
 ## Spec documents
 
-- [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — why a build gives a test command shortcut its arguments as one typed value, why each test command shortcut keeps its own module folders, and why a later call of some methods replaces the earlier call.
+- [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — why a build gives a test command shortcut its arguments as one typed value, why each test command shortcut keeps its own module folders, why a later call of some methods replaces the earlier call, and why a command that takes parameters may have a name that a test command shortcut reserves.
 - [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how the argument value is built and converted, and how a test command shortcut's default task runs the test command.
 - [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md) — why `select` expands a module reference in the build's own code, why the argument value converts to strings that the test command parses, and why the plugin's unit tests compile against Mill's libraries.
 
@@ -66,10 +66,13 @@ A build's groups of tests, such as its integration tests or its performance test
   - a character that its output letters do not take, such as `J.w`;
   - a module that is not a test module, such as `select(core)`.
 - The test command that a test command shortcut runs keeps its module folders in the folder `modules` under the shortcut's own folder in Mill's output folder, such as `out/integrationTests/modules/core.it` for the module `core.it` under the shortcut `integrationTests`. The test command that `mill scalatest/test` runs does not move its module folders.
-- Mill writes the output of a test command shortcut's own child modules and tasks in the shortcut's own folder too. Mill would write the output of a child module named `modules`, or of a task named `consolidated`, to a path that the shortcut's test command also writes to. A test command shortcut therefore reserves the names `modules` and `consolidated`. A reserved name is closed to every child module and task, so a build in which a test command shortcut has a child module or a task of either name fails to compile.
+- Mill writes the output of a test command shortcut's own child modules and tasks in the shortcut's own folder too. Mill would write the output of a child module named `modules`, or of a task named `consolidated`, to a path that the shortcut's test command also writes to. A test command shortcut therefore reserves the names `modules` and `consolidated`.
+  - A build fails to compile where a test command shortcut has a child module, a task that is not a command, or a command without parameters, named `modules` or `consolidated`.
+  - A build compiles where a test command shortcut has a command named `modules` or `consolidated` that takes parameters, such as `def consolidated(x: String) = Task.Command {…}`.
 - `mill-plugin/README.md` states:
   - how a build defines a test command shortcut and sets its arguments, and how a user runs one;
-  - that a test command shortcut cannot have a child module or a task named `modules` or `consolidated`;
+  - that a test command shortcut cannot have a child module, a task that is not a command, or a command without parameters, named `modules` or `consolidated`;
+  - that a test command shortcut's command named `consolidated` that takes parameters compiles, and writes its result to the file that an `-f` for `J` without a path writes;
   - in § The module folder, where the test command keeps its module folders when a test command shortcut runs it and when `mill scalatest/test` runs it;
   - in § Adding the plugin to a build:
     - that a build names the plugin only in the header of its `build.mill`, which adds the plugin, and in the build's code for its test command shortcuts, such as a shortcut's definition or an argument value that a shortcut starts from;
