@@ -3,24 +3,6 @@ package org.scalatest.mill
 import org.scalatest.Suite
 import org.scalatest.matchers.should
 
-/** The name of a child module or task of a module. */
-opaque type ChildName = String
-
-object ChildName {
-
-  def apply(name: String): ChildName = name
-
-  extension (name: ChildName) {
-    def value: String = name
-  }
-}
-
-/** Where a test module trait comes in a test module's parents, relative to `TestCommandShortcut`. */
-enum TestModuleTraitOrder {
-  case BeforeTheShortcutTrait
-  case AfterTheShortcutTrait
-}
-
 trait RefusedShortcutBuilds extends TestCommandShortcutBuilds with SharedFixtureBuilds { this: Suite & should.Matchers =>
 
   private val argumentsSelectingCoreIt: String = "Consolidation.select(core.it)"
@@ -50,8 +32,7 @@ trait RefusedShortcutBuilds extends TestCommandShortcutBuilds with SharedFixture
 
   // Each refused definition is one of these with a reserved name in place of its child's name, or with a test module
   // trait added. Each also takes a different shortcut name, but the build uses none of these names elsewhere, so a build
-  // holding a refused definition fails to compile only because of the reserved name or the test module trait. The build
-  // file is left as it was.
+  // holding a refused definition fails to compile only because of the reserved name or the test module trait.
   private def requireShortcutsLikeTheRefusedOnesCompile(build: FixtureBuild): Unit = {
     val unchanged = build.buildText
     defineShortcutWithChildModule(build, ShortcutName("withChildModule"), ChildName("reports"))

@@ -38,6 +38,12 @@ object OutputArgument {
   }
 }
 
+/** Where a test module trait comes in a test module's parents, relative to `TestCommandShortcut`. */
+enum TestModuleTraitOrder {
+  case BeforeTheShortcutTrait
+  case AfterTheShortcutTrait
+}
+
 /** The traits that a test command shortcut's definition extends. */
 opaque type ShortcutParents = String
 
