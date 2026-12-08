@@ -34,7 +34,7 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
         val shortcuts = givenTheBackground()
         sets(And, shortcuts, integrationTests, "a framework argument that selects the tests tagged `samples.Slow`")(_.n("samples.Slow"))
 
-        whenPriyaRunsTheTestCommandShortcut(shortcuts)
+        whenPriyaRunsTheTestCommandShortcutSuccessfully(shortcuts)
 
         theConsolidatedOutputShouldShow(Then, shortcuts, "the test `writes the ledger`", "- writes the ledger")
         theConsolidatedOutputShouldNotShow(But, shortcuts, "the test `reads the ledger`", "- reads the ledger")
@@ -44,7 +44,7 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
         val shortcuts = givenTheBackground()
         sets(And, shortcuts, integrationTests, "the class glob `samples.LedgerWrite*`")(_.classes("samples.LedgerWrite*"))
 
-        whenPriyaRunsTheTestCommandShortcut(shortcuts)
+        whenPriyaRunsTheTestCommandShortcutSuccessfully(shortcuts)
 
         theConsolidatedOutputShouldShow(Then, shortcuts, "the suite `samples.LedgerWriteIt`", "LedgerWriteIt:")
         theConsolidatedOutputShouldNotShow(But, shortcuts, "the suite `samples.LedgerReadIt`", "LedgerReadIt:")
@@ -59,7 +59,7 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
         theTestCommandShortcutSetsTheModuleSelector(And, shortcuts)
         sets(And, shortcuts, integrationTests, s"an output argument that writes JSON output to `$jsonReport`")(_.f(Consolidation.J, jsonReport))
 
-        whenPriyaRunsTheTestCommandShortcut(shortcuts)
+        whenPriyaRunsTheTestCommandShortcutSuccessfully(shortcuts)
 
         Then(s"`$jsonReport` should hold the JSON output of the tests of `$coreIt`")
         shortcuts.modules.outputFiles.jsonRoot(jsonReport).moduleNodeNames shouldBe Seq(coreIt)
@@ -82,7 +82,7 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
         startsFromShared(And, shortcuts, integrationTests)
         setsAnOutputArgumentThatShowsNoConsolidatedOutput(And, shortcuts)
 
-        whenPriyaRunsTheTestCommandShortcut(shortcuts)
+        whenPriyaRunsTheTestCommandShortcutSuccessfully(shortcuts)
 
         Then("the consolidated output should not be shown")
         shortcuts.modules.testCommand.stdout shouldBe empty
@@ -94,7 +94,7 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
         setsAnOutputArgumentThatShowsNoConsolidatedOutput(And, shortcuts)
         startsFromShared(And, shortcuts, "smokeTests")
 
-        whenPriyaRunsTheTestCommandShortcut(shortcuts, "smokeTests")
+        whenPriyaRunsTheTestCommandShortcutSuccessfully(shortcuts, "smokeTests")
 
         theConsolidatedOutputShouldShow(Then, shortcuts, s"the module `$coreIt`", s"[$coreIt]")
       }
@@ -190,7 +190,7 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
   private def setsAnOutputArgumentThatShowsNoConsolidatedOutput(keyword: String => Unit, shortcuts: TestCommandShortcuts): Unit =
     sets(keyword, shortcuts, integrationTests, "an output argument that shows no consolidated output")(_.o())
 
-  private def whenPriyaRunsTheTestCommandShortcut(shortcuts: TestCommandShortcuts, shortcut: String = integrationTests): Unit =
+  private def whenPriyaRunsTheTestCommandShortcutSuccessfully(shortcuts: TestCommandShortcuts, shortcut: String = integrationTests): Unit =
     whenPriyaRunsTheTestCommandShortcutForItsResult(shortcuts, shortcut).left.foreach(failure => fail(s"the test command failed: ${failure.message}"))
 
   private def whenPriyaRunsTheTestCommandShortcutForItsResult(shortcuts: TestCommandShortcuts, shortcut: String): Either[TestCommandFailure, Unit] = {
