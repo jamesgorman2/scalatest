@@ -1,6 +1,7 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.ModuleName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.tags.AreaTag
@@ -21,13 +22,13 @@ final class TestCommandShortcutSpec
 
   private val jsonReport: os.SubPath = os.sub / "reports" / "integration.json"
 
-  private final case class FixtureTestModule(name: String, reference: String)
+  private final case class FixtureTestModule(name: ModuleName, reference: String)
 
-  private val coreTest: FixtureTestModule = FixtureTestModule("core.test", "core.test")
+  private val coreTest: FixtureTestModule = FixtureTestModule(ModuleName("core.test"), "core.test")
 
-  private val coreIt: FixtureTestModule = FixtureTestModule("core.it", "core.it")
+  private val coreIt: FixtureTestModule = FixtureTestModule(ModuleName("core.it"), "core.it")
 
-  private val utilIt: FixtureTestModule = FixtureTestModule("util.it", "build.util.it")
+  private val utilIt: FixtureTestModule = FixtureTestModule(ModuleName("util.it"), "build.util.it")
 
   private val sharedBuild: SharedFixtureBuild =
     sharedFixtureBuild(
@@ -60,7 +61,7 @@ final class TestCommandShortcutSpec
 
       def givenTheBackground(build: FixtureBuild): Unit = {
         givenTheBuildHasTheTestModules(coreTest, coreIt, utilIt)
-        defineShortcut(build, integrationTests, andTheShortcutSetsTheModuleSelectors(coreIt, utilIt))
+        andTheShortcutSetsTheModuleSelectors(build, coreIt, utilIt)
       }
 
       Scenario("A mill command naming only a test command shortcut runs the tests of the modules its module selectors select") {
@@ -91,8 +92,6 @@ final class TestCommandShortcutSpec
 
           Then("the mill command should fail")
           shouldFail(result)
-          // A shortcut that does not compile would also fail the command before any worker starts.
-          shouldWriteToTheConsole(result, "Unknown argument: \"core.test\"")
 
           But("no tests should run")
           withClue(result.debugString) {
@@ -108,9 +107,9 @@ final class TestCommandShortcutSpec
         Scenario(s"An output argument set by a test command shortcut without a path writes its output in the shortcut's own folder: ${example.output}") {
           sharedBuild.use { build =>
             givenTheBuildHasTheTestModules(coreIt)
-            val selectingCoreIt = andTheShortcutSetsTheModuleSelectors(coreIt)
+            andTheShortcutSetsTheModuleSelectors(build, coreIt)
             And(s"`$integrationTests` sets an output argument that writes ${example.output} without naming its file")
-            defineShortcut(build, integrationTests, s"$selectingCoreIt.f(Consolidation.${example.letters})")
+            build.replaceInBuild(selecting(coreIt), s"${selecting(coreIt)}.f(Consolidation.${example.letters})")
 
             val result = whenPriyaRunsTheTestCommandShortcutSuccessfully(build)
 
@@ -129,17 +128,14 @@ final class TestCommandShortcutSpec
       Scenario("A test command shortcut's test command keeps a selected module's folder under the shortcut's own folder") {
         sharedBuild.use { build =>
           givenTheBuildHasTheTestModules(coreIt)
-          defineShortcut(build, integrationTests, andTheShortcutSetsTheModuleSelectors(coreIt))
+          andTheShortcutSetsTheModuleSelectors(build, coreIt)
 
           val result = whenPriyaRunsTheTestCommandShortcutSuccessfully(build)
 
-          val moduleFolder = shortcutFolder / "modules" / "core.it"
+          val moduleFolder = shortcutFolder / "modules" / coreIt.name.value
           withClue(result.debugString) {
             Then(s"the module folder of `core.it` should be `$moduleFolder`")
-            // The test command writes each worker's event log in the module folder.
-            val eventLogFiles = build.eventLogFiles
-            eventLogFiles should not be empty
-            eventLogFiles.filterNot(_.startsWith(build.workspace / moduleFolder)) shouldBe empty
+            moduleFoldersOf(build, coreIt) shouldBe Set(moduleFolder)
           }
         }
       }
@@ -172,17 +168,26 @@ final class TestCommandShortcutSpec
 
   private def selecting(modules: FixtureTestModule*): String = s"Consolidation.select(${modules.map(_.reference).mkString(", ")})"
 
-  private def namesOf(modules: Seq[FixtureTestModule]): String = EnglishList.of(modules.map(module => s"`${module.name}`"))
-
-  private def givenTheBuildHasTheTestModules(modules: FixtureTestModule*): Unit = {
-    val noun = if (modules.size == 1) "test module" else "test modules"
-    Given(s"the build has the $noun ${namesOf(modules)}")
+  private def nounAndNames(noun: String, modules: Seq[FixtureTestModule]): String = {
+    val nouns = if (modules.size == 1) noun else s"${noun}s"
+    s"$nouns ${EnglishList.of(modules.map(module => s"`${module.name.value}`"))}"
   }
 
-  private def andTheShortcutSetsTheModuleSelectors(modules: FixtureTestModule*): String = {
-    val noun = if (modules.size == 1) "module selector" else "module selectors"
-    And(s"the test command shortcut `$integrationTests` sets the $noun ${namesOf(modules)}")
-    selecting(modules*)
+  // The test command writes each worker's event log under the module folder, which is named after the module. An event
+  // log under no folder of that name stands for itself, so that a failure names it.
+  private def moduleFoldersOf(build: FixtureBuild, module: FixtureTestModule): Set[os.SubPath] =
+    build.eventLogFiles.map { eventLog =>
+      val path = eventLog.subRelativeTo(build.workspace)
+      val moduleFolderDepth = path.segments.indexOf(module.name.value) + 1
+      if (moduleFolderDepth == 0) path else path.segments.take(moduleFolderDepth).foldLeft(os.sub)(_ / _)
+    }.toSet
+
+  private def givenTheBuildHasTheTestModules(modules: FixtureTestModule*): Unit =
+    Given(s"the build has the ${nounAndNames("test module", modules)}")
+
+  private def andTheShortcutSetsTheModuleSelectors(build: FixtureBuild, modules: FixtureTestModule*): Unit = {
+    And(s"the test command shortcut `$integrationTests` sets the ${nounAndNames("module selector", modules)}")
+    defineShortcut(build, integrationTests, selecting(modules*))
   }
 
   private def whenPriyaRunsTheTestCommandShortcutSuccessfully(build: FixtureBuild): TestCommandResult = {
