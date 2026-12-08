@@ -4,7 +4,7 @@ Scale: feature.
 
 ## Summary
 
-A build's groups of tests, such as its integration tests or its performance tests, are each a set of test modules and the tests chosen within them by class and by tag. Without this feature, the user gives the test command the module selectors, class globs and framework arguments of a group of tests on every `mill` command, so the user, not the build, has to know what makes up each group.
+A build's groups of tests, such as its integration tests or its performance tests, are each a set of test modules and the tests chosen within them by class and by tag. Without this feature, the user gives the test command the module selectors, class globs and framework arguments of a group of tests on every `mill` command. The user, not the build, therefore has to know what makes up each group.
 
 ## Plan
 
@@ -91,7 +91,7 @@ Feature: Test command arguments set by a module
 
   Rule: Mill's test tasks do not run a test command shortcut's test command
 
-    Scenario: AC-005 Mill's test tasks run across the build leave a test command shortcut's output unwritten
+    Scenario: AC-005 Mill's test tasks, run across the build, leave a test command shortcut's output unwritten
       Given the build has the test module `core.it`
       And the test command shortcut `integrationTests` sets an output argument that writes JSON output to `reports/integration.json`
       When Priya runs `mill __.test`
