@@ -159,11 +159,8 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def compile(): Unit = requireCompiled(tryCompile().eval)
 
-  def tryCompile(): MillCommandResult = tryCompileResolving("_")
-
-  // `resolve` compiles the build, then lists what the query matches. A later command's output therefore holds no
-  // compile messages.
-  def tryCompileResolving(query: String): MillCommandResult = runMill("resolve", query)
+  // `resolve _` compiles the build and runs nothing, so a later command's output holds no compile messages.
+  def tryCompile(): MillCommandResult = runMill("resolve", "_")
 
   /**
    * Compiles the test modules, so that a test command run after it compiles nothing and captures no compiler output

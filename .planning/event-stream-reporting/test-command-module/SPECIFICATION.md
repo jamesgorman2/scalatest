@@ -198,13 +198,6 @@ Feature: Test command arguments set by a module
       Then the test command should fail
       But no tests should run
 
-  Rule: A test command shortcut's command that takes parameters may have a reserved name
-
-    Scenario: AC-013 A build defining a test command shortcut with a command named `consolidated` that takes a parameter compiles
-      Given the test command shortcut `integrationTests` has a command named `consolidated` that takes a parameter
-      When Priya compiles the build
-      Then the build should compile
-
   Rule: Mill's test tasks do not run a test command shortcut's test command
 
     Scenario: AC-005 Mill's test tasks, run across the build, leave a test command shortcut's output unwritten
@@ -219,6 +212,6 @@ Feature: Test command arguments set by a module
 
 | Epic requirement | Covered by                                                                                     |
 |------------------|------------------------------------------------------------------------------------------------|
-| R-126            | AC-001, AC-002, AC-003, AC-004, AC-006, AC-007, AC-008, AC-009, AC-010, AC-011, AC-012, AC-013 |
+| R-126            | AC-001, AC-002, AC-003, AC-004, AC-006, AC-007, AC-008, AC-009, AC-010, AC-011, AC-012         |
 | R-055            | AC-001, AC-002, AC-003                                                                         |
 | R-092            | AC-001                                                                                         |

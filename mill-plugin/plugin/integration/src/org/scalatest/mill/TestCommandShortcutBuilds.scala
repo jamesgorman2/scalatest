@@ -72,10 +72,6 @@ object ShortcutMember {
   def task(name: ChildName): ShortcutMember = s"""def ${name.value}: T[String] = Task { "" }"""
 
   def commandWithoutParameters(name: ChildName): ShortcutMember = s"""def ${name.value}(): Task.Command[String] = Task.Command { "" }"""
-
-  def commandTakingAParameter(name: ChildName): ShortcutMember =
-    s"def ${name.value}(suffix: String): Task.Command[String] = Task.Command { suffix }"
-
   extension (member: ShortcutMember) {
     def code: String = member
   }

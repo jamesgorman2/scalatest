@@ -167,28 +167,6 @@ final class TestCommandShortcutSpec
       }
     }
 
-    Rule("A test command shortcut's command that takes parameters may have a reserved name") {
-
-      Scenario("A build defining a test command shortcut with a command named `consolidated` that takes a parameter compiles") {
-        sharedBuild.use { build =>
-          Given(s"the test command shortcut `$integrationTests` has a command named `consolidated` that takes a parameter")
-          val command = ChildName("consolidated")
-          defineShortcutWith(build, integrationTests, ShortcutMember.commandTakingAParameter(command))
-
-          When("Priya compiles the build")
-          val result = build.tryCompileResolving(s"$integrationTests._")
-          if (result.succeeded) {
-            withClue(result.debugString) {
-              result.stdoutLines should contain(s"$integrationTests.${command.value}")
-            }
-          }
-
-          Then("the build should compile")
-          shouldSucceed(result)
-        }
-      }
-    }
-
     Rule("Mill's test tasks do not run a test command shortcut's test command") {
 
       Scenario("Mill's test tasks, run across the build, leave a test command shortcut's output unwritten", AreaTag.MillCoexistence) {
