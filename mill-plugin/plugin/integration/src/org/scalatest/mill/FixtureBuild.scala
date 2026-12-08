@@ -157,13 +157,12 @@ final class FixtureBuild(tester: IntegrationTester) {
     if (os.exists(out)) os.walk(out).filter(_.last == JvmTestModuleRun.eventLogFileName) else Nil
   }
 
-  // `resolve _` compiles the build, so a later command's output holds no compile messages.
-  def compile(): Unit = requireCompiled(tester.eval(compilingArguments))
+  def compile(): Unit = requireCompiled(tryCompile().eval)
 
   def tryCompile(): MillCommandResult = tryCompileResolving("_")
 
   // `resolve` compiles the build before it resolves the query, so one run both compiles the build and lists what Mill
-  // finds in it.
+  // finds in it, and a later command's output holds no compile messages.
   def tryCompileResolving(query: String): MillCommandResult = runMill("resolve", query)
 
   /**
@@ -172,8 +171,6 @@ final class FixtureBuild(tester: IntegrationTester) {
    */
   def compileTestModules(modules: String*): Unit =
     requireCompiled(tester.eval(FixtureBuild.oneCommandLineOf(modules.map(module => s"$module.compile"))))
-
-  private val compilingArguments: Seq[String] = Seq("resolve", "_")
 
   private def requireCompiled(result: IntegrationTester.EvalResult): Unit =
     require(result.isSuccess, s"the build did not compile:\n${result.debugString}")

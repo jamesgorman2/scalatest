@@ -177,8 +177,10 @@ final class TestCommandShortcutSpec
 
           When("Priya compiles the build")
           val result = build.tryCompileResolving(s"$integrationTests._")
-          withClue(result.debugString) {
-            result.stdoutLines should contain(s"$integrationTests.${command.value}")
+          if (result.succeeded) {
+            withClue(result.debugString) {
+              result.stdoutLines should contain(s"$integrationTests.${command.value}")
+            }
           }
 
           Then("the build should compile")
