@@ -33,4 +33,29 @@ final class TestCommandShortcutInlineFormsSpec extends AnyFreeSpec with should.M
       }
     }
   }
+
+  "A test command shortcut that is a cross module" - {
+    "runs the tests its arguments select" in {
+      withFixtureBuild(FixtureName.testCommandShortcut) { build =>
+        build.appendToBuild(
+          Seq(
+            "object crossShortcut extends Cross[CrossShortcut](\"a\")",
+            "",
+            "trait CrossShortcut extends Cross.Module[String], org.scalatest.mill.TestCommandShortcut {",
+            "  import org.scalatest.mill.Scalatest.Consolidation",
+            "",
+            "  def arguments: Consolidation.Arguments = Consolidation.select(core.it)",
+            "}"
+          ).mkString("\n")
+        )
+
+        val result = build.runMill("crossShortcut[a]")
+
+        shouldSucceed(result)
+        withClue(result.debugString) {
+          result.moduleLines should contain theSameElementsAs Seq("[core.it]")
+        }
+      }
+    }
+  }
 }

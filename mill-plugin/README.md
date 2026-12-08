@@ -413,7 +413,7 @@ A `mill` command naming only the shortcut, `mill integrationTests`, runs the tes
   - a module selector that resolves to no test module.
 - A `mill` command naming a test command shortcut takes no further argument. `mill integrationTests core.test` fails, and no test runs.
 - The test command keeps its module folders under the shortcut's own folder in Mill's output folder (§ The module folder).
-- A build fails to compile where a test module mixes in `TestCommandShortcut`, or where a test command shortcut has a child module or task named `modules` or `consolidated`.
+- A build fails to compile where a test module mixes in `TestCommandShortcut`, or where a test command shortcut has a child module, a task, or a command without parameters, named `modules` or `consolidated`. A command that takes parameters named `consolidated` compiles, and Mill would write its result to `consolidated.json`, the file that `.f(J)` writes (§ The argument value).
 
 ### The argument value
 
