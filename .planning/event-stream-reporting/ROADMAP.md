@@ -4,13 +4,13 @@ No feature is released before the epic is complete. Behaviour a feature leaves t
 
 ## 6. Supported Mill releases
 
-Each release of the fork lists the Mill releases its integration tests passed on. On any other Mill release the test command warns, naming the running Mill version: on the console and in each progress file, before any test starts; and in each human-readable and JSON output (R-157). Any JSON root records that the release is unsupported. Beyond that warning, the test command's behaviour on such a release is undefined. Mill's test tasks and IDE launches behave as without the plugin on every Mill release it runs on. Builds on features 2 and 5. Every later feature delivers its behaviour on every supported release.
+Each release of the fork lists the Mill releases its integration tests passed on. On any other Mill release the test command warns, naming the running Mill version: on the console and in each progress file, before any test starts; and in each human-readable and JSON output (R-157). Any JSON root records that the release is unsupported. Beyond that warning, the test command's behaviour on such a release is undefined. Builds on features 2 and 5. Every later feature delivers its behaviour on every supported release.
 
 Enables:
 
-- `SPECIFICATION.md` R-003 and R-060 (on unsupported Mill releases), R-157, R-158, § Scope (supported Mill releases)
+- `SPECIFICATION.md` R-157, R-158, § Scope (supported Mill releases)
 - `../../mill-plugin/consolidated.schema.json` `$defs/root` (a key recording whether the running Mill release is supported, which the schema does not yet carry)
-- `ARCHITECTURE-MODULES.md` § Mill plugin (integration tests under Mill's testkit; API confined to classes the test command alone loads), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Start: support status and warning)
+- `ARCHITECTURE-MODULES.md` § Mill plugin (integration tests under Mill's testkit), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Start: support status and warning)
 
 Settles:
 

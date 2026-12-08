@@ -11,4 +11,4 @@ Every run a test command starts must get its events, test structure and captured
 - [ARCHITECTURE-MODULES.md](ARCHITECTURE-MODULES.md) — the three deployable units, ScalaTest core, the consolidation library and the Mill plugin, and the parts of each.
 - [ARCHITECTURE-APIS.md](ARCHITECTURE-APIS.md) — the boundaries between the emitter and the Mill plugin, and between the Mill plugin and the consolidation library.
 - [ARCHITECTURE-DATA-FLOW.md](ARCHITECTURE-DATA-FLOW.md) — how the test command checks and runs each module's tests, and how each run's events and output reach the consolidated output.
-- [ARCHITECTURE-EXTERNAL-SYSTEMS.md](ARCHITECTURE-EXTERNAL-SYSTEMS.md) — Mill, the Scala.js and Native test adapters, and the tools that launch runs without the runner argument, with the Mill internals the test command depends on.
+- [ARCHITECTURE-EXTERNAL-SYSTEMS.md](ARCHITECTURE-EXTERNAL-SYSTEMS.md) — Mill, the Scala.js and Native test adapters, and the tools that launch runs without the runner argument, with the Mill internals the test command and a test command shortcut depend on.
