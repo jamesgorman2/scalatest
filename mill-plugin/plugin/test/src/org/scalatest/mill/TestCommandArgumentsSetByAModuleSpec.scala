@@ -86,6 +86,8 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
 
         Then("the consolidated output should not be shown")
         shortcuts.modules.testCommand.stdout shouldBe empty
+        // A test command that failed before any test started would also show no consolidated output.
+        shortcuts.modules.launcherOf(ModuleName(coreIt)).launchedWorkers should not be empty
       }
 
       Scenario("A test command shortcut leaves the argument value it starts from unchanged") {
@@ -133,7 +135,7 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
 
       Scenario("A test command shortcut that sets a thread count below 1 fails before any test runs") {
         val shortcuts = new TestCommandShortcuts
-        shortcuts.modules.add(ModuleName(coreIt), Seq(SampleSuite.calculatorSuite))
+        addCoreIt(shortcuts)
         Given(s"the test command shortcut `$integrationTests` sets a thread count of 0")
         shortcuts.define(integrationTests, Consolidation.select(coreIt).P(0))
 
@@ -166,8 +168,10 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
 
   private def theBuildHasTheTestModuleCoreIt(keyword: String => Unit, shortcuts: TestCommandShortcuts): Unit = {
     keyword(s"the build has the test module `$coreIt`")
-    shortcuts.modules.add(ModuleName(coreIt), Seq(SampleSuite.calculatorSuite))
+    addCoreIt(shortcuts)
   }
+
+  private def addCoreIt(shortcuts: TestCommandShortcuts): Unit = shortcuts.modules.add(ModuleName(coreIt), Seq(SampleSuite.calculatorSuite))
 
   private def theTestCommandShortcutSetsTheModuleSelector(keyword: String => Unit, shortcuts: TestCommandShortcuts): Unit = {
     keyword(s"the test command shortcut `$integrationTests` sets the module selector `$coreIt`")

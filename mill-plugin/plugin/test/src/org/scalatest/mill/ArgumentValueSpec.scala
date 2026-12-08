@@ -11,17 +11,18 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
 
-  private val shortcutFolder: Path = TestCommandUnderTest.workspaceRoot.resolve("out").resolve("smokeTests")
+  private val shortcutFolder: Path = TestCommandShortcuts.folderOf("smokeTests")
 
   private val coreTest: Arguments = Consolidation.select("core.test")
 
-  private def converted(argumentValue: Arguments): Seq[String] = argumentValue.testCommandArguments(shortcutFolder)
+  private def converted(argumentValue: Arguments): Seq[String] = argumentValue.forTestCommand(shortcutFolder)
 
-  /** The arguments after the module selector `core.test`. */
   private def convertedAfterTheSelector(argumentValue: Arguments): Seq[String] = converted(argumentValue).drop(1)
 
-  /** The arguments after the second `--`, where no class glob is given. */
-  private def frameworkArguments(argumentValue: Arguments): Seq[String] = convertedAfterTheSelector(argumentValue).drop(2)
+  private def frameworkArguments(argumentValue: Arguments): Seq[String] = {
+    val arguments = converted(argumentValue)
+    arguments.drop(arguments.lastIndexOf("--") + 1)
+  }
 
   private def inShortcutFolder(file: String): String = shortcutFolder.resolve(file).toString
 
@@ -204,8 +205,8 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "called on" should {
-      "leave the argument value it is called on unchanged" in {
+    "a method is called on it" should {
+      "leave it unchanged" in {
         val base = coreTest.o(H).n("samples.Fast")
         val before = converted(base)
         Seq(

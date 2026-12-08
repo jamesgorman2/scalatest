@@ -11,7 +11,7 @@ import scala.collection.immutable.VectorMap
 /** The plugin's values for a build's own code. */
 object Scalatest {
 
-  /** The arguments that a test command shortcut gives the test command, as one value built by a chain of calls. */
+  /** Where a test command shortcut's chain of calls starts: `select`, and the output letters `H`, `P` and `J`. */
   object Consolidation {
 
     /** Human-readable output. */
@@ -24,7 +24,7 @@ object Scalatest {
     val J: Json = new Json("")
 
     /** Starts an argument value holding the module selectors, such as `__.it`. */
-    def select(first: String, rest: String*): Arguments = new Arguments(Settings.selecting(first +: rest))
+    def select(first: String, rest: String*): Arguments = new Arguments(Settings(moduleSelectors = (first +: rest).toVector))
 
     /** Starts an argument value selecting the test modules, such as `core.it`. */
     inline def select(first: mill.javalib.TestModule, rest: mill.javalib.TestModule*): Arguments =
@@ -42,10 +42,10 @@ object Scalatest {
         select(first.moduleSegments.render, rest.map(_.moduleSegments.render)*)
 
       /** Sets an `-o` with no output letter, replacing any earlier `-o`. */
-      def o(): Arguments = withStdout("")
+      def o(): Arguments = withStdout(StdoutReporter.WithoutLetters)
 
       /** Sets the `-o`, replacing any earlier `-o`. */
-      def o(letters: StdoutLetters): Arguments = withStdout(letters.text)
+      def o(letters: StdoutLetters): Arguments = withStdout(StdoutReporter.WithLetters(letters))
 
       /** Sets an `-o` with no output letter, replacing any earlier `-o`. */
       def stdoutReporter(): Arguments = o()
@@ -154,26 +154,26 @@ object Scalatest {
       def seed(seed: Long): Arguments = S(seed)
 
       /** Sets the `-W` slowpoke delay and period, in seconds, replacing any earlier ones. */
-      def W(delay: Int, period: Int): Arguments = new Arguments(settings.copy(slowpokeDetection = Some((delay, period))))
+      def W(delay: Int, period: Int): Arguments = new Arguments(settings.copy(slowpokeDetection = Some(SlowpokeDetection(delay, period))))
 
       /** Sets the `-W` slowpoke delay and period, in seconds, replacing any earlier ones. */
       def slowpokeDetection(delay: Int, period: Int): Arguments = W(delay, period)
 
       /** The test command's arguments, where `shortcutFolder` is the test command shortcut's own folder in Mill's output folder. */
-      private[mill] def testCommandArguments(shortcutFolder: Path): Seq[String] =
+      private[mill] def forTestCommand(shortcutFolder: Path): Seq[String] =
         settings.moduleSelectors ++
-          settings.stdout.map(OutputArgumentKind.Stdout.flag + _) ++
+          settings.stdout.map(_.argument) ++
           settings.outputFiles.flatMap(_.arguments(shortcutFolder)) ++
           separated(settings.classGlobs, frameworkArguments)
 
       private def frameworkArguments: Seq[String] =
         settings.configMapEntries.map((key, value) => s"${AllowedFlag.ConfigMapEntry.text}$key=$value").toSeq ++
           settings.threadCount.map(count => s"${AllowedFlag.Parallel.text}$count") ++
-          settings.testSelections.flatMap((flag, value) => Seq(flag.text, value)) ++
+          settings.testSelections.flatMap(_.arguments) ++
           flagged(AllowedFlag.SpanScaleFactor, settings.spanScaleFactor) ++
           flagged(AllowedFlag.TestSortingTimeout, settings.testSortingTimeout) ++
           flagged(AllowedFlag.Seed, settings.seed) ++
-          settings.slowpokeDetection.toSeq.flatMap((delay, period) => Seq(AllowedFlag.SlowpokeDetection.text, delay.toString, period.toString))
+          settings.slowpokeDetection.toSeq.flatMap(_.arguments)
 
       private def flagged[A](flag: AllowedFlag, number: Option[A]): Seq[String] = number.toSeq.flatMap(value => Seq(flag.text, value.toString))
 
@@ -187,12 +187,12 @@ object Scalatest {
           Nil
       }
 
-      private def withStdout(lettersAndCharacters: String): Arguments = new Arguments(settings.copy(stdout = Some(lettersAndCharacters)))
+      private def withStdout(stdout: StdoutReporter): Arguments = new Arguments(settings.copy(stdout = Some(stdout)))
 
       private def withFile(file: FileReporter): Arguments = new Arguments(settings.copy(outputFiles = settings.outputFiles :+ file))
 
       private def withTestSelection(flag: AllowedFlag, value: String): Arguments =
-        new Arguments(settings.copy(testSelections = settings.testSelections :+ (flag -> value)))
+        new Arguments(settings.copy(testSelections = settings.testSelections :+ TestSelection(flag, value)))
     }
 
     /** The output letters, and formatting and filtering characters, of an output argument. */
@@ -215,7 +215,7 @@ object Scalatest {
       private[mill] def fileName: String
     }
 
-    /** Output letters that `w` may follow: those without colour. */
+    /** Output letters that `w` may follow: all but `J`. */
     sealed trait WithoutColourCharacter[Letters] {
       protected def withCharacter(character: Char): Letters
 
@@ -314,6 +314,17 @@ object Scalatest {
     private def adding(character: Char, characters: String): String =
       if (characters.contains(character)) characters else characters :+ character
 
+    private[Consolidation] enum StdoutReporter {
+      case WithoutLetters
+      case WithLetters(letters: StdoutLetters)
+
+      def argument: String =
+        this match {
+          case WithoutLetters => OutputArgumentKind.Stdout.flag
+          case WithLetters(letters) => OutputArgumentKind.Stdout.flag + letters.text
+        }
+    }
+
     private[Consolidation] enum FileReporter {
       case AtPath(letters: FileLetters, path: String)
       case InShortcutFolder(letters: FileLettersWithoutPath)
@@ -326,29 +337,33 @@ object Scalatest {
         }
     }
 
+    /** An `-n`, `-l`, `-m`, `-w`, `-t` or `-z`, with its value. */
+    private[Consolidation] final case class TestSelection(flag: AllowedFlag, value: String) {
+
+      def arguments: Seq[String] = Seq(flag.text, value)
+    }
+
+    private[Consolidation] final case class SlowpokeDetection(delay: Int, period: Int) {
+
+      def arguments: Seq[String] = Seq(AllowedFlag.SlowpokeDetection.text, delay.toString, period.toString)
+    }
+
     /**
-     * @param stdout the letters and characters of the `-o`, where one is set
      * @param configMapEntries one entry for each key, holding its latest value, in the order each key was first given
-     * @param testSelections the `-n`, `-l`, `-m`, `-w`, `-t` and `-z`, each with its value, in call order
+     * @param testSelections in call order
      */
     private[Consolidation] final case class Settings(
         moduleSelectors: Vector[String],
-        stdout: Option[String],
-        outputFiles: Vector[FileReporter],
-        classGlobs: Vector[String],
-        configMapEntries: VectorMap[String, String],
-        threadCount: Option[Int],
-        testSelections: Vector[(AllowedFlag, String)],
-        spanScaleFactor: Option[Double],
-        testSortingTimeout: Option[Double],
-        seed: Option[Long],
-        slowpokeDetection: Option[(Int, Int)]
+        stdout: Option[StdoutReporter] = None,
+        outputFiles: Vector[FileReporter] = Vector.empty,
+        classGlobs: Vector[String] = Vector.empty,
+        configMapEntries: VectorMap[String, String] = VectorMap.empty,
+        threadCount: Option[Int] = None,
+        testSelections: Vector[TestSelection] = Vector.empty,
+        spanScaleFactor: Option[Double] = None,
+        testSortingTimeout: Option[Double] = None,
+        seed: Option[Long] = None,
+        slowpokeDetection: Option[SlowpokeDetection] = None
     )
-
-    private object Settings {
-
-      def selecting(moduleSelectors: Seq[String]): Settings =
-        Settings(moduleSelectors.toVector, None, Vector.empty, Vector.empty, VectorMap.empty, None, Vector.empty, None, None, None, None)
-    }
   }
 }

@@ -23,7 +23,7 @@ private[mill] final class TestCommandShortcuts {
     argumentValues.getOrElse(name, throw new IllegalArgumentException(s"the build defines no argument value $name"))
 
   def run(shortcut: String): Either[TestCommandFailure, Unit] =
-    modules.testCommand.execute(argumentValue(shortcut).testCommandArguments(TestCommandShortcuts.folderOf(shortcut))*)
+    modules.testCommand.execute(argumentValue(shortcut).forTestCommand(TestCommandShortcuts.folderOf(shortcut))*)
 }
 
 private[mill] object TestCommandShortcuts {

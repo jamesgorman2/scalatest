@@ -36,11 +36,6 @@ final class ArgumentValueTypeCheckSpec extends AnyWordSpec with should.Matchers 
       assertCompiles("Scalatest.Consolidation.J.c")
     }
 
-    "compile where it gives .o the output letters it takes" in {
-      assertCompiles("""Scalatest.Consolidation.select("core.it").o(Scalatest.Consolidation.P)""")
-      assertCompiles("""Scalatest.Consolidation.select("core.it").o(Scalatest.Consolidation.H.P)""")
-    }
-
     "compile where it gives P to .f with a path" in {
       assertCompiles("""Scalatest.Consolidation.select("core.it").f(Scalatest.Consolidation.P, "progress.txt")""")
     }
