@@ -28,7 +28,7 @@ Decisions behind `SPECIFICATION.md`, oldest first.
 
 **Reasoning** The test command already places its module folders beside its own task folder, so each test command shortcut gets its own module folders with no change to the test command.
 
-**Costs** A user looks for a module's files in more than one place. A test command shortcut's child module named `modules` would use the same path in Mill's output folder as the shortcut's module folders, so a test command shortcut must not have a child module named `modules`.
+**Costs** A user looks for a module's files in more than one place. A test command shortcut's child module named `modules` would use the same path in Mill's output folder as the shortcut's module folders, so the name `modules` is reserved in every test command shortcut.
 
 **Settled by** [Plan: A module that sets a test command's arguments](https://github.com/jamesgorman2/scalatest/issues/432).
 

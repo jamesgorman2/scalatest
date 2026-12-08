@@ -66,10 +66,10 @@ A build's groups of tests, such as its integration tests or its performance test
   - a character that its output letters do not take, such as `J.w`;
   - a module that is not a test module, such as `select(core)`.
 - The test command that a test command shortcut runs keeps its module folders in the folder `modules` under the shortcut's own folder in Mill's output folder, such as `out/integrationTests/modules/core.it` for the module `core.it` under the shortcut `integrationTests`. The test command that `mill scalatest/test` runs does not move its module folders.
-- Mill writes the output of a test command shortcut's own child modules and tasks in the shortcut's own folder too. Where a test command shortcut has a child module named `modules` or a task named `consolidated`, Mill and the shortcut's test command can write to the same path, and the outcome is undefined.
+- Mill writes the output of a test command shortcut's own child modules and tasks in the shortcut's own folder too. A build in which a test command shortcut has a child module named `modules` or a task named `consolidated` fails to compile, because Mill and the shortcut's test command would write to the same path.
 - `mill-plugin/README.md` states:
   - how a build defines a test command shortcut and sets its arguments, and how a user runs one;
-  - that a test command shortcut must not have a child module named `modules` or a task named `consolidated`;
+  - that a test command shortcut cannot have a child module named `modules` or a task named `consolidated`;
   - in § The module folder, where the test command keeps its module folders when a test command shortcut runs it and when `mill scalatest/test` runs it;
   - in § Adding the plugin to a build, that a build defining a test command shortcut names the plugin in that shortcut's definition.
 
@@ -184,6 +184,7 @@ Feature: Test command arguments set by a module
         | a test command shortcut with an output argument that writes JSON output without colour to `reports/integration.json` |
         | a test command shortcut that selects the module `core`, which is not a test module, by its reference in the build      |
         | a test module that is also a test command shortcut                                                                     |
+        | a test command shortcut with a child module named `modules`                                                            |
 
     Scenario: AC-009 A test command shortcut that sets a thread count below 1 fails before any test runs
       Given the test command shortcut `integrationTests` sets a thread count of 0
