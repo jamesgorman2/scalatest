@@ -13,10 +13,7 @@ final class TestCommandShortcutSpec
     with GivenWhenThen
     with GherkinKeywords
     with should.Matchers
-    with TestCommandShortcutBuilds
-    with SharedFixtureBuilds {
-
-  private val integrationTests: ShortcutName = ShortcutName("integrationTests")
+    with RefusedShortcutBuilds {
 
   private val shortcutFolder: os.SubPath = os.sub / "out" / integrationTests.value
 
@@ -42,9 +39,6 @@ final class TestCommandShortcutSpec
         os.sub / "out" / "util" / "it" / "testForked.dest"
       )
     )(_ => ())
-
-  private val refusalBuild: SharedFixtureBuild =
-    sharedFixtureBuild(FixtureName.testCommandShortcut, WorkspaceReset.onlyTheBuildFile)(requireShortcutsLikeTheRefusedOnesCompile)
 
   private final case class RefusedShortcut(description: String, define: FixtureBuild => Unit)
 

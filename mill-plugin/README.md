@@ -151,7 +151,7 @@ For a change to one of these, run the tags of every suite that uses it, directly
 | `EveryWorkerFixture`, `JUnitXmlReports`, `SingleModuleFixture`, `StepTable`, `WorkerLaunchRun` | `Workers` |
 | `ResultFixture` | `Workers`, `HumanReadable` |
 | `SeveralModulesFixture` | `Arguments`, `Modules`, `Capture` |
-| `TestCommandShortcutBuilds` | `Shortcuts` |
+| `RefusedShortcutBuilds`, `TestCommandShortcutBuilds` | `Shortcuts` |
 | `SampleTests` | `Arguments`, `Modules`, `Workers`, `Capture` |
 | `JsonOutputFixture` | `Arguments`, `Modules`, `Capture`, `Json` |
 | `JsonNode` | `Arguments`, `Modules`, `Workers`, `Capture`, `Json` |
