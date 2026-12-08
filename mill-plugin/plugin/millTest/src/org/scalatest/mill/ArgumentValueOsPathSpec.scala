@@ -16,12 +16,12 @@ final class ArgumentValueOsPathSpec extends AnyWordSpec with should.Matchers {
     argumentValue.forTestCommand(Path.of("out", "smokeTests")).drop(1)
 
   "An argument value given an os-lib path for an -f" should {
-    "write an os.SubPath as written, through .f and .fileReporter" in {
+    "pass an os.SubPath as a relative path, through .f and .fileReporter" in {
       convertedAfterTheSelector(coreIt.f(J, os.sub / "reports" / "tests.json").fileReporter(os.sub / "reports" / "tests.txt", H)) shouldBe
         Seq("-fJ", "reports/tests.json", "-fH", "reports/tests.txt")
     }
 
-    "write an os.Path as its absolute path, through .f and .fileReporter" in {
+    "pass an os.Path as an absolute path, through .f and .fileReporter" in {
       val reports = os.root / "workspace" / "reports"
       convertedAfterTheSelector(coreIt.f(J, reports / "tests.json").fileReporter(reports / "tests.txt", H)) shouldBe
         Seq("-fJ", (reports / "tests.json").toString, "-fH", (reports / "tests.txt").toString)

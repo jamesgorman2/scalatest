@@ -35,7 +35,7 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
     RefusedShortcut(
       "a test command shortcut that selects the module `core`, which is not a test module, by its reference in the build",
       () => {
-        // The same call given a test module compiles, so the refusal is of the module that is not a test module.
+        // The same call compiles when given a test module, so the build is refused because `core` is not a test module.
         assertCompiles("""{
           val core: mill.javalib.TestModule = ???
           Scalatest.Consolidation.select(core)

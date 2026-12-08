@@ -232,7 +232,7 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
 
   "The argument value's classes" should {
     "declare no method naming a class missing from the unit tests' run-time classpath" in {
-      // Scala declares an object's nested objects and classes in the object's static mirror class, not in its own class.
+      // Scala records the types nested in a top-level object as nested in its mirror class, not in its module class.
       val mirrorOfScalatest =
         Option(Consolidation.getClass.getDeclaringClass).getOrElse(fail(s"${Consolidation.getClass.getName} has no declaring class"))
       val classes = Scalatest.getClass +: withNestedClasses(mirrorOfScalatest)

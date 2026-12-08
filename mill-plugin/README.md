@@ -50,7 +50,12 @@ Publish the fork and the library first (§ Publishing, step 1). Then, in `mill-p
 - `plugin.test` holds the in-process tests and the contract tests that write real files. The in-process tests include scenarios that run the test command over test doubles of Mill. Its classpaths differ:
   - It compiles against `mill-libs`, the Mill and os-lib classes that the plugin compiles against, so that a test can call the `String` form of a method whose inline overloads take a Mill or os-lib type.
   - It runs with no os-lib classes, and its only Mill classes are `mill-core-api-daemon` and that library's dependencies, `mill-core-constants` and `mill-moduledefs`. A test of a class that uses any other Mill type, or any os-lib type, compiles but fails when it runs.
-- `plugin.millTest` holds the in-process tests of the classes in `mill.scalatest`, of `TestCommand`'s binding of the test command's own streams, and of the argument value's methods that take an os-lib path or a Mill test module. Its classpath has the Mill and os-lib classes that the plugin compiles against, and Mill's `mill-core-internal`, which holds the `PrefixLogger` that Mill puts over a nested evaluation's logger. It cannot use `plugin.test`'s test helpers.
+- `plugin.millTest` holds the in-process tests of:
+  - the classes in `mill.scalatest`;
+  - `TestCommand`'s binding of the test command's own streams;
+  - the argument value's methods that take an os-lib path or a Mill test module.
+
+  Its classpath has the Mill and os-lib classes that the plugin compiles against, and Mill's `mill-core-internal`, which holds the `PrefixLogger` that Mill puts over a nested evaluation's logger. It cannot use `plugin.test`'s test helpers.
 - `plugin/testSteps/src/` holds the step definitions, one file per domain concept, and the driver traits and test helpers that both `plugin.test` and `plugin.millTest` use. Each step calls a driver or function that the module supplies. `plugin.test` runs it without most Mill classes, so it names no Mill type. `plugin.integration` also compiles one of its files, `GherkinKeywords.scala`, which defines `Rule` and `But`.
 - `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.
 
