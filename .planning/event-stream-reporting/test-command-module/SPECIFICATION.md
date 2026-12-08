@@ -71,7 +71,7 @@ A build's groups of tests, such as its integration tests or its performance test
   - how a build defines a test command shortcut and sets its arguments, and how a user runs one;
   - that a test command shortcut cannot have a child module or a task named `modules` or `consolidated`;
   - in § The module folder, where the test command keeps its module folders when a test command shortcut runs it and when `mill scalatest/test` runs it;
-  - in § Adding the plugin to a build, that a build defining a test command shortcut names the plugin in that shortcut's definition.
+  - in § Adding the plugin to a build, that a build defining a test command shortcut names the plugin in that shortcut's definition, and in any argument value the build defines outside a shortcut.
 
 ### Out of scope
 
