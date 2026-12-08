@@ -1,6 +1,6 @@
 # Architecture decisions: running a module's tests
 
-Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's tests under Mill, which processes it starts them through, and how it knows the test classes each took, oldest first.
+Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's tests under Mill, which processes it starts them through, how it knows the test classes each took, and how a test command shortcut runs the test command, oldest first.
 
 ## The test command runs every selected module's tests in one nested evaluation of its own with fail-fast off, rather than relying on Mill's `--keep-going`.
 
@@ -11,9 +11,9 @@ Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's
 - Requiring `--keep-going` on the command line adds a flag to every run, and without it scheduling decides which modules report (`../SPECIFICATION.md` R-056a).
 - Setting `--keep-going` in the build's `mill-opts` turns fail-fast off for every Mill command in the project.
 
-**Reasoning** The nested evaluation is one `execute` call on a copy of `mill.exec.Execution`, made by reflection with `failFast` off, which meets `../SPECIFICATION.md` R-056a without `--keep-going`. On Mill 1.1.10 and on Mill 1.3.1, the nested evaluation ran every module's tests after another module's compile had failed. Each module's tests started on that module's own compile, with the results and start times that `--keep-going` gives. R-044, R-089 and R-092 already rest on Mill internals that a Mill change can break at run time (`capture-and-console.md` "`../SPECIFICATION.md` R-040, R-097a and R-044 hold on every runtime…" and "Progress output is a summary of the number of suites and tests expected to run…"; `test-command.md` "A test module's definition does not need to change…"). The JVM routes that met R-044 were observed only on the copy of `mill.exec.Execution`. Meeting R-056a through the copy adds one more such dependency, not a new kind of risk.
+**Reasoning** The nested evaluation is one `execute` call on a copy of `mill.exec.Execution`, made by reflection with `failFast` off, which meets `../SPECIFICATION.md` R-056a without `--keep-going`. On Mill 1.1.10 and on Mill 1.3.1, the nested evaluation ran every module's tests after another module's compile had failed, each module's tests starting on that module's own compile, with the results and start times that `--keep-going` gives. R-044, R-089 and R-092 already rest on Mill internals that a Mill change can break at run time (`capture-and-console.md` "`../SPECIFICATION.md` R-040, R-097a and R-044 hold on every runtime…" and "Progress output is a summary of the number of suites and tests expected to run…"; `test-command.md` "A test module's definition does not need to change…"). Meeting R-056a through the copy adds one more such dependency, not a new kind of risk.
 
-**Costs** The route reaches a `private val` of Mill's evaluator by reflection and copies `mill.exec.Execution`, both outside Mill's compatibility policy, so a Mill release that changes either breaks the route at run time. The copy may also briefly draw its own failure count on Mill's prompt. On Mill 1.3.1 the nested evaluation gives up the command's exclusive lease, so another launcher sharing the daemon can rewrite a task the nested evaluation depends on, and Mill then retries the whole nested evaluation, which would run each module's tests again.
+**Costs** The route reaches a `private val` of Mill's evaluator by reflection and copies `mill.exec.Execution`, both outside Mill's compatibility policy, so a Mill release that changes either breaks the route at run time. On Mill 1.3.1 the nested evaluation gives up the command's exclusive lease, so another launcher sharing the daemon can rewrite a task the nested evaluation depends on, and Mill then retries the whole nested evaluation, which would run each module's tests again.
 
 **Settled by**
 
@@ -104,7 +104,7 @@ Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's
 - Leaving the binary on the stdio it inherits from Mill passes none of its output through Mill's JVM, so the output reaches the console or the Mill daemon's files, never the plugin.
 - A script launcher fails wherever `CROSSCOMPILING_EMULATOR` names `qemu-user`, which cannot load a script.
 
-**Reasoning** With a launcher in the binary's place, on Windows and Linux, nothing the binary wrote reached the console, whether written from Scala, through C `stdio`, by a child process sharing the binary's stdio, or before `abort()`. The plugin read that output from the files, each stream in order. Mill's exit status, test results and adapter warnings matched Mill's own Native test task. A launcher compiled with the module's `nativeClang`, which starts `<emulator words> <binary> <port>` itself, did the same under `qemu-user`. Its header gives the PID and start time of a binary that dies before any run exists in it, which no test event log carries.
+**Reasoning** With a launcher in the binary's place, on Windows and Linux, nothing the binary wrote reached the console, whether written from Scala, through C `stdio`, by a child process sharing the binary's stdio, or before `abort()`. The plugin read that output from the files, each stream in order. A launcher compiled with the module's `nativeClang`, which starts `<emulator words> <binary> <port>` itself, did the same under `qemu-user`. Its header gives the PID and start time of a binary that dies before any run exists in it, which no test event log carries.
 
 **Costs** The test command compiles a launcher for every Native module it runs. The compiled launcher has run only on Linux, under `--no-daemon` and for the host's architecture, never on Windows or macOS, and none has yet run with a header or with its paths compiled in.
 
@@ -129,7 +129,7 @@ Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's
 
 **Reasoning** On the JVM the test command lays out each fork group's queue before it starts any worker, and each claim a worker makes is a file in the `processFolder` the test command started it in. Those files are on disk whatever the worker then does, so a class no run reported is tied to the worker that claimed it, and a class no worker claimed is still in its queue. On Scala.js and Native, Mill's test task gives a module one run in one process, so the test classes the test command knows are that process's.
 
-**Costs** The manifest rests on Mill's `@internal` queue and claim layout. On Windows two workers' `claim.log` can record one class, so a class counts as reported if any run reported it. On Scala.js and Native the test command must learn the module's test classes itself, ahead of Mill's test task, which no prototype has tried.
+**Costs** The manifest rests on Mill's `@internal` queue and claim layout. On Scala.js and Native the test command must learn the module's test classes itself, ahead of Mill's test task, which no prototype has tried.
 
 **Settled by** per conversation
 
@@ -154,5 +154,26 @@ Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's
 **Settled by** [Many modules in one test command - The fail-fast-off nested evaluation on Mill 1.3.1](https://github.com/jamesgorman2/scalatest/issues/242).
 
 **See** `../research/mill-nested-module-run.md` § 3, § 4, § 5.
+
+---
+
+## A test command shortcut runs the test command through an exclusive evaluator command of its own.
+
+**Alternatives**
+
+- A command that is not exclusive gets an `Evaluator` that fails at the test command's first use of it.
+- A command of the root module, named for the group of tests, is a command, not the module that `../SPECIFICATION.md` R-126 requires.
+- An `ExternalModule` alias serves one fixed set of arguments that the plugin defines, not the build.
+
+**Reasoning** Where a `mill` command names only a module, Mill runs a task only through the module's default task, so the command that runs the test command must be a command of the test command shortcut, which is a module of the build. The test command needs Mill's `Evaluator`, which Mill gives only to an exclusive command.
+
+**Costs** Mill documents evaluator commands as experimental and suspected to change, although the API they use is under its binary-compatibility policy. A Mill release that changes evaluator commands can make every `mill` command of a build that defines a test command shortcut fail, including Mill's own test tasks and IDE and BSP import.
+
+**Settled by** [Can a build's module make mill <module> alone run the test command?](https://github.com/jamesgorman2/scalatest/issues/433).
+
+**See**
+
+- `../research/mill-module-default-command.md` § 2.1, § 2.3, § 3.2 and § 4.
+- `../research/mill-command-lifetime.md` § 7.
 
 ---

@@ -1,6 +1,6 @@
 # Decisions: the test command and running modules
 
-Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mill releases the test command runs on, how it runs them and with which of a module's own arguments, how a test command shortcut runs it, and when it fails, oldest first.
+Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mill releases the test command runs on, how it runs them and with which of a module's own arguments, on which Mill releases Mill's own test tasks and IDE launches keep their behaviour, and when it fails, oldest first.
 
 ## Under the test command, each selected module's tests run as Mill's `testOnly` or `testForked` would run them.
 
@@ -162,7 +162,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 **Alternatives**
 
 - Failing before any test starts on every unsupported Mill release, as `../SPECIFICATION.md` R-167 does for an unsupported test module, blocks every Mill upgrade until a release of the fork lists the new one.
-- Failing the meta-build also breaks Mill's own test tasks and IDE and BSP import in every build that uses the plugin, even one that defines no test command shortcut, until a release of the fork lists the new Mill release.
+- Failing whenever Mill loads a build that uses the plugin on an unsupported Mill release stops every `mill` command of that build, Mill's own test tasks and IDE and BSP import included, until a release of the fork lists that Mill release.
 - A runtime check for the Mill internals the test command needs cannot show that R-044 and R-089 hold, since a Mill change can break them without a runtime failure.
 
 **Reasoning** The warning tells every reader of the output that its guarantees do not hold there. No other requirement can be guaranteed there, since any of them may fail silently or loudly when a Mill internal it depends on changes, and integration tests have not run on that release.
@@ -236,26 +236,17 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## A test command shortcut runs the test command through an evaluator command that Mill loads with the build.
+## `../SPECIFICATION.md` R-003 and R-060 hold only on supported Mill releases, in every build that uses the Mill plugin.
 
 **Alternatives**
 
-- A command that is not exclusive gets an `Evaluator` that fails at the test command's first use of it.
-- A command of the root module, named for the group of tests, is a command, not the module that `../SPECIFICATION.md` R-126 requires.
-- An `ExternalModule` alias serves one fixed set of arguments that the plugin defines, not the build.
+- Holding `../SPECIFICATION.md` R-003 and R-060 on every Mill release the plugin runs on, in every build, fails in a build that defines a test command shortcut on any Mill release that changes evaluator commands.
+- Holding `../SPECIFICATION.md` R-003 and R-060 on every Mill release the plugin runs on, for a build that defines no test command shortcut, is unprovable on a release no integration test ran on, and a guarantee on an unsupported Mill release is not worth making.
 
-**Reasoning** Where a `mill` command names only a module, Mill runs a task only through the module's default task, so the command that runs the test command must be a command of the test command shortcut, which is a module of the build. The test command needs Mill's `Evaluator`, which Mill gives only to an exclusive command.
+**Reasoning** Integration tests show that R-003 and R-060 hold on each supported Mill release, and on no other.
 
-**Costs** Mill documents evaluator commands as experimental, and its compatibility policy does not cover them. A Mill release that changes evaluator commands can therefore make every `mill` command of a build that defines a test command shortcut fail, including Mill's own test tasks and IDE and BSP import, so `../SPECIFICATION.md` R-003 and R-060 hold only on supported Mill releases.
+**Costs** A build that uses the plugin on an unsupported Mill release, even one that defines no test command shortcut, has no guarantee that Mill's own test tasks and IDE launches behave as they do without the plugin.
 
-**Settled by**
-
-- [Can a build's module make mill <module> alone run the test command?](https://github.com/jamesgorman2/scalatest/issues/433).
-- [Plan: A module that sets a test command's arguments](https://github.com/jamesgorman2/scalatest/issues/432).
-
-**See**
-
-- `../research/mill-module-default-command.md` § 2.1, § 2.3, § 3.2 and § 4.
-- `../research/mill-command-lifetime.md` § 7.
+**Settled by** [Plan: A module that sets a test command's arguments](https://github.com/jamesgorman2/scalatest/issues/432).
 
 ---

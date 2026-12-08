@@ -30,7 +30,7 @@ Terms are defined in `.docs/ubiquitous-language.md`.
   - any number of files;
   - the *formatting characters*, which change how human-readable and progress output is written;
   - the *filtering characters*, which omit nodes and messages from human-readable and JSON output.
-- A module a build defines to set a test command's arguments.
+- A *test command shortcut*: a module a build defines to set a test command's arguments.
 
 The emitter, the consolidation library and the Mill plugin cover runs on the JVM, Scala.js and Native, in test modules on Scala 3.3 or later. On Scala.js, they cover only test modules on Scala.js 1.20.2 or later. The fork does not publish Scala 2 artifacts. On Scala.js, the fork meets § Constraints in every JS environment, but the emitter, the consolidated output and the test command cover only runs in the `NodeJs` and `JsDom` JS environments. The fork meets every requirement below on each runtime, and in each JS environment that the requirement covers.
 
@@ -73,11 +73,11 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 
 ### Compatibility with IDEs and Mill's test tasks
 
-- R-003 Test runs launched by Metals, Bloop and IntelliJ behave as they do against ScalaTest 3.2.20, including in a build that uses the Mill plugin, on every supported Mill release the plugin runs on. IntelliJ's test runs behave so in each mode in which IntelliJ's Scala plugin runs ScalaTest:
+- R-003 Test runs launched by Metals, Bloop and IntelliJ behave as they do against ScalaTest 3.2.20, including in a build that uses the Mill plugin on a supported Mill release. IntelliJ's test runs behave so in each mode in which IntelliJ's Scala plugin runs ScalaTest:
   - *forked*: the IDE calls `Runner.run` with only its own `-C` reporter, compiled against ScalaTest 3.2.20;
   - *sbt shell*: the IDE forces `-oDU` and parses the text ScalaTest prints;
   - *BSP*: the build server runs `Framework` and forwards its test-interface events.
-- R-060 In a build that uses the Mill plugin, on every supported Mill release the plugin runs on, Mill's test tasks (`testForked`, `testOnly`, `testCached` and `testLocal`), including when run as `mill __.test`, behave as they do without the plugin.
+- R-060 In a build that uses the Mill plugin, on every supported Mill release, Mill's test tasks (`testForked`, `testOnly`, `testCached` and `testLocal`), including when run as `mill __.test`, behave as they do without the plugin.
 
 ## What each run reports
 
@@ -150,11 +150,11 @@ A *failing outcome* is any outcome other than succeeded, ignored or pending.
 
 ### Test command arguments
 
-- R-055 The test command's arguments let the user, or a module that sets them, specify:
+- R-055 The test command's arguments let the user, or a test command shortcut, specify:
   - one or more module selectors, each a separate argument; `+` cannot join them, because Mill consumes it before the test command runs;
   - optional class globs and framework arguments, as Mill's `testOnly` takes them, applying alike to every selected test module;
   - whether the test command halts on the first failure (`--halt-on-failure`) or runs every selected test module.
-- R-126 A build can define a module that sets a test command's arguments, such as module selectors and tags, so that a `mill` command naming only that module runs that test command.
+- R-126 A build can define a test command shortcut that sets a test command's arguments, such as module selectors and tags, so that a `mill` command naming only that shortcut runs that test command.
 - R-125a The test command accepts and passes on the following ScalaTest arguments with their values: `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W`.
 - R-125b The test command fails on any unknown arguments
 - R-056a Unless `--halt-on-failure` is given, the test command runs the tests of every selected test module whatever happens to other modules' runs, whether or not Mill's `--keep-going` is given.

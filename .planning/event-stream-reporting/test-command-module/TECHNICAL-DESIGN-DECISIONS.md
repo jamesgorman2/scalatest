@@ -32,14 +32,14 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 
 ---
 
-## `plugin.test` compiles against `mill-libs`, so the builder's methods keep one name for their `String` and inline forms.
+## `plugin.test` compiles against `mill-libs`, so the argument value's methods keep one name for their `String` and inline forms.
 
 **Alternatives**
 
 - Distinct names for the inline forms give each of `select`, `.f` and `.fileReporter` a second name.
 - Same-name inline extension methods in a separate object need one import in each build file that uses them, and a missing import gives a bare type mismatch that does not mention the import.
 - Same-name inline extension methods in the receiver's companion object rest on compiler behaviour that the Scala 3 reference does not state: that an extension method is tried when the same-named member does not apply.
-- Testing the builder only in `plugin.millTest` loses `plugin.test`'s test helpers, which the tests of AC-002 to AC-004 run through.
+- Testing the argument value only in `plugin.millTest` loses `plugin.test`'s test helpers, which the tests of AC-002 to AC-004 run through.
 
 **Reasoning** Plain same-name overloads give the build author the one name per method that `SPECIFICATION.md` § Scope states, with no import, by rules the Scala 3 reference states. The inline forms leave nothing in the bytecode, so a call to a `String` form loads no Mill or os-lib class when the test runs.
 
