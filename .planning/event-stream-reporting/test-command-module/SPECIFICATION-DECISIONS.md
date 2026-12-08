@@ -54,9 +54,9 @@ Decisions behind `SPECIFICATION.md`, oldest first.
 **Alternatives**
 
 - A context parameter on `TestCommandShortcut` that refuses every member named `modules` or `consolidated` stops any cross module from being a test command shortcut.
-- A refusal when the test command shortcut runs accepts the build and then fails it, where the plugin must not accept a build that it then rejects at run time.
+- A refusal when the test command shortcut runs accepts the build and then fails it at run time, which the plugin must not do.
 
-**Reasoning** No way was found to refuse a command that takes parameters and is named `modules` or `consolidated` while letting a cross module be a test command shortcut. A build that cannot make a cross module a test command shortcut must define one test command shortcut for each cross value by hand, whereas a build author can give a command that takes parameters another name.
+**Reasoning** No way was found to refuse a command that takes parameters and is named `modules` or `consolidated` while letting a cross module be a test command shortcut. A build that cannot make a cross module a test command shortcut must define one test command shortcut for each cross value by hand. By contrast, a build author can give a command that takes parameters another name.
 
 **Costs** Mill writes the result of a command named `consolidated` that takes parameters to `consolidated.json` in the shortcut's own folder, the file that an `-f` for `J` without a path writes.
 
