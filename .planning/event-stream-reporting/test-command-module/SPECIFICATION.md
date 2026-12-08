@@ -14,7 +14,7 @@ A build's groups of tests, such as its integration tests or its performance test
 
 - [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — why a build gives a test command shortcut its arguments as one typed value, why each test command shortcut keeps its own module folders, and why a later call of some methods replaces the earlier call.
 - [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how the argument value is built and converted, and how a test command shortcut's default task runs the test command.
-- [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md) — why `select` expands a module reference in the build's own code, and why the argument value converts to strings that the test command parses.
+- [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md) — why `select` expands a module reference in the build's own code, why the argument value converts to strings that the test command parses, and why the plugin's unit tests compile against Mill's libraries.
 
 ## Scope
 

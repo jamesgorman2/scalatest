@@ -8,7 +8,7 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 
 - A tuple of module types, as in `select[(core.it.type, build.util.it.type)]`, cannot name a cross module, and `Type.show` gives a module in a sub-folder the same text as a root module of the same name.
 - A module's `ClassTag` name is the declaring trait's for a module declared in a trait, is one class for every value of a cross module, and is name-encoded.
-- A parameter of a Mill type on a method that is not inline puts the type in the plugin's bytecode, which breaks the plugin's unit tests, whose classpath holds no Mill class beyond `mill-core-api-daemon`.
+- A parameter of a Mill type on a method that is not inline puts the type in the plugin's bytecode, which breaks the plugin's unit tests, whose run-time classpath holds no Mill class beyond `mill-core-api-daemon`.
 
 **Reasoning** The expansion asks Mill for the module's name when the build runs, so it gives Mill's own name for every module the build can reference, including a cross module whose cross value is not a literal. The compiler does not emit an inline method, so neither the parameter's type nor the expansion puts a Mill type in the plugin's bytecode. `render` is the form in which the test command names a module.
 
@@ -29,5 +29,24 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 **Costs** Each argument makes a round trip through a string, so a `String` value that the test command's syntax reads as something else, such as a module selector that starts with `-` or a class glob that is `--`, is read as `mill scalatest/test` would read it.
 
 **Settled by** [What is the typed model of a test command shortcut's arguments?](https://github.com/jamesgorman2/scalatest/issues/434)
+
+---
+
+## `plugin.test` compiles against `mill-libs`, so the builder's methods keep one name for their `String` and inline forms.
+
+**Alternatives**
+
+- Distinct names for the inline forms give each of `select`, `.f` and `.fileReporter` a second name.
+- Same-name inline extension methods in a separate object need one import in each build file that uses them, and a missing import gives a bare type mismatch that does not mention the import.
+- Same-name inline extension methods in the receiver's companion object rest on compiler behaviour that the Scala 3 reference does not state: that an extension method is tried when the same-named member does not apply.
+- Testing the builder only in `plugin.millTest` loses `plugin.test`'s test helpers, which the tests of AC-002 to AC-004 run through.
+
+**Reasoning** Plain same-name overloads give the build author the one name per method that `SPECIFICATION.md` § Scope states, with no import, by rules the Scala 3 reference states. The inline forms leave nothing in the bytecode, so a call to a `String` form loads no Mill or os-lib class when the test runs.
+
+**Costs** A unit test in `plugin.test` that wrongly uses a Mill or os-lib type now compiles and fails only when it runs, with `NoClassDefFoundError`, where before it failed to compile.
+
+**Settled by** [What is the typed model of a test command shortcut's arguments?](https://github.com/jamesgorman2/scalatest/issues/434)
+
+**See** `../research/mill-module-selector-from-type.md` § 7.
 
 ---
