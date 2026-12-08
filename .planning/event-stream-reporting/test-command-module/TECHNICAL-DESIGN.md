@@ -30,7 +30,7 @@ A `mill` command that names only a module runs that module's default task. The t
   - Because Mill loads the trait with the build, a Mill release that changes evaluator commands can make every `mill` command of a build that defines a test command shortcut fail, not only the test command.
 - **Boundaries.** The trait's one seam is the `mill` command line resolving a selector to the run command. A selector resolves to the run command in two ways: through the module's default task, as in `mill integrationTests`, and through a `__` selector, as in `mill __.<name>`. The seam's wiring is:
   - Mill's resolution of a module to its default task, and of a `__` selector to the tasks with that name;
-  - the build root's `Discover` entry for the run command, derived in Mill's generated build code, which imports the reader `millEvaluatorTokenReader` for the `Evaluator` parameter (Mill `1.3.1`, `runner/meta/src/mill/meta/CodeGen.scala`);
+  - the build root's `Discover` entry for the run command, which Mill derives in the build code it generates. That generated code imports the reader `millEvaluatorTokenReader` for the `Evaluator` parameter (Mill `1.3.1`, `runner/meta/src/mill/meta/CodeGen.scala`);
   - the `Evaluator` that Mill gives the exclusive command.
 
 ### Argument value (new)
