@@ -57,6 +57,8 @@ object ShortcutParents {
       case TestModuleTraitOrder.AfterTheShortcutTrait => s"$onlyTheShortcutTrait, SampleTests"
     }
 
+  def mixingIn(traitName: String): ShortcutParents = s"$onlyTheShortcutTrait, $traitName"
+
   extension (parents: ShortcutParents) {
     def code: String = parents
   }
@@ -70,6 +72,9 @@ object ShortcutMember {
   def childModule(name: ChildName): ShortcutMember = s"object ${name.value} extends Module"
 
   def task(name: ChildName): ShortcutMember = s"""def ${name.value}: T[String] = Task { "" }"""
+
+  def commandWithParameter(name: ChildName): ShortcutMember =
+    s"def ${name.value}(argument: String): Task.Command[String] = Task.Command { argument }"
 
   extension (member: ShortcutMember) {
     def code: String = member

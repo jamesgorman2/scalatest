@@ -16,6 +16,17 @@ trait RefusedShortcutBuilds extends TestCommandShortcutBuilds with SharedFixture
   protected def defineShortcutWithTask(build: FixtureBuild, shortcut: ShortcutName, task: ChildName): Unit =
     TestCommandShortcutDefinition.appendTo(build, shortcut, argumentsSelectingCoreIt, ShortcutMember.task(task))
 
+  protected def defineShortcutWithCommand(build: FixtureBuild, shortcut: ShortcutName, command: ChildName): Unit =
+    TestCommandShortcutDefinition.appendTo(build, shortcut, argumentsSelectingCoreIt, ShortcutMember.commandWithParameter(command))
+
+  protected def defineShortcutMixingInATraitWithCommand(build: FixtureBuild, shortcut: ShortcutName, command: ChildName): Unit = {
+    val traitName = s"${shortcut.value.capitalize}Commands"
+    build.appendToBuild(
+      Seq(s"trait $traitName extends Module {", s"  ${ShortcutMember.commandWithParameter(command).code}", "}").mkString("\n")
+    )
+    build.appendToBuild(TestCommandShortcutDefinition.code(shortcut, ShortcutParents.mixingIn(traitName), Nil, argumentsSelectingCoreIt))
+  }
+
   protected def defineTestModuleThatIsAShortcut(build: FixtureBuild, shortcut: ShortcutName, order: TestModuleTraitOrder): Unit =
     defineShortcutInAScalaModule(build, shortcut, ShortcutParents.withSampleTests(order))
 
@@ -31,12 +42,15 @@ trait RefusedShortcutBuilds extends TestCommandShortcutBuilds with SharedFixture
     )
 
   // Each refused definition is one of these, with a reserved name in place of its child's name or with a test module
-  // trait added. Its shortcut name differs too, but nothing else in the build uses either name. So a refused definition
-  // fails to compile only because of the reserved name or the test module trait.
+  // trait added. Its shortcut name differs too, and with it the name of a trait it mixes in, but nothing else in the
+  // build uses those names. So a refused definition fails to compile only because of the reserved name or the test
+  // module trait.
   private def requireShortcutsLikeTheRefusedOnesCompile(build: FixtureBuild): Unit = {
     val unchanged = build.buildText
     defineShortcutWithChildModule(build, ShortcutName("withChildModule"), ChildName("reports"))
     defineShortcutWithTask(build, ShortcutName("withTask"), ChildName("summary"))
+    defineShortcutWithCommand(build, ShortcutName("withCommand"), ChildName("summary"))
+    defineShortcutMixingInATraitWithCommand(build, ShortcutName("mixingInATrait"), ChildName("summary"))
     defineShortcutInAScalaModule(build, ShortcutName("withoutTestModuleTrait"), ShortcutParents.onlyTheShortcutTrait)
     build.compile()
     build.editBuild(_ => unchanged)
