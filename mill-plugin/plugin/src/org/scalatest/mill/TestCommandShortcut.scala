@@ -7,8 +7,8 @@ import org.scalatest.mill.Scalatest.Consolidation.Arguments
 
 /**
  * Makes a module a test command shortcut: a `mill` command naming only the module, such as `mill integrationTests`,
- * runs the test command with the module's `arguments`. The test command keeps its module folders in the folder
- * `modules` in the module's own folder in Mill's output folder.
+ * runs the test command with the module's `arguments`. The test command keeps its module folders under `modules/`
+ * in the module's folder in Mill's output folder, such as `out/integrationTests/modules/`.
  *
  * A test module cannot be a test command shortcut.
  */

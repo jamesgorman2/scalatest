@@ -84,8 +84,8 @@ trait TestCommandShortcutBuilds extends FixtureBuilds { this: should.Matchers =>
   protected def defineShortcutWithArgumentsCode(build: FixtureBuild, shortcut: ShortcutName, argumentsCode: String): Unit =
     TestCommandShortcutDefinition.appendTo(build, shortcut, argumentsCode)
 
-  // Mill checks the argument against the run command's signature only once the build compiles and the shortcut resolves
-  // to the run command.
+  // Mill prints the run command's signature only after the build compiles and the shortcut resolves to the run command,
+  // so matching it checks both.
   protected def shouldRefuseTheFurtherArgument(result: TestCommandResult, argument: String): Unit =
     withClue(result.debugString) {
       result.consoleText should (include(s"Unknown argument: \"$argument\"") and include("Expected Signature:"))
