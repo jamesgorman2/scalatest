@@ -13,8 +13,8 @@ import scala.concurrent.Future
  * Mill's test discovery and test workers for one module, in memory.
  *
  * Discovery finds each sample suite's class. A worker runs its fork group's classes as ScalaTest runs them given its
- * runner arguments: only the suites that their `-s` values name, where any are given, and only the tests that their
- * `-z` values name. Where they hold an `-o` argument, ScalaTest's standard-output reporter writes each test's line and
+ * runner arguments: only the suites that their `-s` values name, where any are given, only the tests tagged with a tag
+ * that their `-n` values name, where any are given, and only the tests that their `-z` values name. Where they hold an `-o` argument, ScalaTest's standard-output reporter writes each test's line and
  * the run's `Run completed in` line through Mill's test logger to Mill's console. The worker writes each test's stdout
  * lines to its capture, then the run's test event log, timed by the clock, to the file its runner arguments name. Like
  * Mill, it cannot start where a `testargs` file is already in its processFolder.
@@ -46,6 +46,7 @@ private[mill] final class SampleWorkerLauncher(
     val suitesRun = forkGroup.testClasses
       .flatMap(testClass => suites.find(_.className == testClass))
       .filter(isNamedBy(runnerArguments))
+      .map(keepingTestsTaggedBy(runnerArguments))
       .map(keepingTestsNamedBy(runnerArguments))
     suitesRun.flatMap(_.tests).flatMap(_.stdoutLines).foreach(line => OutputCaptureWriter.writeStdout(capture, s"$line\n"))
     eventLogs.append(eventLogFileNamedBy(runnerArguments), SampleSuite.run(suitesRun, now).map(_ + "\n").mkString)
@@ -59,6 +60,11 @@ private[mill] final class SampleWorkerLauncher(
   private def isNamedBy(runnerArguments: Seq[String])(suite: SampleSuite): Boolean = {
     val named = valuesOf("-s", runnerArguments)
     named.isEmpty || named.contains(suite.className.value)
+  }
+
+  private def keepingTestsTaggedBy(runnerArguments: Seq[String])(suite: SampleSuite): SampleSuite = {
+    val tags = valuesOf("-n", runnerArguments)
+    if (tags.isEmpty) suite else suite.keepingTestsTaggedWithAnyOf(tags)
   }
 
   private def keepingTestsNamedBy(runnerArguments: Seq[String])(suite: SampleSuite): SampleSuite =

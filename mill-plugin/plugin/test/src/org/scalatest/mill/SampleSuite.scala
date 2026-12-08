@@ -9,8 +9,15 @@ import org.scalatest.events.TestClassName
 
 /**
  * @param failureWhenRun runs the test, and gives the message it fails with, or none where it succeeds
+ * @param tags the names of the test's tags, such as `samples.Slow`
  */
-private[mill] final class SampleTest(val name: String, val stdoutLines: Seq[String], failureWhenRun: () => Option[String], val hasClosingEvent: Boolean = true) {
+private[mill] final class SampleTest(
+    val name: String,
+    val stdoutLines: Seq[String],
+    failureWhenRun: () => Option[String],
+    val hasClosingEvent: Boolean = true,
+    val tags: Set[String] = Set.empty
+) {
 
   def run(): Option[String] = failureWhenRun()
 
@@ -23,8 +30,11 @@ private[mill] final class SampleTest(val name: String, val stdoutLines: Seq[Stri
         effect
         failureWhenRun()
       },
-      hasClosingEvent
+      hasClosingEvent,
+      tags
     )
+
+  def taggedAs(tag: String): SampleTest = new SampleTest(name, stdoutLines, failureWhenRun, hasClosingEvent, tags + tag)
 }
 
 private[mill] object SampleTest {
@@ -44,6 +54,9 @@ private[mill] final case class SampleSuite(name: String, tests: Seq[SampleTest])
 
   /** This suite, holding only the tests whose names contain the text, as ScalaTest's `-z` keeps them. */
   def keepingTestsWhoseNamesContain(text: String): SampleSuite = copy(tests = tests.filter(_.name.contains(text)))
+
+  /** This suite, holding only the tests tagged with one or more of the tags, as ScalaTest's `-n` keeps them. */
+  def keepingTestsTaggedWithAnyOf(tags: Seq[String]): SampleSuite = copy(tests = tests.filter(test => tags.exists(test.tags.contains)))
 
   /** This suite, whose every test records in `testsRun` each time it runs. */
   def recordingRunsIn(testsRun: TestsRun): SampleSuite = copy(tests = tests.map(test => test.alsoRunning(testsRun.record(name, test.name))))
