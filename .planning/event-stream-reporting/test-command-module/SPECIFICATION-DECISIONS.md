@@ -53,15 +53,15 @@ Decisions behind `SPECIFICATION.md`, oldest first.
 
 **Alternatives**
 
-- A context parameter on `TestCommandShortcut` whose given is a macro refuses every member of either name, but no cross module can then be a test command shortcut, because Mill builds each cross module's class without an implicit search and so never supplies the parameter.
-- A refusal when the test command shortcut runs lets a build with a wrongly named member compile, where invalid wiring must fail to compile.
+- A context parameter on `TestCommandShortcut` that refuses every member named `modules` or `consolidated` stops any cross module from being a test command shortcut.
+- A refusal when the test command shortcut runs accepts the build and then fails it, where the plugin must not accept a build that it then rejects at run time.
 
-**Reasoning** No way was found to refuse a command that takes parameters while letting a cross module be a test command shortcut. Public final members named `modules` and `consolidated` refuse every child module, task and command without parameters of either name at compile time, and a cross module with these members compiles.
+**Reasoning** No way was found to refuse a command that takes parameters and is named `modules` or `consolidated` while letting a cross module be a test command shortcut. A build that cannot make a cross module a test command shortcut must define one test command shortcut for each cross value by hand, whereas a build author can give a command that takes parameters another name.
 
-**Costs** A command named `consolidated` that takes parameters writes its result to `consolidated.json` in the shortcut's own folder, the file that an `-f` for `J` without a path writes. A command named `modules` does not clash with the shortcut's `modules` folder.
+**Costs** Mill writes the result of a command named `consolidated` that takes parameters to `consolidated.json` in the shortcut's own folder, the file that an `-f` for `J` without a path writes.
 
 **Settled by** [A module that sets a test command's arguments - Respond to the review: refuse every member with a reserved name](https://github.com/jamesgorman2/scalatest/issues/446).
 
-**See** Mill `1.3.1`, `com.lihaoyi:mill-core-api_3`, `mill/api/internal/CrossMacros.scala`.
+**See** `TECHNICAL-DESIGN.md` § Components, Test command shortcut trait, **No parameter.**
 
 ---

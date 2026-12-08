@@ -13,7 +13,7 @@ A build's groups of tests, such as its integration tests or its performance test
 ## Spec documents
 
 - [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — why a build gives a test command shortcut its arguments as one typed value, why each test command shortcut keeps its own module folders, why a later call of some methods replaces the earlier call, and why a command that takes parameters may have a name that a test command shortcut reserves.
-- [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how the argument value is built and converted, and how a test command shortcut's default task runs the test command.
+- [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how the argument value is built and converted, how a test command shortcut's default task runs the test command, and how the trait refuses a test module and the reserved names.
 - [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md) — why `select` expands a module reference in the build's own code, why the argument value converts to strings that the test command parses, and why the plugin's unit tests compile against Mill's libraries.
 
 ## Scope
@@ -26,6 +26,7 @@ A build's groups of tests, such as its integration tests or its performance test
   - a module selector that resolves to no test module.
 - A build gives a test command shortcut its arguments as one value, the *argument value*, written as a chain of calls that starts at `Scalatest.Consolidation.select`, such as `Scalatest.Consolidation.select(core.it).n("samples.Slow").f(J, "reports/integration.json")`. Each call returns a new argument value, and the argument value it is called on is unchanged. Where a test command shortcut's argument value is a chain of calls on an argument value that the build defines elsewhere, the shortcut *starts from* that value.
 - A build makes one of its modules a test command shortcut by mixing in the plugin's trait `org.scalatest.mill.TestCommandShortcut` and defining the trait's one abstract member, `arguments`, to return the shortcut's argument value. A build in which a test module mixes in `TestCommandShortcut` fails to compile.
+- A build can make a cross module a test command shortcut by mixing `TestCommandShortcut` into the trait that each of its modules extends, such as `object moduleTests extends Cross[ModuleTests]("core", "util")`. A `mill` command naming only one of its modules, such as `mill moduleTests[util]`, runs the test command with the arguments that module sets.
 - Each call names the argument it sets, and takes the argument's values as typed values, not as strings in the test command's syntax. For example, `.n("samples.Slow")` sets the framework argument that selects the tests tagged `samples.Slow`, which `mill scalatest/test` takes as the strings `-n samples.Slow`.
 - The argument value holds four kinds of argument:
   - **Module selectors.** `select` takes one or more test modules as references in the build's code, such as `core.it`, `foo("3.3.8").test` for the cross module `foo` at `3.3.8`, or, in `build.mill`, `build.util.it` for the module `it` in the folder `util`. `select` also takes one or more module selectors as strings, such as `select("__.it")`. The chain's first `select` takes at least one module or module selector.
@@ -66,13 +67,13 @@ A build's groups of tests, such as its integration tests or its performance test
   - a character that its output letters do not take, such as `J.w`;
   - a module that is not a test module, such as `select(core)`.
 - The test command that a test command shortcut runs keeps its module folders in the folder `modules` under the shortcut's own folder in Mill's output folder, such as `out/integrationTests/modules/core.it` for the module `core.it` under the shortcut `integrationTests`. The test command that `mill scalatest/test` runs does not move its module folders.
-- Mill writes the output of a test command shortcut's own child modules and tasks in the shortcut's own folder too. Mill would write the output of a child module named `modules`, or of a task named `consolidated`, to a path that the shortcut's test command also writes to. A test command shortcut therefore reserves the names `modules` and `consolidated`.
+- A test command shortcut reserves the names `modules` and `consolidated`.
   - A build fails to compile where a test command shortcut has a child module, a task that is not a command, or a command without parameters, named `modules` or `consolidated`.
   - A build compiles where a test command shortcut has a command named `modules` or `consolidated` that takes parameters, such as `def consolidated(x: String) = Task.Command {…}`.
 - `mill-plugin/README.md` states:
-  - how a build defines a test command shortcut and sets its arguments, and how a user runs one;
+  - how a build defines a test command shortcut and sets its arguments, and how a user runs one, for a module and for a cross module;
   - that a test command shortcut cannot have a child module, a task that is not a command, or a command without parameters, named `modules` or `consolidated`;
-  - that a test command shortcut's command named `consolidated` that takes parameters compiles, and writes its result to the file that an `-f` for `J` without a path writes;
+  - that a test command shortcut's command named `consolidated` that takes parameters compiles, and that Mill writes the command's result to the file that an `-f` for `J` without a path writes;
   - in § The module folder, where the test command keeps its module folders when a test command shortcut runs it and when `mill scalatest/test` runs it;
   - in § Adding the plugin to a build:
     - that a build names the plugin only in the header of its `build.mill`, which adds the plugin, and in the build's code for its test command shortcuts, such as a shortcut's definition or an argument value that a shortcut starts from;
@@ -184,12 +185,17 @@ Feature: Test command arguments set by a module
       Then the build should fail to compile
 
       Examples: Test command shortcuts that the plugin's types refuse
-        | test command shortcut                                                                                                  |
-        | a test command shortcut with an output argument that shows JSON output                                                 |
+        | test command shortcut                                                                                                |
+        | a test command shortcut with an output argument that shows JSON output                                               |
         | a test command shortcut with an output argument that writes JSON output without colour to `reports/integration.json` |
-        | a test command shortcut that selects the module `core`, which is not a test module, by its reference in the build      |
-        | a test module that is also a test command shortcut                                                                     |
-        | a test command shortcut with a child module named `modules`                                                            |
+        | a test command shortcut that selects the module `core`, which is not a test module, by its reference in the build    |
+        | a test module that is also a test command shortcut                                                                   |
+        | a test command shortcut with a command named `consolidated` that takes no parameters                                 |
+
+    Scenario: AC-013 A build defining a test command shortcut with a command named `consolidated` that takes a parameter compiles
+      Given the test command shortcut `integrationTests` has a command named `consolidated` that takes a parameter
+      When Priya compiles the build
+      Then the build should compile
 
     Scenario: AC-009 A test command shortcut that sets a thread count below 1 fails before any test runs
       Given the test command shortcut `integrationTests` sets a thread count of 0
@@ -209,8 +215,8 @@ Feature: Test command arguments set by a module
 
 ### Epic coverage
 
-| Epic requirement | Covered by                                                                             |
-|------------------|----------------------------------------------------------------------------------------|
-| R-126            | AC-001, AC-002, AC-003, AC-004, AC-006, AC-007, AC-008, AC-009, AC-010, AC-011, AC-012 |
-| R-055            | AC-001, AC-002, AC-003                                                                 |
-| R-092            | AC-001                                                                                 |
+| Epic requirement | Covered by                                                                                     |
+|------------------|------------------------------------------------------------------------------------------------|
+| R-126            | AC-001, AC-002, AC-003, AC-004, AC-006, AC-007, AC-008, AC-009, AC-010, AC-011, AC-012, AC-013 |
+| R-055            | AC-001, AC-002, AC-003                                                                         |
+| R-092            | AC-001                                                                                         |
