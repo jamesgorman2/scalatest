@@ -7,7 +7,7 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 **Alternatives**
 
 - A tuple of module types, as in `select[(core.it.type, build.util.it.type)]`, cannot name a cross module, and `Type.show` gives a module in a sub-folder the same text as a root module of the same name.
-- A module's `ClassTag` name is the declaring trait's for a module declared in a trait, is one class for every value of a cross module, and is name-encoded.
+- A module's `ClassTag` name is the declaring trait's name for a module declared in a trait, is the same for every value of a cross module, and is name-encoded.
 - A parameter of a Mill type on a method that is not inline puts the type in the plugin's bytecode, which breaks the plugin's unit tests, whose run-time classpath holds no Mill class beyond `mill-core-api-daemon`.
 
 **Reasoning** The expansion asks Mill for the module's name when the build runs, so it gives Mill's own name for every module the build can reference, including a cross module whose cross value is not a literal. The compiler does not emit an inline method, so neither the parameter's type nor the expansion puts a Mill type in the plugin's bytecode. `render` is the form in which the test command names a module.

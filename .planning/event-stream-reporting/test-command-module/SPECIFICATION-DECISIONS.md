@@ -41,7 +41,7 @@ Decisions behind `SPECIFICATION.md`, oldest first.
 - Adding every call, and leaving the test command or ScalaTest to refuse or ignore the extra argument, stops a build from overriding one of these arguments of a shared value.
 - Tracking the calls in the value's type, so that a second call does not compile, also stops a build from overriding one of these arguments of a shared value.
 
-**Reasoning** A build can define one value that several test command shortcuts start from, and have each shortcut override one of these arguments, such as its thread count. The test command takes at most one `-o`, and ScalaTest's runner takes the setting of `-P`, `-W`, `-F`, `-T` and `-S` from one argument only, so these are the arguments that a second call must replace.
+**Reasoning** A build can define one value that several test command shortcuts start from, and have each shortcut override one of these arguments, such as its thread count. The test command takes at most one `-o`. ScalaTest's runner takes the setting of each of `-P`, `-W`, `-F`, `-T` and `-S` from one argument only. A second call of `.o`, `.P`, `.W`, `.F`, `.T` or `.S` must therefore replace the earlier call.
 
 **Costs** An accidental second `.o` silently replaces the first, where `mill scalatest/test` refuses a second `-o`.
 

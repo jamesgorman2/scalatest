@@ -19,19 +19,23 @@ A build's groups of tests, such as its integration tests or its performance test
 ## Scope
 
 - A *test command shortcut* is a module that a build defines to set a test command's arguments. A `mill` command naming only a test command shortcut runs the test command with the arguments the shortcut sets.
-- The test command treats the arguments a test command shortcut sets as it treats the arguments given to `mill scalatest/test`, including the arguments it refuses (`mill-plugin/README.md` § Running the test command), such as a thread count below 1, a `-D` entry with an empty key, two `-f` that name one file, as `.f(J).f(J.c)` do, or a module selector that resolves to no test module.
-- A build gives a test command shortcut its arguments as one value, the *argument value*, written as a chain of calls that starts at `Scalatest.Consolidation.select`, such as `Scalatest.Consolidation.select(core.it).n("samples.Slow").f(J, "reports/integration.json")`. Each call returns a new argument value, and the argument value it is called on is unchanged. A test command shortcut *starts from* an argument value that the build defines elsewhere where the shortcut's own argument value is a chain of calls on that value.
+- The test command treats the arguments a test command shortcut sets as it treats the arguments given to `mill scalatest/test`, including the arguments the test command refuses (`mill-plugin/README.md` § Running the test command), such as:
+  - a thread count below 1;
+  - a `-D` entry with an empty key;
+  - two `-f` that name one file, as `.f(J).f(J.c)` do;
+  - a module selector that resolves to no test module.
+- A build gives a test command shortcut its arguments as one value, the *argument value*, written as a chain of calls that starts at `Scalatest.Consolidation.select`, such as `Scalatest.Consolidation.select(core.it).n("samples.Slow").f(J, "reports/integration.json")`. Each call returns a new argument value, and the argument value it is called on is unchanged. Where a test command shortcut's argument value is a chain of calls on an argument value that the build defines elsewhere, the shortcut *starts from* that value.
 - A build makes one of its modules a test command shortcut by mixing in the plugin's trait `org.scalatest.mill.TestCommandShortcut` and defining the trait's one abstract member, `arguments`, to return the shortcut's argument value. A build in which a test module mixes in `TestCommandShortcut` fails to compile.
 - Each call names the argument it sets, and takes the argument's values as typed values, not as strings in the test command's syntax. For example, `.n("samples.Slow")` sets the framework argument that selects the tests tagged `samples.Slow`, which `mill scalatest/test` takes as the strings `-n samples.Slow`.
 - The argument value holds four kinds of argument:
   - **Module selectors.** `select` takes one or more test modules as references in the build's code, such as `core.it`, `foo("2.13").test` for the cross module `foo` at `2.13`, or, in `build.mill`, `build.util.it` for the module `it` in the folder `util`. `select` also takes one or more module selectors as strings, such as `select("__.it")`. The chain's first `select` takes at least one module or module selector.
-  - **Output arguments.** `.o` sets the `-o`, and `.f` an `-f`. Each takes one value holding the argument's output letters and characters. The value starts with its output letters: `H`, `P`, `J`, or `P.H` or `H.P` for `H` with `P`. Each formatting or filtering character follows the letters after a `.`, in any order, such as `P.H.w` or `J.c`. `Scalatest.Consolidation` holds `H`, `P` and `J`.
+  - **Output arguments.** `.o` sets the `-o`, and `.f` an `-f`. Each takes one value holding the argument's output letters and its formatting and filtering characters. The value starts with its output letters: `H`, `P`, `J`, or `P.H` or `H.P` for `H` with `P`. Each formatting or filtering character follows the letters after a `.`, in any order, such as `P.H.w` or `J.c`. `Scalatest.Consolidation` holds `H`, `P` and `J`.
     - A chain may put `w` after any output letters except `J`.
     - A chain may put `d` only after output letters that hold `H`.
     - A chain may put a filtering character after any output letters except `P` alone.
     - `.o` takes `H`, `P`, or `H` with `P`. `.o()` sets an `-o` with no output letter. A chain without `.o` sets no `-o`.
     - `.f` takes `J`, `H`, `P`, or `H` with `P`, then a path, such as `.f(J.c, "reports/integration.json")`. A path is a `String`, an `os.Path` or an `os.SubPath`. A relative path resolves against the workspace root.
-    - `.f` without a path takes `J`, `H`, or `H` with `P`, and names the file `consolidated.json` for `J`, or `consolidated.txt` otherwise, in the shortcut's own folder in Mill's output folder, such as `out/integrationTests/consolidated.json` for the shortcut `integrationTests`.
+    - `.f` without a path takes `J`, `H`, or `H` with `P`. `.f` without a path names the file `consolidated.json` for `J`, or `consolidated.txt` otherwise, in the shortcut's own folder in Mill's output folder, such as `out/integrationTests/consolidated.json` for the shortcut `integrationTests`.
     - `.fileReporter` takes the same values as `.f`, with the path first where it takes one, such as `.fileReporter("reports/integration.json", J.c)` or `.fileReporter(J)`.
   - **Class globs.** `.classes` sets class globs, such as `.classes("samples.LedgerWrite*")`.
   - **Framework arguments.** Each framework argument in the table below has a method named for its flag, such as `.n`. Each framework argument also has an alias, named as ScalaTest's `Runner` names the flag's setting, such as `.includeTags`.
@@ -62,7 +66,7 @@ A build's groups of tests, such as its integration tests or its performance test
   - a character that its output letters do not take, such as `J.w`;
   - a module that is not a test module, such as `select(core)`.
 - The test command that a test command shortcut runs keeps its module folders in the folder `modules` under the shortcut's own folder in Mill's output folder, such as `out/integrationTests/modules/core.it` for the module `core.it` under the shortcut `integrationTests`. The test command that `mill scalatest/test` runs does not move its module folders.
-- Mill writes a test command shortcut's own child modules and tasks in the shortcut's own folder too. Where a test command shortcut has a child module named `modules` or a task named `consolidated`, Mill and the shortcut's test command can write to the same path, and the outcome is undefined.
+- Mill writes the output of a test command shortcut's own child modules and tasks in the shortcut's own folder too. Where a test command shortcut has a child module named `modules` or a task named `consolidated`, Mill and the shortcut's test command can write to the same path, and the outcome is undefined.
 - `mill-plugin/README.md` states:
   - how a build defines a test command shortcut and sets its arguments, and how a user runs one;
   - that a test command shortcut must not have a child module named `modules` or a task named `consolidated`;
@@ -73,7 +77,7 @@ A build's groups of tests, such as its integration tests or its performance test
 
 - Arguments given on the `mill` command that names a test command shortcut, added to the arguments the shortcut sets.
 - Setting `--halt-on-failure`. The test command does not take `--halt-on-failure` yet.
-- Compile errors of the plugin's own. A chain that does not compile fails with the compiler's own error, such as that `H` is not a member of `J`.
+- Compile error messages written by the plugin. A chain that does not compile fails with the compiler's own error, such as that `H` is not a member of `J`.
 
 ## Acceptance criteria
 
@@ -146,7 +150,7 @@ Feature: Test command arguments set by a module
       And the argument value `shared` sets the module selector `core.it`
       And `shared` sets an output argument that shows human-readable output
 
-    Scenario: AC-010 A later output argument that shows the consolidated output replaces the earlier one
+    Scenario: AC-010 A later stdout output argument replaces the one the shortcut starts from
       Given the test command shortcut `integrationTests` starts from `shared`
       And `integrationTests` sets an output argument that shows no consolidated output
       When Priya runs the test command shortcut `integrationTests`
