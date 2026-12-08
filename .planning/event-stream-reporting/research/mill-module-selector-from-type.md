@@ -1,14 +1,15 @@
-# Deriving a module selector from a module's type or reference, at Mill 1.3.1
+# Deriving a module selector from a module's type or reference, and overloading its inline forms, at Mill 1.3.1
 
 This note covers, at Mill `1.3.1` and Scala `3.9.0`:
 
 - what `Type.show`, `ClassTag.runtimeClass.getName` and a macro's owner chain give for a module object referenced from a build, and whether each maps to the module's selector;
 - whether a macro taking module values as terms, as in `select(core.it, util.it)`, can derive each selector at compile time, and how that compares with the type-tuple form;
-- whether a bound against `mill.api.Module` on an `inline` method or macro leaves a reference to Mill in the declaring class's bytecode, and what does reference Mill at run time.
+- whether a bound against `mill.api.Module` on an `inline` method or macro leaves a reference to Mill in the declaring class's bytecode, and what does reference Mill at run time;
+- whether a test can call a plain `String` overload whose name also has `inline` overloads taking Mill or os-lib types, on a classpath without those types, and which arrangements let it.
 
 Question: asked for the fluent builder of the test command shortcut (`.planning/event-stream-reporting/test-command-module/`), whose classes `plugin.test` must load without Mill classes beyond `mill-core-api-daemon` (`.docs/learnings/mill-build-tooling.md`, the learning of 2026-11-27; `mill-plugin/README.md` § Testing the plugin). Facts only; no design is chosen.
 
-Each answer is marked **Observed** (seen in the probe, § 1), **Source** (read in a cited source) or *inferred* (follows from those, not run).
+Each answer is marked **Observed** (seen in a probe, § 1 and § 7.1), **Source** (read in a cited source) or *inferred* (follows from those, not run).
 
 ## Short answer
 
@@ -23,6 +24,8 @@ Each answer is marked **Observed** (seen in the probe, § 1), **Source** (read i
 - **The type-tuple form needs `.type` on each module and cannot name a cross module directly; the term form can** (Observed, § 4.3).
 - **A bound on an `inline` method leaves no Mill reference in bytecode, because inline methods are not emitted** (Observed, § 5.1). `inline def selectBounded[T <: Tuple](using Tuple.Union[T] <:< mill.api.Module)` and `inline def singleBounded[T <: mill.api.Module]` had no method in the class files. A macro implementation that names `mill.api.Module` in a quote or `TypeRepr.of` holds it only as a pickled TASTy string.
 - **A non-inline method whose signature names a Mill type breaks every macro of its object under `plugin.test`'s classpath** (Observed, § 5.2). With `def plainBounded[T <: mill.api.Module](t: T)` in the same object as the macro implementations, compiling a test that expands any of that object's macros crashed the compiler with `java.lang.NoClassDefFoundError: mill/api/Module`, from `Class.getMethod` in `dotty.tools.dotc.quoted.Interpreter.getMethod`. Moved to its own object, the tests compiled and passed. Loading that object worked, but `getDeclaredMethods` on it threw `NoClassDefFoundError` and aborted the suite.
+- **A call to a name that has an `inline` overload taking an absent type does not compile under `plugin.test`'s classpath** (Observed, § 7). `Entry.select("core.it")`, `Builder.f(J, "reports/x.json")`, `Builder.fileReporter("x.json", J)` and `Builder.f(J)` each failed with `Cannot resolve reference to type mill.javalib.type.TestModule.` or `Cannot resolve reference to type os.type.SubPath.`, then `The classfile defining the type might be missing from the classpath.` It is the same on an object and on a class, and for an alternative of another arity. Reading the TASTy is not the cause: calls to the other names of the same object and class compiled and ran.
+- **Four arrangements made the `String` forms callable there; build authors called every form in a Mill `1.3.1` build** (Observed, § 7.2, § 7.3): distinct names for the inline forms; same-name `inline` extension methods in a separate object the build imports; same-name `inline` extension methods in the companion of the receiver's class, which needs no import; and the overloads unchanged, with `mill-libs` added to the test module's `compileMvnDeps`.
 
 ## Sources
 
@@ -32,6 +35,7 @@ Each answer is marked **Observed** (seen in the probe, § 1), **Source** (read i
 | `[inline]` | <https://docs.scala-lang.org/scala3/reference/metaprogramming/inline.html> | read 2026-12-08 |
 | `[macros]` | <https://docs.scala-lang.org/scala3/reference/metaprogramming/macros.html> | read 2026-12-08 |
 | `[plugin]` | this repository, `mill-plugin/plugin/src/org/scalatest/mill/` | `d5cd9d988` |
+| `[ext]` | <https://docs.scala-lang.org/scala3/reference/contextual/extension-methods.html> | read 2026-12-08 |
 
 Permalink base: `https://github.com/com-lihaoyi/mill/blob/e5e91a4fac1edbfa1c8c96a3cf1c5f474579132f/`. Paths are relative to the `[mill]` root. Abbreviations:
 
@@ -235,7 +239,7 @@ All Observed except where marked.
 
 | Construct | Mill in the declaring class's bytecode | Effect under `plugin.test`'s classpath |
 |---|---|---|
-| Bound or `using` evidence on an `inline` method | no: the method is not emitted | none |
+| Bound or `using` evidence on an `inline` method | no: the method is not emitted | none at run time; a call to any overload of the method's name fails to compile (§ 7.2) |
 | `TypeRepr.of[mill.api.Module]`, a quote or a quoted pattern in a macro implementation | only inside a pickled TASTy string | none |
 | A macro's expansion naming Mill, as `segmentsOf`'s | in the build's class, which has Mill | none in the plugin |
 | A non-inline method whose signature names a Mill type | yes: descriptor and signature | `getMethod`/`getDeclaredMethods` on its class throw `NoClassDefFoundError`; in the object holding macro implementations, every macro of that object fails to expand |
@@ -250,5 +254,65 @@ All Observed except where marked.
 - A module whose segments `OverrideMapping.computeSegments` changes.
 - A module name holding `$`, and modules from `.mill.yaml` files, script modules and `ExternalModule`s.
 - The test command given a selector in `render` form (`foo.2_13.test`) beside `renderBracketSyntax` form; only `mill resolve` was run.
-- The builder's macros inside the real plugin, and a `plugin.test` run; the probe mirrored its classpath.
-- Whether Scala versions other than `3.9.0` emit inline methods.
+- The builder's macros and overloads inside the real plugin, and a `plugin.test` run; the probes mirrored its classpath. The overload probe's tests used `org.scalatest::scalatest:3.2.19`, not the fork.
+- Whether Scala versions other than `3.9.0` emit inline methods, or resolve overloads with an absent parameter type as `3.9.0` does.
+- An entry point nested in another object, as `Scalatest.Consolidation` is, for the arrangements of § 7.3; the probe's entry points were top-level objects.
+- The compiler's error for a build author who gives an inline form a value of the wrong type under § 7.3's arrangements B, C and D, beyond the one case in § 7.3.
+
+## 7. Question 4: overloaded inline forms under `plugin.test`'s classpath
+
+### 7.1 What was run
+
+Two further throwaway Mill `1.3.1` builds, outside the repository and not committed, run with `mill-plugin/mill.bat` and `--no-daemon --ticker false`.
+
+- **The library build.** Module `lib`, Scala `3.9.0`, `ScalacOptions.all` from `mill-plugin/build.mill`, compile-only on `com.lihaoyi::mill-libs:1.3.1`, which brings `mill.javalib.TestModule` and os-lib. It holds `sealed trait Fmt` with `case object J`, and five variants, each in its own package with an `object Entry` (the entry point) and a `final class Builder(selectors, files)` (the builder):
+
+  | Variant | The `String` forms | The inline forms |
+  |---|---|---|
+  | A | `select(first: String, rest: String*)` on `Entry` and `Builder`; `f(fmt, path: String)` on `Entry` and `Builder`; `f(fmt)`, `fileReporter(path: String, fmt)` on `Builder` | same-name overloads beside them: `inline def select(first: TestModule, rest: TestModule*)`, `inline def f(fmt, path: os.Path)`, `inline def f(fmt, path: os.SubPath)`, `inline def fileReporter(path: os.Path, fmt)` and `os.SubPath` |
+  | B | as A, without `Entry.f` and `Builder.f(fmt)` | on the same types, named `selectModules`, `fAt` and `fileReporterAt` |
+  | C | as B | same-name `inline` extension methods on `Entry.type` and `Builder`, in a separate `object MillSyntax` |
+  | D | as B, with `select` declared in `class EntryBase` and `object Entry extends EntryBase` | same-name `inline` extension methods in `object EntryBase` (on `EntryBase`) and `object Builder` (on `Builder`) |
+  | E | as B | `object Modules` with `inline def select(first: TestModule, rest: TestModule*)` and `inline def path(p: os.Path): String` and `os.SubPath` overload |
+
+  Each inline form passes `moduleSegments.render`, or the path's `toString`, to the `String` form.
+- **The library's tests.** Twelve `ScalaTests` modules with `TestModule.ScalaTest`, each depending only on `org.scalatest::scalatest:3.2.19` and `mill-core-api-daemon:1.3.1`, as `plugin.test` does. One module per call, so that each compile error is separate. One module, `aCompileMill`, also has `compileMvnDeps` of `mill-libs:1.3.1`. Each module was run with `testForked`.
+- **The consumer build.** `lib` published with `publishM2Local` to a scratch Maven repository. A Mill `1.3.1` build with header `//| repositories:` naming it and `//| mvnDeps: [probeovl::probeovl:0.1]`, two `JavaModule`s each with `object it extends JavaTests, TestModule.Junit4`, and a command `check.show` that builds a value with every form of every variant and prints it. Once more with variant C's import removed. `javap -c -p` on the consumer's `build_/package_$check$.class`.
+
+### 7.2 Overloads beside the `String` forms (variant A)
+
+Observed:
+
+| The test calls | Result |
+|---|---|
+| `Entry.select("core.it")` (object) | `Cannot resolve reference to type mill.javalib.type.TestModule.` |
+| `Entry.f(J, "reports/x.json")` (object) | `Cannot resolve reference to type os.type.SubPath.` |
+| `new Builder(Nil, Nil).select("core.it")` (class) | `Cannot resolve reference to type mill.javalib.type.TestModule.` |
+| `new Builder(Nil, Nil).f(J, "reports/x.json")` (class) | `Cannot resolve reference to type os.type.SubPath.` |
+| `new Builder(Nil, Nil).fileReporter("x.json", J)` (class) | `Cannot resolve reference to type os.type.SubPath.` |
+| `new Builder(Nil, Nil).f(J)`, beside two-parameter inline overloads (class) | `Cannot resolve reference to type os.type.SubPath.` |
+| `new Builder(List("x"), Nil).selectors`, and `getDeclaredMethods` on `Entry$` and `Builder` | compiled and passed; the methods listed were the `String` forms only |
+
+- Each error is a compile error at the method name, followed by `The classfile defining the type might be missing from the classpath.` The `os` errors name `os.SubPath`, not `os.Path`, the first-declared overload.
+- **Overload resolution needs the absent classes; reading the object's TASTy does not.** A call to a name that has no inline overload, on the same object or class, compiled and ran (the last row, and variant B in § 7.3, whose classes also hold inline methods naming `TestModule` and `os.Path`).
+- **The object and the class behave the same.** The entry point's `select` and `f` failed as the builder's did.
+- **Arity does not help.** `f(J)` failed although no inline overload takes one parameter.
+- *Inferred:* the error comes at compile time, so it cannot be caught in a test, and every test in the module fails to compile with it.
+
+### 7.3 Arrangements that work
+
+Observed: under the classpath of § 7.2, a test calling `Entry.select("core.it").select("util.it").f(J, "reports/x.json").fileReporter("x.json", J)` compiled and passed for variants B, C, D and E, and `getDeclaredMethods` on `Entry$` and `Builder` succeeded. Variant A passed the same test in `aCompileMill`. `Class.forName` of `mill.javalib.TestModule` and `os.Path` failed in every module, so neither class was on the run-time classpath.
+
+Observed: in the consumer build, every form of every variant compiled and gave the expected value, such as `Builder(List(core.it, util.it, z), List(J <workspace>\reports\abs.json, J reports/sub.json, J s.json, ...))` for variant D. Of the library's members, the consumer's class calls only the `String` forms. It calls `moduleSegments` and `Segments.render` itself, and no member of `MillSyntax$`, `Builder$`, `EntryBase$` or `Modules$`: the extension methods are inlined.
+
+| Arrangement | What the build author writes | Cost |
+|---|---|---|
+| A, with `mill-libs` in the test module's `compileMvnDeps` | `select(core.it)`, `.f(J, path)`, `.fileReporter(path, J)` | None to the build author. The test module's compile classpath gains Mill and os-lib, so a test naming a Mill or os-lib type compiles and fails only at run time, with `NoClassDefFoundError` (*inferred* from § 5.3), not with `Not found: os` (`.docs/learnings/mill-build-tooling.md`, the learning of 2026-11-27). |
+| B: distinct names | `selectModules(core.it)`, `.fAt(J, path)`, `.fileReporterAt(path, J)`, beside `select("core.it")`, `.f(J, "x")`, `.fileReporter("x", J)` | A second name for each method. A module or `os` path passed to the `String` name is a type error, not a call of the other name. |
+| C: same-name extension methods in a separate object | `import probe.c.MillSyntax.*`, then the same names as A | One import per file that uses the inline forms. Without it, `select(core.it)` failed with `Found: package_.this.core.it.type` / `Required: String`, which does not name the import. |
+| D: same-name extension methods in the receiver's companion | the same names as A, with no import | None observed to the build author. The entry point must extend a class whose companion holds its extension methods, and the builder's companion holds the builder's. Each companion must declare no non-inline member that names a Mill or os-lib type (§ 5.2). |
+| E: a separate object holding the inline forms | `Modules.select(core.it)`, `.f(J, Modules.path(p))` | A second entry point, and a wrapping call for each `os` path. |
+
+- **Same-name extension methods are tried when the member's application fails** (Observed: variants C and D, where `Entry` and `Builder` have a member `select` taking `String`). `[ext]` describes the rewriting only for "a selection `e.m[Ts]` where `m` is not a member of `e`", and is silent on a member whose application fails.
+- **An extension method in the companion of a class the receiver's type extends is found without an import** (Observed: variant D's `Entry.select(core.it)`, with the extension method in `object EntryBase`). `[ext]` names "the implicit scope of the type of `r`" as one place an extension method is found.
+- **A call to a `String` form does not reach the extension methods** (Observed: the tests of C and D compiled without `TestModule` and `os` on the classpath). *Inferred:* the compiler tries them only after the member's application fails, so a test can call the `String` forms of C and D but not the inline forms.
