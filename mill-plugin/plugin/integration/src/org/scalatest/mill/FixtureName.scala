@@ -14,6 +14,7 @@ object FixtureName {
   val onScala33: FixtureName = "scala-3.3"
   val result: FixtureName = "result"
   val severalModules: FixtureName = "several-modules"
+  val testCommandShortcut: FixtureName = "test-command-shortcut"
   val withoutPluginOnScala39: FixtureName = "without-plugin-scala-3.9"
   val workerLaunch: FixtureName = "worker-launch"
 

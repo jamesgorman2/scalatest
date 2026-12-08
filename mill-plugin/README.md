@@ -113,6 +113,8 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 | `Json` | `JsonOutput`, `JsonWriter`, `JsonValues` and `AppendableChunkedWriter` in the library |
 | `Json`, `HumanReadable` | `ConsolidatedOutputFile`, `ConsolidatedOutputFiles`, `ConsolidatedOutputTarget`; `ConsolidatedWriter`, `FilteringCharacter` and `NodeTreeFilter` in the library |
 | `MillCoexistence` | `TestCommandModule`, other than the `test` command's name and parameters; the `plugin` module's dependencies and publishing settings in `mill-plugin/build.mill`; the plugin header of each fixture build |
+| `Shortcuts` | `TestCommandShortcut`, other than its `runTestCommand` command's name; `Scalatest` |
+| `MillCoexistence`, `Shortcuts` | the name of `TestCommandShortcut`'s `runTestCommand` command |
 | `Arguments`, `Capture`, `Modules`, `Workers` | `TestCommandFailure` |
 | `Capture`, `HumanReadable`, `Json`, `Modules`, `Workers` | `MillTestCommandBuild` |
 
@@ -149,6 +151,7 @@ For a change to one of these, run the tags of every suite that uses it, directly
 | `EveryWorkerFixture`, `JUnitXmlReports`, `SingleModuleFixture`, `StepTable`, `WorkerLaunchRun` | `Workers` |
 | `ResultFixture` | `Workers`, `HumanReadable` |
 | `SeveralModulesFixture` | `Arguments`, `Modules`, `Capture` |
+| `TestCommandShortcutBuilds` | `Shortcuts` |
 | `SampleTests` | `Arguments`, `Modules`, `Workers`, `Capture` |
 | `JsonOutputFixture` | `Arguments`, `Modules`, `Capture`, `Json` |
 | `JsonNode` | `Arguments`, `Modules`, `Workers`, `Capture`, `Json` |
@@ -165,10 +168,11 @@ For a change to one of these, run the tags of every suite that uses it, directly
 | `one-marking-suite`, `worker-launch` | `Workers` |
 | `result` | `Workers`, `HumanReadable` |
 | `several-modules` | `Arguments`, `Modules`, `Capture` |
+| `test-command-shortcut` | `Shortcuts`, `MillCoexistence` |
 
 Run every test (`plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked`) when any of these change:
 
-- in `TestCommand.scala` or `TestCommandRun.scala`, anything that cuts across members, such as a class's constructor parameters or a member's signature that other members or `TestCommandModule` call;
+- in `TestCommand.scala` or `TestCommandRun.scala`, anything that cuts across members, such as a class's constructor parameters or a member's signature that other members, `TestCommandModule` or `TestCommandShortcut` call;
 - `TestCommandBuild.scala`, `ModuleRun.scala` and `ModuleRunGate.scala`: the `TestCommandBuild` trait and the types passed through it (`SelectedModules`, `SelectedModule`, `RunnableModule`, `ModuleRun`, and the `ModuleRunGate` that each `ModuleRun` holds);
 - the name or parameters of the `test` command in `TestCommandModule`, because every scenario runs it;
 - `EnglishList`, or the alias in `mill-plugin/plugin/src/scalatest/package.scala`;
