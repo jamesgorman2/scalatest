@@ -213,7 +213,7 @@ object core extends ScalaModule {
 }
 ```
 
-A build that defines a test command shortcut also names the plugin in that shortcut's definition, and in any argument value it defines outside one (§ Test command shortcuts). Nothing else in the build names the plugin. Mill's own test tasks, such as `mill core.test`, behave as they do without it.
+A build names the plugin only in the header that adds it and in the code it writes for its test command shortcuts, such as a shortcut's definition or an argument value that a shortcut starts from (§ Test command shortcuts). No test module's definition needs to name the plugin. Mill's own test tasks, such as `mill core.test`, behave as they do without it.
 
 ## Running the test command
 
@@ -386,7 +386,7 @@ Under the test command, ScalaTest prints no end-of-run summary of its own. Inste
 
 ## Test command shortcuts
 
-A test command shortcut is a module that sets the test command's arguments. A build defines one by mixing in the plugin's trait `org.scalatest.mill.TestCommandShortcut` and defining the trait's one abstract member, `arguments`, to return the shortcut's argument value:
+A test command shortcut is a module that sets the test command's arguments. A build defines one by mixing in the plugin's trait `org.scalatest.mill.TestCommandShortcut` and defining the trait's one abstract member, `arguments`, to return the shortcut's argument value. For example, where `core` (§ Adding the plugin to a build) also defines a test module `it`, as it defines `test`:
 
 ```scala
 object integrationTests extends org.scalatest.mill.TestCommandShortcut {
@@ -410,27 +410,27 @@ The argument value is a chain of calls that starts at `Scalatest.Consolidation.s
 
 Each call names the argument it sets, and takes the argument's values as typed values, not as strings in the test command's syntax. `Scalatest.Consolidation` holds the output letters `H`, `P` and `J`.
 
-| Argument         | Method     | Alias                 | Takes                                                                               | A later call              |
-|------------------|------------|-----------------------|-------------------------------------------------------------------------------------|---------------------------|
-| module selectors | `select`   |                       | one or more test modules, or `String`s                                              | adds                      |
-| `-o`             | `.o`       | `.stdoutReporter`     | output letters and characters, or nothing                                           | replaces the earlier call |
-| `-f`             | `.f`       | `.fileReporter`       | output letters and characters and a path, or `J`, `H`, or `H` with `P`, and no path | adds                      |
-| class globs      | `.classes` |                       | one or more `String`s                                                               | adds                      |
-| `-D`             | `.D`       | `.config`             | one or more pairs of `String`s, key and value                                       | adds                      |
-| `-n`             | `.n`       | `.includeTags`        | a `String`                                                                          | adds                      |
-| `-l`             | `.l`       | `.excludeTags`        | a `String`                                                                          | adds                      |
-| `-P`             | `.P`       | `.parallel`           | an `Int`, the thread count                                                          | replaces the earlier call |
-| `-m`             | `.m`       | `.membersOnly`        | a `String`                                                                          | adds                      |
-| `-w`             | `.w`       | `.wildcard`           | a `String`                                                                          | adds                      |
-| `-t`             | `.t`       | `.testName`           | a `String`                                                                          | adds                      |
-| `-z`             | `.z`       | `.testNameSubstring`  | a `String`                                                                          | adds                      |
-| `-F`             | `.F`       | `.spanScaleFactor`    | a `Double`                                                                          | replaces the earlier call |
-| `-T`             | `.T`       | `.testSortingTimeout` | a `Double`                                                                          | replaces the earlier call |
-| `-S`             | `.S`       | `.seed`               | a `Long`                                                                            | replaces the earlier call |
-| `-W`             | `.W`       | `.slowpokeDetection`  | two `Int`s                                                                          | replaces the earlier call |
+| Argument         | Method     | Alias                 | Takes                                                                               | A later call                                                             |
+|------------------|------------|-----------------------|-------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
+| module selectors | `select`   |                       | one or more test modules, or `String`s                                              | adds                                                                     |
+| `-o`             | `.o`       | `.stdoutReporter`     | output letters and characters, or nothing                                           | replaces the earlier call                                                |
+| `-f`             | `.f`       | `.fileReporter`       | output letters and characters and a path, or `J`, `H`, or `H` with `P`, and no path | adds                                                                     |
+| class globs      | `.classes` |                       | one or more `String`s                                                               | adds                                                                     |
+| `-D`             | `.D`       | `.config`             | one or more pairs of `String`s, key and value                                       | adds each new key, and replaces the earlier value of a key already given |
+| `-n`             | `.n`       | `.includeTags`        | a `String`                                                                          | adds                                                                     |
+| `-l`             | `.l`       | `.excludeTags`        | a `String`                                                                          | adds                                                                     |
+| `-P`             | `.P`       | `.parallel`           | an `Int`, the thread count                                                          | replaces the earlier call                                                |
+| `-m`             | `.m`       | `.membersOnly`        | a `String`                                                                          | adds                                                                     |
+| `-w`             | `.w`       | `.wildcard`           | a `String`                                                                          | adds                                                                     |
+| `-t`             | `.t`       | `.testName`           | a `String`                                                                          | adds                                                                     |
+| `-z`             | `.z`       | `.testNameSubstring`  | a `String`                                                                          | adds                                                                     |
+| `-F`             | `.F`       | `.spanScaleFactor`    | a `Double`                                                                          | replaces the earlier call                                                |
+| `-T`             | `.T`       | `.testSortingTimeout` | a `Double`                                                                          | replaces the earlier call                                                |
+| `-S`             | `.S`       | `.seed`               | a `Long`                                                                            | replaces the earlier call                                                |
+| `-W`             | `.W`       | `.slowpokeDetection`  | two `Int`s                                                                          | replaces the earlier call                                                |
 
 - A method and its alias are one method: a call to `.parallel` replaces an earlier call to `.P`.
-- A later `-D` for a key replaces the earlier value for that key.
+- The `-D` keys keep the order in which each was first given.
 - `select` takes test modules as references in the build's code, such as `core.it`, `foo("3.3.8").test` for the cross module `foo` at `3.3.8`, or, in `build.mill`, `build.util.it` for the module `it` in the folder `util`. It also takes module selectors as strings, such as `select("__.it")`.
 - `.o` sets the `-o`, and `.f` adds an `-f`. Each takes one value that starts with its output letters: `H`, `P`, `J`, or `H.P` or `P.H` for `H` with `P`. Each formatting or filtering character follows the letters after a `.`, in any order, such as `H.P.w` or `J.c`.
   - `w` follows any output letters except `J`.
@@ -452,7 +452,7 @@ A chain does not compile, and fails with the compiler's own error, where it give
 The test command writes each selected module's files in its module folder in Mill's output folder (`out/` by default):
 
 - `out/org.scalatest.mill.TestCommandModule/modules/<module>` when `mill scalatest/test` runs it;
-- `out/<shortcut>/modules/<module>` when the test command shortcut `<shortcut>` runs it, such as `out/integrationTests/modules/core.it` (§ Test command shortcuts).
+- `modules/<module>` in the shortcut's own folder in Mill's output folder when a test command shortcut runs it, such as `out/integrationTests/modules/core.it` for the shortcut `integrationTests` (§ Test command shortcuts).
 
 `<module>` is the module's name as Mill writes it in a task name, such as `core.test`, or `core.3_3_8.test` for the `test` module of the cross module `core` at `3.3.8`.
 
