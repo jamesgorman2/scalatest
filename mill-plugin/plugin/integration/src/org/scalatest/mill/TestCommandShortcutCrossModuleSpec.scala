@@ -5,7 +5,7 @@ import org.scalatest.matchers.should
 import org.scalatest.mill.tags.Shortcuts
 
 @Shortcuts
-final class TestCommandShortcutInlineFormsSpec extends AnyFreeSpec with should.Matchers with TestCommandShortcutBuilds {
+final class TestCommandShortcutCrossModuleSpec extends AnyFreeSpec with should.Matchers with TestCommandShortcutBuilds {
 
   private val crossTests: ShortcutName = ShortcutName("crossTests")
 
