@@ -12,3 +12,11 @@ Member selection then picks the underlying type's members ahead of the opaque ty
 
 Declare an opaque type in a file of its own, or in a file where nothing outside its companion object uses it. Code in other files then sees it as opaque, and its extensions resolve.
 </learning>
+
+<learning>
+date: 2026-12-09
+---
+On the JVM, Scala 3 records the types nested in a top-level `object` as nested in the object's mirror class, not in its module class. For `object Outer { object Inner }`, `Outer.getClass` is `Outer$`, whose `getDeclaredClasses` does not list `Inner$`; the mirror class `Outer` lists it, and `Inner.getClass.getDeclaringClass` is that mirror class.
+
+A reflective walk over nested types that starts from `Outer.getClass` can therefore find nothing, and a check over what it finds passes vacuously. Start from the mirror class, for example `Inner.getClass.getDeclaringClass`, and assert that the walk reaches a type known to be nested before checking what it found.
+</learning>
