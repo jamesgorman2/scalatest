@@ -93,7 +93,8 @@ object TestCommandShortcutDefinition {
 
   private val closing: String = "\n}"
 
-  // The arguments come last, so that an output argument added later goes at the end of the definition.
+  // The arguments come last, so that `addOutputArgument`, which inserts its code before the closing brace, extends
+  // them.
   def code(shortcut: ShortcutName, parents: ShortcutParents, members: Seq[ShortcutMember], argumentsCode: String): String =
     (Seq(opening(shortcut, parents), "  import org.scalatest.mill.Scalatest.Consolidation", "") ++
       members.flatMap(member => Seq(s"  ${member.code}", "")) ++

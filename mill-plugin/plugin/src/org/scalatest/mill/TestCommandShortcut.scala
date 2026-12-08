@@ -29,8 +29,8 @@ trait TestCommandShortcut extends DefaultTaskModule {
   final def defaultTask(): String = "runTestCommand"
 
   /**
-   * Reserves the name `modules` for the folder, in this module's folder, where the test command keeps its module
-   * folders. A child module or task named `modules` does not compile.
+   * Reserves the name `modules`, the folder where the test command keeps its module folders. A child module or task
+   * named `modules` does not compile.
    */
   final def modules: Unit = ()
 

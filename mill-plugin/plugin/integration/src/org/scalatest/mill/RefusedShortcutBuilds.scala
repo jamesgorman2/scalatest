@@ -30,9 +30,9 @@ trait RefusedShortcutBuilds extends TestCommandShortcutBuilds with SharedFixture
       ).mkString("\n")
     )
 
-  // Each refused definition is one of these with a reserved name in place of its child's name, or with a test module
-  // trait added. Each also takes a different shortcut name, but the build uses none of these names elsewhere, so a build
-  // holding a refused definition fails to compile only because of the reserved name or the test module trait.
+  // Each refused definition is one of these, with a reserved name in place of its child's name or with a test module
+  // trait added. Its shortcut name differs too, but nothing else in the build uses either name. So a refused definition
+  // fails to compile only because of the reserved name or the test module trait.
   private def requireShortcutsLikeTheRefusedOnesCompile(build: FixtureBuild): Unit = {
     val unchanged = build.buildText
     defineShortcutWithChildModule(build, ShortcutName("withChildModule"), ChildName("reports"))
@@ -42,7 +42,7 @@ trait RefusedShortcutBuilds extends TestCommandShortcutBuilds with SharedFixture
     build.editBuild(_ => unchanged)
   }
 
-  // Mill's report that the build's own `compile` task failed, not the compiler's message.
+  // Matches Mill's report that the build's own `compile` task failed, not the compiler's message.
   protected def shouldFailToCompile(result: TestCommandResult): Unit =
     withClue(result.debugString) {
       result.succeeded shouldBe false

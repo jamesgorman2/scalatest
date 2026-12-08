@@ -19,7 +19,7 @@ final class TestCommandShortcutsThatDoNotCompileSpec
       }
     }
 
-    "a test module mixes in a test module trait after TestCommandShortcut" in {
+    "a test command shortcut mixes in a test module trait after TestCommandShortcut" in {
       refusalBuild.use { build =>
         defineTestModuleThatIsAShortcut(build, integrationTests, TestModuleTraitOrder.AfterTheShortcutTrait)
 
