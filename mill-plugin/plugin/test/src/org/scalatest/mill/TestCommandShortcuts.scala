@@ -17,7 +17,7 @@ private[mill] final class TestCommandShortcuts {
 
   def define(name: String, argumentValue: Arguments): Unit = argumentValues(name) = argumentValue
 
-  def change(name: String)(change: Arguments => Arguments): Unit = define(name, change(argumentValue(name)))
+  def change(name: String)(call: Arguments => Arguments): Unit = define(name, call(argumentValue(name)))
 
   def argumentValue(name: String): Arguments =
     argumentValues.getOrElse(name, throw new IllegalArgumentException(s"the build defines no argument value $name"))

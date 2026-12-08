@@ -86,8 +86,6 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
 
         Then("the consolidated output should not be shown")
         shortcuts.modules.testCommand.stdout shouldBe empty
-        // A test command that failed before any test started would also show no consolidated output.
-        shortcuts.modules.launcherOf(ModuleName(coreIt)).launchedWorkers should not be empty
       }
 
       Scenario("A test command shortcut leaves the argument value it starts from unchanged") {
@@ -139,7 +137,7 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
         Given(s"the test command shortcut `$integrationTests` sets a thread count of 0")
         shortcuts.define(integrationTests, Consolidation.select(coreIt).P(0))
 
-        val result = whenPriyaRunsTheTestCommandShortcut(shortcuts)
+        val result = whenPriyaRunsTheTestCommandShortcutForItsResult(shortcuts, integrationTests)
 
         Then("the test command should fail")
         result.isLeft shouldBe true
@@ -192,7 +190,10 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
   private def setsAnOutputArgumentThatShowsNoConsolidatedOutput(keyword: String => Unit, shortcuts: TestCommandShortcuts): Unit =
     sets(keyword, shortcuts, integrationTests, "an output argument that shows no consolidated output")(_.o())
 
-  private def whenPriyaRunsTheTestCommandShortcut(shortcuts: TestCommandShortcuts, shortcut: String = integrationTests): Either[TestCommandFailure, Unit] = {
+  private def whenPriyaRunsTheTestCommandShortcut(shortcuts: TestCommandShortcuts, shortcut: String = integrationTests): Unit =
+    whenPriyaRunsTheTestCommandShortcutForItsResult(shortcuts, shortcut).left.foreach(failure => fail(s"the test command failed: ${failure.message}"))
+
+  private def whenPriyaRunsTheTestCommandShortcutForItsResult(shortcuts: TestCommandShortcuts, shortcut: String): Either[TestCommandFailure, Unit] = {
     When(s"Priya runs the test command shortcut `$shortcut`")
     shortcuts.run(shortcut)
   }
