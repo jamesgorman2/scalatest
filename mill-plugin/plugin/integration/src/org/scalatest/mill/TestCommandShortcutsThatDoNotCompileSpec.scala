@@ -11,6 +11,14 @@ final class TestCommandShortcutsThatDoNotCompileSpec
     with RefusedShortcutBuilds {
 
   "A build fails to compile where" - {
+    "a test command shortcut has a child module named modules" in {
+      refusalBuild.use { build =>
+        defineShortcutWithChildModule(build, integrationTests, ChildName("modules"))
+
+        shouldFailToCompile(build.tryCompile())
+      }
+    }
+
     "a test command shortcut has a task named consolidated" in {
       refusalBuild.use { build =>
         defineShortcutWithTask(build, integrationTests, ChildName("consolidated"))

@@ -1,6 +1,6 @@
 package org.scalatest.mill
 
-/** The name of a child module or task of a module. */
+/** The name of a child module, task or command of a module. */
 opaque type ChildName = String
 
 object ChildName {

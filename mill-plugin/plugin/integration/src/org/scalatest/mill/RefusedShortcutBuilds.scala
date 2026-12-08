@@ -16,6 +16,12 @@ trait RefusedShortcutBuilds extends TestCommandShortcutBuilds with SharedFixture
   protected def defineShortcutWithTask(build: FixtureBuild, shortcut: ShortcutName, task: ChildName): Unit =
     TestCommandShortcutDefinition.appendTo(build, shortcut, argumentsSelectingCoreIt, ShortcutMember.task(task))
 
+  protected def defineShortcutWithCommand(build: FixtureBuild, shortcut: ShortcutName, command: ChildName): Unit =
+    TestCommandShortcutDefinition.appendTo(build, shortcut, argumentsSelectingCoreIt, ShortcutMember.commandWithoutParameters(command))
+
+  protected def defineShortcutWithCommandTakingAParameter(build: FixtureBuild, shortcut: ShortcutName, command: ChildName): Unit =
+    TestCommandShortcutDefinition.appendTo(build, shortcut, argumentsSelectingCoreIt, ShortcutMember.commandTakingAParameter(command))
+
   protected def defineTestModuleThatIsAShortcut(build: FixtureBuild, shortcut: ShortcutName, order: TestModuleTraitOrder): Unit =
     defineShortcutInAScalaModule(build, shortcut, ShortcutParents.withSampleTests(order))
 
@@ -37,6 +43,7 @@ trait RefusedShortcutBuilds extends TestCommandShortcutBuilds with SharedFixture
     val unchanged = build.buildText
     defineShortcutWithChildModule(build, ShortcutName("withChildModule"), ChildName("reports"))
     defineShortcutWithTask(build, ShortcutName("withTask"), ChildName("summary"))
+    defineShortcutWithCommand(build, ShortcutName("withCommand"), ChildName("summarise"))
     defineShortcutInAScalaModule(build, ShortcutName("withoutTestModuleTrait"), ShortcutParents.onlyTheShortcutTrait)
     build.compile()
     build.editBuild(_ => unchanged)
