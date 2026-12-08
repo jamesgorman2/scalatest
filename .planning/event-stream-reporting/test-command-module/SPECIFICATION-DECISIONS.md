@@ -34,7 +34,7 @@ Decisions behind `SPECIFICATION.md`, oldest first.
 
 ---
 
-## A later call to `.o`, `.P`, `.W`, `.F`, `.T` or `.S` replaces the earlier call of the same method, and every other call adds to the arguments.
+## A later call to `.o`, `.P`, `.W`, `.F`, `.T` or `.S` replaces the earlier call of the same method, rather than adding to the arguments.
 
 **Alternatives**
 
