@@ -29,7 +29,7 @@ Under `--halt-on-failure`, once any node has failed (R-046c), the test command d
 
 Enables:
 
-- `SPECIFICATION.md` R-055 (`--halt-on-failure`), R-056a (its exception under `--halt-on-failure`)
+- `SPECIFICATION.md` R-055 (`--halt-on-failure`, given by the user or by a module that sets the test command's arguments), R-056a (its exception under `--halt-on-failure`)
 - `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Add a module whose tests did not start: *not run*; Read the consolidation state: *open, failed* before each module starts), `ARCHITECTURE-DATA-FLOW.md` (`--halt-on-failure` withholds modules not yet started)
 
 Settles:
@@ -240,6 +240,7 @@ Risks:
 
 ## Deferred
 
+- Arguments given on the `mill` command that names a module that sets a test command's arguments, added to the arguments the module sets. Until then, such a module's `mill` command takes no arguments.
 - A marker trait with which users declare a suite of their own that exists only to run another suite's tests, so that a declared suite that ran and has no closing event is not aborted and does not abort a run that reported that it completed. Until then, every suite that ran and has no closing event is aborted, whoever created the suite, and it aborts a run that reported that it completed unless `SPECIFICATION.md` R-102 exempts it from doing so.
 - Showing a test that ran more than once, such as one a retry wrapper reruns, as one line in the human-readable output. Each time it ran is shown as its own line.
 - Mill retrying the test command's nested evaluation of the modules' tests, as where another launcher shares the daemon (`decisions/architecture-running-tests.md`). The retried tests run a second time into the same consolidation.
