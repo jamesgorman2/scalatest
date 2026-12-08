@@ -6,8 +6,8 @@ import scala.collection.mutable
 
 /**
  * A build's argument values, each under the name the build gives it, and its sample JVM modules. A test command
- * shortcut runs the test command over those modules with its argument value's arguments, converted with the shortcut's
- * own folder in the workspace's `out` folder.
+ * shortcut runs the test command over those modules with its argument value's arguments. An `-f` without a path names
+ * a file in the shortcut's own folder in the workspace's `out` folder.
  */
 private[mill] final class TestCommandShortcuts {
 

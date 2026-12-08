@@ -101,7 +101,7 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
         convertedAfterTheSelector(coreTest.fileReporter(H.P.w)) shouldBe Seq("-fHPw", inShortcutFolder("consolidated.txt"))
       }
 
-      "add an -f for each call, though they name one file, leaving its refusal to the test command" in {
+      "add an -f for each call, even where they name the same file, leaving the test command to refuse it" in {
         convertedAfterTheSelector(coreTest.f(J).f(J.c)) shouldBe
           Seq("-fJ", inShortcutFolder("consolidated.json"), "-fJc", inShortcutFolder("consolidated.json"))
       }
@@ -131,7 +131,7 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "given the framework arguments that add" should {
+    "given framework arguments that a later call adds to" should {
       "hold each flag and its value in call order, through either name" in {
         val argumentValue = coreTest
           .n("samples.Fast")
@@ -155,7 +155,7 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "given the framework arguments that replace" should {
+    "given framework arguments that a later call replaces" should {
       "hold only the latest -P, through either name" in {
         frameworkArguments(coreTest.P(2).parallel(4)) shouldBe Seq("-P4")
         frameworkArguments(coreTest.parallel(4).P(1)) shouldBe Seq("-P1")

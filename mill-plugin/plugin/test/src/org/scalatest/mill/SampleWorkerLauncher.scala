@@ -13,12 +13,16 @@ import scala.concurrent.Future
  * Mill's test discovery and test workers for one module, in memory.
  *
  * Discovery finds each sample suite's class. A worker runs its fork group's classes as ScalaTest runs them given its
- * runner arguments: only the suites that their `-s` values name, where any are given, only the tests tagged with a tag
- * that their `-n` values name, where any are given, and only the tests that their `-z` values name. Where they hold an
- * `-o` argument, ScalaTest's standard-output reporter writes each test's line and the run's `Run completed in` line
- * through Mill's test logger to Mill's console. The worker writes each test's stdout lines to its capture, then the
- * run's test event log, timed by the clock, to the file its runner arguments name. Like Mill, it cannot start where a
- * `testargs` file is already in its processFolder.
+ * runner arguments, keeping only:
+ *
+ *  - the suites that their `-s` values name, where any are given
+ *  - the tests tagged with a tag that their `-n` values name, where any are given
+ *  - the tests that their `-z` values name, where any are given
+ *
+ * Where they hold an `-o` argument, ScalaTest's standard-output reporter writes each test's line and the run's
+ * `Run completed in` line through Mill's test logger to Mill's console. The worker writes each test's stdout lines to
+ * its capture, then the run's test event log, timed by the clock, to the file its runner arguments name. Like Mill, it
+ * cannot start where a `testargs` file is already in its processFolder.
  */
 private[mill] final class SampleWorkerLauncher(
     suites: Seq[SampleSuite],

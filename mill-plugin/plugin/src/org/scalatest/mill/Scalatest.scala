@@ -3,10 +3,11 @@ package org.scalatest.mill
 import java.nio.file.Path
 import scala.collection.immutable.VectorMap
 
-// No non-inline member of these objects and classes names a Mill or os-lib type, because the plugin's unit tests load
-// them without those classes on their classpath. The bodies of the inline forms call only public members, because a
-// build links to what an expansion calls, and a private member reached from one would get a public accessor whose
-// signature could then not change.
+// Only inline members name a Mill or os-lib type, because the plugin's unit tests load these objects and classes
+// without those types on their classpath.
+//
+// Inline bodies call only public members. Each inline call is compiled into the build's own code, so a private member
+// called from one would need a public accessor whose signature could then never change.
 
 /** The plugin's values for a build's own code. */
 object Scalatest {
