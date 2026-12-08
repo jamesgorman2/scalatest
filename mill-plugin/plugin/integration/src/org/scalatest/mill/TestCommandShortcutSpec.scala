@@ -49,7 +49,7 @@ final class TestCommandShortcutSpec
     ),
     RefusedShortcut(
       "a test command shortcut with a command named `consolidated` that takes no parameters",
-      build => defineShortcutWithCommand(build, integrationTests, ChildName("consolidated"))
+      build => defineShortcutWith(build, integrationTests, ShortcutMember.commandWithoutParameters(ChildName("consolidated")))
     )
   )
 
@@ -149,7 +149,7 @@ final class TestCommandShortcutSpec
       }
     }
 
-    Rule("Only a test command shortcut that the plugin takes compiles") {
+    Rule("A test command shortcut that the plugin does not take is refused") {
 
       refusedShortcuts.foreach { example =>
         Scenario(s"A build defining a test command shortcut that the plugin does not take fails to compile: ${example.description}") {
@@ -165,14 +165,21 @@ final class TestCommandShortcutSpec
           }
         }
       }
+    }
+
+    Rule("A test command shortcut's command that takes parameters may have a reserved name") {
 
       Scenario("A build defining a test command shortcut with a command named `consolidated` that takes a parameter compiles") {
-        refusalBuild.use { build =>
+        sharedBuild.use { build =>
           Given(s"the test command shortcut `$integrationTests` has a command named `consolidated` that takes a parameter")
-          defineShortcutWithCommandTakingAParameter(build, integrationTests, ChildName("consolidated"))
+          val command = ChildName("consolidated")
+          defineShortcutWith(build, integrationTests, ShortcutMember.commandTakingAParameter(command))
 
           When("Priya compiles the build")
-          val result = build.tryCompile()
+          val result = build.tryCompileResolving(s"$integrationTests._")
+          withClue(result.debugString) {
+            result.stdoutLines should contain(s"$integrationTests.${command.value}")
+          }
 
           Then("the build should compile")
           shouldSucceed(result)

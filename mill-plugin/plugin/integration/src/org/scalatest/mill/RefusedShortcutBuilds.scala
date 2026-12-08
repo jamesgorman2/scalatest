@@ -5,22 +5,8 @@ import org.scalatest.matchers.should
 
 trait RefusedShortcutBuilds extends TestCommandShortcutBuilds with SharedFixtureBuilds { this: Suite & should.Matchers =>
 
-  private val argumentsSelectingCoreIt: String = "Consolidation.select(core.it)"
-
   protected val refusalBuild: SharedFixtureBuild =
     sharedFixtureBuild(FixtureName.testCommandShortcut, WorkspaceReset.onlyTheBuildFile)(requireShortcutsLikeTheRefusedOnesCompile)
-
-  protected def defineShortcutWithChildModule(build: FixtureBuild, shortcut: ShortcutName, child: ChildName): Unit =
-    TestCommandShortcutDefinition.appendTo(build, shortcut, argumentsSelectingCoreIt, ShortcutMember.childModule(child))
-
-  protected def defineShortcutWithTask(build: FixtureBuild, shortcut: ShortcutName, task: ChildName): Unit =
-    TestCommandShortcutDefinition.appendTo(build, shortcut, argumentsSelectingCoreIt, ShortcutMember.task(task))
-
-  protected def defineShortcutWithCommand(build: FixtureBuild, shortcut: ShortcutName, command: ChildName): Unit =
-    TestCommandShortcutDefinition.appendTo(build, shortcut, argumentsSelectingCoreIt, ShortcutMember.commandWithoutParameters(command))
-
-  protected def defineShortcutWithCommandTakingAParameter(build: FixtureBuild, shortcut: ShortcutName, command: ChildName): Unit =
-    TestCommandShortcutDefinition.appendTo(build, shortcut, argumentsSelectingCoreIt, ShortcutMember.commandTakingAParameter(command))
 
   protected def defineTestModuleThatIsAShortcut(build: FixtureBuild, shortcut: ShortcutName, order: TestModuleTraitOrder): Unit =
     defineShortcutInAScalaModule(build, shortcut, ShortcutParents.withSampleTests(order))
@@ -41,9 +27,9 @@ trait RefusedShortcutBuilds extends TestCommandShortcutBuilds with SharedFixture
   // fails to compile only because of the reserved name or the test module trait.
   private def requireShortcutsLikeTheRefusedOnesCompile(build: FixtureBuild): Unit = {
     val unchanged = build.buildText
-    defineShortcutWithChildModule(build, ShortcutName("withChildModule"), ChildName("reports"))
-    defineShortcutWithTask(build, ShortcutName("withTask"), ChildName("summary"))
-    defineShortcutWithCommand(build, ShortcutName("withCommand"), ChildName("summarise"))
+    defineShortcutWith(build, ShortcutName("withChildModule"), ShortcutMember.childModule(ChildName("reports")))
+    defineShortcutWith(build, ShortcutName("withTask"), ShortcutMember.task(ChildName("summary")))
+    defineShortcutWith(build, ShortcutName("withCommand"), ShortcutMember.commandWithoutParameters(ChildName("summarise")))
     defineShortcutInAScalaModule(build, ShortcutName("withoutTestModuleTrait"), ShortcutParents.onlyTheShortcutTrait)
     build.compile()
     build.editBuild(_ => unchanged)

@@ -122,7 +122,7 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
       }
     }
 
-    Rule("Only a test command shortcut that the plugin takes compiles") {
+    Rule("A test command shortcut that the plugin does not take is refused") {
 
       refusedShortcuts.foreach { example =>
         Scenario(s"A build defining a test command shortcut that the plugin does not take fails to compile: ${example.description}") {

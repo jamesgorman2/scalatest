@@ -28,15 +28,15 @@ trait TestCommandShortcut extends DefaultTaskModule {
   final def defaultTask(): String = "runTestCommand"
 
   /**
-   * Reserves the name `modules`, the folder where the test command keeps its module folders. A child module, a task,
-   * or a command without parameters, named `modules` does not compile. A command that takes parameters overloads this
-   * member and compiles.
+   * Reserves the name `modules`, the folder where the test command keeps its module folders. A child module, a task
+   * that is not a command, or a command without parameters, named `modules` does not compile. A command that takes
+   * parameters overloads this member and compiles.
    */
   final def modules: Unit = ()
 
   /**
    * Reserves the name `consolidated` for the files that an `-f` without a path writes in this module's folder. A child
-   * module, a task, or a command without parameters, named `consolidated` does not compile. A command that takes
+   * module, a task that is not a command, or a command without parameters, named `consolidated` does not compile. A command that takes
    * parameters overloads this member and compiles.
    */
   final def consolidated: Unit = ()

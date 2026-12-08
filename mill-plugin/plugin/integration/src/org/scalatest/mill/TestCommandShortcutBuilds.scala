@@ -129,6 +129,11 @@ trait TestCommandShortcutBuilds extends FixtureBuilds { this: should.Matchers =>
   protected def defineShortcutWithArgumentsCode(build: FixtureBuild, shortcut: ShortcutName, argumentsCode: String): Unit =
     TestCommandShortcutDefinition.appendTo(build, shortcut, argumentsCode)
 
+  protected val argumentsSelectingCoreIt: String = "Consolidation.select(core.it)"
+
+  protected def defineShortcutWith(build: FixtureBuild, shortcut: ShortcutName, member: ShortcutMember): Unit =
+    TestCommandShortcutDefinition.appendTo(build, shortcut, argumentsSelectingCoreIt, member)
+
   // Mill prints the run command's signature only after the build compiles and the shortcut resolves to the run command,
   // so matching it checks both.
   protected def shouldRefuseTheFurtherArgument(result: MillCommandResult, argument: String): Unit =
