@@ -12,7 +12,7 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 
 **Reasoning** The expansion asks Mill for the module's name when the build runs, so it gives Mill's own name for every module the build can reference, including a cross module whose cross value is not a literal. The compiler does not emit an inline method, so neither the parameter's type nor the expansion puts a Mill type in the plugin's bytecode. `render` is the form in which the test command names a module.
 
-**Costs** Only a testkit test reaches the module form of `select`. Every object and class that holds an inline form is bound by **Free of Mill types** in `TECHNICAL-DESIGN.md` § Argument value.
+**Costs** A test of the module form of `select` runs only in `plugin.millTest` or the testkit, not in `plugin.test`. Every object and class that holds an inline form is bound by **Free of Mill types** in `TECHNICAL-DESIGN.md` § Argument value.
 
 **Settled by** [What is the typed model of a test command shortcut's arguments?](https://github.com/jamesgorman2/scalatest/issues/434)
 
