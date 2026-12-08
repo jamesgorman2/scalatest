@@ -213,7 +213,7 @@ object core extends ScalaModule {
 }
 ```
 
-A build names the plugin only in the header that adds it and in the code it writes for its test command shortcuts, such as a shortcut's definition or an argument value that a shortcut starts from (§ Test command shortcuts). No test module's definition needs to name the plugin. Mill's own test tasks, such as `mill core.test`, behave as they do without it.
+A build names the plugin only in its `build.mill` header and in its test command shortcuts' code, such as a shortcut's definition or an argument value that a shortcut starts from (§ Test command shortcuts). No test module's definition needs to name the plugin. Mill's own test tasks, such as `mill core.test`, behave as they do without it.
 
 ## Running the test command
 
