@@ -16,9 +16,9 @@ import org.scalatest.consolidation.BuildTool
 
 private[mill] object TestCommand {
 
-  def run(evaluator: Evaluator, ctx: TaskCtx)(argumentsForModuleOutputFolder: Path => Seq[String]): Result[Unit] = {
-    val moduleOutputFolder = ctx.dest / os.up
-    val arguments = argumentsForModuleOutputFolder(moduleOutputFolder.toNIO)
+  def run(evaluator: Evaluator, ctx: TaskCtx)(argumentsFor: Path => Seq[String]): Result[Unit] = {
+    val runningModuleFolder = ctx.dest / os.up
+    val arguments = argumentsFor(runningModuleFolder.toNIO)
     val stdout = ctx.log.streams.out
     val originalStreams = SystemStreams.current.value
     val capture = new TaskOutputCapture(new MillTaskOutputConsole(ctx.log, originalStreams))
@@ -30,7 +30,7 @@ private[mill] object TestCommand {
         withPartialLinesPassed,
         BuildCtx.workspaceRoot.toNIO,
         ConsolidatedOutputFile(_, _),
-        module => ModuleFolder.cleared((moduleOutputFolder / "modules").toNIO, module),
+        module => ModuleFolder.cleared((runningModuleFolder / "modules").toNIO, module),
         line => stdout.println(line),
         BuildTool("Mill", BuildInfo.millVersion),
         System.lineSeparator(),
