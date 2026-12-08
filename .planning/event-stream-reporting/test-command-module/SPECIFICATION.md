@@ -14,6 +14,7 @@ A build's kinds of test run, such as its integration tests or its performance te
 
 - [../SPECIFICATION.md](../SPECIFICATION.md) — the epic's specification. § Epic coverage cites its requirements.
 - [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — why a build gives a test command module its arguments as one typed value.
+- [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how a test command module's default task runs the test command.
 
 ## Scope
 
