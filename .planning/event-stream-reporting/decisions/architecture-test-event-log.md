@@ -23,7 +23,7 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 **Alternatives**
 
 - A lock the run takes beyond end of file, which the operating system releases on death, worked on the JVM, but needs the emitter to keep an exclusive lock for its process's life and the plugin to try it on every file at every poll.
-- Taking the return of `callTestRunnerSubprocess`, the `@experimental` Mill call by which the plugin starts each JVM worker, as the end of every JVM run ties the signal to Mill API where `ProcessHandle` is plain JDK, and still leaves Scala.js and Native on `ProcessHandle`.
+- Taking the return of `callTestRunnerSubprocess`, the `@experimental` Mill call by which the plugin starts each JVM worker, as the end of every JVM run ties the signal to Mill API, whereas `ProcessHandle` is plain JDK, and still leaves Scala.js and Native on `ProcessHandle`.
 - The end of a Scala.js or Native module's Mill test task comes before its process has exited, while lines are still to come, and marks a module, not a run.
 - The exit of a Scala.js VM's launcher on Windows was signalled up to 16 ms before the VM's.
 - The run's own last line ends only a run that finishes.

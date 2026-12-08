@@ -4,7 +4,7 @@ Decisions: [ARCHITECTURE-DECISIONS.md](ARCHITECTURE-DECISIONS.md).
 
 ## Summary
 
-Every run a test command starts must get its events, test structure and captured output out of its process on the JVM, Scala.js and Native, while the build tool still receives ScalaTest's test-interface events for what runs (`SPECIFICATION.md` R-051). With the emitter off, every reporter and the build tool must receive exactly what ScalaTest 3.2.20 sends them (`SPECIFICATION.md` R-151, R-152). The test classes a process was assigned must be known even where it dies before it sends anything. One Mill command must consolidate what every run sends, while on every supported Mill release Mill's own test tasks behave as they do without the plugin.
+Every run a test command starts must get its events, test structure and captured output out of its process on the JVM, Scala.js and Native, while the build tool still receives ScalaTest's test-interface events for what runs (`SPECIFICATION.md` R-051). With the emitter off, every reporter and the build tool must receive exactly what ScalaTest 3.2.20 sends them (`SPECIFICATION.md` R-151, R-152). The test classes a process was assigned must be known even where it dies before it sends anything. One Mill command must consolidate what every run sends, while Mill's own test tasks behave as they do without the plugin on every supported Mill release.
 
 ## Parts
 

@@ -236,14 +236,14 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## `../SPECIFICATION.md` R-003 and R-060 hold only on supported Mill releases, in every build that uses the Mill plugin.
+## In a build that uses the Mill plugin, `../SPECIFICATION.md` R-003 and R-060 hold only on supported Mill releases.
 
 **Alternatives**
 
-- Holding `../SPECIFICATION.md` R-003 and R-060 on every Mill release the plugin runs on, in every build, fails in a build that defines a test command shortcut on any Mill release that changes evaluator commands.
-- Holding `../SPECIFICATION.md` R-003 and R-060 on every Mill release the plugin runs on, for a build that defines no test command shortcut, is unprovable on a release no integration test ran on, and a guarantee on an unsupported Mill release is not worth making.
+- Holding R-003 and R-060 on every Mill release the plugin runs on, in every build, fails in a build that defines a test command shortcut on any Mill release that changes evaluator commands.
+- Holding R-003 and R-060 on every Mill release the plugin runs on, for a build that defines no test command shortcut, is unprovable on a release no integration test ran on, and a guarantee on an unsupported Mill release is not worth making.
 
-**Reasoning** Integration tests show that R-003 and R-060 hold on each supported Mill release, and on no other.
+**Reasoning** Integration tests show that R-003 and R-060 hold on each supported Mill release. No integration test runs on any other release.
 
 **Costs** A build that uses the plugin on an unsupported Mill release, even one that defines no test command shortcut, has no guarantee that Mill's own test tasks and IDE launches behave as they do without the plugin.
 

@@ -54,7 +54,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 **Alternatives**
 
-- Keeping `org.scalatest` gives a fork release the coordinates of upstream's release of that version, such as `org.scalatest:scalatest` 3.2.20, so a build cannot tell which of the two it resolved, and against any other upstream version conflict resolution silently evicts one of the two.
+- Keeping `org.scalatest` gives a fork release the coordinates of upstream's release of that version, such as `org.scalatest:scalatest` 3.2.20, so a build cannot tell which of the two it resolved, and, against any other upstream version, conflict resolution silently evicts one of the two.
 - Renaming the artifacts under `org.scalatest` also separates the coordinates, but publishes under a group this fork does not own, which Maven Central refuses.
 
 **Reasoning** A test module must test with this fork's release for the test command to run it (`../SPECIFICATION.md` R-167). Under a group of its own, the fork's artifacts stay on a module's resolved classpath whatever else the module resolves, and their coordinates alone tell them from upstream's.
@@ -83,7 +83,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 - **End** returning the result alone leaves `--halt-on-failure` (`../SPECIFICATION.md` R-055) unable to learn of a failure while runs are still going.
 - A Boolean reads as passed before **End**, where false means only that nothing has failed yet.
-- A value that resolves once, on the first failure or at **End**, cannot tell failed and still open from failed and ended, and as a future needs a dependency or callbacks that the library does not have.
+- A value that resolves once, on the first failure or at **End**, cannot tell failed and still open from failed and ended, and, as a future, needs a dependency or callbacks that the library does not have.
 
 **Reasoning** Whether the consolidation has ended and whether anything has failed are independent facts, so four states carry both. One read then serves the test command's result after **End** and `--halt-on-failure`'s check while runs are still going. A plain read asks nothing of the library but the state it already keeps.
 
@@ -98,7 +98,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 **Alternatives**
 
 - Scala 3.9.0, the version the fork's consumer builds with, has an unknown cost in the macros of Scalactic and ScalaTest, and raises the JDK the artifacts need.
-- The compilers upstream 3.2.20 builds with, Scala 3.1.3 on the JVM and Scala.js and 3.3.3 on Native, serve only modules on Scala 3.1 and 3.2, which `../SPECIFICATION.md` § Scope does not cover, and would restrict the emitter and the codec to the older of two language levels.
+- The compilers upstream 3.2.20 builds with, Scala 3.1.3 on the JVM and Scala.js and 3.3.3 on Native, serve only modules on Scala 3.1 and 3.2, which `../SPECIFICATION.md` § Scope does not cover, and would restrict the emitter's and the codec's sources, which both compilers compile, to Scala 3.1's language.
 - Scala Native 0.5.10, the version upstream 3.2.20 builds with, does not have a Scala 3.3.8 library (its newest `scala3lib_native0.5_3` for the 3.3 line is `3.3.7+0.5.10`), so keeping it puts Scala 3.3.7 on Native and 3.3.8 elsewhere.
 
 **Reasoning** Upstream's 3.3 line, whose sources are near-identical to these, builds with Scala 3.3.8, so these sources are known to compile on it. A module on a later Scala 3 version, such as 3.9.0, uses a library built with 3.3.8 unchanged. On Native the build uses Scala Native 0.5.12: `scala3lib_native0.5_3` for Scala 3.3.8 is published only as `3.3.8+0.5.12`. The artifacts keep the `native0.5` suffix, so MiMa still compares them with upstream's.
@@ -129,7 +129,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 ## The consolidation library, not Mill's per-worker results, tells the test command whether a test result reached a module.
 
-**Alternatives** Reading the results that Mill's test-runner subprocess call returns for each worker, from the worker's `out.json`, keeps a second source of test facts beside the consolidation for one check, the check that `mill.javalib.TestModuleUtil.runTests` makes: no test result while selectors were given (`com.lihaoyi:mill-libs-javalib_3:1.3.1`).
+**Alternatives** Reading the results that Mill's test-runner subprocess call returns for each worker, from the worker's `out.json`, keeps a second source of test facts beside the consolidation for one check: whether `mill.javalib.TestModuleUtil.runTests` finds no test result while selectors were given (`com.lihaoyi:mill-libs-javalib_3:1.3.1`).
 
 **Reasoning** The library already knows from each run's event stream which tests and suites the run reported, so it answers whether any of them reached a module without a second reading of the module's runs. The plugin attaches the failure `testOnly` fails with to the module from that answer, so the consolidation state still decides the test command's result (`../SPECIFICATION.md` R-053a, R-137).
 
