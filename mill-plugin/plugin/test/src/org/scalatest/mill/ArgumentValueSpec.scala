@@ -11,7 +11,7 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
 
-  private val shortcutFolder: Path = NamedArgumentValue.shortcutFolderOf("smokeTests")
+  private val shortcutFolder: Path = NamedArgumentValue.shortcutFolderOf(ArgumentValueName("smokeTests"))
 
   private val coreTest: Arguments = Consolidation.select("core.test")
 
@@ -233,7 +233,8 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
   "The argument value's classes" should {
     "declare no method naming a class missing from the unit tests' run-time classpath" in {
       // Scala declares an object's nested objects and classes in the object's static mirror class, not in its own class.
-      val mirrorOfScalatest = Consolidation.getClass.getDeclaringClass
+      val mirrorOfScalatest =
+        Option(Consolidation.getClass.getDeclaringClass).getOrElse(fail(s"${Consolidation.getClass.getName} has no declaring class"))
       val classes = Scalatest.getClass +: withNestedClasses(mirrorOfScalatest)
       require(classes.contains(classOf[Consolidation.HumanReadableAndProgress]), s"the walk reached only ${classes.map(_.getName)}")
       for (declaring <- classes) {

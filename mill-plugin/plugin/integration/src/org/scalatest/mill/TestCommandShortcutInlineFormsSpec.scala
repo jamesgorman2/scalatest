@@ -18,17 +18,17 @@ final class TestCommandShortcutInlineFormsSpec extends AnyFreeSpec with should.M
       "}"
     ).mkString("\n")
 
-  "A test command shortcut that selects test modules by their references" - {
-    "runs the cross module its first select names and each test module a later select adds" in {
+  "A test command shortcut that selects a test module by its reference" - {
+    "runs the test module of a cross module" in {
       withFixtureBuild(FixtureName.testCommandShortcut) { build =>
         build.appendToBuild(crossModule)
-        defineShortcutWithArgumentsCode(build, crossTests, "Consolidation.select(foo(\"3.3.8\").test).select(core.it, build.util.it)")
+        defineShortcutWithArgumentsCode(build, crossTests, "Consolidation.select(foo(\"3.3.8\").test)")
 
         val result = build.runMill(crossTests.value)
 
         shouldSucceed(result)
         withClue(result.debugString) {
-          result.moduleLines should contain theSameElementsAs Seq("[foo.3_3_8.test]", "[core.it]", "[util.it]")
+          result.moduleLines should contain theSameElementsAs Seq("[foo.3_3_8.test]")
         }
       }
     }

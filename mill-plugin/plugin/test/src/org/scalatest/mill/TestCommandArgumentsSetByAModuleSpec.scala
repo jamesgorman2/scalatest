@@ -11,9 +11,9 @@ import scala.compiletime.testing.typeCheckErrors
 
 final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers {
 
-  private val integrationTests: String = "integrationTests"
+  private val integrationTests: ArgumentValueName = ArgumentValueName("integrationTests")
 
-  private val shared: String = "shared"
+  private val shared: ArgumentValueName = ArgumentValueName("shared")
 
   private val coreIt: String = "core.it"
 
@@ -96,7 +96,7 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
 
       def givenTheBackground(): (SampleJvmModules, NamedArgumentValue) = {
         val modules = theBuildHasTheTestModuleCoreIt(Given)
-        And(s"the argument value `$shared` sets the module selector `$coreIt`")
+        And(s"the argument value `${shared.value}` sets the module selector `$coreIt`")
         val sharedValue = NamedArgumentValue(shared, Consolidation.select(coreIt))
         (modules, sets(And, sharedValue, "an output argument that shows human-readable output")(_.o(Consolidation.H)))
       }
@@ -114,7 +114,7 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
       Scenario("A test command shortcut leaves the argument value it starts from unchanged") {
         val (modules, sharedValue) = givenTheBackground()
         setsAnOutputArgumentThatShowsNoConsolidatedOutput(And, startsFromShared(And, integrationTests, sharedValue))
-        val smokeTests = startsFromShared(And, "smokeTests", sharedValue)
+        val smokeTests = startsFromShared(And, ArgumentValueName("smokeTests"), sharedValue)
 
         whenPriyaRunsTheTestCommandShortcutSuccessfully(modules, smokeTests)
 
@@ -136,8 +136,8 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
       }
 
       Scenario("A test command shortcut that sets a thread count below 1 fails before any test runs") {
-        val modules = withTheTestModuleCoreIt()
-        Given(s"the test command shortcut `$integrationTests` sets a thread count of 0")
+        val modules = withTheTestModuleCoreIt(SampleSuite.calculatorSuite)
+        Given(s"the test command shortcut `${integrationTests.value}` sets a thread count of 0")
         val shortcut = NamedArgumentValue(integrationTests, Consolidation.select(coreIt).P(0))
 
         val result = whenPriyaRunsTheTestCommandShortcutForItsResult(modules, shortcut)
@@ -158,30 +158,25 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
          |  | `samples.LedgerWriteIt` | writes the ledger | `${slow.value}` |
          |  | `samples.LedgerReadIt`  | reads the ledger  |                |""".stripMargin
     )
-    val modules = new SampleJvmModules
-    modules.add(
-      ModuleName(coreIt),
-      Seq(
-        SampleSuite("LedgerWriteIt", Seq(SampleTest("writes the ledger").taggedAs(slow))),
-        SampleSuite("LedgerReadIt", Seq(SampleTest("reads the ledger")))
-      )
+    withTheTestModuleCoreIt(
+      SampleSuite("LedgerWriteIt", Seq(SampleTest("writes the ledger").taggedAs(slow))),
+      SampleSuite("LedgerReadIt", Seq(SampleTest("reads the ledger")))
     )
-    modules
   }
 
   private def theBuildHasTheTestModuleCoreIt(keyword: String => Unit): SampleJvmModules = {
     keyword(s"the build has the test module `$coreIt`")
-    withTheTestModuleCoreIt()
+    withTheTestModuleCoreIt(SampleSuite.calculatorSuite)
   }
 
-  private def withTheTestModuleCoreIt(): SampleJvmModules = {
+  private def withTheTestModuleCoreIt(suites: SampleSuite*): SampleJvmModules = {
     val modules = new SampleJvmModules
-    modules.add(ModuleName(coreIt), Seq(SampleSuite.calculatorSuite))
+    modules.add(ModuleName(coreIt), suites)
     modules
   }
 
   private def theTestCommandShortcutSetsTheModuleSelector(keyword: String => Unit): NamedArgumentValue = {
-    keyword(s"the test command shortcut `$integrationTests` sets the module selector `$coreIt`")
+    keyword(s"the test command shortcut `${integrationTests.value}` sets the module selector `$coreIt`")
     NamedArgumentValue(integrationTests, Consolidation.select(coreIt))
   }
 
@@ -189,13 +184,13 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
   private def sets(keyword: String => Unit, argumentValue: NamedArgumentValue, description: String)(
       call: Arguments => Arguments
   ): NamedArgumentValue = {
-    keyword(s"`${argumentValue.name}` sets $description")
+    keyword(s"`${argumentValue.name.value}` sets $description")
     argumentValue.changed(call)
   }
 
-  private def startsFromShared(keyword: String => Unit, shortcut: String, sharedValue: NamedArgumentValue): NamedArgumentValue = {
-    keyword(s"the test command shortcut `$shortcut` starts from `${sharedValue.name}`")
-    NamedArgumentValue(shortcut, sharedValue.arguments)
+  private def startsFromShared(keyword: String => Unit, shortcutName: ArgumentValueName, sharedValue: NamedArgumentValue): NamedArgumentValue = {
+    keyword(s"the test command shortcut `${shortcutName.value}` starts from `${sharedValue.name.value}`")
+    NamedArgumentValue(shortcutName, sharedValue.arguments)
   }
 
   private def setsAnOutputArgumentThatShowsNoConsolidatedOutput(keyword: String => Unit, shortcut: NamedArgumentValue): NamedArgumentValue =
@@ -208,7 +203,7 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
       modules: SampleJvmModules,
       shortcut: NamedArgumentValue
   ): Either[TestCommandFailure, Unit] = {
-    When(s"Priya runs the test command shortcut `${shortcut.name}`")
+    When(s"Priya runs the test command shortcut `${shortcut.name.value}`")
     shortcut.runAsShortcutOver(modules)
   }
 
