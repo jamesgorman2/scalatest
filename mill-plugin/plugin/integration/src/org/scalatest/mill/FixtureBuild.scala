@@ -161,8 +161,8 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def tryCompile(): MillCommandResult = tryCompileResolving("_")
 
-  // `resolve` compiles the build before it resolves the query, so one run both compiles the build and lists what Mill
-  // finds in it, and a later command's output holds no compile messages.
+  // `resolve` compiles the build, then lists what the query matches. A later command's output therefore holds no
+  // compile messages.
   def tryCompileResolving(query: String): MillCommandResult = runMill("resolve", query)
 
   /**

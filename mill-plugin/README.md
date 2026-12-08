@@ -413,9 +413,15 @@ A `mill` command naming only the shortcut, `mill integrationTests`, runs the tes
   - a module selector that resolves to no test module.
 - A `mill` command naming a test command shortcut takes no further argument. `mill integrationTests core.test` fails, and no test runs.
 - The test command keeps its module folders under the shortcut's own folder in Mill's output folder (§ The module folder).
-- A build fails to compile where a test module mixes in `TestCommandShortcut`, or where a test command shortcut has a child module, a task that is not a command, or a command without parameters, named `modules` or `consolidated`. A command named `consolidated` that takes parameters compiles, and Mill writes its result to `consolidated.json`, the file that `.f(J)` writes (§ The argument value).
+- A build fails to compile where a test module mixes in `TestCommandShortcut`.
+- A build fails to compile where a test command shortcut has one of these named `modules` or `consolidated`:
+  - a child module;
+  - a task that is not a command;
+  - a command without parameters.
 
-A cross module is a test command shortcut where the trait that each of its modules extends mixes in `TestCommandShortcut`. A `mill` command naming one of its modules, such as `mill moduleTests[util]`, runs the test command with the arguments that module sets:
+  A command named `consolidated` that takes parameters compiles. Mill writes its result to `consolidated.json`, the file that `.f(J)` writes (§ The argument value).
+
+A cross module becomes a test command shortcut when the trait that each of its modules extends mixes in `TestCommandShortcut`. A `mill` command naming one of its modules, such as `mill moduleTests[util]`, runs the test command with the arguments that module sets:
 
 ```scala
 object moduleTests extends Cross[ModuleTests]("core", "util")
