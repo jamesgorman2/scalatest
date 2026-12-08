@@ -167,7 +167,7 @@ object Scalatest {
         settings.moduleSelectors.map(_.text) ++
           settings.stdout.map(_.argument) ++
           settings.outputFiles.flatMap(_.arguments(shortcutFolder)) ++
-          afterSeparators
+          separated
 
       private lazy val frameworkArguments: Seq[String] =
         settings.configMapEntries.map((key, value) => s"${AllowedFlag.ConfigMapEntry.text}$key=$value").toSeq ++
@@ -180,7 +180,7 @@ object Scalatest {
 
       private def flagged[A](flag: AllowedFlag, number: Option[A]): Seq[String] = number.toSeq.flatMap(value => Seq(flag.text, value.toString))
 
-      private def afterSeparators: Seq[String] = {
+      private def separated: Seq[String] = {
         val separator = TestCommandArguments.separator
         val classGlobs = settings.classGlobs.map(_.text)
         if (frameworkArguments.nonEmpty)
