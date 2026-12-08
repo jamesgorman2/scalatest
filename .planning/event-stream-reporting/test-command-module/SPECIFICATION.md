@@ -177,7 +177,7 @@ Feature: Test command arguments set by a module
       When Priya runs the test command shortcut `integrationTests`
       Then the module folder of `core.it` should be `out/integrationTests/modules/core.it`
 
-  Rule: A test command shortcut that the plugin does not take is refused
+  Rule: Only a test command shortcut that the plugin takes compiles
 
     Scenario Outline: AC-008 A build defining a test command shortcut that the plugin does not take fails to compile
       Given the build defines <test command shortcut>
