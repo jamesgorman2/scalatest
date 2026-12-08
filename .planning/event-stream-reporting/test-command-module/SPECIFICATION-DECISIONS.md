@@ -33,3 +33,18 @@ Decisions behind `SPECIFICATION.md`, oldest first.
 **Settled by** [Plan: A module that sets a test command's arguments](https://github.com/jamesgorman2/scalatest/issues/432).
 
 ---
+
+## A later call to `.o`, `.P`, `.W`, `.F`, `.T` or `.S` replaces the earlier call of the same method, and every other call adds to the arguments.
+
+**Alternatives**
+
+- Adding every call, and leaving the test command or ScalaTest to refuse or ignore the extra argument, stops a build from overriding one of these arguments of a shared value.
+- Tracking the calls in the value's type, so that a second call does not compile, also stops a build from overriding one of these arguments of a shared value.
+
+**Reasoning** A build can define one value that several test command shortcuts start from, and have each shortcut override one of these arguments, such as its thread count. The test command takes at most one `-o`, and ScalaTest's runner takes the setting of `-P`, `-W`, `-F`, `-T` and `-S` from one argument only, so these are the arguments that a second call must replace.
+
+**Costs** An accidental second `.o` silently replaces the first, where `mill scalatest/test` refuses a second `-o`.
+
+**Settled by** [What is the typed model of a test command shortcut's arguments?](https://github.com/jamesgorman2/scalatest/issues/434)
+
+---
