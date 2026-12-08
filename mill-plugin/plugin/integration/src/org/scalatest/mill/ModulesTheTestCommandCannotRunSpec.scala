@@ -72,29 +72,29 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
   private def addSampleScalaTestModule(build: FixtureBuild, module: String, members: String*): Unit =
     build.appendToBuild(moduleWithTestModule(module, "SampleTests, TestModule.ScalaTest", members))
 
-  private def consoleLinesFrom(result: TestCommandResult, header: String): Seq[String] =
+  private def consoleLinesFrom(result: MillCommandResult, header: String): Seq[String] =
     result.consoleLines.dropWhile(line => !line.contains(header))
 
   private def namesModule(line: String, module: String): Boolean =
     line.contains(s"  $module ") || line.contains(s"  $module's ")
 
-  private def shouldNameModulesTheTestCommandCannotRun(result: TestCommandResult, modules: Seq[String]): Unit =
+  private def shouldNameModulesTheTestCommandCannotRun(result: MillCommandResult, modules: Seq[String]): Unit =
     withClue(result.debugString) {
       result.consoleText should include(cannotRunModulesHeader)
       modules.filterNot(module => result.consoleLines.exists(namesModule(_, module))) shouldBe empty
     }
 
-  private def shouldNameModuleTheTestCommandCannotRunWith(result: TestCommandResult, module: String, text: String): Unit =
+  private def shouldNameModuleTheTestCommandCannotRunWith(result: MillCommandResult, module: String, text: String): Unit =
     withClue(result.debugString) {
       consoleLinesFrom(result, cannotRunModulesHeader).filter(line => namesModule(line, module) && line.contains(text)) should not be empty
     }
 
-  private def shouldNotNameAmongModulesTheTestCommandCannotRun(result: TestCommandResult, module: String): Unit =
+  private def shouldNotNameAmongModulesTheTestCommandCannotRun(result: MillCommandResult, module: String): Unit =
     withClue(result.debugString) {
       consoleLinesFrom(result, cannotRunModulesHeader).filter(_.contains(module)) shouldBe empty
     }
 
-  private def shouldNameModuleWhoseTestsCannotStartWith(result: TestCommandResult, module: String, failureText: String): Unit =
+  private def shouldNameModuleWhoseTestsCannotStartWith(result: MillCommandResult, module: String, failureText: String): Unit =
     withClue(result.debugString) {
       val linesAfterHeader = consoleLinesFrom(result, modulesWhoseTestsCannotStartHeader)
       Seq(s"  $module:", failureText).filterNot(text => linesAfterHeader.exists(_.contains(text))) shouldBe empty

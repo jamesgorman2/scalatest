@@ -78,7 +78,7 @@ object ShortcutMember {
 
 final class TestCommandShortcutDefinition private (build: FixtureBuild, shortcut: ShortcutName) {
 
-  def addOutputArgument(argument: OutputArgument): Unit =
+  def add(argument: OutputArgument): Unit =
     build.editBuild { text =>
       val start = text.indexOf(TestCommandShortcutDefinition.opening(shortcut, ShortcutParents.onlyTheShortcutTrait))
       require(start >= 0, s"the build file holds no test command shortcut ${shortcut.value}:\n$text")
@@ -93,7 +93,7 @@ object TestCommandShortcutDefinition {
 
   private val closing: String = "\n}"
 
-  // The arguments come last, so that `addOutputArgument`, which inserts its code before the closing brace, extends
+  // The arguments come last, so that `add`, which inserts its code before the closing brace, extends
   // them.
   def code(shortcut: ShortcutName, parents: ShortcutParents, members: Seq[ShortcutMember], argumentsCode: String): String =
     (Seq(opening(shortcut, parents), "  import org.scalatest.mill.Scalatest.Consolidation", "") ++
@@ -127,7 +127,7 @@ trait TestCommandShortcutBuilds extends FixtureBuilds { this: should.Matchers =>
 
   // Mill prints the run command's signature only after the build compiles and the shortcut resolves to the run command,
   // so matching it checks both.
-  protected def shouldRefuseTheFurtherArgument(result: TestCommandResult, argument: String): Unit =
+  protected def shouldRefuseTheFurtherArgument(result: MillCommandResult, argument: String): Unit =
     withClue(result.debugString) {
       result.consoleText should (include(s"Unknown argument: \"$argument\"") and include("Expected Signature:"))
     }

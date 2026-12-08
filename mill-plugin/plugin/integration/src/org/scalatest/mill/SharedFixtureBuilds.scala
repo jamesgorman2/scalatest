@@ -38,7 +38,7 @@ trait SharedFixtureBuilds extends FixtureBuilds with BeforeAndAfterAll { this: S
     new SharedFixtureBuild(fixture, reset, setUp)
 
   protected def sharedFixtureBuildWithEarlierReport(fixture: FixtureName, setUp: FixtureBuild => Unit)(
-      earlierTestCommand: FixtureBuild => TestCommandResult
+      earlierTestCommand: FixtureBuild => MillCommandResult
   ): SharedFixtureBuild =
     sharedFixtureBuildRestoringTheFileAtTheReport(fixture) { build =>
       setUp(build)
@@ -59,7 +59,7 @@ trait SharedFixtureBuilds extends FixtureBuilds with BeforeAndAfterAll { this: S
       os.copy(build.jsonOutputFile, build.workspace / savedEarlierReport)
     }
 
-  private def writeEarlierReport(build: FixtureBuild)(earlierTestCommand: FixtureBuild => TestCommandResult): Unit = {
+  private def writeEarlierReport(build: FixtureBuild)(earlierTestCommand: FixtureBuild => MillCommandResult): Unit = {
     os.makeDir.all(build.markersFolder)
     val earlier = earlierTestCommand(build)
     withClue(earlier.debugString) {

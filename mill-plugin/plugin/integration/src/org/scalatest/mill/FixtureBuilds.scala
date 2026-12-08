@@ -28,10 +28,10 @@ trait FixtureBuilds { this: should.Matchers =>
       case _ => s"the module selectors ${selectors.mkString(" ")}"
     }
 
-  protected def runTestCommandWithTwoJobs(build: FixtureBuild)(arguments: String*): TestCommandResult =
+  protected def runTestCommandWithTwoJobs(build: FixtureBuild)(arguments: String*): MillCommandResult =
     build.runTestCommandWithMillArguments(FixtureBuild.jobsArguments(2))(arguments*)
 
-  protected def runTestCommandWithTwoJobsWritingJsonOutput(build: FixtureBuild)(selectors: String*): TestCommandResult =
+  protected def runTestCommandWithTwoJobsWritingJsonOutput(build: FixtureBuild)(selectors: String*): MillCommandResult =
     runTestCommandWithTwoJobs(build)((selectors :+ "-fJ" :+ build.jsonOutputFile.toString)*)
 
   protected def moduleWithTestModuleHolding(module: String, members: String*): String = moduleWithTestModule(module, "SampleTests", members)
@@ -55,23 +55,23 @@ trait FixtureBuilds { this: should.Matchers =>
   protected def indented(levels: Int)(code: String): String =
     code.linesIterator.map(line => if (line.isEmpty) line else "  " * levels + line).mkString("\n")
 
-  protected def shouldSucceed(result: TestCommandResult): Unit =
+  protected def shouldSucceed(result: MillCommandResult): Unit =
     withClue(result.debugString) {
       result.succeeded shouldBe true
     }
 
-  protected def shouldFail(result: TestCommandResult): Unit =
+  protected def shouldFail(result: MillCommandResult): Unit =
     withClue(result.debugString) {
       result.succeeded shouldBe false
     }
 
-  protected def shouldHoldNoConsolidatedOutput(result: TestCommandResult): Unit =
+  protected def shouldHoldNoConsolidatedOutput(result: MillCommandResult): Unit =
     withClue(result.debugString) {
       result.treeLines shouldBe empty
       result.summaryLinesAnywhereOnTheConsole shouldBe empty
     }
 
-  protected def shouldWriteToTheConsole(result: TestCommandResult, text: String): Unit =
+  protected def shouldWriteToTheConsole(result: MillCommandResult, text: String): Unit =
     withClue(result.debugString) {
       result.consoleText should include(text)
     }
@@ -93,7 +93,7 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
   protected def whenTheTestCommandIsInvokedWith(arguments: String): Unit =
     When(s"the test command is invoked with $arguments")
 
-  protected def whenTheTestCommandIsInvokedWithTwoJobsWritingJsonOutput(build: FixtureBuild, selectors: String*): TestCommandResult = {
+  protected def whenTheTestCommandIsInvokedWithTwoJobsWritingJsonOutput(build: FixtureBuild, selectors: String*): MillCommandResult = {
     whenTheTestCommandIsInvokedWith(theModuleSelectors(selectors))
     runTestCommandWithTwoJobsWritingJsonOutput(build)(selectors*)
   }
@@ -103,12 +103,12 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
     build.markers shouldBe empty
   }
 
-  protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, result: TestCommandResult): Unit = {
+  protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, result: MillCommandResult): Unit = {
     keyword("stdout should hold no consolidated output")
     shouldHoldNoConsolidatedOutput(result)
   }
 
-  protected def shouldStartNoTestAndWriteNoConsolidatedOutput(build: FixtureBuild, result: TestCommandResult): Unit = {
+  protected def shouldStartNoTestAndWriteNoConsolidatedOutput(build: FixtureBuild, result: MillCommandResult): Unit = {
     withClue(result.debugString) {
       andNoFileShouldExistInTheMarkers(build)
 

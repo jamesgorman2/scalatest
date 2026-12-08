@@ -27,7 +27,7 @@ final class AnotherGoalFailsFirstSpec extends AnyFeatureSpec with GivenWhenThen 
     os.write(build.workspace / "broken" / "src" / "Broken.scala", "object Broken {\n  val value: Int = notDefinedAnywhere\n}\n", createFolders = true)
   }
 
-  private def runMillCommandLine(build: FixtureBuild, millArguments: String*): TestCommandResult =
+  private def runMillCommandLine(build: FixtureBuild, millArguments: String*): MillCommandResult =
     build.runMill(FixtureBuild.jobsArguments(2) ++ millArguments*)
 
   Feature("Another goal fails first") {

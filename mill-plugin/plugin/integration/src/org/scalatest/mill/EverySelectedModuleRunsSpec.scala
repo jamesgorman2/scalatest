@@ -114,12 +114,12 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
   private val sharedSeveralModulesRestoringTheirSources: SharedFixtureBuild =
     sharedSeveralModulesRestoringFixtureFiles(os.sub / "alpha", os.sub / "beta", os.sub / "broken")
 
-  private def whenTheTestCommandIsInvokedWithNoFlagsParsingJsonOutput(build: FixtureBuild)(selectors: String*): (TestCommandResult, JsonNode) = {
+  private def whenTheTestCommandIsInvokedWithNoFlagsParsingJsonOutput(build: FixtureBuild)(selectors: String*): (MillCommandResult, JsonNode) = {
     whenTheTestCommandIsInvokedWith(s"no flags and ${theModuleSelectors(selectors)}")
     runTestCommandWithTwoJobsParsingJsonOutput(build)(selectors*)
   }
 
-  private def whenTheTestCommandIsInvokedWithClassGlobsParsingJsonOutput(build: FixtureBuild)(selectors: String*): (TestCommandResult, JsonNode) = {
+  private def whenTheTestCommandIsInvokedWithClassGlobsParsingJsonOutput(build: FixtureBuild)(selectors: String*): (MillCommandResult, JsonNode) = {
     val classGlobs = classGlobsMatchingAlpha1NoisyThrowingAndFast
     When(s"mill -j 2 scalatest/test ${selectors.mkString(" ")} -fJ <report> -- ${classGlobs.mkString(" ")} is invoked")
     build.resultAndJsonOutput(runTestCommandWithTwoJobs(build)((selectors ++ Seq("-fJ", build.jsonOutputFile.toString, "--") ++ classGlobs)*))

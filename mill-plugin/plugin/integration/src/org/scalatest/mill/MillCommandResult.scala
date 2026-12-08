@@ -3,7 +3,7 @@ package org.scalatest.mill
 import mill.testkit.IntegrationTester
 import scala.util.matching.Regex
 
-final case class TestCommandResult(eval: IntegrationTester.EvalResult) {
+final case class MillCommandResult(eval: IntegrationTester.EvalResult) {
 
   def succeeded: Boolean = eval.isSuccess
 
@@ -24,46 +24,46 @@ final case class TestCommandResult(eval: IntegrationTester.EvalResult) {
     outsideOnStdout ++ stderrLines
   }
 
-  def treeLines: Seq[String] = prefixedTreeLines.map(TestCommandResult.withoutMillPrefix)
+  def treeLines: Seq[String] = prefixedTreeLines.map(MillCommandResult.withoutMillPrefix)
 
-  def moduleLines: Seq[String] = treeLines.filter(TestCommandResult.isModuleLine)
+  def moduleLines: Seq[String] = treeLines.filter(MillCommandResult.isModuleLine)
 
   def colourMarkedTreeLines: Seq[String] = colourMarkedHumanReadableLines.take(prefixedTreeLines.size)
 
-  def summaryLine: Option[String] = prefixedSummaryLine.map(TestCommandResult.withoutMillPrefix)
+  def summaryLine: Option[String] = prefixedSummaryLine.map(MillCommandResult.withoutMillPrefix)
 
   def summaryLinesAnywhereOnTheConsole: Seq[String] =
-    consoleLines.map(TestCommandResult.withoutMillPrefix).filter(TestCommandResult.isSummaryLine)
+    consoleLines.map(MillCommandResult.withoutMillPrefix).filter(MillCommandResult.isSummaryLine)
 
   def colourMarkedSummaryLine: Option[String] = colourMarkedHumanReadableLines.drop(prefixedTreeLines.size).headOption
 
   private def prefixedTreeLines: Seq[String] =
     stdoutLines
-      .dropWhile(line => !TestCommandResult.isModuleLine(TestCommandResult.withoutMillPrefix(line)))
+      .dropWhile(line => !MillCommandResult.isModuleLine(MillCommandResult.withoutMillPrefix(line)))
       .takeWhile { line =>
-        val unprefixed = TestCommandResult.withoutMillPrefix(line)
-        TestCommandResult.isModuleLine(unprefixed) || unprefixed.startsWith(" ")
+        val unprefixed = MillCommandResult.withoutMillPrefix(line)
+        MillCommandResult.isModuleLine(unprefixed) || unprefixed.startsWith(" ")
       }
 
   private def prefixedSummaryLine: Option[String] =
     stdoutLines
       .drop(stdoutLines.indexOfSlice(prefixedTreeLines) + prefixedTreeLines.size)
       .headOption
-      .filter(line => prefixedTreeLines.nonEmpty && TestCommandResult.isSummaryLine(TestCommandResult.withoutMillPrefix(line)))
+      .filter(line => prefixedTreeLines.nonEmpty && MillCommandResult.isSummaryLine(MillCommandResult.withoutMillPrefix(line)))
 
   def colourMarkedHumanReadableLines: Seq[String] = {
     // `eval.out` has its ANSI escape sequences stripped; the process's own output keeps them.
     val written = eval.result.out.text().linesIterator.toSeq
-    val start = written.map(TestCommandResult.withoutEscapes).indexOfSlice(prefixedHumanReadableLines)
+    val start = written.map(MillCommandResult.withoutEscapes).indexOfSlice(prefixedHumanReadableLines)
     written
       .slice(start, start + prefixedHumanReadableLines.size)
-      .map(line => TestCommandResult.colourMarked(TestCommandResult.withoutColouredMillPrefix(line)))
+      .map(line => MillCommandResult.colourMarked(MillCommandResult.withoutColouredMillPrefix(line)))
   }
 
   def debugString: String = eval.debugString
 }
 
-object TestCommandResult {
+object MillCommandResult {
 
   val millPrefix: Regex = """^[0-9][0-9-]*\] """.r
 

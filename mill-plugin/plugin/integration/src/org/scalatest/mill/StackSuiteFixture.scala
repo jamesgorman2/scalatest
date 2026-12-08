@@ -26,7 +26,7 @@ trait StackSuiteFixture extends SharedFixtureBuilds with FixtureBuildSteps with 
     andEachArgumentReachesMillAsWritten()
   }
 
-  protected def fileShouldHoldTheHumanReadableOutput(file: os.SubPath, build: FixtureBuild, result: TestCommandResult): Unit =
+  protected def fileShouldHoldTheHumanReadableOutput(file: os.SubPath, build: FixtureBuild, result: MillCommandResult): Unit =
     withClue(result.debugString) {
       val lines = build.humanReadableOutputFile(file).trimmedUncolouredLines
       lines should contain allOf ("StackSuite:", "- pushes", failedPopsLine)

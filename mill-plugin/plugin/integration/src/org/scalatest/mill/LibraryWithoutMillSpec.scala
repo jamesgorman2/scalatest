@@ -98,8 +98,8 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
         Then("the library's human-readable output is the test command's, with the prefix Mill puts on every line the test command's own task writes removed from each line")
         withClue(testCommand.debugString) {
           testCommand.colourMarkedSummaryLine shouldBe defined
-          output.map(line => TestCommandResult.withoutResetsBeforeAColour(TestCommandResult.colourMarked(line))) shouldBe
-            testCommand.colourMarkedHumanReadableLines.map(TestCommandResult.withoutResetsBeforeAColour)
+          output.map(line => MillCommandResult.withoutResetsBeforeAColour(MillCommandResult.colourMarked(line))) shouldBe
+            testCommand.colourMarkedHumanReadableLines.map(MillCommandResult.withoutResetsBeforeAColour)
         }
       }
     }

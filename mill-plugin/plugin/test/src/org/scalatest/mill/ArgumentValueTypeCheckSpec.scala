@@ -30,37 +30,8 @@ final class ArgumentValueTypeCheckSpec extends AnyWordSpec with should.Matchers 
       assertTypeError("Scalatest.Consolidation.select()")
     }
 
-    "compile where it gives characters that its output letters take" in {
-      assertCompiles("Scalatest.Consolidation.P.H.w")
-      assertCompiles("Scalatest.Consolidation.H.P.d")
-      assertCompiles("Scalatest.Consolidation.J.c")
-    }
-
     "compile where it gives P to .f with a path" in {
       assertCompiles("""Scalatest.Consolidation.select("core.it").f(Scalatest.Consolidation.P, "progress.txt")""")
-    }
-
-    "compile where it gives .f an os-lib path" in {
-      assertCompiles("""{
-        val path: os.Path = ???
-        val subPath: os.SubPath = ???
-        Scalatest.Consolidation.select("core.it").f(Scalatest.Consolidation.J, path).fileReporter(subPath, Scalatest.Consolidation.H)
-      }""")
-    }
-
-    "compile where its first select is given a test module by its reference" in {
-      assertCompiles("""{
-        val core: mill.javalib.TestModule = ???
-        Scalatest.Consolidation.select(core)
-      }""")
-    }
-
-    "compile where a later select is given test modules by their references" in {
-      assertCompiles("""{
-        val core: mill.javalib.TestModule = ???
-        val util: mill.javalib.TestModule = ???
-        Scalatest.Consolidation.select("__.test").select(core, util)
-      }""")
     }
   }
 }

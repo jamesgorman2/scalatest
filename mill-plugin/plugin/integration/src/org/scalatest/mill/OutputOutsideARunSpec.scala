@@ -70,7 +70,7 @@ final class OutputOutsideARunSpec extends AnyFeatureSpec with GivenWhenThen with
 
         And("Mill's console should show Mill's prefix before the line `building banner`")
         withClue(result.debugString) {
-          TestCommandResult.millPrefix.findPrefixOf(bannerLines.head) shouldBe defined
+          MillCommandResult.millPrefix.findPrefixOf(bannerLines.head) shouldBe defined
         }
       }
     }

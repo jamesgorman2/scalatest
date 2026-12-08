@@ -117,7 +117,7 @@ final class TestCommandShortcutSpec
             givenTheBuildHasTheTestModules(coreIt)
             val shortcut = andTheShortcutSetsTheModuleSelectors(build, coreIt)
             And(s"`$integrationTests` sets an output argument that writes ${example.letter.outputName} without naming its file")
-            shortcut.addOutputArgument(OutputArgument.withoutPath(example.letter))
+            shortcut.add(OutputArgument.withoutPath(example.letter))
 
             val result = whenPriyaRunsTheTestCommandShortcutSuccessfully(build)
 
@@ -173,7 +173,7 @@ final class TestCommandShortcutSpec
         sharedBuild.use { build =>
           givenTheBuildHasTheTestModules(coreIt)
           And(s"the test command shortcut `$integrationTests` sets an output argument that writes JSON output to `$jsonReport`")
-          defineShortcut(build, integrationTests, coreIt.reference).addOutputArgument(OutputArgument.to(OutputLetter.Json, jsonReport))
+          defineShortcut(build, integrationTests, coreIt.reference).add(OutputArgument.to(OutputLetter.Json, jsonReport))
 
           When("Priya runs `mill __.testForked`")
           val result = build.runMill("__.testForked")
@@ -209,14 +209,14 @@ final class TestCommandShortcutSpec
     defineShortcut(build, integrationTests, firstModule.reference, otherModules.map(_.reference)*)
   }
 
-  private def whenPriyaRunsTheTestCommandShortcutSuccessfully(build: FixtureBuild): TestCommandResult = {
+  private def whenPriyaRunsTheTestCommandShortcutSuccessfully(build: FixtureBuild): MillCommandResult = {
     When(s"Priya runs the test command shortcut `$integrationTests`")
     val result = build.runMill(integrationTests.value)
     shouldSucceed(result)
     result
   }
 
-  private def whenPriyaRunsTheTestCommandShortcutWithAFurtherArgument(build: FixtureBuild, argument: String): TestCommandResult = {
+  private def whenPriyaRunsTheTestCommandShortcutWithAFurtherArgument(build: FixtureBuild, argument: String): MillCommandResult = {
     When(s"Priya runs `mill $integrationTests $argument`")
     val result = build.runMill(integrationTests.value, argument)
     shouldRefuseTheFurtherArgument(result, argument)

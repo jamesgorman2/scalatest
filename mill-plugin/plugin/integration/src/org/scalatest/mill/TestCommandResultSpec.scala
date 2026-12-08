@@ -7,13 +7,13 @@ import org.scalatest.mill.tags.AreaTag
 
 final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ResultFixture {
 
-  private def runInSharedResultBuild(suite: String): TestCommandResult =
+  private def runInSharedResultBuild(suite: String): MillCommandResult =
     sharedResultBuild.use { build =>
       build.addSuites(suite)
       build.runTestCommand("core.test")
     }
 
-  private def runInSharedResultBuildWithStopperHoldingSuite(setUp: FixtureBuild => Unit): TestCommandResult =
+  private def runInSharedResultBuildWithStopperHoldingSuite(setUp: FixtureBuild => Unit): MillCommandResult =
     sharedResultBuild.use { build =>
       build.addSuites("StopperHoldingSuite")
       setUp(build)

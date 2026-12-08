@@ -2,7 +2,7 @@ package org.scalatest.mill
 
 import org.scalatest.consolidation.ModuleName
 
-final class WorkerLaunchRun private (build: FixtureBuild, val result: TestCommandResult, json: JsonNode) {
+final class WorkerLaunchRun private (build: FixtureBuild, val result: MillCommandResult, json: JsonNode) {
 
   private def moduleNode(module: ModuleName): JsonNode = json.node(NodeKind.Module, module.value)
 

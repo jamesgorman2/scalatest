@@ -68,7 +68,7 @@ private[mill] final class SampleWorkerLauncher(
   }
 
   private def keepingTestsTaggedBy(runnerArguments: Seq[String])(suite: SampleSuite): SampleSuite = {
-    val tags = valuesOf("-n", runnerArguments)
+    val tags = valuesOf("-n", runnerArguments).map(TagName(_))
     if (tags.isEmpty) suite else suite.keepingTestsTaggedWithAnyOf(tags)
   }
 

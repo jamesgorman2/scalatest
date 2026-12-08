@@ -45,12 +45,12 @@ private[mill] final class CapturedOutputFixture private (build: FixtureBuild) {
 
   // Mill writes its warning naming an input on the thread that evaluates the input. With one job, that thread is the
   // test command's own.
-  def runTestCommandOn(module: String): TestCommandResult =
+  def runTestCommandOn(module: String): MillCommandResult =
     build.runTestCommandWithMillArguments(FixtureBuild.jobsArguments(1) ++ millsTickerArguments)(module, "-fJ", build.jsonOutputFile.toString)
 
-  def runTestCommandWritingJsonOutputOn(module: String): (TestCommandResult, JsonNode) = build.resultAndJsonOutput(runTestCommandOn(module))
+  def runTestCommandWritingJsonOutputOn(module: String): (MillCommandResult, JsonNode) = build.resultAndJsonOutput(runTestCommandOn(module))
 
-  def runOnTheSameCommandLineAsTheTestCommandOn(task: String, module: String): TestCommandResult =
+  def runOnTheSameCommandLineAsTheTestCommandOn(task: String, module: String): MillCommandResult =
     build.runTestCommandWithMillArguments(millsTickerArguments ++ Seq(task, "+"))(module)
 }
 

@@ -27,7 +27,7 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
   private def moduleSelectorsOf(json: JsonNode): Seq[ModuleSelectorEntry] =
     json("moduleSelectors").arr.toSeq.map(entry => ModuleSelectorEntry(entry("selector").str, entry("modules").arr.toSeq.map(_.str)))
 
-  private final case class NoSuchTestThenEveryModule(noSuchTest: TestCommandResult, everyModule: TestCommandResult, json: JsonNode)
+  private final case class NoSuchTestThenEveryModule(noSuchTest: MillCommandResult, everyModule: MillCommandResult, json: JsonNode)
 
   private def addCrossedTest(build: FixtureBuild): Unit =
     build.appendToBuild(
@@ -48,7 +48,7 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
     NoSuchTestThenEveryModule(noSuchTest, everyModule, json)
   }
 
-  private def reasonsAfter(result: TestCommandResult, rejection: String): Seq[String] =
+  private def reasonsAfter(result: MillCommandResult, rejection: String): Seq[String] =
     result.consoleLines
       .filter(_.contains(rejection))
       .map(line => line.drop(line.indexOf(rejection) + rejection.length).trim)

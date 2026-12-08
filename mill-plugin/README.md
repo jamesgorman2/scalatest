@@ -50,8 +50,8 @@ Publish the fork and the library first (§ Publishing, step 1). Then, in `mill-p
 - `plugin.test` holds the in-process tests and the contract tests that write real files. The in-process tests include scenarios that run the test command over test doubles of Mill. Its classpaths differ:
   - It compiles against `mill-libs`, the Mill and os-lib classes that the plugin compiles against, so that a test can call the `String` form of a method whose inline overloads take a Mill or os-lib type.
   - It runs with no os-lib classes, and its only Mill classes are `mill-core-api-daemon` and that library's dependencies, `mill-core-constants` and `mill-moduledefs`. A test of a class that uses any other Mill type, or any os-lib type, compiles but fails when it runs.
-- `plugin.millTest` holds the in-process tests of the classes in `mill.scalatest` and of `TestCommand`'s binding of the test command's own streams. Its classpath has the Mill classes that the plugin compiles against, and Mill's `mill-core-internal`, which holds the `PrefixLogger` that Mill puts over a nested evaluation's logger. It cannot use `plugin.test`'s test helpers.
-- `plugin/testSteps/src/` holds the step definitions, one file per domain concept, and the driver traits and test helpers that both `plugin.test` and `plugin.millTest` use. Each step calls a driver or function that the module supplies. `plugin.test` runs it without most Mill classes, so it names no Mill type. `plugin.integration` also compiles one of its files, `GherkinKeywords.scala`, which defines `Rule`.
+- `plugin.millTest` holds the in-process tests of the classes in `mill.scalatest`, of `TestCommand`'s binding of the test command's own streams, and of the argument value's methods that take an os-lib path. Its classpath has the Mill classes that the plugin compiles against, and Mill's `mill-core-internal`, which holds the `PrefixLogger` that Mill puts over a nested evaluation's logger. It cannot use `plugin.test`'s test helpers.
+- `plugin/testSteps/src/` holds the step definitions, one file per domain concept, and the driver traits and test helpers that both `plugin.test` and `plugin.millTest` use. Each step calls a driver or function that the module supplies. `plugin.test` runs it without most Mill classes, so it names no Mill type. `plugin.integration` also compiles one of its files, `GherkinKeywords.scala`, which defines `Rule` and `But`.
 - `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.
 
 The contract tests that write real files are in `org.scalatest.mill.filesystem` and carry its `FilesystemTest` tag. `-l` leaves them out, and `-n` runs only them:
@@ -146,15 +146,17 @@ For a change to one of these, run the tags of every suite that uses it, directly
 | Helper | Tags |
 |---|---|
 | `BspClientSession`, `BuildComparison`, `Durations`, `MillConsole` | `MillCoexistence` |
-| `CapturedOutputBuilds`, `CapturedOutputFixture`, `GherkinKeywords` | `Capture` |
-| `CoreTestCommandStep`, `HumanReadableOutputFile`, `StackSuiteFixture` | `Json`, `HumanReadable` |
+| `CapturedOutputBuilds`, `CapturedOutputFixture` | `Capture` |
+| `GherkinKeywords` | `Capture`, `Shortcuts` |
+| `CoreTestCommandStep`, `StackSuiteFixture` | `Json`, `HumanReadable` |
+| `HumanReadableOutputFile` | `Json`, `HumanReadable`, `Shortcuts` |
 | `EveryWorkerFixture`, `JUnitXmlReports`, `SingleModuleFixture`, `StepTable`, `WorkerLaunchRun` | `Workers` |
 | `ResultFixture` | `Workers`, `HumanReadable` |
 | `SeveralModulesFixture` | `Arguments`, `Modules`, `Capture` |
 | `ChildName`, `RefusedShortcutBuilds`, `TestCommandShortcutBuilds` | `Shortcuts` |
 | `SampleTests` | `Arguments`, `Modules`, `Workers`, `Capture` |
 | `JsonOutputFixture` | `Arguments`, `Modules`, `Capture`, `Json` |
-| `JsonNode` | `Arguments`, `Modules`, `Workers`, `Capture`, `Json` |
+| `JsonNode` | `Arguments`, `Modules`, `Workers`, `Capture`, `Json`, `Shortcuts` |
 | the sources `compatibilityRecorders` adds | `HumanReadable` |
 
 | Fixture build | Tags |
@@ -180,7 +182,7 @@ Run every test (`plugin.test.testForked + plugin.millTest.testForked + plugin.in
 - the event-log format: `dotty/core/src/main/scala/org/scalatest/tools/TestEventLogEmitter.scala` and `dotty/core/src/main/scala/org/scalatest/events/TestEventLog*.scala`;
 - `jvm/core/src/main/scala/org/scalatest/tools/Framework.scala`, because every test worker enters ScalaTest through it and, while the event-log emitter is on, it gives a run's suites one shared `Stopper`, so a stop request stops the whole run;
 - in `mill-plugin/`: `.mill-version`, `mill`, `mill.bat`, and, in `build.mill`, the `Versions` and `TestDependencies` objects and the `plugin.test`, `plugin.millTest` and `plugin.integration` modules;
-- the shared integration test helpers, which scenarios of every area use: `FixtureBuild`, `FixtureBuilds`, `FixtureName`, `IntegrationEnvironment`, `SharedFixtureBuilds`, `TestCommandResult` and `WorkspaceReset`;
+- the shared integration test helpers, which scenarios of every area use: `FixtureBuild`, `FixtureBuilds`, `FixtureName`, `IntegrationEnvironment`, `MillCommandResult`, `SharedFixtureBuilds` and `WorkspaceReset`;
 - the tags in `mill-plugin/plugin/integration/src/org/scalatest/mill/tags/`, because a wrong tag drops scenarios from a `-n` run;
 - the JSON output's keys or shape, because the scenarios of most areas read the `-fJ` output;
 - how the human-readable output is rendered, beyond one kind of line.

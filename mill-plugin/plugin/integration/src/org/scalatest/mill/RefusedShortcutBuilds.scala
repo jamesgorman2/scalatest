@@ -43,7 +43,7 @@ trait RefusedShortcutBuilds extends TestCommandShortcutBuilds with SharedFixture
   }
 
   // Matches Mill's report that the build's own `compile` task failed, not the compiler's message.
-  protected def shouldFailToCompile(result: TestCommandResult): Unit =
+  protected def shouldFailToCompile(result: MillCommandResult): Unit =
     withClue(result.debugString) {
       result.succeeded shouldBe false
       result.consoleText should include("[error] compile Compilation failed")
