@@ -27,4 +27,16 @@ trait TestCommandShortcut extends DefaultTaskModule {
   // Final and declared without `override`, so that a module mixing in a test module trait, whose default task is
   // `testForked`, fails to compile in either order.
   final def defaultTask(): String = "runTestCommand"
+
+  /**
+   * Reserves the name `modules` for the folder, in this module's folder, where the test command keeps its module
+   * folders. A child module or task named `modules` does not compile.
+   */
+  final def modules: Unit = ()
+
+  /**
+   * Reserves the name `consolidated` for the files that an `-f` without a path writes in this module's folder. A child
+   * module or task named `consolidated` does not compile.
+   */
+  final def consolidated: Unit = ()
 }

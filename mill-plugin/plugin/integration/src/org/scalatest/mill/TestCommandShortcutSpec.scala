@@ -43,6 +43,22 @@ final class TestCommandShortcutSpec
       )
     )(_ => ())
 
+  private val refusalBuild: SharedFixtureBuild =
+    sharedFixtureBuild(FixtureName.testCommandShortcut, WorkspaceReset.onlyTheBuildFile)(requireShortcutsLikeTheRefusedOnesCompile)
+
+  private final case class RefusedShortcut(description: String, define: FixtureBuild => Unit)
+
+  private val refusedShortcuts: Seq[RefusedShortcut] = Seq(
+    RefusedShortcut(
+      "a test module that is also a test command shortcut",
+      build => defineTestModuleThatIsAShortcut(build, integrationTests, TestModuleTraitOrder.BeforeTheShortcutTrait)
+    ),
+    RefusedShortcut(
+      "a test command shortcut with a child module named `modules`",
+      build => defineShortcutWithChildModule(build, integrationTests, ChildName("modules"))
+    )
+  )
+
   private final case class OutputWithoutPath(letter: OutputLetter, file: os.SubPath, shouldHoldTheOutputOfCoreIt: os.Path => Unit)
 
   private val outputsWithoutPath: Seq[OutputWithoutPath] = Seq(
@@ -134,6 +150,24 @@ final class TestCommandShortcutSpec
           withClue(result.debugString) {
             Then(s"the module folder of `core.it` should be `$moduleFolder`")
             moduleFoldersOf(build, coreIt.name) shouldBe Set(moduleFolder)
+          }
+        }
+      }
+    }
+
+    Rule("A test command shortcut that the plugin does not take is refused") {
+
+      refusedShortcuts.foreach { example =>
+        Scenario(s"A build defining a test command shortcut that the plugin does not take fails to compile: ${example.description}") {
+          refusalBuild.use { build =>
+            Given(s"the build defines ${example.description}")
+            example.define(build)
+
+            When("Priya compiles the build")
+            val result = build.tryCompile()
+
+            Then("the build should fail to compile")
+            shouldFailToCompile(result)
           }
         }
       }
