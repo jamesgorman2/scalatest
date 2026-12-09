@@ -27,6 +27,8 @@ Please visit [Quick Start](http://www.scalatest.org/quick_start) for steps to ge
 Building ScalaTest
 ------------------
 
+[CONTRIBUTING.md](CONTRIBUTING.md) describes how to test this fork's sbt build and its Mill plugin, and what each test tag means.
+
 ### Pre-Requisites
 
 The followings are needed for building ScalaTest:

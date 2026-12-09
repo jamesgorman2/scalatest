@@ -55,6 +55,8 @@ Pass `--compat` to either script to also run the Dotty compatibility test suites
 
 This should be run in the foreground.
 
+`CONTRIBUTING.md` § Testing gives each build's test commands, and § Test tags says what each tag means.
+
 Before any plugin test, republish the fork and the library if `mill-plugin/CONTRIBUTING.md` § When to republish, and which tests to run requires it. Then:
 
 - For a change to one area of the plugin, run the tests in `mill-plugin/CONTRIBUTING.md` § Running one area's tests.

@@ -44,29 +44,9 @@ Publish the fork and the library first, as in step 1 of [Publishing](#publishing
 
 ## Test tags
 
-The tags are in `org.scalatest.mill.tags`. Every integration scenario carries the tag of each area it tests. A Java annotation tags a whole suite; `AreaTag` or `CoreTag` tags one scenario.
+[CONTRIBUTING.md § Test tags](../CONTRIBUTING.md#test-tags), at the repository root, says what each tag means.
 
-| Tag | Scenarios it marks |
-|---|---|
-| `Arguments` | Refusing a module's `testArgsDefault` when ScalaTest does not accept it, and class globs that match no test in a module. |
-| `Modules` | Resolving module selectors, checking that each selected module can run, and a module's failures: a failed dependency, a failed compile or a failed earlier goal. |
-| `Workers` | Laying out fork groups, starting workers, the environment each worker receives, and what happens when a worker exits. |
-| `Capture` | Capturing task and worker output and attaching it to the root of the consolidated output or to a module, and the output left on Mill's console. |
-| `HumanReadable` | The human-readable output on stdout and in `-fH` files. |
-| `Json` | The JSON output in `-fJ` files. |
-| `MillCoexistence` | The plugin alongside Mill: adding it in the build header, Mill's own test tasks and BSP server working as before, and test modules on other Scala versions. |
-| `Shortcuts` | Test command shortcuts and the [argument value](README.md#the-argument-value). |
-| `Core` | The core set: smoke tests of the whole test command, and the check that every scenario has an area tag. |
-
-The core set holds:
-
-- three scenarios that run the test command end to end:
-  - `JsonOutputRootSpec`: one run of one suite, as the JSON output gives it;
-  - `EveryWorkerSpec`: the workers of five modules with different fork groups and test parallelism;
-  - `EverySelectedModuleRunsSpec`: one module's test fails and another module does not compile;
-- `EveryScenarioHasAnAreaTagSpec`, which fails when a scenario carries no area tag.
-
-The contract tests in `plugin.test` that write real files carry the `FilesystemTest` tag from `org.scalatest.mill.filesystem`, which is not an area tag. To leave them out, pass `-l`; to run only them, pass `-n`:
+To leave out the `plugin.test` tests tagged `FilesystemTest`, pass `-l`; to run only them, pass `-n`:
 
 ```
 ./mill --no-daemon plugin.test.testForked -l org.scalatest.mill.filesystem.FilesystemTest

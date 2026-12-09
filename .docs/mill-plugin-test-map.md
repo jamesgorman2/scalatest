@@ -1,6 +1,6 @@
 # Mill plugin test map
 
-Which integration tags to run for a change to the Mill plugin. `mill-plugin/CONTRIBUTING.md` § Test tags says what each tag means, and § Running one area's tests gives the commands.
+Which integration tags to run for a change to the Mill plugin. `CONTRIBUTING.md` § Test tags says what each tag means, and `mill-plugin/CONTRIBUTING.md` § Running one area's tests gives the commands.
 
 ## Source files
 

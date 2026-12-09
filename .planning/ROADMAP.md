@@ -18,6 +18,7 @@ Every test in the sbt library build and the Mill plugin build carries tags along
 `Core` stays as the smoke set, and `FilesystemTest` stays as a resource tag.
 
 Already known:
+- The root `CONTRIBUTING.md` § Test tags says what each tag means.
 - The two builds cannot share a jar: the library is published, and the plugin cannot depend on sbt's test code. They can share the tag definitions as a source folder, as both builds already add shared source folders. The folder sits outside `dotty/`, so that changing a tag does not force a republish.
 - A tag on a class is a runtime-retained Java annotation, and a tag on one test is a Scala `Tag` of the same name. The Scala.js and Native compatibility sources can use only the Scala `Tag`.
 - Each module gets a guard test, generalised from the plugin's `EveryScenarioHasAnAreaTagSpec`. It fails when:
@@ -31,7 +32,7 @@ Already known:
 - Open questions, each with a recommendation:
   - **Which `Slow` tag:** ScalaTest's built-in `org.scalatest.tags.Slow`.
   - **Upstream ScalaTest suites:** tag only those relevant to a theme.
-  - **Where the tags and the map from files to themes live:** a folder at the repository root, with the map in one document that `CLAUDE.md` § Testing points to.
+  - **Where the tag sources and the map from files to themes live:** a folder at the repository root, with the map in one document that `CLAUDE.md` § Testing points to.
 
 ## Deferred
 
