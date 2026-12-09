@@ -55,7 +55,7 @@ Pass `--compat` to either script to also run the Dotty compatibility test suites
 
 This should be run in the foreground.
 
-For a change to the Mill plugin, run only the tests that `mill-plugin/CONTRIBUTING.md` § Running one area's tests and § When to republish and when to run every test require, including republishing first. `.docs/mill-plugin-test-map.md` maps each plugin source file to the tags its change needs.
+Before any plugin test, republish the fork and the library if `mill-plugin/CONTRIBUTING.md` § When to republish and when to run every test requires it. That section also lists the changes, in the plugin or outside it, that need every plugin test. For a change to one area of the plugin, run the tests in `mill-plugin/CONTRIBUTING.md` § Running one area's tests. `.docs/mill-plugin-test-map.md` maps each source file to the tags its change needs.
 
 Run the library's tests, `sbt scalatestConsolidation/test`, for a change to any of:
 

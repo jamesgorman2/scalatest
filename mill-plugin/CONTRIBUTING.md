@@ -34,7 +34,7 @@ Publish the fork and the library first (§ Publishing, step 1). Then, in `mill-p
 
 - `plugin.test` holds the in-process tests, including scenarios that run the test command over test doubles of Mill, and the contract tests that write real files.
   - It compiles against `mill-libs`, the Mill and os-lib classes that the plugin compiles against, so that a test can call the `String` form of a method whose inline overloads take a Mill or os-lib type.
-  - It runs with no os-lib classes, and with only `mill-core-api-daemon` and its dependencies, `mill-core-constants` and `mill-moduledefs`, of Mill's. A test of a class that uses any other Mill or os-lib type compiles but fails when it runs.
+  - At run time it has no os-lib classes, and its only Mill classes are `mill-core-api-daemon` and that library's dependencies, `mill-core-constants` and `mill-moduledefs`. A test of a class that uses any other Mill or os-lib type compiles but fails when it runs.
 - `plugin.millTest` holds the in-process tests that need Mill and os-lib at run time: the classes in `mill.scalatest`, `TestCommand`'s binding of the test command's own streams, and the argument value's methods that take an os-lib path or a Mill test module. Its classpath also has Mill's `mill-core-internal`. It cannot use `plugin.test`'s test helpers.
 - `plugin/testSteps/src/` holds the step definitions, one file per domain concept, and the driver traits and test helpers that `plugin.test` and `plugin.millTest` share. It names no Mill type, because `plugin.test` runs it without most Mill classes. `plugin.integration` also compiles its `GherkinKeywords.scala`.
 - `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.
@@ -45,7 +45,7 @@ The tags are in `org.scalatest.mill.tags`. Every integration scenario carries th
 
 | Tag | Scenarios it marks |
 |---|---|
-| `Arguments` | Reading and refusing the test command's arguments: output arguments, class globs, framework arguments and each module's `testArgsDefault`. |
+| `Arguments` | A module whose `testArgsDefault` ScalaTest does not accept, and class globs that match no test in a module. |
 | `Modules` | Resolving module selectors, checking that each selected module can run, and the failures of one module, such as its dependencies or compile failing, or an earlier goal failing. |
 | `Workers` | Laying out fork groups, starting workers, the environment each worker receives, and what happens when a worker exits. |
 | `Capture` | Capturing the output of tasks and workers against the root or a module, and the output left on Mill's console. |
@@ -53,7 +53,7 @@ The tags are in `org.scalatest.mill.tags`. Every integration scenario carries th
 | `Json` | The JSON output in `-fJ` files. |
 | `MillCoexistence` | The plugin beside Mill: adding it through the build header, Mill's own test tasks and BSP server unchanged, and test modules on other Scala versions. |
 | `Shortcuts` | Test command shortcuts and the argument value. |
-| `Core` | The core set: a smoke test of the whole test command. |
+| `Core` | The core set: smoke tests of the whole test command, and the check that every scenario has an area tag. |
 
 The core set holds:
 
