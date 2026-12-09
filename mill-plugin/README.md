@@ -68,7 +68,7 @@ mill scalatest/test <module selectors> [-o<letters><characters>] [-f<letters><ch
 
 For example, `mill scalatest/test core.test util.test -fJ reports/tests.json -- 'samples.Alpha*' -- -n samples.Fast`.
 
-Unless an error below says otherwise, each error in this section stops `scalatest/test` before any test starts. `scalatest/test` then writes no consolidated output and leaves each `-fH` and `-fJ` file as it was.
+Unless an error below says otherwise, each error in this section stops `scalatest/test` before any test starts. It then writes no consolidated output and leaves each `-fH` and `-fJ` file as it was.
 
 ### Module selectors
 
@@ -234,7 +234,7 @@ An `-fJ` file holds the JSON output, in the format [JSON.md](JSON.md) gives.
 
 Each captured line is the text the task wrote, without Mill's prefix. Except in what Mill's test discovery writes, colour codes are removed, and a line is captured only if Mill's console would have shown it at Mill's log level. A line written to stdout is captured as stdout. A line written to stderr, or logged through Mill's logger at any level, is captured as stderr. Mill's line `[error] <task> task failed`, for a task `scalatest/test` runs, is neither captured nor shown.
 
-Output is captured from when `scalatest/test` starts consolidating the selected modules' results until every run has ended. Output that the tasks it runs write before then, such as a compile's, is held, and captured once consolidating starts. If `scalatest/test` stops before then, that output goes to Mill's console. The output of other goals on the same `mill` command line goes to Mill's console.
+Output is captured from when `scalatest/test` starts consolidating the selected modules' results until every run has ended. Output that the tasks it runs write before then, such as a compile's, is held, and captured once consolidating starts. If it stops before then, that output goes to Mill's console. The output of other goals on the same `mill` command line goes to Mill's console.
 
 **Errors.** If `scalatest/test` fails to capture a test worker's output, that output goes to Mill's console, and the module fails (§ How each module runs) with a failure that begins `Capturing the output of worker <i> of fork group <n> failed`.
 
@@ -243,7 +243,7 @@ Output is captured from when `scalatest/test` starts consolidating the selected 
 `scalatest/test` writes each selected module's files in its module folder in Mill's output folder (`out/` by default):
 
 - `out/org.scalatest.mill.TestCommandModule/modules/<module>` when `mill scalatest/test` runs it;
-- `modules/<module>` in the `ConsolidatedTest` module's own folder when a `ConsolidatedTest` module runs it, such as `out/integrationTests/modules/core.it` for the `ConsolidatedTest` module `integrationTests` (§ `ConsolidatedTest` modules).
+- `modules/<module>` in a `ConsolidatedTest` module's own folder when that module runs it, such as `out/integrationTests/modules/core.it` for `integrationTests` (§ `ConsolidatedTest` modules).
 
 `<module>` is the module's name as Mill writes it in a task name, such as `core.test`, or `core.3_3_8.test` for the `test` module of the cross module `core` at `3.3.8`.
 

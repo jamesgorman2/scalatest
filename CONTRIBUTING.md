@@ -83,7 +83,7 @@ The area tags and `Core` are in `org.scalatest.mill.tags`, in `mill-plugin/plugi
 | `Json` | The JSON output in `-fJ` files. |
 | `MillCoexistence` | The plugin alongside Mill: adding it in the build header, Mill's own test tasks and BSP server working as before, and test modules on other Scala versions. |
 | `ConsolidatedTest` | [`ConsolidatedTest` modules](mill-plugin/README.md#consolidatedtest-modules) and the [argument value](mill-plugin/README.md#the-argument-value). |
-| `Core` | The core set: smoke tests of the whole of `scalatest/test`, and the check that every scenario has an area tag. |
+| `Core` | The core set: end-to-end smoke tests of `scalatest/test`, and the check that every scenario has an area tag. |
 
 The core set holds:
 
