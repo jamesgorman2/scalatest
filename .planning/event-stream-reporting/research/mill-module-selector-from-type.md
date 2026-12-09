@@ -7,7 +7,7 @@ This note covers, at Mill `1.3.1` and Scala `3.9.0`:
 - whether a bound against `mill.api.Module` on an `inline` method or macro leaves a reference to Mill in the declaring class's bytecode, and what does reference Mill at run time;
 - whether a test can call a plain `String` overload whose name also has `inline` overloads taking Mill or os-lib types, on a classpath without those types, and which arrangements let it.
 
-Question: asked for the fluent builder of the test command shortcut (`.planning/event-stream-reporting/test-command-module/`), whose classes `plugin.test` must load without Mill classes beyond `mill-core-api-daemon` (`.docs/learnings/mill-build-tooling.md`, the learning of 2026-11-27; `mill-plugin/README.md` § Testing the plugin). Facts only; no design is chosen.
+Question: asked for the fluent builder of the test command shortcut (the feature [A module that sets a test command's arguments](https://github.com/jamesgorman2/scalatest/issues/431)), whose classes `plugin.test` must load without Mill classes beyond `mill-core-api-daemon` (`.docs/learnings/mill-build-tooling.md`, the learning of 2026-11-27; `mill-plugin/README.md` § Testing the plugin). Facts only; no design is chosen.
 
 Each answer is marked **Observed** (seen in a probe, § 1 and § 7.1), **Source** (read in a cited source) or *inferred* (follows from those, not run).
 

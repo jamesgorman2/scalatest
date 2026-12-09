@@ -20,7 +20,7 @@ Question: [Can a build's module make mill <module> alone run the test command?](
   - A second module of the same trait, nested as `suites.integration`, ran under `mill suites.integration` and wrote its `-fJ` file.
 - **The route needs both `exclusive = true` and `DefaultTaskModule`** (§ 3.2). Without `exclusive = true`, the command ran but the test command failed at its first use of the `Evaluator`: `No evaluator available here; Evaluator is only available in exclusive commands`. Without `DefaultTaskModule`, `mill noDefault` failed: `Cannot find default task to evaluate for module noDefault`.
 - **No other route was needed, and none was run** (§ 4). For a selector that resolves to a module, `Resolve` returns a task only through `DefaultTaskModule` (`RS` lines 140–185). *Inferred:* the only other way to make `mill integrationTests` run something is a command, not a module, named `integrationTests`.
-- **For `.planning/event-stream-reporting/test-command-module/SPECIFICATION.md`** § Scope and AC-001, and R-126 of `.planning/event-stream-reporting/SPECIFICATION.md`: the probe met AC-001's steps as written, with the module selectors fixed in the module's definition (§ 3.1). The probe did not type the arguments as one value; it passed a `Seq[String]`.
+- **For the feature [A module that sets a test command's arguments](https://github.com/jamesgorman2/scalatest/issues/431)**, and R-126 of `.planning/event-stream-reporting/SPECIFICATION.md`: the probe met that feature's scenario in which `mill integrationTests` shows the modules `core.it` and `util.it` and not `core.test`, with the module selectors fixed in the module's definition (§ 3.1). The probe did not type the arguments as one value; it passed a `Seq[String]`.
 
 ## Sources
 
@@ -148,5 +148,5 @@ The default-task route did not fail, so no other route was run. From the source:
 - `globalExclusive = true` in place of `exclusive = true`.
 - A failing test, a module that does not compile, and `--keep-going`, under a test command shortcut.
 - Two test command shortcuts on one command line, or a test command shortcut beside other goals.
-- Arguments given to the trait as one typed value, as `.planning/event-stream-reporting/test-command-module/SPECIFICATION.md` § Scope requires; the probe used `Seq[String]`.
+- Arguments given to the trait as one typed value, as the feature [A module that sets a test command's arguments](https://github.com/jamesgorman2/scalatest/issues/431) requires; the probe used `Seq[String]`.
 - Scala.js and Native modules.
