@@ -100,8 +100,8 @@ object TestCommandShortcutDefinition {
       members.flatMap(member => Seq(s"  ${member.code}", "")) ++
       Seq(s"  def arguments: Consolidation.Arguments = $argumentsCode")).mkString("\n") + closing
 
-  def appendTo(build: FixtureBuild, shortcut: ShortcutName, argumentsCode: String, members: ShortcutMember*): TestCommandShortcutDefinition = {
-    build.appendToBuild(code(shortcut, ShortcutParents.onlyTheShortcutTrait, members, argumentsCode))
+  def appendTo(build: FixtureBuild, shortcut: ShortcutName, argumentsCode: String): TestCommandShortcutDefinition = {
+    build.appendToBuild(code(shortcut, ShortcutParents.onlyTheShortcutTrait, Nil, argumentsCode))
     new TestCommandShortcutDefinition(build, shortcut)
   }
 }

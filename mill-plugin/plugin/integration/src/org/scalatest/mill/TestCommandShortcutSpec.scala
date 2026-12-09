@@ -44,8 +44,8 @@ final class TestCommandShortcutSpec(refusedShortcutsCompile: => RefusedShortcuts
   private final case class RefusedShortcut(description: String, definition: RefusedShortcutDefinition)
 
   private val refusedShortcuts: Seq[RefusedShortcut] = Seq(
-    RefusedShortcut("a test module that is also a test command shortcut", testModuleTraitBeforeTheShortcutTrait),
-    RefusedShortcut("a test command shortcut with a command named `consolidated` that takes no parameters", commandNamedConsolidatedWithoutParameters)
+    RefusedShortcut("a test module that is also a test command shortcut", RefusedShortcutDefinition.TestModuleTraitBeforeTheShortcutTrait),
+    RefusedShortcut("a test command shortcut with a command named `consolidated` that takes no parameters", RefusedShortcutDefinition.CommandNamedConsolidatedWithoutParameters)
   )
 
   private final case class OutputWithoutPath(letter: OutputLetter, file: os.SubPath, shouldHoldTheOutputOfCoreIt: os.Path => Unit)

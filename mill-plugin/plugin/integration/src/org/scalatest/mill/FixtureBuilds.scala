@@ -4,6 +4,9 @@ import mill.testkit.IntegrationTester
 import org.scalatest.GivenWhenThen
 import org.scalatest.matchers.should
 
+def indented(levels: Int)(code: String): String =
+  code.linesIterator.map(line => if (line.isEmpty) line else "  " * levels + line).mkString("\n")
+
 trait FixtureBuilds { this: should.Matchers =>
 
   protected def withFixtureBuild[A](fixture: FixtureName, daemonMode: Boolean = false)(test: FixtureBuild => A): A = {
@@ -51,9 +54,6 @@ trait FixtureBuilds { this: should.Matchers =>
       "  object test extends SampleTests",
       "}"
     ).mkString("\n")
-
-  protected def indented(levels: Int)(code: String): String =
-    code.linesIterator.map(line => if (line.isEmpty) line else "  " * levels + line).mkString("\n")
 
   protected def shouldSucceed(result: MillCommandResult): Unit =
     withClue(result.debugString) {

@@ -8,9 +8,84 @@ import scala.util.matching.Regex
  * A test command shortcut's definition that the plugin refuses, and its near-copy, which differs from it only in the
  * reserved name or the test module trait that the plugin refuses.
  */
-final case class RefusedShortcutDefinition(refused: String, nearCopy: String)
+final case class RefusedShortcutCode(refused: String, nearCopy: String)
 
-/** The one compile of a build that holds every refused definition, and the build file lines where each one sits. */
+object RefusedShortcutCode {
+
+  private val argumentsSelectingCoreIt: String = "Consolidation.select(core.it)"
+
+  def withAReservedName(
+      shortcut: ShortcutName,
+      member: ChildName => ShortcutMember,
+      nearCopyName: ChildName,
+      reservedName: ChildName
+  ): RefusedShortcutCode = {
+    def shortcutWith(memberName: ChildName): String =
+      TestCommandShortcutDefinition.code(shortcut, ShortcutParents.onlyTheShortcutTrait, Seq(member(memberName)), argumentsSelectingCoreIt)
+    RefusedShortcutCode(refused = shortcutWith(reservedName), nearCopy = shortcutWith(nearCopyName))
+  }
+
+  def ofATestModuleThatIsAShortcut(shortcut: ShortcutName, order: TestModuleTraitOrder): RefusedShortcutCode =
+    RefusedShortcutCode(
+      refused = shortcutInASampleModule(shortcut, ShortcutParents.withSampleTests(order)),
+      nearCopy = shortcutInASampleModule(shortcut, ShortcutParents.onlyTheShortcutTrait)
+    )
+
+  // The fixture's test module trait `SampleTests` belongs to `SampleModule`, so only a child of a module extending
+  // `SampleModule` can mix it in.
+  private def shortcutInASampleModule(shortcut: ShortcutName, parents: ShortcutParents): String =
+    Seq(
+      s"object ${shortcut.value}Module extends SampleModule {",
+      indented(1)(TestCommandShortcutDefinition.code(shortcut, parents, Nil, argumentsSelectingCoreIt)),
+      "}"
+    ).mkString("\n")
+}
+
+/** Each test command shortcut definition that the refusal build holds. */
+enum RefusedShortcutDefinition(val code: RefusedShortcutCode) {
+
+  case ChildModuleNamedModules
+      extends RefusedShortcutDefinition(
+        RefusedShortcutCode.withAReservedName(
+          ShortcutName("childModuleNamedModules"),
+          ShortcutMember.childModule,
+          nearCopyName = ChildName("reports"),
+          reservedName = ChildName("modules")
+        )
+      )
+
+  case TaskNamedConsolidated
+      extends RefusedShortcutDefinition(
+        RefusedShortcutCode.withAReservedName(
+          ShortcutName("taskNamedConsolidated"),
+          ShortcutMember.task,
+          nearCopyName = ChildName("summary"),
+          reservedName = ChildName("consolidated")
+        )
+      )
+
+  case CommandNamedConsolidatedWithoutParameters
+      extends RefusedShortcutDefinition(
+        RefusedShortcutCode.withAReservedName(
+          ShortcutName("commandNamedConsolidated"),
+          ShortcutMember.commandWithoutParameters,
+          nearCopyName = ChildName("summarise"),
+          reservedName = ChildName("consolidated")
+        )
+      )
+
+  case TestModuleTraitBeforeTheShortcutTrait
+      extends RefusedShortcutDefinition(
+        RefusedShortcutCode.ofATestModuleThatIsAShortcut(ShortcutName("testModuleTraitFirst"), TestModuleTraitOrder.BeforeTheShortcutTrait)
+      )
+
+  case TestModuleTraitAfterTheShortcutTrait
+      extends RefusedShortcutDefinition(
+        RefusedShortcutCode.ofATestModuleThatIsAShortcut(ShortcutName("testModuleTraitLast"), TestModuleTraitOrder.AfterTheShortcutTrait)
+      )
+}
+
+/** The one compile that every refusal test reads. */
 final case class RefusedShortcutsCompile(result: MillCommandResult, linesOfEachDefinition: Map[RefusedShortcutDefinition, Range]) {
 
   def buildFileLinesWithAnError: Set[Int] =
@@ -25,83 +100,18 @@ object RefusedShortcutsCompile {
 
 trait RefusedShortcutBuilds extends TestCommandShortcutBuilds { this: should.Matchers =>
 
-  private val argumentsSelectingCoreIt: String = "Consolidation.select(core.it)"
-
-  protected val childModuleNamedModules: RefusedShortcutDefinition =
-    shortcutWithAReservedName(
-      ShortcutName("childModuleNamedModules"),
-      ShortcutMember.childModule,
-      nearCopyName = ChildName("reports"),
-      reservedName = ChildName("modules")
-    )
-
-  protected val taskNamedConsolidated: RefusedShortcutDefinition =
-    shortcutWithAReservedName(
-      ShortcutName("taskNamedConsolidated"),
-      ShortcutMember.task,
-      nearCopyName = ChildName("summary"),
-      reservedName = ChildName("consolidated")
-    )
-
-  protected val commandNamedConsolidatedWithoutParameters: RefusedShortcutDefinition =
-    shortcutWithAReservedName(
-      ShortcutName("commandNamedConsolidated"),
-      ShortcutMember.commandWithoutParameters,
-      nearCopyName = ChildName("summarise"),
-      reservedName = ChildName("consolidated")
-    )
-
-  protected val testModuleTraitBeforeTheShortcutTrait: RefusedShortcutDefinition =
-    testModuleThatIsAShortcut(ShortcutName("testModuleTraitFirst"), TestModuleTraitOrder.BeforeTheShortcutTrait)
-
-  protected val testModuleTraitAfterTheShortcutTrait: RefusedShortcutDefinition =
-    testModuleThatIsAShortcut(ShortcutName("testModuleTraitLast"), TestModuleTraitOrder.AfterTheShortcutTrait)
-
-  private val refusedDefinitions: Seq[RefusedShortcutDefinition] = Seq(
-    childModuleNamedModules,
-    taskNamedConsolidated,
-    commandNamedConsolidatedWithoutParameters,
-    testModuleTraitBeforeTheShortcutTrait,
-    testModuleTraitAfterTheShortcutTrait
-  )
-
-  private def shortcutWithAReservedName(
-      shortcut: ShortcutName,
-      member: ChildName => ShortcutMember,
-      nearCopyName: ChildName,
-      reservedName: ChildName
-  ): RefusedShortcutDefinition =
-    RefusedShortcutDefinition(
-      refused = TestCommandShortcutDefinition.code(shortcut, ShortcutParents.onlyTheShortcutTrait, Seq(member(reservedName)), argumentsSelectingCoreIt),
-      nearCopy = TestCommandShortcutDefinition.code(shortcut, ShortcutParents.onlyTheShortcutTrait, Seq(member(nearCopyName)), argumentsSelectingCoreIt)
-    )
-
-  private def testModuleThatIsAShortcut(shortcut: ShortcutName, order: TestModuleTraitOrder): RefusedShortcutDefinition =
-    RefusedShortcutDefinition(
-      refused = shortcutInASampleModule(shortcut, ShortcutParents.withSampleTests(order)),
-      nearCopy = shortcutInASampleModule(shortcut, ShortcutParents.onlyTheShortcutTrait)
-    )
-
-  // The fixture's test module trait `SampleTests` belongs to `SampleModule`, so only a child of a module extending
-  // `SampleModule` can mix it in.
-  private def shortcutInASampleModule(shortcut: ShortcutName, parents: ShortcutParents): String =
-    Seq(
-      s"object ${shortcut.value}Module extends SampleModule {",
-      indented(1)(TestCommandShortcutDefinition.code(shortcut, parents, Nil, argumentsSelectingCoreIt)),
-      "}"
-    ).mkString("\n")
-
   // The compiler's override checks report every refused definition in one compile. Each near-copy keeps its refused
   // definition's names, which nothing else in the build uses, so the near-copies compiling shows that each refused
   // definition fails only because of its reserved name or its test module trait.
   protected def compileWithEveryRefusedDefinition(build: FixtureBuild): RefusedShortcutsCompile = {
+    val definitions = RefusedShortcutDefinition.values.toSeq
     val unchanged = build.buildText
-    refusedDefinitions.foreach(definition => build.appendToBuild(definition.nearCopy))
+    definitions.foreach(definition => build.appendToBuild(definition.code.nearCopy))
     build.compile()
     build.editBuild(_ => unchanged)
-    refusedDefinitions.foreach(definition => build.appendToBuild(definition.refused))
+    definitions.foreach(definition => build.appendToBuild(definition.code.refused))
     val buildText = build.buildText
-    RefusedShortcutsCompile(build.tryCompile(), refusedDefinitions.map(definition => definition -> linesOf(buildText, definition.refused)).toMap)
+    RefusedShortcutsCompile(build.tryCompile(), definitions.map(definition => definition -> linesOf(buildText, definition.code.refused)).toMap)
   }
 
   private def linesOf(buildText: String, code: String): Range = {

@@ -12,15 +12,15 @@ final class TestCommandShortcutsThatDoNotCompileSpec(refusedShortcutsCompile: =>
 
   "A build fails to compile where" - {
     "a test command shortcut has a child module named modules" in {
-      shouldBeRefused(refusedShortcutsCompile, childModuleNamedModules)
+      shouldBeRefused(refusedShortcutsCompile, RefusedShortcutDefinition.ChildModuleNamedModules)
     }
 
     "a test command shortcut has a task named consolidated" in {
-      shouldBeRefused(refusedShortcutsCompile, taskNamedConsolidated)
+      shouldBeRefused(refusedShortcutsCompile, RefusedShortcutDefinition.TaskNamedConsolidated)
     }
 
     "a test command shortcut mixes in a test module trait after TestCommandShortcut" in {
-      shouldBeRefused(refusedShortcutsCompile, testModuleTraitAfterTheShortcutTrait)
+      shouldBeRefused(refusedShortcutsCompile, RefusedShortcutDefinition.TestModuleTraitAfterTheShortcutTrait)
     }
   }
 }
