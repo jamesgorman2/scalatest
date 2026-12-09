@@ -5,7 +5,7 @@ import org.scalatest.matchers.should
 import org.scalatest.mill.tags.Shortcuts
 
 @Shortcuts
-final class TestCommandShortcutCrossModuleSpec extends AnyFreeSpec with should.Matchers with TestCommandShortcutBuilds {
+final class TestCommandShortcutCrossModuleSpec extends AnyFreeSpec with should.Matchers with SharedFixtureBuilds with TestCommandShortcutBuilds {
 
   private val crossTests: ShortcutName = ShortcutName("crossTests")
 
@@ -18,12 +18,27 @@ final class TestCommandShortcutCrossModuleSpec extends AnyFreeSpec with should.M
       "}"
     ).mkString("\n")
 
+  private val crossShortcut: String =
+    Seq(
+      "object crossShortcut extends Cross[CrossShortcut](\"a\")",
+      "",
+      "trait CrossShortcut extends Cross.Module[String], org.scalatest.mill.TestCommandShortcut {",
+      "  import org.scalatest.mill.Scalatest.Consolidation",
+      "",
+      "  def arguments: Consolidation.Arguments = Consolidation.select(core.it)",
+      "}"
+    ).mkString("\n")
+
+  private val sharedBuild: SharedFixtureBuild =
+    sharedFixtureBuild(FixtureName.testCommandShortcut, WorkspaceReset.onlyTheBuildFile) { build =>
+      build.appendToBuild(crossModule)
+      defineShortcutWithArgumentsCode(build, crossTests, "Consolidation.select(foo(\"3.3.8\").test)")
+      build.appendToBuild(crossShortcut)
+    }
+
   "A test command shortcut that selects a test module by its reference" - {
     "runs the test module of a cross module" in {
-      withFixtureBuild(FixtureName.testCommandShortcut) { build =>
-        build.appendToBuild(crossModule)
-        defineShortcutWithArgumentsCode(build, crossTests, "Consolidation.select(foo(\"3.3.8\").test)")
-
+      sharedBuild.use { build =>
         val result = build.runMill(crossTests.value)
 
         shouldSucceed(result)
@@ -36,19 +51,7 @@ final class TestCommandShortcutCrossModuleSpec extends AnyFreeSpec with should.M
 
   "A test command shortcut that is a cross module" - {
     "runs the tests its arguments select" in {
-      withFixtureBuild(FixtureName.testCommandShortcut) { build =>
-        build.appendToBuild(
-          Seq(
-            "object crossShortcut extends Cross[CrossShortcut](\"a\")",
-            "",
-            "trait CrossShortcut extends Cross.Module[String], org.scalatest.mill.TestCommandShortcut {",
-            "  import org.scalatest.mill.Scalatest.Consolidation",
-            "",
-            "  def arguments: Consolidation.Arguments = Consolidation.select(core.it)",
-            "}"
-          ).mkString("\n")
-        )
-
+      sharedBuild.use { build =>
         val result = build.runMill("crossShortcut[a]")
 
         shouldSucceed(result)
