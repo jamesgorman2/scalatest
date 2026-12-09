@@ -68,7 +68,7 @@ mill scalatest/test <module selectors> [-o<letters><characters>] [-f<letters><ch
 
 For example, `mill scalatest/test core.test util.test -fJ reports/tests.json -- 'samples.Alpha*' -- -n samples.Fast`.
 
-Each error in this section stops the test command before any test starts, unless the error says otherwise. It writes no consolidated output and leaves each `-fH` and `-fJ` file as it was.
+Unless an error below says otherwise, each error in this section stops the test command before any test starts. The test command then writes no consolidated output and leaves each `-fH` and `-fJ` file as it was.
 
 ### Module selectors
 
@@ -157,7 +157,7 @@ Each run receives the module's own ScalaTest arguments (§ The module's own Scal
 
 - A framework argument in none of the forms above, such as `-oD`, `-s`, `foo`, a third `--`, `-n` with no value, `-W` without two integers, `-D` with an empty key or value, or `-P0`. The failure names the argument.
 - One of the flags above, alone or with its value joined to it, before the first `--`, or anywhere if no `--` is given. The failure says the test command takes these flags only after a second `--`.
-- Class globs that match no test class of a module. No test of the module runs, and only that module fails (§ Results and failures), with the failure Mill's `testOnly` gives, `Test selector does not match any test: <class globs>`, then `Run discoveredTestClasses to see available tests`.
+- Class globs that match no test class of a module. No test of the module runs, and the module fails (§ Results and failures), with the failure Mill's `testOnly` gives, `Test selector does not match any test: <class globs>`, then `Run discoveredTestClasses to see available tests`. The other modules' tests still run.
 - Class globs are given, but no test of the module reports a result, as with `-- samples.Alpha1 -- -z nothing-matches`. The module fails as above, unless a fork group or worker of the module has failed (§ How each module runs).
 
 ### The module's own ScalaTest arguments
