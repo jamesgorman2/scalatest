@@ -44,7 +44,7 @@ Decisions behind `../ARCHITECTURE.md` on how each event's place in the test stru
 - A tap in `DispatchReporter.apply`, assigning to the run each event no wrapper handed off, cannot exist on Scala.js and Native, which do not build a `DispatchReporter`; their send sites would need a hand-off anyway, giving the epic two routes to the emitter.
 - A run-level root structure wrapper receives neither the slowpoke alert, which `DispatchReporter` raises behind every wrapper, nor the events the runner passes straight to `dispatch`, so those send sites need a hand-off anyway.
 
-**Reasoning** A hand-off at each send site is one route to the emitter on every runtime, visible where each event is sent. The senders outside every wrapper in a run the test command starts are a known, short list in ScalaTest core, so the risk that a missed or future site loses its events is worth taking for that one route.
+**Reasoning** A hand-off at each send site is one route to the emitter on every runtime, visible where each event is sent. The senders outside every wrapper in a run `scalatest/test` starts are a known, short list in ScalaTest core, so the risk that a missed or future site loses its events is worth taking for that one route.
 
 **Costs** A send site missed now, or added by an upstream merge, silently loses its events (`../SPECIFICATION.md` R-130c, R-097a), and no acceptance test finds an unknown site.
 

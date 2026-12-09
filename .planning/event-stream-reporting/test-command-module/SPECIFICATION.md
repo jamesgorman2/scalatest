@@ -1,10 +1,10 @@
-# A module that sets a test command's arguments
+# A module that sets the arguments of `scalatest/test`
 
 Scale: feature.
 
 ## Summary
 
-A build's groups of tests, such as its integration tests or its performance tests, are each a set of test modules and the tests chosen within them by class and by tag. Without this feature, the user gives the test command the module selectors, class globs and framework arguments of a group of tests on every `mill` command. The user, not the build, therefore has to know what makes up each group.
+A build's groups of tests, such as its integration tests or its performance tests, are each a set of test modules and the tests chosen within them by class and by tag. Without this feature, the user gives `scalatest/test` the module selectors, class globs and framework arguments of a group of tests on every `mill` command. The user, not the build, therefore has to know what makes up each group.
 
 ## Plan
 
@@ -13,21 +13,21 @@ A build's groups of tests, such as its integration tests or its performance test
 ## Spec documents
 
 - [SPECIFICATION-DECISIONS.md](SPECIFICATION-DECISIONS.md) — why a build gives a `ConsolidatedTest` module its arguments as one typed value, why each `ConsolidatedTest` module keeps its own module folders, why a later call of some methods replaces the earlier call, and why a command that takes parameters may have a name that `ConsolidatedTest` reserves.
-- [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how the argument value is built and converted, how a `ConsolidatedTest` module's default task runs the test command, and how the trait refuses a test module and the reserved names.
-- [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md) — why `select` expands a module reference in the build's own code, why the argument value converts to strings that the test command parses, and why the plugin's unit tests compile against Mill's libraries.
+- [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how the argument value is built and converted, how a `ConsolidatedTest` module's default task runs `scalatest/test`, and how the trait refuses a test module and the reserved names.
+- [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md) — why `select` expands a module reference in the build's own code, why the argument value converts to strings that `scalatest/test` parses, and why the plugin's unit tests compile against Mill's libraries.
 
 ## Scope
 
-- A build makes one of its modules, a `ConsolidatedTest` module, set a test command's arguments by extending the plugin's trait `org.scalatest.mill.ConsolidatedTest`. A `ConsolidatedTest` module's default task runs the test command with the arguments the module sets, so a `mill` command naming only that module runs that test command.
-- The test command treats the arguments a `ConsolidatedTest` module sets as it treats the arguments given to `mill scalatest/test`, including the arguments the test command refuses (`mill-plugin/README.md` § Running the test command), such as:
+- A build makes one of its modules, a `ConsolidatedTest` module, set the arguments of `scalatest/test` by extending the plugin's trait `org.scalatest.mill.ConsolidatedTest`. A `ConsolidatedTest` module's default task runs `scalatest/test` with the arguments the module sets, so a `mill` command naming only that module runs `scalatest/test` with those arguments.
+- `scalatest/test` treats the arguments a `ConsolidatedTest` module sets as it treats the arguments given to `mill scalatest/test`, including the arguments `scalatest/test` refuses (`mill-plugin/README.md` § Running the test command), such as:
   - a thread count below 1;
   - a `-D` entry with an empty key;
   - two `-f` that name one file, as `.f(J).f(J.c)` do;
   - a module selector that resolves to no test module.
 - A build gives a `ConsolidatedTest` module its arguments as one value, the *argument value*, written as a chain of calls that starts at `Scalatest.Consolidation.select`, such as `Scalatest.Consolidation.select(core.it).n("samples.Slow").f(J, "reports/integration.json")`. Each call returns a new argument value, and the argument value it is called on is unchanged. Where a `ConsolidatedTest` module's argument value is a chain of calls on an argument value that the build defines elsewhere, the module *starts from* that value.
 - A `ConsolidatedTest` module defines the trait's one abstract member, `arguments`, to return the module's argument value. A build in which a test module extends `ConsolidatedTest` fails to compile.
-- A build can make a cross module a `ConsolidatedTest` module by mixing `ConsolidatedTest` into the trait that each of the cross module's modules extends, such as `ModuleTests` in `object moduleTests extends Cross[ModuleTests]("core", "util")`. A `mill` command naming only one of the cross module's modules, such as `mill moduleTests[util]`, runs the test command with the arguments that module sets.
-- Each call names the argument it sets, and takes the argument's values as typed values, not as strings in the test command's syntax. For example, `.n("samples.Slow")` sets the framework argument that selects the tests tagged `samples.Slow`, which `mill scalatest/test` takes as the strings `-n samples.Slow`.
+- A build can make a cross module a `ConsolidatedTest` module by mixing `ConsolidatedTest` into the trait that each of the cross module's modules extends, such as `ModuleTests` in `object moduleTests extends Cross[ModuleTests]("core", "util")`. A `mill` command naming only one of the cross module's modules, such as `mill moduleTests[util]`, runs `scalatest/test` with the arguments that module sets.
+- Each call names the argument it sets, and takes the argument's values as typed values, not as strings in the syntax of `scalatest/test`. For example, `.n("samples.Slow")` sets the framework argument that selects the tests tagged `samples.Slow`, which `mill scalatest/test` takes as the strings `-n samples.Slow`.
 - The argument value holds four kinds of argument:
   - **Module selectors.** `select` takes one or more test modules as references in the build's code, such as `core.it`, `foo("3.3.8").test` for the cross module `foo` at `3.3.8`, or, in `build.mill`, `build.util.it` for the module `it` in the folder `util`. `select` also takes one or more module selectors as strings, such as `select("__.it")`. The chain's first `select` takes at least one module or module selector.
   - **Output arguments.** `.o` sets the `-o`, and `.f` an `-f`. Each takes one value holding the argument's output letters and its formatting and filtering characters. The value starts with its output letters: `H`, `P`, `J`, or `P.H` or `H.P` for `H` with `P`. Each formatting or filtering character follows the letters after a `.`, in any order, such as `P.H.w` or `J.c`. `Scalatest.Consolidation` holds `H`, `P` and `J`.
@@ -66,7 +66,7 @@ A build's groups of tests, such as its integration tests or its performance test
   - output letters that the method does not take, such as `.o(J)`, or that cannot be combined, such as `J.H`;
   - a character that its output letters do not take, such as `J.w`;
   - a module that is not a test module, such as `select(core)`.
-- The test command that a `ConsolidatedTest` module runs keeps its module folders in the folder `modules` under the `ConsolidatedTest` module's own folder in Mill's output folder, such as `out/integrationTests/modules/core.it` for the test module `core.it` under the `ConsolidatedTest` module `integrationTests`. The test command that `mill scalatest/test` runs does not move its module folders.
+- `scalatest/test` run by a `ConsolidatedTest` module keeps its module folders in the folder `modules` under the `ConsolidatedTest` module's own folder in Mill's output folder, such as `out/integrationTests/modules/core.it` for the test module `core.it` under the `ConsolidatedTest` module `integrationTests`. `scalatest/test` run by `mill scalatest/test` does not move its module folders.
 - `ConsolidatedTest` reserves the names `modules` and `consolidated`.
   - A build fails to compile where a `ConsolidatedTest` module has a child module, a task that is not a command, or a command without parameters, named `modules` or `consolidated`.
   - A build compiles where a `ConsolidatedTest` module has a command named `modules` or `consolidated` that takes parameters, such as `def consolidated(x: String) = Task.Command {…}`.
@@ -74,7 +74,7 @@ A build's groups of tests, such as its integration tests or its performance test
   - in § `ConsolidatedTest` modules, how a build defines a `ConsolidatedTest` module and sets its arguments, and how a user runs one, for a module and for a cross module;
   - that a `ConsolidatedTest` module cannot have a child module, a task that is not a command, or a command without parameters, named `modules` or `consolidated`;
   - that a build compiles where a `ConsolidatedTest` module has a command named `consolidated` that takes parameters, and that Mill writes that command's result to the file that an `-f` for `J` without a path writes;
-  - in § The module folder, where the test command keeps its module folders when a `ConsolidatedTest` module runs it and when `mill scalatest/test` runs it;
+  - in § The module folder, where `scalatest/test` keeps its module folders when a `ConsolidatedTest` module runs it and when `mill scalatest/test` runs it;
   - in § Adding the plugin to a build:
     - that a build names the plugin only in the header of its `build.mill`, which adds the plugin, and in the build's code for its `ConsolidatedTest` modules, such as a `ConsolidatedTest` module's definition or an argument value that a `ConsolidatedTest` module starts from;
     - that no test module's definition needs to name the plugin.
@@ -82,15 +82,15 @@ A build's groups of tests, such as its integration tests or its performance test
 ### Out of scope
 
 - Arguments given on the `mill` command that names a `ConsolidatedTest` module, added to the arguments the module sets.
-- Setting `--halt-on-failure`. The test command does not take `--halt-on-failure` yet.
+- Setting `--halt-on-failure`. `scalatest/test` does not take `--halt-on-failure` yet.
 - Compile error messages written by the plugin. A chain that does not compile fails with the compiler's own error, such as that `H` is not a member of `J`.
 
 ## Acceptance criteria
 
 ```gherkin
-Feature: Test command arguments set by a module
+Feature: Arguments of `scalatest/test` set by a module
 
-  Rule: A mill command naming only a `ConsolidatedTest` module runs the test command
+  Rule: A mill command naming only a `ConsolidatedTest` module runs `scalatest/test`
 
     Background:
       Given the build has the test modules `core.test`, `core.it` and `util.it`
@@ -128,7 +128,7 @@ Feature: Test command arguments set by a module
       Then the consolidated output should show the suite `samples.LedgerWriteIt`
       But the consolidated output should not show the suite `samples.LedgerReadIt`
 
-  Rule: A `ConsolidatedTest` module's output arguments choose the test command's outputs
+  Rule: A `ConsolidatedTest` module's output arguments choose the outputs of `scalatest/test`
 
     Background:
       Given the build has the test module `core.it`
@@ -169,9 +169,9 @@ Feature: Test command arguments set by a module
       When Priya runs the `ConsolidatedTest` module `smokeTests`
       Then the consolidated output should show the module `core.it`
 
-  Rule: The test command that a `ConsolidatedTest` module runs keeps its module folders in that module's own folder
+  Rule: `scalatest/test` run by a `ConsolidatedTest` module keeps its module folders in that module's own folder
 
-    Scenario: AC-012 The test command that a `ConsolidatedTest` module runs keeps a selected test module's folder under the `ConsolidatedTest` module's own folder
+    Scenario: AC-012 `scalatest/test` run by a `ConsolidatedTest` module keeps a selected test module's folder under the `ConsolidatedTest` module's own folder
       Given the build has the test module `core.it`
       And the `ConsolidatedTest` module `integrationTests` sets the module selector `core.it`
       When Priya runs the `ConsolidatedTest` module `integrationTests`
@@ -195,10 +195,10 @@ Feature: Test command arguments set by a module
     Scenario: AC-009 A `ConsolidatedTest` module that sets a thread count below 1 fails before any test runs
       Given the `ConsolidatedTest` module `integrationTests` sets a thread count of 0
       When Priya runs the `ConsolidatedTest` module `integrationTests`
-      Then the test command should fail
+      Then `scalatest/test` should fail
       But no tests should run
 
-  Rule: Mill's test tasks do not run the test command of a `ConsolidatedTest` module
+  Rule: Mill's test tasks do not run `scalatest/test` through a `ConsolidatedTest` module
 
     Scenario: AC-005 Mill's test tasks, run across the build, leave a `ConsolidatedTest` module's output unwritten
       Given the build has the test module `core.it`

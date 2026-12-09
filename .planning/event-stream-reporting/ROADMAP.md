@@ -4,7 +4,7 @@ No feature is released before the epic is complete. Behaviour a feature leaves t
 
 ## 6. Supported Mill releases
 
-Each release of the fork lists the Mill releases its integration tests passed on. On any other Mill release the test command warns, naming the running Mill version: on the console and in each progress file, before any test starts; and in each human-readable and JSON output (R-157). Any JSON root records that the release is unsupported. Beyond that warning, the test command's behaviour on such a release is undefined. Builds on features 2 and 5. Every later feature delivers its behaviour on every supported release.
+Each release of the fork lists the Mill releases its integration tests passed on. On any other Mill release `scalatest/test` warns, naming the running Mill version: on the console and in each progress file, before any test starts; and in each human-readable and JSON output (R-157). Any JSON root records that the release is unsupported. Beyond that warning, the behaviour of `scalatest/test` on such a release is undefined. Builds on features 2 and 5. Every later feature delivers its behaviour on every supported release.
 
 Enables:
 
@@ -19,13 +19,13 @@ Settles:
 
 Risks:
 
-- `decisions/test-command.md` "A release of the Mill plugin supports exactly the Mill releases its integration tests passed on, not a range." (Costs) and "On an unsupported Mill release, the test command warns on the console and in every file output…" (a linkage error below the built-against release)
+- `decisions/test-command.md` "A release of the Mill plugin supports exactly the Mill releases its integration tests passed on, not a range." (Costs) and "On an unsupported Mill release, `scalatest/test` warns on the console and in every file output…" (a linkage error below the built-against release)
 - `decisions/event-log-contract.md` "Every release of the Mill plugin is a release of the fork." (Costs)
 - `research/mill-command-lifetime.md` § 7
 
 ## 7. `--halt-on-failure`
 
-Under `--halt-on-failure`, once any node has failed (R-046c), the test command does not start any further selected module's tests. Each such module's tests are shown as not run. Builds on feature 5.
+Under `--halt-on-failure`, once any node has failed (R-046c), `scalatest/test` does not start any further selected module's tests. Each such module's tests are shown as not run. Builds on feature 5.
 
 Enables:
 
@@ -38,7 +38,7 @@ Settles:
 
 Risks:
 
-- `decisions/test-command.md` "`--halt-on-failure` stops the test command starting any further selected module's tests…" (Costs: timing decides which modules report) and "A selected test module whose tests cannot start counts as a failure…" (Costs)
+- `decisions/test-command.md` "`--halt-on-failure` stops `scalatest/test` starting any further selected module's tests…" (Costs: timing decides which modules report) and "A selected test module whose tests cannot start counts as a failure…" (Costs)
 
 ## 8. JVM runs that do not complete
 
@@ -46,8 +46,8 @@ When a JVM worker dies, the consolidated output still contains everything the ru
 
 - every scope and test a constructed suite registered shown; the test that ended the process shown;
 - the output captured from the streams of a worker that dies before its first task, or before any run exists in it, attached to the most specific node that can be identified (R-097b);
-- the test command compiles each module's test manifest from Mill's queue and claim files, and does not write a file of its own;
-- the test command gives the library the assigned test classes of each run's worker and of each worker in which no run existed, tied to the worker by its `processFolder`. A worker's assigned test classes are those its `claim.log` records or, where the module sets `testBatchFrameworkTasks`, the class list the test command gave the worker;
+- `scalatest/test` compiles each module's test manifest from Mill's queue and claim files, and does not write a file of its own;
+- `scalatest/test` gives the library the assigned test classes of each run's worker and of each worker in which no run existed, tied to the worker by its `processFolder`. A worker's assigned test classes are those its `claim.log` records or, where the module sets `testBatchFrameworkTasks`, the class list `scalatest/test` gave the worker;
 - each test class assigned to a run that did not finish, or to a worker in which no run existed, and not reported as a suite by any run, shown once by class name;
 - test classes left in a fork group's queue when its last worker ended shown as not run;
 - each test class a stopped run's worker claimed, and that no run reported as a suite, shown once by class name, as where the worker goes on claiming classes from Mill's test queue after its run was stopped.
@@ -57,7 +57,7 @@ Builds on features 2 and 3, and on [Failed nodes](https://github.com/jamesgorman
 Enables:
 
 - `SPECIFICATION.md` R-102 (a run that loses one of its processes), R-095a (suites, scopes and tests of a run that does not finish; test classes no run reported; test classes a stopped run never ran), R-130c and R-105 (test classes aborted with reason *not run*), R-106c (on a run that does not finish), R-073, R-097b (a process that ended before any run existed in it), R-144 (a run whose worker died)
-- `ARCHITECTURE-MODULES.md` § Consolidation library (Runs that do not complete: a run that loses one of its processes; Consolidation: R-095a on a run that does not finish), `ARCHITECTURE-MODULES.md` § Mill plugin (Test command: compiles each module's test manifest; Test manifest, on the JVM), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (a `processFolder` without an event log file is a worker in which no run existed), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Add a run and Add a process that ended before any run existed in it: the test classes the process was assigned; Add a test class), `ARCHITECTURE-DATA-FLOW.md` (the module's test classes, on the JVM; failure path)
+- `ARCHITECTURE-MODULES.md` § Consolidation library (Runs that do not complete: a run that loses one of its processes; Consolidation: R-095a on a run that does not finish), `ARCHITECTURE-MODULES.md` § Mill plugin (`scalatest/test`: compiles each module's test manifest; Test manifest, on the JVM), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (a `processFolder` without an event log file is a worker in which no run existed), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Add a run and Add a process that ended before any run existed in it: the test classes the process was assigned; Add a test class), `ARCHITECTURE-DATA-FLOW.md` (the module's test classes, on the JVM; failure path)
 
 Settles:
 
@@ -79,7 +79,7 @@ Risks:
 
 Progress output is written while the runs execute, as new data reaches it. It reports a summary of the number of suites and tests expected to run and how many of each have ended so far, by outcome, always with the most recent values. Progress output is written:
 
-- on stdout, with no `-o` or with `P` on `-o`: through the test command's Mill logging, redrawn in place where it can be;
+- on stdout, with no `-o` or with `P` on `-o`: through the Mill logging of `scalatest/test`, redrawn in place where it can be;
 - in the file `-fP <path>` names.
 
 Builds on features 5, 8 and 16.
@@ -87,7 +87,7 @@ Builds on features 5, 8 and 16.
 Enables:
 
 - `SPECIFICATION.md` R-048 (`P`), R-049a (`-fP`), R-090a–R-090e, R-089, R-091, R-153 (progress with JSON; progress on stdout and in a file), R-077, R-163, R-164, R-165, R-166 and R-147 (a progress file), R-050a (the nested tasks' prefix)
-- `ARCHITECTURE-MODULES.md` § Consolidation library (Writers: progress), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Start: the summary's sink on stdout; a progress file's sink), `ARCHITECTURE-DATA-FLOW.md` (progress output on stdout through the test command's Mill logging; each output a `-f` names: progress)
+- `ARCHITECTURE-MODULES.md` § Consolidation library (Writers: progress), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Start: the summary's sink on stdout; a progress file's sink), `ARCHITECTURE-DATA-FLOW.md` (progress output on stdout through the Mill logging of `scalatest/test`; each output a `-f` names: progress)
 
 Settles:
 
@@ -97,7 +97,7 @@ Settles:
   - colours: each part, a word and its count, has the colour of a line of its kind whatever the count, 0 included: `<aborted> aborted` and `failed <failed>` red, `succeeded <succeeded>` green, `canceled <canceled>`, `ignored <ignored>` and `pending <pending>` yellow. Every other character is cyan.
 - How progress output counts before a run's event stream ends, where attribution and the suites its end aborts are not yet decided. One function produces the summary line's counts, text and colours by counting over the assembled tree, so it needs every run's event stream to have ended. So that its last output equals the summary line (R-141), progress output counts events as they arrive, and keeps those counts separate from the changes that a run's end makes. A run's end removes the run's attributed suites and tests from the counts, and aborts each of the run's suites that is still open. This feature must show that, once every stream has ended, progress output's counts equal that function's.
 - What a progress file contains, where nothing can be redrawn in place (R-089).
-- Whether Mill's progress summary still shows under `--ticker true` while the test command runs. [Root output - Nested evaluations' logger](https://github.com/jamesgorman2/scalatest/issues/376), a task of [Root output](https://github.com/jamesgorman2/scalatest/issues/368), made the nested evaluations' logger (`CapturingLogger`) stop forwarding nested tasks' `logPrefixedLine` writes to Mill's prompt; the summary was not checked, since that needs a real terminal. This feature must confirm it and keep the summary showing.
+- Whether Mill's progress summary still shows under `--ticker true` while `scalatest/test` runs. [Root output - Nested evaluations' logger](https://github.com/jamesgorman2/scalatest/issues/376), a task of [Root output](https://github.com/jamesgorman2/scalatest/issues/368), made the nested evaluations' logger (`CapturingLogger`) stop forwarding nested tasks' `logPrefixedLine` writes to Mill's prompt; the summary was not checked, since that needs a real terminal. This feature must confirm it and keep the summary showing.
 
 Risks:
 
@@ -125,12 +125,12 @@ Risks:
 
 ## 11. Scala.js under `NodeJs`
 
-The test command runs Scala.js modules whose JS environment is `NodeJs`, and fails before any test starts on any JS environment other than `NodeJs` and `JsDom` (`JsDom` until feature 12 too):
+`scalatest/test` runs Scala.js modules whose JS environment is `NodeJs`, and fails before any test starts on any JS environment other than `NodeJs` and `JsDom` (`JsDom` until feature 12 too):
 
 - core's structure wrapper, emitter and encoder on Scala.js; the `runStarted` event carries the VM's PID; the test event log is the module's one event log file, named by the runner argument and written with Node's synchronous `fs`;
 - the plugin's Scala.js launcher (a C program in a job object on Windows, built by the plugin's Mill build and shipped in its jar; a `/bin/sh` script that `exec`s on Linux and macOS) swapped into `jsEnvConfig` in the plugin's own evaluation of the module's test task;
 - the launcher's header gives each VM's PID and start time, ending the run's stream on the VM's exit and tying its stdout and stderr files to the run; a VM that dies before any run exists in it is shown as R-097b states;
-- the module's test manifest: the test classes the test command learns before it evaluates the module's test task and keeps in memory, all assigned to the module's one process and shown as feature 8 shows a JVM worker's.
+- the module's test manifest: the test classes `scalatest/test` learns before it evaluates the module's test task and keeps in memory, all assigned to the module's one process and shown as feature 8 shows a JVM worker's.
 
 Builds on features 5 and 8.
 
@@ -141,11 +141,11 @@ Enables:
 
 Settles:
 
-- How the test command meets R-044 under Mill's own test task run with the plugin's `TaskCtx`, on Scala.js and, in feature 13, Native (`ARCHITECTURE.md` is silent; `research/native-stdio-wrapper.md` § 4 records Mill's own results line).
+- How `scalatest/test` meets R-044 under Mill's own test task run with the plugin's `TaskCtx`, on Scala.js and, in feature 13, Native (`ARCHITECTURE.md` is silent; `research/native-stdio-wrapper.md` § 4 records Mill's own results line).
 - The C toolchain that cross-compiles the Windows launcher (`decisions/architecture-library-and-modules.md` "The Mill plugin is built by its own Mill build in this repo." Costs).
 - The names of each launcher's file pair in the launcher folder.
-- How the test command learns a Scala.js module's test classes before it evaluates Mill's test task, so that they are the classes that task runs (`ARCHITECTURE-DATA-FLOW.md`: "from test classes it learns itself"). Unproven: if no way is found, R-095a cannot be met on Scala.js, and `SPECIFICATION.md` § Scope needs that exception.
-- Whether class globs that select no test fail the test command on Scala.js. Mill's own Scala.js `testOnly` does not check for a matching test and passes (`mill.scalajslib.ScalaJSModule`'s `testTask` in `com.lihaoyi:mill-libs-scalajslib_3:1.3.1`).
+- How `scalatest/test` learns a Scala.js module's test classes before it evaluates Mill's test task, so that they are the classes that task runs (`ARCHITECTURE-DATA-FLOW.md`: "from test classes it learns itself"). Unproven: if no way is found, R-095a cannot be met on Scala.js, and `SPECIFICATION.md` § Scope needs that exception.
+- Whether class globs that select no test fail `scalatest/test` on Scala.js. Mill's own Scala.js `testOnly` does not check for a matching test and passes (`mill.scalajslib.ScalaJSModule`'s `testTask` in `com.lihaoyi:mill-libs-scalajslib_3:1.3.1`).
 
 Risks:
 
@@ -161,7 +161,7 @@ Risks:
 
 ## 12. Scala.js under `JsDom`
 
-The test command also runs Scala.js modules whose JS environment is `JsDom`. Each run writes its test event log's events as framed lines with the window's `console.log`, each carrying the framing prefix, the test command's nonce from the runner argument and the run's own ID from the `runStarted` event; event log reading takes them from the launcher's stdout file, and every other line is the process's ordinary output, captured against the run whose events the file contains. Builds on feature 11.
+`scalatest/test` also runs Scala.js modules whose JS environment is `JsDom`. Each run writes its test event log's events as framed lines with the window's `console.log`, each carrying the framing prefix, the nonce of the run of `scalatest/test` from the runner argument and the run's own ID from the `runStarted` event; event log reading takes them from the launcher's stdout file, and every other line is the process's ordinary output, captured against the run whose events the file contains. Builds on feature 11.
 
 Enables:
 
@@ -180,12 +180,12 @@ Risks:
 
 ## 13. Scala Native
 
-The test command runs Native modules:
+`scalatest/test` runs Native modules:
 
 - core's structure wrapper, emitter and encoder on Native; the `runStarted` event carries the binary's PID and start time; the test event log is the module's one event log file, named by the runner argument and written through `FileOutputStream`;
 - a Native launcher per module, compiled with the module's `nativeClang` with the launcher folder and real binary's path compiled in, swapped into `nativeLink`; it starts `<CROSSCOMPILING_EMULATOR words> <binary> <port>` and writes the binary's stdout and stderr to its own files, headed with the binary's PID and start time;
 - the module's test manifest, as feature 11;
-- a binary that crashes fails the test command, though Mill's own task passes it.
+- a binary that crashes fails `scalatest/test`, though Mill's own task passes it.
 
 Builds on features 8 and 11.
 
@@ -196,15 +196,15 @@ Enables:
 
 Settles:
 
-- Whether a module's compiled launcher is reused across test commands (`decisions/architecture-running-tests.md` "Every Native test binary starts through a launcher…" Costs). Any reuse still writes the launcher into the module's launcher folder, which the test command creates afresh for each test command (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin).
-  - How the test command learns a Native module's test classes before it evaluates Mill's test task, so that they are the classes that task runs (`ARCHITECTURE-DATA-FLOW.md`: "from test classes it learns itself"). Unproven: if no way is found, R-095a cannot be met on Native, and `SPECIFICATION.md` § Scope needs that exception.
-- Whether class globs that select no test fail the test command on Native. Mill's own Native `testOnly` does not check for a matching test and passes (`mill.scalanativelib.ScalaNativeModule`'s `testTask` in `com.lihaoyi:mill-libs-scalanativelib_3:1.3.1`).
+- Whether a module's compiled launcher is reused across runs of `scalatest/test` (`decisions/architecture-running-tests.md` "Every Native test binary starts through a launcher…" Costs). Any reuse still writes the launcher into the module's launcher folder, which `scalatest/test` creates afresh on each run (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin).
+  - How `scalatest/test` learns a Native module's test classes before it evaluates Mill's test task, so that they are the classes that task runs (`ARCHITECTURE-DATA-FLOW.md`: "from test classes it learns itself"). Unproven: if no way is found, R-095a cannot be met on Native, and `SPECIFICATION.md` § Scope needs that exception.
+- Whether class globs that select no test fail `scalatest/test` on Native. Mill's own Native `testOnly` does not check for a matching test and passes (`mill.scalanativelib.ScalaNativeModule`'s `testTask` in `com.lihaoyi:mill-libs-scalanativelib_3:1.3.1`).
 
 Risks:
 
 - `decisions/architecture-running-tests.md` "The test manifest is compiled from Mill's test queue and claim files on the JVM…" (Costs: no prototype has learned a module's test classes ahead of Mill's test task)
 - `decisions/architecture-running-tests.md` "Every Native test binary starts through a launcher compiled with the module's toolchain…" (Costs: compiled per module; run only on Linux, `--no-daemon`, host architecture)
-- `decisions/test-command.md` "A run that did not complete fails the test command, even where Mill's test task passes it." (Costs)
+- `decisions/test-command.md` "A run that did not complete fails `scalatest/test`, even where Mill's test task passes it." (Costs)
 - `decisions/architecture-running-tests.md` "The plugin installs each launcher by replacing a task's value…" (Costs: `testReportXml` must also be replaced)
 - `research/native-stdio-wrapper.md` § 4 (Mill's results line; exit status after a crash), § 7 (another architecture under its emulator; Windows crash exit status)
 - `research/mill-test-without-module-trait.md` § 8 (Native on Linux not run)
@@ -243,5 +243,5 @@ Risks:
 - Arguments given on the `mill` command that names a `ConsolidatedTest` module, added to the arguments the module sets. Until then, a `mill` command that names a `ConsolidatedTest` module takes no further arguments.
 - A marker trait with which users declare a suite of their own that exists only to run another suite's tests, so that a declared suite that ran and has no closing event is not aborted and does not abort a run that reported that it completed. Until then, every suite that ran and has no closing event is aborted, whoever created the suite, and it aborts a run that reported that it completed unless `SPECIFICATION.md` R-102 exempts it from doing so.
 - Showing a test that ran more than once, such as one a retry wrapper reruns, as one line in the human-readable output. Each time it ran is shown as its own line.
-- Mill retrying the test command's nested evaluation of the modules' tests, as where another launcher shares the daemon (`decisions/architecture-running-tests.md`). The retried tests run a second time into the same consolidation.
+- Mill retrying the nested evaluation of the modules' tests that `scalatest/test` runs, as where another launcher shares the daemon (`decisions/architecture-running-tests.md`). The retried tests run a second time into the same consolidation.
 - Distinguishing suites that share a suite name but have different IDs, and relating runs of one suite ID under different suite names, in both the human-readable and JSON outputs. Siblings are ordered by suite name (R-105), so the former interleave indistinguishably by start order and the latter are not recognisable as the same suite.

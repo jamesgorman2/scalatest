@@ -20,7 +20,7 @@ Decisions behind `../SPECIFICATION.md` on what a test event log carries, who may
 
 **Reasoning** The emitter and its reader ship in the same release, so the format can change in any release without any reader decoding more than one.
 
-**Costs** A test module on another release of the fork fails the test command (`../SPECIFICATION.md` R-167).
+**Costs** A test module on another release of the fork fails `scalatest/test` (`../SPECIFICATION.md` R-167).
 
 **Settled by** [What is the contract between the emitter and the consolidation library?](https://github.com/jamesgorman2/scalatest/issues/24).
 

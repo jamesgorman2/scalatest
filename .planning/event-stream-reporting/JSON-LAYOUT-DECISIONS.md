@@ -6,7 +6,7 @@ Decisions behind the layout of the JSON output that [../../mill-plugin/consolida
 
 **Alternatives** Writing each node's events with every field, as ScalaTest 3.2.20's JSON lines do, repeats each event's suite name, suite ID and suite class name, and carries ordinals, formatters and rerunners, which only restate the order the tree already gives or mean nothing outside the run that wrote them.
 
-**Reasoning** Every reader of the JSON output is an agent that started the test command. Each such reader needs a node's state and its place, and the tree gives the place. One record per node, with one key per value, gives that state without the reader replaying events, and keeps the output small enough for an agent to read whole.
+**Reasoning** Every reader of the JSON output is an agent that started `scalatest/test`. Each such reader needs a node's state and its place, and the tree gives the place. One record per node, with one key per value, gives that state without the reader replaying events, and keeps the output small enough for an agent to read whole.
 
 **Costs** The JSON output does not hold every field of every event, and a tool that reads only the JSON cannot recover the order of events across nodes.
 
@@ -65,7 +65,7 @@ Decisions behind the layout of the JSON output that [../../mill-plugin/consolida
 **Alternatives**
 
 - Ordering top-level suites as their run started or discovered them changes between runs of the same build, since discovery order and parallel scheduling are not declared anywhere.
-- Ordering modules as the module selectors gave them makes one build's output depend on how the test command was invoked, and leaves the order of a module two selectors share undefined.
+- Ordering modules as the module selectors gave them makes one build's output depend on how `scalatest/test` was invoked, and leaves the order of a module two selectors share undefined.
 - Ordering by a locale's collation gives a different order on machines with different locales.
 - Ordering case-insensitively, even with a `String.compareTo` tie-break, rests on case folding. Outside ASCII, case folding differs between languages' libraries, so a reader cannot reproduce the order without Java's exact rules.
 - Natural-number ordering, which puts `Suite2` before `Suite10`, has no standard definition. Implementations differ on leading zeros, signs, decimal points and non-ASCII digits, so a reader cannot reproduce the order without the writer's exact rules.

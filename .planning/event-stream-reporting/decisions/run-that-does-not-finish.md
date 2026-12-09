@@ -1,6 +1,6 @@
 # Decisions: a run that does not finish
 
-Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, what the consolidated output holds when a run's process dies or the test command is interrupted, and what aborts a run that reported that it completed.
+Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, what the consolidated output holds when a run's process dies or `scalatest/test` is interrupted, and what aborts a run that reported that it completed.
 
 ## When a run's process dies, the consolidated output holds everything the run handed to the operating system before it died.
 
@@ -24,7 +24,7 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 **Alternatives**
 
 - Starting a run at its first task drops from the output a worker that dies before its first task.
-- Counting every runner constructed while the test command executes tests also counts another module's discovery runner, against `../SPECIFICATION.md` R-072a.
+- Counting every runner constructed while `scalatest/test` executes tests also counts another module's discovery runner, against `../SPECIFICATION.md` R-072a.
 
 **Reasoning** A worker that dies before its first task is still a failure the reader must see (`../SPECIFICATION.md` R-102), and defining a run by its purpose leaves out every discovery runner, whenever it is constructed.
 
@@ -40,14 +40,14 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 
 ---
 
-## The test command does not behave specially when interrupted (`../SPECIFICATION.md` R-069).
+## `scalatest/test` does not behave specially when interrupted (`../SPECIFICATION.md` R-069).
 
 **Alternatives**
 
-- A placeholder JSON file written when the test command starts tells a reader nothing, since nothing but the test command consolidates its runs.
+- A placeholder JSON file written when `scalatest/test` starts tells a reader nothing, since nothing but `scalatest/test` consolidates its runs.
 - A JVM shutdown hook writing partial results would tell a user who pressed Ctrl-C only what they already know: they killed the tests.
 
-**Reasoning** After Ctrl-C, Mill does not give the test command's body control again (`../research/mill-command-lifetime.md` § 5.1, § 5.2).
+**Reasoning** After Ctrl-C, Mill does not give the body of `scalatest/test` control again (`../research/mill-command-lifetime.md` § 5.1, § 5.2).
 
 **Costs** A CI timeout that sends SIGTERM does not get partial results.
 
@@ -68,9 +68,9 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 - Each run sending its whole intended tree before running anything is impossible under Mill's test queue, where no worker knows which suites it will claim.
 - Showing nothing for a suite no run constructed leaves no record of the classes a process was to run when it dies before reporting them.
 
-**Reasoning** Only a run knows a suite's scopes and tests, and only once it constructs the suite; the test command knows every test class before any test starts. A test class no run reported is therefore shown by name, as not run (`../SPECIFICATION.md` R-095a). The user must rerun it anyway, so its structure would tell them little.
+**Reasoning** Only a run knows a suite's scopes and tests, and only once it constructs the suite; `scalatest/test` knows every test class before any test starts. A test class no run reported is therefore shown by name, as not run (`../SPECIFICATION.md` R-095a). The user must rerun it anyway, so its structure would tell them little.
 
-**Costs** A test class no run reported does not show nested suites, scopes or tests, so a reader cannot tell from the output how many tests were not run. The test command must compile a test manifest to supply those classes (`architecture-running-tests.md` "The test manifest is compiled from Mill's test queue and claim files on the JVM…").
+**Costs** A test class no run reported does not show nested suites, scopes or tests, so a reader cannot tell from the output how many tests were not run. `scalatest/test` must compile a test manifest to supply those classes (`architecture-running-tests.md` "The test manifest is compiled from Mill's test queue and claim files on the JVM…").
 
 **Settled by**
 
@@ -87,7 +87,7 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 
 **Reasoning** ScalaTest sends no `SuiteStarting` or `SuiteCompleted` for a suite whose `run` is called directly, so that suite's missing closing event is ordinary ScalaTest behaviour, not a lost process. A run whose process dies while a suite that was never opened is running is still aborted with reason *process failed*, because the run does not finish or loses that process. In a run that reported that it completed, the test or suite that runs a suite that was never opened has a closing event of its own. The absence of that closing event still aborts the run.
 
-**Costs** `../SPECIFICATION.md` R-102 exempts a suite that was never opened from aborting a run that reported that it completed, so the consolidation must tell whether each suite with no closing event was opened. A suite that was never opened and has no closing event is still reported as aborted (`../SPECIFICATION.md` R-095b), so it still fails its module and the test command.
+**Costs** `../SPECIFICATION.md` R-102 exempts a suite that was never opened from aborting a run that reported that it completed, so the consolidation must tell whether each suite with no closing event was opened. A suite that was never opened and has no closing event is still reported as aborted (`../SPECIFICATION.md` R-095b), so it still fails its module and `scalatest/test`.
 
 **Settled by** [Does a suite that a test ran abort its completed run with reason process failed?](https://github.com/jamesgorman2/scalatest/issues/403).
 
@@ -99,12 +99,12 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 
 **Alternatives**
 
-- Treating a run whose worker ends without writing the worker's result for Mill, after the run reported that it completed, as a run that loses one of its processes fails no node until `../ROADMAP.md` § "8. JVM runs that do not complete" is built. Until then, the test command passes although the worker died.
-- Failing the test command directly for a worker that dies fails it where no node has failed, so the output shows nothing that failed.
+- Treating a run whose worker ends without writing the worker's result for Mill, after the run reported that it completed, as a run that loses one of its processes fails no node until `../ROADMAP.md` § "8. JVM runs that do not complete" is built. Until then, `scalatest/test` passes although the worker died.
+- Failing `scalatest/test` directly for a worker that dies fails it where no node has failed, so the output shows nothing that failed.
 
-**Reasoning** A worker that ends without writing its result for Mill has died. A run that reported that it completed before its worker died is therefore treated like a run that does not finish, and is aborted with reason *process failed*. The run's node then fails the test command, as any failed node does.
+**Reasoning** A worker that ends without writing its result for Mill has died. A run that reported that it completed before its worker died is therefore treated like a run that does not finish, and is aborted with reason *process failed*. The run's node then fails `scalatest/test`, as any failed node does.
 
-**Costs** A run that reported that it completed, and whose every suite, scope and test has a closing event, is shown as aborted. The consolidation must learn from the test command whether each worker wrote its result for Mill.
+**Costs** A run that reported that it completed, and whose every suite, scope and test has a closing event, is shown as aborted. The consolidation must learn from `scalatest/test` whether each worker wrote its result for Mill.
 
 **Settled by** [Does a completed run whose test worker ends without writing its result fail?](https://github.com/jamesgorman2/scalatest/issues/404).
 

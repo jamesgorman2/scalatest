@@ -18,13 +18,13 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 
 ---
 
-## Under the test command, Mill's own console results for a module's tests are replaced by the consolidated output.
+## Under `scalatest/test`, Mill's own console results for a module's tests are replaced by the consolidated output.
 
 **Alternatives** Leaving Mill's list of failed tests, its test progress and ScalaTest's end-of-run summary on the console does not need Mill's test task to change, but each speaks for one run and misleads when several runs are active.
 
 **Reasoning** Progress output and human-readable output report every run of the command at once, so a second per-run account of the same results adds only repetition in another format (`../SPECIFICATION.md` R-044).
 
-**Costs** The test command's result does not list the failed tests, so a tool reading Mill's failure report sees only that the test command failed.
+**Costs** The result of `scalatest/test` does not list the failed tests, so a tool reading Mill's failure report sees only that `scalatest/test` failed.
 
 **Settled by** [Under the plugin, what happens to each run's own reporter output and raw worker output?](https://github.com/jamesgorman2/scalatest/issues/23).
 
@@ -89,7 +89,7 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 - Requiring Mill's `--ticker false` makes the user pass it on every command, since the plugin cannot set it.
 - Whole lines alone do not give a live sense of a long run's progress.
 
-**Reasoning** `Task.log.ticker` and `Task.log` are public and not annotated: Mill rewrites the ticker's detail in place on the test command's own prompt line, and clears and redraws its prompt around `Task.log` lines without leaving a stale prompt. The test command runs every selected module's tests in one evaluation nested inside it, and the summary survives that evaluation only when the evaluation logs through the command's `Task.log`, which keys every nested task's prompt line to sort after the command's. Logged otherwise, nested tasks' lines hide the summary or take the command's prompt line, against `../SPECIFICATION.md` R-089 and R-091.
+**Reasoning** `Task.log.ticker` and `Task.log` are public and not annotated: Mill rewrites the ticker's detail in place on `scalatest/test`'s own prompt line, and clears and redraws its prompt around `Task.log` lines without leaving a stale prompt. `scalatest/test` runs every selected module's tests in one evaluation nested inside it, and the summary survives that evaluation only when the evaluation logs through the command's `Task.log`, which keys every nested task's prompt line to sort after the command's. Logged otherwise, nested tasks' lines hide the summary or take the command's prompt line, against `../SPECIFICATION.md` R-089 and R-091.
 
 **Costs** The summary is cut to the console width and is gone once the nested evaluation returns, and under Windows pseudo-consoles Mill has lost `Task.log` lines in some runs, against R-091. R-089 rests on prompt ordering in `mill.internal`, outside Mill's compatibility promise, and the console lines of the nested evaluation's tasks carry the prefix `1-<n>]` instead of `<n>]` (R-050a).
 
@@ -107,14 +107,14 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 
 ---
 
-## Mill's line `[error] <task> task failed` for a task that the test command runs is dropped, neither shown on the console nor captured (`../SPECIFICATION.md` R-170).
+## Mill's line `[error] <task> task failed` for a task that `scalatest/test` runs is dropped, neither shown on the console nor captured (`../SPECIFICATION.md` R-170).
 
 **Alternatives**
 
-- Capturing each line against the task's node repeats the failure that the test command already attaches to the module. That failure names the same task and adds its error.
+- Capturing each line against the task's node repeats the failure that `scalatest/test` already attaches to the module. That failure names the same task and adds its error.
 - Leaving each line on Mill's console puts it among Mill's progress lines and outside the consolidated output. This epic exists to keep output out of Mill's console.
 
-**Reasoning** Each line reports only that a named task failed. The test command attaches a failure to the module whose check or tests the failed task stopped. That failure names the task and holds its error. Dropping Mill's line therefore loses nothing that the consolidated output does not already hold.
+**Reasoning** Each line reports only that a named task failed. `scalatest/test` attaches a failure to the module whose check or tests the failed task stopped. That failure names the task and holds its error. Dropping Mill's line therefore loses nothing that the consolidated output does not already hold.
 
 **Costs** A task that writes the exact text of Mill's line itself loses that line. A reader of Mill's console no longer sees which task failed until the consolidated output is written.
 
@@ -124,19 +124,19 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 
 ---
 
-## While the consolidation is open, what Mill writes to standard output or standard error on the test command's own thread, or in work that the thread hands to Mill's task pool, is captured against the root (`../SPECIFICATION.md` R-050a).
+## While the consolidation is open, what Mill writes to standard output or standard error on `scalatest/test`'s own thread, or in work that the thread hands to Mill's task pool, is captured against the root (`../SPECIFICATION.md` R-050a).
 
 **Alternatives**
 
-- Leaving the test command's own writes on the test command's own thread and its pool work uncaptured keeps Mill's output on the console, but leaves the test command's own output outside the consolidated output (`../SPECIFICATION.md` R-097a).
-- Telling Mill's writes apart from the test command's own is impossible: both reach the same `System.out`, `System.err` and `Console` on the same threads.
+- Leaving `scalatest/test`'s own writes on `scalatest/test`'s own thread and its pool work uncaptured keeps Mill's output on the console, but leaves `scalatest/test`'s own output outside the consolidated output (`../SPECIFICATION.md` R-097a).
+- Telling Mill's writes apart from `scalatest/test`'s own is impossible: both reach the same `System.out`, `System.err` and `Console` on the same threads.
 
-**Reasoning** Capturing the test command's own output on the test command's own thread and its pool work captures everything written there. The root is the only node that the test command's own output can be tied to.
+**Reasoning** Capturing `scalatest/test`'s own output on `scalatest/test`'s own thread and its pool work captures everything written there. The root is the only node that `scalatest/test`'s own output can be tied to.
 
-**Costs** What Mill writes to standard output or standard error on the test command's own thread and its pool work leaves Mill's console and appears only under the root, once the consolidated output is written.
+**Costs** What Mill writes to standard output or standard error on `scalatest/test`'s own thread and its pool work leaves Mill's console and appears only under the root, once the consolidated output is written.
 
 **Settled by** per conversation
 
-**See** `TestCommand.withOwnStreamsCaptured` in `mill-plugin/plugin/src/org/scalatest/mill/TestCommand.scala`. It runs the test command's body under Mill's `SystemStreamsUtils.withStreams`, which binds `System.out`, `System.err`, Scala `Console` and `os.Inherit` for the test command's thread and for the work that thread hands to Mill's task pool.
+**See** `TestCommand.withOwnStreamsCaptured` in `mill-plugin/plugin/src/org/scalatest/mill/TestCommand.scala`. It runs the body of `scalatest/test` under Mill's `SystemStreamsUtils.withStreams`, which binds `System.out`, `System.err`, Scala `Console` and `os.Inherit` for the thread of `scalatest/test` and for the work that thread hands to Mill's task pool.
 
 ---

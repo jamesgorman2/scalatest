@@ -1,8 +1,8 @@
 # Architecture decisions: running a module's tests
 
-Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's tests under Mill, which processes it starts them through, how it knows the test classes each took, and how a `ConsolidatedTest` module runs the test command, oldest first.
+Decisions behind `../ARCHITECTURE.md` on how `scalatest/test` runs each module's tests under Mill, which processes it starts them through, how it knows the test classes each took, and how a `ConsolidatedTest` module runs `scalatest/test`, oldest first.
 
-## The test command runs every selected module's tests in one nested evaluation of its own with fail-fast off, rather than relying on Mill's `--keep-going`.
+## `scalatest/test` runs every selected module's tests in one nested evaluation of its own with fail-fast off, rather than relying on Mill's `--keep-going`.
 
 **Alternatives**
 
@@ -106,7 +106,7 @@ Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's
 
 **Reasoning** With a launcher in the binary's place, on Windows and Linux, nothing the binary wrote reached the console, whether written from Scala, through C `stdio`, by a child process sharing the binary's stdio, or before `abort()`. The plugin read that output from the files, each stream in order. A launcher compiled with the module's `nativeClang`, which starts `<emulator words> <binary> <port>` itself, did the same under `qemu-user`. Its header gives the PID and start time of a binary that dies before any run exists in it, which no test event log carries.
 
-**Costs** The test command compiles a launcher for every Native module it runs. The compiled launcher has run only on Linux, under `--no-daemon` and for the host's architecture, never on Windows or macOS, and none has yet run with a header or with its paths compiled in.
+**Costs** `scalatest/test` compiles a launcher for every Native module it runs. The compiled launcher has run only on Linux, under `--no-daemon` and for the host's architecture, never on Windows or macOS, and none has yet run with a header or with its paths compiled in.
 
 **Settled by**
 
@@ -125,11 +125,11 @@ Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's
 **Alternatives**
 
 - Each run writing the classes it is given into its own test event log records nothing for a process that dies before its runner is constructed.
-- A manifest file the test command writes before any test process starts, with an entry per fork group, repeats what the queue already records and cannot say which worker of the group took a class.
+- A manifest file `scalatest/test` writes before any test process starts, with an entry per fork group, repeats what the queue already records and cannot say which worker of the group took a class.
 
-**Reasoning** On the JVM the test command lays out each fork group's queue before it starts any worker, and each claim a worker makes is a file in the `processFolder` the test command started it in. Those files are on disk whatever the worker then does, so a class no run reported is tied to the worker that claimed it, and a class no worker claimed is still in its queue. On Scala.js and Native, Mill's test task gives a module one run in one process, so the test classes the test command knows are that process's.
+**Reasoning** On the JVM `scalatest/test` lays out each fork group's queue before it starts any worker, and each claim a worker makes is a file in the `processFolder` `scalatest/test` started it in. Those files are on disk whatever the worker then does, so a class no run reported is tied to the worker that claimed it, and a class no worker claimed is still in its queue. On Scala.js and Native, Mill's test task gives a module one run in one process, so the test classes `scalatest/test` knows are that process's.
 
-**Costs** The manifest rests on Mill's `@internal` queue and claim layout. On Scala.js and Native the test command must learn the module's test classes itself, ahead of Mill's test task, which no prototype has tried.
+**Costs** The manifest rests on Mill's `@internal` queue and claim layout. On Scala.js and Native `scalatest/test` must learn the module's test classes itself, ahead of Mill's test task, which no prototype has tried.
 
 **Settled by** per conversation
 
@@ -143,13 +143,13 @@ Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's
 
 ---
 
-## Inside the nested evaluation, each selected JVM test module's tests run in an anonymous task the test command builds for the module, downstream of only that module's inputs.
+## Inside the nested evaluation, each selected JVM test module's tests run in an anonymous task `scalatest/test` builds for the module, downstream of only that module's inputs.
 
 **Alternatives** Running each module's tests in the command's body once the nested evaluation has evaluated every module's inputs holds every module's tests until the slowest module compiles, against `../SPECIFICATION.md` R-056b.
 
 **Reasoning** On Mill 1.3.1, in four cold runs, each module's anonymous task started 0.01 s to 0.18 s after the module's own compile. The anonymous task of a module that compiled 15 s after another module's compile had failed still ran. No worker's output reached the console on any worker path: queue workers forked through `fork.async`, a queue worker on the anonymous task's own thread, and batch workers.
 
-**Costs** An anonymous task does not have a `dest` and runs under Mill's filesystem checker, so the module run must turn the checker off to write the module folder. A module whose inputs fail never runs its anonymous task, so the test command learns that module's failure only from the nested evaluation's results, and does not learn of such a failure where the nested evaluation throws.
+**Costs** An anonymous task does not have a `dest` and runs under Mill's filesystem checker, so the module run must turn the checker off to write the module folder. A module whose inputs fail never runs its anonymous task, so `scalatest/test` learns that module's failure only from the nested evaluation's results, and does not learn of such a failure where the nested evaluation throws.
 
 **Settled by** [Many modules in one test command - The fail-fast-off nested evaluation on Mill 1.3.1](https://github.com/jamesgorman2/scalatest/issues/242).
 
@@ -157,15 +157,15 @@ Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's
 
 ---
 
-## A `ConsolidatedTest` module runs the test command through an exclusive evaluator command of its own.
+## A `ConsolidatedTest` module runs `scalatest/test` through an exclusive evaluator command of its own.
 
 **Alternatives**
 
-- A command that is not exclusive gets an `Evaluator` that fails at the test command's first use of it.
+- A command that is not exclusive gets an `Evaluator` that fails at the first use of it by `scalatest/test`.
 - A command of the root module, named for the group of tests, is a command, not the module that `../SPECIFICATION.md` R-126 requires.
 - An `ExternalModule` alias serves one fixed set of arguments that the plugin, not the build, defines.
 
-**Reasoning** Where a `mill` command names only a module, Mill runs a task only through the module's default task, so the command that runs the test command must be a command of the `ConsolidatedTest` module. The test command needs Mill's `Evaluator`, which Mill gives only to an exclusive command.
+**Reasoning** Where a `mill` command names only a module, Mill runs a task only through the module's default task, so the command that runs `scalatest/test` must be a command of the `ConsolidatedTest` module. `scalatest/test` needs Mill's `Evaluator`, which Mill gives only to an exclusive command.
 
 **Costs** Mill documents evaluator commands as experimental and suspected to change, although the API they use is under its binary-compatibility policy. A Mill release that changes evaluator commands can make every `mill` command of a build that defines a `ConsolidatedTest` module fail, including Mill's own test tasks and IDE and BSP import.
 

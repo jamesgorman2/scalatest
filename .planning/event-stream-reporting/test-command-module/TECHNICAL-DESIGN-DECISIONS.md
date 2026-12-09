@@ -1,4 +1,4 @@
-# Decisions: a module that sets a test command's arguments: technical design
+# Decisions: a module that sets the arguments of `scalatest/test`: technical design
 
 Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 
@@ -10,7 +10,7 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 - A module's `ClassTag` name is the declaring trait's name for a module declared in a trait, is the same for every value of a cross module, and is name-encoded.
 - A parameter of a Mill type on a method that is not inline puts the type in the plugin's bytecode, which breaks the plugin's unit tests, whose run-time classpath holds no Mill class beyond `mill-core-api-daemon`.
 
-**Reasoning** The expansion asks Mill for the module's name when the build runs, so it gives Mill's own name for every module the build can reference, including a cross module whose cross value is not a literal. The compiler does not emit an inline method, so neither the parameter's type nor the expansion puts a Mill type in the plugin's bytecode. `render` is the form in which the test command names a module.
+**Reasoning** The expansion asks Mill for the module's name when the build runs, so it gives Mill's own name for every module the build can reference, including a cross module whose cross value is not a literal. The compiler does not emit an inline method, so neither the parameter's type nor the expansion puts a Mill type in the plugin's bytecode. `render` is the form in which `scalatest/test` names a module.
 
 **Costs** A test of the module form of `select` runs in `plugin.millTest`, apart from the argument value's other tests, which run in `plugin.test`. Every object and class that holds an inline form is bound by **Free of Mill types** in `TECHNICAL-DESIGN.md` § Argument value.
 
@@ -26,7 +26,7 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 
 **Reasoning** With one parser, every refusal of a `ConsolidatedTest` module's arguments is the refusal that `mill scalatest/test` makes, with the same message. The plugin's internal argument types stay `private[mill]`, so the public API does not fix their shape.
 
-**Costs** Each argument makes a round trip through a string, so a `String` value that the test command's syntax reads as something else, such as a module selector that starts with `-` or a class glob that is `--`, is read as `mill scalatest/test` would read it.
+**Costs** Each argument makes a round trip through a string, so a `String` value that the syntax of `scalatest/test` reads as something else, such as a module selector that starts with `-` or a class glob that is `--`, is read as `mill scalatest/test` would read it.
 
 **Settled by** [What is the typed model of a test command shortcut's arguments?](https://github.com/jamesgorman2/scalatest/issues/434)
 
