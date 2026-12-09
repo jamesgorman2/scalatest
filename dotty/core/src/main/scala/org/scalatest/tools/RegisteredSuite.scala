@@ -19,6 +19,8 @@ import org.scalatest.events.SuiteStarting
 import org.scalatest.events.TestClassName
 import org.scalatest.events.TestName
 
+import java.util
+
 private[scalatest] enum TreeNode {
   case OfSuite
   case Scope(places: List[ScopePlace])
@@ -109,7 +111,7 @@ private[scalatest] final class RegisteredSuite(
   private val handedOffBeforeRemoval = new GuardedByEmitter(emitter, identitySet())
   private val closingEventsWithMessagesHandedOff = new GuardedByEmitter(emitter, identitySet())
 
-  private def identitySet(): java.util.Set[Event] = Collections.newSetFromMap(new IdentityHashMap[Event, java.lang.Boolean])
+  private def identitySet(): java.util.Set[Event] = Collections.newSetFromMap(new util.IdentityHashMap[Event, java.lang.Boolean])
 
   def isOf(suite: Suite): Boolean = instance eq suite
 
@@ -230,25 +232,22 @@ private[scalatest] final class RegisteredSuite(
   private def placeBy(suiteId: SuiteId): Unit = {
     emitter.assertLockHeld()
     startedIn match {
-      case Some(inRun: InRunOfSuite) if inRun.registration.suiteIdOfNode.get.contains(suiteId) => {
+      case Some(inRun: InRunOfSuite) if inRun.registration.suiteIdOfNode.get.contains(suiteId) =>
         val outer = inRun.registration
         suiteItIs.set(Some(outer.suiteItIs.get.getOrElse(outer)))
         nodePath.set(outer.nodePath.get)
         tableOfNode.set(outer.tableOfNode.get)
         executionsAbove.set(outer.executionsAbove.get)
-      }
-      case Some(inRun: InRunOfSuite) => {
+      case Some(inRun: InRunOfSuite) =>
         val outer = inRun.registration
         val executionOfOuter = outer.executionOfRun()
         val index = executionOfOuter.indexOfStartingSuite(suiteId)
         placeUnder(outer, outer.nodePath.get, NamedExecutions(outer.executionsAbove.get, executionOfOuter, Map.empty, None), suiteId, index)
-      }
-      case Some(inTest: InExecutionOfTest) => {
+      case Some(inTest: InExecutionOfTest) =>
         val outer = inTest.registration
         val index = inTest.execution.indexOfStartingSuite(suiteId)
         val testNode = outer.tableOfNode.get.flatMap(_.testsByName.get(inTest.scalaTestName))
         placeUnder(outer, testNode, inTest.executionsOfTest(), suiteId, index)
-      }
       case None => ()
     }
   }
@@ -265,10 +264,9 @@ private[scalatest] final class RegisteredSuite(
   def startExecutionOfRun(): Execution = {
     suiteItIs.get match {
       case Some(suite) => suite.executionOfRun()
-      case None if latestRunAwaitsItsStart.get => {
+      case None if latestRunAwaitsItsStart.get =>
         latestRunAwaitsItsStart.set(false)
         executionOfRun()
-      }
       case None => newRun()
     }
   }
@@ -363,10 +361,9 @@ private[scalatest] final class RegisteredSuite(
         val status =
           try runningInItsContext(run)
           catch {
-            case thrown: Throwable => {
+            case thrown: Throwable =>
               emitter.forget(RegisteredSuite.this)
               throw thrown
-            }
           }
         removedWhenCompleted(status)
         status
@@ -377,12 +374,11 @@ private[scalatest] final class RegisteredSuite(
   private def removedWhenCompleted(status: Status): Unit = {
     try status.whenCompleted(_ => emitter.forget(this))
     catch {
-      case thrown: Throwable => {
+      case thrown: Throwable =>
         // The suite's own `run` may have built `status`. If its `whenCompleted` throws, the callback may never run, so
         // the suite is forgotten here.
         emitter.forget(this)
         TestEventLogEmitter.keptFromCaller(throw thrown)
-      }
     }
   }
 
