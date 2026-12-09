@@ -41,7 +41,6 @@ object RefusedShortcutCode {
     ).mkString("\n")
 }
 
-/** Each test command shortcut definition that the refusal build holds. */
 enum RefusedShortcutDefinition(val code: RefusedShortcutCode) {
 
   case ChildModuleNamedModules
