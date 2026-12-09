@@ -2,27 +2,6 @@
 
 No feature is released before the epic is complete. Behaviour a feature leaves to a later one is undefined until that later feature, and a feature specifies it only where its own acceptance criteria need it.
 
-## 6. Supported Mill releases
-
-Each release of the fork lists the Mill releases its integration tests passed on. On any other Mill release `scalatest/test` warns, naming the running Mill version: on the console and in each progress file, before any test starts; and in each human-readable and JSON output (R-157). Any JSON root records that the release is unsupported. Beyond that warning, the behaviour of `scalatest/test` on such a release is undefined. Builds on features 2 and 5. Every later feature delivers its behaviour on every supported release.
-
-Enables:
-
-- `SPECIFICATION.md` R-157, R-158, § Scope (supported Mill releases)
-- `../../mill-plugin/consolidated.schema.json` `$defs/root` (a key recording whether the running Mill release is supported, which the schema does not yet carry)
-- `ARCHITECTURE-MODULES.md` § Mill plugin (integration tests under Mill's testkit), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Start: support status and warning)
-
-Settles:
-
-- Where a release records its supported Mill releases, and how CI runs the integration tests on each.
-- The key and form in which the JSON root records whether the build tool's running version is a supported Mill release (R-157).
-
-Risks:
-
-- `decisions/test-command.md` "A release of the Mill plugin supports exactly the Mill releases its integration tests passed on, not a range." (Costs) and "On an unsupported Mill release, `scalatest/test` warns on the console and in every file output…" (a linkage error below the built-against release)
-- `decisions/event-log-contract.md` "Every release of the Mill plugin is a release of the fork." (Costs)
-- `research/mill-command-lifetime.md` § 7
-
 ## 7. `--halt-on-failure`
 
 Under `--halt-on-failure`, once any node has failed (R-046c), `scalatest/test` does not start any further selected module's tests. Each such module's tests are shown as not run. Builds on feature 5.
@@ -237,6 +216,27 @@ Risks:
 
 - `decisions/capture-and-console.md` "Test output and worker output are told apart by their source…" (Costs: a C `printf` lands on a broader node; `research/js-native-structure-and-capture.md` § 4.2)
 
+
+## 6. Supported Mill releases
+
+Each release of the fork lists the Mill releases its integration tests passed on. On any other Mill release `scalatest/test` warns, naming the running Mill version: on the console and in each progress file, before any test starts; and in each human-readable and JSON output (R-157). Any JSON root records that the release is unsupported. Beyond that warning, the behaviour of `scalatest/test` on such a release is undefined. Builds on features 2 and 5. Every later feature delivers its behaviour on every supported release.
+
+Enables:
+
+- `SPECIFICATION.md` R-157, R-158, § Scope (supported Mill releases)
+- `../../mill-plugin/consolidated.schema.json` `$defs/root` (a key recording whether the running Mill release is supported, which the schema does not yet carry)
+- `ARCHITECTURE-MODULES.md` § Mill plugin (integration tests under Mill's testkit), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Start: support status and warning)
+
+Settles:
+
+- Where a release records its supported Mill releases, and how CI runs the integration tests on each.
+- The key and form in which the JSON root records whether the build tool's running version is a supported Mill release (R-157).
+
+Risks:
+
+- `decisions/test-command.md` "A release of the Mill plugin supports exactly the Mill releases its integration tests passed on, not a range." (Costs) and "On an unsupported Mill release, `scalatest/test` warns on the console and in every file output…" (a linkage error below the built-against release)
+- `decisions/event-log-contract.md` "Every release of the Mill plugin is a release of the fork." (Costs)
+- `research/mill-command-lifetime.md` § 7
 
 ## Deferred
 
