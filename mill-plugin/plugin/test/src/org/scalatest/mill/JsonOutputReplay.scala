@@ -17,7 +17,7 @@ private[mill] object JsonOutputReplay {
 
   def of(module: ModuleName, eventLog: String, json: JsonOutputRoot): String = {
     val moduleNode = json.moduleNode(module)
-    // In the order the test command reads its clock: as the consolidation starts, as the module starts and ends, and
+    // In the order `scalatest/test` reads its clock: as the consolidation starts, as the module starts and ends, and
     // as the consolidation ends.
     val times = Iterator(json.startedAt, moduleNode.startedAt, moduleNode.endedAt, json.endedAt).map(Instant.ofEpochMilli)
     val consolidationUnderTest = new ConsolidationUnderTest(() => times.next(), Vector(ModuleSelector(module.value, Vector(module))), json.buildTool)

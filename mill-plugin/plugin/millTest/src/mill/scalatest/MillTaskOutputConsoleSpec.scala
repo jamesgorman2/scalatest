@@ -58,7 +58,7 @@ final class MillTaskOutputConsoleSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "when the test command writes to its own stdout" - {
+    "when scalatest/test writes to its own stdout" - {
       "writes the bytes to the original stdout only" in {
         val underTest = new ConsoleUnderTest
         underTest.console.write(WriteOrigin.TestCommandStreams, taskWrite("résumé\r\n", LineStream.Stdout))
@@ -67,7 +67,7 @@ final class MillTaskOutputConsoleSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "when the test command writes to its own stderr" - {
+    "when scalatest/test writes to its own stderr" - {
       "writes the bytes to the original stderr only" in {
         val underTest = new ConsoleUnderTest
         underTest.console.write(WriteOrigin.TestCommandStreams, taskWrite("Warning: failed\n", LineStream.Stderr))

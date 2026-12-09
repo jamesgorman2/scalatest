@@ -26,7 +26,7 @@ private[mill] final class RecordingOutputTargets(
 
   def written: Map[Path, String] = writtenOutputs.toMap
 
-  /** Forgets the output written to the path, as where something other than the test command deletes it. */
+  /** Forgets the output written to the path, as where something other than `scalatest/test` deletes it. */
   def removeWritten(path: Path): Unit = writtenOutputs -= path
 
   private final class Target(path: Path, letter: OutputLetter) extends ConsolidatedOutputTarget {

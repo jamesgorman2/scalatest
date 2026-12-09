@@ -64,7 +64,7 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "the test command writes before the consolidation starts" should {
+    "scalatest/test writes before the consolidation starts" should {
       "show the line on the console at once" in {
         val world = worldRunningOnAppTest()
         world.testCommandWrites("resolving modules")
@@ -82,12 +82,12 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
       "refuse to end the consolidation, without running the end action" in {
         refusesToEndTheConsolidationWithoutRunningTheEndAction(worldRunningOnAppTest())
       }
-      "refuse to be told that the test command stopped with the consolidation open" in {
+      "refuse to be told that scalatest/test stopped with the consolidation open" in {
         an[IllegalStateException] should be thrownBy worldRunningOnAppTest().capture.testCommandStoppedWithTheConsolidationOpen()
       }
     }
 
-    "the test command stops with the consolidation open" should {
+    "scalatest/test stops with the consolidation open" should {
       "show a nested task's later write on the console" in {
         val world = worldWithAnOpenConsolidation()
         world.capture.testCommandStoppedWithTheConsolidationOpen()
@@ -102,14 +102,14 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
         world.nestedTaskWrites(OutputNode.Root, "[warn] deprecated API", LineStream.Stderr)
         world.endTestCommand().capturedLines shouldBe Seq(CapturedLine.Stderr("[warn] deprecated API\n"))
       }
-      "not show the test command's own line on the console" in {
+      "not show scalatest/test's own line on the console" in {
         val world = worldWithAnOpenConsolidation()
         world.testCommandWrites("starting 2 test workers")
         world.console.written shouldBe empty
       }
     }
 
-    "the test command stops before the consolidation starts" should {
+    "scalatest/test stops before the consolidation starts" should {
       "show each held write on the console once, whole, in arrival order, with its origin and stream" in {
         val world = worldRunningOnAppTest()
         world.nestedTaskWrites(appTest, "resolving app.test", LineStream.Stdout, checkKey)

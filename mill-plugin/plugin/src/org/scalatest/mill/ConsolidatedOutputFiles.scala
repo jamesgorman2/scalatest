@@ -5,7 +5,7 @@ import org.scalatest.consolidation.ConsolidatedWriter
 import scala.collection.mutable
 
 /**
- * The files that the `-fH` and `-fJ` among `outputFiles` name, which the test command deletes before any test starts
+ * The files that the `-fH` and `-fJ` among `outputFiles` name, which `scalatest/test` deletes before any test starts
  * and writes once every run has ended.
  *
  * @param targetAt builds the target of a file from its path and the letter of the output it holds

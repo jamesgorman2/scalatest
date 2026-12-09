@@ -14,13 +14,13 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
     testCommand.execute(testCommandArguments*)
   }
 
-  /** @param millFlags how the step names Mill's flags, such as `no flags`; the test command never sees them */
+  /** @param millFlags how the step names Mill's flags, such as `no flags`; `scalatest/test` never sees them */
   protected def whenInvokedWithTheModuleSelectors(world: TestCommandWorld, report: String, millFlags: Option[String] = None)(
       selectors: String*
   ): Either[TestCommandFailure, Unit] =
     whenInvokedWithTheModuleSelectors(world.testCommand, world.outputFiles, report, millFlags)(selectors*)
 
-  /** @param millFlags how the step names Mill's flags, such as `no flags`; the test command never sees them */
+  /** @param millFlags how the step names Mill's flags, such as `no flags`; `scalatest/test` never sees them */
   protected def whenInvokedWithTheModuleSelectors(
       testCommand: TestCommandUnderTest,
       outputFiles: WorkspaceOutputFiles,
@@ -28,24 +28,24 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
       millFlags: Option[String]
   )(selectors: String*): Either[TestCommandFailure, Unit] = {
     val flags = millFlags.fold("")(named => s"$named and ")
-    When(s"the test command is invoked with ${flags}the module selector${if (selectors.size == 1) "" else "s"} ${selectors.mkString(" ")}")
+    When(s"scalatest/test is invoked with ${flags}the module selector${if (selectors.size == 1) "" else "s"} ${selectors.mkString(" ")}")
     testCommand.executeWritingJsonOutput(outputFiles.pathOf(report), selectors)
   }
 
   protected def whenInvokedWithTheArguments(testCommand: TestCommandUnderTest, outputFiles: WorkspaceOutputFiles, report: String, selectors: Seq[String])(
       arguments: String*
   ): Either[TestCommandFailure, Unit] = {
-    When(s"the test command is invoked with ${arguments.mkString(" ")}")
+    When(s"scalatest/test is invoked with ${arguments.mkString(" ")}")
     testCommand.executeWritingJsonOutput(outputFiles.pathOf(report), selectors, arguments)
   }
 
   protected def priyaIsRunningTheTestCommandOn[A](keyword: String => Unit, runTestCommandOn: Seq[String] => A, modules: String*): A = {
-    keyword(s"Priya is running the test command on ${JvmTestModulesSteps.named(modules)}")
+    keyword(s"Priya is running `scalatest/test` on ${JvmTestModulesSteps.named(modules)}")
     runTestCommandOn(modules)
   }
 
   protected def whenPriyaRunsTheTestCommandOn(world: TestCommandWorld, report: String, modules: String*): Either[TestCommandFailure, Unit] = {
-    When(s"Priya runs the test command on ${JvmTestModulesSteps.named(modules)}")
+    When(s"Priya runs `scalatest/test` on ${JvmTestModulesSteps.named(modules)}")
     new TestCommandInvocation(world, modules, report).run()
   }
 
@@ -95,14 +95,14 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
   }
 
   protected def whenMillThrowsWhileTheTestCommandChecksAModuleForItsOwnFailure(invocation: TestCommandInvocation, module: String): Either[TestCommandFailure, Unit] = {
-    When(s"Mill throws an exception while the test command checks `$module` for its own failure")
+    When(s"Mill throws an exception while `scalatest/test` checks `$module` for its own failure")
     invocation.runWhileCheckingAModuleForItsOwnFailureThrows(ModuleName(module), new IllegalStateException("results lost"))
   }
 
   protected def failureMessageOf(result: Either[TestCommandFailure, Unit]): String =
     result match {
       case Left(failure) => failure.message
-      case Right(()) => fail("the test command succeeded")
+      case Right(()) => fail("scalatest/test succeeded")
     }
 
   protected def theTestCommandShouldFail(
@@ -111,12 +111,12 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
       messageDescription: String,
       messageTexts: String*
   ): Unit = {
-    keyword(s"Mill should report that the test command failed, with a message $messageDescription")
+    keyword(s"Mill should report that scalatest/test failed, with a message $messageDescription")
     failureMessageShouldInclude(result, messageTexts)
   }
 
   protected def theTestCommandFails(keyword: String => Unit, result: Either[TestCommandFailure, Unit]): Unit = {
-    keyword("the test command fails")
+    keyword("scalatest/test fails")
     result.isLeft shouldBe true
   }
 
@@ -126,17 +126,17 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
       messageDescription: String,
       messageTexts: String*
   ): Unit = {
-    keyword(s"Mill reports that the test command failed, with a message $messageDescription")
+    keyword(s"Mill reports that scalatest/test failed, with a message $messageDescription")
     failureMessageShouldInclude(result, messageTexts)
   }
 
   protected def millsReportShouldNameTheRootAsFailed(keyword: String => Unit, result: Either[TestCommandFailure, Unit]): Unit = {
-    keyword("Mill's report that the test command failed should name the root as failed")
+    keyword("Mill's report that scalatest/test failed should name the root as failed")
     failureMessageOf(result) should (startWith("The root") and endWith("failed"))
   }
 
   protected def millsReportShouldNotNameTheRoot(keyword: String => Unit, result: Either[TestCommandFailure, Unit]): Unit = {
-    keyword("Mill's report that the test command failed should not name the root")
+    keyword("Mill's report that scalatest/test failed should not name the root")
     failureMessageOf(result) should not include "root"
   }
 

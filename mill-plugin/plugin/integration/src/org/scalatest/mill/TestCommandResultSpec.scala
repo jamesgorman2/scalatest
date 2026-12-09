@@ -20,13 +20,13 @@ final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with
       build.runTestCommand("core.test")
     }
 
-  Feature("A worker that dies fails the test command") {
+  Feature("A worker that dies fails scalatest/test") {
 
-    Scenario("A test calling System.exit(0) fails the test command", AreaTag.Workers) {
+    Scenario("A test calling System.exit(0) fails scalatest/test", AreaTag.Workers) {
       Given("ExitSuite, whose test \"exits\" calls System.exit(0)")
       When("mill scalatest/test core.test is invoked")
       val result = runInSharedResultBuild("ExitSuite")
-      Then("the test command fails")
+      Then("scalatest/test fails")
       shouldFail(result)
     }
   }

@@ -9,4 +9,4 @@ import org.scalatest.TagAnnotation;
 @TagAnnotation
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE})
-public @interface Shortcuts {}
+public @interface ConsolidatedTest {}

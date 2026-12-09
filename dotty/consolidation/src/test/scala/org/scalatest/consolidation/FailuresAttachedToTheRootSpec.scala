@@ -7,8 +7,8 @@ import org.scalatest.matchers.should
 final class FailuresAttachedToTheRootSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers with TestCommandSteps {
 
   Feature("Failures attached to the root") {
-    info("The root is the node of the consolidated output that stands for the test command as a whole. The root contains the test command's modules.")
-    info("A root failure is an exception that the test command captures while the consolidation is open and that cannot be attributed to a module, a run or a test. An example is the exception that Mill's evaluation of the selected modules' tests throws.")
+    info("The root is the node of the consolidated output that stands for an evaluation of scalatest/test as a whole. The root contains the modules that the evaluation selected.")
+    info("A root failure is an exception that scalatest/test captures while the consolidation is open and that cannot be attributed to a module, a run or a test. An example is the exception that Mill's evaluation of the selected modules' tests throws.")
     info("It is also a root failure when Mill's evaluation of the selected modules' tests returns while a module's tests are still running.")
 
     Rule("The root has the outcome aborted when a failure is attached to it, and no outcome otherwise") {

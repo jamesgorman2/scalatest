@@ -26,7 +26,7 @@ final class EveryModuleRunsSpec
     And("each of those suites is an AnyFunSuite with two tests, fast and slow, both of which succeed unless the scenario says otherwise")
     And("<markers> is an absolute path at which an empty folder exists, and each test, when it runs, creates the file <suite>.<test> in <markers>")
     And("each test, once it has failed, also creates the file <suite>.<test>.failed in <markers>")
-    And("the test command is invoked as mill -j 2 <flags> scalatest/test <selectors> -fJ <report> unless the scenario states its own mill command line")
+    And("scalatest/test is invoked as mill -j 2 <flags> scalatest/test <selectors> -fJ <report> unless the scenario states its own mill command line")
     andEachArgumentReachesMillAsWritten()
     andNothingExistsAtTheReport()
     andTheJsonOutputIsParsedFromTheReport()

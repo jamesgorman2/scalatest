@@ -9,10 +9,10 @@ import scala.collection.mutable
 import scala.concurrent.duration.DurationInt
 
 /**
- * A build's JVM test modules, each holding sample suites and run as the test command runs one: by a `JvmTestModuleRun`
+ * A build's JVM test modules, each holding sample suites and run as `scalatest/test` runs one: by a `JvmTestModuleRun`
  * over Mill's test discovery and test workers, in memory. Every module runs without test parallelism, and every time
  * the run and its workers read comes from one clock. Clearing a module's folder deletes the event logs in it. A module
- * added again replaces the module of that name, for the test command's next run.
+ * added again replaces the module of that name, for the next evaluation of `scalatest/test`.
  */
 private[mill] final class SampleJvmModules {
 
@@ -28,10 +28,10 @@ private[mill] final class SampleJvmModules {
 
   val testCommand: TestCommandUnderTest = new TestCommandUnderTest(build, outputFiles.targetAt, clearedModuleFolder, () => clock.now())
 
-  /** The lines that Mill's test loggers write to Mill's console, outside the test command's output. */
+  /** The lines that Mill's test loggers write to Mill's console, outside `scalatest/test`'s output. */
   def console: Seq[String] = consoleLines.toSeq
 
-  /** The test command's result and the JSON output it writes, where it is invoked as `mill scalatest/test <module> -fJ <report>`. */
+  /** `scalatest/test`'s result and the JSON output it writes, where it is invoked as `mill scalatest/test <module> -fJ <report>`. */
   def runWithJsonOutput(module: ModuleName): SampleJvmModules.RunWithJsonOutput = {
     val report = "report.json"
     val result = testCommand.execute(module.value, "-fJ", outputFiles.pathOf(report).toString)

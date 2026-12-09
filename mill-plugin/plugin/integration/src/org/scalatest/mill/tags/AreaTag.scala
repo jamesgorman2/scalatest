@@ -12,5 +12,5 @@ enum AreaTag(annotation: Class[? <: Annotation]) extends Tag(annotation.getName)
   case HumanReadable extends AreaTag(classOf[_root_.org.scalatest.mill.tags.HumanReadable])
   case Json extends AreaTag(classOf[_root_.org.scalatest.mill.tags.Json])
   case MillCoexistence extends AreaTag(classOf[_root_.org.scalatest.mill.tags.MillCoexistence])
-  case Shortcuts extends AreaTag(classOf[_root_.org.scalatest.mill.tags.Shortcuts])
+  case ConsolidatedTest extends AreaTag(classOf[_root_.org.scalatest.mill.tags.ConsolidatedTest])
 }

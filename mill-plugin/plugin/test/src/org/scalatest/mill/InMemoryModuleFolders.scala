@@ -4,7 +4,7 @@ import java.nio.file.Path
 import org.scalatest.consolidation.ModuleName
 import scala.collection.mutable
 
-/** The test command's module folders, in memory: each holds the files written to it, by their paths inside it. */
+/** `scalatest/test`'s module folders, in memory: each holds the files written to it, by their paths inside it. */
 private[mill] final class InMemoryModuleFolders {
 
   private val filesByModule = mutable.Map.empty[ModuleName, Map[Path, String]]

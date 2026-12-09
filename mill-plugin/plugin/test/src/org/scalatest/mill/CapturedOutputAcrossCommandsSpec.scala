@@ -14,12 +14,12 @@ final class CapturedOutputAcrossCommandsSpec extends AnyFeatureSpec with GivenWh
 
   Feature("A run reaches the console only through the human-readable output") {
 
-    Scenario("After a failing test is fixed, a second test command shows the fixed run alone and succeeds") {
+    Scenario("After a failing test is fixed, a second evaluation of scalatest/test shows the fixed run alone and succeeds") {
       val modules = new SampleJvmModules
-      Given("CalculatorSuite, whose test adds two numbers has been changed to fail, and the test command has run core.test")
+      Given("CalculatorSuite, whose test adds two numbers has been changed to fail, and scalatest/test has run core.test")
       modules.add(coreTest, Seq(failingCalculatorSuite))
       modules.testCommand.execute(coreTest.value)
-      When("the test is changed back to succeed, and the test command runs core.test again")
+      When("the test is changed back to succeed, and scalatest/test runs core.test again")
       modules.add(coreTest, Seq(SampleSuite.calculatorSuite))
       val result = modules.testCommand.execute(coreTest.value)
 
@@ -27,7 +27,7 @@ final class CapturedOutputAcrossCommandsSpec extends AnyFeatureSpec with GivenWh
       HumanReadableLines.withoutColourOrIndent(modules.testCommand.stdoutWithoutSummaryLine) shouldBe
         Seq("[core.test]", "Run 1:", "CalculatorSuite:", "- adds two numbers", "[stdout] dividing now")
 
-      And("the second test command succeeds")
+      And("the second evaluation of scalatest/test succeeds")
       result shouldBe Right(())
     }
   }

@@ -51,7 +51,7 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       And("each test writes one line to each of stdout and stderr")
       And("each test sends two info messages: its working directory and the config map's value for launched")
       And(s"$serialModule's B1 test fails after it writes its lines")
-      When("the test command runs the five modules with four jobs, Mill's ticker on and the framework argument -Dlaunched=yes")
+      When("scalatest/test runs the five modules with four jobs, Mill's ticker on and the framework argument -Dlaunched=yes")
       val launch = workerLaunch
       val result = launch.result
 
@@ -132,7 +132,7 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       And("Mill's testForked and testOnly task folders do not exist")
       launch.millTestTaskFolders shouldBe empty
 
-      And("the test command fails")
+      And("scalatest/test fails")
       shouldFail(result)
     }
   }

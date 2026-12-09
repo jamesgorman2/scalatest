@@ -39,7 +39,7 @@ private[mill] object TestCommand {
     }.fold(failure => Result.Failure(failure.message), _ => Result.Success(()))
   }
 
-  // The test command's own output reaches:
+  // The output that an evaluation of `scalatest/test` writes itself reaches:
   // - `System.out` and `System.err`, which write to `SystemStreams.current`;
   // - Scala's `println`, which writes to `Console`;
   // - a subprocess started with `os.Inherit`, which writes to `os.Inherit`.

@@ -12,7 +12,7 @@ import scala.collection.immutable.VectorMap
 /** The plugin's values for a build's own code. */
 object Scalatest {
 
-  /** Where a test command shortcut's chain of calls starts: `select`, and the output letters `H`, `P` and `J`. */
+  /** Where a `ConsolidatedTest` module's chain of calls starts: `select`, and the output letters `H`, `P` and `J`. */
   object Consolidation {
 
     /** Human-readable output. */
@@ -32,7 +32,7 @@ object Scalatest {
     inline def select(first: mill.javalib.TestModule, rest: mill.javalib.TestModule*): Arguments =
       select(first.moduleSegments.render, rest.map(_.moduleSegments.render)*)
 
-    /** A test command shortcut's arguments. Each call returns a new argument value and leaves this one unchanged. */
+    /** A `ConsolidatedTest` module's arguments. Each call returns a new argument value and leaves this one unchanged. */
     final class Arguments private[Consolidation] (settings: Settings) {
 
       /** Adds the module selectors, such as `__.it`. */
@@ -65,10 +65,10 @@ object Scalatest {
       inline def f(letters: FileLetters, path: os.SubPath): Arguments = f(letters, path.toString)
 
       /**
-       * Adds an `-f` naming the file `consolidated.json` for `J`, or `consolidated.txt` otherwise, in the test command
-       * shortcut's own folder in Mill's output folder.
+       * Adds an `-f` naming the file `consolidated.json` for `J`, or `consolidated.txt` otherwise, in the
+       * `ConsolidatedTest` module's own folder in Mill's output folder.
        */
-      def f(letters: FileLettersWithoutPath): Arguments = withFile(FileReporter.InShortcutFolder(letters))
+      def f(letters: FileLettersWithoutPath): Arguments = withFile(FileReporter.InConsolidatedTestFolder(letters))
 
       /** Adds an `-f` naming the file at the path. A relative path resolves against the workspace root. */
       def fileReporter(path: String, letters: FileLetters): Arguments = f(letters, path)
@@ -80,8 +80,8 @@ object Scalatest {
       inline def fileReporter(path: os.SubPath, letters: FileLetters): Arguments = f(letters, path.toString)
 
       /**
-       * Adds an `-f` naming the file `consolidated.json` for `J`, or `consolidated.txt` otherwise, in the test command
-       * shortcut's own folder in Mill's output folder.
+       * Adds an `-f` naming the file `consolidated.json` for `J`, or `consolidated.txt` otherwise, in the
+       * `ConsolidatedTest` module's own folder in Mill's output folder.
        */
       def fileReporter(letters: FileLettersWithoutPath): Arguments = f(letters)
 
@@ -162,11 +162,11 @@ object Scalatest {
       /** Sets the `-W` slowpoke delay and period, in seconds, replacing any earlier ones. */
       def slowpokeDetection(delay: Int, period: Int): Arguments = W(delay, period)
 
-      /** The test command's arguments, where `shortcutFolder` is the test command shortcut's own folder in Mill's output folder. */
-      private[mill] def forTestCommand(shortcutFolder: Path): Seq[String] =
+      /** The arguments of `scalatest/test`, where `consolidatedTestFolder` is the `ConsolidatedTest` module's own folder in Mill's output folder. */
+      private[mill] def forTestCommand(consolidatedTestFolder: Path): Seq[String] =
         settings.moduleSelectors.map(_.text) ++
           settings.stdout.map(_.argument) ++
-          settings.outputFiles.flatMap(_.arguments(shortcutFolder)) ++
+          settings.outputFiles.flatMap(_.arguments(consolidatedTestFolder)) ++
           separated
 
       private lazy val frameworkArguments: Seq[String] =
@@ -204,7 +204,7 @@ object Scalatest {
     /** The output letters, and formatting and filtering characters, of an output argument. */
     sealed trait OutputLetters {
 
-      /** The letters and characters, as the test command reads them after `-o` or `-f`. */
+      /** The letters and characters, as `scalatest/test` reads them after `-o` or `-f`. */
       private[mill] def text: String
     }
 
@@ -217,7 +217,7 @@ object Scalatest {
     /** The output letters that `.f` takes without a path. */
     sealed trait FileLettersWithoutPath extends FileLetters {
 
-      /** The name of the file in the test command shortcut's own folder. */
+      /** The name of the file in the `ConsolidatedTest` module's own folder. */
       private[mill] def fileName: String
     }
 
@@ -338,13 +338,13 @@ object Scalatest {
 
     private[Consolidation] enum FileReporter {
       case AtPath(letters: FileLetters, path: String)
-      case InShortcutFolder(letters: FileLettersWithoutPath)
+      case InConsolidatedTestFolder(letters: FileLettersWithoutPath)
 
-      def arguments(shortcutFolder: Path): Seq[String] =
+      def arguments(consolidatedTestFolder: Path): Seq[String] =
         this match {
           case AtPath(letters, path) => Seq(OutputArgumentKind.File.flag + letters.text, path)
-          case InShortcutFolder(letters) =>
-            Seq(OutputArgumentKind.File.flag + letters.text, shortcutFolder.resolve(letters.fileName).toAbsolutePath.toString)
+          case InConsolidatedTestFolder(letters) =>
+            Seq(OutputArgumentKind.File.flag + letters.text, consolidatedTestFolder.resolve(letters.fileName).toAbsolutePath.toString)
         }
     }
 

@@ -81,7 +81,7 @@ object plugin extends PluginScalaModule, PublishModule {
     )
   }
 
-  // Tests of the classes in `mill.scalatest`, of `TestCommand`'s binding of the test command's own streams, and of the
+  // Tests of the classes in `mill.scalatest`, of `TestCommand`'s binding of the own streams of `scalatest/test`, and of the
   // argument value's methods that take an os-lib path or a Mill test module. They need the Mill and os-lib classes that
   // the plugin compiles against at run time, so they are kept out of `plugin.test`, where they would compile but fail.
   // `mill-core-internal` gives the tests Mill's `PrefixLogger`, which Mill's evaluation puts over the logger it is passed.

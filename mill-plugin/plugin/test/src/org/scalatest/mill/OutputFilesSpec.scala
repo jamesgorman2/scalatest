@@ -40,7 +40,7 @@ final class OutputFilesSpec
       theFileShouldHoldTheSameHumanReadableOutputAs(And, world, "other.txt", "tests.txt")
     }
 
-    Scenario("An -fH as the last argument fails the test command before any test starts") {
+    Scenario("An -fH as the last argument fails scalatest/test before any test starts") {
       val world = givenTheBackground()
       val result = whenInvokedWith(world)("-fH")
 
@@ -49,7 +49,7 @@ final class OutputFilesSpec
       stdoutShouldHoldNoConsolidatedOutput(And, world)
     }
 
-    Scenario("A file an earlier test command wrote is gone before the first test starts") {
+    Scenario("A file an earlier evaluation of scalatest/test wrote is gone before the first test starts") {
       val world = givenTheBackground()
       aFileAnEarlierTestCommandWroteExistsAt(And, world, "tests.txt")
       val existence = pushesRecordsWhetherAFileExistsAtTestsTxt(And, world)
@@ -59,7 +59,7 @@ final class OutputFilesSpec
       existence.eachStart shouldBe Seq(false)
     }
 
-    Scenario("A test module the test command cannot run leaves no file at the path") {
+    Scenario("A test module scalatest/test cannot run leaves no file at the path") {
       val world = givenTheBackground()
       aFileAnEarlierTestCommandWroteExistsAt(And, world, "tests.txt")
       theBuildAlsoHasMunitTest(And, world)
@@ -69,7 +69,7 @@ final class OutputFilesSpec
       world.outputFiles.exists("tests.txt") shouldBe false
     }
 
-    Scenario("An -fH path inside a file fails the test command with the other outputs written") {
+    Scenario("An -fH path inside a file fails scalatest/test with the other outputs written") {
       val world = givenTheBackground()
       aFileExistsAt(And, world, "reports")
       val result = whenInvokedWith(world)("-oH", "-fH", "reports/tests.txt", "-fJ", "report.json")

@@ -32,7 +32,7 @@ trait SeveralModulesFixture extends JsonOutputFixture with SharedFixtureBuilds w
     And("<report> is an absolute path at which nothing exists")
 
   protected def andTheJsonOutputIsParsedFromTheReport(): Unit =
-    And("the JSON output is the JSON value parsed from the file at <report> once the test command has ended")
+    And("the JSON output is the JSON value parsed from the file at <report> once scalatest/test has ended")
 
   protected def addToTestModule(build: FixtureBuild, module: String, members: String*): Unit =
     build.replaceInBuild(moduleWithEmptyTestModule(module), moduleWithTestModuleHolding(module, members*))

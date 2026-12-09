@@ -22,8 +22,8 @@ final class OutputOfAnotherTaskOnTheCommandLineSpec
   }
 
   Feature("Output captured outside a run") {
-    info("Mill runs the selected test modules' tests in an evaluation nested inside the test command. Before that evaluation, the test command checks each selected JVM test module in another nested evaluation, the check.")
-    info("The output that a task of either evaluation, or the test command's own task, writes outside any run is captured against the most specific node it can be tied to.")
+    info("Mill runs the selected test modules' tests in an evaluation nested inside scalatest/test. Before that evaluation, scalatest/test checks each selected JVM test module in another nested evaluation, the check.")
+    info("The output that a task of either evaluation, or scalatest/test's own task, writes outside any run is captured against the most specific node it can be tied to.")
 
     Rule("Output of another task named on the same `mill` command line is not captured") {
       info("That output reaches Mill's console, even while the consolidation is open.")

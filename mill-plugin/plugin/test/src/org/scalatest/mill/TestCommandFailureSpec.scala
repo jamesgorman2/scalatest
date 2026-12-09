@@ -20,24 +20,24 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
 
   private val noSpaceLeft = new IOException("no space left")
 
-  "A test command failure's message" when {
+  "The message of a failure of scalatest/test" when {
     "an -f has no path after it" should {
       "say the -f takes a path, naming it" in {
-        TestCommandFailure.OutputPathMissing("-fHw").message shouldBe "The test command's -fHw takes a path, but none follows it: -fHw"
+        TestCommandFailure.OutputPathMissing("-fHw").message shouldBe "scalatest/test's -fHw takes a path, but none follows it: -fHw"
       }
     }
 
     "an -f is followed by an invalid path" should {
       "say the -f takes a path, naming it and the path, and why the path is not valid" in {
         TestCommandFailure.OutputPathInvalid("-fH", "tests?.txt", "Illegal char <?>").message shouldBe
-          "The test command's -fH takes a path, but what follows it is not a valid path (Illegal char <?>): tests?.txt"
+          "scalatest/test's -fH takes a path, but what follows it is not a valid path (Illegal char <?>): tests?.txt"
       }
     }
 
     "an argument is unexpected" should {
       "say which output arguments the command takes, with their output letters and characters, naming the argument" in {
         TestCommandFailure.UnexpectedArgument("-oJ").message shouldBe
-          "The test command takes at most one -o and any number of -f, each -f followed by a path. " +
+          "scalatest/test takes at most one -o and any number of -f, each -f followed by a path. " +
           "An -o holds no output letter, H, P, or H with P. An -f holds J, H, P, or H with P. " +
           "Either may also hold the formatting characters w and d and the filtering characters c, x, e, o, m and r. " +
           "It was given: -oJ"
@@ -47,22 +47,22 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
     "two -f name one file" should {
       "name both arguments and the file" in {
         TestCommandFailure.OutputFilesNamingOneFile("-fH", "-fJ", jsonPath).message shouldBe
-          s"The test command takes at most one -f naming each file, but its -fH and -fJ both name $jsonPath"
+          s"scalatest/test takes at most one -f naming each file, but its -fH and -fJ both name $jsonPath"
       }
     }
 
-    "a framework argument's flag is among the test command's own arguments" should {
+    "a framework argument's flag is among scalatest/test's own arguments" should {
       "say the flags are taken only after a second --, naming the argument" in {
         TestCommandFailure.FrameworkArgumentAmongOwnArguments("-n").message shouldBe
-          "The test command takes ScalaTest's -D, -n, -l, -P, -m, -w, -F, -T, -t, -z, -S and -W only as framework arguments, " +
+          "scalatest/test takes ScalaTest's -D, -n, -l, -P, -m, -w, -F, -T, -t, -z, -S and -W only as framework arguments, " +
           "after a second --, but was given among its own arguments: -n"
       }
     }
 
-    "a framework argument is not one the test command passes on" should {
+    "a framework argument is not one scalatest/test passes on" should {
       "say which framework arguments the command takes, naming the argument" in {
         TestCommandFailure.FrameworkArgumentNotPassedOn("-oD").message shouldBe
-          "The test command takes only ScalaTest's -D, -n, -l, -P, -m, -w, -F, -T, -t, -z, -S and -W as framework arguments, " +
+          "scalatest/test takes only ScalaTest's -D, -n, -l, -P, -m, -w, -F, -T, -t, -z, -S and -W as framework arguments, " +
           "each with the values ScalaTest's runner takes with it, but was given: -oD"
       }
     }
@@ -94,8 +94,8 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "the test command cannot run selected test modules" should {
-      "name each module, on its own line, with why the test command cannot run it" in {
+    "scalatest/test cannot run selected test modules" should {
+      "name each module, on its own line, with why scalatest/test cannot run it" in {
         TestCommandFailure
           .CannotRunModules(
             Seq(
@@ -110,7 +110,7 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
           )
           .message shouldBe
           Seq(
-            "The test command cannot run these selected test modules:",
+            "scalatest/test cannot run these selected test modules:",
             "  js.test is a Scala.js or Native test module",
             s"  munit.test does not depend on com.edc:scalatest-core_3 at ${Consolidation.scalaTestVersion}, " +
               "the release of this fork that the Mill plugin belongs to",
@@ -129,7 +129,7 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
           )
           .message shouldBe
           Seq(
-            "The test command cannot run these selected test modules:",
+            "scalatest/test cannot run these selected test modules:",
             "  js.test is a Scala.js or Native test module",
             "The tests of these selected test modules cannot start:",
             "  broken.test:",
@@ -166,32 +166,32 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
     "an output file's path is a folder" should {
       "name the path and the -f that names it" in {
         TestCommandFailure.OutputPathIsFolder(jsonFile).message shouldBe
-          s"The test command cannot delete $jsonPath, the file -fJ names: it is a folder"
+          s"scalatest/test cannot delete $jsonPath, the file -fJ names: it is a folder"
         TestCommandFailure.OutputPathIsFolder(humanReadableFile).message shouldBe
-          s"The test command cannot delete $humanReadablePath, the file -fH names: it is a folder"
+          s"scalatest/test cannot delete $humanReadablePath, the file -fH names: it is a folder"
       }
     }
 
     "an output file is not deleted" should {
       "name the path, the -f that names it and the cause" in {
         TestCommandFailure.OutputFileNotDeleted(jsonFile, new IOException("locked")).message shouldBe
-          s"The test command cannot delete $jsonPath, the file -fJ names: java.io.IOException: locked"
+          s"scalatest/test cannot delete $jsonPath, the file -fJ names: java.io.IOException: locked"
         TestCommandFailure.OutputFileNotDeleted(humanReadableFile, new IOException("locked")).message shouldBe
-          s"The test command cannot delete $humanReadablePath, the file -fH names: java.io.IOException: locked"
+          s"scalatest/test cannot delete $humanReadablePath, the file -fH names: java.io.IOException: locked"
       }
     }
 
     "an output file is not written" should {
       "name the output, the path, the -f that names it and the cause" in {
         TestCommandFailure.OutputFilesNotWritten(Seq(OutputFileNotWritten(jsonFile, noSpaceLeft, None))).message shouldBe
-          s"The test command cannot write its JSON output to $jsonPath, the file -fJ names: java.io.IOException: no space left"
+          s"scalatest/test cannot write its JSON output to $jsonPath, the file -fJ names: java.io.IOException: no space left"
         TestCommandFailure.OutputFilesNotWritten(Seq(OutputFileNotWritten(humanReadableFile, noSpaceLeft, None))).message shouldBe
-          s"The test command cannot write its human-readable output to $humanReadablePath, the file -fH names: java.io.IOException: no space left"
+          s"scalatest/test cannot write its human-readable output to $humanReadablePath, the file -fH names: java.io.IOException: no space left"
       }
 
       "also name the failed delete of the partly written file" in {
         TestCommandFailure.OutputFilesNotWritten(Seq(OutputFileNotWritten(jsonFile, noSpaceLeft, Some(new IOException("locked"))))).message shouldBe
-          s"The test command cannot write its JSON output to $jsonPath, the file -fJ names: java.io.IOException: no space left" +
+          s"scalatest/test cannot write its JSON output to $jsonPath, the file -fJ names: java.io.IOException: no space left" +
             "; it cannot delete the partly written file either: java.io.IOException: locked"
       }
     }
@@ -203,8 +203,8 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
           OutputFileNotWritten(jsonFile, noSpaceLeft, None)
         )
         TestCommandFailure.OutputFilesNotWritten(failures).message shouldBe
-          s"The test command cannot write its human-readable output to $humanReadablePath, the file -fH names: java.io.IOException: no space left\n" +
-            s"The test command cannot write its JSON output to $jsonPath, the file -fJ names: java.io.IOException: no space left"
+          s"scalatest/test cannot write its human-readable output to $humanReadablePath, the file -fH names: java.io.IOException: no space left\n" +
+            s"scalatest/test cannot write its JSON output to $jsonPath, the file -fJ names: java.io.IOException: no space left"
       }
     }
   }

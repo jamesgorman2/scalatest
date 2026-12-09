@@ -5,18 +5,18 @@ import org.scalatest.consolidation.ModuleName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.tags.AreaTag
-import org.scalatest.mill.tags.Shortcuts
+import org.scalatest.mill.tags.ConsolidatedTest
 
-@Shortcuts
-final class TestCommandShortcutSpec(refusedShortcutsCompile: => RefusedShortcutsCompile)
+@ConsolidatedTest
+final class ConsolidatedTestSpec(refusedConsolidatedTestsCompile: => RefusedConsolidatedTestsCompile)
     extends AnyFeatureSpec
     with GivenWhenThen
     with GherkinKeywords
     with should.Matchers
     with SharedFixtureBuilds
-    with RefusedShortcutBuilds {
+    with RefusedConsolidatedTestBuilds {
 
-  private val shortcutFolder: os.SubPath = os.sub / "out" / integrationTests.value
+  private val consolidatedTestFolder: os.SubPath = os.sub / "out" / integrationTests.value
 
   private val jsonReport: os.SubPath = os.sub / "reports" / "integration.json"
 
@@ -30,10 +30,10 @@ final class TestCommandShortcutSpec(refusedShortcutsCompile: => RefusedShortcuts
 
   private val sharedBuild: SharedFixtureBuild =
     sharedFixtureBuild(
-      FixtureName.testCommandShortcut,
+      FixtureName.consolidatedTest,
       WorkspaceReset.nothingAt(
         os.sub / "reports",
-        shortcutFolder,
+        consolidatedTestFolder,
         // `mill __.testForked` leaves its workers' files here, which would read as tests that a later scenario ran.
         os.sub / "out" / "core" / "test" / "testForked.dest",
         os.sub / "out" / "core" / "it" / "testForked.dest",
@@ -41,11 +41,11 @@ final class TestCommandShortcutSpec(refusedShortcutsCompile: => RefusedShortcuts
       )
     )(_ => ())
 
-  private final case class RefusedShortcut(description: String, definition: RefusedShortcutDefinition)
+  private final case class RefusedConsolidatedTest(description: String, definition: RefusedConsolidatedTestDefinition)
 
-  private val refusedShortcuts: Seq[RefusedShortcut] = Seq(
-    RefusedShortcut("a test module that is also a test command shortcut", RefusedShortcutDefinition.TestModuleTraitBeforeTheShortcutTrait),
-    RefusedShortcut("a test command shortcut with a command named `consolidated` that takes no parameters", RefusedShortcutDefinition.CommandNamedConsolidatedWithoutParameters)
+  private val refusedConsolidatedTests: Seq[RefusedConsolidatedTest] = Seq(
+    RefusedConsolidatedTest("a test module that also extends `ConsolidatedTest`", RefusedConsolidatedTestDefinition.TestModuleTraitBeforeTheConsolidatedTestTrait),
+    RefusedConsolidatedTest("a `ConsolidatedTest` module with a command named `consolidated` that takes no parameters", RefusedConsolidatedTestDefinition.CommandNamedConsolidatedWithoutParameters)
   )
 
   private final case class OutputWithoutPath(letter: OutputLetter, file: os.SubPath, shouldHoldTheOutputOfCoreIt: os.Path => Unit)
@@ -59,16 +59,16 @@ final class TestCommandShortcutSpec(refusedShortcutsCompile: => RefusedShortcuts
     )
   )
 
-  Feature("Test command arguments set by a module") {
+  Feature("Arguments of `scalatest/test` set by a module") {
 
-    Rule("A mill command naming only a test command shortcut runs the test command") {
+    Rule("A mill command naming only a `ConsolidatedTest` module runs `scalatest/test`") {
 
       def givenTheBackground(build: FixtureBuild): Unit = {
         givenTheBuildHasTheTestModules(coreTest, coreIt, utilIt)
-        andTheShortcutSetsTheModuleSelectors(build, coreIt, utilIt)
+        andTheConsolidatedTestSetsTheModuleSelectors(build, coreIt, utilIt)
       }
 
-      Scenario("A mill command naming only a test command shortcut runs the tests of the modules its module selectors select") {
+      Scenario("A mill command naming only a `ConsolidatedTest` module runs the tests of the modules its module selectors select") {
         sharedBuild.use { build =>
           givenTheBackground(build)
           And("no test module's definition names the plugin")
@@ -87,11 +87,11 @@ final class TestCommandShortcutSpec(refusedShortcutsCompile: => RefusedShortcuts
         }
       }
 
-      Scenario("A mill command naming a test command shortcut with a further argument fails") {
+      Scenario("A mill command naming a `ConsolidatedTest` module with a further argument fails") {
         sharedBuild.use { build =>
           givenTheBackground(build)
 
-          val result = whenPriyaRunsTheTestCommandShortcutWithAFurtherArgument(build, coreTest.name.value)
+          val result = whenPriyaRunsTheConsolidatedTestModuleWithAFurtherArgument(build, coreTest.name.value)
 
           Then("the mill command should fail")
           shouldFail(result)
@@ -104,19 +104,19 @@ final class TestCommandShortcutSpec(refusedShortcutsCompile: => RefusedShortcuts
       }
     }
 
-    Rule("A test command shortcut's output arguments choose the test command's outputs") {
+    Rule("A `ConsolidatedTest` module's output arguments choose the outputs of `scalatest/test`") {
 
       outputsWithoutPath.foreach { example =>
-        Scenario(s"An output argument set by a test command shortcut without a path writes its output in the shortcut's own folder: ${example.letter.outputName}") {
+        Scenario(s"An output argument without a path, set by a `ConsolidatedTest` module, writes its output in that `ConsolidatedTest` module's own folder: ${example.letter.outputName}") {
           sharedBuild.use { build =>
             givenTheBuildHasTheTestModules(coreIt)
-            val shortcut = andTheShortcutSetsTheModuleSelectors(build, coreIt)
+            val consolidatedTest = andTheConsolidatedTestSetsTheModuleSelectors(build, coreIt)
             And(s"`$integrationTests` sets an output argument that writes ${example.letter.outputName} without naming its file")
-            shortcut.add(OutputArgument.withoutPath(example.letter))
+            consolidatedTest.add(OutputArgument.withoutPath(example.letter))
 
-            val result = whenPriyaRunsTheTestCommandShortcutSuccessfully(build)
+            val result = whenPriyaRunsTheConsolidatedTestModuleSuccessfully(build)
 
-            val file = shortcutFolder / example.file
+            val file = consolidatedTestFolder / example.file
             withClue(result.debugString) {
               Then(s"`$file` should hold the ${example.letter.outputName} of the tests of `core.it`")
               example.shouldHoldTheOutputOfCoreIt(build.workspace / file)
@@ -126,16 +126,16 @@ final class TestCommandShortcutSpec(refusedShortcutsCompile: => RefusedShortcuts
       }
     }
 
-    Rule("A test command shortcut's test command keeps its module folders in the shortcut's own folder") {
+    Rule("`scalatest/test` run by a `ConsolidatedTest` module keeps its module folders in that module's own folder") {
 
-      Scenario("A test command shortcut's test command keeps a selected module's folder under the shortcut's own folder") {
+      Scenario("`scalatest/test` run by a `ConsolidatedTest` module keeps a selected test module's folder under the `ConsolidatedTest` module's own folder") {
         sharedBuild.use { build =>
           givenTheBuildHasTheTestModules(coreIt)
-          andTheShortcutSetsTheModuleSelectors(build, coreIt)
+          andTheConsolidatedTestSetsTheModuleSelectors(build, coreIt)
 
-          val result = whenPriyaRunsTheTestCommandShortcutSuccessfully(build)
+          val result = whenPriyaRunsTheConsolidatedTestModuleSuccessfully(build)
 
-          val moduleFolder = shortcutFolder / "modules" / coreIt.name.value
+          val moduleFolder = consolidatedTestFolder / "modules" / coreIt.name.value
           withClue(result.debugString) {
             Then(s"the module folder of `core.it` should be `$moduleFolder`")
             moduleFoldersOf(build, coreIt.name) shouldBe Set(moduleFolder)
@@ -144,14 +144,14 @@ final class TestCommandShortcutSpec(refusedShortcutsCompile: => RefusedShortcuts
       }
     }
 
-    Rule("A test command shortcut that the plugin does not take is refused") {
+    Rule("A `ConsolidatedTest` module that the plugin does not take is refused") {
 
-      refusedShortcuts.foreach { example =>
-        Scenario(s"A build defining a test command shortcut that the plugin does not take fails to compile: ${example.description}") {
+      refusedConsolidatedTests.foreach { example =>
+        Scenario(s"A build defining a `ConsolidatedTest` module that the plugin does not take fails to compile: ${example.description}") {
           Given(s"the build defines ${example.description}")
 
           When("Priya compiles the build")
-          val compile = refusedShortcutsCompile
+          val compile = refusedConsolidatedTestsCompile
 
           Then("the build should fail to compile")
           shouldBeRefused(compile, example.definition)
@@ -159,13 +159,13 @@ final class TestCommandShortcutSpec(refusedShortcutsCompile: => RefusedShortcuts
       }
     }
 
-    Rule("Mill's test tasks do not run a test command shortcut's test command") {
+    Rule("Mill's test tasks do not run `scalatest/test` through a `ConsolidatedTest` module") {
 
-      Scenario("Mill's test tasks, run across the build, leave a test command shortcut's output unwritten", AreaTag.MillCoexistence) {
+      Scenario("Mill's test tasks, run across the build, leave a `ConsolidatedTest` module's output unwritten", AreaTag.MillCoexistence) {
         sharedBuild.use { build =>
           givenTheBuildHasTheTestModules(coreIt)
-          And(s"the test command shortcut `$integrationTests` sets an output argument that writes JSON output to `$jsonReport`")
-          defineShortcut(build, integrationTests, coreIt.reference).add(OutputArgument.to(OutputLetter.Json, jsonReport))
+          And(s"the `ConsolidatedTest` module `$integrationTests` sets an output argument that writes JSON output to `$jsonReport`")
+          defineConsolidatedTest(build, integrationTests, coreIt.reference).add(OutputArgument.to(OutputLetter.Json, jsonReport))
 
           When("Priya runs `mill __.testForked`")
           val result = build.runMill("__.testForked")
@@ -192,23 +192,23 @@ final class TestCommandShortcutSpec(refusedShortcutsCompile: => RefusedShortcuts
   private def givenTheBuildHasTheTestModules(modules: FixtureTestModule*): Unit =
     Given(s"the build has the ${nounAndNames("test module", modules)}")
 
-  private def andTheShortcutSetsTheModuleSelectors(
+  private def andTheConsolidatedTestSetsTheModuleSelectors(
       build: FixtureBuild,
       firstModule: FixtureTestModule,
       otherModules: FixtureTestModule*
-  ): TestCommandShortcutDefinition = {
-    And(s"the test command shortcut `$integrationTests` sets the ${nounAndNames("module selector", firstModule +: otherModules)}")
-    defineShortcut(build, integrationTests, firstModule.reference, otherModules.map(_.reference)*)
+  ): ConsolidatedTestDefinition = {
+    And(s"the `ConsolidatedTest` module `$integrationTests` sets the ${nounAndNames("module selector", firstModule +: otherModules)}")
+    defineConsolidatedTest(build, integrationTests, firstModule.reference, otherModules.map(_.reference)*)
   }
 
-  private def whenPriyaRunsTheTestCommandShortcutSuccessfully(build: FixtureBuild): MillCommandResult = {
-    When(s"Priya runs the test command shortcut `$integrationTests`")
+  private def whenPriyaRunsTheConsolidatedTestModuleSuccessfully(build: FixtureBuild): MillCommandResult = {
+    When(s"Priya runs the `ConsolidatedTest` module `$integrationTests`")
     val result = build.runMill(integrationTests.value)
     shouldSucceed(result)
     result
   }
 
-  private def whenPriyaRunsTheTestCommandShortcutWithAFurtherArgument(build: FixtureBuild, argument: String): MillCommandResult = {
+  private def whenPriyaRunsTheConsolidatedTestModuleWithAFurtherArgument(build: FixtureBuild, argument: String): MillCommandResult = {
     When(s"Priya runs `mill $integrationTests $argument`")
     val result = build.runMill(integrationTests.value, argument)
     shouldRefuseTheFurtherArgument(result, argument)

@@ -6,7 +6,7 @@ import org.scalatest.matchers.should
 private[mill] trait TaskOutputSteps extends ConsolidationSteps with CompilingSteps with MillsConsoleSteps with CapturedOutputSteps { this: GivenWhenThen & should.Matchers =>
 
   protected def theConsolidationHasEnded(keyword: String => Unit, world: TaskOutputWorld, module: String): Unit = {
-    keyword(s"the consolidation of Priya's test command on `$module` has ended")
+    keyword(s"the consolidation of Priya's evaluation of `scalatest/test` on `$module` has ended")
     world.endConsolidationOn(module)
   }
 
@@ -21,7 +21,7 @@ private[mill] trait TaskOutputSteps extends ConsolidationSteps with CompilingSte
   }
 
   protected def priyaIsRunningTheTestCommandOnOnly(keyword: String => Unit, world: TaskOutputWorld, module: String): Unit = {
-    keyword(s"Priya is running the test command on `$module` only")
+    keyword(s"Priya is running `scalatest/test` on `$module` only")
     world.runTestCommandOn(Seq(module))
   }
 
@@ -46,7 +46,7 @@ private[mill] trait TaskOutputSteps extends ConsolidationSteps with CompilingSte
   }
 
   protected def whenTheTestCommandsOwnTaskWritesTheLine(world: TaskOutputWorld, line: String): Unit = {
-    When(s"the test command's own task writes the line `$line`")
+    When(s"`scalatest/test`'s own task writes the line `$line`")
     world.testCommandWrites(line)
   }
 

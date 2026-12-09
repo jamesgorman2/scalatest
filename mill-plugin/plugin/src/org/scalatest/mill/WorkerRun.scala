@@ -50,7 +50,7 @@ private[mill] final class WorkerRun(
     }
     ended.failed.foreach(throwable => consolidation.addModuleFailure(module, s"Starting $workerName failed: ${WorkerRun.unboxed(throwable)}"))
     if (startedUncaptured) {
-      consolidation.addModuleFailure(module, s"Capturing the output of $workerName failed: the worker ran outside the test command's capture, so its output went to Mill's console")
+      consolidation.addModuleFailure(module, s"Capturing the output of $workerName failed: the worker ran outside scalatest/test's capture, so its output went to Mill's console")
     }
     streamEnd.failure.foreach(throwable => consolidation.addModuleFailure(module, s"Reading the event log of $workerName failed: $throwable"))
     WorkerRun.Ending.of(ended)

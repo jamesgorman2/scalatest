@@ -4,8 +4,8 @@ import org.scalatest.tools.ArgumentSplitter
 import org.scalatest.tools.SplitArgument
 
 /**
- * A ScalaTest argument, as ScalaTest's JVM runner reads it, from a module's ScalaTest arguments or the test command's
- * framework arguments.
+ * A ScalaTest argument, as ScalaTest's JVM runner reads it, from a module's ScalaTest arguments or the framework
+ * arguments of `scalatest/test`.
  */
 enum ScalaTestArgument {
 

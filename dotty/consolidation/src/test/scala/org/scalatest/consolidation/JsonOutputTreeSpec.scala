@@ -72,7 +72,7 @@ final class JsonOutputTreeSpec extends AnyFeatureSpec with GivenWhenThen with sh
       val wrappedSpec = suiteNode("WrappedSpec")(
         scopeNode("A wrapped scope")(testNode("succeeds", BuiltExecution.succeeded), testNode("also succeeds", BuiltExecution.succeeded))
       )
-      When("the test command is invoked as mill scalatest/test core.test -fJ <report>")
+      When("mill scalatest/test core.test -fJ <report> is invoked")
       val humanReadable = new HumanReadableLines
       val json = new RecordingJsonWriter
       rootOfRunHolding(nestingSuite, outcomesSpec, wrappedSpec).writeTo(humanReadable.uncoloured, json)

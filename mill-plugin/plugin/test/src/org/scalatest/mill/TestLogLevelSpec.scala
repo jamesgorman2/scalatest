@@ -14,7 +14,7 @@ final class TestLogLevelSpec extends AnyFeatureSpec with GivenWhenThen with shou
       Given("CalculatorSuite, in a module whose testLogLevel is Debug, at which Mill prints Running Test Class")
       val testLogLevel = LogLevel.Debug
       And("CalculatorSuite's one test, adds two numbers, writes dividing now to stdout and warn: about to divide to stderr")
-      When("the test command runs core.test")
+      When("scalatest/test runs core.test")
       val humanReadableOutput = new CapturedWorkerOutput(SampleSuite.calculatorSuite).ofWorkerAtLogLevel(WorkerLogLevel.clamped(testLogLevel), "dividing now", "warn: about to divide")
 
       Then("the lines under Run 1: are exactly CalculatorSuite: and - adds two numbers, followed by [stdout] dividing now and [stderr] warn: about to divide in either order")

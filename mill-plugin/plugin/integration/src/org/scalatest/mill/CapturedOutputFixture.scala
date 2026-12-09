@@ -31,7 +31,7 @@ private[mill] final class CapturedOutputFixture private (build: FixtureBuild) {
   }
 
   // The check evaluates the module's `testArgsDefault`. ScalaTest does not recognise `--not-a-scalatest-argument`, so
-  // the test command cannot run the module and stops before the consolidation starts.
+  // `scalatest/test` cannot run the module and stops before the consolidation starts.
   def checkWritesTheLineThenTheTestCommandStops(line: String): Unit =
     build.addToTestModule(s"def testArgsDefault = Task { println(\"$line\"); Seq(\"--not-a-scalatest-argument\") }")
 
@@ -43,8 +43,8 @@ private[mill] final class CapturedOutputFixture private (build: FixtureBuild) {
 
   def turnOnMillsTicker(): Unit = millsTickerArguments = Seq("--ticker", "true")
 
-  // Mill writes its warning naming an input on the thread that evaluates the input. With one job, that thread is the
-  // test command's own.
+  // Mill writes its warning naming an input on the thread that evaluates the input. With one job, that thread is
+  // `scalatest/test`'s own.
   def runTestCommandOn(module: String): MillCommandResult =
     build.runTestCommandWithMillArguments(FixtureBuild.jobsArguments(1) ++ millsTickerArguments)(module, "-fJ", build.jsonOutputFile.toString)
 

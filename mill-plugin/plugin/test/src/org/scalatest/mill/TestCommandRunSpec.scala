@@ -83,7 +83,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     JsonOutputRoot.read(outputTargets.written(TestCommandUnderTest.workspaceRoot.resolve("report.json")))
   }
 
-  /** The capture of one run of the test command, over a recording console. */
+  /** The capture of one evaluation of `scalatest/test`, over a recording console. */
   private final class CaptureOfOneRun {
 
     val console: RecordingTaskOutputConsole = new RecordingTaskOutputConsole
@@ -98,10 +98,10 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
 
     private val ownStderr: TestCommandStream = new TestCommandStream(LineStream.Stderr, TaskOutputWorld.lineText, capture)
 
-    /** The test command writes `text` to its own stdout, which passes on each line once it is whole. */
+    /** `scalatest/test` writes `text` to its own stdout, which passes on each line once it is whole. */
     def testCommandPrints(text: String): Unit = ownStdout.write(text.getBytes(StandardCharsets.UTF_8))
 
-    /** The test command ends its own stdout, as it does once its body has returned or thrown. */
+    /** `scalatest/test` ends its own stdout, as it does once its body has returned or thrown. */
     def testCommandEndsItsStdout(): Unit = ownStdout.end()
 
     def buildWhoseCheckPrints(text: String): RecordingTestCommandBuild =
@@ -131,7 +131,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     new TestCommandUnderTest(new RecordingTestCommandBuild(Seq(jvmModule("core.test")), steps = steps), fileSystem.targetAt, fileSystem.clearedModuleFolder)
   }
 
-  "A test command run" when {
+  "An evaluation of scalatest/test" when {
     "its arguments do not parse" should {
       "fail on them before taking any other step" in {
         val steps = new RecordedSteps
@@ -318,7 +318,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
     }
   }
 
-  "A test command run's capture of its tasks' output" when {
+  "The capture of the output of the tasks of an evaluation of scalatest/test" when {
     "the check writes a line, then throws" should {
       "show the line on the console and let what the check threw escape" in {
         val run = new CaptureOfOneRun
@@ -331,7 +331,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       }
     }
 
-    "the test command writes a line while a module's tests run" should {
+    "scalatest/test writes a line while a module's tests run" should {
       "capture the line against the root, as the consolidation started before the tests" in {
         val run = new CaptureOfOneRun
         val build = new RecordingTestCommandBuild(Seq(jvmModule("core.test"))).withTestsFirstDoing(ModuleName("core.test"))(
@@ -341,7 +341,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       }
     }
 
-    "the test command writes a line as it writes the consolidated output" should {
+    "scalatest/test writes a line as it writes the consolidated output" should {
       "show the line on the console, as the consolidation has ended" in {
         val run = new CaptureOfOneRun
         run.testCommandOver(new RecordingTestCommandBuild(Seq(jvmModule("core.test"))), writeStdout = _ => run.testCommandWrites("closing 2 test workers"))
@@ -361,7 +361,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       }
     }
 
-    "the test command's own stdout holds a partial line when the consolidation starts" should {
+    "scalatest/test's own stdout holds a partial line when the consolidation starts" should {
       "show the partial line on the console" in {
         val run = new CaptureOfOneRun
         run.testCommandOver(run.buildWhoseCheckPrints("resolving ")).execute("core.test")
@@ -375,7 +375,7 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       }
     }
 
-    "the test command's own stdout holds a partial line when the consolidation ends" should {
+    "scalatest/test's own stdout holds a partial line when the consolidation ends" should {
       "capture the partial line against the root, with no line ending" in {
         val run = new CaptureOfOneRun
         run.jsonOutputOf(run.buildWhoseTestsPrint("waiting"), "core.test").capturedLines shouldBe Seq(CapturedLine.Stdout("waiting"))
@@ -388,8 +388,8 @@ final class TestCommandRunSpec extends AnyWordSpec with should.Matchers with Ins
       }
     }
 
-    "the build's run throws while the test command's own stdout holds a partial line" should {
-      "show the partial line on the console once the test command ends its stdout" in {
+    "the build's run throws while scalatest/test's own stdout holds a partial line" should {
+      "show the partial line on the console once scalatest/test ends its stdout" in {
         val run = new CaptureOfOneRun
         val build = ThrowingTestCommandBuild.evaluationThrowing(
           run.buildWhoseTestsPrint("waiting"),

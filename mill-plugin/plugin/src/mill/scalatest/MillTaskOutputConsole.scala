@@ -10,9 +10,9 @@ import org.scalatest.mill.TaskWrite
 import org.scalatest.mill.WriteOrigin
 
 /**
- * Mill's console, for the writes the test command does not capture. A nested task's write goes to Mill's prompt under
- * the task's own key, so Mill shows it with that task's prefix. A write of the test command's own streams goes, byte
- * for byte, to the stream that `SystemStreams.current` held before the test command replaced it.
+ * Mill's console, for the writes that an evaluation of `scalatest/test` does not capture. A nested task's write goes to
+ * Mill's prompt under the task's own key, so Mill shows it with that task's prefix. A write of the evaluation's own
+ * streams goes, byte for byte, to the stream that `SystemStreams.current` held before the evaluation replaced it.
  *
  * Not API: in this package only to reach Mill's `private[mill]` prompt.
  */

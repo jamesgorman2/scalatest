@@ -32,7 +32,7 @@ final class AnotherGoalFailsFirstSpec extends AnyFeatureSpec with GivenWhenThen 
 
   Feature("Another goal fails first") {
 
-    Scenario("broken.compile before the test command") {
+    Scenario("broken.compile before scalatest/test") {
       inSharedBuild(sharedBuildWithBrokenModuleAndEarlierReport) { build =>
         val reportBefore = os.read(build.jsonOutputFile)
         val reportModifiedBefore = os.mtime(build.jsonOutputFile)
@@ -55,7 +55,7 @@ final class AnotherGoalFailsFirstSpec extends AnyFeatureSpec with GivenWhenThen 
       }
     }
 
-    Scenario("broken.compile before the test command, with --keep-going") {
+    Scenario("broken.compile before scalatest/test, with --keep-going") {
       inSharedBuild(sharedBuildWithBrokenModuleAndEarlierReport) { build =>
         When("mill -j 2 --keep-going broken.compile + scalatest/test alpha.test -fJ <report> is invoked")
         val result =

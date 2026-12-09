@@ -14,7 +14,7 @@ final class ClassGlobsThatReachedNoTestResultSpec extends AnyFeatureSpec with Gi
   private val classGlobs: Seq[ClassGlob] = Seq(ClassGlob("samples.StackSpec"))
 
   private def givenTheBackground(): ConsolidationUnderTest = {
-    Given("Priya's test command was given the class glob `samples.StackSpec`")
+    Given("Priya's evaluation of `scalatest/test` was given the class glob `samples.StackSpec`")
     And("no run of `core.test` reported a test result")
     new ConsolidationUnderTest
   }

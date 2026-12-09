@@ -2,12 +2,12 @@ package org.scalatest.mill
 
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
-import org.scalatest.mill.tags.Shortcuts
+import org.scalatest.mill.tags.ConsolidatedTest
 
-@Shortcuts
-final class TestCommandShortcutCrossModuleSpec extends AnyFreeSpec with should.Matchers with SharedFixtureBuilds with TestCommandShortcutBuilds {
+@ConsolidatedTest
+final class ConsolidatedTestCrossModuleSpec extends AnyFreeSpec with should.Matchers with SharedFixtureBuilds with ConsolidatedTestBuilds {
 
-  private val crossTests: ShortcutName = ShortcutName("crossTests")
+  private val crossTests: ConsolidatedTestName = ConsolidatedTestName("crossTests")
 
   private val crossModule: String =
     Seq(
@@ -18,11 +18,11 @@ final class TestCommandShortcutCrossModuleSpec extends AnyFreeSpec with should.M
       "}"
     ).mkString("\n")
 
-  private val crossShortcut: String =
+  private val crossConsolidatedTest: String =
     Seq(
-      "object crossShortcut extends Cross[CrossShortcut](\"a\")",
+      "object crossConsolidatedTest extends Cross[CrossConsolidatedTest](\"a\")",
       "",
-      "trait CrossShortcut extends Cross.Module[String], org.scalatest.mill.TestCommandShortcut {",
+      "trait CrossConsolidatedTest extends Cross.Module[String], org.scalatest.mill.ConsolidatedTest {",
       "  import org.scalatest.mill.Scalatest.Consolidation",
       "",
       "  def arguments: Consolidation.Arguments = Consolidation.select(core.it)",
@@ -30,13 +30,13 @@ final class TestCommandShortcutCrossModuleSpec extends AnyFreeSpec with should.M
     ).mkString("\n")
 
   private val sharedBuild: SharedFixtureBuild =
-    sharedFixtureBuild(FixtureName.testCommandShortcut, WorkspaceReset.onlyTheBuildFile) { build =>
+    sharedFixtureBuild(FixtureName.consolidatedTest, WorkspaceReset.onlyTheBuildFile) { build =>
       build.appendToBuild(crossModule)
-      defineShortcutWithArgumentsCode(build, crossTests, "Consolidation.select(foo(\"3.3.8\").test)")
-      build.appendToBuild(crossShortcut)
+      defineConsolidatedTestWithArgumentsCode(build, crossTests, "Consolidation.select(foo(\"3.3.8\").test)")
+      build.appendToBuild(crossConsolidatedTest)
     }
 
-  "A test command shortcut that selects a test module by its reference" - {
+  "A ConsolidatedTest module that selects a test module by its reference" - {
     "runs the test module of a cross module" in {
       sharedBuild.use { build =>
         val result = build.runMill(crossTests.value)
@@ -49,10 +49,10 @@ final class TestCommandShortcutCrossModuleSpec extends AnyFreeSpec with should.M
     }
   }
 
-  "A test command shortcut that is a cross module" - {
+  "A ConsolidatedTest module that is a cross module" - {
     "runs the tests its arguments select" in {
       sharedBuild.use { build =>
-        val result = build.runMill("crossShortcut[a]")
+        val result = build.runMill("crossConsolidatedTest[a]")
 
         shouldSucceed(result)
         withClue(result.debugString) {

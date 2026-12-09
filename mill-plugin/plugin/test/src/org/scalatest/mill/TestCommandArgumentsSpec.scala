@@ -50,7 +50,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
   private def frameworkArgumentRejection(frameworkArguments: String*): TestCommandFailure =
     rejection(("core.test" +: "--" +: "--" +: frameworkArguments)*)
 
-  "The test command's arguments" when {
+  "scalatest/test's arguments" when {
     "given no output argument" should {
       "read stdout as -oHP, and name no file" in {
         parsed("core.test") shouldBe expected(stdoutCharacters = OutputCharacters(Set(HumanReadable, Progress)))
@@ -204,7 +204,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "given an output argument the test command does not take" should {
+    "given an output argument scalatest/test does not take" should {
       "reject an -o holding J, naming it" in {
         for (argument <- Seq("-oHJ", "-oPJ")) {
           rejection("core.test", argument) shouldBe TestCommandFailure.UnexpectedArgument(argument)
@@ -229,7 +229,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
         }
       }
 
-      "reject it beside output arguments the test command takes, naming it" in {
+      "reject it beside output arguments scalatest/test takes, naming it" in {
         rejection("core.test", "-oH", "-fJ", "report.json", "-fHq", "other.txt") shouldBe TestCommandFailure.UnexpectedArgument("-fHq")
       }
     }
@@ -274,7 +274,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
         parsed("core.test", "--", "samples.Alpha1").frameworkArguments shouldBe empty
       }
 
-      "keep the test command's own arguments before the --" in {
+      "keep scalatest/test's own arguments before the --" in {
         val arguments = parsed("-fJ", "report.json", "core.test", "-o", "--", "samples.Alpha1")
         (arguments.moduleSelectors, arguments.stdoutCharacters, arguments.outputFiles) shouldBe ((coreTest, noOutputLetter, Seq(jsonReport)))
       }
@@ -298,7 +298,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "given framework arguments of each form the test command passes on" should {
+    "given framework arguments of each form scalatest/test passes on" should {
       "split them by flag, each with its values, in the order given" in {
         val arguments = Seq(
           Seq("-Dcolour=blue"),
@@ -322,7 +322,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "given a framework argument the test command does not pass on" should {
+    "given a framework argument scalatest/test does not pass on" should {
       "reject a ScalaTest flag outside those it passes on, naming the flag" in {
         frameworkArgumentRejection("-oD") shouldBe TestCommandFailure.FrameworkArgumentNotPassedOn("-oD")
         frameworkArgumentRejection("-s", "samples.Alpha1") shouldBe TestCommandFailure.FrameworkArgumentNotPassedOn("-s")
@@ -385,7 +385,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "given a framework argument's flag among the test command's own arguments" should {
+    "given a framework argument's flag among scalatest/test's own arguments" should {
       "reject it alone, naming it" in {
         for (flag <- AllowedFlag.values.map(_.text)) {
           rejection("core.test", flag, "--", "samples.Alpha1") shouldBe TestCommandFailure.FrameworkArgumentAmongOwnArguments(flag)
@@ -409,7 +409,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
         rejection("core.test", "-fP", "-P4") shouldBe TestCommandFailure.FrameworkArgumentAmongOwnArguments("-P4")
       }
 
-      "name it, not a later framework argument the test command does not pass on" in {
+      "name it, not a later framework argument scalatest/test does not pass on" in {
         rejection("-n", "samples.Fast", "core.test", "--", "--", "-oD") shouldBe TestCommandFailure.FrameworkArgumentAmongOwnArguments("-n")
       }
     }

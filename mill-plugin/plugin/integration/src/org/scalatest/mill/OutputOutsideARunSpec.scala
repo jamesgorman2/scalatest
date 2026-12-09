@@ -8,16 +8,16 @@ import org.scalatest.mill.tags.AreaTag
 final class OutputOutsideARunSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers with CapturedOutputBuilds {
 
   Feature("Output captured outside a run") {
-    info("Mill runs the selected test modules' tests in an evaluation nested inside the test command. Before that evaluation, the test command checks each selected JVM test module in another nested evaluation, the check.")
-    info("The test command's own output is what is written on the test command's own thread, or in work that the thread hands to Mill's task pool, outside a task of either evaluation.")
-    info("The output that a task of either evaluation writes outside any run, and the test command's own output, are captured against the most specific node they can be tied to.")
+    info("Mill runs the selected test modules' tests in an evaluation nested inside `scalatest/test`. Before that evaluation, `scalatest/test` checks each selected JVM test module in another nested evaluation, the check.")
+    info("`scalatest/test`'s own output is what is written on `scalatest/test`'s own thread, or in work that the thread hands to Mill's task pool, outside a task of either evaluation.")
+    info("The output that a task of either evaluation writes outside any run, and `scalatest/test`'s own output, are captured against the most specific node they can be tied to.")
 
     Rule("A task's output is captured against the one selected test module whose tests depend on the task") {
       Scenario("A compile warning of a selected test module is captured against that test module", AreaTag.Capture) {
         val (result, json) = withCapturedOutputFixture { fixture =>
           Given("compiling `core.test` warns that a match may not be exhaustive")
           fixture.addCompileWarningThatAMatchMayNotBeExhaustive()
-          When("Priya runs the test command on `core.test`")
+          When("Priya runs `scalatest/test` on `core.test`")
           fixture.runTestCommandWritingJsonOutputOn("core.test")
         }
 
@@ -28,14 +28,14 @@ final class OutputOutsideARunSpec extends AnyFeatureSpec with GivenWhenThen with
       }
     }
 
-    Rule("The test command's own output is captured against the root") {
-      info("The test command's own output also includes what Mill writes to standard output or standard error rather than through its logger.")
+    Rule("`scalatest/test`'s own output is captured against the root") {
+      info("`scalatest/test`'s own output also includes what Mill writes to standard output or standard error rather than through its logger.")
 
-      Scenario("Output that Mill writes to stderr for the test command while the consolidation is open is captured against the root", AreaTag.Capture) {
+      Scenario("Output that Mill writes to stderr for `scalatest/test` while the consolidation is open is captured against the root", AreaTag.Capture) {
         val json = withCapturedOutputFixture { fixture =>
           Given("`core.test` has an input, `flakyInput`, whose value Mill warns about the first time it serializes the value")
           fixture.addInputThatMillWarnsAboutTheFirstTimeItSerializesTheValue()
-          And("the consolidation of Priya's test command on `core.test` is open")
+          And("the consolidation of Priya's evaluation of `scalatest/test` on `core.test` is open")
           fixture.openTheConsolidationOn("core.test")
           When("Mill first serializes `flakyInput`")
           fixture.serializeTheInputFirst()
@@ -57,7 +57,7 @@ final class OutputOutsideARunSpec extends AnyFeatureSpec with GivenWhenThen with
           fixture.addTaskWritingTheLine("banner", "building banner")
           And("Mill's ticker is on")
           fixture.turnOnMillsTicker()
-          When("Priya runs `banner` on the same `mill` command line as the test command on `core.test`")
+          When("Priya runs `banner` on the same `mill` command line as `scalatest/test` on `core.test`")
           fixture.runOnTheSameCommandLineAsTheTestCommandOn("banner", "core.test")
         }
 

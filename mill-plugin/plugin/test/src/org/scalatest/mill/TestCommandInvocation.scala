@@ -4,10 +4,10 @@ import org.scalatest.Assertions
 import org.scalatest.consolidation.ModuleName
 
 /**
- * The test command of `world`, run on the modules that `selectors` name, writing its JSON output to `report`. Run it
- * once: running it freezes the build of `world`.
+ * An evaluation of `scalatest/test` in `world`, on the modules that `selectors` name, writing its JSON output to
+ * `report`. Run it once: running it freezes the build of `world`.
  *
- * Where a module's tests are held open, the build's run ends while they are still running, and running the test command
+ * Where a module's tests are held open, the build's run ends while they are still running, and running `scalatest/test`
  * fails the test unless they were held open until their release.
  */
 private[mill] final class TestCommandInvocation(world: TestCommandWorld, selectors: Seq[String], report: String) {
@@ -21,8 +21,8 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
   private var ran = false
 
   /**
-   * Runs the test command, then fails the test where the set-up did not take effect, whether the test command returns or
-   * throws. Where the test command throws, the set-up failure holds what it threw as a suppressed exception.
+   * Runs `scalatest/test`, then fails the test where the set-up did not take effect, whether `scalatest/test` returns or
+   * throws. Where `scalatest/test` throws, the set-up failure holds what it threw as a suppressed exception.
    */
   def run(): Either[TestCommandFailure, Unit] = {
     ran = true
@@ -54,10 +54,10 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
     modulesWhoseTestsNeverStart.filter(world.build.modulesWhoseTestsStarted.contains).foreach(module => Assertions.fail(s"the tests of ${module.value} started"))
   }
 
-  private def requireNotRun(setUp: String): Unit = require(!ran, s"$setUp once the test command has run")
+  private def requireNotRun(setUp: String): Unit = require(!ran, s"$setUp once scalatest/test has run")
 
   /**
-   * Holds the test `test` of the one selected module running until the test command waits for it to end. The test
+   * Holds the test `test` of the one selected module running until `scalatest/test` waits for it to end. The test
    * command and the module's events read their times from one clock.
    */
   def holdTestRunning(test: String): Unit = holdRunning(theOneSelectedModule(except = None), test)
@@ -75,7 +75,7 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
     world.changeBuild(_.withTestAlsoRunning(test)(held.holdUntilReleased()).withEventsTimedBy(() => clock.now()))
   }
 
-  /** Holds the tests of `module` open, before any of them starts, until the test command waits for them to end. */
+  /** Holds the tests of `module` open, before any of them starts, until `scalatest/test` waits for them to end. */
   def holdTestsStarted(module: ModuleName): Unit = {
     hold(module)
     world.changeBuild(_.withTestsFirstDoing(module)(held.holdUntilReleased()))
@@ -84,7 +84,7 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
   /**
    * Leaves the tests of the selected module `module` not started at the root failure. Where the world enters such a
    * module after the failure, enters its run as `enterAfterTheFailure` does. Otherwise the build's run never enters it,
-   * and running the test command fails the test where the module's tests started.
+   * and running `scalatest/test` fails the test where the module's tests started.
    */
   def leaveTestsNotStarted(module: ModuleName): Unit =
     if (world.entersNotStartedModulesAfterTheFailure)
@@ -112,7 +112,7 @@ private[mill] final class TestCommandInvocation(world: TestCommandWorld, selecto
 
   /**
    * Runs the tests of the selected module `module` to their end before the build's evaluation ends, whether it throws
-   * or returns. Running the test command fails the test where they never ran.
+   * or returns. Running `scalatest/test` fails the test where they never ran.
    */
   def endTests(module: ModuleName): Unit = {
     requireNotRun(s"the tests of ${module.value} cannot be made to end")

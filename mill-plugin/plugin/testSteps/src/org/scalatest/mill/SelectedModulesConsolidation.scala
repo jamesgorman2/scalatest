@@ -6,7 +6,7 @@ import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.ModuleSelector
 
-/** The consolidation of a test command whose module selectors each name one selected test module. */
+/** The consolidation of an evaluation of `scalatest/test` whose module selectors each name one selected test module. */
 private[mill] object SelectedModulesConsolidation {
 
   def moduleSelectorsOf(modules: Seq[ModuleName]): Vector[ModuleSelector] = modules.map(module => ModuleSelector(module.value, Vector(module))).toVector

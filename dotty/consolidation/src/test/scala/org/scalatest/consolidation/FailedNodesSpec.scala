@@ -135,10 +135,10 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with Gherk
       }
     }
 
-    Rule("The test command fails where any node has failed") {
-      Scenario("Only the module that has failed fails the test command") {
+    Rule("`scalatest/test` fails where any node has failed") {
+      Scenario("Only the module that has failed fails `scalatest/test`") {
         val consolidation = started()
-        Given("Priya's test command ran the tests of `core.test` and `lib.test`")
+        Given("Priya's evaluation of `scalatest/test` ran the tests of `core.test` and `lib.test`")
         And("`core.test` has failed")
         addRunOfStackSpecWherePopsEndedWith(consolidation, "TestFailed")
         And("`lib.test` has not failed")
@@ -146,19 +146,19 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with Gherk
 
         whenTheConsolidationEnds(consolidation)
 
-        Then("the modules that failed the test command should be only `core.test`")
+        Then("the modules that failed `scalatest/test` should be only `core.test`")
         consolidation.modulesFailingTheTestCommand shouldBe Vector(module)
       }
 
-      Scenario("The test command does not fail where no node has failed") {
+      Scenario("`scalatest/test` does not fail where no node has failed") {
         val consolidation = started()
-        Given("Priya's test command ran the tests of `core.test` alone")
+        Given("Priya's evaluation of `scalatest/test` ran the tests of `core.test` alone")
         And("no node has failed")
         addRunOfStackSpecWherePopsEndedWith(consolidation, "TestSucceeded")
 
         whenTheConsolidationEnds(consolidation)
 
-        Then("Priya's test command should not fail")
+        Then("Priya's evaluation of `scalatest/test` should not fail")
         consolidation.state.failed shouldBe false
       }
     }

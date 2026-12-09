@@ -13,7 +13,7 @@ final class RunArgumentsSpec extends AnyWordSpec with should.Matchers {
     RunArguments.from(flagged(moduleArguments*), flagged(frameworkArguments*)).commandLine
 
   "A run's arguments" when {
-    "the module and the test command each give arguments whose flags the runner takes more than once" should {
+    "the module and scalatest/test each give arguments whose flags the runner takes more than once" should {
       "be the module's arguments, then the framework arguments, each in the order given" in {
         runArguments(
           Seq("-Dcolour=red", "-n", "samples.Slow", "-z", "adds"),
@@ -31,7 +31,7 @@ final class RunArgumentsSpec extends AnyWordSpec with should.Matchers {
         Seq("-W", "60", "30") -> Seq("-W", "120", "60")
       )
     ) {
-      s"the module gives ${moduleArgument.mkString(" ")} twice and the test command gives ${frameworkArgument.mkString(" ")}" should {
+      s"the module gives ${moduleArgument.mkString(" ")} twice and scalatest/test gives ${frameworkArgument.mkString(" ")}" should {
         s"hold the framework argument ${frameworkArgument.mkString(" ")}, no copy of the module's ${moduleArgument.mkString(" ")}, and every other argument" in {
           runArguments(Seq("-l", "samples.Slow") ++ moduleArgument ++ moduleArgument, Seq("-z", "adds") ++ frameworkArgument) shouldBe
             Seq("-l", "samples.Slow", "-z", "adds") ++ frameworkArgument
@@ -39,7 +39,7 @@ final class RunArgumentsSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "the module gives flags the runner takes only once and the test command gives none of them" should {
+    "the module gives flags the runner takes only once and scalatest/test gives none of them" should {
       "keep the module's arguments" in {
         runArguments(Seq("-F", "2", "-S", "42"), Seq("-T", "20")) shouldBe Seq("-F", "2", "-S", "42", "-T", "20")
       }

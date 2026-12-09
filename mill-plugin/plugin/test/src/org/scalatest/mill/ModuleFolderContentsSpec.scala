@@ -25,7 +25,7 @@ final class ModuleFolderContentsSpec extends AnyFeatureSpec with GivenWhenThen w
     val fastCreatingTheLeftover = SampleTest.running("fast")(world.moduleFolders.write(coreTest, workingDirectory.resolve(leftover), ""))
     world.add(Nil, coreTest.value -> Seq(SampleSuite("Alpha1", Seq(fastCreatingTheLeftover))))
 
-    And(s"the test command has run core.test with no arguments, and $leftover exists in a folder inside the module folder")
+    And(s"scalatest/test has run core.test with no arguments, and $leftover exists in a folder inside the module folder")
     runningCoreTestWritingJsonOutput(world)
 
     And("the JSON output file has since been deleted")
@@ -34,13 +34,13 @@ final class ModuleFolderContentsSpec extends AnyFeatureSpec with GivenWhenThen w
   }
 
   private def whenTheTestCommandRunsCoreTestWritingJsonOutput(world: TestCommandWorld, arguments: String*): Either[TestCommandFailure, Unit] = {
-    When(s"the test command runs core.test, writing JSON output, with ${arguments.mkString(" ")}")
+    When(s"scalatest/test runs core.test, writing JSON output, with ${arguments.mkString(" ")}")
     runningCoreTestWritingJsonOutput(world, arguments*)
   }
 
   Feature("The module folder") {
 
-    Scenario("A test command whose class globs match no test class deletes the file an earlier test command left in the module folder") {
+    Scenario("An evaluation of scalatest/test whose class globs match no test class deletes the file an earlier evaluation of scalatest/test left in the module folder") {
       val world = givenAnEarlierTestCommandLeftTheLeftoverInTheModuleFolder()
       whenTheTestCommandRunsCoreTestWritingJsonOutput(world, "--", "samples.Gamma*")
 
@@ -48,15 +48,15 @@ final class ModuleFolderContentsSpec extends AnyFeatureSpec with GivenWhenThen w
       world.moduleFolders.fileNames(coreTest) should not contain leftover
     }
 
-    Scenario("A test command that fails on a framework argument leaves the file an earlier test command left in the module folder") {
+    Scenario("An evaluation of scalatest/test that fails on a framework argument leaves the file an earlier evaluation of scalatest/test left in the module folder") {
       val world = givenAnEarlierTestCommandLeftTheLeftoverInTheModuleFolder()
       val earlierFiles = world.moduleFolders.files(coreTest)
       val result = whenTheTestCommandRunsCoreTestWritingJsonOutput(world, "--", "--", "foo")
 
-      Then("the test command fails with a message naming foo")
+      Then("scalatest/test fails with a message naming foo")
       failureMessageOf(result) should include("foo")
 
-      And(s"the module folder and every folder inside it hold the files they held before the test command ran, $leftover among them, each with the content it had")
+      And(s"the module folder and every folder inside it hold the files they held before scalatest/test ran, $leftover among them, each with the content it had")
       world.moduleFolders.files(coreTest) shouldBe earlierFiles
       world.moduleFolders.fileNames(coreTest) should contain(leftover)
     }

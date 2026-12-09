@@ -78,11 +78,11 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
   private def addEventLog(feed: RunFeed, eventLogLines: Seq[String]): Unit =
     eventLogLines.foreach(line => feed.add(RunEvent.decode(line)))
 
-  Feature("The library writes the same human-readable output without Mill as under the test command") {
+  Feature("The library writes the same human-readable output without Mill as under scalatest/test") {
 
-    Scenario("Outside Mill, the library writes the same human-readable output as the test command for the same run", AreaTag.HumanReadable) {
+    Scenario("Outside Mill, the library writes the same human-readable output as scalatest/test for the same run", AreaTag.HumanReadable) {
       withFixtureBuild(FixtureName.libraryWithoutMill) { build =>
-        Given("the test command, invoked as mill scalatest/test core.test, has run core.test, a module holding CalculatorSuite")
+        Given("scalatest/test, invoked as mill scalatest/test core.test, has run core.test, a module holding CalculatorSuite")
         build.compileTestModules("core.test")
         val testCommand = build.runTestCommandWithTicker("core.test")
         shouldSucceed(testCommand)
@@ -95,7 +95,7 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
         And("the events this fork reads back from that test event log, and the run's stdout and stderr lines, are fed directly to the consolidation library as a run of the module core.test, with colour on")
         val output = humanReadableOutputOf(run)
 
-        Then("the library's human-readable output is the test command's, with the prefix Mill puts on every line the test command's own task writes removed from each line")
+        Then("the library's human-readable output is scalatest/test's, with the prefix Mill puts on every line scalatest/test's own task writes removed from each line")
         withClue(testCommand.debugString) {
           testCommand.colourMarkedSummaryLine shouldBe defined
           output.map(line => MillCommandResult.withoutResetsBeforeAColour(MillCommandResult.colourMarked(line))) shouldBe

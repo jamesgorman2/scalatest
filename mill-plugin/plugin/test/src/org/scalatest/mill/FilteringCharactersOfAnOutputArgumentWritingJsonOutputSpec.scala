@@ -32,7 +32,7 @@ final class FilteringCharactersOfAnOutputArgumentWritingJsonOutputSpec extends A
     val consolidation = new ConsolidationUnderTest().consolidation
     SampleSuite.addRun(consolidation, ModuleName("core.test"), Seq(SampleSuite("StackSpec", Seq(SampleTest("pushes")))))
 
-    And("Priya's test command writes JSON output to `passed.json` with the filtering character `c`")
+    And("Priya's evaluation of `scalatest/test` writes JSON output to `passed.json` with the filtering character `c`")
     (consolidation, OutputFile("-fJc", OutputCharacters(Set(OutputLetter.Json), filteringCharacters = Set(FilteringCharacter.SucceededTests)), passed))
   }
 
@@ -41,10 +41,10 @@ final class FilteringCharactersOfAnOutputArgumentWritingJsonOutputSpec extends A
     otherOutputs.foreach { other =>
       Scenario(s"The ${other.description} in another file keeps the test that `passed.json` omits") {
         val (consolidation, passedFile) = givenTheBackground()
-        And(s"Priya's test command writes ${other.description} to `${other.file}` with no filtering character")
+        And(s"Priya's evaluation of `scalatest/test` writes ${other.description} to `${other.file}` with no filtering character")
         val otherFile = OutputFile(other.argument, OutputCharacters(Set(other.letter)), other.file)
 
-        When("Priya's test command writes its outputs")
+        When("Priya's evaluation of `scalatest/test` writes its outputs")
         val targets = new RecordingOutputTargets
         val files = new ConsolidatedOutputFiles(Seq(passedFile, otherFile), targets.at, "\n", write => write)
         consolidation.end().write(files.writers)

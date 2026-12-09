@@ -21,19 +21,19 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
 
   private val jsonReport: String = "reports/integration.json"
 
-  private final case class RefusedShortcut(description: String, compile: () => List[Error])
+  private final case class RefusedConsolidatedTest(description: String, compile: () => List[Error])
 
-  private val refusedShortcuts: Seq[RefusedShortcut] = Seq(
-    RefusedShortcut(
-      "a test command shortcut with an output argument that shows JSON output",
+  private val refusedConsolidatedTests: Seq[RefusedConsolidatedTest] = Seq(
+    RefusedConsolidatedTest(
+      "a `ConsolidatedTest` module with an output argument that shows JSON output",
       () => typeCheckErrors("""Scalatest.Consolidation.select("core.it").o(Scalatest.Consolidation.J)""")
     ),
-    RefusedShortcut(
-      s"a test command shortcut with an output argument that writes JSON output without colour to `$jsonReport`",
+    RefusedConsolidatedTest(
+      s"a `ConsolidatedTest` module with an output argument that writes JSON output without colour to `$jsonReport`",
       () => typeCheckErrors("""Scalatest.Consolidation.select("core.it").f(Scalatest.Consolidation.J.w, "reports/integration.json")""")
     ),
-    RefusedShortcut(
-      "a test command shortcut that selects the module `core`, which is not a test module, by its reference in the build",
+    RefusedConsolidatedTest(
+      "a `ConsolidatedTest` module that selects the module `core`, which is not a test module, by its reference in the build",
       () => {
         // The same call compiles when given a test module, so the build is refused because `core` is not a test module.
         assertCompiles("""{
@@ -48,51 +48,51 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
     )
   )
 
-  Feature("Test command arguments set by a module") {
+  Feature("Arguments of `scalatest/test` set by a module") {
 
-    Rule("A test command shortcut's class globs and framework arguments select the tests that run") {
+    Rule("A `ConsolidatedTest` module's class globs and framework arguments select the tests that run") {
 
       def givenTheBackground(): (SampleJvmModules, NamedArgumentValue) = {
         val modules = theTestModuleHoldsTheLedgerTests(Given)
-        (modules, theTestCommandShortcutSetsTheModuleSelector(And))
+        (modules, theConsolidatedTestModuleSetsTheModuleSelector(And))
       }
 
-      Scenario("A framework argument set by a test command shortcut selects the tagged tests") {
+      Scenario("A framework argument set by a `ConsolidatedTest` module selects the tagged tests") {
         val (modules, selectingCoreIt) = givenTheBackground()
-        val shortcut = sets(And, selectingCoreIt, s"a framework argument that selects the tests tagged `${slow.value}`")(_.n(slow.value))
+        val consolidatedTest = sets(And, selectingCoreIt, s"a framework argument that selects the tests tagged `${slow.value}`")(_.n(slow.value))
 
-        whenPriyaRunsTheTestCommandShortcutSuccessfully(modules, shortcut)
+        whenPriyaRunsTheConsolidatedTestModuleSuccessfully(modules, consolidatedTest)
 
         theConsolidatedOutputShouldShow(Then, modules, "the test `writes the ledger`", "- writes the ledger")
         theConsolidatedOutputShouldNotShow(But, modules, "the test `reads the ledger`", "- reads the ledger")
       }
 
-      Scenario("Class globs set by a test command shortcut select the test classes that run") {
+      Scenario("Class globs set by a `ConsolidatedTest` module select the test classes that run") {
         val (modules, selectingCoreIt) = givenTheBackground()
-        val shortcut = sets(And, selectingCoreIt, "the class glob `samples.LedgerWrite*`")(_.classes("samples.LedgerWrite*"))
+        val consolidatedTest = sets(And, selectingCoreIt, "the class glob `samples.LedgerWrite*`")(_.classes("samples.LedgerWrite*"))
 
-        whenPriyaRunsTheTestCommandShortcutSuccessfully(modules, shortcut)
+        whenPriyaRunsTheConsolidatedTestModuleSuccessfully(modules, consolidatedTest)
 
         theConsolidatedOutputShouldShow(Then, modules, "the suite `samples.LedgerWriteIt`", "LedgerWriteIt:")
         theConsolidatedOutputShouldNotShow(But, modules, "the suite `samples.LedgerReadIt`", "LedgerReadIt:")
       }
     }
 
-    Rule("A test command shortcut's output arguments choose the test command's outputs") {
+    Rule("A `ConsolidatedTest` module's output arguments choose the outputs of `scalatest/test`") {
 
-      Scenario("An output argument set by a test command shortcut writes the output it names") {
+      Scenario("An output argument set by a `ConsolidatedTest` module writes the output it names") {
         val modules = theBuildHasTheTestModuleCoreIt(Given)
-        val selectingCoreIt = theTestCommandShortcutSetsTheModuleSelector(And)
-        val shortcut = sets(And, selectingCoreIt, s"an output argument that writes JSON output to `$jsonReport`")(_.f(Consolidation.J, jsonReport))
+        val selectingCoreIt = theConsolidatedTestModuleSetsTheModuleSelector(And)
+        val consolidatedTest = sets(And, selectingCoreIt, s"an output argument that writes JSON output to `$jsonReport`")(_.f(Consolidation.J, jsonReport))
 
-        whenPriyaRunsTheTestCommandShortcutSuccessfully(modules, shortcut)
+        whenPriyaRunsTheConsolidatedTestModuleSuccessfully(modules, consolidatedTest)
 
         Then(s"`$jsonReport` should hold the JSON output of the tests of `$coreIt`")
         modules.outputFiles.jsonRoot(jsonReport).moduleNodeNames shouldBe Seq(coreIt)
       }
     }
 
-    Rule("A test command shortcut can override an argument of the argument value it starts from") {
+    Rule("A `ConsolidatedTest` module can override an argument of the argument value it starts from") {
 
       def givenTheBackground(): (SampleJvmModules, NamedArgumentValue) = {
         val modules = theBuildHasTheTestModuleCoreIt(Given)
@@ -101,31 +101,31 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
         (modules, sets(And, sharedValue, "an output argument that shows human-readable output")(_.o(Consolidation.H)))
       }
 
-      Scenario("A later stdout output argument replaces the one the shortcut starts from") {
+      Scenario("A later `-o` output argument replaces the one the `ConsolidatedTest` module starts from") {
         val (modules, sharedValue) = givenTheBackground()
-        val shortcut = setsAnOutputArgumentThatShowsNoConsolidatedOutput(And, startsFromShared(And, integrationTests, sharedValue))
+        val consolidatedTest = setsAnOutputArgumentThatShowsNoConsolidatedOutput(And, startsFromShared(And, integrationTests, sharedValue))
 
-        whenPriyaRunsTheTestCommandShortcutSuccessfully(modules, shortcut)
+        whenPriyaRunsTheConsolidatedTestModuleSuccessfully(modules, consolidatedTest)
 
         Then("the consolidated output should not be shown")
         modules.testCommand.stdout shouldBe empty
       }
 
-      Scenario("A test command shortcut leaves the argument value it starts from unchanged") {
+      Scenario("A `ConsolidatedTest` module leaves the argument value it starts from unchanged") {
         val (modules, sharedValue) = givenTheBackground()
         setsAnOutputArgumentThatShowsNoConsolidatedOutput(And, startsFromShared(And, integrationTests, sharedValue))
         val smokeTests = startsFromShared(And, ArgumentValueName("smokeTests"), sharedValue)
 
-        whenPriyaRunsTheTestCommandShortcutSuccessfully(modules, smokeTests)
+        whenPriyaRunsTheConsolidatedTestModuleSuccessfully(modules, smokeTests)
 
         theConsolidatedOutputShouldShow(Then, modules, s"the module `$coreIt`", s"[$coreIt]")
       }
     }
 
-    Rule("A test command shortcut that the plugin does not take is refused") {
+    Rule("A `ConsolidatedTest` module that the plugin does not take is refused") {
 
-      refusedShortcuts.foreach { example =>
-        Scenario(s"A build defining a test command shortcut that the plugin does not take fails to compile: ${example.description}") {
+      refusedConsolidatedTests.foreach { example =>
+        Scenario(s"A build defining a `ConsolidatedTest` module that the plugin does not take fails to compile: ${example.description}") {
           Given(s"the build defines ${example.description}")
 
           val errors = whenPriyaCompilesTheBuild(example.compile())
@@ -135,14 +135,14 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
         }
       }
 
-      Scenario("A test command shortcut that sets a thread count below 1 fails before any test runs") {
+      Scenario("A `ConsolidatedTest` module that sets a thread count below 1 fails before any test runs") {
         val modules = withTheTestModuleCoreIt(SampleSuite.calculatorSuite)
-        Given(s"the test command shortcut `${integrationTests.value}` sets a thread count of 0")
-        val shortcut = NamedArgumentValue(integrationTests, Consolidation.select(coreIt).P(0))
+        Given(s"the `ConsolidatedTest` module `${integrationTests.value}` sets a thread count of 0")
+        val consolidatedTest = NamedArgumentValue(integrationTests, Consolidation.select(coreIt).P(0))
 
-        val result = whenPriyaRunsTheTestCommandShortcutForItsResult(modules, shortcut)
+        val result = whenPriyaRunsTheConsolidatedTestModuleForItsResult(modules, consolidatedTest)
 
-        Then("the test command should fail")
+        Then(s"`${integrationTests.value}` should fail")
         result.isLeft shouldBe true
 
         But("no tests should run")
@@ -175,8 +175,8 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
     modules
   }
 
-  private def theTestCommandShortcutSetsTheModuleSelector(keyword: String => Unit): NamedArgumentValue = {
-    keyword(s"the test command shortcut `${integrationTests.value}` sets the module selector `$coreIt`")
+  private def theConsolidatedTestModuleSetsTheModuleSelector(keyword: String => Unit): NamedArgumentValue = {
+    keyword(s"the `ConsolidatedTest` module `${integrationTests.value}` sets the module selector `$coreIt`")
     NamedArgumentValue(integrationTests, Consolidation.select(coreIt))
   }
 
@@ -188,23 +188,23 @@ final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with Giv
     argumentValue.changed(call)
   }
 
-  private def startsFromShared(keyword: String => Unit, shortcutName: ArgumentValueName, sharedValue: NamedArgumentValue): NamedArgumentValue = {
-    keyword(s"the test command shortcut `${shortcutName.value}` starts from `${sharedValue.name.value}`")
-    NamedArgumentValue(shortcutName, sharedValue.arguments)
+  private def startsFromShared(keyword: String => Unit, consolidatedTestName: ArgumentValueName, sharedValue: NamedArgumentValue): NamedArgumentValue = {
+    keyword(s"the `ConsolidatedTest` module `${consolidatedTestName.value}` starts from `${sharedValue.name.value}`")
+    NamedArgumentValue(consolidatedTestName, sharedValue.arguments)
   }
 
-  private def setsAnOutputArgumentThatShowsNoConsolidatedOutput(keyword: String => Unit, shortcut: NamedArgumentValue): NamedArgumentValue =
-    sets(keyword, shortcut, "an output argument that shows no consolidated output")(_.o())
+  private def setsAnOutputArgumentThatShowsNoConsolidatedOutput(keyword: String => Unit, consolidatedTest: NamedArgumentValue): NamedArgumentValue =
+    sets(keyword, consolidatedTest, "an output argument that shows no consolidated output")(_.o())
 
-  private def whenPriyaRunsTheTestCommandShortcutSuccessfully(modules: SampleJvmModules, shortcut: NamedArgumentValue): Unit =
-    whenPriyaRunsTheTestCommandShortcutForItsResult(modules, shortcut).left.foreach(failure => fail(s"the test command failed: ${failure.message}"))
+  private def whenPriyaRunsTheConsolidatedTestModuleSuccessfully(modules: SampleJvmModules, consolidatedTest: NamedArgumentValue): Unit =
+    whenPriyaRunsTheConsolidatedTestModuleForItsResult(modules, consolidatedTest).left.foreach(failure => fail(s"scalatest/test failed: ${failure.message}"))
 
-  private def whenPriyaRunsTheTestCommandShortcutForItsResult(
+  private def whenPriyaRunsTheConsolidatedTestModuleForItsResult(
       modules: SampleJvmModules,
-      shortcut: NamedArgumentValue
+      consolidatedTest: NamedArgumentValue
   ): Either[TestCommandFailure, Unit] = {
-    When(s"Priya runs the test command shortcut `${shortcut.name.value}`")
-    shortcut.runAsShortcutOver(modules)
+    When(s"Priya runs the `ConsolidatedTest` module `${consolidatedTest.name.value}`")
+    consolidatedTest.runAsConsolidatedTestOver(modules)
   }
 
   private def whenPriyaCompilesTheBuild(typeCheck: => List[Error]): List[Error] = {

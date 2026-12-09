@@ -3,7 +3,7 @@ package org.scalatest.mill
 import org.scalatest.consolidation.ModuleName
 
 /**
- * A run of the test command over a build whose check writes through the check evaluation's `NestedTaskLines`, with a
+ * An evaluation of `scalatest/test` over a build whose check writes through the check evaluation's `NestedTaskLines`, with a
  * real `TaskOutputCapture` over a recording console.
  */
 private[mill] final class CheckOutputWorld extends MillsConsoleDriver with JvmTestModulesDriver {

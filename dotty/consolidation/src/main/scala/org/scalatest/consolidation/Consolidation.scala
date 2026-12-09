@@ -6,7 +6,7 @@ import org.scalatest.ScalaTestVersions
 import org.scalatest.events.TestClassName
 
 /**
- * Records the runs of one test command into one consolidated tree.
+ * Records the runs of one evaluation of `scalatest/test` into one consolidated tree.
  *
  * Every method is thread-safe.
  */

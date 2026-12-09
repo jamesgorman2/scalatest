@@ -8,7 +8,7 @@ import scala.collection.mutable
 
 /**
  * @param writeStdout receives each stdout line once it is recorded, and can throw
- * @param newCapture gives the capture of each run of the test command
+ * @param newCapture gives the capture of each evaluation of `scalatest/test`
  */
 private[mill] final class TestCommandUnderTest(
     build: TestCommandBuild[Unit],
@@ -22,7 +22,7 @@ private[mill] final class TestCommandUnderTest(
 
   private val stdoutLines = mutable.Buffer.empty[String]
 
-  /** Runs the test command, whose stdout then holds only the lines this run writes to it. */
+  /** Runs `scalatest/test`, whose stdout then holds only the lines this run writes to it. */
   def execute(arguments: String*): Either[TestCommandFailure, Unit] = {
     stdoutLines.clear()
     new TestCommandRun(

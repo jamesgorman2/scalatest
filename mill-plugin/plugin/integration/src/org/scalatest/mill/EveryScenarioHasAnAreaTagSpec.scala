@@ -43,7 +43,7 @@ final class EveryScenarioHasAnAreaTagSpec extends AnyFreeSpec with should.Matche
       val suites = integrationSuites
       // Without this, a classes folder holding no suites, or a walk that misses nested suites, would pass the check
       // below with nothing to check.
-      suites.map(_.suiteName) should contain allOf ("EveryWorkerSpec", "HeaderPluginSpec", "TestCommandShortcutSpec")
+      suites.map(_.suiteName) should contain allOf ("EveryWorkerSpec", "HeaderPluginSpec", "ConsolidatedTestSpec")
 
       val scenarioLabelsWithoutAnAreaTag = suites.flatMap(suite => scenariosWithoutAnAreaTag(suite).map(scenario => s"${suite.suiteName}: $scenario"))
 

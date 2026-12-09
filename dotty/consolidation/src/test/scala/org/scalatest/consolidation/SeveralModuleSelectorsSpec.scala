@@ -16,10 +16,10 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
     And("alpha.test holds the suites Alpha1 and Alpha2, whose classes are samples.Alpha1 and samples.Alpha2, and beta.test holds the suite Beta1, whose class is samples.Beta1")
     And("each of those suites is an AnyFunSuite with two tests, fast and slow, both of which succeed")
     And("<markers> is an absolute path at which an empty folder exists, and each test, when it runs, appends one line to the file <suite>.<test> in <markers>")
-    And("the test command is invoked as mill -j 2 scalatest/test <selectors> -fJ <report> unless the scenario states its own mill command line")
+    And("scalatest/test is invoked as mill -j 2 scalatest/test <selectors> -fJ <report> unless the scenario states its own mill command line")
     And("each argument of a mill command line reaches mill exactly as written, with no shell expansion")
     And("<report> is an absolute path at which nothing exists")
-    And("the JSON output is the JSON value parsed from the file at <report> once the test command has ended")
+    And("the JSON output is the JSON value parsed from the file at <report> once scalatest/test has ended")
   }
 
   private def jsonOutputOfModulesInOrder(runsByModule: Seq[(ModuleName, Seq[TestRunPart])]): RecordingJsonWriter = {
@@ -48,7 +48,7 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
         ModuleName("B1.test") -> runOfSuites("B1Suite" -> Seq("succeeds"))
       )
 
-      When(s"the test command is invoked with the module selectors ${runsByModule.map((module, _) => module.value).mkString(" ")}")
+      When(s"scalatest/test is invoked with the module selectors ${runsByModule.map((module, _) => module.value).mkString(" ")}")
       val json = jsonOutputOfModulesInOrder(runsByModule)
 
       Then("the JSON output's root holds exactly the module nodes B1.test, alpha.test, b10.test, b2.test and beta.test, in that order")

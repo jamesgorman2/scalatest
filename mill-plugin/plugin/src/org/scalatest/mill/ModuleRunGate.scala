@@ -1,9 +1,9 @@
 package org.scalatest.mill
 
 /**
- * Starts each module run of one test command run until the test command closes the gate, then refuses every later module
- * run. Each module run's state moves under the gate's lock. A module run therefore starts only while the gate is open,
- * and the test command can wait for every started module run to end.
+ * Starts each module run of one evaluation of `scalatest/test` until the evaluation closes the gate, then refuses every
+ * later module run. Each module run's state moves under the gate's lock. A module run therefore starts only while the
+ * gate is open, and the evaluation can wait for every started module run to end.
  */
 private[mill] final class ModuleRunGate {
 
@@ -22,7 +22,7 @@ private[mill] final class ModuleRunGate {
       }
     }
 
-  /** Runs `recordEnd` under the gate's lock, and wakes the test command's wait. */
+  /** Runs `recordEnd` under the gate's lock, and wakes the wait of the evaluation of `scalatest/test`. */
   def end(recordEnd: () => Unit): Unit =
     synchronized {
       recordEnd()

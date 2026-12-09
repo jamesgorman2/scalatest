@@ -20,7 +20,7 @@ final class OutputArgumentsSpec
       whenInvokedWith(world)("-o")
 
       stdoutShouldHoldNoConsolidatedOutput(Then, world)
-      // A test command that failed before any test started would also hold no consolidated output on stdout.
+      // An evaluation of `scalatest/test` that failed before any test started would also hold no consolidated output on stdout.
       shouldHaveRun(world, "adds two numbers")
     }
 
@@ -28,7 +28,7 @@ final class OutputArgumentsSpec
 
     for (arguments <- outputArgumentsNotTaken) {
       val argument = arguments.head
-      Scenario(s"The output argument $argument fails the test command before any test starts") {
+      Scenario(s"The output argument $argument fails scalatest/test before any test starts") {
         val world = givenTheBackground()
         val result = whenInvokedWith(world)(arguments*)
 
@@ -86,7 +86,7 @@ final class OutputArgumentsSpec
         whenInvokedWith(world)(s"-o$character")
 
         stdoutShouldHoldNoConsolidatedOutput(Then, world)
-        // A test command that failed before any test started would also hold no consolidated output on stdout.
+        // An evaluation of `scalatest/test` that failed before any test started would also hold no consolidated output on stdout.
         shouldHaveRun(world, "pushes")
       }
     }
@@ -98,7 +98,7 @@ final class OutputArgumentsSpec
     )
 
     for (arguments <- twoOutputFilesNamingOneFile) {
-      Scenario(s"Two -f arguments that name one file fail the test command, naming the file: ${arguments.mkString(" ")}") {
+      Scenario(s"Two -f arguments that name one file fail scalatest/test, naming the file: ${arguments.mkString(" ")}") {
         val world = givenTheBackground()
         val result = whenInvokedWith(world)(arguments*)
 

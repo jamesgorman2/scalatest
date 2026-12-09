@@ -3,7 +3,7 @@ package org.scalatest.mill
 import org.scalatest.consolidation.ScalaTestArgument
 
 /**
- * The ScalaTest arguments, as command-line strings, that each run of a module and the test command's discovery receive:
+ * The ScalaTest arguments, as command-line strings, that each run of a module and the discovery of `scalatest/test` receive:
  * the module's kept arguments, then the framework arguments. Where both set the same setting, ScalaTest takes the later
  * value or uses both. For a flag for which `AllowedFlag.frameworkArgumentReplacesModuleArguments` holds, the framework
  * argument instead replaces each module argument that has that flag.

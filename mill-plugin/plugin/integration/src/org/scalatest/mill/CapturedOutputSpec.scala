@@ -41,14 +41,14 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
     }
 
   Feature("Human-readable output of a run") {
-    info("The test command shows each run on Mill's console under its module's line. Under each run are its suites, its tests and the lines its worker wrote.")
+    info("scalatest/test shows each run on Mill's console under its module's line. Under each run are its suites, its tests and the lines its worker wrote.")
 
     Rule("What a run's worker writes to stdout and stderr is shown under the run's heading, such as `Run 1:`") {
       Scenario("A test's stdout line is shown under Run 1:, with Mill's daemon", AreaTag.Capture) {
         val result = withSuitesUnderMillsDaemon("CalculatorSuite") { build =>
           Given("CalculatorSuite, whose one test writes dividing now to stdout and succeeds, at Mill's default testLogLevel")
           And("Mill colours its console output")
-          When("the test command runs core.test")
+          When("scalatest/test runs core.test")
           build.runTestCommandWithColour("core.test")
         }
 
@@ -63,7 +63,7 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
       Scenario("The human-readable output is the same, colours included, with Mill's colour on and off", AreaTag.Capture) {
         val outputs = inSharedBuildWithSuites("CalculatorSuite") { build =>
           Given("CalculatorSuite, whose one test writes dividing now to stdout and succeeds")
-          When("the test command runs core.test once with Mill's --color true and once with Mill's --color false")
+          When("scalatest/test runs core.test once with Mill's --color true and once with Mill's --color false")
           Seq("true", "false").map(colour => colour -> build.runTestCommandWithMillArguments(Seq("--ticker", "true", "--color", colour))("core.test"))
         }
 

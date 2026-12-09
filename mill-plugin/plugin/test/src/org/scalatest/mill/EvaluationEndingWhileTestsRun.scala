@@ -38,7 +38,7 @@ private[mill] final class EvaluationEndingWhileTestsRun(
       }
     }
     lateModule match {
-      // A test that enters a module run late tests the gate, not the test command's wait, so it must pass without the wait.
+      // A test that enters a module run late tests the gate, not `scalatest/test`'s wait, so it must pass without the wait.
       case Some(module) =>
         val lateEntry = TestThreads.start(s"late entry of ${module.value}") {
           if (TestThreads.awaitCondition(consolidation.state.failed))

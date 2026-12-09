@@ -11,7 +11,7 @@ import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ModuleName
 import scala.concurrent.duration.DurationInt
 
-/** The Mill build that the test command runs in. */
+/** The Mill build that `scalatest/test` runs in. */
 private[mill] final class MillTestCommandBuild(
     evaluator: Evaluator,
     ctx: TaskCtx,

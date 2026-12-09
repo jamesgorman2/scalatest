@@ -269,7 +269,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
         fixture.outputWithoutSummaryLine shouldBe Seq(
           "[core.test]",
           "  *** MODULE ABORTED ***",
-          "    Capturing the output of worker 0 of fork group 1 failed: the worker ran outside the test command's capture, so its output went to Mill's console"
+          "    Capturing the output of worker 0 of fork group 1 failed: the worker ran outside scalatest/test's capture, so its output went to Mill's console"
         )
       }
     }
@@ -322,7 +322,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
       }
     }
 
-    "it finds its fork group's queue empty and ends at once, before the test command waits for it" should {
+    "it finds its fork group's queue empty and ends at once, before scalatest/test waits for it" should {
       "end its event log reader then, adding neither a run nor a process that ended before any run" in {
         val fixture = new WorkerRunFixture()
         val workerEnd = Promise[WorkerProcess]()
@@ -336,7 +336,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
       }
     }
 
-    "its process dies before any run, before the test command waits for it" should {
+    "its process dies before any run, before scalatest/test waits for it" should {
       "end its event log reader then, adding the process as one that ended before any run" in {
         val fixture = new WorkerRunFixture()
         val workerEnd = Promise[WorkerProcess]()
@@ -348,7 +348,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
       }
     }
 
-    "it starts its event log reader then throws, as where it runs on the calling thread, before the test command waits for it" should {
+    "it starts its event log reader then throws, as where it runs on the calling thread, before scalatest/test waits for it" should {
       "end its event log reader then, adding no process that ended before any run" in {
         val fixture = new WorkerRunFixture()
         fixture.start(throw new IllegalStateException("claim log unreadable"))
@@ -358,7 +358,7 @@ final class WorkerRunSpec extends AnyWordSpec with should.Matchers with Eventual
       }
     }
 
-    "Mill starts it only once the test command has waited for it, as where Mill runs a cancelled task's body" should {
+    "Mill starts it only once scalatest/test has waited for it, as where Mill runs a cancelled task's body" should {
       "start no event log reader" in {
         val fixture = new WorkerRunFixture(InMemoryEventLogFile.holding(completedRun))
         val millStartsWorker = fixture.startWithMillStartingItLater(Future.failed(new InterruptedException("cancelled")))

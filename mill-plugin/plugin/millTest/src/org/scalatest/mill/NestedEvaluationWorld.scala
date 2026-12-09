@@ -17,7 +17,7 @@ private[mill] final class NestedEvaluationWorld extends JvmTestModulesDriver {
 
   def runTestCommandOn(module: String, debugOutput: Boolean): Unit = {
     val testModule = jvmTestModuleOfTheBuild(module)
-    require(testCommand.isEmpty, "the test command is already running")
+    require(testCommand.isEmpty, "scalatest/test is already running")
     testCommand = Some(new RunningTestCommand(testModule, debugOutput))
   }
 
@@ -25,7 +25,7 @@ private[mill] final class NestedEvaluationWorld extends JvmTestModulesDriver {
 
   def endTestCommandAndReadLinesCapturedAgainst(module: String): Seq[String] = runningTestCommand.endConsolidationAndReadLinesCapturedAgainst(module)
 
-  private def runningTestCommand: RunningTestCommand = testCommand.getOrElse(throw new IllegalStateException("the test command is not running"))
+  private def runningTestCommand: RunningTestCommand = testCommand.getOrElse(throw new IllegalStateException("scalatest/test is not running"))
 }
 
 private object NestedEvaluationWorld {

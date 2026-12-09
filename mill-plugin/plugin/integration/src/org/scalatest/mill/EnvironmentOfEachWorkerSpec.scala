@@ -66,7 +66,7 @@ final class EnvironmentOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThe
           s"${EnglishList.of(sentVariables)}, each absent where it is not set"
       )
       And(s"testForked has run $secondTestModule")
-      When(s"the test command runs core.test and $secondTestModule, writing JSON output, with -- samples.Alpha1")
+      When(s"scalatest/test runs core.test and $secondTestModule, writing JSON output, with -- samples.Alpha1")
       withOneMarkingSuiteUnderMillsDaemon { build =>
         build.addToTestModule("def propagateEnv = true", forkEnvMember, testReportXmlMember)
         build.addScalaTestModule(
@@ -114,7 +114,7 @@ final class EnvironmentOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThe
         And("neither module folder holds a JUnit XML report")
         Seq("core.test", secondTestModule).flatMap(module => JUnitXmlReports.in(build.modulesFolder / module)) shouldBe empty
 
-        And("the test command succeeds")
+        And("scalatest/test succeeds")
         shouldSucceed(result)
       }
     }

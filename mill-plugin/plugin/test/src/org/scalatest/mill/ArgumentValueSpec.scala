@@ -11,11 +11,11 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
 
-  private val shortcutFolder: Path = NamedArgumentValue.shortcutFolderOf(ArgumentValueName("smokeTests"))
+  private val consolidatedTestFolder: Path = NamedArgumentValue.consolidatedTestFolderOf(ArgumentValueName("smokeTests"))
 
   private val coreTest: Arguments = Consolidation.select("core.test")
 
-  private def converted(argumentValue: Arguments): Seq[String] = argumentValue.forTestCommand(shortcutFolder)
+  private def converted(argumentValue: Arguments): Seq[String] = argumentValue.forTestCommand(consolidatedTestFolder)
 
   private def convertedAfterTheSelector(argumentValue: Arguments): Seq[String] = converted(argumentValue).drop(1)
 
@@ -24,7 +24,7 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
     arguments.drop(arguments.lastIndexOf("--") + 1)
   }
 
-  private def inShortcutFolder(file: String): String = shortcutFolder.resolve(file).toString
+  private def inConsolidatedTestFolder(file: String): String = consolidatedTestFolder.resolve(file).toString
 
   private def withNestedClasses(declaring: Class[?]): Seq[Class[?]] = declaring +: declaring.getDeclaredClasses.toSeq.flatMap(withNestedClasses)
 
@@ -95,17 +95,17 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
     }
 
     "given .f without a path" should {
-      "name consolidated.txt in the shortcut's folder for H with P" in {
-        convertedAfterTheSelector(coreTest.f(H.P)) shouldBe Seq("-fHP", inShortcutFolder("consolidated.txt"))
+      "name consolidated.txt in the ConsolidatedTest module's folder for H with P" in {
+        convertedAfterTheSelector(coreTest.f(H.P)) shouldBe Seq("-fHP", inConsolidatedTestFolder("consolidated.txt"))
       }
 
       "add it through .fileReporter too" in {
-        convertedAfterTheSelector(coreTest.fileReporter(H.P.w)) shouldBe Seq("-fHPw", inShortcutFolder("consolidated.txt"))
+        convertedAfterTheSelector(coreTest.fileReporter(H.P.w)) shouldBe Seq("-fHPw", inConsolidatedTestFolder("consolidated.txt"))
       }
 
-      "add an -f for each call, even where they name the same file, leaving the test command to refuse it" in {
+      "add an -f for each call, even where they name the same file, leaving scalatest/test to refuse it" in {
         convertedAfterTheSelector(coreTest.f(J).f(J.c)) shouldBe
-          Seq("-fJ", inShortcutFolder("consolidated.json"), "-fJc", inShortcutFolder("consolidated.json"))
+          Seq("-fJ", inConsolidatedTestFolder("consolidated.json"), "-fJc", inConsolidatedTestFolder("consolidated.json"))
       }
     }
 
@@ -128,7 +128,7 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
           Seq("-Dcolour=red", "-Dsize=large", "-Dshape=round")
       }
 
-      "hold an entry with an empty key as given, leaving its refusal to the test command" in {
+      "hold an entry with an empty key as given, leaving its refusal to scalatest/test" in {
         frameworkArguments(coreTest.D("" -> "blue")) shouldBe Seq("-D=blue")
       }
     }
@@ -185,7 +185,7 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
     }
 
     "given every kind of argument" should {
-      "convert them in the order the test command reads them" in {
+      "convert them in the order scalatest/test reads them" in {
         val argumentValue = Consolidation
           .select("core.test")
           .W(60, 30)

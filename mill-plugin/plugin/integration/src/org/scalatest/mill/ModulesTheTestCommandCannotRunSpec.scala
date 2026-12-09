@@ -9,7 +9,7 @@ import org.scalatest.mill.tags.Modules
 @Modules
 final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with SharedFixtureBuilds with FixtureBuildSteps {
 
-  private val cannotRunModulesHeader: String = "The test command cannot run these selected test modules:"
+  private val cannotRunModulesHeader: String = "scalatest/test cannot run these selected test modules:"
 
   private val modulesWhoseTestsCannotStartHeader: String = "The tests of these selected test modules cannot start:"
 
@@ -66,7 +66,7 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
     )
     And("<markers> is an absolute path at which an empty folder exists, and each test, when it runs, creates a file in <markers>")
     And("<report> is an absolute path at which a file exists")
-    And("the test command is invoked as mill -j 2 scalatest/test <selectors> -fJ <report>, each argument reaching mill exactly as written, with no shell expansion")
+    And("scalatest/test is invoked as mill -j 2 scalatest/test <selectors> -fJ <report>, each argument reaching mill exactly as written, with no shell expansion")
   }
 
   private def addSampleScalaTestModule(build: FixtureBuild, module: String, members: String*): Unit =
@@ -100,7 +100,7 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
       Seq(s"  $module:", failureText).filterNot(text => linesAfterHeader.exists(_.contains(text))) shouldBe empty
     }
 
-  Feature("Modules the test command cannot run") {
+  Feature("Modules scalatest/test cannot run") {
 
     Scenario("A module selector that resolves to every test module", AreaTag.Arguments) {
       inSharedModulesTheTestCommandCannotRun { build =>
@@ -109,7 +109,7 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
         andArgsTest()
         val result = whenTheTestCommandIsInvokedWithTwoJobsWritingJsonOutput(build, "__.test")
 
-        Then("Mill reports that the test command failed, with a message naming each of munit.test, utest.test, upstream.test, other.test, js.test and native.test")
+        Then("Mill reports that scalatest/test failed, with a message naming each of munit.test, utest.test, upstream.test, other.test, js.test and native.test")
         shouldFail(result)
         shouldNameModulesTheTestCommandCannotRun(result, Seq("munit.test", "utest.test", "upstream.test", "other.test", "js.test", "native.test"))
 

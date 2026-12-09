@@ -163,7 +163,7 @@ final class FixtureBuild(tester: IntegrationTester) {
   def tryCompile(): MillCommandResult = runMill("resolve", "_")
 
   /**
-   * Compiles the test modules, so that a test command run after it compiles nothing and captures no compiler output
+   * Compiles the test modules, so that an evaluation of `scalatest/test` after it compiles nothing and captures no compiler output
    * against them.
    */
   def compileTestModules(modules: String*): Unit =

@@ -16,7 +16,7 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
     WriteOrigin.TestCommandStreams -> TaskWrite(ArraySeq.unsafeWrapArray(bytesOf(text)), stream)
 
   /**
-   * The test command's stdout and stderr streams over a capture whose consolidation has not started, so every line
+   * `scalatest/test`'s stdout and stderr streams over a capture whose consolidation has not started, so every line
    * reaches `console`.
    */
   private final class StreamsBeforeTheConsolidation(console: TaskOutputConsole) {
@@ -73,7 +73,7 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
 
   private def isBlockedOrEnded(thread: Thread): Boolean = Set(Thread.State.BLOCKED, Thread.State.TERMINATED).contains(thread.getState)
 
-  "A test command stream" when {
+  "One of scalatest/test's own streams" when {
     "a line is split across writes" should {
       "pass the line once it is whole" in {
         val stream = new StreamBeforeTheConsolidation

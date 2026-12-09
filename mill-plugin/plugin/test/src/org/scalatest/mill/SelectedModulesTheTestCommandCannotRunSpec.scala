@@ -17,7 +17,7 @@ final class SelectedModulesTheTestCommandCannotRunSpec
 
   private val report: String = "report.json"
 
-  Feature("Modules the test command cannot run") {
+  Feature("Modules scalatest/test cannot run") {
 
     Scenario("Module selectors alpha.test, util and tool") {
       val world = givenTheBuildOfAlphaTestAndOtherTestModules()
@@ -62,7 +62,7 @@ final class SelectedModulesTheTestCommandCannotRunSpec
       "alpha.test" -> Seq(SampleSuite("Alpha1", Seq(SampleTest("fast"))))
     )
     world.outputFiles.addFile(report)
-    And("the test command is invoked as mill -j 2 scalatest/test <selectors> -fJ <report>, each argument reaching mill exactly as written, with no shell expansion")
+    And("scalatest/test is invoked as mill -j 2 scalatest/test <selectors> -fJ <report>, each argument reaching mill exactly as written, with no shell expansion")
     world
   }
 }

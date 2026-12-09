@@ -88,10 +88,10 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
     And("each argument of a mill command line reaches mill exactly as written, with no shell expansion")
 
   protected def andAnEarlierTestCommandWroteTheReport(): Unit =
-    And("<report> is an absolute path at which a file exists that an earlier test command wrote")
+    And("<report> is an absolute path at which a file exists that an earlier evaluation of scalatest/test wrote")
 
   protected def whenTheTestCommandIsInvokedWith(arguments: String): Unit =
-    When(s"the test command is invoked with $arguments")
+    When(s"scalatest/test is invoked with $arguments")
 
   protected def whenTheTestCommandIsInvokedWithTwoJobsWritingJsonOutput(build: FixtureBuild, selectors: String*): MillCommandResult = {
     whenTheTestCommandIsInvokedWith(theModuleSelectors(selectors))
