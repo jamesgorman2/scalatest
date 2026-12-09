@@ -1,6 +1,6 @@
 # Architecture decisions: running a module's tests
 
-Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's tests under Mill, which processes it starts them through, how it knows the test classes each took, and how a test command shortcut runs the test command, oldest first.
+Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's tests under Mill, which processes it starts them through, how it knows the test classes each took, and how a `ConsolidatedTest` module runs the test command, oldest first.
 
 ## The test command runs every selected module's tests in one nested evaluation of its own with fail-fast off, rather than relying on Mill's `--keep-going`.
 
@@ -157,7 +157,7 @@ Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's
 
 ---
 
-## A test command shortcut runs the test command through an exclusive evaluator command of its own.
+## A `ConsolidatedTest` module runs the test command through an exclusive evaluator command of its own.
 
 **Alternatives**
 
@@ -165,9 +165,9 @@ Decisions behind `../ARCHITECTURE.md` on how the test command runs each module's
 - A command of the root module, named for the group of tests, is a command, not the module that `../SPECIFICATION.md` R-126 requires.
 - An `ExternalModule` alias serves one fixed set of arguments that the plugin, not the build, defines.
 
-**Reasoning** Where a `mill` command names only a module, Mill runs a task only through the module's default task, so the command that runs the test command must be a command of the test command shortcut. The test command needs Mill's `Evaluator`, which Mill gives only to an exclusive command.
+**Reasoning** Where a `mill` command names only a module, Mill runs a task only through the module's default task, so the command that runs the test command must be a command of the `ConsolidatedTest` module. The test command needs Mill's `Evaluator`, which Mill gives only to an exclusive command.
 
-**Costs** Mill documents evaluator commands as experimental and suspected to change, although the API they use is under its binary-compatibility policy. A Mill release that changes evaluator commands can make every `mill` command of a build that defines a test command shortcut fail, including Mill's own test tasks and IDE and BSP import.
+**Costs** Mill documents evaluator commands as experimental and suspected to change, although the API they use is under its binary-compatibility policy. A Mill release that changes evaluator commands can make every `mill` command of a build that defines a `ConsolidatedTest` module fail, including Mill's own test tasks and IDE and BSP import.
 
 **Settled by** [Can a build's module make mill <module> alone run the test command?](https://github.com/jamesgorman2/scalatest/issues/433).
 

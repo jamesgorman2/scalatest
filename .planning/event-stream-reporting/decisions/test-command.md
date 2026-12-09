@@ -240,12 +240,12 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Alternatives**
 
-- Holding R-003 and R-060 on every Mill release the plugin runs on, in every build, fails in a build that defines a test command shortcut on any Mill release that changes evaluator commands.
-- Holding R-003 and R-060 on every Mill release the plugin runs on, for a build that defines no test command shortcut, is unprovable on a release no integration test ran on, and a guarantee on an unsupported Mill release is not worth making.
+- Holding R-003 and R-060 on every Mill release the plugin runs on, in every build, fails in a build that defines a `ConsolidatedTest` module on any Mill release that changes evaluator commands.
+- Holding R-003 and R-060 on every Mill release the plugin runs on, for a build that defines no `ConsolidatedTest` module, is unprovable on a release no integration test ran on, and a guarantee on an unsupported Mill release is not worth making.
 
 **Reasoning** Integration tests show that R-003 and R-060 hold on each supported Mill release. No integration test runs on any other release.
 
-**Costs** A build that uses the plugin on an unsupported Mill release, even one that defines no test command shortcut, has no guarantee that Mill's own test tasks and IDE launches behave as they do without the plugin.
+**Costs** A build that uses the plugin on an unsupported Mill release, even one that defines no `ConsolidatedTest` module, has no guarantee that Mill's own test tasks and IDE launches behave as they do without the plugin.
 
 **Settled by** [Plan: A module that sets a test command's arguments](https://github.com/jamesgorman2/scalatest/issues/432).
 

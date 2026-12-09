@@ -185,10 +185,6 @@ _Avoid_: Test plan, class list, expected tests
 One evaluation of the command the Mill plugin adds for consolidated testing, covering the runs of every test module its module selectors resolve to. Under `--watch`, each re-evaluation is a separate test command.
 _Avoid_: Mill command, invocation
 
-**Test command shortcut**:
-A module that a build defines to set a test command's arguments, so that a `mill` command naming only that module runs the test command with them.
-_Avoid_: Preset, test command module (`TestCommandModule` is the plugin's module behind `mill scalatest/test`)
-
 **Task folder**:
 The folder Mill gives a task to write its files in.
 

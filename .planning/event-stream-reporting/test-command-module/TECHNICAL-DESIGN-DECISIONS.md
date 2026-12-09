@@ -20,11 +20,11 @@ Decisions behind `TECHNICAL-DESIGN.md`, oldest first.
 
 ---
 
-## A test command shortcut's argument value converts to strings that `TestCommandArguments.parse` reads, not to the plugin's parsed arguments.
+## A `ConsolidatedTest` module's argument value converts to strings that `TestCommandArguments.parse` reads, not to the plugin's parsed arguments.
 
 **Alternatives** Building `TestCommandArguments` directly, through a new entry point that skips parsing, needs a second path for the refusals that only a run can make, such as of a thread count below 1, with messages that can drift from those of `mill scalatest/test`.
 
-**Reasoning** With one parser, every refusal of a test command shortcut's arguments is the refusal that `mill scalatest/test` makes, with the same message. The plugin's internal argument types stay `private[mill]`, so the public API does not fix their shape.
+**Reasoning** With one parser, every refusal of a `ConsolidatedTest` module's arguments is the refusal that `mill scalatest/test` makes, with the same message. The plugin's internal argument types stay `private[mill]`, so the public API does not fix their shape.
 
 **Costs** Each argument makes a round trip through a string, so a `String` value that the test command's syntax reads as something else, such as a module selector that starts with `-` or a class glob that is `--`, is read as `mill scalatest/test` would read it.
 
