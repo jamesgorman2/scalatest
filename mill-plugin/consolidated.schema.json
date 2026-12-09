@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Consolidated JSON output",
-  "description": "The consolidated JSON output of one consolidation, such as the file a test command writes for `-fJ <path>`. It is one object, the root, whose absent values are left out rather than written as `null`. The filtering characters recorded in the root's `filteringCharacters` omit nodes and messages from every `contents` and `output` (mill-plugin/README.md § Running the test command).",
+  "description": "The consolidated JSON output of one consolidation, such as the file a test command writes for `-fJ <path>`. It is one object, the root, whose absent values are left out rather than written as `null`. The filtering characters recorded in the root's `filteringCharacters` omit nodes and messages from every `contents` and `output` (mill-plugin/README.md § Formatting and filtering characters).",
   "$ref": "#/$defs/root",
   "$defs": {
     "root": {
@@ -505,7 +505,7 @@
           "enum": ["stdout", "stderr"]
         },
         "text": {
-          "description": "The line's text, with its line ending where it has one. Under the test command, a line captured outside a run, other than what Mill's test discovery writes to stdout or stderr, has its colour codes removed (mill-plugin/README.md § Running the test command).",
+          "description": "The line's text, with its line ending where it has one. Under the test command, a line captured outside a run, other than what Mill's test discovery writes to stdout or stderr, has its colour codes removed (mill-plugin/README.md § Captured output).",
           "type": "string"
         }
       },
