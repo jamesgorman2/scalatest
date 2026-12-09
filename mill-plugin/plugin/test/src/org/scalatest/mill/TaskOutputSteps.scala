@@ -20,7 +20,7 @@ private[mill] trait TaskOutputSteps extends ConsolidationSteps with CompilingSte
     world.addModuleDependency(Seq(first, second), dependency)
   }
 
-  protected def priyaIsRunningTheTestCommandOnOnly(keyword: String => Unit, world: TaskOutputWorld, module: String): Unit = {
+  protected def priyaIsRunningScalatestTestOnOnly(keyword: String => Unit, world: TaskOutputWorld, module: String): Unit = {
     keyword(s"Priya is running `scalatest/test` on `$module` only")
     world.runTestCommandOn(Seq(module))
   }
@@ -45,7 +45,7 @@ private[mill] trait TaskOutputSteps extends ConsolidationSteps with CompilingSte
     world.compilingLogsTheWarningInYellow(module, tag, message)
   }
 
-  protected def whenTheTestCommandsOwnTaskWritesTheLine(world: TaskOutputWorld, line: String): Unit = {
+  protected def whenScalatestTestsOwnTaskWritesTheLine(world: TaskOutputWorld, line: String): Unit = {
     When(s"`scalatest/test`'s own task writes the line `$line`")
     world.testCommandWrites(line)
   }

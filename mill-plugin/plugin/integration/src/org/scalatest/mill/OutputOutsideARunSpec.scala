@@ -18,7 +18,7 @@ final class OutputOutsideARunSpec extends AnyFeatureSpec with GivenWhenThen with
           Given("compiling `core.test` warns that a match may not be exhaustive")
           fixture.addCompileWarningThatAMatchMayNotBeExhaustive()
           When("Priya runs `scalatest/test` on `core.test`")
-          fixture.runTestCommandWritingJsonOutputOn("core.test")
+          fixture.runScalatestTestWritingJsonOutputOn("core.test")
         }
 
         Then("`core.test` should have the warning that a match may not be exhaustive captured against it")
@@ -58,7 +58,7 @@ final class OutputOutsideARunSpec extends AnyFeatureSpec with GivenWhenThen with
           And("Mill's ticker is on")
           fixture.turnOnMillsTicker()
           When("Priya runs `banner` on the same `mill` command line as `scalatest/test` on `core.test`")
-          fixture.runOnTheSameCommandLineAsTheTestCommandOn("banner", "core.test")
+          fixture.runOnTheSameCommandLineAsScalatestTestOn("banner", "core.test")
         }
 
         val bannerLines = result.consoleLinesOutsideHumanReadableOutput.filter(_.endsWith("building banner"))

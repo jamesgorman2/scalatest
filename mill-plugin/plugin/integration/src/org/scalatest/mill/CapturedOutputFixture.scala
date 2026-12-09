@@ -27,12 +27,12 @@ private[mill] final class CapturedOutputFixture private (build: FixtureBuild) {
   def serializeTheInputFirst(): JsonNode = {
     val module = moduleWithTheConsolidationOpen.getOrElse(throw new IllegalStateException("No module has the consolidation open"))
     build.addToTestModule("def forkEnv = Task { super.forkEnv() ++ Map(\"FLAKY\" -> flakyInput().value) }")
-    runTestCommandWritingJsonOutputOn(module)._2
+    runScalatestTestWritingJsonOutputOn(module)._2
   }
 
   // The check evaluates the module's `testArgsDefault`. ScalaTest does not recognise `--not-a-scalatest-argument`, so
   // `scalatest/test` cannot run the module and stops before the consolidation starts.
-  def checkWritesTheLineThenTheTestCommandStops(line: String): Unit =
+  def checkWritesTheLineThenScalatestTestStops(line: String): Unit =
     build.addToTestModule(s"def testArgsDefault = Task { println(\"$line\"); Seq(\"--not-a-scalatest-argument\") }")
 
   def addCompileWarningThatAMatchMayNotBeExhaustive(): Unit =
@@ -45,13 +45,13 @@ private[mill] final class CapturedOutputFixture private (build: FixtureBuild) {
 
   // Mill writes its warning naming an input on the thread that evaluates the input. With one job, that thread is
   // `scalatest/test`'s own.
-  def runTestCommandOn(module: String): MillCommandResult =
-    build.runTestCommandWithMillArguments(FixtureBuild.jobsArguments(1) ++ millsTickerArguments)(module, "-fJ", build.jsonOutputFile.toString)
+  def runScalatestTestOn(module: String): MillCommandResult =
+    build.runScalatestTestWithMillArguments(FixtureBuild.jobsArguments(1) ++ millsTickerArguments)(module, "-fJ", build.jsonOutputFile.toString)
 
-  def runTestCommandWritingJsonOutputOn(module: String): (MillCommandResult, JsonNode) = build.resultAndJsonOutput(runTestCommandOn(module))
+  def runScalatestTestWritingJsonOutputOn(module: String): (MillCommandResult, JsonNode) = build.resultAndJsonOutput(runScalatestTestOn(module))
 
-  def runOnTheSameCommandLineAsTheTestCommandOn(task: String, module: String): MillCommandResult =
-    build.runTestCommandWithMillArguments(millsTickerArguments ++ Seq(task, "+"))(module)
+  def runOnTheSameCommandLineAsScalatestTestOn(task: String, module: String): MillCommandResult =
+    build.runScalatestTestWithMillArguments(millsTickerArguments ++ Seq(task, "+"))(module)
 }
 
 private[mill] object CapturedOutputFixture {

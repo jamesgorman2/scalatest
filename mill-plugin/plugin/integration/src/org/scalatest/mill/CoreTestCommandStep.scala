@@ -5,8 +5,8 @@ import org.scalatest.GivenWhenThen
 trait CoreTestCommandStep { this: GivenWhenThen =>
 
   protected def whenInvokedWith(arguments: String*)(run: Seq[String] => MillCommandResult): MillCommandResult = {
-    val testCommandArguments = "core.test" +: arguments
-    When(s"mill scalatest/test ${testCommandArguments.mkString(" ")} is invoked")
-    run(testCommandArguments)
+    val scalatestTestArguments = "core.test" +: arguments
+    When(s"mill scalatest/test ${scalatestTestArguments.mkString(" ")} is invoked")
+    run(scalatestTestArguments)
   }
 }

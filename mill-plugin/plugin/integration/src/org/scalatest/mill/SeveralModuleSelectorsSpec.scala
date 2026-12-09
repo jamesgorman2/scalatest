@@ -41,10 +41,10 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
     )
 
   // nosuch.test runs first, so that the file at <report> once both have ended is the one __'s invocation wrote.
-  private def whenTheTestCommandIsInvokedWithNoSuchTestThenEveryModule(build: FixtureBuild): NoSuchTestThenEveryModule = {
-    whenTheTestCommandIsInvokedWith(s"${theModuleSelectors(Seq("nosuch.test"))}, then with ${theModuleSelectors(Seq("__"))}")
-    val noSuchTest = runTestCommandWithTwoJobsWritingJsonOutput(build)("nosuch.test")
-    val (everyModule, json) = runTestCommandWithTwoJobsParsingJsonOutput(build)("__")
+  private def whenScalatestTestIsInvokedWithNoSuchTestThenEveryModule(build: FixtureBuild): NoSuchTestThenEveryModule = {
+    whenScalatestTestIsInvokedWith(s"${theModuleSelectors(Seq("nosuch.test"))}, then with ${theModuleSelectors(Seq("__"))}")
+    val noSuchTest = runScalatestTestWithTwoJobsWritingJsonOutput(build)("nosuch.test")
+    val (everyModule, json) = runScalatestTestWithTwoJobsParsingJsonOutput(build)("__")
     NoSuchTestThenEveryModule(noSuchTest, everyModule, json)
   }
 
@@ -62,7 +62,7 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
         And("the build also has the cross module crossed at 3.3.8, whose JVM test module tests with com.edc::scalatest at the release under test")
         And("Mill names that test module crossed.3_3_8.test in a task name")
         addCrossedTest(build)
-        val run = whenTheTestCommandIsInvokedWithNoSuchTestThenEveryModule(build)
+        val run = whenScalatestTestIsInvokedWithNoSuchTestThenEveryModule(build)
 
         Then("Mill reports that scalatest/test invoked with nosuch.test failed, with a message that holds Module selector nosuch.test resolves to no module: followed by the reason Mill gives")
         shouldFail(run.noSuchTest)

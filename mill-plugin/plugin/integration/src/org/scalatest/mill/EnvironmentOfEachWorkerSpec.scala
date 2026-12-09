@@ -83,7 +83,7 @@ final class EnvironmentOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThe
         startDaemonInAnotherEnvironment(build)
         val testForked = build.eval(Seq(s"$secondTestModule.testForked"))
         val (result, json) = build.resultAndJsonOutput(
-          build.runTestCommandWithMillArguments(FixtureBuild.jobsArguments(2), outerEnvironment)(
+          build.runScalatestTestWithMillArguments(FixtureBuild.jobsArguments(2), outerEnvironment)(
             "core.test",
             secondTestModule,
             "-fJ",

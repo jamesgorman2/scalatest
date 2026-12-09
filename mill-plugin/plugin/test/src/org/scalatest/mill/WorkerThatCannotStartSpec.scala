@@ -37,7 +37,7 @@ final class WorkerThatCannotStartSpec extends AnyFeatureSpec with GivenWhenThen 
       coreTestNode.runs.map(run => (run.forkGroup, run.contents.map(_.name))) shouldBe
         Seq((Some(ForkGroup.at(0)), Seq("B1", "B2")), (Some(ForkGroup.at(2)), Seq("A2")))
 
-      theTestCommandFails(And, testCommandRun.result)
+      scalatestTestFails(And, testCommandRun.result)
     }
   }
 }

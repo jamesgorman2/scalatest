@@ -14,7 +14,7 @@ private[mill] trait CheckingSteps { this: GivenWhenThen =>
     world.runTestCommandWhoseCheckWrites(module, line)
   }
 
-  protected def whenTheTestCommandStopsBeforeTheConsolidationStarts(world: CheckOutputWorld): Unit = {
+  protected def whenScalatestTestStopsBeforeTheConsolidationStarts(world: CheckOutputWorld): Unit = {
     When("scalatest/test stops before the consolidation starts")
     world.runTestCommandThatStopsBeforeTheConsolidationStarts()
   }

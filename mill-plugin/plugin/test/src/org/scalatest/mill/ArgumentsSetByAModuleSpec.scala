@@ -9,7 +9,7 @@ import org.scalatest.mill.Scalatest.Consolidation.Arguments
 import scala.compiletime.testing.Error
 import scala.compiletime.testing.typeCheckErrors
 
-final class TestCommandArgumentsSetByAModuleSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers {
+final class ArgumentsSetByAModuleSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers {
 
   private val integrationTests: ArgumentValueName = ArgumentValueName("integrationTests")
 

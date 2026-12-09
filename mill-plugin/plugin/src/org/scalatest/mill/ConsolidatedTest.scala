@@ -18,14 +18,14 @@ trait ConsolidatedTest extends DefaultTaskModule {
   def arguments: Arguments
 
   /** Runs `scalatest/test` with `arguments`. */
-  def runTestCommand(evaluator: Evaluator): Task.Command[Unit] =
+  def runScalatest(evaluator: Evaluator): Task.Command[Unit] =
     Task.Command(exclusive = true) {
       TestCommand.run(evaluator, Task.ctx())(arguments.forTestCommand)
     }
 
   // Final and declared without `override`, so that a module mixing in a test module trait, whose default task is
   // `testForked`, fails to compile in either order.
-  final def defaultTask(): String = "runTestCommand"
+  final def defaultTask(): String = "runScalatest"
 
   /**
    * Reserves the name `modules`, the folder where `scalatest/test` keeps its module folders. A child module, task or

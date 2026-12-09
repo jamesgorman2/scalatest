@@ -39,12 +39,12 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
     testCommand.executeWritingJsonOutput(outputFiles.pathOf(report), selectors, arguments)
   }
 
-  protected def priyaIsRunningTheTestCommandOn[A](keyword: String => Unit, runTestCommandOn: Seq[String] => A, modules: String*): A = {
+  protected def priyaIsRunningScalatestTestOn[A](keyword: String => Unit, runTestCommandOn: Seq[String] => A, modules: String*): A = {
     keyword(s"Priya is running `scalatest/test` on ${JvmTestModulesSteps.named(modules)}")
     runTestCommandOn(modules)
   }
 
-  protected def whenPriyaRunsTheTestCommandOn(world: TestCommandWorld, report: String, modules: String*): Either[TestCommandFailure, Unit] = {
+  protected def whenPriyaRunsScalatestTestOn(world: TestCommandWorld, report: String, modules: String*): Either[TestCommandFailure, Unit] = {
     When(s"Priya runs `scalatest/test` on ${JvmTestModulesSteps.named(modules)}")
     new TestCommandInvocation(world, modules, report).run()
   }
@@ -94,7 +94,7 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
     invocation.runWhileTheTestsThrow(ModuleName(module), new IllegalStateException(message))
   }
 
-  protected def whenMillThrowsWhileTheTestCommandChecksAModuleForItsOwnFailure(invocation: TestCommandInvocation, module: String): Either[TestCommandFailure, Unit] = {
+  protected def whenMillThrowsWhileScalatestTestChecksAModuleForItsOwnFailure(invocation: TestCommandInvocation, module: String): Either[TestCommandFailure, Unit] = {
     When(s"Mill throws an exception while `scalatest/test` checks `$module` for its own failure")
     invocation.runWhileCheckingAModuleForItsOwnFailureThrows(ModuleName(module), new IllegalStateException("results lost"))
   }
@@ -105,7 +105,7 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
       case Right(()) => fail("scalatest/test succeeded")
     }
 
-  protected def theTestCommandShouldFail(
+  protected def millShouldReportScalatestTestFailed(
       keyword: String => Unit,
       result: Either[TestCommandFailure, Unit],
       messageDescription: String,
@@ -115,12 +115,12 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
     failureMessageShouldInclude(result, messageTexts)
   }
 
-  protected def theTestCommandFails(keyword: String => Unit, result: Either[TestCommandFailure, Unit]): Unit = {
+  protected def scalatestTestFails(keyword: String => Unit, result: Either[TestCommandFailure, Unit]): Unit = {
     keyword("scalatest/test fails")
     result.isLeft shouldBe true
   }
 
-  protected def millReportsTheTestCommandFailed(
+  protected def millReportsScalatestTestFailed(
       keyword: String => Unit,
       result: Either[TestCommandFailure, Unit],
       messageDescription: String,

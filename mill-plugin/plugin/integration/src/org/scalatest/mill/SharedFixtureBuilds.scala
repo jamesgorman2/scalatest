@@ -38,11 +38,11 @@ trait SharedFixtureBuilds extends FixtureBuilds with BeforeAndAfterAll { this: S
     new SharedFixtureBuild(fixture, reset, setUp)
 
   protected def sharedFixtureBuildWithEarlierReport(fixture: FixtureName, setUp: FixtureBuild => Unit)(
-      earlierTestCommand: FixtureBuild => MillCommandResult
+      earlierEvaluation: FixtureBuild => MillCommandResult
   ): SharedFixtureBuild =
     sharedFixtureBuildRestoringTheFileAtTheReport(fixture) { build =>
       setUp(build)
-      writeEarlierReport(build)(earlierTestCommand)
+      writeEarlierReport(build)(earlierEvaluation)
     }
 
   // For a build whose scenarios all fail before any test starts: `scalatest/test` deletes the file whatever it holds,
@@ -59,9 +59,9 @@ trait SharedFixtureBuilds extends FixtureBuilds with BeforeAndAfterAll { this: S
       os.copy(build.jsonOutputFile, build.workspace / savedEarlierReport)
     }
 
-  private def writeEarlierReport(build: FixtureBuild)(earlierTestCommand: FixtureBuild => MillCommandResult): Unit = {
+  private def writeEarlierReport(build: FixtureBuild)(earlierEvaluation: FixtureBuild => MillCommandResult): Unit = {
     os.makeDir.all(build.markersFolder)
-    val earlier = earlierTestCommand(build)
+    val earlier = earlierEvaluation(build)
     withClue(earlier.debugString) {
       os.exists(build.jsonOutputFile) shouldBe true
     }

@@ -9,7 +9,7 @@ object FixtureName {
   val jsonOutput: FixtureName = "json-output"
   val libraryWithoutMill: FixtureName = "library-without-mill"
   val millOwnTasks: FixtureName = "mill-own-tasks"
-  val modulesTheTestCommandCannotRun: FixtureName = "modules-the-test-command-cannot-run"
+  val modulesScalatestTestCannotRun: FixtureName = "modules-scalatest-test-cannot-run"
   val oneMarkingSuite: FixtureName = "one-marking-suite"
   val onScala33: FixtureName = "scala-3.3"
   val result: FixtureName = "result"

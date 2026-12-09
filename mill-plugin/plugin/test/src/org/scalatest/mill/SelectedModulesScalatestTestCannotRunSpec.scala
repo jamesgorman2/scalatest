@@ -7,7 +7,7 @@ import org.scalatest.mill.ResolvingTestCommandBuild.notATestModule
 import org.scalatest.mill.ResolvingTestCommandBuild.testModule
 import org.scalatest.mill.ResolvingTestCommandBuild.testModuleOffTheJvm
 
-final class SelectedModulesTheTestCommandCannotRunSpec
+final class SelectedModulesScalatestTestCannotRunSpec
     extends AnyFeatureSpec
     with GivenWhenThen
     with should.Matchers
@@ -25,7 +25,7 @@ final class SelectedModulesTheTestCommandCannotRunSpec
       world.add(Seq("util", "tool").map(notATestModule))
       val result = whenInvokedWithTheModuleSelectors(world, report)("alpha.test", "util", "tool")
 
-      millReportsTheTestCommandFailed(
+      millReportsScalatestTestFailed(
         Then,
         result,
         "naming the module selectors util and tool",

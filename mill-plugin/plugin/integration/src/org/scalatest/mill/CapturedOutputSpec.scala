@@ -49,7 +49,7 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
           Given("CalculatorSuite, whose one test writes dividing now to stdout and succeeds, at Mill's default testLogLevel")
           And("Mill colours its console output")
           When("scalatest/test runs core.test")
-          build.runTestCommandWithColour("core.test")
+          build.runScalatestTestWithColour("core.test")
         }
 
         Then("the human-readable output is the module's line, then Run 1: holding the suite and then the line")
@@ -64,7 +64,7 @@ final class CapturedOutputSpec extends AnyFeatureSpec with GivenWhenThen with Gh
         val outputs = inSharedBuildWithSuites("CalculatorSuite") { build =>
           Given("CalculatorSuite, whose one test writes dividing now to stdout and succeeds")
           When("scalatest/test runs core.test once with Mill's --color true and once with Mill's --color false")
-          Seq("true", "false").map(colour => colour -> build.runTestCommandWithMillArguments(Seq("--ticker", "true", "--color", colour))("core.test"))
+          Seq("true", "false").map(colour => colour -> build.runScalatestTestWithMillArguments(Seq("--ticker", "true", "--color", colour))("core.test"))
         }
 
         outputs.foreach { case (colour, result) =>

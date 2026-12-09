@@ -21,7 +21,7 @@ final class AddingThePluginSpec extends AnyFeatureSpec with GivenWhenThen with s
         When("a header line //| mvnDeps: holding the one entry com.edc::scalatest-mill, at the release of this fork that core.test tests with, is added to its build.mill, with nothing else in the build changed, and scalatest/test runs the module")
         build.addPlugin()
         build.compileTestModules("core.test")
-        val result = build.runTestCommand("core.test")
+        val result = build.runScalatestTest("core.test")
 
         Then("the human-readable output is SqrtPropSpec's")
         withClue(result.debugString) {

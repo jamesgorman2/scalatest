@@ -58,7 +58,7 @@ final class ClassGlobsAndFrameworkArgumentsAcrossModulesSpec
 
       theJsonOutputsRootShouldHaveNoFailures(And, json)
 
-      theTestCommandFails(And, result)
+      scalatestTestFails(And, result)
     }
 
     Scenario("Framework arguments that exclude every test the class globs keep") {
@@ -81,7 +81,7 @@ final class ClassGlobsAndFrameworkArgumentsAcrossModulesSpec
 
       theJsonOutputsRootShouldHaveNoFailures(And, json)
 
-      theTestCommandFails(And, result)
+      scalatestTestFails(And, result)
     }
   }
 }

@@ -32,7 +32,7 @@ final class OutputArgumentsSpec
         val world = givenTheBackground()
         val result = whenInvokedWith(world)(arguments*)
 
-        theTestCommandShouldFail(Then, result, s"naming $argument", s"was given: $argument")
+        millShouldReportScalatestTestFailed(Then, result, s"naming $argument", s"was given: $argument")
         neitherTestShouldHaveRun(And, world)
         stdoutShouldHoldNoConsolidatedOutput(And, world)
       }
@@ -102,7 +102,7 @@ final class OutputArgumentsSpec
         val world = givenTheBackground()
         val result = whenInvokedWith(world)(arguments*)
 
-        theTestCommandShouldFail(Then, result, "naming tests.txt", "both name ", s"${File.separator}tests.txt")
+        millShouldReportScalatestTestFailed(Then, result, "naming tests.txt", "both name ", s"${File.separator}tests.txt")
         neitherTestShouldHaveRun(And, world)
         stdoutShouldHoldNoConsolidatedOutput(And, world)
       }

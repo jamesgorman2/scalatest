@@ -14,7 +14,7 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
   protected def andTheJsonOutputIsParsedFromTheReport(): Unit =
     And("the JSON output is the JSON value parsed from the file at <report> once scalatest/test has ended")
 
-  protected def aFileAnEarlierTestCommandWroteExistsAt(keyword: String => Unit, world: TestCommandWorld, file: String): Unit = {
+  protected def aFileAnEarlierEvaluationOfScalatestTestWroteExistsAt(keyword: String => Unit, world: TestCommandWorld, file: String): Unit = {
     keyword(s"a file that an earlier evaluation of scalatest/test wrote exists at $file")
     world.outputFiles.addFile(file)
   }
@@ -29,7 +29,7 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
     stdoutShouldBeEmpty(world)
   }
 
-  protected def theTestCommandShouldWriteNoConsolidatedOutput(keyword: String => Unit, world: TestCommandWorld, report: String): Unit = {
+  protected def scalatestTestShouldWriteNoConsolidatedOutput(keyword: String => Unit, world: TestCommandWorld, report: String): Unit = {
     keyword("scalatest/test should write no consolidated output")
     nothingShouldExistAt(world, report)
     stdoutShouldBeEmpty(world)

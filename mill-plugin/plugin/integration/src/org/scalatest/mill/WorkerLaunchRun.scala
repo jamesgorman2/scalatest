@@ -53,7 +53,7 @@ object WorkerLaunchRun {
   def of(build: FixtureBuild): WorkerLaunchRun = {
     val arguments = modules.map(_.value) ++ Seq("-fJ", build.jsonOutputFile.toString, "--", "--", "-Dlaunched=yes")
     // With the ticker on, Mill shows each running task's ticker on the console, as it would at a user's console.
-    val (result, json) = build.resultAndJsonOutput(build.runTestCommandWithMillArguments(FixtureBuild.jobsArguments(4) ++ Seq("--ticker", "true"))(arguments*))
+    val (result, json) = build.resultAndJsonOutput(build.runScalatestTestWithMillArguments(FixtureBuild.jobsArguments(4) ++ Seq("--ticker", "true"))(arguments*))
     new WorkerLaunchRun(build, result, json)
   }
 }

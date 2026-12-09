@@ -10,8 +10,8 @@ final class UncapturedOutputSpec extends AnyFreeSpec with should.Matchers with C
   "Output that scalatest/test does not capture" - {
     "reaches Mill's console when the check wrote it and scalatest/test stopped before the consolidation started" in {
       val result = withCapturedOutputFixture { fixture =>
-        fixture.checkWritesTheLineThenTheTestCommandStops("resolving core.test")
-        fixture.runTestCommandOn("core.test")
+        fixture.checkWritesTheLineThenScalatestTestStops("resolving core.test")
+        fixture.runScalatestTestOn("core.test")
       }
 
       withClue(result.debugString) {
@@ -23,7 +23,7 @@ final class UncapturedOutputSpec extends AnyFreeSpec with should.Matchers with C
       val result = withCapturedOutputFixture { fixture =>
         fixture.addInputThatMillWarnsAboutTheFirstTimeItSerializesTheValue()
         fixture.serializeTheInputFirstBeforeTheConsolidationStarts()
-        fixture.runTestCommandOn("core.test")
+        fixture.runScalatestTestOn("core.test")
       }
 
       withClue(result.debugString) {

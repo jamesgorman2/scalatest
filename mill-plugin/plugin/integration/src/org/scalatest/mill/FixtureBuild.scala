@@ -116,20 +116,20 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def runMill(arguments: String*): MillCommandResult = MillCommandResult(tester.eval(arguments))
 
-  def runTestCommand(arguments: String*): MillCommandResult = runTestCommandWithMillArguments(Nil)(arguments*)
+  def runScalatestTest(arguments: String*): MillCommandResult = runScalatestTestWithMillArguments(Nil)(arguments*)
 
-  def runTestCommandWithColour(arguments: String*): MillCommandResult = runTestCommandWithMillArguments(Seq("--color", "true"))(arguments*)
+  def runScalatestTestWithColour(arguments: String*): MillCommandResult = runScalatestTestWithMillArguments(Seq("--color", "true"))(arguments*)
 
-  def runTestCommandWithTicker(arguments: String*): MillCommandResult =
+  def runScalatestTestWithTicker(arguments: String*): MillCommandResult =
     // The tester turns Mill's ticker off, and with it the prefix Mill puts on each line a task writes.
-    runTestCommandWithMillArguments(Seq("--ticker", "true"))(arguments*)
+    runScalatestTestWithMillArguments(Seq("--ticker", "true"))(arguments*)
 
-  def runTestCommandWithMillArguments(millArguments: Seq[String], environment: Map[String, String] = Map.empty)(
+  def runScalatestTestWithMillArguments(millArguments: Seq[String], environment: Map[String, String] = Map.empty)(
       arguments: String*
   ): MillCommandResult =
-    MillCommandResult(tester.eval(millArguments ++ testCommandLine(arguments), env = environment))
+    MillCommandResult(tester.eval(millArguments ++ scalatestTestCommandLine(arguments), env = environment))
 
-  private def testCommandLine(arguments: Seq[String]): Seq[String] = "scalatest/test" +: arguments
+  private def scalatestTestCommandLine(arguments: Seq[String]): Seq[String] = "scalatest/test" +: arguments
 
   def jsonOutput: JsonNode = JsonNode.read(jsonOutputFile)
 
@@ -140,9 +140,9 @@ final class FixtureBuild(tester: IntegrationTester) {
     (result, jsonOutput)
   }
 
-  def jsonOutputOfTestCommand(): JsonNode = {
+  def jsonOutputOfScalatestTest(): JsonNode = {
     os.remove(jsonOutputFile)
-    val (_, json) = resultAndJsonOutput(runTestCommand("core.test", "-fJ", jsonOutputFile.toString))
+    val (_, json) = resultAndJsonOutput(runScalatestTest("core.test", "-fJ", jsonOutputFile.toString))
     json
   }
 

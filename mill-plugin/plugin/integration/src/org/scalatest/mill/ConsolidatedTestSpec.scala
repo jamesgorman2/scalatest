@@ -65,7 +65,7 @@ final class ConsolidatedTestSpec(refusedConsolidatedTestsCompile: => RefusedCons
 
       def givenTheBackground(build: FixtureBuild): Unit = {
         givenTheBuildHasTheTestModules(coreTest, coreIt, utilIt)
-        andTheConsolidatedTestSetsTheModuleSelectors(build, coreIt, utilIt)
+        andTheConsolidatedTestModuleSetsTheModuleSelectors(build, coreIt, utilIt)
       }
 
       Scenario("A mill command naming only a `ConsolidatedTest` module runs the tests of the modules its module selectors select") {
@@ -110,7 +110,7 @@ final class ConsolidatedTestSpec(refusedConsolidatedTestsCompile: => RefusedCons
         Scenario(s"An output argument without a path, set by a `ConsolidatedTest` module, writes its output in that `ConsolidatedTest` module's own folder: ${example.letter.outputName}") {
           sharedBuild.use { build =>
             givenTheBuildHasTheTestModules(coreIt)
-            val consolidatedTest = andTheConsolidatedTestSetsTheModuleSelectors(build, coreIt)
+            val consolidatedTest = andTheConsolidatedTestModuleSetsTheModuleSelectors(build, coreIt)
             And(s"`$integrationTests` sets an output argument that writes ${example.letter.outputName} without naming its file")
             consolidatedTest.add(OutputArgument.withoutPath(example.letter))
 
@@ -131,7 +131,7 @@ final class ConsolidatedTestSpec(refusedConsolidatedTestsCompile: => RefusedCons
       Scenario("`scalatest/test` run by a `ConsolidatedTest` module keeps a selected test module's folder under the `ConsolidatedTest` module's own folder") {
         sharedBuild.use { build =>
           givenTheBuildHasTheTestModules(coreIt)
-          andTheConsolidatedTestSetsTheModuleSelectors(build, coreIt)
+          andTheConsolidatedTestModuleSetsTheModuleSelectors(build, coreIt)
 
           val result = whenPriyaRunsTheConsolidatedTestModuleSuccessfully(build)
 
@@ -192,7 +192,7 @@ final class ConsolidatedTestSpec(refusedConsolidatedTestsCompile: => RefusedCons
   private def givenTheBuildHasTheTestModules(modules: FixtureTestModule*): Unit =
     Given(s"the build has the ${nounAndNames("test module", modules)}")
 
-  private def andTheConsolidatedTestSetsTheModuleSelectors(
+  private def andTheConsolidatedTestModuleSetsTheModuleSelectors(
       build: FixtureBuild,
       firstModule: FixtureTestModule,
       otherModules: FixtureTestModule*

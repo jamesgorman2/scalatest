@@ -11,7 +11,7 @@ final class SameJsonOutputWithoutMillSpec extends AnyFeatureSpec with GivenWhenT
 
   Feature("The same JSON output with and without Mill") {
 
-    Scenario("Replaying scalatest/test's run through the library writes the same JSON text") {
+    Scenario("Replaying an evaluation of scalatest/test through the library writes the same JSON text") {
       Given("mill scalatest/test core.test -fJ <report> was invoked for a module holding CalculatorSuite, whose test prints dividing now")
       val modules = new SampleJvmModules
       modules.add(module, Seq(SampleSuite.calculatorSuite))

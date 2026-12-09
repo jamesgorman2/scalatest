@@ -31,11 +31,11 @@ trait FixtureBuilds { this: should.Matchers =>
       case _ => s"the module selectors ${selectors.mkString(" ")}"
     }
 
-  protected def runTestCommandWithTwoJobs(build: FixtureBuild)(arguments: String*): MillCommandResult =
-    build.runTestCommandWithMillArguments(FixtureBuild.jobsArguments(2))(arguments*)
+  protected def runScalatestTestWithTwoJobs(build: FixtureBuild)(arguments: String*): MillCommandResult =
+    build.runScalatestTestWithMillArguments(FixtureBuild.jobsArguments(2))(arguments*)
 
-  protected def runTestCommandWithTwoJobsWritingJsonOutput(build: FixtureBuild)(selectors: String*): MillCommandResult =
-    runTestCommandWithTwoJobs(build)((selectors :+ "-fJ" :+ build.jsonOutputFile.toString)*)
+  protected def runScalatestTestWithTwoJobsWritingJsonOutput(build: FixtureBuild)(selectors: String*): MillCommandResult =
+    runScalatestTestWithTwoJobs(build)((selectors :+ "-fJ" :+ build.jsonOutputFile.toString)*)
 
   protected def moduleWithTestModuleHolding(module: String, members: String*): String = moduleWithTestModule(module, "SampleTests", members)
 
@@ -87,15 +87,15 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
   protected def andEachArgumentReachesMillAsWritten(): Unit =
     And("each argument of a mill command line reaches mill exactly as written, with no shell expansion")
 
-  protected def andAnEarlierTestCommandWroteTheReport(): Unit =
+  protected def andAnEarlierEvaluationOfScalatestTestWroteTheReport(): Unit =
     And("<report> is an absolute path at which a file exists that an earlier evaluation of scalatest/test wrote")
 
-  protected def whenTheTestCommandIsInvokedWith(arguments: String): Unit =
+  protected def whenScalatestTestIsInvokedWith(arguments: String): Unit =
     When(s"scalatest/test is invoked with $arguments")
 
-  protected def whenTheTestCommandIsInvokedWithTwoJobsWritingJsonOutput(build: FixtureBuild, selectors: String*): MillCommandResult = {
-    whenTheTestCommandIsInvokedWith(theModuleSelectors(selectors))
-    runTestCommandWithTwoJobsWritingJsonOutput(build)(selectors*)
+  protected def whenScalatestTestIsInvokedWithTwoJobsWritingJsonOutput(build: FixtureBuild, selectors: String*): MillCommandResult = {
+    whenScalatestTestIsInvokedWith(theModuleSelectors(selectors))
+    runScalatestTestWithTwoJobsWritingJsonOutput(build)(selectors*)
   }
 
   protected def andNoFileShouldExistInTheMarkers(build: FixtureBuild): Unit = {

@@ -20,9 +20,9 @@ final class OutputCapturedOutsideARunSpec
   }
 
   Feature("Output captured outside a run") {
-    info("Mill runs the selected test modules' tests in an evaluation nested inside scalatest/test. Before that evaluation, scalatest/test checks each selected JVM test module in another nested evaluation, the check.")
-    info("scalatest/test's own output is what is written on scalatest/test's own thread, or in work that the thread hands to Mill's task pool, outside a task of either evaluation.")
-    info("The output that a task of either evaluation writes outside any run, and scalatest/test's own output, are captured against the most specific node they can be tied to.")
+    info("Mill runs the selected test modules' tests in an evaluation nested inside `scalatest/test`. Before that evaluation, `scalatest/test` checks each selected JVM test module in another nested evaluation, the check.")
+    info("`scalatest/test`'s own output is what is written on `scalatest/test`'s own thread, or in work that the thread hands to Mill's task pool, outside a task of either evaluation.")
+    info("The output that a task of either evaluation writes outside any run, and `scalatest/test`'s own output, are captured against the most specific node they can be tied to.")
 
     Rule("A task's output is captured against the one selected test module whose tests depend on the task") {
       info("A selected test module's tests depend on a task where the task is that module's own or is upstream of that module's tests.")
@@ -33,7 +33,7 @@ final class OutputCapturedOutsideARunSpec
       Scenario("Compiler output of a module upstream of one selected test module is captured against that test module") {
         val world = givenTheAppAndLibBackground(new TaskOutputWorld)
         dependsOnTheModule(Given, world, "app.test", "app")
-        priyaIsRunningTheTestCommandOnOnly(And, world, "app.test")
+        priyaIsRunningScalatestTestOnOnly(And, world, "app.test")
 
         whenCompilingWritesTheLine(world, "app", "[warn] unused import")
 
@@ -42,7 +42,7 @@ final class OutputCapturedOutsideARunSpec
 
       Scenario("Output that Mill's test runner writes for a selected test module outside any run is captured against that module") {
         val world = givenTheAppAndLibBackground(new TaskOutputWorld)
-        priyaIsRunningTheTestCommandOn(Given, world.runTestCommandOn, "app.test")
+        priyaIsRunningScalatestTestOn(Given, world.runTestCommandOn, "app.test")
 
         whenMillsTestRunnerWritesTheLineOutsideAnyRun(world, "app.test", "starting 2 test workers")
 
@@ -52,7 +52,7 @@ final class OutputCapturedOutsideARunSpec
       Scenario("Compiler output of a module that two selected test modules depend on is captured against the root") {
         val world = givenTheAppAndLibBackground(new TaskOutputWorld)
         bothDependOnTheModule(Given, world, "app.test", "lib.test", "core")
-        priyaIsRunningTheTestCommandOn(And, world.runTestCommandOn, "app.test", "lib.test")
+        priyaIsRunningScalatestTestOn(And, world.runTestCommandOn, "app.test", "lib.test")
 
         whenCompilingWritesTheLine(world, "core", "[warn] deprecated API")
 
@@ -61,51 +61,51 @@ final class OutputCapturedOutsideARunSpec
     }
 
     Rule("Output that the check writes before the consolidation starts is captured once the consolidation starts") {
-      info("scalatest/test holds the check's output until the consolidation starts, then captures each line against the node that any other output of the same task is captured against.")
-      info("Where scalatest/test stops before the consolidation starts, scalatest/test writes the check's output to Mill's console.")
+      info("`scalatest/test` holds the check's output until the consolidation starts, then captures each line against the node that any other output of the same task is captured against.")
+      info("Where `scalatest/test` stops before the consolidation starts, `scalatest/test` writes the check's output to Mill's console.")
 
       Scenario("Output of the check of a selected test module is captured against that module") {
         val world = givenTheAppAndLibBackground(new CheckOutputWorld)
-        priyaIsRunningTheTestCommandOn(Given, world.selectTestModules, "app.test")
+        priyaIsRunningScalatestTestOn(Given, world.selectTestModules, "app.test")
 
         whenCheckingWritesTheLine(world, "app.test", "resolving app.test")
 
         shouldHaveTheLineCapturedAgainstIt(Then, world.linesCapturedAgainst, "app.test", "resolving app.test")
       }
 
-      Scenario("Output of the check reaches Mill's console where scalatest/test stops before the consolidation starts") {
+      Scenario("Output of the check reaches Mill's console where `scalatest/test` stops before the consolidation starts") {
         val world = givenTheAppAndLibBackground(new CheckOutputWorld)
-        priyaIsRunningTheTestCommandOn(Given, world.selectTestModules, "app.test")
+        priyaIsRunningScalatestTestOn(Given, world.selectTestModules, "app.test")
         checkingWroteTheLine(And, world, "app.test", "resolving app.test")
 
-        whenTheTestCommandStopsBeforeTheConsolidationStarts(world)
+        whenScalatestTestStopsBeforeTheConsolidationStarts(world)
 
         millsConsoleShouldShowTheLine(Then, world, "resolving app.test")
       }
     }
 
-    Rule("scalatest/test's own output is captured against the root") {
-      info("scalatest/test's own output includes the output of scalatest/test's own task.")
-      info("scalatest/test's own output also includes what Mill writes to standard output or standard error rather than through its logger.")
+    Rule("`scalatest/test`'s own output is captured against the root") {
+      info("`scalatest/test`'s own output includes the output of `scalatest/test`'s own task.")
+      info("`scalatest/test`'s own output also includes what Mill writes to standard output or standard error rather than through its logger.")
 
-      Scenario("Output of scalatest/test's own task is captured against the root") {
+      Scenario("Output of `scalatest/test`'s own task is captured against the root") {
         val world = givenTheAppAndLibBackground(new TaskOutputWorld)
         theConsolidationIsOpen(Given, world, "app.test")
 
-        whenTheTestCommandsOwnTaskWritesTheLine(world, "waiting for 2 test workers")
+        whenScalatestTestsOwnTaskWritesTheLine(world, "waiting for 2 test workers")
 
         theRootShouldHaveTheLineCapturedAgainstIt(Then, world, "waiting for 2 test workers")
       }
     }
 
     Rule("Output is captured, and withheld from Mill's console, only until the consolidation ends") {
-      info("The consolidation starts once scalatest/test has checked each selected JVM test module, before any test starts.")
-      info("The consolidation ends once every run has ended, before scalatest/test writes the consolidated output.")
+      info("The consolidation starts once `scalatest/test` has checked each selected JVM test module, before any test starts.")
+      info("The consolidation ends once every run has ended, before `scalatest/test` writes the consolidated output.")
       info("Captured output is withheld from Mill's console.")
-      info("scalatest/test's own output written before the consolidation starts is not captured, and reaches Mill's console.")
-      info("Where a line of scalatest/test's own output is unfinished when the consolidation starts, the part of the line written before the start reaches Mill's console.")
+      info("`scalatest/test`'s own output written before the consolidation starts is not captured, and reaches Mill's console.")
+      info("Where a line of `scalatest/test`'s own output is unfinished when the consolidation starts, the part of the line written before the start reaches Mill's console.")
       info("The rest of that line is captured as a line of its own.")
-      info("Where a line of scalatest/test's own output is unfinished when the consolidation ends, the part of the line written before the end is captured with no line ending.")
+      info("Where a line of `scalatest/test`'s own output is unfinished when the consolidation ends, the part of the line written before the end is captured with no line ending.")
       info("The rest of that line reaches Mill's console.")
       info("Output that any task writes after the consolidation ends is not captured, and reaches Mill's console.")
 
@@ -122,7 +122,7 @@ final class OutputCapturedOutsideARunSpec
         val world = givenTheAppAndLibBackground(new TaskOutputWorld)
         theConsolidationHasEnded(Given, world, "app.test")
 
-        whenTheTestCommandsOwnTaskWritesTheLine(world, "closing 2 test workers")
+        whenScalatestTestsOwnTaskWritesTheLine(world, "closing 2 test workers")
 
         millsConsoleShouldShowTheLine(Then, world, "closing 2 test workers")
       }
@@ -135,7 +135,7 @@ final class OutputCapturedOutsideARunSpec
       // reaches neither the capture nor Mill's console.
       Scenario("Mill's line that a compile failed is withheld from Mill's console") {
         val world = givenTheAppAndLibBackground(TaskOutputWorld.showingEachNestedTaskWriteOnTheConsole())
-        priyaIsRunningTheTestCommandOn(Given, world.runTestCommandOn, "app.test")
+        priyaIsRunningScalatestTestOn(Given, world.runTestCommandOn, "app.test")
 
         whenCompilingFails(world, "app.test")
 
@@ -144,7 +144,7 @@ final class OutputCapturedOutsideARunSpec
 
       Scenario("Mill's line that a compile failed is not captured") {
         val world = givenTheAppAndLibBackground(new TaskOutputWorld)
-        priyaIsRunningTheTestCommandOn(Given, world.runTestCommandOn, "app.test")
+        priyaIsRunningScalatestTestOn(Given, world.runTestCommandOn, "app.test")
 
         whenCompilingFails(world, "app.test")
 
@@ -167,7 +167,7 @@ final class OutputCapturedOutsideARunSpec
 
       Scenario("A coloured compile warning is captured as its plain text on stderr") {
         val world = givenTheAppAndLibBackground(new TaskOutputWorld)
-        priyaIsRunningTheTestCommandOn(Given, world.runTestCommandOn, "app.test")
+        priyaIsRunningScalatestTestOn(Given, world.runTestCommandOn, "app.test")
         millPrefixesEachLineThatCompilingWrites(And, world, "app.test", "12] ")
 
         whenCompilingLogsTheWarningInYellow(world, "app.test", "warn", "unused import")
@@ -177,7 +177,7 @@ final class OutputCapturedOutsideARunSpec
 
       Scenario("Each line of a compile error written in one write is captured as a line of its own") {
         val world = givenTheAppAndLibBackground(new TaskOutputWorld)
-        priyaIsRunningTheTestCommandOn(Given, world.runTestCommandOn, "app.test")
+        priyaIsRunningScalatestTestOn(Given, world.runTestCommandOn, "app.test")
 
         whenCompilingLogsTheseLinesInOneWrite(world, "app.test", "[error] not found: value bar", "[error] one error found")
 

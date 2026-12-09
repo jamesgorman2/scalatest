@@ -58,7 +58,7 @@ final class EveryModuleRunsSpec
 
     theJsonOutputsRootShouldHaveNoFailures(And, json)
 
-    theTestCommandFails(And, result)
+    scalatestTestFails(And, result)
   }
 
   Feature("Every selected module runs, whatever happens to the others") {
@@ -93,7 +93,7 @@ final class EveryModuleRunsSpec
       When("mill -j 2 scalatest/test alpha.test beta.test -fJ <blocker>/report.json is invoked")
       val result = world.testCommand.execute("alpha.test", "beta.test", "-fJ", reportInsideBlocker)
 
-      millReportsTheTestCommandFailed(Then, result, "naming <blocker>/report.json", reportInsideBlocker)
+      millReportsScalatestTestFailed(Then, result, "naming <blocker>/report.json", reportInsideBlocker)
 
       And("that message names neither alpha.test nor beta.test")
       failureMessageOf(result) should (not include "alpha.test" and not include "beta.test")
@@ -127,7 +127,7 @@ final class EveryModuleRunsSpec
 
       theJsonOutputsRootShouldHaveNoFailures(And, json)
 
-      theTestCommandFails(And, result)
+      scalatestTestFails(And, result)
     }
   }
 }

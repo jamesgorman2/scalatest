@@ -84,10 +84,10 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
       withFixtureBuild(FixtureName.libraryWithoutMill) { build =>
         Given("scalatest/test, invoked as mill scalatest/test core.test, has run core.test, a module holding CalculatorSuite")
         build.compileTestModules("core.test")
-        val testCommand = build.runTestCommandWithTicker("core.test")
-        shouldSucceed(testCommand)
-        withClue(testCommand.debugString) {
-          testCommand.treeLines should not be empty
+        val evaluation = build.runScalatestTestWithTicker("core.test")
+        shouldSucceed(evaluation)
+        withClue(evaluation.debugString) {
+          evaluation.treeLines should not be empty
         }
 
         When("CalculatorSuite runs through Framework outside Mill, given the ScalaTest runner argument that turns the emitter on and names the file to which the run writes its test event log")
@@ -96,10 +96,10 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
         val output = humanReadableOutputOf(run)
 
         Then("the library's human-readable output is scalatest/test's, with the prefix Mill puts on every line scalatest/test's own task writes removed from each line")
-        withClue(testCommand.debugString) {
-          testCommand.colourMarkedSummaryLine shouldBe defined
+        withClue(evaluation.debugString) {
+          evaluation.colourMarkedSummaryLine shouldBe defined
           output.map(line => MillCommandResult.withoutResetsBeforeAColour(MillCommandResult.colourMarked(line))) shouldBe
-            testCommand.colourMarkedHumanReadableLines.map(MillCommandResult.withoutResetsBeforeAColour)
+            evaluation.colourMarkedHumanReadableLines.map(MillCommandResult.withoutResetsBeforeAColour)
         }
       }
     }

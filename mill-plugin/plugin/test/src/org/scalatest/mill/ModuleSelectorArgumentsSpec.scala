@@ -68,7 +68,7 @@ final class ModuleSelectorArgumentsSpec
       When("mill -j 2 scalatest/test -fJ <report> is invoked")
       val result = world.testCommand.execute("-fJ", world.outputFiles.pathOf(report).toString)
 
-      millReportsTheTestCommandFailed(
+      millReportsScalatestTestFailed(
         Then,
         result,
         "saying that scalatest/test was given no module selector",

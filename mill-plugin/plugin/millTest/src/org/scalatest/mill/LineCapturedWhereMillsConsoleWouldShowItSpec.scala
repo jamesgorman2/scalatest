@@ -29,7 +29,7 @@ final class LineCapturedWhereMillsConsoleWouldShowItSpec
 
       Scenario("A debug line is captured where Mill's debug output is on") {
         val world = givenTheAppAndLibBackground()
-        priyaIsRunningTheTestCommandWithMillsDebugOutput(Given, world, "app.test", debugOutput = true)
+        priyaIsRunningScalatestTestWithMillsDebugOutput(Given, world, "app.test", debugOutput = true)
 
         whenCompilingWritesTheDebugLine(world, "app.test", "3 sources invalidated")
 
@@ -38,7 +38,7 @@ final class LineCapturedWhereMillsConsoleWouldShowItSpec
 
       Scenario("A debug line is not captured where Mill's debug output is off") {
         val world = givenTheAppAndLibBackground()
-        priyaIsRunningTheTestCommandWithMillsDebugOutput(Given, world, "app.test", debugOutput = false)
+        priyaIsRunningScalatestTestWithMillsDebugOutput(Given, world, "app.test", debugOutput = false)
 
         whenCompilingWritesTheDebugLine(world, "app.test", "3 sources invalidated")
 

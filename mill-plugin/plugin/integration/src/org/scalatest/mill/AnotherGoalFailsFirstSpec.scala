@@ -13,13 +13,13 @@ final class AnotherGoalFailsFirstSpec extends AnyFeatureSpec with GivenWhenThen 
     And("the build's JVM test module alpha.test tests with com.edc::scalatest at that release and holds the suite Alpha1, an AnyFunSuite whose test fast creates a file in <markers> when it runs")
     And("the build's module broken does not compile")
     And("<markers> is an absolute path at which an empty folder exists")
-    andAnEarlierTestCommandWroteTheReport()
+    andAnEarlierEvaluationOfScalatestTestWroteTheReport()
     andEachArgumentReachesMillAsWritten()
   }
 
   private val sharedBuildWithBrokenModuleAndEarlierReport: SharedFixtureBuild =
     sharedFixtureBuildWithEarlierReport(FixtureName.severalModules, addBrokenModuleThatDoesNotCompile) { build =>
-      runTestCommandWithTwoJobsWritingJsonOutput(build)("alpha.test", "beta.test")
+      runScalatestTestWithTwoJobsWritingJsonOutput(build)("alpha.test", "beta.test")
     }
 
   private def addBrokenModuleThatDoesNotCompile(build: FixtureBuild): Unit = {
