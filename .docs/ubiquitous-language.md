@@ -125,13 +125,13 @@ _Avoid_: Output flag, output option, reporter argument
 One of the upper-case characters `H`, `P` and `J` on an output argument, which select the human-readable, progress and JSON output that the argument writes. They are not ScalaTest reporter configuration characters.
 _Avoid_: Output format, format letter
 
-**Formatting characters**:
-The characters `w` and `d` on an output argument, each of which changes how that argument's output is written, such as without colour or with durations. They are not ScalaTest reporter configuration characters.
-_Avoid_: Format flags, formatting options
+**Output formatting**:
+A change an output argument makes to how its human-readable and progress output is written: without colour or with durations. Its key is its *formatting character* on the output argument, `w` or `d`, which is not a ScalaTest reporter configuration character.
+_Avoid_: Format flag, formatting option
 
-**Filtering characters**:
-The characters on an output argument, each of which omits one kind of node or message from that argument's output. They are distinct from ScalaTest's event-filter characters, which drop events from what a reporter writes.
-_Avoid_: Event-filter characters, filter characters, filter flags
+**Output filter**:
+A rule of an output argument that omits one kind of node or message from its human-readable or JSON output; the filter *matches* the nodes or messages it omits. Its key is its *filtering character* on the output argument, `c`, `x`, `e`, `o`, `m` or `r`, which is distinct from ScalaTest's event-filter characters, which drop events from what a reporter writes.
+_Avoid_: Event-filter character, filter character, filter flag
 
 **Test output**:
 Output written from within a suite, scope or test, such as logging. It excludes the test framework's own reporting and I/O that is the behaviour under test or that the test itself captures. It does not depend on the thread, stream or code that writes it, or on whether it can be captured.

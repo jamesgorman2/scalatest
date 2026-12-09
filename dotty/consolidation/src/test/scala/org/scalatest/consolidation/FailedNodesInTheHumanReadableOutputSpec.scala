@@ -34,7 +34,7 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
   }
 
   private def linesOfScopeAStack(root: ConsolidatedRoot): Vector[String] =
-    plainLinesWith(FilteringCharacter.SucceededTests)(root).filter(_.startsWith("A Stack"))
+    plainLinesWith(OutputFilter.SucceededTests)(root).filter(_.startsWith("A Stack"))
 
   Feature("Failed nodes in the human-readable output") {
     Rule("A failed node's own lines are red where the human-readable output prints in colour") {
@@ -74,7 +74,7 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
       Scenario("The line of a failed suite has no mark without colour") {
         Given("suite `StackSpec` has failed")
 
-        When("the consolidation writes the human-readable output with the formatting character `w`")
+        When("the consolidation writes the human-readable output with the output formatting `w`")
         val lines = uncolouredLinesOfStackSpec(stackSpecAborted)
 
         Then("the line of suite `StackSpec` should be printed as it is for a suite that has not failed")
@@ -83,7 +83,7 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
       }
     }
 
-    Rule("A scope that has failed is kept where filtering characters omit all its children") {
+    Rule("A scope that has failed is kept where output filters omit all its children") {
       // This rule covers only a scope that has at least one child scope or test.
 
       Scenario("A scope that has failed is kept where succeeded tests are omitted") {
@@ -91,7 +91,7 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
         And("every test in scope `A Stack` succeeded")
         val root = rootWhereAStackAbortedWithItsRun
 
-        When("the consolidation writes the human-readable output with the filtering character `c`")
+        When("the consolidation writes the human-readable output with the output filter `c`")
         val lines = linesOfScopeAStack(root)
 
         Then("the output should show scope `A Stack`")
@@ -103,7 +103,7 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
         And("every test in scope `A Stack` succeeded")
         val root = rootWhereAStackClosed
 
-        When("the consolidation writes the human-readable output with the filtering character `c`")
+        When("the consolidation writes the human-readable output with the output filter `c`")
         val lines = linesOfScopeAStack(root)
 
         Then("the output should not show scope `A Stack`")

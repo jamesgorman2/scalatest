@@ -4,8 +4,8 @@ import java.nio.file.Path
 import org.scalatest.Assertion
 import org.scalatest.GivenWhenThen
 import org.scalatest.consolidation.Consolidation
-import org.scalatest.consolidation.FilteringCharacter
 import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.OutputFilter
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
@@ -33,7 +33,7 @@ final class FilteringCharactersOfAnOutputArgumentWritingJsonOutputSpec extends A
     SampleSuite.addRun(consolidation, ModuleName("core.test"), Seq(SampleSuite("StackSpec", Seq(SampleTest("pushes")))))
 
     And("Priya's evaluation of `scalatest/test` writes JSON output to `passed.json` with the filtering character `c`")
-    (consolidation, OutputFile("-fJc", OutputCharacters(Set(OutputLetter.Json), filteringCharacters = Set(FilteringCharacter.SucceededTests)), passed))
+    (consolidation, OutputFile("-fJc", OutputCharacters(Set(OutputLetter.Json), outputFilters = Set(OutputFilter.SucceededTests)), passed))
   }
 
   Feature("Filtering characters of an output argument writing JSON output") {

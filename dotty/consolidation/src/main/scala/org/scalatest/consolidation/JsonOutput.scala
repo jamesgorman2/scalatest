@@ -16,19 +16,19 @@ import org.scalatest.events.TopOfMethod
 
 object JsonOutput {
   extension (consolidatedRoot: ConsolidatedRoot) {
-    def toJsonValue(filteringCharacters: Set[FilteringCharacter]): JsonValue = JsonOutput.rootNode(consolidatedRoot, filteringCharacters)
+    def toJsonValue(outputFilters: Set[OutputFilter]): JsonValue = JsonOutput.rootNode(consolidatedRoot, outputFilters)
   }
 
-  /** The root's JSON value, which records `filteringCharacters` and leaves out the nodes and messages they omit. */
-  def rootNode(root: ConsolidatedRoot, filteringCharacters: Set[FilteringCharacter]): JsonValue = {
-    val nodeTreeFilter = new NodeTreeFilter(filteringCharacters)
+  /** The root's JSON value, which records `outputFilters` under `filteringCharacters` and leaves out the nodes and messages they omit. */
+  def rootNode(root: ConsolidatedRoot, outputFilters: Set[OutputFilter]): JsonValue = {
+    val nodeTreeFilter = new NodeTreeFilter(outputFilters)
     objectOf(
       Vector[Field](
         "kind" -> Some(JsonValue.Text("root")),
         "scalaTestVersion" -> Some(JsonValue.Text(Consolidation.scalaTestVersion)),
         "buildTool" -> Some(root.buildTool.toJson),
         "moduleSelectors" -> Some(JsonValue.Array(root.moduleSelectors.toVector.map(_.toJson))),
-        "filteringCharacters" -> appliedFilteringCharacters(filteringCharacters)
+        "filteringCharacters" -> appliedOutputFiltering(outputFilters)
       ) ++
         (failedField(root.failed) +: outcomeAndFailuresFields(root.outcome, root.attachments)) ++
         timeFields(root.times) ++
@@ -39,8 +39,9 @@ object JsonOutput {
     )
   }
 
-  private def appliedFilteringCharacters(filteringCharacters: Set[FilteringCharacter]): Option[JsonValue] =
-    nonEmptyArray(FilteringCharacter.values.toVector.filter(filteringCharacters.contains).map(applied => JsonValue.Text(applied.character.toString)))
+  private def appliedOutputFiltering(outputFilters: Set[OutputFilter]): Option[JsonValue] =
+    nonEmptyArray(OutputFilter.values.toVector.filter(outputFilters.contains)
+      .map(applied => JsonValue.Text(applied.character.toString)))
 
   private def moduleNode(module: ConsolidatedModule, nodeTreeFilter: NodeTreeFilter): JsonValue =
     objectOf(

@@ -43,8 +43,8 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
 
   private def moduleWithStackSpecRunTimed(times: TimeRange): ConsolidatedModule = consolidatedModule(Vector(assembledRun(stackSpecEventStream)), times = times)
 
-  private def stackSpecRunWrittenWith(formattingCharacters: FormattingCharacter*): HumanReadableLines =
-    linesWrittenFrom(consolidatedRoot(Vector(moduleWithStackSpecRun)))(_.withFormatting(formattingCharacters*))
+  private def stackSpecRunWrittenWith(outputFormattings: OutputFormatting*): HumanReadableLines =
+    linesWrittenFrom(consolidatedRoot(Vector(moduleWithStackSpecRun)))(_.withFormatting(outputFormattings*))
 
   private def outputWithDurationsOf(module: ConsolidatedModule): ColourMarkedOutput = outputOfModule(module, showsDurations = true)
 
@@ -113,11 +113,11 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     )
   }
 
-  Feature("Colour, unless `w` is among the output's formatting characters") {
+  Feature("Colour, unless the output has the output formatting `w`") {
 
     Scenario("An output without `w` is in colour") {
       Given("a run of StackSpec, whose test pops fails")
-      When("the library consolidates it into an output without formatting characters")
+      When("the library consolidates it into an output without output formattings")
       val output = stackSpecRunWrittenWith()
 
       Then("the line `- pops *** FAILED ***` is red")
@@ -127,7 +127,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     Scenario("An output with `w` has no colour") {
       Given("a run of StackSpec, whose test pops fails")
       When("the library consolidates it into an output with `w`")
-      val output = stackSpecRunWrittenWith(FormattingCharacter.WithoutColour)
+      val output = stackSpecRunWrittenWith(OutputFormatting.WithoutColour)
 
       Then("no line, including the summary line, carries an ANSI escape sequence")
       shouldHoldALine(output.lines)
@@ -135,7 +135,7 @@ final class HumanReadableFormattingSpec extends AnyFeatureSpec with GivenWhenThe
     }
   }
 
-  Feature("Durations, only where `d` is among the output's formatting characters") {
+  Feature("Durations, only where the output has the output formatting `d`") {
 
     Scenario("With `d`, the line of each test, scope, suite and module with a duration ends with that duration") {
       givenTheTimedModuleCoreTestAndAStackSpecRun()

@@ -1,9 +1,9 @@
 package org.scalatest.mill
 
 import java.nio.file.Path
-import org.scalatest.consolidation.FilteringCharacter
-import org.scalatest.consolidation.FormattingCharacter
 import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.OutputFilter
+import org.scalatest.consolidation.OutputFormatting
 import scala.util.control.NoStackTrace
 
 private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
@@ -28,8 +28,8 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
     val stdoutFlag = OutputArgumentKind.Stdout.flag
     val fileFlag = OutputArgumentKind.File.flag
     val frameworkFlags = EnglishList.of(AllowedFlag.values.toSeq.map(_.text))
-    val formattingCharacters = EnglishList.of(FormattingCharacter.values.toSeq.map(_.character.toString))
-    val filteringCharacters = EnglishList.of(FilteringCharacter.values.toSeq.map(_.character.toString))
+    val formattingCharacters = EnglishList.of(OutputFormatting.values.toSeq.map(_.character.toString))
+    val filteringCharacters = EnglishList.of(OutputFilter.values.toSeq.map(_.character.toString))
     def described(file: ConsolidatedOutputFile): String = s"${file.path}, the file ${OutputArgumentKind.File.argumentWith(file.letter)} names"
     def cannotDelete(file: ConsolidatedOutputFile, reason: String): String = s"scalatest/test cannot delete ${described(file)}: $reason"
     def cannotWrite(failure: OutputFileNotWritten): String =

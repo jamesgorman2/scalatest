@@ -36,7 +36,7 @@ private[consolidation] final case class OutputLine(depth: Int, segments: Vector[
   def inRed: OutputLine = copy(segments = Vector(Segment(segments.map(_.text).mkString, AnsiRed)))
 }
 
-private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, showsDurations: Boolean, filteringCharacters: Set[FilteringCharacter]) {
+private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, showsDurations: Boolean, outputFilters: Set[OutputFilter]) {
 
   private val notRunNote = "*** NOT RUN ***"
 
@@ -48,7 +48,7 @@ private[consolidation] final class HumanReadableOutput(root: ConsolidatedRoot, s
 
   private val moduleAbortedLine = "*** MODULE ABORTED ***"
 
-  private val nodeTreeFilter = new NodeTreeFilter(filteringCharacters)
+  private val nodeTreeFilter = new NodeTreeFilter(outputFilters)
 
   def lines: Seq[OutputLine] =
     treeLines(root) :+ OutputLine(0, SummaryLine.of(root.runs))

@@ -49,7 +49,7 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
 
   private def jsonOutputWithEveryKey: JsonValue = {
     // The fixture holds no succeeded test, so `c` adds `filteringCharacters` without omitting a node.
-    val json = new RecordingJsonWriter(Set(FilteringCharacter.SucceededTests))
+    val json = new RecordingJsonWriter(Set(OutputFilter.SucceededTests))
     val clock = clockAt(1000L)
     val consolidation = startedWithModuleSelected(clock)
     clock.setTo(1100L)

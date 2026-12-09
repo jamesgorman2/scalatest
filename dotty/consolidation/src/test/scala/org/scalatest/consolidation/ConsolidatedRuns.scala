@@ -118,18 +118,18 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   def humanReadableOutputOf(
     root: ConsolidatedRoot,
     showsDurations: Boolean = false,
-    filteringCharacters: Set[FilteringCharacter] = Set.empty
+    outputFilters: Set[OutputFilter] = Set.empty
   ): ColourMarkedOutput =
     ColourMarkedOutput(
-      new HumanReadableOutput(root, showsDurations, filteringCharacters).lines.toVector
+      new HumanReadableOutput(root, showsDurations, outputFilters).lines.toVector
         .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(true)))
     )
 
-  def humanReadableOutputWith(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): ColourMarkedOutput =
-    humanReadableOutputOf(root, filteringCharacters = filteringCharacters.toSet)
+  def humanReadableOutputWith(outputFilters: OutputFilter*)(root: ConsolidatedRoot): ColourMarkedOutput =
+    humanReadableOutputOf(root, outputFilters = outputFilters.toSet)
 
-  def plainLinesWith(filteringCharacters: FilteringCharacter*)(root: ConsolidatedRoot): Vector[String] = {
-    val lines = humanReadableOutputWith(filteringCharacters*)(root).plainTreeLines.map(_.trim)
+  def plainLinesWith(outputFilters: OutputFilter*)(root: ConsolidatedRoot): Vector[String] = {
+    val lines = humanReadableOutputWith(outputFilters*)(root).plainTreeLines.map(_.trim)
     shouldHoldALine(lines)
     lines
   }
@@ -142,9 +142,9 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     rootOutcome: Option[NodeOutcome] = None,
     rootTimes: TimeRange = TimeRange.unmeasured,
     showsDurations: Boolean = false,
-    filteringCharacters: Set[FilteringCharacter] = Set.empty
+    outputFilters: Set[OutputFilter] = Set.empty
   ): ColourMarkedOutput =
-    humanReadableOutputOf(consolidatedRoot(Vector(module), rootOutcome, rootTimes, rootAttachments), showsDurations, filteringCharacters)
+    humanReadableOutputOf(consolidatedRoot(Vector(module), rootOutcome, rootTimes, rootAttachments), showsDurations, outputFilters)
 
   enum Attached {
     case Failure(message: String)
@@ -231,12 +231,12 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
     def coloured: HumanReadableWriter = withFormatting()
 
-    def uncoloured: HumanReadableWriter = withFormatting(FormattingCharacter.WithoutColour)
+    def uncoloured: HumanReadableWriter = withFormatting(OutputFormatting.WithoutColour)
 
-    def withFormatting(characters: FormattingCharacter*): HumanReadableWriter = withCharacters(characters, Vector.empty)
+    def withFormatting(outputFormattings: OutputFormatting*): HumanReadableWriter = withFormattingAndFilters(outputFormattings, Vector.empty)
 
-    def withCharacters(formattingCharacters: Seq[FormattingCharacter], filteringCharacters: Seq[FilteringCharacter]): HumanReadableWriter =
-      HumanReadableWriter(this, formattingCharacters.toSet, filteringCharacters.toSet)
+    def withFormattingAndFilters(outputFormattings: Seq[OutputFormatting], outputFilters: Seq[OutputFilter]): HumanReadableWriter =
+      HumanReadableWriter(this, outputFormattings.toSet, outputFilters.toSet)
   }
 
   final case class ColourMarkedOutput(lines: Vector[String]) {

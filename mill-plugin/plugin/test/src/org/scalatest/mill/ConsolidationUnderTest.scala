@@ -5,10 +5,10 @@ import org.scalatest.consolidation.BuildTool
 import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ConsolidationState
 import org.scalatest.consolidation.EndedConsolidation
-import org.scalatest.consolidation.FormattingCharacter
 import org.scalatest.consolidation.HumanReadableWriter
 import org.scalatest.consolidation.JsonWriter
 import org.scalatest.consolidation.ModuleSelector
+import org.scalatest.consolidation.OutputFormatting
 import scala.collection.mutable
 
 private[mill] final class ConsolidationUnderTest(
@@ -28,7 +28,7 @@ private[mill] final class ConsolidationUnderTest(
   }
 
   /** The human-readable output without colour, written from the consolidation once it has ended. */
-  def output: Seq[String] = humanReadableOutput(Set(FormattingCharacter.WithoutColour))
+  def output: Seq[String] = humanReadableOutput(Set(OutputFormatting.WithoutColour))
 
   /** The human-readable output in colour, written from the consolidation once it has ended. */
   def colouredOutput: Seq[String] = humanReadableOutput(Set.empty)
@@ -44,9 +44,9 @@ private[mill] final class ConsolidationUnderTest(
 
   def jsonOutput: JsonOutputRoot = JsonOutputRoot.read(jsonText)
 
-  private def humanReadableOutput(formatting: Set[FormattingCharacter]): Seq[String] = {
+  private def humanReadableOutput(outputFormattings: Set[OutputFormatting]): Seq[String] = {
     val lines = mutable.ArrayBuffer.empty[String]
-    endedConsolidation.write(Vector(HumanReadableWriter(line => lines += line, formatting)))
+    endedConsolidation.write(Vector(HumanReadableWriter(line => lines += line, outputFormattings)))
     lines.toSeq
   }
 

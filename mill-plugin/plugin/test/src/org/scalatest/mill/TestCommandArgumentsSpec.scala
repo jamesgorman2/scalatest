@@ -2,8 +2,8 @@ package org.scalatest.mill
 
 import java.nio.file.Path
 import java.nio.file.Paths
-import org.scalatest.consolidation.FilteringCharacter
-import org.scalatest.consolidation.FormattingCharacter
+import org.scalatest.consolidation.OutputFilter
+import org.scalatest.consolidation.OutputFormatting
 import org.scalatest.consolidation.ScalaTestArgument
 import org.scalatest.matchers.should
 import org.scalatest.mill.OutputLetter.HumanReadable
@@ -73,32 +73,32 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
 
     "given formatting and filtering characters on an output argument" should {
       "read w as no colour and d as durations" in {
-        stdoutCharacters("-oHw").formattingCharacters shouldBe Set(FormattingCharacter.WithoutColour)
-        stdoutCharacters("-oHd").formattingCharacters shouldBe Set(FormattingCharacter.Durations)
+        stdoutCharacters("-oHw").outputFormattings shouldBe Set(OutputFormatting.WithoutColour)
+        stdoutCharacters("-oHd").outputFormattings shouldBe Set(OutputFormatting.Durations)
       }
 
-      "read each filtering character as the kind of node or message it names" in {
-        val namedByCharacter = Seq(
-          "c" -> FilteringCharacter.SucceededTests,
-          "x" -> FilteringCharacter.IgnoredTests,
-          "e" -> FilteringCharacter.PendingTests,
-          "o" -> FilteringCharacter.InfoMessages,
-          "m" -> FilteringCharacter.MarkupMessages,
-          "r" -> FilteringCharacter.PendingScopes
+      "read each filtering character as its output filter" in {
+        val filterByCharacter = Seq(
+          "c" -> OutputFilter.SucceededTests,
+          "x" -> OutputFilter.IgnoredTests,
+          "e" -> OutputFilter.PendingTests,
+          "o" -> OutputFilter.InfoMessages,
+          "m" -> OutputFilter.MarkupMessages,
+          "r" -> OutputFilter.PendingScopes
         )
-        for ((character, filtering) <- namedByCharacter) {
-          stdoutCharacters(s"-oH$character").filteringCharacters shouldBe Set(filtering)
+        for ((character, filter) <- filterByCharacter) {
+          stdoutCharacters(s"-oH$character").outputFilters shouldBe Set(filter)
         }
       }
 
       "hold them all on one argument, beside its output letters" in {
-        stdoutCharacters("-oHwdcxeomr") shouldBe OutputCharacters(Set(HumanReadable), FormattingCharacter.values.toSet, FilteringCharacter.values.toSet)
+        stdoutCharacters("-oHwdcxeomr") shouldBe OutputCharacters(Set(HumanReadable), OutputFormatting.values.toSet, OutputFilter.values.toSet)
       }
 
       "hold them on an -f" in {
         charactersOfOutputFile("-fHwc") shouldBe
-          OutputCharacters(Set(HumanReadable), Set(FormattingCharacter.WithoutColour), Set(FilteringCharacter.SucceededTests))
-        charactersOfOutputFile("-fJwdc") shouldBe OutputCharacters(Set(Json), FormattingCharacter.values.toSet, Set(FilteringCharacter.SucceededTests))
+          OutputCharacters(Set(HumanReadable), Set(OutputFormatting.WithoutColour), Set(OutputFilter.SucceededTests))
+        charactersOfOutputFile("-fJwdc") shouldBe OutputCharacters(Set(Json), OutputFormatting.values.toSet, Set(OutputFilter.SucceededTests))
       }
     }
 
@@ -193,7 +193,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
       "name each file, in the order given" in {
         outputFiles("-fJ", "report.json", "-fJc", "other.json") shouldBe Seq(
           jsonReport,
-          OutputFile("-fJc", OutputCharacters(Set(Json), filteringCharacters = Set(FilteringCharacter.SucceededTests)), inWorkspace("other.json"))
+          OutputFile("-fJc", OutputCharacters(Set(Json), outputFilters = Set(OutputFilter.SucceededTests)), inWorkspace("other.json"))
         )
       }
     }
