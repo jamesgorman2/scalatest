@@ -154,11 +154,11 @@ Bringing things together into a single place.
 _Avoid_: Aggregation, merging, report generation
 
 **Consolidation state**:
-Whether a consolidation has ended and whether anything has failed its run of `scalatest/test`: *open* or *open, failed* until the consolidation ends, then *ended* or *ended, failed*. Once failed, it stays failed.
+Whether a consolidation has ended and whether anything has failed the evaluation of `scalatest/test` it belongs to: *open* or *open, failed* until the consolidation ends, then *ended* or *ended, failed*. Once failed, it stays failed.
 _Avoid_: Result, status, running, complete
 
 **Root**:
-The top node of a consolidated output, which stands for the consolidation as a whole and contains its modules. Under `scalatest/test`, it stands for the run of `scalatest/test`.
+The top node of a consolidated output, which stands for the consolidation as a whole and contains its modules. Under `scalatest/test`, it stands for an evaluation of `scalatest/test`.
 _Avoid_: Top node, report node, summary node
 _Context_: Consolidated output; unrelated to the run at the root of a test structure
 
@@ -178,14 +178,14 @@ _Avoid_: Channel, event stream, event file
 Said of a run whose event stream ends without recording how the run ended, completed, aborted or stopped, as when its process dies.
 
 **Test manifest**:
-The test classes one run of `scalatest/test` is to run for one module, each either claimed (picked up to run) by one or more of the module's test processes or not yet claimed by any. It names classes only, not their nested suites, scopes or tests. Shortened to "manifest" where nothing else could be meant.
+The test classes one evaluation of `scalatest/test` is to run for one module, each either claimed (picked up to run) by one or more of the module's test processes or not yet claimed by any. It names classes only, not their nested suites, scopes or tests. Shortened to "manifest" where nothing else could be meant.
 _Avoid_: Test plan, class list, expected tests
 
 **Task folder**:
 The folder Mill gives a task to write its files in.
 
 **Module folder**:
-The folder a run of `scalatest/test` owns for one test module, in Mill's output folder.
+The folder that `scalatest/test` owns for one test module, in Mill's output folder.
 _Avoid_: Module's output folder, module dest
 
 **Supported Mill release**:

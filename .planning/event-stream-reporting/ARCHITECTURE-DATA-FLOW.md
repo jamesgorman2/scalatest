@@ -37,7 +37,7 @@ Once its arguments parse, and before it resolves its module selectors, `scalates
 Before any test starts, `scalatest/test` checks each selected JVM test module. It does so in a first nested evaluation of its own, with fail-fast off, over one anonymous check task for each such module:
 
 - A module's check task reads the module's `testArgsDefault` and resolves the module's runtime dependencies with the module's own Coursier resolver, fetching metadata only. It does not evaluate a compile, so each module's tests wait on every selected module's dependency resolution, but on no other module's compile (`SPECIFICATION.md` R-056b).
-- A check task is anonymous because the plugin cannot add a named task to a module whose definition need not name the plugin. Mill therefore does not cache a check, and every run of `scalatest/test` resolves every selected module's dependencies again. Coursier caches the metadata, so a repeat check downloads nothing.
+- A check task is anonymous because the plugin cannot add a named task to a module whose definition need not name the plugin. Mill therefore does not cache a check, and `scalatest/test` resolves every selected module's dependencies again each time it is evaluated. Coursier caches the metadata, so a repeat check downloads nothing.
 - A JVM test module tests with the release of this fork if its resolved runtime dependencies hold `com.edc:scalatest-core_3` at the version the library was built at (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, **Read the version the library was built at**).
 - `scalatest/test` fails before **Start**, and so does not write consolidated output, where a selected module:
   - is one `scalatest/test` cannot run (`SPECIFICATION.md` R-167); or

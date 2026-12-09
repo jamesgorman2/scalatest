@@ -93,13 +93,13 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Reasoning** A module that did not run is a gap in coverage whatever stopped it, so `scalatest/test` fails (R-046c, R-137) and the consolidated output shows both that it did not run and why (R-098e). Counting it as a failure makes `--halt-on-failure` stop on it as on any other (R-055).
 
-**Costs** One module that fails to compile fails the whole run of `scalatest/test`, and under `--halt-on-failure` it also skips the modules not yet started.
+**Costs** One module that fails to compile fails `scalatest/test`, and under `--halt-on-failure` it also skips the modules not yet started.
 
 **Settled by** [Which runs does one set of consolidated output cover, and how does the user start it?](https://github.com/jamesgorman2/scalatest/issues/35).
 
 ---
 
-## Only a run of `scalatest/test` produces consolidated output, leaving Mill's test tasks unchanged.
+## Only `scalatest/test` produces consolidated output, leaving Mill's test tasks unchanged.
 
 **Alternatives**
 
@@ -118,7 +118,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Alternatives** A plugin trait mixed into each test module, exposing the protected `testTask` and `aheadOfTimeDiscoveredTestClassesIfNeeded`, needs every module definition changed; a selected module without it would be neither run, as `../SPECIFICATION.md` § Scope requires, nor failed by R-167.
 
-**Reasoning** `../SPECIFICATION.md` § Scope and the entry "Only a run of `scalatest/test` produces consolidated output…" have `scalatest/test` run any test module its selectors name, so the plugin must reach each module's tests from outside it (R-092). Without a trait, evaluating the module's public `testForked` or `testOnly` with the plugin's own `TaskCtx` did so on every runtime, and driving Mill's test queue from the plugin did so on the JVM. Both kept each run's output off the console, gave it to the plugin (R-040, R-097a), and matched Mill's own task (R-053a, R-053b). Driving the test queue also held R-044 (`capture-and-console.md` "`../SPECIFICATION.md` R-040, R-097a and R-044 hold on every runtime, though meeting them needs Mill API that Mill does not keep stable.").
+**Reasoning** `../SPECIFICATION.md` § Scope and the entry "Only `scalatest/test` produces consolidated output…" have `scalatest/test` run any test module its selectors name, so the plugin must reach each module's tests from outside it (R-092). Without a trait, evaluating the module's public `testForked` or `testOnly` with the plugin's own `TaskCtx` did so on every runtime, and driving Mill's test queue from the plugin did so on the JVM. Both kept each run's output off the console, gave it to the plugin (R-040, R-097a), and matched Mill's own task (R-053a, R-053b). Driving the test queue also held R-044 (`capture-and-console.md` "`../SPECIFICATION.md` R-040, R-097a and R-044 hold on every runtime, though meeting them needs Mill API that Mill does not keep stable.").
 
 **Costs** On Scala.js and Native the plugin relies on Mill's own test body running correctly under a `TaskCtx` it did not build, and on the JVM it drives Mill's test queue itself (`architecture-running-tests.md` "The plugin runs a module's test discovery itself…"). A Mill change can break either route at run time, not compile time.
 

@@ -23,14 +23,14 @@ Terms are defined in `.docs/ubiquitous-language.md`.
 
 - An emitter in ScalaTest that sends one run's events, test structure and the output it captures in a single test event log.
 - A consolidation library that produces the consolidated output from many runs.
-- A Mill plugin that hosts the consolidation library, reads the test event log of each run it starts, and adds the command `scalatest/test`, which runs the tests of every test module its module selectors name, with the emitter on.
+- A Mill plugin that hosts the consolidation library, reads the test event log of each run it starts, and adds the command `scalatest/test`. `scalatest/test` runs the tests of every test module its module selectors name, with the emitter on.
 - The output arguments of `scalatest/test`:
   - progress and human-readable output on its stdout or in files;
   - JSON output in files;
   - any number of files;
   - the *formatting characters*, which change how human-readable and progress output is written;
   - the *filtering characters*, which omit nodes and messages from human-readable and JSON output.
-- A `ConsolidatedTest` module: a module a build defines to set the arguments of `scalatest/test`, by extending the Mill plugin's trait `ConsolidatedTest`. The module's default task runs `scalatest/test` with those arguments.
+- A `ConsolidatedTest` module: a module that a build defines by extending the Mill plugin's trait `ConsolidatedTest`.
 
 The emitter, the consolidation library and the Mill plugin cover runs on the JVM, Scala.js and Native, in test modules on Scala 3.3 or later. On Scala.js, they cover only test modules on Scala.js 1.20.2 or later. The fork does not publish Scala 2 artifacts. On Scala.js, the fork meets § Constraints in every JS environment, but the emitter, the consolidated output and `scalatest/test` cover only runs in the `NodeJs` and `JsDom` JS environments. The fork meets every requirement below on each runtime, and in each JS environment that the requirement covers.
 
@@ -89,7 +89,7 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 ### Nodes
 
 - R-096a A node is one of:
-  - root - the run of `scalatest/test` itself
+  - root - the consolidation as a whole
   - module
   - run
   - suite
@@ -146,7 +146,7 @@ A *failing outcome* is any outcome other than succeeded, ignored or pending.
 
 ## The `scalatest/test` command
 
-- R-054 In a Mill build, only a run of `scalatest/test` produces consolidated output.
+- R-054 In a Mill build, only `scalatest/test` produces consolidated output.
 
 ### Arguments of `scalatest/test`
 
@@ -289,7 +289,7 @@ Requirements:
 - R-168 IF a module selector resolves to a test module that `scalatest/test` cannot run, THEN `scalatest/test` does not produce any consolidated output.
 - R-169 IF a module selector resolves to a test module that `scalatest/test` cannot run, THEN each file `scalatest/test` was to write consolidated output to is left deleted or emptied.
 
-## An interrupted run of `scalatest/test`
+## Interrupting `scalatest/test`
 
 - R-069 `scalatest/test` does not behave specially when interrupted, as by Ctrl-C.
 

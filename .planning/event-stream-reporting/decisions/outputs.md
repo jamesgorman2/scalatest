@@ -76,7 +76,7 @@ The JSON output's layout has its own decisions, in `../JSON-LAYOUT-DECISIONS.md`
 
 **Alternatives**
 
-- Consolidated JUnit XML gives CI tools that read only JUnit XML one report for the whole run of `scalatest/test`, but loses failures outside tests.
+- Consolidated JUnit XML gives CI tools that read only JUnit XML one report for all the tests that `scalatest/test` runs, but loses failures outside tests.
 - Keeping Mill's report for each module in the module folder gives CI tools that read only JUnit XML one report per module, but it holds only test-case results, so it loses failures outside tests.
 - CTRF (Common Test Report Format) is a more plausible standard for CI readers, but loses failures outside tests.
 

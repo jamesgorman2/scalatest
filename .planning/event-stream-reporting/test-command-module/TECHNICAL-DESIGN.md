@@ -12,7 +12,7 @@ A `mill` command that names only a module runs that module's default task. `scal
 
 - **Responsibility.** When a `mill` command names only a module that mixes in the trait, the trait makes the command run `scalatest/test` with the arguments the module sets (`SPECIFICATION.md` § Acceptance criteria, Rule **A mill command naming only a `ConsolidatedTest` module runs `scalatest/test`**).
 - **Public API.** The trait's abstract member `arguments` (`SPECIFICATION.md` § Scope) returns a `Scalatest.Consolidation.Arguments` (§ Argument value). `arguments` is a plain method, not a task.
-- **Run command.** The trait declares one command, the *run command*: a `Task.Command(exclusive = true)` whose only parameter is the `Evaluator`. Without `exclusive = true`, `scalatest/test` fails at its first use of the `Evaluator`.
+- **Run command.** The trait declares one command, the *run command*: a `Task.Command(exclusive = true)` whose only parameter is the `Evaluator`. Without `exclusive = true`, `TestCommand.run` fails at its first use of the `Evaluator`.
   - The run command is public, because the build root's `Discover` leaves out a private or qualified-private command, and Mill then cannot resolve the module's default task.
   - `mill __.<name>` runs every task called `<name>` in the build, a `ConsolidatedTest` module's run command included. The run command's name is therefore not the name of any task of Mill's own modules, so that `mill __.testForked` does not run `scalatest/test` (`SPECIFICATION.md` AC-005).
   - The run command is not named `consolidated`. Mill writes a command's result to `<name>.json` in its module's folder, the folder where an `-f` for `J` without a path writes `consolidated.json`.
@@ -25,18 +25,18 @@ A `mill` command that names only a module runs that module's default task. `scal
   - The trait's `defaultTask()` is therefore final and declared without `override`, so that a module mixing in both the trait and a test module trait, such as `ScalaTests`, fails to compile in either order (`SPECIFICATION.md` § Acceptance criteria, Rule **A `ConsolidatedTest` module that the plugin does not take is refused**, AC-008). A test module trait mixed in after the trait overrides a final member. A test module trait mixed in before the trait leaves the trait's `defaultTask()` overriding a concrete member without `override`.
 - **Reserved names.** The trait declares public final members named `modules` and `consolidated`, each of a type that Mill treats as neither a task nor a module, such as `Unit`. In a module that mixes in the trait, a child module, a task that is not a command, or a command without parameters overrides the trait's final member of the same name. A build in which any of these is named `modules` or `consolidated` therefore fails to compile (`SPECIFICATION.md` § Scope and § Acceptance criteria, Rule **A `ConsolidatedTest` module that the plugin does not take is refused**, AC-008). A private member would not clash, so each member is public.
   - A command named `modules` or `consolidated` that takes parameters overloads the trait's final member of the same name rather than overriding it, so the build compiles (`SPECIFICATION.md` § Scope).
-- **No parameter.** A cross module can extend `ConsolidatedTest` (`SPECIFICATION.md` § Scope).
+- **No parameter.** A cross module can be a `ConsolidatedTest` module, through its cross trait (`SPECIFICATION.md` § Scope).
   - Mill `1.3.1`'s `Cross` macro builds each cross module's class with Scala 3's macro reflection API. The class's only parents are `mill.api.Module.BaseClass` and the *cross trait*, the trait that the build passes to `Cross`. The macro passes no argument to any parameter of a trait that the cross trait extends, a context parameter included (`com.lihaoyi:mill-core-api_3`, `mill/api/internal/CrossMacros.scala`).
   - A cross module whose cross trait extends a trait with a parameter therefore fails to compile.
-  - So that a cross module can extend `ConsolidatedTest`, `ConsolidatedTest` takes no parameter, context parameters included.
+  - So that a cross trait can extend `ConsolidatedTest`, `ConsolidatedTest` takes no parameter, context parameters included.
 - **Boundaries.** The trait's one seam is the `mill` command line resolving a selector to the run command. A selector resolves to the run command in two ways: through the module's default task, as in `mill integrationTests`, and through a `__` selector, as in `mill __.<name>`. The seam's wiring is:
   - Mill's resolution of a module to its default task, and of a `__` selector to the tasks with that name;
   - the build root's `Discover` entry for the run command, which Mill derives in the build code it generates. That generated code imports the reader `millEvaluatorTokenReader` for the `Evaluator` parameter (Mill `1.3.1`, `runner/meta/src/mill/meta/CodeGen.scala`);
   - the `Evaluator` that Mill gives the exclusive command.
 
-### The `scalatest/test` command (changed)
+### `TestCommand.run` (changed)
 
-`TestCommand.run` runs `scalatest/test` for `TestCommandModule.test` and for a `ConsolidatedTest` module's run command. The *calling module's folder* is the folder that `../ARCHITECTURE-MODULES.md` § Mill plugin, `ConsolidatedTest` module gives for the module folders of `scalatest/test`. This feature changes `TestCommand.run` as follows:
+`TestCommand.run` carries out an evaluation of `scalatest/test`. `TestCommandModule.test` and a `ConsolidatedTest` module's run command each call it. The *calling module's folder* is the folder that `../ARCHITECTURE-MODULES.md` § Mill plugin, `ConsolidatedTest` module gives for the module folders of `scalatest/test`. This feature changes `TestCommand.run` as follows:
 
 - `TestCommand.run` works out the calling module's folder once.
 - `TestCommand.run` takes a conversion, a function that takes the calling module's folder and returns the arguments of `scalatest/test`. `TestCommandModule.test`'s conversion ignores the folder it is given and returns the arguments given to `TestCommandModule.test`.

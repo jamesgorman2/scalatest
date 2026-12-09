@@ -18,14 +18,14 @@ A build's groups of tests, such as its integration tests or its performance test
 
 ## Scope
 
-- A build makes one of its modules, a `ConsolidatedTest` module, set the arguments of `scalatest/test` by extending the plugin's trait `org.scalatest.mill.ConsolidatedTest`. A `ConsolidatedTest` module's default task runs `scalatest/test` with the arguments the module sets, so a `mill` command naming only that module runs `scalatest/test` with those arguments.
+- A `ConsolidatedTest` module is a module of a build that extends the plugin's trait `org.scalatest.mill.ConsolidatedTest` and sets the arguments of `scalatest/test`. A `ConsolidatedTest` module's default task runs `scalatest/test` with the arguments the module sets, so a `mill` command naming only that module runs `scalatest/test` with those arguments.
 - `scalatest/test` treats the arguments a `ConsolidatedTest` module sets as it treats the arguments given to `mill scalatest/test`, including the arguments `scalatest/test` refuses (`mill-plugin/README.md` § Running `scalatest/test`), such as:
   - a thread count below 1;
   - a `-D` entry with an empty key;
   - two `-f` that name one file, as `.f(J).f(J.c)` do;
   - a module selector that resolves to no test module.
 - A build gives a `ConsolidatedTest` module its arguments as one value, the *argument value*, written as a chain of calls that starts at `Scalatest.Consolidation.select`, such as `Scalatest.Consolidation.select(core.it).n("samples.Slow").f(J, "reports/integration.json")`. Each call returns a new argument value, and the argument value it is called on is unchanged. Where a `ConsolidatedTest` module's argument value is a chain of calls on an argument value that the build defines elsewhere, the module *starts from* that value.
-- A `ConsolidatedTest` module defines the trait's one abstract member, `arguments`, to return the module's argument value. A build in which a test module extends `ConsolidatedTest` fails to compile.
+- A `ConsolidatedTest` module defines `ConsolidatedTest`'s one abstract member, `arguments`, to return the module's argument value. A build in which a test module extends `ConsolidatedTest` fails to compile.
 - A build can make a cross module a `ConsolidatedTest` module by mixing `ConsolidatedTest` into the trait that each of the cross module's modules extends, such as `ModuleTests` in `object moduleTests extends Cross[ModuleTests]("core", "util")`. A `mill` command naming only one of the cross module's modules, such as `mill moduleTests[util]`, runs `scalatest/test` with the arguments that module sets.
 - Each call names the argument it sets, and takes the argument's values as typed values, not as strings in the syntax of `scalatest/test`. For example, `.n("samples.Slow")` sets the framework argument that selects the tests tagged `samples.Slow`, which `mill scalatest/test` takes as the strings `-n samples.Slow`.
 - The argument value holds four kinds of argument:
@@ -66,7 +66,7 @@ A build's groups of tests, such as its integration tests or its performance test
   - output letters that the method does not take, such as `.o(J)`, or that cannot be combined, such as `J.H`;
   - a character that its output letters do not take, such as `J.w`;
   - a module that is not a test module, such as `select(core)`.
-- `scalatest/test` run by a `ConsolidatedTest` module keeps its module folders in the folder `modules` under the `ConsolidatedTest` module's own folder in Mill's output folder, such as `out/integrationTests/modules/core.it` for the test module `core.it` under the `ConsolidatedTest` module `integrationTests`. `scalatest/test` run by `mill scalatest/test` does not move its module folders.
+- `scalatest/test` run by a `ConsolidatedTest` module keeps its module folders in the folder `modules` under the `ConsolidatedTest` module's own folder in Mill's output folder, such as `out/integrationTests/modules/core.it` for the test module `core.it` under the `ConsolidatedTest` module `integrationTests`. `mill scalatest/test` does not move its module folders.
 - `ConsolidatedTest` reserves the names `modules` and `consolidated`.
   - A build fails to compile where a `ConsolidatedTest` module has a child module, a task that is not a command, or a command without parameters, named `modules` or `consolidated`.
   - A build compiles where a `ConsolidatedTest` module has a command named `modules` or `consolidated` that takes parameters, such as `def consolidated(x: String) = Task.Command {…}`.
@@ -74,6 +74,7 @@ A build's groups of tests, such as its integration tests or its performance test
   - in § `ConsolidatedTest` modules, how a build defines a `ConsolidatedTest` module and sets its arguments, and how a user runs one, for a module and for a cross module;
   - that a `ConsolidatedTest` module cannot have a child module, a task that is not a command, or a command without parameters, named `modules` or `consolidated`;
   - that a build compiles where a `ConsolidatedTest` module has a command named `consolidated` that takes parameters, and that Mill writes that command's result to the file that an `-f` for `J` without a path writes;
+  - in § Running `scalatest/test`, how a user runs `scalatest/test` and the arguments it refuses;
   - in § The module folder, where `scalatest/test` keeps its module folders when a `ConsolidatedTest` module runs it and when `mill scalatest/test` runs it;
   - in § Adding the plugin to a build:
     - that a build names the plugin only in the header of its `build.mill`, which adds the plugin, and in the build's code for its `ConsolidatedTest` modules, such as a `ConsolidatedTest` module's definition or an argument value that a `ConsolidatedTest` module starts from;
@@ -139,7 +140,7 @@ Feature: Arguments of `scalatest/test` set by a module
       When Priya runs the `ConsolidatedTest` module `integrationTests`
       Then `reports/integration.json` should hold the JSON output of the tests of `core.it`
 
-    Scenario Outline: AC-007 An output argument set by a `ConsolidatedTest` module without a path writes its output in the module's own folder
+    Scenario Outline: AC-007 An output argument without a path, set by a `ConsolidatedTest` module, writes its output in that `ConsolidatedTest` module's own folder
       Given `integrationTests` sets an output argument that writes <output> without naming its file
       When Priya runs the `ConsolidatedTest` module `integrationTests`
       Then `out/integrationTests/<file>` should hold the <output> of the tests of `core.it`
@@ -156,7 +157,7 @@ Feature: Arguments of `scalatest/test` set by a module
       And the argument value `shared` sets the module selector `core.it`
       And `shared` sets an output argument that shows human-readable output
 
-    Scenario: AC-010 A later stdout output argument replaces the one the module starts from
+    Scenario: AC-010 A later `-o` output argument replaces the one the `ConsolidatedTest` module starts from
       Given the `ConsolidatedTest` module `integrationTests` starts from `shared`
       And `integrationTests` sets an output argument that shows no consolidated output
       When Priya runs the `ConsolidatedTest` module `integrationTests`
@@ -195,7 +196,7 @@ Feature: Arguments of `scalatest/test` set by a module
     Scenario: AC-009 A `ConsolidatedTest` module that sets a thread count below 1 fails before any test runs
       Given the `ConsolidatedTest` module `integrationTests` sets a thread count of 0
       When Priya runs the `ConsolidatedTest` module `integrationTests`
-      Then `scalatest/test` should fail
+      Then `integrationTests` should fail
       But no tests should run
 
   Rule: Mill's test tasks do not run `scalatest/test` through a `ConsolidatedTest` module

@@ -145,7 +145,7 @@ Decisions behind `../ARCHITECTURE.md` on how `scalatest/test` runs each module's
 
 ## Inside the nested evaluation, each selected JVM test module's tests run in an anonymous task `scalatest/test` builds for the module, downstream of only that module's inputs.
 
-**Alternatives** Running each module's tests in the command's body once the nested evaluation has evaluated every module's inputs holds every module's tests until the slowest module compiles, against `../SPECIFICATION.md` R-056b.
+**Alternatives** Running each module's tests in the body of `scalatest/test` once the nested evaluation has evaluated every module's inputs holds every module's tests until the slowest module compiles, against `../SPECIFICATION.md` R-056b.
 
 **Reasoning** On Mill 1.3.1, in four cold runs, each module's anonymous task started 0.01 s to 0.18 s after the module's own compile. The anonymous task of a module that compiled 15 s after another module's compile had failed still ran. No worker's output reached the console on any worker path: queue workers forked through `fork.async`, a queue worker on the anonymous task's own thread, and batch workers.
 

@@ -24,11 +24,11 @@ Decisions behind `SPECIFICATION.md`, oldest first.
 
 **Alternatives**
 
-- One fixed location for the module folders of every run of `scalatest/test` makes each run of `scalatest/test` clear the module folders that another run of `scalatest/test` left for the same module, and needs code to set the location.
+- One fixed location for the module folders needs code to set the location, and lets `scalatest/test` run by one `ConsolidatedTest` module clear the module folder it kept for another `ConsolidatedTest` module that selects the same test module.
 
-**Reasoning** `scalatest/test` already places its module folders beside its own task folder, so each `ConsolidatedTest` module gets its own module folders with no change to `scalatest/test`.
+**Reasoning** `scalatest/test` already places its module folders beside the task folder of the command that runs it, which is a `ConsolidatedTest` module's default task or `scalatest/test` itself. Each `ConsolidatedTest` module therefore gets its own module folders with no change to `scalatest/test`.
 
-**Costs** A user looks for a module's files in more than one place. A `ConsolidatedTest` module's child module named `modules` would use the same path in Mill's output folder as the module folders of `scalatest/test`, so `ConsolidatedTest` reserves the name `modules`.
+**Costs** A user looks for a module's files in more than one place. A `ConsolidatedTest` module's child module named `modules` would have the same folder in Mill's output folder as the folder `modules` in which `scalatest/test` keeps that `ConsolidatedTest` module's module folders, so `ConsolidatedTest` reserves the name `modules`.
 
 **Settled by** [Plan: A module that sets a test command's arguments](https://github.com/jamesgorman2/scalatest/issues/432).
 
@@ -53,10 +53,10 @@ Decisions behind `SPECIFICATION.md`, oldest first.
 
 **Alternatives**
 
-- A context parameter on `ConsolidatedTest` that refuses every member named `modules` or `consolidated` stops any cross module from extending `ConsolidatedTest`.
+- A context parameter on `ConsolidatedTest` that refuses every member named `modules` or `consolidated` stops any cross module from being a `ConsolidatedTest` module.
 - A refusal when the `ConsolidatedTest` module runs accepts the build and then fails it at run time, which the plugin must not do.
 
-**Reasoning** No way was found to refuse a command that takes parameters and is named `modules` or `consolidated` while letting a cross module extend `ConsolidatedTest`. A build that cannot make a cross module a `ConsolidatedTest` module must define one `ConsolidatedTest` module for each cross value by hand. By contrast, a build author can give a command that takes parameters another name.
+**Reasoning** No way was found to refuse a command that takes parameters and is named `modules` or `consolidated` while letting a cross module be a `ConsolidatedTest` module. A build that cannot make a cross module a `ConsolidatedTest` module must define one `ConsolidatedTest` module for each cross value by hand. By contrast, a build author can give a command that takes parameters another name.
 
 **Costs** Mill writes the result of a command named `consolidated` that takes parameters to `consolidated.json` in the `ConsolidatedTest` module's own folder, the file that an `-f` for `J` without a path writes.
 
