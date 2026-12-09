@@ -4,8 +4,8 @@ import org.scalatest.Suite
 import org.scalatest.matchers.should
 
 /**
- * Runs, in one test JVM, the suites whose tests check that a refused test command shortcut definition fails to
- * compile, so that one build holds every refused definition and compiles once.
+ * Runs the suites that check refused test command shortcut definitions in one test JVM. One build then holds every
+ * refused definition and compiles once.
  */
 final class SuitesSharingTheRefusalBuildSpec extends Suite with should.Matchers with SharedFixtureBuilds with RefusedShortcutBuilds {
 

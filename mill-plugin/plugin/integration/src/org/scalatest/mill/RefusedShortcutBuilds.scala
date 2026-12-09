@@ -5,8 +5,8 @@ import org.scalatest.matchers.should
 import scala.util.matching.Regex
 
 /**
- * A test command shortcut's definition that the plugin refuses, and its near-copy, which differs from it only in the
- * reserved name or the test module trait that the plugin refuses.
+ * The code of a test command shortcut definition that the plugin refuses, and of a near-copy that differs only in the
+ * reserved name or the test module trait.
  */
 final case class RefusedShortcutCode(refused: String, nearCopy: String)
 
@@ -99,9 +99,9 @@ object RefusedShortcutsCompile {
 
 trait RefusedShortcutBuilds extends TestCommandShortcutBuilds { this: should.Matchers =>
 
-  // The compiler's override checks report every refused definition in one compile. Each near-copy keeps its refused
-  // definition's names, which nothing else in the build uses, so the near-copies compiling shows that each refused
-  // definition fails only because of its reserved name or its test module trait.
+  // The compiler's override checks report every refused definition in one compile. Nothing else in the build uses a
+  // definition's names. So the near-copies compiling shows that each refused definition fails only because of its
+  // reserved name or its test module trait.
   protected def compileWithEveryRefusedDefinition(build: FixtureBuild): RefusedShortcutsCompile = {
     val definitions = RefusedShortcutDefinition.values.toSeq
     val unchanged = build.buildText
