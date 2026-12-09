@@ -91,7 +91,7 @@ private[mill] final class TestCommandRun[M](
     ended.write(outputFiles.writers ++ stdoutWriter.toVector)
     outputFiles.writeFailure.toLeft(()).flatMap { _ =>
       if (ended.state.failed)
-        Left(TestCommandFailure.NodesFailed(selectedModulesRun.rootFailed, consolidation.modulesFailingTheTestCommand))
+        Left(TestCommandFailure.NodesFailed(selectedModulesRun.rootFailed, consolidation.modulesThatHaveFailed))
       else
         Right(())
     }

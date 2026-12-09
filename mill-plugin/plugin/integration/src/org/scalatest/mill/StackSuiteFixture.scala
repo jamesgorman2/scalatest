@@ -4,7 +4,7 @@ import org.scalatest.GivenWhenThen
 import org.scalatest.TestSuite
 import org.scalatest.matchers.should
 
-trait StackSuiteFixture extends SharedFixtureBuilds with FixtureBuildSteps with CoreTestCommandStep { this: TestSuite & GivenWhenThen & should.Matchers =>
+trait StackSuiteFixture extends SharedFixtureBuilds with FixtureBuildSteps with CoreTestInvocationStep { this: TestSuite & GivenWhenThen & should.Matchers =>
 
   private val failedPopsLine: String = "- pops *** FAILED ***"
 

@@ -3,7 +3,7 @@ package org.scalatest.consolidation
 import org.scalatest.Assertions
 import org.scalatest.GivenWhenThen
 
-private[consolidation] trait TestCommandSteps extends ConsolidatedRuns { this: GivenWhenThen & Assertions =>
+private[consolidation] trait ScalatestTestSteps extends ConsolidatedRuns { this: GivenWhenThen & Assertions =>
 
   def givenTheBuildHasCoreTest(): Consolidation = {
     Given("the build has the JVM test module `core.test`")
@@ -15,7 +15,7 @@ private[consolidation] trait TestCommandSteps extends ConsolidatedRuns { this: G
     consolidation.addRootFailure("evaluator lost")
   }
 
-  def whenTheTestCommandEnds(consolidation: Consolidation, writers: ConsolidatedWriter*): ConsolidatedRoot = {
+  def whenScalatestTestEnds(consolidation: Consolidation, writers: ConsolidatedWriter*): ConsolidatedRoot = {
     When("scalatest/test ends")
     consolidation.rootAfterEndingInto(writers*)
   }

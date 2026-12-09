@@ -27,7 +27,7 @@ final class NotRunTestSpec extends AnyFeatureSpec with GivenWhenThen with should
       )
 
       And("scalatest/test fails")
-      consolidation.modulesFailingTheTestCommand shouldBe Vector(module)
+      consolidation.modulesThatHaveFailed shouldBe Vector(module)
     }
   }
 }

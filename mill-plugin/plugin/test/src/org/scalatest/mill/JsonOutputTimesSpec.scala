@@ -16,7 +16,7 @@ final class JsonOutputTimesSpec extends AnyFeatureSpec with GivenWhenThen with s
       val modules = new SampleJvmModules
       modules.add(coreTest, Seq(SampleSuite.calculatorSuite))
       When("mill scalatest/test core.test -fJ <report> is invoked")
-      val json = modules.runWithJsonOutput(coreTest).json
+      val json = modules.evaluateWithJsonOutput(coreTest).json
       val module = json.moduleNode(coreTest)
       val run = module.runs.head
 

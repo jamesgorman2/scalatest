@@ -67,7 +67,7 @@ final class Consolidation private[consolidation](
    *       that was never opened, or a node below a suite that reported that it aborted, does not count.
    *
    * A failed or canceled test, a suite that reported that it aborted, and a node with the outcome not run in a completed
-   * run do not end the module abnormally, although each fails the module (see [[modulesFailingTheTestCommand]]).
+   * run do not end the module abnormally, although each fails the module (see [[modulesThatHaveFailed]]).
    */
   def hasEndedAbnormally(module: ModuleName): Boolean =
     synchronized {
@@ -78,7 +78,7 @@ final class Consolidation private[consolidation](
    * The modules that have failed (see [[ConsolidatedModule#failed]]), ordered by name. A module is returned from the
    * moment it fails the consolidation state (see [[state]]). A failure attached to the root adds no module.
    */
-  def modulesFailingTheTestCommand: Vector[ModuleName] =
+  def modulesThatHaveFailed: Vector[ModuleName] =
     synchronized {
       failedModules.toVector.sortBy(_.value)
     }
@@ -165,7 +165,7 @@ final class Consolidation private[consolidation](
   /**
    * Attaches to the root the message of a failure that belongs to no module, run or test, such as an exception that
    * the build tool throws while it runs the modules' tests. The root then has the outcome `NodeOutcome.Aborted` and has
-   * failed, and the consolidation state is failed. No module fails for it (see [[modulesFailingTheTestCommand]]). The
+   * failed, and the consolidation state is failed. No module fails for it (see [[modulesThatHaveFailed]]). The
    * root's failures follow its captured lines, in the order in which they were attached.
    *
    * @throws java.lang.IllegalStateException if the consolidation has ended, with the message `the consolidation has ended`

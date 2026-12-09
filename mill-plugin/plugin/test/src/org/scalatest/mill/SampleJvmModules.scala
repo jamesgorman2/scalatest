@@ -32,10 +32,10 @@ private[mill] final class SampleJvmModules {
   def console: Seq[String] = consoleLines.toSeq
 
   /** `scalatest/test`'s result and the JSON output it writes, where it is invoked as `mill scalatest/test <module> -fJ <report>`. */
-  def runWithJsonOutput(module: ModuleName): SampleJvmModules.RunWithJsonOutput = {
+  def evaluateWithJsonOutput(module: ModuleName): SampleJvmModules.EvaluationWithJsonOutput = {
     val report = "report.json"
     val result = testCommand.execute(module.value, "-fJ", outputFiles.pathOf(report).toString)
-    SampleJvmModules.RunWithJsonOutput(result, outputFiles.text(report))
+    SampleJvmModules.EvaluationWithJsonOutput(result, outputFiles.text(report))
   }
 
   /** Adds a module whose one fork group holds every suite. */
@@ -107,7 +107,7 @@ private[mill] final class SampleJvmModules {
 
 private[mill] object SampleJvmModules {
 
-  final case class RunWithJsonOutput(result: Either[TestCommandFailure, Unit], text: String) {
+  final case class EvaluationWithJsonOutput(result: Either[TestCommandFailure, Unit], text: String) {
 
     lazy val json: JsonOutputRoot = JsonOutputRoot.read(text)
   }

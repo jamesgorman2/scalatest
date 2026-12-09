@@ -147,7 +147,7 @@ final class FailedNodesSpec extends AnyFeatureSpec with GivenWhenThen with Gherk
         whenTheConsolidationEnds(consolidation)
 
         Then("the modules that failed `scalatest/test` should be only `core.test`")
-        consolidation.modulesFailingTheTestCommand shouldBe Vector(module)
+        consolidation.modulesThatHaveFailed shouldBe Vector(module)
       }
 
       Scenario("`scalatest/test` does not fail where no node has failed") {

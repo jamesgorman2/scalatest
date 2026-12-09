@@ -15,7 +15,7 @@ final class SameJsonOutputWithoutMillSpec extends AnyFeatureSpec with GivenWhenT
       Given("mill scalatest/test core.test -fJ <report> was invoked for a module holding CalculatorSuite, whose test prints dividing now")
       val modules = new SampleJvmModules
       modules.add(module, Seq(SampleSuite.calculatorSuite))
-      val run = modules.runWithJsonOutput(module)
+      val evaluation = modules.evaluateWithJsonOutput(module)
 
       When(
         "the run's test event log is fed directly to the library as the run of worker 0 of fork group 0, under module core.test, " +
@@ -23,10 +23,10 @@ final class SameJsonOutputWithoutMillSpec extends AnyFeatureSpec with GivenWhenT
       )
       And("the text of each stdio item of the run node's output is fed as a line captured from that item's stream")
       And("the library's clock gives the root's and the module's start and end times as the JSON output gives them")
-      val replayed = JsonOutputReplay.of(module, modules.eventLogs.text(modules.eventLogs.written.head), run.json)
+      val replayed = JsonOutputReplay.of(module, modules.eventLogs.text(modules.eventLogs.written.head), evaluation.json)
 
       Then("the JSON value the library writes is the JSON output, written as the same text")
-      replayed shouldBe run.text
+      replayed shouldBe evaluation.text
     }
   }
 }
