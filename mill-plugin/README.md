@@ -25,15 +25,7 @@ On Windows, run `sbt.bat` and `mill.bat`. [CONTRIBUTING.md](CONTRIBUTING.md) § 
 
 ## Adding the plugin to a build
 
-The build runs Mill 1.3.1. Add the plugin to the header of its `build.mill`:
-
-```
-//| mvnDeps: ["com.edc::scalatest-mill::3.2.20"]
-```
-
-If the header already has `mvnDeps`, add `"com.edc::scalatest-mill::3.2.20"` to it.
-
-A test module run by the test command must be built with Scala 3.3 or later and depend on this fork's `scalatest` at the plugin's release, directly or through a module or library it depends on:
+The build runs Mill 1.3.1. Add `"com.edc::scalatest-mill::3.2.20"` to the `mvnDeps` in the header of its `build.mill`. A test module run by the test command must be built with Scala 3.3 or later and depend on this fork's `scalatest` at the plugin's release, directly or through a module or library it depends on. For example:
 
 ```scala
 //| mvnDeps: ["com.edc::scalatest-mill::3.2.20"]
@@ -107,7 +99,10 @@ Each `-fH` and `-fJ` writes its output to the file at its path once every run ha
 
 **Errors.**
 
-- An `-f` with no path, such as an `-fH` as the last argument, an `-f` whose path is not valid, such as one holding a character the platform does not allow, or two `-f` whose paths are the same once resolved and their `.` and `..` segments removed: the test command fails before any test starts, writes no consolidated output, and leaves each `-fH` and `-fJ` file as it was. The failure names the argument and the path.
+- The test command fails before any test starts, writes no consolidated output, and leaves each `-fH` and `-fJ` file as it was, where it is given:
+  - an `-f` with no path, such as an `-fH` as the last argument. The failure names the argument;
+  - an `-f` whose path is not valid, such as one holding a character the platform does not allow. The failure names the argument, the path and the reason;
+  - two `-f` whose paths are the same once resolved and their `.` and `..` segments removed. The failure names both arguments and the path.
 - A folder at an `-fH` or `-fJ` path, or a file there that cannot be deleted: the test command deletes the files in the order of the arguments, and fails at that path before any test starts, naming it. The files before it are deleted, and those after it are left as they were.
 - A file that cannot be written: every other output is still written, and a partly written file is deleted. The test command fails, naming each file it cannot write, one to a line. A file or symbolic link put at the path after the arguments are accepted, such as by a test, also cannot be written, and is left as it was.
 
@@ -144,13 +139,14 @@ The test command accepts a framework argument only in one of these forms:
 - `-P` with a thread count of 1 or more joined to it, such as `-P4`;
 - `-n`, `-l`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` or `-W`, followed by the values ScalaTest's runner takes with it, such as `-n samples.Fast`.
 
-Every run receives the module's own ScalaTest arguments that reach the run (§ The module's own ScalaTest arguments), then the framework arguments in the order given. A framework argument therefore takes effect over a module argument wherever ScalaTest takes the later of two arguments, as for two `-D` entries with one key. ScalaTest's runner takes the setting of `-P`, `-F`, `-T`, `-S` and `-W` from one argument only, so a framework argument with one of these flags replaces each module argument with that flag, whereas Mill's `testOnly` and `testForked` pass both on.
+Every run receives the module's own ScalaTest arguments that reach the run (§ The module's own ScalaTest arguments), then the framework arguments in the order given. A framework argument therefore takes effect over a module argument wherever ScalaTest takes the later of two arguments, as for two `-D` entries with one key. ScalaTest's runner takes the setting of `-P`, `-F`, `-T`, `-S` and `-W` from one argument only, so a framework argument with one of these flags replaces each module argument with that flag.
 
 **Errors.**
 
 - A framework argument in none of the forms above, such as `-oD`, `-s`, `foo`, a third `--`, `-n` with no value after it, `-W` followed by anything but two integers, `-D` with no config map entry or with an empty key or value, `-P0` or a bare `-P`: the test command fails before any test starts, writes no consolidated output, and leaves each `-fH` and `-fJ` file as it was. The failure names the argument.
 - One of the flags above, alone or with its value joined to it, before the first `--`, or anywhere if no `--` is given: the same, and the failure says the test command takes these flags only after a second `--`.
-- Class globs that match no test class of a module, or that leave a module with no test result once its workers have ended, as `-- samples.Alpha1 -- -z nothing-matches` does where no test of `samples.Alpha1` has `nothing-matches` in its name: the module fails (§ Results and failures) with the failure Mill's `testOnly` gives, `Test selector does not match any test: <class globs>`, then `Run discoveredTestClasses to see available tests`. Where none matches, no test of the module runs. Where the module is left with no test result, the test command leaves this failure out if a fork group or test worker of the module has failed (§ How each module runs).
+- Class globs that match no test class of a module: no test of the module runs, and the module fails (§ Results and failures) with the failure Mill's `testOnly` gives, `Test selector does not match any test: <class globs>`, then `Run discoveredTestClasses to see available tests`.
+- Class globs that leave a module with no test result once its workers have ended, as `-- samples.Alpha1 -- -z nothing-matches` does where no test of `samples.Alpha1` has `nothing-matches` in its name: the same failure, unless a fork group or test worker of the module has failed (§ How each module runs).
 
 ### The module's own ScalaTest arguments
 
@@ -160,12 +156,14 @@ A module's own ScalaTest arguments, its `testArgsDefault`, reach each run only w
 
 ## How each module runs
 
-Each module's tests run in the test workers that Mill's `testForked` starts for each fork group that holds a test class to run, or that `testOnly` starts for each such group where class globs are given. A module that does not set `testForkGrouping` has one fork group. Where no class glob is given, a module with no test class still runs one worker.
+Each module's tests run in the test workers that Mill's `testForked` starts for each fork group that holds a test class to run, or that `testOnly` starts for each such group where class globs are given. A module that does not set `testForkGrouping` has one fork group. Where no class glob is given, a module with no test class still runs one worker. Each test worker hosts at most one ScalaTest run. A module's runs are numbered from 1, by fork group, then by worker.
 
 - A module that does not set `testBatchFrameworkTasks` runs through Mill's test queue. With `testParallelism` on (the default), Mill starts a fork group's first worker, then a further worker only where a test class remains in the group's queue, up to the lesser of Mill's `--jobs` and the number of the group's test classes to run. The group's workers run in parallel. With `testParallelism` off, each fork group gets one worker, and the workers run one after another.
 - A module that sets `testBatchFrameworkTasks` gets one worker for each fork group, whatever its `testParallelism`. The worker is given the group's class list as `testForkGrouping` gives it, less the classes no class glob matches. The workers of different fork groups run in parallel.
 
-Each worker receives the environment that a worker of Mill's own `testOnly` or `testForked` receives when that task starts from the test command's `mill` command line. Where the module's `propagateEnv` is on, that is the environment `mill` started in, overlaid by the module's `allForkEnv`, which by default holds its `forkEnv` and the variables Mill adds, such as `MILL_WORKSPACE_ROOT`. That environment holds the variables that the `mill` launcher set for the test command's own `mill` command line, not those of the command that started a running Mill daemon. Where `propagateEnv` is off, it is the module's `allForkEnv` alone.
+Each worker receives the environment that a worker of Mill's own `testOnly` or `testForked` receives when that task starts from the test command's `mill` command line. Where the module's `propagateEnv` is on, that is the environment `mill` started in, overlaid by the module's `allForkEnv`, which by default holds its `forkEnv` and the variables Mill adds, such as `MILL_WORKSPACE_ROOT`. Where `propagateEnv` is off, it is the module's `allForkEnv` alone.
+
+A test worker that dies leaves a failed node: its run, which is aborted unless it had already aborted or stopped ([JSON.md](JSON.md) § Run node), or, where no run existed in it, its module.
 
 **Errors.** In each case below, the module fails (§ Results and failures): its node in the consolidated output is aborted with the failure given ([JSON.md](JSON.md) § Module), and the other modules' tests still run.
 
@@ -176,13 +174,13 @@ Each worker receives the environment that a worker of Mill's own `testOnly` or `
 - A test worker's test event log cannot be read, or holds a line that cannot be decoded.
 - Two of the module's fork groups would share a `processFolder`, as where each runs only the same test class or, on a case-insensitive filesystem, only classes whose names differ only in case; or two or more hold a test class to run and the test command cannot tell whether the filesystem is case-insensitive. No test of the module runs.
 
-A test worker that dies leaves a failed node: its run, which is aborted unless it had already aborted or stopped ([JSON.md](JSON.md) § Run node), or, where no run existed in it, its module.
-
 ## Output
+
+The consolidated output is a tree: the root, then a node for each module, each holding its runs, each holding its suites, scopes and tests.
 
 ### Human-readable output
 
-A run's number is its `number` in [JSON.md](JSON.md) § Run node. A run's line, `Run <n>:`, is shown only where the run aborted or stopped, or has output of its own: its worker's stdout or stderr, or a message sent outside any suite. Under each module's line, such as `[core.test]`:
+A run's line, `Run <n>:`, is shown only where the run aborted or stopped, or has output of its own: its worker's stdout or stderr, or a message sent outside any suite. Under each module's line, such as `[core.test]`:
 
 - The suites of every run whose line is not shown form one list, ordered by name. A suite that ran in several runs appears once for each, in order of the runs' numbers.
 - Each run whose line is shown follows, in order of number, so `Run 10:` follows `Run 2:`. It holds its own suites, then its output, then `*** RUN ABORTED ***` or `*** RUN STOPPED ***` where the run aborted or stopped.
@@ -222,7 +220,7 @@ The test command captures the output that the tasks it runs write outside any ru
 
 Each captured line is the text the task wrote, without Mill's prefix. Except in what Mill's test discovery writes, colour codes are removed, and a line is captured only where Mill's console would have shown it at Mill's log level. A line written to stdout is captured as stdout. A line written to stderr, or logged through Mill's logger at any level, is captured as stderr. Mill's line `[error] <task> task failed`, for a task the test command runs, is neither captured nor shown.
 
-Output is captured from when the test command starts consolidating the selected modules' results until every run has ended. What the tasks it runs write earlier, such as a compile's output, is held and captured once consolidating starts, or goes to Mill's console if the test command stops before then. All other output goes to Mill's console, including the test command's own earlier output and the output of other tasks named on the same `mill` command line.
+Output is captured from when the test command starts consolidating the selected modules' results until every run has ended.
 
 **Errors.** Where the test command fails to capture a test worker's output, that output goes to Mill's console, and the module fails (§ How each module runs) with a failure that begins `Capturing the output of worker <i> of fork group <n> failed`.
 
@@ -237,7 +235,6 @@ The test command writes each selected module's files in its module folder in Mil
 
 - Each file and folder that Mill's `testOnly` or `testForked` would write in its task folder, such as each worker's working directory `sandbox`, is at the same relative path in the module folder. The exception is Mill's JUnit XML report: the test command writes none, whatever the module's `testReportXml`.
 - Once it has resolved its module selectors and checked that it can run every selected test module, the test command deletes everything an earlier test command left in each selected module's folder. It does so before any test starts, including for a module whose tests do not start, as where its compile fails or no class glob matches.
-- A test command that fails on its arguments (such as a framework argument it does not accept), on a module selector, or on a selected test module it cannot run leaves every module folder as it was.
 - It leaves Mill's own `testForked` and `testOnly` task folders as they were.
 
 ## Test command shortcuts
@@ -332,11 +329,11 @@ A chain fails to compile, with the compiler's own error, where it gives:
 
 ## Results and failures
 
-The test command fails where a node of the consolidated output has failed ([JSON.md](JSON.md)): the root, a module, a run, or a suite, scope or test. A node has failed where it has a failing outcome, any outcome other than succeeded, ignored or pending; where a failure is attached to it, as only to the root and to modules; or where one of its child nodes has failed. It also fails before any test starts on what it refuses (the **Errors** of § Running the test command), and on an output file it cannot write (§ Output files).
+The test command fails where a node of the consolidated output has failed ([JSON.md](JSON.md)): the root, a module, a run, or a suite, scope or test. A node has failed where it has a failing outcome, any outcome other than succeeded, ignored or pending; where a failure is attached to it, as only to the root and to modules; or where one of its child nodes has failed. It also fails before any test starts on the arguments, module selectors and modules it refuses, or on an existing output file it cannot delete, and fails after the run on an output file it cannot write (§ Running the test command).
 
 Where a goal before the test command on the same `mill` command line fails and Mill's `--keep-going` is not given, the test command does not run: it writes no consolidated output and leaves the file at each `-fH` and `-fJ` path as it was.
 
-A root failure is an exception that cannot be attributed to a module, a run or a test, such as one that Mill's evaluation of the selected modules' tests throws, or that evaluation returning while a module's tests are still running. Once one occurs:
+A root failure is either an exception that cannot be attributed to a module, a run or a test, such as one that Mill's evaluation of the selected modules' tests throws, or that evaluation returning while a module's tests are still running. Once one occurs:
 
 - the test command attaches a failure to the root, and the root is aborted ([JSON.md](JSON.md) § Root). For an exception, the failure holds the exception's error. For a module whose tests are still running, it is `the tests of <module> were still running when Mill's evaluation of the selected modules' tests returned`;
 - no selected module's tests start. A module whose tests never started, and that has no failure of its own, fails with `the tests did not run, because of a failure attached to the root`;
