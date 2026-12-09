@@ -1,44 +1,119 @@
 package org.scalatest.mill
 
-import org.scalatest.Suite
 import org.scalatest.matchers.should
 
-trait RefusedShortcutBuilds extends TestCommandShortcutBuilds with SharedFixtureBuilds { this: Suite & should.Matchers =>
+import scala.util.matching.Regex
 
-  protected val refusalBuild: SharedFixtureBuild =
-    sharedFixtureBuild(FixtureName.testCommandShortcut, WorkspaceReset.onlyTheBuildFile)(requireShortcutsLikeTheRefusedOnesCompile)
+/**
+ * A test command shortcut's definition that the plugin refuses, and its near-copy, which differs from it only in the
+ * reserved name or the test module trait that the plugin refuses.
+ */
+final case class RefusedShortcutDefinition(refused: String, nearCopy: String)
 
-  protected def defineTestModuleThatIsAShortcut(build: FixtureBuild, shortcut: ShortcutName, order: TestModuleTraitOrder): Unit =
-    defineShortcutInAScalaModule(build, shortcut, ShortcutParents.withSampleTests(order))
+/** The one compile of a build that holds every refused definition, and the build file lines where each one sits. */
+final case class RefusedShortcutsCompile(result: MillCommandResult, linesOfEachDefinition: Map[RefusedShortcutDefinition, Range]) {
+
+  def buildFileLinesWithAnError: Set[Int] =
+    RefusedShortcutsCompile.errorPosition.findAllMatchIn(result.consoleText).map(_.group(1).toInt).toSet
+}
+
+object RefusedShortcutsCompile {
+
+  // Matches the build file line and column that Mill gives for each compile error, not the compiler's message.
+  private val errorPosition: Regex = """\[error\] build\.mill:(\d+):\d+""".r
+}
+
+trait RefusedShortcutBuilds extends TestCommandShortcutBuilds { this: should.Matchers =>
+
+  private val argumentsSelectingCoreIt: String = "Consolidation.select(core.it)"
+
+  protected val childModuleNamedModules: RefusedShortcutDefinition =
+    shortcutWithAReservedName(
+      ShortcutName("childModuleNamedModules"),
+      ShortcutMember.childModule,
+      nearCopyName = ChildName("reports"),
+      reservedName = ChildName("modules")
+    )
+
+  protected val taskNamedConsolidated: RefusedShortcutDefinition =
+    shortcutWithAReservedName(
+      ShortcutName("taskNamedConsolidated"),
+      ShortcutMember.task,
+      nearCopyName = ChildName("summary"),
+      reservedName = ChildName("consolidated")
+    )
+
+  protected val commandNamedConsolidatedWithoutParameters: RefusedShortcutDefinition =
+    shortcutWithAReservedName(
+      ShortcutName("commandNamedConsolidated"),
+      ShortcutMember.commandWithoutParameters,
+      nearCopyName = ChildName("summarise"),
+      reservedName = ChildName("consolidated")
+    )
+
+  protected val testModuleTraitBeforeTheShortcutTrait: RefusedShortcutDefinition =
+    testModuleThatIsAShortcut(ShortcutName("testModuleTraitFirst"), TestModuleTraitOrder.BeforeTheShortcutTrait)
+
+  protected val testModuleTraitAfterTheShortcutTrait: RefusedShortcutDefinition =
+    testModuleThatIsAShortcut(ShortcutName("testModuleTraitLast"), TestModuleTraitOrder.AfterTheShortcutTrait)
+
+  private val refusedDefinitions: Seq[RefusedShortcutDefinition] = Seq(
+    childModuleNamedModules,
+    taskNamedConsolidated,
+    commandNamedConsolidatedWithoutParameters,
+    testModuleTraitBeforeTheShortcutTrait,
+    testModuleTraitAfterTheShortcutTrait
+  )
+
+  private def shortcutWithAReservedName(
+      shortcut: ShortcutName,
+      member: ChildName => ShortcutMember,
+      nearCopyName: ChildName,
+      reservedName: ChildName
+  ): RefusedShortcutDefinition =
+    RefusedShortcutDefinition(
+      refused = TestCommandShortcutDefinition.code(shortcut, ShortcutParents.onlyTheShortcutTrait, Seq(member(reservedName)), argumentsSelectingCoreIt),
+      nearCopy = TestCommandShortcutDefinition.code(shortcut, ShortcutParents.onlyTheShortcutTrait, Seq(member(nearCopyName)), argumentsSelectingCoreIt)
+    )
+
+  private def testModuleThatIsAShortcut(shortcut: ShortcutName, order: TestModuleTraitOrder): RefusedShortcutDefinition =
+    RefusedShortcutDefinition(
+      refused = shortcutInASampleModule(shortcut, ShortcutParents.withSampleTests(order)),
+      nearCopy = shortcutInASampleModule(shortcut, ShortcutParents.onlyTheShortcutTrait)
+    )
 
   // The fixture's test module trait `SampleTests` belongs to `SampleModule`, so only a child of a module extending
   // `SampleModule` can mix it in.
-  private def defineShortcutInAScalaModule(build: FixtureBuild, shortcut: ShortcutName, parents: ShortcutParents): Unit =
-    build.appendToBuild(
-      Seq(
-        "object reporting extends SampleModule {",
-        indented(1)(TestCommandShortcutDefinition.code(shortcut, parents, Nil, argumentsSelectingCoreIt)),
-        "}"
-      ).mkString("\n")
-    )
+  private def shortcutInASampleModule(shortcut: ShortcutName, parents: ShortcutParents): String =
+    Seq(
+      s"object ${shortcut.value}Module extends SampleModule {",
+      indented(1)(TestCommandShortcutDefinition.code(shortcut, parents, Nil, argumentsSelectingCoreIt)),
+      "}"
+    ).mkString("\n")
 
-  // Each refused definition is one of these, with a reserved name in place of its child's name or with a test module
-  // trait added. Its shortcut name differs too, but nothing else in the build uses either name. So a refused definition
-  // fails to compile only because of the reserved name or the test module trait.
-  private def requireShortcutsLikeTheRefusedOnesCompile(build: FixtureBuild): Unit = {
+  // The compiler's override checks report every refused definition in one compile. Each near-copy keeps its refused
+  // definition's names, which nothing else in the build uses, so the near-copies compiling shows that each refused
+  // definition fails only because of its reserved name or its test module trait.
+  protected def compileWithEveryRefusedDefinition(build: FixtureBuild): RefusedShortcutsCompile = {
     val unchanged = build.buildText
-    defineShortcutWith(build, ShortcutName("withChildModule"), ShortcutMember.childModule(ChildName("reports")))
-    defineShortcutWith(build, ShortcutName("withTask"), ShortcutMember.task(ChildName("summary")))
-    defineShortcutWith(build, ShortcutName("withCommand"), ShortcutMember.commandWithoutParameters(ChildName("summarise")))
-    defineShortcutInAScalaModule(build, ShortcutName("withoutTestModuleTrait"), ShortcutParents.onlyTheShortcutTrait)
+    refusedDefinitions.foreach(definition => build.appendToBuild(definition.nearCopy))
     build.compile()
     build.editBuild(_ => unchanged)
+    refusedDefinitions.foreach(definition => build.appendToBuild(definition.refused))
+    val buildText = build.buildText
+    RefusedShortcutsCompile(build.tryCompile(), refusedDefinitions.map(definition => definition -> linesOf(buildText, definition.refused)).toMap)
   }
 
-  // Matches Mill's report that the build's own `compile` task failed, not the compiler's message.
-  protected def shouldFailToCompile(result: MillCommandResult): Unit =
-    withClue(result.debugString) {
-      result.succeeded shouldBe false
-      result.consoleText should include("[error] compile Compilation failed")
+  private def linesOf(buildText: String, code: String): Range = {
+    val start = buildText.indexOf(code)
+    require(start >= 0, s"the build file holds no definition\n$code\n:\n$buildText")
+    val firstLine = buildText.take(start).count(_ == '\n') + 1
+    firstLine until firstLine + code.linesIterator.size
+  }
+
+  protected def shouldBeRefused(compile: RefusedShortcutsCompile, definition: RefusedShortcutDefinition): Unit =
+    withClue(compile.result.debugString) {
+      compile.result.succeeded shouldBe false
+      compile.buildFileLinesWithAnError should contain atLeastOneElementOf compile.linesOfEachDefinition(definition)
     }
 }

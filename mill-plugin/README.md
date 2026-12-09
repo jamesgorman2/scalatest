@@ -141,6 +141,8 @@ No integration scenario reads `mill-plugin/consolidated.schema.json`, `mill-plug
 
 For a change to an integration spec in `mill-plugin/plugin/integration/src/org/scalatest/mill/`, such as `TestCommandOutputFilesSpec`, run its own tags.
 
+`TestCommandShortcutSpec` and `TestCommandShortcutsThatDoNotCompileSpec` run only as nested suites of `SuitesSharingTheRefusalBuildSpec`, which makes the one build that their refusal tests compile. To run them with `plugin.integration.testOnly`, name `SuitesSharingTheRefusalBuildSpec`.
+
 For a change to one of these, run the tags of every suite that uses it, directly or through a helper:
 
 - an integration test helper in `mill-plugin/plugin/integration/src/org/scalatest/mill/`, other than the shared helpers the list below names;
@@ -158,7 +160,7 @@ For a change to one of these, run the tags of every suite that uses it, directly
 | `EveryWorkerFixture`, `JUnitXmlReports`, `SingleModuleFixture`, `StepTable`, `WorkerLaunchRun` | `Workers` |
 | `ResultFixture` | `Workers`, `HumanReadable` |
 | `SeveralModulesFixture` | `Arguments`, `Modules`, `Capture` |
-| `ChildName`, `RefusedShortcutBuilds`, `TestCommandShortcutBuilds` | `Shortcuts` |
+| `ChildName`, `RefusedShortcutBuilds`, `SuitesSharingTheRefusalBuildSpec`, `TestCommandShortcutBuilds` | `Shortcuts` |
 | `SampleTests` | `Arguments`, `Modules`, `Workers`, `Capture` |
 | `JsonOutputFixture` | `Arguments`, `Modules`, `Capture`, `Json` |
 | `JsonNode` | `Arguments`, `Modules`, `Workers`, `Capture`, `Json`, `Shortcuts` |

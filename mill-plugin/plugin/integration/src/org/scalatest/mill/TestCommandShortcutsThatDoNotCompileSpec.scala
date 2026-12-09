@@ -5,34 +5,22 @@ import org.scalatest.matchers.should
 import org.scalatest.mill.tags.Shortcuts
 
 @Shortcuts
-final class TestCommandShortcutsThatDoNotCompileSpec
+final class TestCommandShortcutsThatDoNotCompileSpec(refusedShortcutsCompile: => RefusedShortcutsCompile)
     extends AnyFreeSpec
     with should.Matchers
     with RefusedShortcutBuilds {
 
   "A build fails to compile where" - {
     "a test command shortcut has a child module named modules" in {
-      refusalBuild.use { build =>
-        defineShortcutWith(build, integrationTests, ShortcutMember.childModule(ChildName("modules")))
-
-        shouldFailToCompile(build.tryCompile())
-      }
+      shouldBeRefused(refusedShortcutsCompile, childModuleNamedModules)
     }
 
     "a test command shortcut has a task named consolidated" in {
-      refusalBuild.use { build =>
-        defineShortcutWith(build, integrationTests, ShortcutMember.task(ChildName("consolidated")))
-
-        shouldFailToCompile(build.tryCompile())
-      }
+      shouldBeRefused(refusedShortcutsCompile, taskNamedConsolidated)
     }
 
     "a test command shortcut mixes in a test module trait after TestCommandShortcut" in {
-      refusalBuild.use { build =>
-        defineTestModuleThatIsAShortcut(build, integrationTests, TestModuleTraitOrder.AfterTheShortcutTrait)
-
-        shouldFailToCompile(build.tryCompile())
-      }
+      shouldBeRefused(refusedShortcutsCompile, testModuleTraitAfterTheShortcutTrait)
     }
   }
 }

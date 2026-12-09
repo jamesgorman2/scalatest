@@ -8,11 +8,12 @@ import org.scalatest.mill.tags.AreaTag
 import org.scalatest.mill.tags.Shortcuts
 
 @Shortcuts
-final class TestCommandShortcutSpec
+final class TestCommandShortcutSpec(refusedShortcutsCompile: => RefusedShortcutsCompile)
     extends AnyFeatureSpec
     with GivenWhenThen
     with GherkinKeywords
     with should.Matchers
+    with SharedFixtureBuilds
     with RefusedShortcutBuilds {
 
   private val shortcutFolder: os.SubPath = os.sub / "out" / integrationTests.value
@@ -40,17 +41,11 @@ final class TestCommandShortcutSpec
       )
     )(_ => ())
 
-  private final case class RefusedShortcut(description: String, define: FixtureBuild => Unit)
+  private final case class RefusedShortcut(description: String, definition: RefusedShortcutDefinition)
 
   private val refusedShortcuts: Seq[RefusedShortcut] = Seq(
-    RefusedShortcut(
-      "a test module that is also a test command shortcut",
-      build => defineTestModuleThatIsAShortcut(build, integrationTests, TestModuleTraitOrder.BeforeTheShortcutTrait)
-    ),
-    RefusedShortcut(
-      "a test command shortcut with a command named `consolidated` that takes no parameters",
-      build => defineShortcutWith(build, integrationTests, ShortcutMember.commandWithoutParameters(ChildName("consolidated")))
-    )
+    RefusedShortcut("a test module that is also a test command shortcut", testModuleTraitBeforeTheShortcutTrait),
+    RefusedShortcut("a test command shortcut with a command named `consolidated` that takes no parameters", commandNamedConsolidatedWithoutParameters)
   )
 
   private final case class OutputWithoutPath(letter: OutputLetter, file: os.SubPath, shouldHoldTheOutputOfCoreIt: os.Path => Unit)
@@ -153,16 +148,13 @@ final class TestCommandShortcutSpec
 
       refusedShortcuts.foreach { example =>
         Scenario(s"A build defining a test command shortcut that the plugin does not take fails to compile: ${example.description}") {
-          refusalBuild.use { build =>
-            Given(s"the build defines ${example.description}")
-            example.define(build)
+          Given(s"the build defines ${example.description}")
 
-            When("Priya compiles the build")
-            val result = build.tryCompile()
+          When("Priya compiles the build")
+          val compile = refusedShortcutsCompile
 
-            Then("the build should fail to compile")
-            shouldFailToCompile(result)
-          }
+          Then("the build should fail to compile")
+          shouldBeRefused(compile, example.definition)
         }
       }
     }
