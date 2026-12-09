@@ -37,22 +37,22 @@ final class OutputCapturedOutsideARunSpec
 
         whenCompilingWritesTheLine(world, "app", "[warn] unused import")
 
-        shouldHaveTheLineCapturedAgainstIt(Then, world.endTestCommandAndReadLinesCapturedAgainst, "app.test", "[warn] unused import")
+        shouldHaveTheLineCapturedAgainstIt(Then, world.endScalatestTestAndReadLinesCapturedAgainst, "app.test", "[warn] unused import")
       }
 
       Scenario("Output that Mill's test runner writes for a selected test module outside any run is captured against that module") {
         val world = givenTheAppAndLibBackground(new TaskOutputWorld)
-        priyaIsRunningScalatestTestOn(Given, world.runTestCommandOn, "app.test")
+        priyaIsRunningScalatestTestOn(Given, world.startScalatestTestOn, "app.test")
 
         whenMillsTestRunnerWritesTheLineOutsideAnyRun(world, "app.test", "starting 2 test workers")
 
-        shouldHaveTheLineCapturedAgainstIt(Then, world.endTestCommandAndReadLinesCapturedAgainst, "app.test", "starting 2 test workers")
+        shouldHaveTheLineCapturedAgainstIt(Then, world.endScalatestTestAndReadLinesCapturedAgainst, "app.test", "starting 2 test workers")
       }
 
       Scenario("Compiler output of a module that two selected test modules depend on is captured against the root") {
         val world = givenTheAppAndLibBackground(new TaskOutputWorld)
         bothDependOnTheModule(Given, world, "app.test", "lib.test", "core")
-        priyaIsRunningScalatestTestOn(And, world.runTestCommandOn, "app.test", "lib.test")
+        priyaIsRunningScalatestTestOn(And, world.startScalatestTestOn, "app.test", "lib.test")
 
         whenCompilingWritesTheLine(world, "core", "[warn] deprecated API")
 
@@ -135,7 +135,7 @@ final class OutputCapturedOutsideARunSpec
       // reaches neither the capture nor Mill's console.
       Scenario("Mill's line that a compile failed is withheld from Mill's console") {
         val world = givenTheAppAndLibBackground(TaskOutputWorld.showingEachNestedTaskWriteOnTheConsole())
-        priyaIsRunningScalatestTestOn(Given, world.runTestCommandOn, "app.test")
+        priyaIsRunningScalatestTestOn(Given, world.startScalatestTestOn, "app.test")
 
         whenCompilingFails(world, "app.test")
 
@@ -144,11 +144,11 @@ final class OutputCapturedOutsideARunSpec
 
       Scenario("Mill's line that a compile failed is not captured") {
         val world = givenTheAppAndLibBackground(new TaskOutputWorld)
-        priyaIsRunningScalatestTestOn(Given, world.runTestCommandOn, "app.test")
+        priyaIsRunningScalatestTestOn(Given, world.startScalatestTestOn, "app.test")
 
         whenCompilingFails(world, "app.test")
 
-        shouldNotHaveTheLineCapturedAgainstIt(Then, world.endTestCommandAndReadLinesCapturedAgainst, "app.test", "[error] app.test.compile task failed")
+        shouldNotHaveTheLineCapturedAgainstIt(Then, world.endScalatestTestAndReadLinesCapturedAgainst, "app.test", "[error] app.test.compile task failed")
       }
     }
 
@@ -167,7 +167,7 @@ final class OutputCapturedOutsideARunSpec
 
       Scenario("A coloured compile warning is captured as its plain text on stderr") {
         val world = givenTheAppAndLibBackground(new TaskOutputWorld)
-        priyaIsRunningScalatestTestOn(Given, world.runTestCommandOn, "app.test")
+        priyaIsRunningScalatestTestOn(Given, world.startScalatestTestOn, "app.test")
         millPrefixesEachLineThatCompilingWrites(And, world, "app.test", "12] ")
 
         whenCompilingLogsTheWarningInYellow(world, "app.test", "warn", "unused import")
@@ -177,7 +177,7 @@ final class OutputCapturedOutsideARunSpec
 
       Scenario("Each line of a compile error written in one write is captured as a line of its own") {
         val world = givenTheAppAndLibBackground(new TaskOutputWorld)
-        priyaIsRunningScalatestTestOn(Given, world.runTestCommandOn, "app.test")
+        priyaIsRunningScalatestTestOn(Given, world.startScalatestTestOn, "app.test")
 
         whenCompilingLogsTheseLinesInOneWrite(world, "app.test", "[error] not found: value bar", "[error] one error found")
 

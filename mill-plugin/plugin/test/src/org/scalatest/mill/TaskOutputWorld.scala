@@ -63,7 +63,7 @@ private[mill] final class TaskOutputWorld private (showsEachNestedTaskWriteOnThe
 
   def millsTestRunnerWritesOutsideAnyRun(module: String, line: String): Unit = taskOfTheRunEvaluationWrites(Run(ModuleName(module)), Seq(line))
 
-  def runTestCommandOn(modules: Seq[String]): Unit = {
+  def startScalatestTestOn(modules: Seq[String]): Unit = {
     if (nestedEvaluations.isDefined) {
       throw new IllegalStateException("scalatest/test is already running")
     }
@@ -85,7 +85,7 @@ private[mill] final class TaskOutputWorld private (showsEachNestedTaskWriteOnThe
   }
 
   override def openConsolidationOn(module: String): Unit = {
-    runTestCommandOn(Seq(module))
+    startScalatestTestOn(Seq(module))
     startConsolidation()
   }
 
@@ -110,9 +110,9 @@ private[mill] final class TaskOutputWorld private (showsEachNestedTaskWriteOnThe
   def nestedTaskWritesInOneWrite(node: OutputNode, lines: Seq[String], stream: LineStream = LineStream.Stdout, key: PromptKey = TaskOutputWorld.taskKey): Unit =
     TaskOutputWorld.nestedTaskWritesInOneWriteTo(capture, node, lines, stream, key)
 
-  def testCommandWrites(text: String): Unit = TaskOutputWorld.testCommandWritesTo(capture, text)
+  def scalatestTestWrites(text: String): Unit = TaskOutputWorld.testCommandWritesTo(capture, text)
 
-  def endTestCommand(): JsonOutputRoot = {
+  def endScalatestTest(): JsonOutputRoot = {
     if (consolidation.isEmpty) {
       startConsolidation()
     }
@@ -122,13 +122,13 @@ private[mill] final class TaskOutputWorld private (showsEachNestedTaskWriteOnThe
     consolidatedOutput
   }
 
-  def endTestCommandAndReadLinesCapturedAgainst(module: String): Seq[String] =
-    endTestCommand().capturedLinesOf(ModuleName(module)).map(_.textWithoutLineEnding)
+  def endScalatestTestAndReadLinesCapturedAgainst(module: String): Seq[String] =
+    endScalatestTest().capturedLinesOf(ModuleName(module)).map(_.textWithoutLineEnding)
 
-  def endTestCommandAndReadStderrLinesCapturedAgainst(module: String): Seq[String] =
-    endTestCommand().capturedLinesOf(ModuleName(module)).collect { case line: CapturedLine.Stderr => line.textWithoutLineEnding }
+  def endScalatestTestAndReadStderrLinesCapturedAgainst(module: String): Seq[String] =
+    endScalatestTest().capturedLinesOf(ModuleName(module)).collect { case line: CapturedLine.Stderr => line.textWithoutLineEnding }
 
-  def endTestCommandAndReadLinesCapturedAgainstTheRoot(): Seq[String] = endTestCommand().capturedLines.map(_.textWithoutLineEnding)
+  def endScalatestTestAndReadLinesCapturedAgainstTheRoot(): Seq[String] = endScalatestTest().capturedLines.map(_.textWithoutLineEnding)
 
   def consolidatedOutput: JsonOutputRoot = startedConsolidation.jsonOutput
 

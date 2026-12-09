@@ -39,9 +39,9 @@ private[mill] trait TestCommandInvocationSteps { this: GivenWhenThen & should.Ma
     testCommand.executeWritingJsonOutput(outputFiles.pathOf(report), selectors, arguments)
   }
 
-  protected def priyaIsRunningScalatestTestOn[A](keyword: String => Unit, runTestCommandOn: Seq[String] => A, modules: String*): A = {
+  protected def priyaIsRunningScalatestTestOn[A](keyword: String => Unit, startScalatestTestOn: Seq[String] => A, modules: String*): A = {
     keyword(s"Priya is running `scalatest/test` on ${JvmTestModulesSteps.named(modules)}")
-    runTestCommandOn(modules)
+    startScalatestTestOn(modules)
   }
 
   protected def whenPriyaRunsScalatestTestOn(world: TestCommandWorld, report: String, modules: String*): Either[TestCommandFailure, Unit] = {

@@ -33,7 +33,7 @@ final class LineCapturedWhereMillsConsoleWouldShowItSpec
 
         whenCompilingWritesTheDebugLine(world, "app.test", "3 sources invalidated")
 
-        shouldHaveTheLineCapturedAgainstIt(Then, world.endTestCommandAndReadLinesCapturedAgainst, "app.test", "3 sources invalidated")
+        shouldHaveTheLineCapturedAgainstIt(Then, world.endScalatestTestAndReadLinesCapturedAgainst, "app.test", "3 sources invalidated")
       }
 
       Scenario("A debug line is not captured where Mill's debug output is off") {
@@ -42,7 +42,7 @@ final class LineCapturedWhereMillsConsoleWouldShowItSpec
 
         whenCompilingWritesTheDebugLine(world, "app.test", "3 sources invalidated")
 
-        shouldNotHaveTheLineCapturedAgainstIt(Then, world.endTestCommandAndReadLinesCapturedAgainst, "app.test", "3 sources invalidated")
+        shouldNotHaveTheLineCapturedAgainstIt(Then, world.endScalatestTestAndReadLinesCapturedAgainst, "app.test", "3 sources invalidated")
       }
     }
   }

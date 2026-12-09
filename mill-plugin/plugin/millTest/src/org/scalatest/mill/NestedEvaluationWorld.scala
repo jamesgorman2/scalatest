@@ -13,26 +13,26 @@ private[mill] final class NestedEvaluationWorld extends JvmTestModulesDriver {
 
   import NestedEvaluationWorld.*
 
-  private var testCommand: Option[RunningTestCommand] = None
+  private var evaluation: Option[EvaluationOfScalatestTest] = None
 
-  def runTestCommandOn(module: String, debugOutput: Boolean): Unit = {
+  def startScalatestTestOn(module: String, debugOutput: Boolean): Unit = {
     val testModule = jvmTestModuleOfTheBuild(module)
-    require(testCommand.isEmpty, "scalatest/test is already running")
-    testCommand = Some(new RunningTestCommand(testModule, debugOutput))
+    require(evaluation.isEmpty, "scalatest/test is already running")
+    evaluation = Some(new EvaluationOfScalatestTest(testModule, debugOutput))
   }
 
-  def compilingWritesTheDebugLine(module: String, line: String): Unit = runningTestCommand.compileOf(ModuleName(module)).debug(line)
+  def compilingWritesTheDebugLine(module: String, line: String): Unit = startedEvaluation.compileOf(ModuleName(module)).debug(line)
 
-  def endTestCommandAndReadLinesCapturedAgainst(module: String): Seq[String] = runningTestCommand.endConsolidationAndReadLinesCapturedAgainst(module)
+  def endScalatestTestAndReadLinesCapturedAgainst(module: String): Seq[String] = startedEvaluation.endConsolidationAndReadLinesCapturedAgainst(module)
 
-  private def runningTestCommand: RunningTestCommand = testCommand.getOrElse(throw new IllegalStateException("scalatest/test is not running"))
+  private def startedEvaluation: EvaluationOfScalatestTest = evaluation.getOrElse(throw new IllegalStateException("scalatest/test is not running"))
 }
 
 private object NestedEvaluationWorld {
 
   private val compileKey: PromptKey = PromptKey(Seq("12"))
 
-  private final class RunningTestCommand(selected: ModuleName, debugOutput: Boolean) {
+  private final class EvaluationOfScalatestTest(selected: ModuleName, debugOutput: Boolean) {
 
     private val testCommandLog = new TestCommandLog(new RecordingPrompt(debugOutput))
 

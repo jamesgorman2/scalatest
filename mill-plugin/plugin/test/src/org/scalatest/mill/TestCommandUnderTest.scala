@@ -22,7 +22,7 @@ private[mill] final class TestCommandUnderTest(
 
   private val stdoutLines = mutable.Buffer.empty[String]
 
-  /** Runs `scalatest/test`, whose stdout then holds only the lines this run writes to it. */
+  /** Evaluates `scalatest/test`, whose stdout then holds only the lines this evaluation writes to it. */
   def execute(arguments: String*): Either[TestCommandFailure, Unit] = {
     stdoutLines.clear()
     new TestCommandRun(

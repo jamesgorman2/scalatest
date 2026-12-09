@@ -19,7 +19,7 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
   private def worldRunningOnAppTest(): TaskOutputWorld = {
     val world = new TaskOutputWorld
     world.addJvmTestModules(Seq("app.test"))
-    world.runTestCommandOn(Seq("app.test"))
+    world.startScalatestTestOn(Seq("app.test"))
     world
   }
 
@@ -48,7 +48,7 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
         world.nestedTaskWrites(appTest, "third", LineStream.Stderr)
         world.startConsolidation()
         world.nestedTaskWritesInOneWrite(appTest, Seq("fourth", "fifth"))
-        world.endTestCommand().capturedLinesOf(appTestName) shouldBe Seq(
+        world.endScalatestTest().capturedLinesOf(appTestName) shouldBe Seq(
           CapturedLine.Stdout("first\n"),
           CapturedLine.Stdout("second\n"),
           CapturedLine.Stderr("third\n"),
@@ -60,21 +60,21 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
         val world = worldRunningOnAppTest()
         world.nestedTaskWrites(OutputNode.Root, "resolving core")
         world.startConsolidation()
-        world.endTestCommand().capturedLines shouldBe Seq(CapturedLine.Stdout("resolving core\n"))
+        world.endScalatestTest().capturedLines shouldBe Seq(CapturedLine.Stdout("resolving core\n"))
       }
     }
 
     "scalatest/test writes before the consolidation starts" should {
       "show the line on the console at once" in {
         val world = worldRunningOnAppTest()
-        world.testCommandWrites("resolving modules")
+        world.scalatestTestWrites("resolving modules")
         world.console.written shouldBe Seq((WriteOrigin.TestCommandStreams, taskWriteOf(Seq("resolving modules"), LineStream.Stdout)))
       }
       "not capture the line once the consolidation starts" in {
         val world = worldRunningOnAppTest()
-        world.testCommandWrites("resolving modules")
+        world.scalatestTestWrites("resolving modules")
         world.startConsolidation()
-        world.endTestCommand().capturedLines shouldBe empty
+        world.endScalatestTest().capturedLines shouldBe empty
       }
     }
 
@@ -100,11 +100,11 @@ final class TaskOutputCaptureSpec extends AnyWordSpec with should.Matchers {
       "capture a nested task's line against the root when its node is the root" in {
         val world = worldWithAnOpenConsolidation()
         world.nestedTaskWrites(OutputNode.Root, "[warn] deprecated API", LineStream.Stderr)
-        world.endTestCommand().capturedLines shouldBe Seq(CapturedLine.Stderr("[warn] deprecated API\n"))
+        world.endScalatestTest().capturedLines shouldBe Seq(CapturedLine.Stderr("[warn] deprecated API\n"))
       }
       "not show scalatest/test's own line on the console" in {
         val world = worldWithAnOpenConsolidation()
-        world.testCommandWrites("starting 2 test workers")
+        world.scalatestTestWrites("starting 2 test workers")
         world.console.written shouldBe empty
       }
     }

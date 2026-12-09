@@ -178,7 +178,7 @@ final class TestCommandStreamSpec extends AnyWordSpec with should.Matchers {
         world.openConsolidationOn("app.test")
         val stream = new TestCommandStream(LineStream.Stderr, TaskOutputWorld.lineText, world.capture)
         stream.write(bytesOf("starting\r\n"))
-        world.endTestCommand().capturedLines shouldBe Seq(CapturedLine.Stderr("starting\r\n"))
+        world.endScalatestTest().capturedLines shouldBe Seq(CapturedLine.Stderr("starting\r\n"))
       }
     }
 

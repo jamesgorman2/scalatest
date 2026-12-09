@@ -24,7 +24,7 @@ final class NestedTaskLinesSpec extends AnyWordSpec with should.Matchers {
   private def worldRunningOnAppTestAndLibTest(): TaskOutputWorld = {
     val world = new TaskOutputWorld
     world.addJvmTestModules(Seq("app.test", "lib.test"))
-    world.runTestCommandOn(Seq("app.test", "lib.test"))
+    world.startScalatestTestOn(Seq("app.test", "lib.test"))
     world
   }
 
@@ -46,7 +46,7 @@ final class NestedTaskLinesSpec extends AnyWordSpec with should.Matchers {
         world.runTaskLines.promptLineSet(key("1", "3"), appTestCompile)
         world.runTaskLines.promptLineSet(key("1", "3", "zinc"), TaskLabel("zinc"))
         writesTheLine(world.runTaskLines, key("1", "3", "zinc"), "compiling 3 Scala sources")
-        world.endTestCommandAndReadLinesCapturedAgainst("app.test") shouldBe Seq("compiling 3 Scala sources")
+        world.endScalatestTestAndReadLinesCapturedAgainst("app.test") shouldBe Seq("compiling 3 Scala sources")
       }
     }
 
@@ -55,7 +55,7 @@ final class NestedTaskLinesSpec extends AnyWordSpec with should.Matchers {
         val world = worldRunningOnAppTestAndLibTest()
         world.runTaskLines.promptLineSet(key("1", "1"), appTestCompile)
         writesTheLine(world.runTaskLines, key("1", "12"), "compiling 3 Scala sources")
-        world.endTestCommandAndReadLinesCapturedAgainstTheRoot() shouldBe Seq("compiling 3 Scala sources")
+        world.endScalatestTestAndReadLinesCapturedAgainstTheRoot() shouldBe Seq("compiling 3 Scala sources")
       }
     }
 
@@ -65,7 +65,7 @@ final class NestedTaskLinesSpec extends AnyWordSpec with should.Matchers {
         world.runTaskLines.promptLineSet(key("1", "1"), libTestCompile)
         world.runTaskLines.promptLineSet(key("1", "1"), appTestCompile)
         writesTheLine(world.runTaskLines, key("1", "1"), "compiling 3 Scala sources")
-        world.endTestCommandAndReadLinesCapturedAgainst("app.test") shouldBe Seq("compiling 3 Scala sources")
+        world.endScalatestTestAndReadLinesCapturedAgainst("app.test") shouldBe Seq("compiling 3 Scala sources")
       }
     }
 
@@ -94,7 +94,7 @@ final class NestedTaskLinesSpec extends AnyWordSpec with should.Matchers {
         val failedLine = taskFailedLineOf(appTestCompile)
         world.runTaskLines.promptLineSet(key("1", "1"), appTestCompile)
         world.runTaskLines.taskWrote(key("1", "1"), taskWriteOf(Seq(failedLine, "[error] one error found"), LineStream.Stderr))
-        world.endTestCommand().capturedLinesOf(appTest) shouldBe Seq(CapturedLine.Stderr(s"$failedLine\n"), CapturedLine.Stderr("[error] one error found\n"))
+        world.endScalatestTest().capturedLinesOf(appTest) shouldBe Seq(CapturedLine.Stderr(s"$failedLine\n"), CapturedLine.Stderr("[error] one error found\n"))
       }
     }
 
@@ -104,7 +104,7 @@ final class NestedTaskLinesSpec extends AnyWordSpec with should.Matchers {
         val failedLine = taskFailedLineOf(appTestCompile)
         world.runTaskLines.promptLineSet(key("1", "1"), appTestCompile)
         writesTheLine(world.runTaskLines, key("1", "1", "zinc"), failedLine)
-        world.endTestCommandAndReadLinesCapturedAgainst("app.test") shouldBe Seq(failedLine)
+        world.endScalatestTestAndReadLinesCapturedAgainst("app.test") shouldBe Seq(failedLine)
       }
     }
 
@@ -114,7 +114,7 @@ final class NestedTaskLinesSpec extends AnyWordSpec with should.Matchers {
         val otherTaskFailed = taskFailedLineOf(libTestCompile)
         world.runTaskLines.promptLineSet(key("1", "1"), appTestCompile)
         writesTheLine(world.runTaskLines, key("1", "1"), otherTaskFailed)
-        world.endTestCommandAndReadLinesCapturedAgainst("app.test") shouldBe Seq(otherTaskFailed)
+        world.endScalatestTestAndReadLinesCapturedAgainst("app.test") shouldBe Seq(otherTaskFailed)
       }
     }
   }
