@@ -11,7 +11,7 @@ package org.scalatest.consolidation
  * - Captured output is never omitted.
  * - Each run's summary still counts every test.
  *
- * `mill-plugin/README.md` § Running the test command, **Filtering characters**, states the rules in full.
+ * `mill-plugin/README.md` § Formatting and filtering characters states the rules in full.
  */
 enum FilteringCharacter(val character: Char) {
 
