@@ -25,7 +25,7 @@ private[mill] final class CapturedOutputFixture private (build: FixtureBuild) {
 
   // Only the run evaluation, which runs while the consolidation is open, reaches the module's `forkEnv`.
   def serializeTheInputFirst(): JsonNode = {
-    val module = moduleWithTheConsolidationOpen.getOrElse(throw new IllegalStateException("No module has the consolidation open"))
+    val module = moduleWithTheConsolidationOpen.getOrElse(throw new IllegalStateException("The consolidation is not open in any module"))
     build.addToTestModule("def forkEnv = Task { super.forkEnv() ++ Map(\"FLAKY\" -> flakyInput().value) }")
     runScalatestTestWritingJsonOutputOn(module)._2
   }

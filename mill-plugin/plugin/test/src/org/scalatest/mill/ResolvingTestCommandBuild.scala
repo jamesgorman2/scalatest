@@ -5,7 +5,7 @@ import org.scalatest.consolidation.ModuleName
 /**
  * A build that selects its test modules through module selection, and checks and runs them as the recording build does.
  * It resolves a module selector among the build's modules as Mill resolves a module's name, `__` or `__.test`, and any
- * other selector as Mill resolves one that names no module.
+ * other selector as Mill resolves one that does not name a module.
  */
 private[mill] final class ResolvingTestCommandBuild(modulesOfTheBuild: Seq[ResolvedModule[Unit]], build: RecordingTestCommandBuild)
     extends ForwardingTestCommandBuild(build) {

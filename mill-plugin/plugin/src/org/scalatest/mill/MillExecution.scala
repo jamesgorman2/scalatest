@@ -6,7 +6,7 @@ private[mill] object MillExecution {
   def copyWithFailFastOff(execution: Product): AnyRef = {
     val failFastIndex = execution.productElementNames.indexOf("failFast")
     if (failFastIndex < 0) {
-      throw new IllegalStateException(s"${execution.getClass.getName} has no failFast field")
+      throw new IllegalStateException(s"${execution.getClass.getName} does not have a failFast field")
     }
     val fields = execution.productIterator.map(_.asInstanceOf[AnyRef]).toArray.updated(failFastIndex, java.lang.Boolean.FALSE)
     // The constructor is chosen by its parameter count, because some of `Execution`'s parameter types are in packages

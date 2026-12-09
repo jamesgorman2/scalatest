@@ -34,15 +34,15 @@ object WorkspaceReset {
     }
 
   val noJsonOutputFile: WorkspaceReset =
-    of("nothing exists at the JSON output file's path")(build => os.remove.all(build.jsonOutputFile))(build => os.exists(build.jsonOutputFile) shouldBe false)
+    of("the JSON output file does not exist")(build => os.remove.all(build.jsonOutputFile))(build => os.exists(build.jsonOutputFile) shouldBe false)
 
   def nothingAt(paths: os.SubPath*): WorkspaceReset =
-    of(s"nothing exists at ${paths.mkString(", ")} in the workspace") { build =>
+    of(s"the workspace does not hold ${paths.mkString(", ")}") { build =>
       paths.foreach(path => os.remove.all(build.workspace / path))
     }(build => paths.filter(path => os.exists(build.workspace / path)) shouldBe empty)
 
   val noModuleFolders: WorkspaceReset =
-    of("no module folder, test worker or test event log exists under out") { build =>
+    of("out does not hold a module folder, test worker or test event log") { build =>
       os.remove.all(build.modulesFolder)
     } { build =>
       os.exists(build.modulesFolder) shouldBe false

@@ -6,7 +6,7 @@ import mill.api.ExternalModule
 import mill.api.Task
 import mill.util.TokenReaders.millEvaluatorTokenReader
 
-/** Nothing in a build refers to this module: `mill scalatest/test` reaches it. */
+/** A build's code does not refer to this module: `mill scalatest/test` reaches it. */
 object TestCommandModule extends ExternalModule {
 
   /**
@@ -16,17 +16,17 @@ object TestCommandModule extends ExternalModule {
    *
    * @param arguments one or more module selectors and, in any order among them, output arguments: at most one `-o`,
    *   naming stdout, and any number of `-f`, each followed by the path of the file it names. A relative path resolves
-   *   against the workspace root, and no two `-f` may name one file. An `-o` holds no output letter, `H`, `P`, or `H`
-   *   with `P`; one holding `H` writes the human-readable output to stdout, and any other writes nothing there. An
-   *   `-f` holds `J`, `H`, `P`, or `H` with `P`; one holding `H` writes the human-readable output to its file, and one
-   *   holding `J` writes the JSON output to its file.
+   *   against the workspace root, and two `-f` may not name one file. An `-o` holds no output letter, `H`, `P`, or `H`
+   *   with `P`; one holding `H` writes the human-readable output to stdout, and any other does not write anything
+   *   there. An `-f` holds `J`, `H`, `P`, or `H` with `P`; one holding `H` writes the human-readable output to its
+   *   file, and one holding `J` writes the JSON output to its file.
    *   Each may also hold the formatting characters `w` and `d` and the filtering characters `c`, `x`, `e`, `o`, `m` and
    *   `r`, in any order and with repeats, as in `-oHwc`. Optionally `--` follows, then the arguments
    *   `mill <module>.testOnly` takes: class globs and, after a second `--`, framework arguments, as in
    *   `core.test util.test -fJ report.json -- samples.Alpha* -- -n samples.Fast`. The class globs and framework
    *   arguments apply alike to every selected module. A framework argument is ScalaTest's `-D`, `-n`, `-l`, `-P`, `-m`,
    *   `-w`, `-F`, `-T`, `-t`, `-z`, `-S` or `-W` with its values. The command fails on any other framework argument, and
-   *   on any of these flags given before the first `--`, or anywhere if no `--` is given.
+   *   on any of these flags given before the first `--`, or anywhere if a `--` is not given.
    */
   def test(evaluator: Evaluator, arguments: mainargs.Leftover[String]): Task.Command[Unit] =
     Task.Command(exclusive = true) {

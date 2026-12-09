@@ -67,8 +67,8 @@ private[mill] final class MillTestCommandBuild(
   }
 
   // Each module's tests run in this task's body, downstream of only that module's inputs, so they start once that
-  // module's inputs are evaluated. Where the module run refuses its body, the task runs none of the module's tests and
-  // succeeds.
+  // module's inputs are evaluated. Where the module run refuses its body, the task does not run any of the module's
+  // tests and succeeds.
   private def moduleRunTask(
       moduleRun: ModuleRun[MillTestModule],
       inputsTask: Task[JvmTestModuleInputs],
@@ -95,8 +95,8 @@ private[mill] final class MillTestCommandBuild(
           10.millis,
           JvmTestModuleRun.filesystemIgnoresCase
         )
-        // Mill's filesystem checker refuses this task's writes to the module folder, as an anonymous task has no `dest`.
-        // Workers forked inside the block run with the checker off too.
+        // Mill's filesystem checker refuses this task's writes to the module folder, as an anonymous task does not have
+        // a `dest`. Workers forked inside the block run with the checker off too.
         BuildCtx.withFilesystemCheckerDisabled {
           jvmTestModuleRun.execute(consolidation)
         }

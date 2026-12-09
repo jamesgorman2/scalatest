@@ -22,7 +22,7 @@ private[mill] final class TaskNodes[T](ownTasks: Map[ModuleName, Seq[T]], inputs
   /** Whether the tests of any selected test module depend on the task with this label. */
   def holds(taskLabel: TaskLabel): Boolean = nodesByLabel.contains(taskLabel)
 
-  /** The label's node, or the root where there is no label or no selected test module's tests depend on the task with that label. */
+  /** The label's node, or the root where there is not a label or the task with that label is not one the tests of any selected test module depend on. */
   def of(taskLabel: Option[TaskLabel]): OutputNode = taskLabel.flatMap(nodesByLabel.get).getOrElse(OutputNode.Root)
 
   def withRunTasks(runTasks: Map[ModuleName, T]): TaskNodes[T] = {

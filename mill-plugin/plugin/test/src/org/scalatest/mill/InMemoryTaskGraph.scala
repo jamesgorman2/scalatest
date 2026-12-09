@@ -21,7 +21,7 @@ private[mill] enum InMemoryTask {
 /**
  * A build's tasks, and each task's inputs:
  *  - a test module's own tasks are its check task and its test inputs task;
- *  - a check task has no inputs;
+ *  - a check task does not take inputs;
  *  - a test inputs task takes the module's compile;
  *  - a run task takes the module's test inputs task;
  *  - a compile takes the compile of each module the module depends on.

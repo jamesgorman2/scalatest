@@ -43,7 +43,8 @@ private[mill] final class JsonOutputRoot private (node: JsonOutputNode) {
   def keysHeld(keys: String*): Seq[String] = node.keysHeld(keys*)
 
   def moduleNode(name: ModuleName): JsonOutputNode =
-    moduleNodesNamed(name).headOption.getOrElse(throw new IllegalArgumentException(s"the root holds no module node ${name.value}"))
+    moduleNodesNamed(name).headOption
+      .getOrElse(throw new IllegalArgumentException(s"the root does not hold a module node ${name.value}"))
 
   def runsOf(module: ModuleName): Seq[JsonOutputNode] = moduleNodesNamed(module).flatMap(_.runs)
 
@@ -90,5 +91,5 @@ private[mill] object JsonOutputRoot {
   private def textField(value: JsonValue, key: String): String = textOf(fieldOf(value, key))
 
   private def fieldOf(value: JsonValue, key: String): JsonValue =
-    fieldsOf(value).getOrElse(key, throw new IllegalArgumentException(s"$value has no field $key"))
+    fieldsOf(value).getOrElse(key, throw new IllegalArgumentException(s"$value does not have a field $key"))
 }

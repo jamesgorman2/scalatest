@@ -20,7 +20,8 @@ private[mill] trait TestCommandBuild[M] {
 
   /**
    * Runs every module's tests together, each inside its `ModuleRun`, and gives the failure message of each module run
-   * whose module failed. A `ModuleRun` may refuse its body: it then runs none of the module's tests and returns at once.
+   * whose module failed. A `ModuleRun` may refuse its body: it then does not run any of the module's tests, and returns
+   * at once.
    */
   def run(moduleRuns: Seq[ModuleRun[M]], classGlobs: Seq[ClassGlob], consolidation: Consolidation): ModuleRun[M] => Option[String]
 

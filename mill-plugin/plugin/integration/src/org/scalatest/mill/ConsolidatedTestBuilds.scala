@@ -82,7 +82,7 @@ final class ConsolidatedTestDefinition private (build: FixtureBuild, name: Conso
   def add(argument: OutputArgument): Unit =
     build.editBuild { text =>
       val start = text.indexOf(ConsolidatedTestDefinition.opening(name, ConsolidatedTestParents.onlyTheConsolidatedTestTrait))
-      require(start >= 0, s"the build file holds no ConsolidatedTest module ${name.value}:\n$text")
+      require(start >= 0, s"the build file does not hold a ConsolidatedTest module ${name.value}:\n$text")
       val endOfArguments = text.indexOf(ConsolidatedTestDefinition.closing, start)
       text.patch(endOfArguments, argument.code, 0)
     }

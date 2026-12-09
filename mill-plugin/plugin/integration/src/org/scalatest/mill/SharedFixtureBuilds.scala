@@ -46,7 +46,7 @@ trait SharedFixtureBuilds extends FixtureBuilds with BeforeAndAfterAll { this: S
     }
 
   // For a build whose scenarios all fail before any test starts: `scalatest/test` deletes the file whatever it holds,
-  // so no earlier evaluation of `scalatest/test` need run to leave it.
+  // so an earlier evaluation of `scalatest/test` does not need to run to leave it.
   protected def sharedFixtureBuildWithAPlainFileAtTheReport(fixture: FixtureName, setUp: FixtureBuild => Unit): SharedFixtureBuild =
     sharedFixtureBuildRestoringTheFileAtTheReport(fixture) { build =>
       setUp(build)

@@ -37,7 +37,7 @@ private[mill] final class TestCommandWorld private (
     requireTheBuildNotMade()
     require(
       modulesToSelectAmong.isEmpty || moduleSelection.isDefined,
-      "a world made by withSuites selects among the modules of its suites, and takes no other modules"
+      "a world made by withSuites selects among the modules of its suites, and does not take other modules"
     )
     modulesOfTheBuild ++= modulesToSelectAmong
     suitesOfTheBuild ++= suites.map((module, moduleSuites) => ModuleName(module) -> moduleSuites)
@@ -76,7 +76,7 @@ private[mill] object TestCommandWorld {
   }
 
   /**
-   * A world with no suites, in which the run of a module whose tests have not started is entered once the root has a
+   * A world without suites, in which the run of a module whose tests have not started is entered once the root has a
    * failure, as Mill's executor can start a task after its evaluation throws.
    */
   def enteringNotStartedModulesAfterTheFailure(): TestCommandWorld =

@@ -52,7 +52,7 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   private def replaceIn(file: os.Path, description: String)(from: String, to: String): Unit =
     FixtureBuild.edit(file) { text =>
-      withClue(s"$description holds no $from:\n$text\n") {
+      withClue(s"$description does not hold $from:\n$text\n") {
         text should include(from)
       }
       text.replace(from, to)
@@ -88,7 +88,7 @@ final class FixtureBuild(tester: IntegrationTester) {
           case -1 => -1
           case offset => coreModuleStart + offset
         }
-      require(dependencies >= 0, s"the build file holds no $coreModule module whose test module's dependency line is $testModuleDependencies:\n$build")
+      require(dependencies >= 0, s"the build file does not hold a $coreModule module whose test module's dependency line is $testModuleDependencies:\n$build")
       val afterDependencies = dependencies + testModuleDependencies.length
       build.take(afterDependencies) + members.map("\n    " + _).mkString + build.drop(afterDependencies)
     }
@@ -159,12 +159,13 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def compile(): Unit = requireCompiled(tryCompile().eval)
 
-  // `resolve _` compiles the build and runs nothing, so a later command's output holds no compile messages.
+  // `resolve _` compiles the build and does not run anything, so a later command's output does not hold compile
+  // messages.
   def tryCompile(): MillCommandResult = runMill("resolve", "_")
 
   /**
-   * Compiles the test modules, so that an evaluation of `scalatest/test` after it compiles nothing and captures no compiler output
-   * against them.
+   * Compiles the test modules, so that an evaluation of `scalatest/test` after it does not compile anything and does
+   * not capture compiler output against them.
    */
   def compileTestModules(modules: String*): Unit =
     requireCompiled(tester.eval(FixtureBuild.oneCommandLineOf(modules.map(module => s"$module.compile"))))

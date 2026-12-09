@@ -16,7 +16,7 @@ final class MillExecutionSpec extends AnyWordSpec with should.Matchers {
     "the execution has no failFast field" should {
       "fail, naming the execution's class" in {
         val thrown = the[IllegalStateException] thrownBy MillExecution.copyWithFailFastOff(MillExecutionSpec.ExecutionWithoutFailFast(threadCount = 4))
-        thrown.getMessage shouldBe s"${classOf[MillExecutionSpec.ExecutionWithoutFailFast].getName} has no failFast field"
+        thrown.getMessage shouldBe s"${classOf[MillExecutionSpec.ExecutionWithoutFailFast].getName} does not have a failFast field"
       }
     }
   }

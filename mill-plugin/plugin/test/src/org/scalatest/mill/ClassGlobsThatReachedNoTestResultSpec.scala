@@ -29,7 +29,7 @@ final class ClassGlobsThatReachedNoTestResultSpec extends AnyFeatureSpec with Gi
 
   Feature("Failure for class globs that reached no test result") {
     // Where class globs are given, the failure for class globs that reached no test result is attached to a module
-    // once every test worker of the module has ended and no run of the module has reported a test result.
+    // once every test worker of the module has ended and the module's runs have not reported a test result.
     // The failure for class globs that reached no test result is left out where:
     //   - laying out the files of a fork group of the module, or starting or running a test worker of the module, failed; or
     //   - a test worker of the module ended without writing its result and, once every test worker of the module has ended, either:

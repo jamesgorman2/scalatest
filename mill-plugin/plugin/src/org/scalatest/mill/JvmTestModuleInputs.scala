@@ -50,7 +50,7 @@ private[mill] final case class JvmTestModuleInputs(
       forkEnv,
       testSandboxWorkingDir,
       forkWorkingDir,
-      // `scalatest/test` writes no JUnit XML report, whatever the module's `testReportXml`.
+      // `scalatest/test` does not write a JUnit XML report, whatever the module's `testReportXml`.
       None,
       javaHome,
       testParallelism,

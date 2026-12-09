@@ -8,9 +8,9 @@ import mill.javalib.BoundDep
 
 private[mill] object ModuleCheckTask {
 
-  // The check evaluates no compile, so that no module's tests wait on another module's compile. `resolution` fetches
-  // no artifact, unlike the `classpath` that `resolvedRunMvnDeps` calls. It also takes none of the runtime resolution
-  // parameters, so the root dependency names the runtime configuration itself.
+  // The check does not evaluate a compile, so that a module's tests do not wait on another module's compile.
+  // `resolution` does not fetch an artifact, unlike the `classpath` that `resolvedRunMvnDeps` calls. It also does not
+  // take any of the runtime resolution parameters, so the root dependency names the runtime configuration itself.
   def of(testModule: MillTestModule): Task[ModuleCheck] =
     Task.Anon {
       val runtimeDependency =

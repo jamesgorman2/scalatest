@@ -20,7 +20,8 @@ final class OutputArgumentsSpec
       whenInvokedWith(world)("-o")
 
       stdoutShouldHoldNoConsolidatedOutput(Then, world)
-      // An evaluation of `scalatest/test` that failed before any test started would also hold no consolidated output on stdout.
+      // An evaluation of `scalatest/test` that failed before any test started would not hold consolidated output on
+      // stdout either.
       shouldHaveRun(world, "adds two numbers")
     }
 
@@ -86,7 +87,8 @@ final class OutputArgumentsSpec
         whenInvokedWith(world)(s"-o$character")
 
         stdoutShouldHoldNoConsolidatedOutput(Then, world)
-        // An evaluation of `scalatest/test` that failed before any test started would also hold no consolidated output on stdout.
+        // An evaluation of `scalatest/test` that failed before any test started would not hold consolidated output on
+        // stdout either.
         shouldHaveRun(world, "pushes")
       }
     }

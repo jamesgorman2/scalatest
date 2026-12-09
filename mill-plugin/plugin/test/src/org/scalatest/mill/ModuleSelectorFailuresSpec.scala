@@ -27,8 +27,8 @@ final class ModuleSelectorFailuresSpec
       result.isLeft shouldBe true
       world.build.askedToRun shouldBe empty
 
-      And("the console holds scalatest/test's rejection: Module selector nosuch.test resolves to no module: ")
-      failureMessageOf(result) should include("Module selector nosuch.test resolves to no module: ")
+      And("the console holds scalatest/test's rejection: Failed to resolve nosuch.test: ")
+      failureMessageOf(result) should include("Failed to resolve nosuch.test: ")
 
       And("the console holds no line of human-readable output")
       world.testCommand.stdout shouldBe empty

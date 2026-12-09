@@ -48,7 +48,7 @@ private[mill] final class SampleJvmModules {
 
   def folderOf(module: ModuleName): Path = TestCommandUnderTest.modulesFolder.resolve(module.value)
 
-  /** The module's tests run into a consolidation that has then ended, with no class glob and no ScalaTest argument. */
+  /** The module's tests run into a consolidation that has then ended, without a class glob or a ScalaTest argument. */
   def consolidationAfterRunning(module: ModuleName): ConsolidationUnderTest = {
     val consolidationUnderTest = new ConsolidationUnderTest(() => clock.now())
     jvmTestModuleRun(module, RunArguments.from(Nil, Nil), Nil, folderOf(module)).execute(consolidationUnderTest.consolidation)
@@ -67,7 +67,7 @@ private[mill] final class SampleJvmModules {
   }
 
   private def sampleModule(module: ModuleName): SampleJvmModule =
-    modules.getOrElse(module, throw new IllegalArgumentException(s"the build has no module ${module.value}"))
+    modules.getOrElse(module, throw new IllegalArgumentException(s"the build does not have the module ${module.value}"))
 
   /** A build that selects and checks the modules added so far, and runs each module's `JvmTestModuleRun` inside its `ModuleRun`. */
   private def build: TestCommandBuild[Unit] =

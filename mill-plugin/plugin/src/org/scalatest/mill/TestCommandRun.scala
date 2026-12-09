@@ -13,8 +13,8 @@ import scala.util.control.NonFatal
 /**
  * @param capture the capture of the output of the tasks that `scalatest/test` runs, whose phase this run drives
  * @param withPartialLinesPassed passes on the partial lines of the streams of `scalatest/test` itself, then runs the
- *                               action it is given, as `TestCommandStream.withPartialLinesPassed` does. Call it
- *                               holding no lock: each stream's lock comes before the capture's.
+ *                               action it is given, as `TestCommandStream.withPartialLinesPassed` does. Do not
+ *                               call it while holding a lock: each stream's lock comes before the capture's.
  * @param workspaceRoot the folder a relative output file path resolves against
  * @param clearedModuleFolder removes a module's folder with all it holds, creates it again, empty, and gives its path
  */
@@ -105,7 +105,7 @@ private[mill] object TestCommandRun {
    *
    * The capture is told under the locks of the evaluation's own streams, just after their partial lines are passed
    * on. The part of a line written before the start therefore reaches the console, and the part written before the end
-   * is captured. No other write of those streams reaches the capture between the partial lines and the phase change.
+   * is captured. Other writes of those streams do not reach the capture between the partial lines and the phase change.
    *
    * Where the execution returns or throws before the consolidation starts, the capture sends the writes it holds to the
    * console. Where it throws after the consolidation starts and before it ends, the capture sends every later write to
@@ -155,7 +155,7 @@ private[mill] object TestCommandRun {
     def attachCheckFailures(failedChecks: Seq[FailedModuleCheck]): Unit =
       failedChecks.foreach(failedCheck => attachModuleFailure(failedCheck.module, Some(failedCheck.message)))
 
-    /** @return what the build's run gave, or none where it threw or was not called */
+    /** @return what the build's run gave, or `None` where it threw or was not called */
     def runTests(build: TestCommandBuild[M], classGlobs: Seq[ClassGlob]): Option[ModuleRun[M] => Option[String]] =
       // After a root failure the gate refuses every module run, so the build's run would only evaluate the inputs of
       // modules whose tests cannot start.
@@ -182,12 +182,12 @@ private[mill] object TestCommandRun {
     // A module run's failure is known only once the run has ended, so every failure is read after this wait.
     def awaitStartedModuleRuns(): Unit = gate.awaitEnd(moduleRuns)
 
-    // A module's tests attach no failure where they throw or where the build skips them after an upstream failure, so
-    // the evaluation attaches it here.
+    // A module's tests do not attach a failure where they throw or where the build skips them after an upstream
+    // failure, so the evaluation attaches it here.
     def attachModuleRunFailures(runFailures: Option[ModuleRun[M] => Option[String]]): Unit = {
       // Every failure is read before any is attached, so a root failure while reading one module's failure gives
-      // `testsDidNotRunFailure` to every module whose tests never started and that has no failure of its own, whatever
-      // order the modules are read in.
+      // `testsDidNotRunFailure` to every module whose tests never started and that does not have a failure of its own,
+      // whatever order the modules are read in.
       val failuresRead = moduleRuns.map(moduleRun => readFailure(moduleRun, runFailures))
       val rootFailedBeforeAttaching = rootFailureAttached
       failuresRead.foreach(failureRead => attachModuleFailure(failureRead.moduleName, failureRead.failureToAttach(rootFailedBeforeAttaching)))
@@ -222,7 +222,7 @@ private[mill] object TestCommandRun {
   /**
    * Called only after the evaluation has waited for every module run that the gate started to end.
    *
-   * @param runFailures what the build's run gave, or none where it threw or was not called
+   * @param runFailures what the build's run gave, or `None` where it threw or was not called
    */
   private def failureOf[M](moduleRun: ModuleRun[M], runFailures: Option[ModuleRun[M] => Option[String]]): Option[String] =
     moduleRun.state match {
@@ -238,7 +238,8 @@ private[mill] object TestCommandRun {
 
     def moduleName: ModuleName = moduleRun.module.name
 
-    // A module's own failure always wins. A module with none gets `testsDidNotRunFailure` only where both hold:
+    // A module's own failure always wins. A module that does not have one gets `testsDidNotRunFailure` only where both
+    // hold:
     // - the root failed before any module's failure was attached; otherwise the build, not the root, left it unrun;
     // - the gate never started the module's run; otherwise its tests have their own outcomes.
     def failureToAttach(rootFailed: Boolean): Option[String] =

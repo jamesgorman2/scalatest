@@ -132,7 +132,7 @@ final class OutputCapturedOutsideARunSpec
       info("Mill writes the line `[error] <task> task failed`, such as `[error] app.test.compile task failed`, for each named task that fails in the check or in the evaluation of the tests.")
 
       // Bound at `NestedTaskLines`: the console shows each write that `NestedTaskLines` passes on, so a line it drops
-      // reaches neither the capture nor Mill's console.
+      // does not reach the capture or Mill's console.
       Scenario("Mill's line that a compile failed is withheld from Mill's console") {
         val world = givenTheAppAndLibBackground(TaskOutputWorld.showingEachNestedTaskWriteOnTheConsole())
         priyaIsRunningScalatestTestOn(Given, world.startScalatestTestOn, "app.test")

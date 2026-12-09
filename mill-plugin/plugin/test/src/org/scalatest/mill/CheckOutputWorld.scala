@@ -31,7 +31,7 @@ private[mill] final class CheckOutputWorld extends MillsConsoleDriver with JvmTe
     execute(buildOfTheModules)
   }
 
-  /** The check finds that no selected module can run. */
+  /** The check finds that the selected modules cannot run. */
   def evaluateScalatestTestThatStopsBeforeTheConsolidationStarts(): Unit =
     execute(new RecordingTestCommandBuild(selectedJvmModules, checks = selection.map(_ -> CheckOutputWorld.checkWithoutThisRelease).toMap))
 

@@ -46,5 +46,6 @@ private[mill] final class JsonOutputNode(fields: Map[String, JsonValue]) {
 
   def keysHeld(keys: String*): Seq[String] = keys.filter(holds)
 
-  def field(key: String): JsonValue = fields.getOrElse(key, throw new IllegalArgumentException(s"the node has no field $key"))
+  def field(key: String): JsonValue =
+    fields.getOrElse(key, throw new IllegalArgumentException(s"the node does not have a field $key"))
 }

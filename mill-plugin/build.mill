@@ -69,8 +69,8 @@ object plugin extends PluginScalaModule, PublishModule {
 
   // Compiles against the Mill and os-lib classes that the plugin compiles against. Scala needs the parameter types of
   // every overload to resolve a call, so without them a test cannot call the `String` form of a method whose inline
-  // overloads take a Mill or os-lib type. Runs with no os-lib and no Mill beyond `mill-core-api-daemon` and its
-  // dependencies.
+  // overloads take a Mill or os-lib type. The tests do not run with os-lib, or with any of Mill beyond
+  // `mill-core-api-daemon` and its dependencies.
   object test extends SharedStepsTests {
     def compileMvnDeps: T[Seq[Dep]] = Task { plugin.compileMvnDeps() }
     // The plugin depends on Mill compile-only, so the unit tests, which build Mill's `Result.SerializedException`, add

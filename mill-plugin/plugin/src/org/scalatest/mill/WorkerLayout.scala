@@ -91,7 +91,7 @@ private[mill] object WorkerLayout {
   ): Either[WorkerLayoutFailure, WorkerLayout] = {
     val keptForkGroups = forkGroups.map(_.filter(ClassGlob.keeping(classGlobs)).filter(discovered))
     // As Mill 1.3.1 does, workers get folders of their own under test parallelism unless the module queues exactly one
-    // test class; a module that queues none still gets them.
+    // test class; a module that does not queue any still gets them.
     val workersPerGroup =
       if (testParallelism && keptForkGroups.map(_.size).sum != 1)
         WorkersPerGroup.UpToJobsInOwnFolders(jobs)
@@ -140,10 +140,10 @@ private[mill] object WorkerLayout {
       PlannedForkGroup(forkGroup, label, folder, classes, workers)
     }
     groupsToRun match {
-      // As Mill 1.3.1's `testOnly` does, class globs that keep no class start no worker.
+      // As Mill 1.3.1's `testOnly` does, class globs that do not keep a class do not start a worker.
       case Seq() if classGlobs.nonEmpty => Left(new ClassGlobsKeepNoTestClass(classGlobs))
-      // As Mill does, when no fork group has a class, fork group 0 runs with none, so the framework's setup and
-      // teardown still run.
+      // As Mill does, when the fork groups do not have any class, fork group 0 runs without one, so the framework's
+      // setup and teardown still run.
       case Seq() => Right(WorkerLayout(Seq(forkGroupOf(Nil, 0, ForkGroupLabel.of(0, 1), PathUnderModule()))))
       case Seq((classes, position)) => Right(WorkerLayout(Seq(forkGroupOf(classes, position, ForkGroupLabel.of(0, 1), PathUnderModule()))))
       case groups =>

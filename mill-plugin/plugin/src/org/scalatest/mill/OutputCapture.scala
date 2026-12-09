@@ -48,8 +48,8 @@ private[mill] final class OutputCapture(charset: Charset) {
 
   def stopAndTakeLines(): Seq[CapturedLine] =
     synchronized {
-      // Each append takes this lock too, so no write lands between ending the streams and stopping, and none is cut
-      // part-way.
+      // Each append takes this lock too, so a write does not land between ending the streams and stopping, and is not
+      // cut part-way.
       endStreams()
       val lines = held.toSeq
       stopCapturing()

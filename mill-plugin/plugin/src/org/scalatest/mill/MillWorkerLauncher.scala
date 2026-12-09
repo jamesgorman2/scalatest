@@ -22,8 +22,8 @@ private[mill] final class MillWorkerLauncher(
     workerLog: TickerDroppingLogger
 ) extends WorkerLauncher {
 
-  // An anonymous task's context has no `dest`, and in Mill 1.3.1 test discovery reads `dest`. This context gives
-  // discovery the module folder, where `scalatest/test` places every worker path, as its `dest`.
+  // An anonymous task's context does not have a `dest`, and in Mill 1.3.1 test discovery reads `dest`. This context
+  // gives discovery the module folder, where `scalatest/test` places every worker path, as its `dest`.
   private val ctx: TaskCtx = new ModuleFolderTaskCtx(taskCtx, moduleFolder)
 
   def discover(stdout: PrintStream, stderr: PrintStream): Set[TestClassName] =

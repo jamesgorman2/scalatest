@@ -7,8 +7,8 @@ private[mill] enum ModuleSelectorFailure {
   def line: String =
     this match {
       case NoTestModule(selector) =>
-        s"Module selector ${selector.text} resolves to no test module"
+        s"Module selector ${selector.text} does not resolve to a test module"
       case Unresolved(selector, error) =>
-        s"Module selector ${selector.text} resolves to no module: $error"
+        s"Failed to resolve ${selector.text}: $error"
     }
 }

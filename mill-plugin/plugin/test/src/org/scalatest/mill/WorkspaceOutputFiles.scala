@@ -17,7 +17,10 @@ private[mill] final class WorkspaceOutputFiles {
 
   def pathOf(file: String): Path = TestCommandUnderTest.workspaceRoot.resolve(file)
 
-  /** Adds a file that exists before `scalatest/test`, which `scalatest/test` may delete, and inside which no path can be written. */
+  /**
+   * Adds a file that exists before `scalatest/test`, which `scalatest/test` may delete, and inside which a path cannot
+   * be written.
+   */
   def addFile(file: String): Unit = filesBeforeScalatestTest += pathOf(file)
 
   def addFolderHolding(folder: String, entries: String*): Unit = entriesOfFolders(pathOf(folder)) = entries.toSet
@@ -42,7 +45,7 @@ private[mill] final class WorkspaceOutputFiles {
     entriesOfFolders.get(path).exists(_.contains(entry)) && !targets.deleted.contains(path) && !targets.written.contains(path)
   }
 
-  def text(file: String): String = targets.written.getOrElse(pathOf(file), Assertions.fail(s"no output was written to $file"))
+  def text(file: String): String = targets.written.getOrElse(pathOf(file), Assertions.fail(s"output was not written to $file"))
 
   def linesWithoutColourOrIndent(file: String): Seq[String] =
     HumanReadableLines.withoutColourOrIndent(text(file).split(TestCommandUnderTest.lineSeparator).toSeq)

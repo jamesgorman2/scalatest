@@ -47,7 +47,7 @@ final class EvaluatedTasksSpec extends AnyWordSpec with should.Matchers {
 
 private object EvaluatedTasksSpec {
 
-  /** Tasks keyed by their names, except those in `unnamed`, which have none. */
+  /** Tasks keyed by their names, except those in `unnamed`, which do not have one. */
   def evaluated(
       outcomes: Map[String, TaskOutcome],
       inputs: String => Seq[String] = lookup(Map.empty),
@@ -55,6 +55,6 @@ private object EvaluatedTasksSpec {
   ): EvaluatedTasks[String] =
     new EvaluatedTasks(outcomes, inputs, task => Option.when(!unnamed.contains(task))(TaskName(task)))
 
-  /** Each task's inputs, looked up in `inputs`; a task not in it has none. */
+  /** Each task's inputs, looked up in `inputs`; a task not in it does not have any. */
   def lookup(inputs: Map[String, Seq[String]]): String => Seq[String] = inputs.getOrElse(_, Nil)
 }

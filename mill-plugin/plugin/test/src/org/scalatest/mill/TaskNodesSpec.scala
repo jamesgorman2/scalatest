@@ -10,7 +10,7 @@ final class TaskNodesSpec extends AnyWordSpec with should.Matchers {
 
   private val libTest: ModuleName = ModuleName("lib.test")
 
-  /** Tasks labelled by their names; a task missing from `inputs` has none. */
+  /** Tasks labelled by their names; a task missing from `inputs` does not have any. */
   private def taskNodes(ownTasks: Map[ModuleName, Seq[String]], inputs: Map[String, Seq[String]] = Map.empty): TaskNodes[String] =
     new TaskNodes(ownTasks, inputs.getOrElse(_, Nil), TaskLabel(_))
 

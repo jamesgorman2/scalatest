@@ -22,7 +22,7 @@ private[mill] final class WorkerRun(
   private var readerState: WorkerRun.ReaderState = WorkerRun.ReaderState.NotStarted
 
   def start(startWorker: (() => Unit) => Future[WorkerProcess]): Unit = {
-    // The reader starts when the worker starts, so a worker Mill has not yet scheduled holds no reader thread.
+    // The reader starts when the worker starts, so a worker Mill has not yet scheduled does not hold a reader thread.
     started = WorkerRun.abandoningOnThrow(abandon())(Try(startWorker(() => startReading())))
     started match {
       case Success(workerEnd) => workerEnd.onComplete(tellReaderOfEnd)(using ExecutionContext.parasitic)
@@ -90,7 +90,7 @@ private[mill] final class WorkerRun(
   private def closeReader(): Boolean =
     synchronized {
       // Once the reader is closed, a worker starting late, as when Mill runs an async body after the task is cancelled,
-      // starts no reader.
+      // does not start a reader.
       readerState = readerState.afterClosing
       readerState == WorkerRun.ReaderState.ClosedAfterStarting
     }
@@ -152,7 +152,7 @@ private[mill] object WorkerRun {
     process match {
       case WorkerProcess.EndedWithResult => run.workerEnded(wroteResult = true)
       case WorkerProcess.EndedWithoutResult => run.workerEnded(wroteResult = false)
-      // A worker that started no process wrote no result and has no run to tell.
+      // A worker that did not start a process did not write a result and does not have a run to tell.
       case WorkerProcess.NotStarted => ()
     }
 

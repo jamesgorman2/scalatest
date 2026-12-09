@@ -8,13 +8,13 @@ import scala.collection.mutable
 /**
  * One of the streams of an evaluation of `scalatest/test` itself. Passes `capture` each whole line written to it as
  * one write, with its line ending. `TestCommandStream.withPartialLinesPassed` passes the bytes written since the last
- * line ending, and bytes written after it start a new line. `end` passes a last line that has no line ending. After
- * `end`, each write is passed on at once as one write, so a pool thread or subprocess that writes after the
- * evaluation's body has ended loses no bytes.
+ * line ending, and bytes written after it start a new line. `end` passes a last line that does not have a line
+ * ending. After `end`, each write is passed on at once as one write, so a pool thread or subprocess that writes
+ * after the evaluation's body has ended does not lose any bytes.
  *
  * This stream holds its lock from taking a write's bytes until `capture` has taken every line cut from them, so a line
  * cut before `withPartialLinesPassed` takes the lock reaches the capture before its action runs. This stream's lock
- * therefore comes before the capture's lock. Nothing run under the capture's lock writes to this stream.
+ * therefore comes before the capture's lock. Code run under the capture's lock does not write to this stream.
  */
 private[mill] final class TestCommandStream(stream: LineStream, lineText: TaskLineText, capture: TaskOutputCapture) extends OutputStream {
 
@@ -61,7 +61,7 @@ private[mill] object TestCommandStream {
 
   /**
    * Takes `stdout`'s lock, then `stderr`'s, passes on both streams' partial lines, runs `action` and releases both
-   * locks. No other write of either stream reaches the capture while `action` runs. Only this method takes both
+   * locks. Other writes of either stream do not reach the capture while `action` runs. Only this method takes both
    * streams' locks, always in this order.
    */
   def withPartialLinesPassed[A](stdout: TestCommandStream, stderr: TestCommandStream)(action: => A): A =

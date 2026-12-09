@@ -29,8 +29,8 @@ final class SelectedModulesScalatestTestCannotRunSpec
         Then,
         result,
         "naming the module selectors util and tool",
-        "Module selector util resolves to no test module",
-        "Module selector tool resolves to no test module"
+        "Module selector util does not resolve to a test module",
+        "Module selector tool does not resolve to a test module"
       )
 
       shouldStartNoTestAndWriteNoConsolidatedOutput(world, report)

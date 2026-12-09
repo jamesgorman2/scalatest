@@ -8,7 +8,7 @@ import org.scalatest.mill.TaskOutputCapture.Phase
 /**
  * Decides what happens to each write that an evaluation of `scalatest/test` makes through its nested tasks or its own
  * streams. By the consolidation's phase, the whole write is held, captured against its node, or shown on the console.
- * A captured write's lines are added in order, with no other write's lines between them.
+ * A captured write's lines are added in order, and the lines of other writes do not come between them.
  *
  * Lock order: every method takes this capture's lock first, then the consolidation's or the console's.
  */

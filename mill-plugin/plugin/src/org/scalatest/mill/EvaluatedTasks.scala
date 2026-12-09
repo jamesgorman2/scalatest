@@ -1,7 +1,7 @@
 package org.scalatest.mill
 
 /**
- * @param outcomes the outcome of each task that succeeded or failed; a task the evaluation skipped has none
+ * @param outcomes the outcome of each task that succeeded or failed; a task the evaluation skipped does not have one
  * @tparam T the build's handle on a task
  */
 private[mill] final class EvaluatedTasks[T](outcomes: Map[T, TaskOutcome], inputs: T => Seq[T], name: T => Option[TaskName]) {

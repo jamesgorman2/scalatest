@@ -99,8 +99,8 @@ object RefusedConsolidatedTestsCompile {
 
 trait RefusedConsolidatedTestBuilds extends ConsolidatedTestBuilds { this: should.Matchers =>
 
-  // The compiler's override checks report every refused definition in one compile. Nothing else in the build uses a
-  // definition's names. So the near-copies compiling shows that each refused definition fails only because of its
+  // The compiler's override checks report every refused definition in one compile. The rest of the build does not use
+  // a definition's names. So the near-copies compiling shows that each refused definition fails only because of its
   // reserved name or its test module trait.
   protected def compileWithEveryRefusedDefinition(build: FixtureBuild): RefusedConsolidatedTestsCompile = {
     val definitions = RefusedConsolidatedTestDefinition.values.toSeq
@@ -115,7 +115,7 @@ trait RefusedConsolidatedTestBuilds extends ConsolidatedTestBuilds { this: shoul
 
   private def linesOf(buildText: String, code: String): Range = {
     val start = buildText.indexOf(code)
-    require(start >= 0, s"the build file holds no definition\n$code\n:\n$buildText")
+    require(start >= 0, s"the build file does not hold the definition\n$code\n:\n$buildText")
     val firstLine = buildText.take(start).count(_ == '\n') + 1
     firstLine until firstLine + code.linesIterator.size
   }

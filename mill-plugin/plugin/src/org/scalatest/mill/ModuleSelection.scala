@@ -15,7 +15,7 @@ private[mill] final case class ModuleSelection[M](resolvedSelectors: Seq[Resolve
 
 private[mill] object ModuleSelection {
 
-  /** @param resolve the modules a selector resolves to, or the build's error where it resolves to none */
+  /** @param resolve the modules a selector resolves to, or the build's error where it does not resolve to any */
   def from[M](
       moduleSelectors: Seq[ModuleSelectorArgument],
       resolve: ModuleSelectorArgument => Either[String, Seq[ResolvedModule[M]]]

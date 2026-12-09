@@ -106,7 +106,7 @@ private[mill] final class RecordingTestCommandBuild(
   def withModule(module: SelectedModule[Unit], check: ModuleCheck): RecordingTestCommandBuild =
     copy(modules = modules :+ module, checks = checks.updated(module.name, check))
 
-  /** This build, also holding the JVM module `name`, whose check finds no ScalaTest among its dependencies. */
+  /** This build, also holding the JVM module `name`, whose check does not find ScalaTest among its dependencies. */
   def withModuleNotTestingWithScalaTest(name: String): RecordingTestCommandBuild =
     withModule(RecordingTestCommandBuild.jvmModule(name), ModuleCheck(Nil, Set.empty))
 
@@ -152,7 +152,7 @@ private[mill] final class RecordingTestCommandBuild(
 
   /** This build, in which the test `test` of its suites, each time it runs, first does what `effect` does. */
   def withTestAlsoRunning(test: String)(effect: => Unit): RecordingTestCommandBuild = {
-    require(suites.values.flatten.exists(_.tests.exists(_.name == test)), s"the build holds no test $test")
+    require(suites.values.flatten.exists(_.tests.exists(_.name == test)), s"the build does not hold the test $test")
     def alsoRunningIn(moduleSuites: Seq[SampleSuite]): Seq[SampleSuite] =
       moduleSuites.map(sample => sample.copy(tests = sample.tests.map(existing => if (existing.name == test) existing.alsoRunning(effect) else existing)))
     copy(suites = suites.view.mapValues(alsoRunningIn).toMap)
@@ -160,7 +160,7 @@ private[mill] final class RecordingTestCommandBuild(
 
   /** This build, in which the test `test` of the suite `suite` fails. */
   def withTestFailing(suite: String, test: String): RecordingTestCommandBuild = {
-    require(suites.values.flatten.exists(_.name == suite), s"the build holds no suite $suite")
+    require(suites.values.flatten.exists(_.name == suite), s"the build does not hold the suite $suite")
     def failingIn(moduleSuites: Seq[SampleSuite]): Seq[SampleSuite] =
       moduleSuites.map(sample => if (sample.name == suite) sample.withTestFailing(test) else sample)
     copy(suites = suites.view.mapValues(failingIn).toMap)

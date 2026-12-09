@@ -14,7 +14,7 @@ final case class SampleTestSource(name: String, tag: Option[SampleTag]) {
 
   def failing: String = withBody("""fail("fails as the scenario asks")""")
 
-  // The several-modules fixture's suites tag none of their tests.
+  // The several-modules fixture's suites do not tag any of their tests.
   def untagged: SampleTestSource = copy(tag = None)
 }
 

@@ -7,7 +7,7 @@ import mill.api.EvaluatorProxy
  * Builds an `Evaluator` over a copy of the command's `mill.exec.Execution` with `failFast` off, so that one `execute`
  * keeps going after a task fails, whether or not Mill's `--keep-going` is given.
  *
- * Neither `mill.eval` nor `mill.exec` is on a build's compile class path, and `EvaluatorImpl.execution` is a
+ * `mill.eval` and `mill.exec` are not on a build's compile class path, and `EvaluatorImpl.execution` is a
  * `private val`, so every step is reflective. A Mill release that renames or reshapes any of them fails here at run
  * time.
  */

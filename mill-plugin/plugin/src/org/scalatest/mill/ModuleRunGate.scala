@@ -29,7 +29,7 @@ private[mill] final class ModuleRunGate {
       notifyAll()
     }
 
-  /** Parks the calling thread until none of the module runs is running. */
+  /** Parks the calling thread while any of the module runs is running. */
   def awaitEnd(moduleRuns: Seq[ModuleRun[?]]): Unit =
     synchronized {
       while (moduleRuns.exists(_.isRunning))

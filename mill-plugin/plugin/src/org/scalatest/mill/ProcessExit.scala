@@ -13,7 +13,7 @@ private[mill] final case class ProcessState(alive: Boolean, startTime: Option[In
 
 private[mill] object ProcessExit {
 
-  /** The state of the process with a PID, or `None` when the OS knows no process with that PID. */
+  /** The state of the process with a PID, or `None` when the OS does not know of any process with that PID. */
   type ProcessLookup = Pid => Option[ProcessState]
 
   val processHandleLookup: ProcessLookup = pid =>

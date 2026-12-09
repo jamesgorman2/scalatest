@@ -14,5 +14,5 @@ enum LineStream {
     }
 }
 
-/** One write by a task, unchanged: zero or more lines, the last of which may have no line ending. */
+/** One write by a task, unchanged: zero or more lines, the last of which might not have a line ending. */
 final case class TaskWrite(bytes: ArraySeq[Byte], stream: LineStream)

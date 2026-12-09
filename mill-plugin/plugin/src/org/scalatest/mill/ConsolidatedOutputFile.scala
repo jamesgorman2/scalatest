@@ -15,7 +15,7 @@ private[mill] final case class ConsolidatedOutputFile(path: Path, letter: Output
     if (Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS)) {
       Left(TestCommandFailure.OutputPathIsFolder(this))
     } else if (hasParentOtherThanFolder) {
-      // A path whose parent is not a folder holds nothing to delete.
+      // A path whose parent is not a folder does not hold anything to delete.
       Right(())
     } else {
       Try(Files.deleteIfExists(path)).toEither.left

@@ -33,11 +33,11 @@ private[mill] final class EventLogReader(
     endWorker(if (process.started) EventLogReader.WorkerEnd.StartedAProcess else EventLogReader.WorkerEnd.StartedNoProcess)
 
   // Ends the wait for the event log file without showing that the worker started a process that has ended. A reader
-  // that then finds no event log file adds no process that ended before any run existed in it.
+  // that then does not find an event log file does not add a process that ended before any run existed in it.
   def workerEndIsUnknown(): Unit = endWorker(EventLogReader.WorkerEnd.Unknown)
 
   // A failure while reading a run still gives the run, so that the worker's end reaches it. A fatal error is rethrown.
-  // A reader that was never started has added nothing.
+  // A reader that was never started has not added anything.
   def awaitStreamEnd(): EventLogReader.StreamEnd = {
     thread.join()
     if (!reading.isDone)
@@ -54,7 +54,7 @@ private[mill] final class EventLogReader(
   private def read(): EventLogReader.StreamEnd =
     awaitEventLogFile() match {
       case EventLogReader.EventLogFileArrival.Appeared => {
-        // `addRun` rethrows what its callback throws, and then returns no run.
+        // `addRun` rethrows what its callback throws, and then does not return a run.
         var readFailure = Option.empty[Throwable]
         val run = addRun(feed => readFailure = Try(readRun(feed)).failed.toOption)
         EventLogReader.StreamEnd(addedRun = Some(run), failure = readFailure)

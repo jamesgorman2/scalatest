@@ -4,7 +4,7 @@ import mill.api.Result
 
 private[mill] final case class ThrownException(className: String, message: Option[String], cause: Option[ThrownException]) {
 
-  // The exception's message, as Mill writes a task's error, or its class name where it has none, such as an
+  // The exception's message, as Mill writes a task's error, or its class name where it does not have one, such as an
   // `ExceptionInInitializerError`. Each cause follows, since a cause can carry what went wrong.
   def error: String = (message.getOrElse(className) +: causes.map(cause => s"caused by ${cause.description}")).mkString(", ")
 

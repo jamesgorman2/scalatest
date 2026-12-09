@@ -9,7 +9,7 @@ trait JsonKind {
 object JsonKind {
 
   def from[K <: JsonKind](json: String, kinds: Array[K], kindName: String): K =
-    kinds.find(_.json == json).getOrElse(throw new IllegalArgumentException(s"No $kindName $json"))
+    kinds.find(_.json == json).getOrElse(throw new IllegalArgumentException(s"the ${kindName}s do not include $json"))
 }
 
 enum NodeKind(val json: String) extends JsonKind {

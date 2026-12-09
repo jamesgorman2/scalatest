@@ -33,7 +33,7 @@ final class MillBspServerSpec extends AnyFeatureSpec with GivenWhenThen with sho
         val coreTest = buildTargets.result
           .map(_.named("core.test"))
           .filterNot(_.isEmpty)
-          .getOrElse(fail(s"no build target is named core.test in ${buildTargets.recorded}"))
+          .getOrElse(fail(s"the build targets in ${buildTargets.recorded} do not include one named core.test"))
         val scalaTestClasses = session.scalaTestClasses(coreTest)
         val jvmTestEnvironment = session.jvmTestEnvironment(coreTest)
         val test = session.test(coreTest)

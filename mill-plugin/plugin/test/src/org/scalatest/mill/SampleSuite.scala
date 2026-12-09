@@ -8,7 +8,8 @@ import org.scalatest.consolidation.RunEvent
 import org.scalatest.events.TestClassName
 
 /**
- * @param failureWhenRun runs the test, and gives the message it fails with, or none where it succeeds
+ * @param failureWhenRun runs the test, and gives the message it fails with, or does not give a message where it
+ *                       succeeds
  * @param tags the test's tags, such as `samples.Slow`
  */
 private[mill] final class SampleTest(
@@ -65,7 +66,7 @@ private[mill] final case class SampleSuite(name: String, tests: Seq[SampleTest])
 
   /** This suite, with `test` in place of its test of the same name. */
   def withTest(test: SampleTest): SampleSuite = {
-    require(tests.exists(_.name == test.name), s"the suite $name holds no test ${test.name}")
+    require(tests.exists(_.name == test.name), s"the suite $name does not hold the test ${test.name}")
     copy(tests = tests.map(existing => if (existing.name == test.name) test else existing))
   }
 

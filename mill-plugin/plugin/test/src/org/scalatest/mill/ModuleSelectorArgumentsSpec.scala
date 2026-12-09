@@ -72,7 +72,7 @@ final class ModuleSelectorArgumentsSpec
         Then,
         result,
         "saying that scalatest/test was given no module selector",
-        "scalatest/test takes one or more module selectors, but was given none"
+        "scalatest/test takes one or more module selectors, but was not given any"
       )
 
       shouldStartNoTestAndWriteNoConsolidatedOutput(world, report)

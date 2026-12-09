@@ -11,7 +11,7 @@ private[mill] trait JvmTestModulesDriver {
 
   protected def jvmTestModuleOfTheBuild(module: String): ModuleName = {
     val name = ModuleName(module)
-    require(jvmTestModulesOfTheBuild.contains(name), s"the build has no module $module")
+    require(jvmTestModulesOfTheBuild.contains(name), s"the build does not have the module $module")
     name
   }
 }

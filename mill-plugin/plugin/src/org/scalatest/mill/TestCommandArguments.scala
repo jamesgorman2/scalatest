@@ -4,7 +4,7 @@ import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import org.scalatest.consolidation.ScalaTestArgument
 
-/** @param stdoutCharacters the characters of the `-o`, or, where none is given, those of `-oHP` */
+/** @param stdoutCharacters the characters of the `-o`, or, where an `-o` is not given, those of `-oHP` */
 private[mill] final case class TestCommandArguments(
     moduleSelectors: Seq[ModuleSelectorArgument],
     stdoutCharacters: OutputCharacters,

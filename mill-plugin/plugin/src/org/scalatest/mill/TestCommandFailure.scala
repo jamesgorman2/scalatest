@@ -37,7 +37,7 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
         failure.partlyWrittenFileDeleteFailure.fold("")(deleteFailure => s"; it cannot delete the partly written file either: $deleteFailure")
     this match {
       case OutputPathMissing(argument) =>
-        s"scalatest/test's $argument takes a path, but none follows it: $argument"
+        s"scalatest/test's $argument takes a path, but is not followed by a path: $argument"
       case OutputPathInvalid(argument, path, reason) =>
         s"scalatest/test's $argument takes a path, but what follows it is not a valid path ($reason): $path"
       case UnexpectedArgument(argument) =>
@@ -53,7 +53,7 @@ private[mill] enum TestCommandFailure extends Exception with NoStackTrace {
       case FrameworkArgumentNotPassedOn(argument) =>
         s"scalatest/test takes only ScalaTest's $frameworkFlags as framework arguments, each with the values ScalaTest's runner takes with it, but was given: $argument"
       case NoModuleSelector =>
-        "scalatest/test takes one or more module selectors, but was given none"
+        "scalatest/test takes one or more module selectors, but was not given any"
       case ModuleSelectorsWithNoTestModule(failures) =>
         failures.map(_.line).mkString("\n")
       case CannotRunModules(reasons, failedChecks) =>

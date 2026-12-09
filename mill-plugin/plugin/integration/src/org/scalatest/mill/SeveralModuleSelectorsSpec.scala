@@ -64,10 +64,10 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
         addCrossedTest(build)
         val run = whenScalatestTestIsInvokedWithNoSuchTestThenEveryModule(build)
 
-        Then("Mill reports that scalatest/test invoked with nosuch.test failed, with a message that holds Module selector nosuch.test resolves to no module: followed by the reason Mill gives")
+        Then("Mill reports that scalatest/test invoked with nosuch.test failed, with a message that holds Failed to resolve nosuch.test: followed by the reason Mill gives")
         shouldFail(run.noSuchTest)
         withClue(run.noSuchTest.debugString) {
-          reasonsAfter(run.noSuchTest, "Module selector nosuch.test resolves to no module: ") should not be empty
+          reasonsAfter(run.noSuchTest, "Failed to resolve nosuch.test: ") should not be empty
         }
 
         withClue(run.everyModule.debugString) {

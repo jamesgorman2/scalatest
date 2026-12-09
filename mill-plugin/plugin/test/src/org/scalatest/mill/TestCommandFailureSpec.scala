@@ -23,7 +23,7 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
   "The message of a failure of scalatest/test" when {
     "an -f has no path after it" should {
       "say the -f takes a path, naming it" in {
-        TestCommandFailure.OutputPathMissing("-fHw").message shouldBe "scalatest/test's -fHw takes a path, but none follows it: -fHw"
+        TestCommandFailure.OutputPathMissing("-fHw").message shouldBe "scalatest/test's -fHw takes a path, but is not followed by a path: -fHw"
       }
     }
 
@@ -71,7 +71,7 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
       "name the selector and Mill's error" in {
         TestCommandFailure
           .ModuleSelectorsWithNoTestModule(Seq(ModuleSelectorFailure.Unresolved(ModuleSelectorArgument("missing"), "Cannot resolve missing")))
-          .message shouldBe "Module selector missing resolves to no module: Cannot resolve missing"
+          .message shouldBe "Failed to resolve missing: Cannot resolve missing"
       }
     }
 
@@ -87,9 +87,9 @@ final class TestCommandFailureSpec extends AnyWordSpec with should.Matchers {
           )
           .message shouldBe
           Seq(
-            "Module selector util resolves to no test module",
-            "Module selector missing resolves to no module: Cannot resolve missing",
-            "Module selector core resolves to no test module"
+            "Module selector util does not resolve to a test module",
+            "Failed to resolve missing: Cannot resolve missing",
+            "Module selector core does not resolve to a test module"
           ).mkString("\n")
       }
     }

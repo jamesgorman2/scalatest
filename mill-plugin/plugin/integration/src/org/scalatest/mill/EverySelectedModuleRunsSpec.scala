@@ -26,9 +26,9 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
     andTheJsonOutputIsParsedFromTheReport()
   }
 
-  // The wait has no upstream task, so Mill starts it as soon as the build's tasks start, before the waited-for module has
-  // resolved its dependencies or compiled. On a new build, under a full parallel run, that work alone can take more than
-  // two minutes, so the wait allows several times that.
+  // The wait does not have an upstream task, so Mill starts it as soon as the build's tasks start, before the
+  // waited-for module has resolved its dependencies or compiled. On a new build, under a full parallel run, that work
+  // alone can take more than two minutes, so the wait allows several times that.
   private val markerWaitSeconds: Int = 600
 
   // Mill evaluates a task's upstream tasks before its body, so the wait is upstream of `allSourceFiles` rather than in
