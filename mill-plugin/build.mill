@@ -60,7 +60,7 @@ object plugin extends PluginScalaModule, PublishModule {
   )
 
   // The step definitions that `plugin.test` and `plugin.millTest` share, so that each step has one definition
-  // (`mill-plugin/README.md` § Testing the plugin).
+  // (`mill-plugin/CONTRIBUTING.md` § Testing the plugin).
   trait SharedStepsTests extends ScalaTests, TestModule.ScalaTest {
     def sharedSteps: T[Seq[PathRef]] = Task.Sources(plugin.moduleDir / "testSteps" / "src")
 
