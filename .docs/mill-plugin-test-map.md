@@ -18,8 +18,8 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 | `Json` | `JsonOutput`, `JsonWriter`, `JsonValues` and `AppendableChunkedWriter` in the library |
 | `Json`, `HumanReadable` | `ConsolidatedOutputFile`, `ConsolidatedOutputFiles`, `ConsolidatedOutputTarget`; `ConsolidatedWriter`, `FilteringCharacter` and `NodeTreeFilter` in the library |
 | `MillCoexistence` | `TestCommandModule`, other than the `test` command's name and parameters; the `plugin` module's dependencies and publishing settings in `mill-plugin/build.mill`; the plugin header of each fixture build |
-| `Shortcuts` | `TestCommandShortcut`, other than its `runTestCommand` command's name; `Scalatest` |
-| `MillCoexistence`, `Shortcuts` | the name of `TestCommandShortcut`'s `runTestCommand` command |
+| `ConsolidatedTest` | `ConsolidatedTest`, other than its `runScalatest` command's name; `Scalatest` |
+| `MillCoexistence`, `ConsolidatedTest` | the name of `ConsolidatedTest`'s `runScalatest` command |
 | `Arguments`, `Capture`, `Modules`, `Workers` | `TestCommandFailure` |
 | `Capture`, `HumanReadable`, `Json`, `Modules`, `Workers` | `MillTestCommandBuild` |
 
@@ -39,9 +39,9 @@ Run a tag when one of its files changes. Paths are from the repository root. A n
 
 ## Integration tests and fixtures
 
-For a change to an integration spec in `mill-plugin/plugin/integration/src/org/scalatest/mill/`, such as `TestCommandOutputFilesSpec`, run its own tags.
+For a change to an integration spec in `mill-plugin/plugin/integration/src/org/scalatest/mill/`, such as `ScalatestTestOutputFilesSpec`, run its own tags.
 
-`TestCommandShortcutSpec` and `TestCommandShortcutsThatDoNotCompileSpec` run only as nested suites of `SuitesSharingTheRefusalBuildSpec`, which shares one build between their refusal tests. To run either with `plugin.integration.testOnly`, name `SuitesSharingTheRefusalBuildSpec`.
+`ConsolidatedTestSpec` and `ConsolidatedTestModulesThatDoNotCompileSpec` run only as nested suites of `SuitesSharingTheRefusalBuildSpec`, which shares one build between their refusal tests. To run either with `plugin.integration.testOnly`, name `SuitesSharingTheRefusalBuildSpec`.
 
 For a change to one of these, run the tags of every suite that uses it, directly or through a helper:
 
@@ -54,9 +54,9 @@ For a change to one of these, run the tags of every suite that uses it, directly
 
 Run every test (`plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked`) when any of these change:
 
-- in `TestCommand.scala` or `TestCommandRun.scala`, anything that cuts across members, such as a class's constructor parameters or a member's signature that other members, `TestCommandModule` or `TestCommandShortcut` call;
+- in `TestCommand.scala` or `TestCommandRun.scala`, anything that cuts across members, such as a class's constructor parameters or a member's signature that other members, `TestCommandModule` or `ConsolidatedTest` call;
 - `TestCommandBuild.scala`, `ModuleRun.scala` and `ModuleRunGate.scala`: the `TestCommandBuild` trait and the types passed through it (`SelectedModules`, `SelectedModule`, `RunnableModule`, `ModuleRun`, and the `ModuleRunGate` that each `ModuleRun` holds);
-- the name or parameters of the `test` command in `TestCommandModule`, because every scenario other than the `Shortcuts` scenarios runs it;
+- the name or parameters of the `test` command in `TestCommandModule`, because every scenario other than the `ConsolidatedTest` scenarios runs it;
 - `EnglishList`, or the alias in `mill-plugin/plugin/src/scalatest/package.scala`;
 - any library file the tables do not name, such as `Consolidation` or `TreeAssembler`;
 - the event-log format: `dotty/core/src/main/scala/org/scalatest/tools/TestEventLogEmitter.scala` and `dotty/core/src/main/scala/org/scalatest/events/TestEventLog*.scala`;

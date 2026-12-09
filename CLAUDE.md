@@ -42,7 +42,7 @@ Always run in the foreground to avoid idle/timeout issues.
 
 ## Testing
 
-`CONTRIBUTING.md` § Testing gives the sbt build's test commands, and § Test tags says what each tag means.
+`CONTRIBUTING.md` § Testing gives the commands that run the sbt build's tests, and § Test tags says what each tag means.
 
 ### Running tests in a task
 

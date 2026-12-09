@@ -32,12 +32,12 @@ Publish the fork and the library first, as in step 1 of [Publishing](#publishing
 ./mill --no-daemon plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked
 ```
 
-- `plugin.test` holds the in-process tests and the contract tests that write real files. Some in-process tests run the test command over test doubles of Mill.
+- `plugin.test` holds the in-process tests and the contract tests that write real files. Some in-process tests evaluate `scalatest/test` over test doubles of Mill.
   - It compiles against `mill-libs`, as the plugin does. A test can therefore call the `String` overload of a method whose `inline` overloads take a Mill or os-lib type.
   - Its run-time classpath has no os-lib, and from Mill only `mill-core-api-daemon`, `mill-core-constants` and `mill-moduledefs`. A test of a class that uses any other Mill or os-lib type compiles, then fails at run time.
 - `plugin.millTest` holds the in-process tests that need Mill and os-lib at run time. Its classpath also has Mill's `mill-core-internal`. It cannot use `plugin.test`'s test helpers. It tests:
   - the classes in `mill.scalatest`;
-  - `TestCommand`'s binding of the test command's own streams;
+  - `TestCommand`'s binding of the streams of `scalatest/test` itself;
   - the methods of the [argument value](README.md#the-argument-value) that take an os-lib path or a Mill test module.
 - `plugin/testSteps/src/` holds the step definitions, one file per domain concept, and the driver traits and test helpers that `plugin.test` and `plugin.millTest` share. It names no Mill type, because `plugin.test` runs it without most Mill classes. `plugin.integration` also compiles its `GherkinKeywords.scala`.
 - `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.
@@ -77,7 +77,7 @@ The core set alone:
   - the compatibility fixture's suites in `dotty/compatibility-test/src/fixture/`;
   - `consolidated.schema.json`, `JSON.md` or `README.md`, which the library's tests check and no integration scenario reads.
 - **Run every test** when a change reaches more than one area, such as a change to:
-  - types and members that the whole test command passes through;
+  - types and members that every evaluation of `scalatest/test` passes through;
   - the integration test helpers every area shares;
   - the tags themselves;
   - the Mill version and the plugin's test modules in `build.mill`;

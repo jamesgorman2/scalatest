@@ -10,7 +10,7 @@ Every test in the sbt library build and the Mill plugin build carries tags along
   - `OutOfProcess`: a test that forks a JVM or runs a nested Mill.
 - **Speed**: `Slow`, on a test that takes 5 s or more when run alone. It is measured, not derived from the kind: some out-of-process tests take under 0.3 s.
 - **Theme**, one or more per test, from the domain terms in `.docs/ubiquitous-language.md`:
-  - the plugin's existing area tags: `Arguments`, `Modules`, `Workers`, `Capture`, `HumanReadable`, `Json`, `MillCoexistence` and `Shortcuts`;
+  - the plugin's existing area tags: `Arguments`, `Modules`, `Workers`, `Capture`, `HumanReadable`, `Json`, `MillCoexistence` and `ConsolidatedTest`;
   - new: `EventLog`, `Consolidation` and `Compatibility`.
 
   An agent that changes the argument handling runs every `Arguments` test across all modules.

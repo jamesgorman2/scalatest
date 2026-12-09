@@ -1,6 +1,6 @@
 # Contributing to this fork
 
-This fork of ScalaTest keeps test output readable, by people and by tools, on parallel and multi-module runs. It adds a consolidation library, which brings the output of every module and worker in a test run into one place, and a Mill plugin, whose test command runs the tests of one or more modules.
+This fork of ScalaTest keeps test output readable, by people and by tools, on parallel and multi-module runs. It adds a consolidation library, which brings the output of every module and worker in a test run into one place, and a Mill plugin, whose command `scalatest/test` runs the tests of one or more modules.
 
 For work on the Mill plugin, [mill-plugin/CONTRIBUTING.md](mill-plugin/CONTRIBUTING.md) describes how to publish and test it.
 
@@ -82,12 +82,12 @@ The area tags and `Core` are in `org.scalatest.mill.tags`, in `mill-plugin/plugi
 | `HumanReadable` | The human-readable output on stdout and in `-fH` files. |
 | `Json` | The JSON output in `-fJ` files. |
 | `MillCoexistence` | The plugin alongside Mill: adding it in the build header, Mill's own test tasks and BSP server working as before, and test modules on other Scala versions. |
-| `Shortcuts` | Test command shortcuts and the [argument value](mill-plugin/README.md#the-argument-value). |
-| `Core` | The core set: smoke tests of the whole test command, and the check that every scenario has an area tag. |
+| `ConsolidatedTest` | [`ConsolidatedTest` modules](mill-plugin/README.md#consolidatedtest-modules) and the [argument value](mill-plugin/README.md#the-argument-value). |
+| `Core` | The core set: smoke tests of the whole of `scalatest/test`, and the check that every scenario has an area tag. |
 
 The core set holds:
 
-- three scenarios that run the test command end to end:
+- three scenarios that run `scalatest/test` end to end:
   - `JsonOutputRootSpec`: one run of one suite, as the JSON output gives it;
   - `EveryWorkerSpec`: the workers of five modules with different fork groups and test parallelism;
   - `EverySelectedModuleRunsSpec`: one module's test fails and another module does not compile;
