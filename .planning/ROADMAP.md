@@ -2,7 +2,7 @@
 
 ## 1. Test tags across both builds
 
-Every test in the sbt library build and the Mill plugin build carries tags along three axes, so that an agent can run the smallest set of tests that proves its change. Today only the plugin's integration tests have area tags. A change to the library or the event-log format falls back to running every test, and nothing marks a test as slow.
+Every test in the sbt library build and the Mill plugin build carries tags along three axes, so that an agent can run the smallest set of tests that proves its change. Today only the plugin's integration tests have area tags. A change to the library or the event-log format falls back to running every test, and only the two compatibility suites, `UpstreamCompatibilitySpec` and `PlatformCompatibilitySpec`, are marked `Slow`.
 
 - **Kind**, exactly one per test, named after the terms in `edc-bestpractice/general/testing.md` § Terms:
   - `Programmer`: an in-process test that is not the test of an acceptance criterion;

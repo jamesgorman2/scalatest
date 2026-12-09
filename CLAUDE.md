@@ -42,6 +42,8 @@ Always run in the foreground to avoid idle/timeout issues.
 
 ## Testing
 
+`CONTRIBUTING.md` § Testing gives the sbt build's test commands, and § Test tags says what each tag means.
+
 ### Running tests in a task
 
 The full integration tests take a long time. Only run the tests required to prove your task is successful. 
@@ -54,8 +56,6 @@ The full integration tests take a long time. Only run the tests required to prov
 Pass `--compat` to either script to also run the Dotty compatibility test suites.
 
 This should be run in the foreground.
-
-`CONTRIBUTING.md` § Testing gives each build's test commands, and § Test tags says what each tag means.
 
 Before any plugin test, republish the fork and the library if `mill-plugin/CONTRIBUTING.md` § When to republish, and which tests to run requires it. Then:
 

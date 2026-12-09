@@ -1,8 +1,8 @@
 # Contributing to this fork
 
-This fork of ScalaTest keeps test output readable, by people and by tools, on parallel and multi-module runs. It adds a consolidation library, which consolidates the output of a test run, and a Mill plugin, whose test command runs the tests of one or more modules.
+This fork of ScalaTest keeps test output readable, by people and by tools, on parallel and multi-module runs. It adds a consolidation library, which brings the output of every module and worker in a test run into one place, and a Mill plugin, whose test command runs the tests of one or more modules.
 
-This guide covers the whole repository. For work on the Mill plugin, [mill-plugin/CONTRIBUTING.md](mill-plugin/CONTRIBUTING.md) describes how to publish and test it.
+For work on the Mill plugin, [mill-plugin/CONTRIBUTING.md](mill-plugin/CONTRIBUTING.md) describes how to publish and test it.
 
 ## Testing
 
@@ -10,6 +10,13 @@ The repository has two builds:
 
 - the sbt build at the repository root, which builds the fork and the consolidation library;
 - the Mill build in `mill-plugin/`, which builds the plugin.
+
+### Prerequisites
+
+- JDK 21. CI uses Temurin.
+- sbt. The build sets sbt 1.11.0 in `project/build.properties`.
+- Node.js, for the Scala.js tests. CI uses Node.js 20.
+- clang, to link the Scala Native tests. On Windows, set `LLVM_BIN` to the `bin` folder of an LLVM release for `x86_64-pc-windows-msvc`.
 
 ### The sbt build
 
@@ -39,8 +46,6 @@ sbt scalatestCompatibilityTestDottyJS/test
 sbt scalatestCompatibilityTestDottyNative/test
 ```
 
-Scala Native tests need clang to link. On Windows, set `LLVM_BIN` to the `bin` folder of an LLVM release for `x86_64-pc-windows-msvc`.
-
 ### The Mill plugin build
 
 [mill-plugin/CONTRIBUTING.md § Testing the plugin](mill-plugin/CONTRIBUTING.md#testing-the-plugin) describes the plugin's tests and how to run them. They need the fork and the library published first.
@@ -55,14 +60,18 @@ Scala Native tests need clang to link. On Windows, set `LLVM_BIN` to the `bin` f
 ```
 
 - `--compat` also runs the compatibility suites.
-- Each script also checks binary compatibility with MiMa, checks that the library does not depend on Mill and that the plugin's fork version matches the release version, and publishes the fork and the library before the plugin's tests.
-- A failing stage does not stop the stages after it. Each stage writes a log to `test-all-logs/`, and `test-all-logs/summary.txt` lists each stage's exit code.
+- Each script also:
+  - checks binary compatibility with MiMa;
+  - checks that the library does not depend on Mill;
+  - checks that the plugin's fork version matches the release version;
+  - publishes the fork and the library before the plugin's tests.
+- A failing stage does not stop the stages after it, except that a failed publish skips the plugin's tests. Each stage writes a log to `test-all-logs/`, and `test-all-logs/summary.txt` lists each stage's exit code.
 
 ## Test tags
 
-Only the Mill plugin's tests carry tags today. No test in the sbt build carries one.
+Only the Mill plugin's tests carry this fork's tags today. In the sbt build, only the compatibility suites `UpstreamCompatibilitySpec` and `PlatformCompatibilitySpec` carry a tag: ScalaTest's built-in `org.scalatest.tags.Slow`.
 
-The area tags and `Core` are in `org.scalatest.mill.tags`, in `mill-plugin/plugin/integration/src/`. Every integration scenario carries the tag of each area it tests. A Java annotation tags a whole suite; `AreaTag` or `CoreTag` tags one scenario.
+The area tags and `Core` are in `org.scalatest.mill.tags`, in `mill-plugin/plugin/integration/src/`. Every scenario in `plugin.integration` carries the tag of each area it tests. A Java annotation tags a whole suite; `AreaTag` or `CoreTag` tags one scenario.
 
 | Tag | Scenarios it marks |
 |---|---|
