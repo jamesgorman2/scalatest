@@ -1,7 +1,7 @@
 package org.scalatest.mill
 
-// Compiled into `plugin.test`, whose classpath has none of the Mill classes that `plugin.millTest`'s drivers use, so
-// this names no Mill type.
+// Compiled into `plugin.test`, whose run-time classpath has none of the Mill classes that `plugin.millTest`'s drivers
+// use, so this names no Mill type.
 private[mill] trait TaskOutputDriver extends MillsConsoleDriver {
 
   def openConsolidationOn(module: String): Unit

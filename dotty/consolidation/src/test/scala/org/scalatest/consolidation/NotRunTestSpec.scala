@@ -6,9 +6,9 @@ import org.scalatest.matchers.should
 
 final class NotRunTestSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with EmittedRuns {
 
-  Feature("A registered test for which the run sends no event, and which is neither attributed nor marked ignored, fails the test command") {
+  Feature("A registered test for which the run sends no event, and which is neither attributed nor marked ignored, fails scalatest/test") {
 
-    Scenario("A test ConfigMapWrapperSuite registers only under an empty config map is shown as not run, and fails the test command") {
+    Scenario("A test ConfigMapWrapperSuite registers only under an empty config map is shown as not run, and fails scalatest/test") {
       Given("ConfigSpec, run through ConfigMapWrapperSuite, whose scope \"A config\" holds \"remote\" where its config map holds db, and \"local\" where it does not")
       And("the module's own ScalaTest arguments are -Ddb=on")
       When("mill scalatest/test core.test is invoked")
@@ -26,8 +26,8 @@ final class NotRunTestSpec extends AnyFeatureSpec with GivenWhenThen with should
         """
       )
 
-      And("the test command fails")
-      consolidation.modulesFailingTheTestCommand shouldBe Vector(module)
+      And("scalatest/test fails")
+      consolidation.modulesThatHaveFailed shouldBe Vector(module)
     }
   }
 }

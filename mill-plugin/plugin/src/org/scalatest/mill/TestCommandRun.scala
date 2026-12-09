@@ -11,10 +11,10 @@ import org.scalatest.consolidation.ScalaTestArgument
 import scala.util.control.NonFatal
 
 /**
- * @param capture the test command's capture of its tasks' output, whose phase this run drives
- * @param withPartialLinesPassed passes on the partial lines of the test command's own streams, then runs the action it
- *                               is given, as `TestCommandStream.withPartialLinesPassed` does. Call it holding no lock:
- *                               each stream's lock comes before the capture's.
+ * @param capture the capture of the output of the tasks that `scalatest/test` runs, whose phase this run drives
+ * @param withPartialLinesPassed passes on the partial lines of the streams of `scalatest/test` itself, then runs the
+ *                               action it is given, as `TestCommandStream.withPartialLinesPassed` does. Call it
+ *                               holding no lock: each stream's lock comes before the capture's.
  * @param workspaceRoot the folder a relative output file path resolves against
  * @param clearedModuleFolder removes a module's folder with all it holds, creates it again, empty, and gives its path
  */
@@ -54,7 +54,7 @@ private[mill] final class TestCommandRun[M](
   ): Either[TestCommandFailure, Unit] = {
     val (jvmModules, otherModules) = selection.all.partition(_.isJvm)
     val checkResults = build.check(jvmModules)
-    // A module whose check failed is not a module the test command cannot run: its failure alone does not stop the
+    // A module whose check failed is not a module that `scalatest/test` cannot run: its failure alone does not stop the
     // other modules' tests.
     val (failedChecks, checkedModules) = jvmModules.partitionMap(module => TestCommandRun.CheckedModule.from(module, checkResults(module)))
     val (jvmModuleReasons, modulesWithRunArguments) = checkedModules.partitionMap(_.withRunArguments(commandArguments.frameworkArguments))
@@ -91,7 +91,7 @@ private[mill] final class TestCommandRun[M](
     ended.write(outputFiles.writers ++ stdoutWriter.toVector)
     outputFiles.writeFailure.toLeft(()).flatMap { _ =>
       if (ended.state.failed)
-        Left(TestCommandFailure.NodesFailed(selectedModulesRun.rootFailed, consolidation.modulesFailingTheTestCommand))
+        Left(TestCommandFailure.NodesFailed(selectedModulesRun.rootFailed, consolidation.modulesThatHaveFailed))
       else
         Right(())
     }
@@ -103,7 +103,7 @@ private[mill] object TestCommandRun {
   /**
    * For one execution, starts and ends the consolidation, and tells the capture when it does.
    *
-   * The capture is told under the locks of the test command's own streams, just after their partial lines are passed
+   * The capture is told under the locks of the evaluation's own streams, just after their partial lines are passed
    * on. The part of a line written before the start therefore reaches the console, and the part written before the end
    * is captured. No other write of those streams reaches the capture between the partial lines and the phase change.
    *
@@ -183,7 +183,7 @@ private[mill] object TestCommandRun {
     def awaitStartedModuleRuns(): Unit = gate.awaitEnd(moduleRuns)
 
     // A module's tests attach no failure where they throw or where the build skips them after an upstream failure, so
-    // the test command attaches it here.
+    // the evaluation attaches it here.
     def attachModuleRunFailures(runFailures: Option[ModuleRun[M] => Option[String]]): Unit = {
       // Every failure is read before any is attached, so a root failure while reading one module's failure gives
       // `testsDidNotRunFailure` to every module whose tests never started and that has no failure of its own, whatever
@@ -220,7 +220,7 @@ private[mill] object TestCommandRun {
   }
 
   /**
-   * Called only after the test command has waited for every module run that the gate started to end.
+   * Called only after the evaluation has waited for every module run that the gate started to end.
    *
    * @param runFailures what the build's run gave, or none where it threw or was not called
    */
@@ -229,7 +229,7 @@ private[mill] object TestCommandRun {
       case ModuleRun.State.NotEntered => runFailures.flatMap(failureOfModuleRun => failureOfModuleRun(moduleRun))
       case ModuleRun.State.Ended(thrown) => thrown.map(ThrownException.errorOf)
       case ModuleRun.State.Running =>
-        throw new IllegalStateException(s"the tests of ${moduleRun.module.name.value} were still running after the test command waited for them to end")
+        throw new IllegalStateException(s"the tests of ${moduleRun.module.name.value} were still running after scalatest/test waited for them to end")
     }
 
   val testsDidNotRunFailure: String = "the tests did not run, because of a failure attached to the root"

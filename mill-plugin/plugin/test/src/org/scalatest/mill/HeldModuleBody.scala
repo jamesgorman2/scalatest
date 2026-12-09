@@ -28,13 +28,13 @@ private[mill] final class HeldModuleBody {
 
   /**
    * Releases the tests, on a thread of its own, once `condition` holds and `testCommand` is parked waiting for them to
-   * end. `shouldHaveBeenHeldUntilReleased` does not wait, as its own wait would park the test command's thread.
+   * end. `shouldHaveBeenHeldUntilReleased` does not wait, as its own wait would park `scalatest/test`'s thread.
    */
   def releaseWhenParked(testCommand: Thread, condition: => Boolean): Unit =
     startRelease(condition && TestThreads.isParked(testCommand), checkTimeout = Duration.Zero)
 
   /**
-   * Releases the tests, on a thread of its own, once `condition` holds, which can be after the test command returns. The
+   * Releases the tests, on a thread of its own, once `condition` holds, which can be after `scalatest/test` returns. The
    * check that they were held waits for the release.
    */
   def releaseWhen(condition: => Boolean): Unit = startRelease(condition, checkTimeout = TestThreads.timeout)

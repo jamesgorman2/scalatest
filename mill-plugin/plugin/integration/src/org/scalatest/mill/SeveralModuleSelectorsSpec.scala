@@ -14,7 +14,7 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
     andAlphaTestHoldsAlpha1AndAlpha2AndBetaTestHoldsBeta1()
     And("each of those suites is an AnyFunSuite with two tests, fast and slow, both of which succeed")
     And("<markers> is an absolute path at which an empty folder exists, and each test, when it runs, appends one line to the file <suite>.<test> in <markers>")
-    And("the test command is invoked as mill -j 2 scalatest/test <selectors> -fJ <report> unless the scenario states its own mill command line")
+    And("scalatest/test is invoked as mill -j 2 scalatest/test <selectors> -fJ <report> unless the scenario states its own mill command line")
     andEachArgumentReachesMillAsWritten()
     andNothingExistsAtTheReport()
     andTheJsonOutputIsParsedFromTheReport()
@@ -27,7 +27,7 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
   private def moduleSelectorsOf(json: JsonNode): Seq[ModuleSelectorEntry] =
     json("moduleSelectors").arr.toSeq.map(entry => ModuleSelectorEntry(entry("selector").str, entry("modules").arr.toSeq.map(_.str)))
 
-  private final case class NoSuchTestThenEveryModule(noSuchTest: TestCommandResult, everyModule: TestCommandResult, json: JsonNode)
+  private final case class NoSuchTestThenEveryModule(noSuchTest: MillCommandResult, everyModule: MillCommandResult, json: JsonNode)
 
   private def addCrossedTest(build: FixtureBuild): Unit =
     build.appendToBuild(
@@ -41,14 +41,14 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
     )
 
   // nosuch.test runs first, so that the file at <report> once both have ended is the one __'s invocation wrote.
-  private def whenTheTestCommandIsInvokedWithNoSuchTestThenEveryModule(build: FixtureBuild): NoSuchTestThenEveryModule = {
-    whenTheTestCommandIsInvokedWith(s"${theModuleSelectors(Seq("nosuch.test"))}, then with ${theModuleSelectors(Seq("__"))}")
-    val noSuchTest = runTestCommandWithTwoJobsWritingJsonOutput(build)("nosuch.test")
-    val (everyModule, json) = runTestCommandWithTwoJobsParsingJsonOutput(build)("__")
+  private def whenScalatestTestIsInvokedWithNoSuchTestThenEveryModule(build: FixtureBuild): NoSuchTestThenEveryModule = {
+    whenScalatestTestIsInvokedWith(s"${theModuleSelectors(Seq("nosuch.test"))}, then with ${theModuleSelectors(Seq("__"))}")
+    val noSuchTest = runScalatestTestWithTwoJobsWritingJsonOutput(build)("nosuch.test")
+    val (everyModule, json) = runScalatestTestWithTwoJobsParsingJsonOutput(build)("__")
     NoSuchTestThenEveryModule(noSuchTest, everyModule, json)
   }
 
-  private def reasonsAfter(result: TestCommandResult, rejection: String): Seq[String] =
+  private def reasonsAfter(result: MillCommandResult, rejection: String): Seq[String] =
     result.consoleLines
       .filter(_.contains(rejection))
       .map(line => line.drop(line.indexOf(rejection) + rejection.length).trim)
@@ -62,25 +62,25 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
         And("the build also has the cross module crossed at 3.3.8, whose JVM test module tests with com.edc::scalatest at the release under test")
         And("Mill names that test module crossed.3_3_8.test in a task name")
         addCrossedTest(build)
-        val run = whenTheTestCommandIsInvokedWithNoSuchTestThenEveryModule(build)
+        val run = whenScalatestTestIsInvokedWithNoSuchTestThenEveryModule(build)
 
-        Then("Mill reports that the test command invoked with nosuch.test failed, with a message that holds Module selector nosuch.test resolves to no module: followed by the reason Mill gives")
+        Then("Mill reports that scalatest/test invoked with nosuch.test failed, with a message that holds Module selector nosuch.test resolves to no module: followed by the reason Mill gives")
         shouldFail(run.noSuchTest)
         withClue(run.noSuchTest.debugString) {
           reasonsAfter(run.noSuchTest, "Module selector nosuch.test resolves to no module: ") should not be empty
         }
 
         withClue(run.everyModule.debugString) {
-          And("the root of the JSON output of the test command invoked with __ holds exactly the module nodes alpha.test, beta.test and crossed.3_3_8.test, in that order")
+          And("the root of the JSON output of scalatest/test invoked with __ holds exactly the module nodes alpha.test, beta.test and crossed.3_3_8.test, in that order")
           moduleNodeNames(run.json) shouldBe Seq("alpha.test", "beta.test", "crossed.3_3_8.test")
 
-          And("the root moduleSelectors of the JSON output of the test command invoked with __ holds exactly one entry, whose selector is __ and whose modules holds exactly alpha.test, beta.test and crossed.3_3_8.test")
+          And("the root moduleSelectors of the JSON output of scalatest/test invoked with __ holds exactly one entry, whose selector is __ and whose modules holds exactly alpha.test, beta.test and crossed.3_3_8.test")
           val moduleSelectors = moduleSelectorsOf(run.json)
           moduleSelectors.map(_.selector) shouldBe Seq("__")
           moduleSelectors.head.modules should contain theSameElementsAs Seq("alpha.test", "beta.test", "crossed.3_3_8.test")
         }
 
-        And("the test command invoked with __ succeeds")
+        And("scalatest/test invoked with __ succeeds")
         shouldSucceed(run.everyModule)
       }
     }

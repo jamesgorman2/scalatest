@@ -7,7 +7,7 @@ import org.scalatest.mill.ResolvingTestCommandBuild.notATestModule
 import org.scalatest.mill.ResolvingTestCommandBuild.testModule
 import org.scalatest.mill.ResolvingTestCommandBuild.testModuleOffTheJvm
 
-final class SelectedModulesTheTestCommandCannotRunSpec
+final class SelectedModulesScalatestTestCannotRunSpec
     extends AnyFeatureSpec
     with GivenWhenThen
     with should.Matchers
@@ -17,7 +17,7 @@ final class SelectedModulesTheTestCommandCannotRunSpec
 
   private val report: String = "report.json"
 
-  Feature("Modules the test command cannot run") {
+  Feature("Modules scalatest/test cannot run") {
 
     Scenario("Module selectors alpha.test, util and tool") {
       val world = givenTheBuildOfAlphaTestAndOtherTestModules()
@@ -25,7 +25,7 @@ final class SelectedModulesTheTestCommandCannotRunSpec
       world.add(Seq("util", "tool").map(notATestModule))
       val result = whenInvokedWithTheModuleSelectors(world, report)("alpha.test", "util", "tool")
 
-      millReportsTheTestCommandFailed(
+      millReportsScalatestTestFailed(
         Then,
         result,
         "naming the module selectors util and tool",
@@ -62,7 +62,7 @@ final class SelectedModulesTheTestCommandCannotRunSpec
       "alpha.test" -> Seq(SampleSuite("Alpha1", Seq(SampleTest("fast"))))
     )
     world.outputFiles.addFile(report)
-    And("the test command is invoked as mill -j 2 scalatest/test <selectors> -fJ <report>, each argument reaching mill exactly as written, with no shell expansion")
+    And("scalatest/test is invoked as mill -j 2 scalatest/test <selectors> -fJ <report>, each argument reaching mill exactly as written, with no shell expansion")
     world
   }
 }

@@ -24,11 +24,11 @@ final class ModulesOwnScalaTestArgumentsSpec extends AnyFeatureSpec with GivenWh
       Scenario(s"The module's own ${moduleArguments.mkString(" ")} leaves the human-readable output unchanged") {
         Given(s"CalculatorSuite and OtherSuite, in a module whose own ScalaTest arguments are ${moduleArguments.mkString(" ")}")
         And("the module's testParallelism is false")
-        When("the test command runs core.test, and also runs it without the module's own arguments")
+        When("scalatest/test runs core.test, and also runs it without the module's own arguments")
         val withoutArguments = coreTestRunWithItsOwnArguments(Nil)
         val run = coreTestRunWithItsOwnArguments(moduleArguments)
 
-        Then("the human-readable output is the one the test command writes with no module arguments")
+        Then("the human-readable output is the one scalatest/test writes with no module arguments")
         withoutArguments.testCommand.stdoutWithoutColourOrIndent should contain allOf ("CalculatorSuite:", "OtherSuite:")
         run.testCommand.stdout shouldBe withoutArguments.testCommand.stdout
 

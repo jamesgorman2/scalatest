@@ -118,20 +118,20 @@ The reporter configuration characters `N C X E H L O P Q R M`, each of which dro
 _Avoid_: Filter flags, suppression characters
 
 **Output argument**:
-An `-o` or `-f` argument of the test command: an `-o` names the test command's stdout, and an `-f` names the file at the path that follows it.
+An `-o` or `-f` argument of `scalatest/test`: an `-o` names the stdout of `scalatest/test`, and an `-f` names the file at the path that follows it.
 _Avoid_: Output flag, output option, reporter argument
 
 **Output letter**:
 One of the upper-case characters `H`, `P` and `J` on an output argument, which select the human-readable, progress and JSON output that the argument writes. They are not ScalaTest reporter configuration characters.
 _Avoid_: Output format, format letter
 
-**Formatting characters**:
-The characters `w` and `d` on an output argument, each of which changes how that argument's output is written, such as without colour or with durations. They are not ScalaTest reporter configuration characters.
-_Avoid_: Format flags, formatting options
+**Output formatting**:
+A change an output argument makes to how its human-readable and progress output is written: without colour or with durations. Its key is its *formatting character* on the output argument, `w` or `d`, which is not a ScalaTest reporter configuration character.
+_Avoid_: Format flag, formatting option
 
-**Filtering characters**:
-The characters on an output argument, each of which omits one kind of node or message from that argument's output. They are distinct from ScalaTest's event-filter characters, which drop events from what a reporter writes.
-_Avoid_: Event-filter characters, filter characters, filter flags
+**Output filter**:
+A rule of an output argument that omits one kind of node or message from its human-readable or JSON output; the filter *matches* the nodes or messages it omits. Its key is its *filtering character* on the output argument, `c`, `x`, `e`, `o`, `m` or `r`, which is distinct from ScalaTest's event-filter characters, which drop events from what a reporter writes.
+_Avoid_: Event-filter character, filter character, filter flag
 
 **Test output**:
 Output written from within a suite, scope or test, such as logging. It excludes the test framework's own reporting and I/O that is the behaviour under test or that the test itself captures. It does not depend on the thread, stream or code that writes it, or on whether it can be captured.
@@ -154,16 +154,16 @@ Bringing things together into a single place.
 _Avoid_: Aggregation, merging, report generation
 
 **Consolidation state**:
-Whether a consolidation has ended and whether anything has failed its test command: *open* or *open, failed* until the consolidation ends, then *ended* or *ended, failed*. Once failed, it stays failed.
+Whether a consolidation has ended and whether anything has failed the evaluation of `scalatest/test` it belongs to: *open* or *open, failed* until the consolidation ends, then *ended* or *ended, failed*. Once failed, it stays failed.
 _Avoid_: Result, status, running, complete
 
 **Root**:
-The top node of a consolidated output, which stands for the consolidation as a whole and contains its modules. Under the test command, it stands for the test command.
+The top node of a consolidated output, which stands for the consolidation as a whole and contains its modules. Under `scalatest/test`, it stands for an evaluation of `scalatest/test`.
 _Avoid_: Top node, report node, summary node
 _Context_: Consolidated output; unrelated to the run at the root of a test structure
 
 **Root failure**:
-An exception that the test command captures while the consolidation is open and that cannot be attributed to a module, a run or a test, such as the exception that Mill's evaluation of the selected modules' tests throws. Mill's evaluation of the selected modules' tests returning while a module's tests are still running is also a root failure. The test command attaches each root failure to the root, except a fatal exception or one thrown as the test command attaches a failure to the root.
+An exception that `scalatest/test` captures while the consolidation is open and that cannot be attributed to a module, a run or a test, such as the exception that Mill's evaluation of the selected modules' tests throws. Mill's evaluation of the selected modules' tests returning while a module's tests are still running is also a root failure. `scalatest/test` attaches each root failure to the root, except a fatal exception or one thrown as `scalatest/test` attaches a failure to the root.
 _Avoid_: Global failure, unowned failure, failure that belongs to no module
 
 **Event stream**:
@@ -178,18 +178,14 @@ _Avoid_: Channel, event stream, event file
 Said of a run whose event stream ends without recording how the run ended, completed, aborted or stopped, as when its process dies.
 
 **Test manifest**:
-The test classes one test command is to run for one module, each either claimed (picked up to run) by one or more of the module's test processes or not yet claimed by any. It names classes only, not their nested suites, scopes or tests. Shortened to "manifest" where nothing else could be meant.
+The test classes one evaluation of `scalatest/test` is to run for one module, each either claimed (picked up to run) by one or more of the module's test processes or not yet claimed by any. It names classes only, not their nested suites, scopes or tests. Shortened to "manifest" where nothing else could be meant.
 _Avoid_: Test plan, class list, expected tests
-
-**Test command**:
-One evaluation of the command the Mill plugin adds for consolidated testing, covering the runs of every test module its module selectors resolve to. Under `--watch`, each re-evaluation is a separate test command.
-_Avoid_: Mill command, invocation
 
 **Task folder**:
 The folder Mill gives a task to write its files in.
 
 **Module folder**:
-The folder a test command owns for one test module, in Mill's output folder.
+The folder that `scalatest/test` owns for one test module, in Mill's output folder.
 _Avoid_: Module's output folder, module dest
 
 **Supported Mill release**:
@@ -197,11 +193,11 @@ A Mill release on which the Mill plugin's integration tests passed, as listed by
 _Avoid_: Compatible Mill version, Mill version range
 
 **Module selector**:
-An argument of the test command that names test modules, such as `__.test` or `foo.test`.
+An argument of `scalatest/test` that names test modules, such as `__.test` or `foo.test`.
 _Avoid_: Selector, task selector
 
 **Class glob**:
-An argument of the test command after its first `--` and before any second `--`, as Mill's `testOnly` reads its arguments. In each test module the test command selects, the class glob keeps each test class whose fully qualified name it matches. Each `*` in it matches any run of characters, including none.
+An argument of `scalatest/test` after its first `--` and before any second `--`, as Mill's `testOnly` reads its arguments. In each test module that `scalatest/test` selects, the class glob keeps each test class whose fully qualified name it matches. Each `*` in it matches any run of characters, including none.
 _Avoid_: Class selector, test selector, class filter
 
 **Test result**:
@@ -210,5 +206,5 @@ _Avoid_: Test outcome
 _Context_: Events; not a node's outcome
 
 **Framework argument**:
-An argument of the test command after its second `--`, as Mill's `testOnly` reads its arguments. Every run of each test module the test command selects receives the test command's framework arguments.
+An argument of `scalatest/test` after its second `--`, as Mill's `testOnly` reads its arguments. Every run of each test module that `scalatest/test` selects receives the framework arguments of `scalatest/test`.
 _Avoid_: Test argument

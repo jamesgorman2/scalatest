@@ -2,7 +2,7 @@ package org.scalatest.mill
 
 import scala.collection.mutable
 
-/** The steps a test command took through its test doubles, in the order taken, and which writes the build allowed anywhere. */
+/** The steps an evaluation of `scalatest/test` took through its test doubles, in the order taken, and which writes the build allowed anywhere. */
 private[mill] final class RecordedSteps {
 
   private val takenSteps = mutable.Buffer.empty[String]

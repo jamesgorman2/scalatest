@@ -11,11 +11,11 @@ private[mill] trait CheckingSteps { this: GivenWhenThen =>
 
   protected def whenCheckingWritesTheLine(world: CheckOutputWorld, module: String, line: String): Unit = {
     When(s"checking `$module` writes the line `$line`")
-    world.runTestCommandWhoseCheckWrites(module, line)
+    world.evaluateScalatestTestWhoseCheckWrites(module, line)
   }
 
-  protected def whenTheTestCommandStopsBeforeTheConsolidationStarts(world: CheckOutputWorld): Unit = {
-    When("the test command stops before the consolidation starts")
-    world.runTestCommandThatStopsBeforeTheConsolidationStarts()
+  protected def whenScalatestTestStopsBeforeTheConsolidationStarts(world: CheckOutputWorld): Unit = {
+    When("`scalatest/test` stops before the consolidation starts")
+    world.evaluateScalatestTestThatStopsBeforeTheConsolidationStarts()
   }
 }

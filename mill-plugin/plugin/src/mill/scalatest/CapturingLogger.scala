@@ -10,16 +10,16 @@ import org.scalatest.mill.TaskWrite
 import scala.collection.immutable.ArraySeq
 
 /**
- * The logger of one nested evaluation, over the test command's own log. A nested task's logger writes through this
+ * The logger of one nested evaluation, over the log of an evaluation of `scalatest/test`. A nested task's logger writes through this
  * logger's prompt, which differs from Mill's prompt in two members:
  *  - `logPrefixedLine` passes the write to `nestedTaskLines` instead of Mill's prompt.
  *  - `setPromptLine` passes the task's label to `nestedTaskLines` as well as to Mill's prompt.
  *
- * `withRedirectOutToErr` and `withOutStream` return this logger. A logger returned by the test command's log would
+ * `withRedirectOutToErr` and `withOutStream` return this logger. A logger returned by that evaluation's log would
  * write through that log's prompt, so its lines would not be captured.
  *
- * Every other member delegates to the test command's log, so Mill's log level, colours and progress summary are
- * unchanged. A nested task's `unprefixedStreams` write straight to the test command's log's `unprefixedStreams`, not
+ * Every other member delegates to that evaluation's log, so Mill's log level, colours and progress summary are
+ * unchanged. A nested task's `unprefixedStreams` write straight to that evaluation's log's `unprefixedStreams`, not
  * through `logPrefixedLine`, so they are not captured.
  *
  * Not API: in this package only to implement Mill's `private[mill]` logger members.

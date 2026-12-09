@@ -23,7 +23,7 @@ private[mill] final class MillWorkerLauncher(
 ) extends WorkerLauncher {
 
   // An anonymous task's context has no `dest`, and in Mill 1.3.1 test discovery reads `dest`. This context gives
-  // discovery the module folder, where the test command places every worker path, as its `dest`.
+  // discovery the module folder, where `scalatest/test` places every worker path, as its `dest`.
   private val ctx: TaskCtx = new ModuleFolderTaskCtx(taskCtx, moduleFolder)
 
   def discover(stdout: PrintStream, stderr: PrintStream): Set[TestClassName] =
@@ -66,7 +66,7 @@ private[mill] final class MillWorkerLauncher(
   }
 
   // Mill 1.3.1 gives a failure for a process only where it exited without writing its `out.json`. Beyond that, the
-  // `Result` is ignored: the consolidation decides the test command's result.
+  // `Result` is ignored: the consolidation decides the result of `scalatest/test`.
   private def processEndedWith(processResult: Result[?]): WorkerProcess =
     processResult match {
       case _: Result.Failure => WorkerProcess.EndedWithoutResult

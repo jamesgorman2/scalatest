@@ -38,19 +38,19 @@ trait SharedFixtureBuilds extends FixtureBuilds with BeforeAndAfterAll { this: S
     new SharedFixtureBuild(fixture, reset, setUp)
 
   protected def sharedFixtureBuildWithEarlierReport(fixture: FixtureName, setUp: FixtureBuild => Unit)(
-      earlierTestCommand: FixtureBuild => TestCommandResult
+      earlierEvaluation: FixtureBuild => MillCommandResult
   ): SharedFixtureBuild =
     sharedFixtureBuildRestoringTheFileAtTheReport(fixture) { build =>
       setUp(build)
-      writeEarlierReport(build)(earlierTestCommand)
+      writeEarlierReport(build)(earlierEvaluation)
     }
 
-  // For a build whose scenarios all fail before any test starts: the test command deletes the file whatever it holds,
-  // so no earlier test command need run to leave it.
+  // For a build whose scenarios all fail before any test starts: `scalatest/test` deletes the file whatever it holds,
+  // so no earlier evaluation of `scalatest/test` need run to leave it.
   protected def sharedFixtureBuildWithAPlainFileAtTheReport(fixture: FixtureName, setUp: FixtureBuild => Unit): SharedFixtureBuild =
     sharedFixtureBuildRestoringTheFileAtTheReport(fixture) { build =>
       setUp(build)
-      os.write(build.jsonOutputFile, "a file at the report's path before the test command runs\n")
+      os.write(build.jsonOutputFile, "a file at the report's path before scalatest/test runs\n")
     }
 
   private def sharedFixtureBuildRestoringTheFileAtTheReport(fixture: FixtureName)(leaveAFileAtTheReport: FixtureBuild => Unit): SharedFixtureBuild =
@@ -59,9 +59,9 @@ trait SharedFixtureBuilds extends FixtureBuilds with BeforeAndAfterAll { this: S
       os.copy(build.jsonOutputFile, build.workspace / savedEarlierReport)
     }
 
-  private def writeEarlierReport(build: FixtureBuild)(earlierTestCommand: FixtureBuild => TestCommandResult): Unit = {
+  private def writeEarlierReport(build: FixtureBuild)(earlierEvaluation: FixtureBuild => MillCommandResult): Unit = {
     os.makeDir.all(build.markersFolder)
-    val earlier = earlierTestCommand(build)
+    val earlier = earlierEvaluation(build)
     withClue(earlier.debugString) {
       os.exists(build.jsonOutputFile) shouldBe true
     }

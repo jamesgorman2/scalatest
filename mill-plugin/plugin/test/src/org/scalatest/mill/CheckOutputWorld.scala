@@ -3,7 +3,7 @@ package org.scalatest.mill
 import org.scalatest.consolidation.ModuleName
 
 /**
- * A run of the test command over a build whose check writes through the check evaluation's `NestedTaskLines`, with a
+ * An evaluation of `scalatest/test` over a build whose check writes through the check evaluation's `NestedTaskLines`, with a
  * real `TaskOutputCapture` over a recording console.
  */
 private[mill] final class CheckOutputWorld extends MillsConsoleDriver with JvmTestModulesDriver {
@@ -26,13 +26,13 @@ private[mill] final class CheckOutputWorld extends MillsConsoleDriver with JvmTe
 
   def addCheckWrite(module: String, line: String): Unit = checkWrites :+= ModuleName(module) -> line
 
-  def runTestCommandWhoseCheckWrites(module: String, line: String): Unit = {
+  def evaluateScalatestTestWhoseCheckWrites(module: String, line: String): Unit = {
     addCheckWrite(module, line)
     execute(buildOfTheModules)
   }
 
   /** The check finds that no selected module can run. */
-  def runTestCommandThatStopsBeforeTheConsolidationStarts(): Unit =
+  def evaluateScalatestTestThatStopsBeforeTheConsolidationStarts(): Unit =
     execute(new RecordingTestCommandBuild(selectedJvmModules, checks = selection.map(_ -> CheckOutputWorld.checkWithoutThisRelease).toMap))
 
   def linesCapturedAgainst(module: String): Seq[String] =

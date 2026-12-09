@@ -3,7 +3,7 @@ package org.scalatest.mill
 import java.nio.charset.StandardCharsets
 
 /**
- * A nested evaluation's `NestedTaskLines` that records each write it is given, with its key. The test command stops
+ * A nested evaluation's `NestedTaskLines` that records each write it is given, with its key. `scalatest/test` stops
  * before the consolidation starts, so each write reaches the console unchanged.
  */
 final class RecordedNestedTaskWrites {
@@ -17,7 +17,7 @@ final class RecordedNestedTaskWrites {
 
   val nestedTaskLines: NestedTaskLines = new NestedTaskLines(new TaskNodes[String](Map.empty, _ => Nil, TaskLabel(_)), new TaskLineText(StandardCharsets.UTF_8), capture)
 
-  /** Stops the test command, then gives each write that `nestedTaskLines` was given, with its key. */
+  /** Stops `scalatest/test`, then gives each write that `nestedTaskLines` was given, with its key. */
   lazy val writes: Seq[(PromptKey, TaskWrite)] = {
     capture.testCommandStoppedBeforeTheConsolidationStarted()
     consoleWrites

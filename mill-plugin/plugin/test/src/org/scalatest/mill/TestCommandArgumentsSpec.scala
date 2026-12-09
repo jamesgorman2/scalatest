@@ -2,8 +2,8 @@ package org.scalatest.mill
 
 import java.nio.file.Path
 import java.nio.file.Paths
-import org.scalatest.consolidation.FilteringCharacter
-import org.scalatest.consolidation.FormattingCharacter
+import org.scalatest.consolidation.OutputFilter
+import org.scalatest.consolidation.OutputFormatting
 import org.scalatest.consolidation.ScalaTestArgument
 import org.scalatest.matchers.should
 import org.scalatest.mill.OutputLetter.HumanReadable
@@ -50,7 +50,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
   private def frameworkArgumentRejection(frameworkArguments: String*): TestCommandFailure =
     rejection(("core.test" +: "--" +: "--" +: frameworkArguments)*)
 
-  "The test command's arguments" when {
+  "scalatest/test's arguments" when {
     "given no output argument" should {
       "read stdout as -oHP, and name no file" in {
         parsed("core.test") shouldBe expected(stdoutCharacters = OutputCharacters(Set(HumanReadable, Progress)))
@@ -73,32 +73,32 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
 
     "given formatting and filtering characters on an output argument" should {
       "read w as no colour and d as durations" in {
-        stdoutCharacters("-oHw").formattingCharacters shouldBe Set(FormattingCharacter.WithoutColour)
-        stdoutCharacters("-oHd").formattingCharacters shouldBe Set(FormattingCharacter.Durations)
+        stdoutCharacters("-oHw").outputFormattings shouldBe Set(OutputFormatting.WithoutColour)
+        stdoutCharacters("-oHd").outputFormattings shouldBe Set(OutputFormatting.Durations)
       }
 
-      "read each filtering character as the kind of node or message it names" in {
-        val namedByCharacter = Seq(
-          "c" -> FilteringCharacter.SucceededTests,
-          "x" -> FilteringCharacter.IgnoredTests,
-          "e" -> FilteringCharacter.PendingTests,
-          "o" -> FilteringCharacter.InfoMessages,
-          "m" -> FilteringCharacter.MarkupMessages,
-          "r" -> FilteringCharacter.PendingScopes
+      "read each filtering character as its output filter" in {
+        val filterByCharacter = Seq(
+          "c" -> OutputFilter.SucceededTests,
+          "x" -> OutputFilter.IgnoredTests,
+          "e" -> OutputFilter.PendingTests,
+          "o" -> OutputFilter.InfoMessages,
+          "m" -> OutputFilter.MarkupMessages,
+          "r" -> OutputFilter.PendingScopes
         )
-        for ((character, filtering) <- namedByCharacter) {
-          stdoutCharacters(s"-oH$character").filteringCharacters shouldBe Set(filtering)
+        for ((character, filter) <- filterByCharacter) {
+          stdoutCharacters(s"-oH$character").outputFilters shouldBe Set(filter)
         }
       }
 
       "hold them all on one argument, beside its output letters" in {
-        stdoutCharacters("-oHwdcxeomr") shouldBe OutputCharacters(Set(HumanReadable), FormattingCharacter.values.toSet, FilteringCharacter.values.toSet)
+        stdoutCharacters("-oHwdcxeomr") shouldBe OutputCharacters(Set(HumanReadable), OutputFormatting.values.toSet, OutputFilter.values.toSet)
       }
 
       "hold them on an -f" in {
         charactersOfOutputFile("-fHwc") shouldBe
-          OutputCharacters(Set(HumanReadable), Set(FormattingCharacter.WithoutColour), Set(FilteringCharacter.SucceededTests))
-        charactersOfOutputFile("-fJwdc") shouldBe OutputCharacters(Set(Json), FormattingCharacter.values.toSet, Set(FilteringCharacter.SucceededTests))
+          OutputCharacters(Set(HumanReadable), Set(OutputFormatting.WithoutColour), Set(OutputFilter.SucceededTests))
+        charactersOfOutputFile("-fJwdc") shouldBe OutputCharacters(Set(Json), OutputFormatting.values.toSet, Set(OutputFilter.SucceededTests))
       }
     }
 
@@ -193,7 +193,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
       "name each file, in the order given" in {
         outputFiles("-fJ", "report.json", "-fJc", "other.json") shouldBe Seq(
           jsonReport,
-          OutputFile("-fJc", OutputCharacters(Set(Json), filteringCharacters = Set(FilteringCharacter.SucceededTests)), inWorkspace("other.json"))
+          OutputFile("-fJc", OutputCharacters(Set(Json), outputFilters = Set(OutputFilter.SucceededTests)), inWorkspace("other.json"))
         )
       }
     }
@@ -204,7 +204,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "given an output argument the test command does not take" should {
+    "given an output argument scalatest/test does not take" should {
       "reject an -o holding J, naming it" in {
         for (argument <- Seq("-oHJ", "-oPJ")) {
           rejection("core.test", argument) shouldBe TestCommandFailure.UnexpectedArgument(argument)
@@ -229,7 +229,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
         }
       }
 
-      "reject it beside output arguments the test command takes, naming it" in {
+      "reject it beside output arguments scalatest/test takes, naming it" in {
         rejection("core.test", "-oH", "-fJ", "report.json", "-fHq", "other.txt") shouldBe TestCommandFailure.UnexpectedArgument("-fHq")
       }
     }
@@ -274,7 +274,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
         parsed("core.test", "--", "samples.Alpha1").frameworkArguments shouldBe empty
       }
 
-      "keep the test command's own arguments before the --" in {
+      "keep scalatest/test's own arguments before the --" in {
         val arguments = parsed("-fJ", "report.json", "core.test", "-o", "--", "samples.Alpha1")
         (arguments.moduleSelectors, arguments.stdoutCharacters, arguments.outputFiles) shouldBe ((coreTest, noOutputLetter, Seq(jsonReport)))
       }
@@ -298,7 +298,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "given framework arguments of each form the test command passes on" should {
+    "given framework arguments of each form scalatest/test passes on" should {
       "split them by flag, each with its values, in the order given" in {
         val arguments = Seq(
           Seq("-Dcolour=blue"),
@@ -322,7 +322,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "given a framework argument the test command does not pass on" should {
+    "given a framework argument scalatest/test does not pass on" should {
       "reject a ScalaTest flag outside those it passes on, naming the flag" in {
         frameworkArgumentRejection("-oD") shouldBe TestCommandFailure.FrameworkArgumentNotPassedOn("-oD")
         frameworkArgumentRejection("-s", "samples.Alpha1") shouldBe TestCommandFailure.FrameworkArgumentNotPassedOn("-s")
@@ -385,7 +385,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "given a framework argument's flag among the test command's own arguments" should {
+    "given a framework argument's flag among scalatest/test's own arguments" should {
       "reject it alone, naming it" in {
         for (flag <- AllowedFlag.values.map(_.text)) {
           rejection("core.test", flag, "--", "samples.Alpha1") shouldBe TestCommandFailure.FrameworkArgumentAmongOwnArguments(flag)
@@ -409,7 +409,7 @@ final class TestCommandArgumentsSpec extends AnyWordSpec with should.Matchers {
         rejection("core.test", "-fP", "-P4") shouldBe TestCommandFailure.FrameworkArgumentAmongOwnArguments("-P4")
       }
 
-      "name it, not a later framework argument the test command does not pass on" in {
+      "name it, not a later framework argument scalatest/test does not pass on" in {
         rejection("-n", "samples.Fast", "core.test", "--", "--", "-oD") shouldBe TestCommandFailure.FrameworkArgumentAmongOwnArguments("-n")
       }
     }

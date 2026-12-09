@@ -6,9 +6,9 @@ import org.scalatest.mill.TaskOutputCapture.HeldWrite
 import org.scalatest.mill.TaskOutputCapture.Phase
 
 /**
- * Decides what happens to each write that the test command's nested tasks or its own streams make. By the
- * consolidation's phase, the whole write is held, captured against its node, or shown on the console. A captured
- * write's lines are added in order, with no other write's lines between them.
+ * Decides what happens to each write that an evaluation of `scalatest/test` makes through its nested tasks or its own
+ * streams. By the consolidation's phase, the whole write is held, captured against its node, or shown on the console.
+ * A captured write's lines are added in order, with no other write's lines between them.
  *
  * Lock order: every method takes this capture's lock first, then the consolidation's or the console's.
  */
@@ -41,7 +41,7 @@ private[mill] final class TaskOutputCapture(console: TaskOutputConsole) {
 
   def testCommandStoppedBeforeTheConsolidationStarted(): Unit =
     synchronized {
-      heldWrites("told that the test command stopped before the consolidation started").foreach(held => console.write(WriteOrigin.NestedTask(held.key), held.taskWrite))
+      heldWrites("told that scalatest/test stopped before the consolidation started").foreach(held => console.write(WriteOrigin.NestedTask(held.key), held.taskWrite))
       phase = Phase.Console
     }
 
@@ -58,7 +58,7 @@ private[mill] final class TaskOutputCapture(console: TaskOutputConsole) {
   /** Sends every later write to the console, and leaves the consolidation open. */
   def testCommandStoppedWithTheConsolidationOpen(): Unit =
     synchronized {
-      stopCapturing("told that the test command stopped with the consolidation open")
+      stopCapturing("told that scalatest/test stopped with the consolidation open")
     }
 
   private def stopCapturing(event: String): Unit =

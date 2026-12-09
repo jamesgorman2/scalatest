@@ -30,9 +30,9 @@ A Maven-layout repository, such as a `publishLocalTestRepo` folder, stores a jar
 <learning>
 date: 2026-11-14
 ---
-In Mill 1.3.1, a `Task.Command` taking a `mill.api.Evaluator` parameter, declared outside Mill's own sources, fails `Discover[this.type]` with `No mainargs.TokensReader[mill.api.Evaluator] found for parameter ...`. Mill's own modules get the reader through `import mill.{Task, given}` or `mill.util.TokenReaders.*`.
+In Mill 1.3.1, a `Task.Command` taking a `mill.api.Evaluator` parameter, declared outside Mill's own sources, fails `Discover[this.type]` with `No mainargs.TokensReader[mill.api.Evaluator] found for parameter ...` when the reader is not in scope where the `Discover` is derived. Mill's own modules get the reader through `import mill.{Task, given}` or `mill.util.TokenReaders.*`.
 
-Import `mill.util.TokenReaders.millEvaluatorTokenReader` in the file declaring the command.
+Import `mill.util.TokenReaders.millEvaluatorTokenReader` in the file that declares the `Discover`, such as an `ExternalModule`'s. A module trait that a build mixes in needs no import: the build's generated code imports `mill.util.TokenReaders.given` where it derives the build root's `Discover`. An import in the trait's file is unused, and fails compilation under `-Werror`.
 </learning>
 
 

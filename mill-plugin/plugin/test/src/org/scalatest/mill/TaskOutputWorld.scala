@@ -7,8 +7,8 @@ import scala.collection.immutable.ArraySeq
 import scala.collection.mutable
 
 /**
- * A test command's `TaskOutputCapture`, over a real consolidation and a recording console. Also holds the
- * `NestedTaskLines` of the check and run evaluations, over an in-memory task graph.
+ * The `TaskOutputCapture` of an evaluation of `scalatest/test`, over a real consolidation and a recording console. Also
+ * holds the `NestedTaskLines` of the check and run evaluations, over an in-memory task graph.
  */
 private[mill] final class TaskOutputWorld private (showsEachNestedTaskWriteOnTheConsole: Boolean) extends TaskOutputDriver with JvmTestModulesDriver {
 
@@ -41,7 +41,7 @@ private[mill] final class TaskOutputWorld private (showsEachNestedTaskWriteOnThe
 
   def addModuleDependency(dependents: Seq[String], dependency: String): Unit = {
     if (nestedEvaluations.isDefined) {
-      throw new IllegalStateException("a module dependency must be added before the test command runs")
+      throw new IllegalStateException("a module dependency must be added before scalatest/test runs")
     }
     tasks.addModuleDependency(dependents.map(ModuleName(_)), ModuleName(dependency))
   }
@@ -63,9 +63,9 @@ private[mill] final class TaskOutputWorld private (showsEachNestedTaskWriteOnThe
 
   def millsTestRunnerWritesOutsideAnyRun(module: String, line: String): Unit = taskOfTheRunEvaluationWrites(Run(ModuleName(module)), Seq(line))
 
-  def runTestCommandOn(modules: Seq[String]): Unit = {
+  def startScalatestTestOn(modules: Seq[String]): Unit = {
     if (nestedEvaluations.isDefined) {
-      throw new IllegalStateException("the test command is already running")
+      throw new IllegalStateException("scalatest/test is already running")
     }
     val selected = modules.map(jvmTestModuleOfTheBuild).toVector
     selection = selected
@@ -85,7 +85,7 @@ private[mill] final class TaskOutputWorld private (showsEachNestedTaskWriteOnThe
   }
 
   override def openConsolidationOn(module: String): Unit = {
-    runTestCommandOn(Seq(module))
+    startScalatestTestOn(Seq(module))
     startConsolidation()
   }
 
@@ -110,9 +110,9 @@ private[mill] final class TaskOutputWorld private (showsEachNestedTaskWriteOnThe
   def nestedTaskWritesInOneWrite(node: OutputNode, lines: Seq[String], stream: LineStream = LineStream.Stdout, key: PromptKey = TaskOutputWorld.taskKey): Unit =
     TaskOutputWorld.nestedTaskWritesInOneWriteTo(capture, node, lines, stream, key)
 
-  def testCommandWrites(text: String): Unit = TaskOutputWorld.testCommandWritesTo(capture, text)
+  def scalatestTestWrites(text: String): Unit = TaskOutputWorld.testCommandWritesTo(capture, text)
 
-  def endTestCommand(): JsonOutputRoot = {
+  def endScalatestTest(): JsonOutputRoot = {
     if (consolidation.isEmpty) {
       startConsolidation()
     }
@@ -122,19 +122,19 @@ private[mill] final class TaskOutputWorld private (showsEachNestedTaskWriteOnThe
     consolidatedOutput
   }
 
-  def endTestCommandAndReadLinesCapturedAgainst(module: String): Seq[String] =
-    endTestCommand().capturedLinesOf(ModuleName(module)).map(_.textWithoutLineEnding)
+  def endScalatestTestAndReadLinesCapturedAgainst(module: String): Seq[String] =
+    endScalatestTest().capturedLinesOf(ModuleName(module)).map(_.textWithoutLineEnding)
 
-  def endTestCommandAndReadStderrLinesCapturedAgainst(module: String): Seq[String] =
-    endTestCommand().capturedLinesOf(ModuleName(module)).collect { case line: CapturedLine.Stderr => line.textWithoutLineEnding }
+  def endScalatestTestAndReadStderrLinesCapturedAgainst(module: String): Seq[String] =
+    endScalatestTest().capturedLinesOf(ModuleName(module)).collect { case line: CapturedLine.Stderr => line.textWithoutLineEnding }
 
-  def endTestCommandAndReadLinesCapturedAgainstTheRoot(): Seq[String] = endTestCommand().capturedLines.map(_.textWithoutLineEnding)
+  def endScalatestTestAndReadLinesCapturedAgainstTheRoot(): Seq[String] = endScalatestTest().capturedLines.map(_.textWithoutLineEnding)
 
   def consolidatedOutput: JsonOutputRoot = startedConsolidation.jsonOutput
 
   private def startedConsolidation: ConsolidationUnderTest = consolidation.getOrElse(throw new IllegalStateException("the consolidation has not started"))
 
-  private def startedNestedEvaluations: NestedEvaluations = nestedEvaluations.getOrElse(throw new IllegalStateException("the test command is not running"))
+  private def startedNestedEvaluations: NestedEvaluations = nestedEvaluations.getOrElse(throw new IllegalStateException("scalatest/test is not running"))
 
   private def taskOfTheRunEvaluationWrites(task: InMemoryTask, lines: Seq[String]): Unit = {
     val key = runTaskLinesKeys.getOrElseUpdate(task, PromptKey(Seq("1", (runTaskLinesKeys.size + 1).toString)))

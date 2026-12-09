@@ -8,14 +8,14 @@ final class ConsolidatedWritersSpec extends AnyFeatureSpec with GivenWhenThen wi
 
   private val failedRun = runOfCalculatorSuite("""test "adds": TestStarting""", """test "adds": TestFailed(duration: 12)""")
 
-  private def outputWithoutFormattingCharactersWrittenBesideOneWith(character: FormattingCharacter): ColourMarkedOutput = {
-    And(s"an output with `${character.character}`")
-    val withCharacter = new HumanReadableLines
-    And("an output without formatting characters")
+  private def outputWithoutFormattingWrittenBesideOneWith(outputFormatting: OutputFormatting): ColourMarkedOutput = {
+    And(s"an output with `${outputFormatting.character}`")
+    val withOutputFormatting = new HumanReadableLines
+    And("an output without output formattings")
     val withoutFormatting = new HumanReadableLines
 
     When("the library consolidates it into both outputs")
-    rootOfCalculatorSuiteWhoseAddsFailedAfter12Millis.writeTo(withCharacter.withFormatting(character), withoutFormatting.coloured)
+    rootOfCalculatorSuiteWhoseAddsFailedAfter12Millis.writeTo(withOutputFormatting.withFormatting(outputFormatting), withoutFormatting.coloured)
     withoutFormatting.colourMarkedOutput
   }
 
@@ -23,23 +23,23 @@ final class ConsolidatedWritersSpec extends AnyFeatureSpec with GivenWhenThen wi
 
     Scenario("`d` on one output adds no duration to another output") {
       Given("a run of CalculatorSuite, whose test adds failed after 12 milliseconds")
-      val withoutFormatting = outputWithoutFormattingCharactersWrittenBesideOneWith(FormattingCharacter.Durations)
+      val withoutFormatting = outputWithoutFormattingWrittenBesideOneWith(OutputFormatting.Durations)
 
-      Then("the output without formatting characters shows the line of adds with no duration, as `- adds *** FAILED ***`")
+      Then("the output without output formattings shows the line of adds with no duration, as `- adds *** FAILED ***`")
       withoutFormatting.plainTreeLines.map(_.trim) should contain("- adds *** FAILED ***")
     }
 
     Scenario("`w` on one output leaves another output in colour") {
       Given("a run of CalculatorSuite, whose test adds failed")
-      val withoutFormatting = outputWithoutFormattingCharactersWrittenBesideOneWith(FormattingCharacter.WithoutColour)
+      val withoutFormatting = outputWithoutFormattingWrittenBesideOneWith(OutputFormatting.WithoutColour)
 
-      Then("the output without formatting characters shows the line of adds in red")
+      Then("the output without output formattings shows the line of adds in red")
       withoutFormatting.unindentedTreeLines should contain("{red}- adds *** FAILED ***{reset}")
     }
 
     Scenario("Every output is written from the one consolidated tree") {
       Given("a run of CalculatorSuite, whose test adds failed")
-      And("two outputs without formatting characters")
+      And("two outputs without output formattings")
       val first = new HumanReadableLines
       val second = new HumanReadableLines
 

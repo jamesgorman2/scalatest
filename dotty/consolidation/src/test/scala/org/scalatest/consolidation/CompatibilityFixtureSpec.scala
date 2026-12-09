@@ -301,7 +301,7 @@ final class CompatibilityFixtureSpec extends AnyFeatureSpec with GivenWhenThen w
     Scenario("The compatibility fixture is shown in full, apart from the nodes below each collapsed subtree's root") {
       Given("core.test's suites are the compatibility fixture")
 
-      When("the test command runs core.test")
+      When("scalatest/test runs core.test")
       val eventLog = eventLogOfFixtureRun()
       val output = new HumanReadableLines
       consolidateInto(Vector(output.uncoloured)) { consolidation =>

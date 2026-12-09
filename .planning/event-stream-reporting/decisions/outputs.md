@@ -36,11 +36,11 @@ The JSON output's layout has its own decisions, in `../JSON-LAYOUT-DECISIONS.md`
 
 ---
 
-## The test command times the root and each module.
+## `scalatest/test` times the root and each module.
 
-**Alternatives** Leaving the root and modules untimed does not give a reader a time for the test command or for a module, though only the test command can observe either.
+**Alternatives** Leaving the root and modules untimed does not give a reader a time for `scalatest/test` or for a module, though only `scalatest/test` can observe either.
 
-**Reasoning** No run's events record when the test command or a module's tests start and end. Only the test command observes those times, so only it can give the root and each module a measured time.
+**Reasoning** No run's events record when `scalatest/test` or a module's tests start and end. Only `scalatest/test` observes those times, so only it can give the root and each module a measured time.
 
 **Costs** The root and modules do not have times when the consolidation library's caller does not give them.
 
@@ -64,7 +64,7 @@ The JSON output's layout has its own decisions, in `../JSON-LAYOUT-DECISIONS.md`
 
 **Alternatives** Semantic versioning of the format, under which a patch release never changes it and a minor release only adds to it, binds every later release to additive change for third-party readers the goal does not name.
 
-**Reasoning** The JSON output's readers are agents that started the test command. Each agent reads the output against the documentation of the release that wrote it, so a change between releases costs it nothing.
+**Reasoning** The JSON output's readers are agents that started `scalatest/test`. Each agent reads the output against the documentation of the release that wrote it, so a change between releases costs it nothing.
 
 **Costs** A tool that parses the JSON output across releases may break on any release.
 
@@ -72,17 +72,17 @@ The JSON output's layout has its own decisions, in `../JSON-LAYOUT-DECISIONS.md`
 
 ---
 
-## The test command does not write a JUnit XML report: neither one consolidated report nor Mill's report for each module (`../SPECIFICATION.md` R-047).
+## `scalatest/test` does not write a JUnit XML report: neither one consolidated report nor Mill's report for each module (`../SPECIFICATION.md` R-047).
 
 **Alternatives**
 
-- Consolidated JUnit XML gives CI tools that read only JUnit XML one report for the whole test command, but loses failures outside tests.
+- Consolidated JUnit XML gives CI tools that read only JUnit XML one report for all the tests that `scalatest/test` runs, but loses failures outside tests.
 - Keeping Mill's report for each module in the module folder gives CI tools that read only JUnit XML one report per module, but it holds only test-case results, so it loses failures outside tests.
 - CTRF (Common Test Report Format) is a more plausible standard for CI readers, but loses failures outside tests.
 
 **Reasoning** No JUnit XML or CTRF report can hold a failure outside a test, so any of them would report a run as cleaner than the human-readable and JSON output show it (`../SPECIFICATION.md` R-106d, R-028).
 
-**Costs** CI tools that read JUnit XML do not find a report from the test command, at Mill's usual path or in the module folder.
+**Costs** CI tools that read JUnit XML do not find a report from `scalatest/test`, at Mill's usual path or in the module folder.
 
 **Settled by**
 

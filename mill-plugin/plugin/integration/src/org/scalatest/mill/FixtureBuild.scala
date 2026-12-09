@@ -114,33 +114,35 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def eval(arguments: Seq[String]): IntegrationTester.EvalResult = tester.eval(arguments)
 
-  def runTestCommand(arguments: String*): TestCommandResult = runTestCommandWithMillArguments(Nil)(arguments*)
+  def runMill(arguments: String*): MillCommandResult = MillCommandResult(tester.eval(arguments))
 
-  def runTestCommandWithColour(arguments: String*): TestCommandResult = runTestCommandWithMillArguments(Seq("--color", "true"))(arguments*)
+  def runScalatestTest(arguments: String*): MillCommandResult = runScalatestTestWithMillArguments(Nil)(arguments*)
 
-  def runTestCommandWithTicker(arguments: String*): TestCommandResult =
+  def runScalatestTestWithColour(arguments: String*): MillCommandResult = runScalatestTestWithMillArguments(Seq("--color", "true"))(arguments*)
+
+  def runScalatestTestWithTicker(arguments: String*): MillCommandResult =
     // The tester turns Mill's ticker off, and with it the prefix Mill puts on each line a task writes.
-    runTestCommandWithMillArguments(Seq("--ticker", "true"))(arguments*)
+    runScalatestTestWithMillArguments(Seq("--ticker", "true"))(arguments*)
 
-  def runTestCommandWithMillArguments(millArguments: Seq[String], environment: Map[String, String] = Map.empty)(
+  def runScalatestTestWithMillArguments(millArguments: Seq[String], environment: Map[String, String] = Map.empty)(
       arguments: String*
-  ): TestCommandResult =
-    TestCommandResult(tester.eval(millArguments ++ testCommandLine(arguments), env = environment))
+  ): MillCommandResult =
+    MillCommandResult(tester.eval(millArguments ++ scalatestTestCommandLine(arguments), env = environment))
 
-  private def testCommandLine(arguments: Seq[String]): Seq[String] = "scalatest/test" +: arguments
+  private def scalatestTestCommandLine(arguments: Seq[String]): Seq[String] = "scalatest/test" +: arguments
 
   def jsonOutput: JsonNode = JsonNode.read(jsonOutputFile)
 
-  def resultAndJsonOutput(result: TestCommandResult): (TestCommandResult, JsonNode) = {
+  def resultAndJsonOutput(result: MillCommandResult): (MillCommandResult, JsonNode) = {
     withClue(result.debugString) {
       os.exists(jsonOutputFile) shouldBe true
     }
     (result, jsonOutput)
   }
 
-  def jsonOutputOfTestCommand(): JsonNode = {
+  def jsonOutputOfScalatestTest(): JsonNode = {
     os.remove(jsonOutputFile)
-    val (_, json) = resultAndJsonOutput(runTestCommand("core.test", "-fJ", jsonOutputFile.toString))
+    val (_, json) = resultAndJsonOutput(runScalatestTest("core.test", "-fJ", jsonOutputFile.toString))
     json
   }
 
@@ -155,17 +157,17 @@ final class FixtureBuild(tester: IntegrationTester) {
     if (os.exists(out)) os.walk(out).filter(_.last == JvmTestModuleRun.eventLogFileName) else Nil
   }
 
-  // `resolve _` compiles the build, so a later command's output holds no compile messages.
-  def compile(): Unit = requireCompiled(tester.eval(compilingArguments))
+  def compile(): Unit = requireCompiled(tryCompile().eval)
+
+  // `resolve _` compiles the build and runs nothing, so a later command's output holds no compile messages.
+  def tryCompile(): MillCommandResult = runMill("resolve", "_")
 
   /**
-   * Compiles the test modules, so that a test command run after it compiles nothing and captures no compiler output
+   * Compiles the test modules, so that an evaluation of `scalatest/test` after it compiles nothing and captures no compiler output
    * against them.
    */
   def compileTestModules(modules: String*): Unit =
     requireCompiled(tester.eval(FixtureBuild.oneCommandLineOf(modules.map(module => s"$module.compile"))))
-
-  private val compilingArguments: Seq[String] = Seq("resolve", "_")
 
   private def requireCompiled(result: IntegrationTester.EvalResult): Unit =
     require(result.isSuccess, s"the build did not compile:\n${result.debugString}")

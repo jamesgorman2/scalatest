@@ -40,18 +40,18 @@ final class OutputFilesSpec
       theFileShouldHoldTheSameHumanReadableOutputAs(And, world, "other.txt", "tests.txt")
     }
 
-    Scenario("An -fH as the last argument fails the test command before any test starts") {
+    Scenario("An -fH as the last argument fails scalatest/test before any test starts") {
       val world = givenTheBackground()
       val result = whenInvokedWith(world)("-fH")
 
-      theTestCommandShouldFail(Then, result, "saying that -fH takes a path", "-fH takes a path")
+      millShouldReportScalatestTestFailed(Then, result, "saying that -fH takes a path", "-fH takes a path")
       neitherTestShouldHaveRun(And, world)
       stdoutShouldHoldNoConsolidatedOutput(And, world)
     }
 
-    Scenario("A file an earlier test command wrote is gone before the first test starts") {
+    Scenario("A file an earlier evaluation of scalatest/test wrote is gone before the first test starts") {
       val world = givenTheBackground()
-      aFileAnEarlierTestCommandWroteExistsAt(And, world, "tests.txt")
+      aFileAnEarlierEvaluationOfScalatestTestWroteExistsAt(And, world, "tests.txt")
       val existence = pushesRecordsWhetherAFileExistsAtTestsTxt(And, world)
       whenInvokedWith(world)("-fH", "tests.txt")
 
@@ -59,9 +59,9 @@ final class OutputFilesSpec
       existence.eachStart shouldBe Seq(false)
     }
 
-    Scenario("A test module the test command cannot run leaves no file at the path") {
+    Scenario("A test module scalatest/test cannot run leaves no file at the path") {
       val world = givenTheBackground()
-      aFileAnEarlierTestCommandWroteExistsAt(And, world, "tests.txt")
+      aFileAnEarlierEvaluationOfScalatestTestWroteExistsAt(And, world, "tests.txt")
       theBuildAlsoHasMunitTest(And, world)
       whenInvokedWith(world)("munit.test", "-fH", "tests.txt")
 
@@ -69,12 +69,12 @@ final class OutputFilesSpec
       world.outputFiles.exists("tests.txt") shouldBe false
     }
 
-    Scenario("An -fH path inside a file fails the test command with the other outputs written") {
+    Scenario("An -fH path inside a file fails scalatest/test with the other outputs written") {
       val world = givenTheBackground()
       aFileExistsAt(And, world, "reports")
       val result = whenInvokedWith(world)("-oH", "-fH", "reports/tests.txt", "-fJ", "report.json")
 
-      theTestCommandShouldFail(Then, result, "naming reports/tests.txt", world.outputFiles.pathOf("reports/tests.txt").toString)
+      millShouldReportScalatestTestFailed(Then, result, "naming reports/tests.txt", world.outputFiles.pathOf("reports/tests.txt").toString)
       theFileShouldHoldJsonOutputHoldingCoreTest(And, world, "report.json")
       stdoutShouldHoldTheHumanReadableOutput(And, world)
     }

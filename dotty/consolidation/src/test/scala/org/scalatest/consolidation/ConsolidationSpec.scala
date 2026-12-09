@@ -32,7 +32,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
   private def runOutcomeAfter(run: TestRunPart): Option[NodeOutcome] = rootAfter(_.addRunOf(run)).onlyRunOfCoreTest.outcome
 
   private def stateAndFailedModulesOf(consolidation: Consolidation): StateAndFailedModules =
-    StateAndFailedModules(consolidation.state, consolidation.modulesFailingTheTestCommand)
+    StateAndFailedModules(consolidation.state, consolidation.modulesThatHaveFailed)
 
   private def stateAndFailedModulesWhileFeeding(parts: TestRunPart*): StateAndFailedModules = {
     val consolidation = started()
@@ -182,7 +182,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
         val consolidation = started()
         consolidation.addRun(ModuleName("b.test"))(_.addAll(runOfCalculatorSuite("""test "adds": TestStarting""", """test "adds": TestFailed""")))
         Vector("B.test", "a.test").foreach(name => consolidation.addModuleFailure(ModuleName(name), "the module's tests did not start"))
-        consolidation.modulesFailingTheTestCommand shouldBe Vector(ModuleName("B.test"), ModuleName("a.test"), ModuleName("b.test"))
+        consolidation.modulesThatHaveFailed shouldBe Vector(ModuleName("B.test"), ModuleName("a.test"), ModuleName("b.test"))
       }
     }
 
@@ -223,7 +223,7 @@ final class ConsolidationSpec extends AnyWordSpec with should.Matchers with Cons
         val consolidation = started()
         consolidation.addModuleFailure(module, "core.test.compile failed")
         consolidation.end()
-        consolidation.modulesFailingTheTestCommand shouldBe Vector(module)
+        consolidation.modulesThatHaveFailed shouldBe Vector(module)
       }
     }
 

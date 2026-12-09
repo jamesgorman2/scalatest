@@ -42,6 +42,8 @@ Always run in the foreground to avoid idle/timeout issues.
 
 ## Testing
 
+`CONTRIBUTING.md` § Testing gives the commands that run the sbt build's tests, and § Test tags says what each tag means.
+
 ### Running tests in a task
 
 The full integration tests take a long time. Only run the tests required to prove your task is successful. 
@@ -55,17 +57,16 @@ Pass `--compat` to either script to also run the Dotty compatibility test suites
 
 This should be run in the foreground.
 
-For a change to one area of the Mill plugin, run `plugin.test`, `plugin.millTest`, the core set and that area's tag instead. Some changes need every plugin test.
+Before any plugin test, republish the fork and the library if `mill-plugin/CONTRIBUTING.md` § When to republish, and which tests to run requires it. Then:
 
-Before any plugin test, republish the fork and the library if you changed `build.sbt` or anything under `dotty/`, `jvm/`, `project/` or `scalatest-doc/`.
+- For a change to one area of the plugin, run the tests in `mill-plugin/CONTRIBUTING.md` § Running one area's tests.
+- `.docs/mill-plugin-test-map.md` gives the tags each source file's change needs. Its § Changes that need every test lists the changes, in the plugin or outside it, that need every plugin test.
 
 Run the library's tests, `sbt scalatestConsolidation/test`, for a change to any of:
 
 - `dotty/consolidation/`
 - the compatibility fixture's suites, `dotty/compatibility-test/src/fixture/`
 - `mill-plugin/consolidated.schema.json`, `mill-plugin/JSON.md` or `mill-plugin/README.md`
-
-See `mill-plugin/README.md` § Testing the plugin and § Running one area's integration tests.
 
 ### Where a test is bound
 

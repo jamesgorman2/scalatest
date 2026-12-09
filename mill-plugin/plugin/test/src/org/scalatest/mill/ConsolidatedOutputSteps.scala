@@ -12,10 +12,10 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
     And("<report> is an absolute path at which nothing exists")
 
   protected def andTheJsonOutputIsParsedFromTheReport(): Unit =
-    And("the JSON output is the JSON value parsed from the file at <report> once the test command has ended")
+    And("the JSON output is the JSON value parsed from the file at <report> once scalatest/test has ended")
 
-  protected def aFileAnEarlierTestCommandWroteExistsAt(keyword: String => Unit, world: TestCommandWorld, file: String): Unit = {
-    keyword(s"a file that an earlier test command wrote exists at $file")
+  protected def aFileAnEarlierEvaluationOfScalatestTestWroteExistsAt(keyword: String => Unit, world: TestCommandWorld, file: String): Unit = {
+    keyword(s"a file that an earlier evaluation of scalatest/test wrote exists at $file")
     world.outputFiles.addFile(file)
   }
 
@@ -29,8 +29,8 @@ private[mill] trait ConsolidatedOutputSteps { this: GivenWhenThen & should.Match
     stdoutShouldBeEmpty(world)
   }
 
-  protected def theTestCommandShouldWriteNoConsolidatedOutput(keyword: String => Unit, world: TestCommandWorld, report: String): Unit = {
-    keyword("the test command should write no consolidated output")
+  protected def scalatestTestShouldWriteNoConsolidatedOutput(keyword: String => Unit, world: TestCommandWorld, report: String): Unit = {
+    keyword("scalatest/test should write no consolidated output")
     nothingShouldExistAt(world, report)
     stdoutShouldBeEmpty(world)
   }

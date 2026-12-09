@@ -21,11 +21,13 @@ Please visit [Quick Start](http://www.scalatest.org/quick_start) for steps to ge
 
 ### Mill plugin
 
-[mill-plugin/README.md](mill-plugin/README.md) describes how to publish this fork and its Mill plugin, run the plugin's tests, and use the plugin's test command in a Mill build.
+[mill-plugin/README.md](mill-plugin/README.md) describes how to install the Mill plugin and use its command `scalatest/test` in a Mill build. [mill-plugin/CONTRIBUTING.md](mill-plugin/CONTRIBUTING.md) describes how to publish this fork and the plugin, and run the plugin's tests.
 
 
 Building ScalaTest
 ------------------
+
+[CONTRIBUTING.md](CONTRIBUTING.md) describes how to test this fork's sbt build and its Mill plugin, and what each test tag means.
 
 ### Pre-Requisites
 

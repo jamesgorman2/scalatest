@@ -6,7 +6,7 @@ import mill.api.SystemStreams
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 
-final class TestCommandOwnStreamsSpec extends AnyFreeSpec with should.Matchers {
+final class ScalatestTestOwnStreamsSpec extends AnyFreeSpec with should.Matchers {
 
   private final case class ConsoleWrite(origin: WriteOrigin, stream: LineStream, text: String)
 
@@ -23,41 +23,41 @@ final class TestCommandOwnStreamsSpec extends AnyFreeSpec with should.Matchers {
   private def runTestCommandPassingPartialLines(console: RecordingConsole)(body: ([A] => (() => A) => A) => Unit): Unit =
     TestCommand.withOwnStreamsCaptured(new TaskOutputCapture(console), new TaskLineText(StandardCharsets.UTF_8), DiscardingSystemStreams())(body)
 
-  private def consoleAfterTheTestCommandRuns(body: () => Unit): RecordingConsole = {
+  private def consoleAfterScalatestTestRuns(body: () => Unit): RecordingConsole = {
     val console = new RecordingConsole
     runTestCommand(console)(body)
     console
   }
 
-  "The test command's own streams" - {
-    "pass a line that the test command prints with Scala's println to the capture as its own stdout write" in {
-      val console = consoleAfterTheTestCommandRuns(() => println("printed with println"))
+  "scalatest/test's own streams" - {
+    "pass a line that scalatest/test prints with Scala's println to the capture as its own stdout write" in {
+      val console = consoleAfterScalatestTestRuns(() => println("printed with println"))
       console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "printed with println" + System.lineSeparator()))
     }
-    "pass a line that the test command prints to Scala's Console.err to the capture as its own stderr write" in {
-      val console = consoleAfterTheTestCommandRuns(() => Console.err.println("printed to Console.err"))
+    "pass a line that scalatest/test prints to Scala's Console.err to the capture as its own stderr write" in {
+      val console = consoleAfterScalatestTestRuns(() => Console.err.println("printed to Console.err"))
       console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stderr, "printed to Console.err" + System.lineSeparator()))
     }
-    "pass a line that the test command prints to SystemStreams.current's stdout to the capture as its own stdout write" in {
-      val console = consoleAfterTheTestCommandRuns(() => SystemStreams.current.value.out.println("printed to stdout"))
+    "pass a line that scalatest/test prints to SystemStreams.current's stdout to the capture as its own stdout write" in {
+      val console = consoleAfterScalatestTestRuns(() => SystemStreams.current.value.out.println("printed to stdout"))
       console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "printed to stdout" + System.lineSeparator()))
     }
-    "pass a line that the test command prints to SystemStreams.current's stderr to the capture as its own stderr write" in {
-      val console = consoleAfterTheTestCommandRuns(() => SystemStreams.current.value.err.println("printed to stderr"))
+    "pass a line that scalatest/test prints to SystemStreams.current's stderr to the capture as its own stderr write" in {
+      val console = consoleAfterScalatestTestRuns(() => SystemStreams.current.value.err.println("printed to stderr"))
       console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stderr, "printed to stderr" + System.lineSeparator()))
     }
-    "pass a subprocess's stdout line, under os.Inherit, to the capture as the test command's own stdout write" in {
-      val console = consoleAfterTheTestCommandRuns { () =>
+    "pass a subprocess's stdout line, under os.Inherit, to the capture as scalatest/test's own stdout write" in {
+      val console = consoleAfterScalatestTestRuns { () =>
         val subprocessStdout = new os.SubProcess.OutputStream(new ByteArrayInputStream("written by a subprocess\n".getBytes(StandardCharsets.UTF_8)))
         os.Inherit.out.value.processOutput(subprocessStdout).foreach(_.run())
       }
       console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "written by a subprocess\n"))
     }
-    "pass a last line that has no line ending to the capture when the test command ends" in {
-      val console = consoleAfterTheTestCommandRuns(() => print("closing"))
+    "pass a last line that has no line ending to the capture when scalatest/test ends" in {
+      val console = consoleAfterScalatestTestRuns(() => print("closing"))
       console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "closing"))
     }
-    "pass both streams' partial lines to the capture before running an action that the test command gives" in {
+    "pass both streams' partial lines to the capture before running an action that scalatest/test gives" in {
       val console = new RecordingConsole
       var writesBeforeTheAction = Vector.empty[ConsoleWrite]
       runTestCommandPassingPartialLines(console) { withPartialLinesPassed =>
@@ -70,18 +70,18 @@ final class TestCommandOwnStreamsSpec extends AnyFreeSpec with should.Matchers {
         ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stderr, "clos")
       )
     }
-    "when the test command throws" - {
-      val failure = new IllegalStateException("the test command failed")
-      def testCommandThatPrintsAndThrows(): Unit = {
+    "when scalatest/test throws" - {
+      val failure = new IllegalStateException("scalatest/test failed")
+      def scalatestTestThatPrintsAndThrows(): Unit = {
         print("closing")
         throw failure
       }
       "let the exception escape" in {
-        the[IllegalStateException] thrownBy consoleAfterTheTestCommandRuns(() => testCommandThatPrintsAndThrows()) shouldBe failure
+        the[IllegalStateException] thrownBy consoleAfterScalatestTestRuns(() => scalatestTestThatPrintsAndThrows()) shouldBe failure
       }
       "pass a last line that has no line ending to the capture" in {
         val console = new RecordingConsole
-        an[IllegalStateException] should be thrownBy runTestCommand(console)(() => testCommandThatPrintsAndThrows())
+        an[IllegalStateException] should be thrownBy runTestCommand(console)(() => scalatestTestThatPrintsAndThrows())
         console.writes shouldBe Vector(ConsoleWrite(WriteOrigin.TestCommandStreams, LineStream.Stdout, "closing"))
       }
     }

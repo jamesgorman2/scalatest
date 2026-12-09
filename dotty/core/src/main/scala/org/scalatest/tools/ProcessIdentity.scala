@@ -7,7 +7,7 @@ private[scalatest] final case class ProcessIdentity(pid: Long, startTime: Instan
 
 private[scalatest] object ProcessIdentity {
 
-  def current: ProcessIdentity = readThrough(Class.forName(_))
+  def current: ProcessIdentity = readThrough(Class.forName)
 
   def readThrough(loadClass: String => Class[?]): ProcessIdentity = {
     try {

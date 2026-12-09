@@ -1,0 +1,37 @@
+package org.scalatest.mill
+
+import org.scalatest.matchers.should
+import org.scalatest.wordspec.AnyWordSpec
+
+final class ArgumentValueTypeCheckSpec extends AnyWordSpec with should.Matchers {
+
+  "A chain of calls" should {
+    "not compile where d follows output letters that do not hold H" in {
+      assertTypeError("Scalatest.Consolidation.J.d")
+      assertTypeError("Scalatest.Consolidation.P.d")
+    }
+
+    "not compile where a filtering character follows P alone" in {
+      assertTypeError("Scalatest.Consolidation.P.c")
+    }
+
+    "not compile where it gives P to .f without a path" in {
+      assertTypeError("""Scalatest.Consolidation.select("core.it").f(Scalatest.Consolidation.P)""")
+      assertTypeError("""Scalatest.Consolidation.select("core.it").fileReporter(Scalatest.Consolidation.P)""")
+    }
+
+    "not compile where it combines output letters that cannot be combined" in {
+      assertTypeError("Scalatest.Consolidation.J.H")
+      assertTypeError("Scalatest.Consolidation.J.P")
+      assertTypeError("Scalatest.Consolidation.H.J")
+    }
+
+    "not compile where its first select is given no module selector" in {
+      assertTypeError("Scalatest.Consolidation.select()")
+    }
+
+    "compile where it gives P to .f with a path" in {
+      assertCompiles("""Scalatest.Consolidation.select("core.it").f(Scalatest.Consolidation.P, "progress.txt")""")
+    }
+  }
+}

@@ -8,24 +8,24 @@ import org.scalatest.matchers.should
 
 final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with JsonOutputs {
 
-  import FilteringCharacter.*
+  import OutputFilter.*
 
-  private val withoutColour: Vector[FormattingCharacter] = Vector(FormattingCharacter.WithoutColour)
+  private val withoutColour: Vector[OutputFormatting] = Vector(OutputFormatting.WithoutColour)
 
-  private def outputWith(filteringCharacters: FilteringCharacter*)(run: AssembledRun): ColourMarkedOutput =
-    humanReadableOutputWith(filteringCharacters*)(rootOfRuns(run))
+  private def outputWith(outputFilters: OutputFilter*)(run: AssembledRun): ColourMarkedOutput =
+    humanReadableOutputWith(outputFilters*)(rootOfRuns(run))
 
-  private def treeWith(filteringCharacters: FilteringCharacter*)(run: AssembledRun): String = outputWith(filteringCharacters*)(run).plainTree
+  private def treeWith(outputFilters: OutputFilter*)(run: AssembledRun): String = outputWith(outputFilters*)(run).plainTree
 
-  private def linesWith(filteringCharacters: FilteringCharacter*)(run: AssembledRun): Vector[String] =
-    plainLinesWith(filteringCharacters*)(rootOfRuns(run))
+  private def linesWith(outputFilters: OutputFilter*)(run: AssembledRun): Vector[String] =
+    plainLinesWith(outputFilters*)(rootOfRuns(run))
 
-  private def linesOfStackSpecRootWrittenAloneWith(filteringCharacters: FilteringCharacter*): Vector[String] =
-    linesWrittenFrom(stackSpecRoot)(_.withCharacters(withoutColour, filteringCharacters)).lines
+  private def linesOfStackSpecRootWrittenAloneWith(outputFilters: OutputFilter*): Vector[String] =
+    linesWrittenFrom(stackSpecRoot)(_.withFormattingAndFilters(withoutColour, outputFilters)).lines
 
   private def theLines(lines: Seq[String]): String = lines.map(line => s"`$line`").mkString(", ")
 
-  private val everyFilteringCharacter: Seq[FilteringCharacter] = FilteringCharacter.values.toSeq
+  private val everyOutputFilter: Seq[OutputFilter] = OutputFilter.values.toSeq
 
   private val stackSpecRun: AssembledRun = runHolding(
     suiteNode("StackSpec")(
@@ -100,7 +100,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     }
   }
 
-  private final case class RunMessage(character: FilteringCharacter, kind: MessageKind, text: String) {
+  private final case class RunMessage(outputFilter: OutputFilter, kind: MessageKind, text: String) {
     val example: ExampleRun = ExampleRun(Vector(s"a run that sent the ${kind.word} $text outside any suite"), runWithMessages, s"[${kind.word}] $text")
   }
 
@@ -147,7 +147,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
   private final case class ShownLine(subject: String, example: ExampleRun)
 
-  private val linesFilteringCharactersOmit = runMessages.map(message => ShownLine(s"a run's own ${message.kind.word}", message.example)) ++ Vector(
+  private val linesOutputFiltersOmit = runMessages.map(message => ShownLine(s"a run's own ${message.kind.word}", message.example)) ++ Vector(
     ShownLine("a suite's info", suiteInfo),
     ShownLine("a collapsed scope's info", collapsedScopeInfo),
     ShownLine("a pending scope's info", pendingScopeInfo),
@@ -156,16 +156,16 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     ShownLine("a succeeded execution of a test", retriedTest)
   )
 
-  private final case class OmittedTest(filteringCharacter: FilteringCharacter, outcome: String, test: String, line: String)
+  private final case class OmittedTest(outputFilter: OutputFilter, outcome: String, test: String, line: String)
 
   private val omittedTests = Vector(
     OmittedTest(IgnoredTests, "ignored", "peeks", "- peeks !!! IGNORED !!!"),
     OmittedTest(PendingTests, "pending", "clears", "- clears (pending)")
   )
 
-  private final case class OmittedMessage(filteringCharacter: FilteringCharacter, subject: String, example: ExampleRun)
+  private final case class OmittedMessage(outputFilter: OutputFilter, subject: String, example: ExampleRun)
 
-  private val omittedMessages = runMessages.map(message => OmittedMessage(message.character, s"a run's own ${message.kind.word}", message.example)) ++ Vector(
+  private val omittedMessages = runMessages.map(message => OmittedMessage(message.outputFilter, s"a run's own ${message.kind.word}", message.example)) ++ Vector(
     OmittedMessage(InfoMessages, "a suite's info", suiteInfo),
     OmittedMessage(InfoMessages, "the info of a collapsed scope", collapsedScopeInfo)
   )
@@ -177,13 +177,13 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
   private val messagesOfPops: String =
     DataTable.of("kind", "message")(Vector("info", "checked"), Vector("markup", "popped"), Vector("note", "noted"), Vector("alert", "alerted"))
 
-  private val messagesEveryFilteringCharacterKeeps = Vector(KeptMessage(MessageKind.Note, "noted"), KeptMessage(MessageKind.Alert, "alerted"))
+  private val messagesEveryOutputFilterKeeps = Vector(KeptMessage(MessageKind.Note, "noted"), KeptMessage(MessageKind.Alert, "alerted"))
 
-  Feature("Each filtering character omits the lines of what it names") {
+  Feature("Each output filter omits the lines of what it matches") {
 
-    Scenario("Without a filtering character, every line is shown") {
+    Scenario("Without an output filter, every line is shown") {
       Given(s"a run of StackSpec, with these scopes, tests and messages:\n$stackSpecNodes")
-      When("the library consolidates it into an output without filtering characters")
+      When("the library consolidates it into an output without output filters")
       val tree = treeWith()(stackSpecRun)
 
       Then("every node and message has its line")
@@ -207,10 +207,10 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
           |    A queue (pending)""".stripExpectedMargin
     }
 
-    for (shown <- linesFilteringCharactersOmit) {
-      Scenario(s"Without a filtering character, ${shown.subject} is shown") {
+    for (shown <- linesOutputFiltersOmit) {
+      Scenario(s"Without an output filter, ${shown.subject} is shown") {
         shown.example.givenContext()
-        When("the library consolidates it into an output without filtering characters")
+        When("the library consolidates it into an output without output filters")
         val lines = linesWith()(shown.example.run)
 
         Then(s"the line `${shown.example.line}` is shown")
@@ -230,10 +230,10 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     }
 
     for (omitted <- omittedTests) {
-      Scenario(s"`${omitted.filteringCharacter.character}` omits each ${omitted.outcome} test") {
+      Scenario(s"`${omitted.outputFilter.character}` omits each ${omitted.outcome} test") {
         Given(s"a run of StackSpec, whose test ${omitted.test} is ${omitted.outcome}")
-        When(s"the library consolidates it into an output with `${omitted.filteringCharacter.character}`")
-        val lines = linesWith(omitted.filteringCharacter)(stackSpecRun)
+        When(s"the library consolidates it into an output with `${omitted.outputFilter.character}`")
+        val lines = linesWith(omitted.outputFilter)(stackSpecRun)
 
         Then(s"the ${omitted.outcome} test ${omitted.test} is omitted")
         lines should not contain omitted.line
@@ -264,11 +264,11 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       lines should not contain "[info] built"
     }
 
-    for (kept <- messagesEveryFilteringCharacterKeeps) {
-      Scenario(s"Under all filtering characters, a kept test's ${kept.kind.word} is kept") {
+    for (kept <- messagesEveryOutputFilterKeeps) {
+      Scenario(s"Under all output filters, a kept test's ${kept.kind.word} is kept") {
         Given(s"a run of StackSpec, whose failed test pops sent the ${kept.kind.word} ${kept.text}")
-        When("the library consolidates it into an output with all filtering characters")
-        val lines = linesWith(everyFilteringCharacter*)(stackSpecRun)
+        When("the library consolidates it into an output with all output filters")
+        val lines = linesWith(everyOutputFilter*)(stackSpecRun)
 
         Then(s"the ${kept.kind.word} ${kept.text} is kept")
         lines should contain(kept.line)
@@ -306,7 +306,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       lines should contain allElementsOf stackSpecTests
     }
 
-    Scenario("Two filtering characters each omit the lines of what they name") {
+    Scenario("Two output filters each omit the lines of what they match") {
       Given("a run of StackSpec, whose test pushes succeeded")
       And("the test peeks was ignored")
       When("the library consolidates it into an output with `c` and `x`")
@@ -319,10 +319,10 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     }
 
     for (omitted <- omittedMessages) {
-      Scenario(s"`${omitted.filteringCharacter.character}` omits ${omitted.subject}") {
+      Scenario(s"`${omitted.outputFilter.character}` omits ${omitted.subject}") {
         omitted.example.givenContext()
-        When(s"the library consolidates it into an output with `${omitted.filteringCharacter.character}`")
-        val lines = linesWith(omitted.filteringCharacter)(omitted.example.run)
+        When(s"the library consolidates it into an output with `${omitted.outputFilter.character}`")
+        val lines = linesWith(omitted.outputFilter)(omitted.example.run)
 
         Then(s"the line `${omitted.example.line}` is omitted")
         lines should not contain omitted.example.line
@@ -394,7 +394,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     }
   }
 
-  Feature("A node a filtering character names keeps its line as a header where a node beneath it is kept") {
+  Feature("A node an output filter matches keeps its line as a header where a node beneath it is kept") {
 
     Scenario("Under `r`, a pending scope holding a failed test keeps its line above that test") {
       Given("a run of HeapSpec, whose pending scope A heap holds only the failed test shrinks")
@@ -431,7 +431,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     }
   }
 
-  Feature("Filtering characters never omit a module, a run or a suite") {
+  Feature("Output filters never omit a module, a run or a suite") {
 
     for (line <- Vector("[core.test]", "Run 1:", "CalculatorSuite:")) {
       Scenario(s"Under `c`, the line `$line` of a node holding only a succeeded test is kept") {
@@ -446,13 +446,13 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     }
   }
 
-  Feature("Filtering characters leave a collapsed scope's count of what did not run") {
+  Feature("Output filters leave a collapsed scope's count of what did not run") {
 
-    Scenario("Under all filtering characters, a collapsed scope keeps its count of what did not run") {
+    Scenario("Under all output filters, a collapsed scope keeps its count of what did not run") {
       Given("a run of PartlyRunSpec, whose suite aborted while its scope A repo was open")
       And("the test read in the scope A repo never started")
-      When("the library consolidates it into an output with all filtering characters")
-      val tree = treeWith(everyFilteringCharacter*)(partlyRunSpecRun())
+      When("the library consolidates it into an output with all output filters")
+      val tree = treeWith(everyOutputFilter*)(partlyRunSpecRun())
 
       Then("the line `(1 test not run)` sits under the line `A repo *** ABORTED ***`")
       tree should include(
@@ -462,12 +462,12 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     }
   }
 
-  Feature("Filtering characters omit lines, never counts") {
+  Feature("Output filters omit lines, never counts") {
 
-    Scenario("Under all filtering characters, the summary line counts every suite and test") {
+    Scenario("Under all output filters, the summary line counts every suite and test") {
       Given("a run of StackSpec, with 2 succeeded, 1 failed, 1 ignored and 1 pending test")
-      When("the library consolidates it into an output with all filtering characters")
-      val output = outputWith(everyFilteringCharacter*)(stackSpecRun)
+      When("the library consolidates it into an output with all output filters")
+      val output = outputWith(everyOutputFilter*)(stackSpecRun)
 
       Then("the summary line counts 1 completed suite, 2 succeeded, 1 failed, 1 ignored and 1 pending test")
       output.plainSummaryLine should (
@@ -476,18 +476,18 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     }
   }
 
-  Feature("Each output's filtering characters apply to that output alone") {
+  Feature("The output filters of each output apply to that output alone") {
 
     Scenario("`c` on one of two human-readable outputs applies to that output alone") {
       Given("an output with `c`")
       val withC = new HumanReadableLines
-      And("an output without filtering characters")
+      And("an output without output filters")
       val withoutFiltering = new HumanReadableLines
 
       When("the library consolidates a run of StackSpec into both")
-      stackSpecRoot.writeTo(withC.withCharacters(withoutColour, Vector(SucceededTests)), withoutFiltering.withCharacters(withoutColour, Vector.empty))
+      stackSpecRoot.writeTo(withC.withFormattingAndFilters(withoutColour, Vector(SucceededTests)), withoutFiltering.withFormattingAndFilters(withoutColour, Vector.empty))
 
-      Then("the output without filtering characters holds the lines it holds when consolidated alone")
+      Then("the output without output filters holds the lines it holds when consolidated alone")
       withoutFiltering.lines shouldBe linesOfStackSpecRootWrittenAloneWith()
       And("the output with `c` holds the lines it holds when consolidated alone")
       withC.lines shouldBe linesOfStackSpecRootWrittenAloneWith(SucceededTests)
@@ -500,7 +500,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       val json = new RecordingJsonWriter
 
       When("the library consolidates a run of StackSpec into both")
-      stackSpecRoot.writeTo(withC.withCharacters(withoutColour, Vector(SucceededTests)), json)
+      stackSpecRoot.writeTo(withC.withFormattingAndFilters(withoutColour, Vector(SucceededTests)), json)
 
       Then("the JSON output is the one written when it is consolidated alone")
       val jsonWrittenAlone = new RecordingJsonWriter

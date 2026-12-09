@@ -54,10 +54,10 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 **Alternatives**
 
-- Keeping `org.scalatest` gives a fork release the coordinates of upstream's release of that version, such as `org.scalatest:scalatest` 3.2.20, so a build cannot tell which of the two it resolved. Against any other upstream version, conflict resolution silently evicts one of the two.
+- Keeping `org.scalatest` gives a fork release the coordinates of upstream's release of that version, such as `org.scalatest:scalatest` 3.2.20, so a build cannot tell which of the two it resolved, and, against any other upstream version, conflict resolution silently evicts one of the two.
 - Renaming the artifacts under `org.scalatest` also separates the coordinates, but publishes under a group this fork does not own, which Maven Central refuses.
 
-**Reasoning** A test module must test with this fork's release for the test command to run it (`../SPECIFICATION.md` R-167). Under a group of its own, the fork's artifacts stay on a module's resolved classpath whatever else the module resolves, and their coordinates alone tell them from upstream's.
+**Reasoning** A test module must test with this fork's release for `scalatest/test` to run it (`../SPECIFICATION.md` R-167). Under a group of its own, the fork's artifacts stay on a module's resolved classpath whatever else the module resolves, and their coordinates alone tell them from upstream's.
 
 **Costs** A build that also resolves upstream ScalaTest gets both jars on one classpath, and each class of their shared `org.scalatest` packages loads from whichever jar comes first.
 
@@ -65,13 +65,13 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 ---
 
-## The consolidation library, not the Mill plugin, decides whether the test command has failed.
+## The consolidation library, not the Mill plugin, decides whether `scalatest/test` has failed.
 
 **Alternatives** Having the **Decode** handle expose each event's facts, so that the plugin derives the result, repeats in the plugin the rules by which the library decides how each run ended (`../SPECIFICATION.md` R-098d, R-102), and widens what the plugin sees of core's events.
 
-**Reasoning** For its output the library already decides whether each node failed (`../SPECIFICATION.md` R-046c), which is all that R-137 turns on. Deciding R-137 there keeps one reading of the rule by which a node fails, so the test command's result cannot disagree with the output, and the plugin does not derive a result from any event.
+**Reasoning** For its output the library already decides whether each node failed (`../SPECIFICATION.md` R-046c), which is all that R-137 turns on. Deciding R-137 there keeps one reading of the rule by which a node fails, so the result of `scalatest/test` cannot disagree with the output, and the plugin does not derive a result from any event.
 
-**Costs** The library does more than write output, and the test command's result rests on library state the plugin cannot inspect.
+**Costs** The library does more than write output, and the result of `scalatest/test` rests on library state the plugin cannot inspect.
 
 **Settled by** [How does the test command learn whether a run reported a failure, and whether its stream ended without a runEnded event?](https://github.com/jamesgorman2/scalatest/issues/103).
 
@@ -83,9 +83,9 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 - **End** returning the result alone leaves `--halt-on-failure` (`../SPECIFICATION.md` R-055) unable to learn of a failure while runs are still going.
 - A Boolean reads as passed before **End**, where false means only that nothing has failed yet.
-- A value that resolves once, on the first failure or at **End**, has three states and cannot tell failed and still open from failed and ended. As a future, it also needs a dependency or callbacks threaded through the library, which has neither.
+- A value that resolves once, on the first failure or at **End**, cannot tell failed and still open from failed and ended, and, as a future, needs a dependency or callbacks that the library does not have.
 
-**Reasoning** Whether the consolidation has ended and whether anything has failed are independent facts, so four states carry both. One read then serves the test command's result after **End** and `--halt-on-failure`'s check while runs are still going. A plain read asks nothing of the library but the state it already keeps.
+**Reasoning** Whether the consolidation has ended and whether anything has failed are independent facts, so four states carry both. One read then serves the result of `scalatest/test` after **End** and `--halt-on-failure`'s check while runs are still going. A plain read asks nothing of the library but the state it already keeps.
 
 **Costs** A caller can only poll: `--halt-on-failure` learns of a failure when it next reads the state, before it starts a module's tests, not when the failure happens.
 
@@ -98,7 +98,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 **Alternatives**
 
 - Scala 3.9.0, the version the fork's consumer builds with, has an unknown cost in the macros of Scalactic and ScalaTest, and raises the JDK the artifacts need.
-- The compilers upstream 3.2.20 builds with, Scala 3.1.3 on the JVM and Scala.js and 3.3.3 on Native, serve only modules on Scala 3.1 and 3.2, which `../SPECIFICATION.md` § Scope does not cover. They would also restrict the emitter and the codec to the older of two language levels over one set of sources.
+- The compilers upstream 3.2.20 builds with, Scala 3.1.3 on the JVM and Scala.js and 3.3.3 on Native, serve only modules on Scala 3.1 and 3.2, which `../SPECIFICATION.md` § Scope does not cover, and would restrict the emitter's and the codec's sources, which both compilers compile, to Scala 3.1's language.
 - Scala Native 0.5.10, the version upstream 3.2.20 builds with, does not have a Scala 3.3.8 library (its newest `scala3lib_native0.5_3` for the 3.3 line is `3.3.7+0.5.10`), so keeping it puts Scala 3.3.7 on Native and 3.3.8 elsewhere.
 
 **Reasoning** Upstream's 3.3 line, whose sources are near-identical to these, builds with Scala 3.3.8, so these sources are known to compile on it. A module on a later Scala 3 version, such as 3.9.0, uses a library built with 3.3.8 unchanged. On Native the build uses Scala Native 0.5.12: `scala3lib_native0.5_3` for Scala 3.3.8 is published only as `3.3.8+0.5.12`. The artifacts keep the `native0.5` suffix, so MiMa still compares them with upstream's.
@@ -116,7 +116,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 - Writing the root's and a module's times into a run's test event log ties them to one run, though a module can have several runs or none, and the root is outside every run.
 - The caller passing each time as a value, to **Start**, **End** and an operation that times a module, leaves the library's timing set by whatever the caller passes, so a test cannot drive and check that timing through the library itself.
 
-**Reasoning** Only the test command sees when the consolidation and each module's tests start and end, and the test command is the library's caller. The library reads the caller's clock in the operations the caller calls at those moments, so the test event log stays a record of one run alone, and a test drives the library's timing through the clock that the test gives the library.
+**Reasoning** Only `scalatest/test` sees when the consolidation and each module's tests start and end, and `scalatest/test` is the library's caller. The library reads the caller's clock in the operations the caller calls at those moments, so the test event log stays a record of one run alone, and a test drives the library's timing through the clock that the test gives the library.
 
 **Costs** A caller replaying test event logs gets a root timed by when it replays them, not by when the runs ran, and modules without times unless it starts or ends them.
 
@@ -127,13 +127,13 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 ---
 
-## The consolidation library, not Mill's per-worker results, tells the test command whether a test result reached a module.
+## The consolidation library, not Mill's per-worker results, tells `scalatest/test` whether a test result reached a module.
 
-**Alternatives** Reading the results that Mill's test-runner subprocess call returns for each worker, from the worker's `out.json`, makes the check Mill's `testOnly` makes (`results.isEmpty && selectors.nonEmpty` in `mill.javalib.TestModuleUtil.runTests`, `com.lihaoyi:mill-libs-javalib_3:1.3.1`), but keeps a second source of test facts beside the consolidation for one check.
+**Alternatives** Reading the results that Mill's test-runner subprocess call returns for each worker, from the worker's `out.json`, keeps a second source of test facts beside the consolidation for one check: whether `mill.javalib.TestModuleUtil.runTests` finds no test result while selectors were given (`com.lihaoyi:mill-libs-javalib_3:1.3.1`).
 
-**Reasoning** The library already knows from each run's event stream which tests and suites the run reported, so it answers whether any of them reached a module without a second reading of the module's runs. The plugin attaches the failure `testOnly` fails with to the module from that answer, so the consolidation state still decides the test command's result (`../SPECIFICATION.md` R-053a, R-137).
+**Reasoning** The library already knows from each run's event stream which tests and suites the run reported, so it answers whether any of them reached a module without a second reading of the module's runs. The plugin attaches the failure `testOnly` fails with to the module from that answer, so the consolidation state still decides the result of `scalatest/test` (`../SPECIFICATION.md` R-053a, R-137).
 
-**Costs** The answer can differ from `testOnly`'s: where ScalaTest's `SuiteSortingReporter` drops a helper suite's events before they reach Mill, the library can count a test result where `testOnly` sees none, so the test command passes where `testOnly` fails.
+**Costs** The answer can differ from `testOnly`'s: where ScalaTest's `SuiteSortingReporter` drops a helper suite's events before they reach Mill, the library can count a test result where `testOnly` sees none, so `scalatest/test` passes where `testOnly` fails.
 
 **Settled by** [Class globs and framework arguments - Where the no-test-result check reads from](https://github.com/jamesgorman2/scalatest/issues/218).
 
@@ -143,7 +143,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 **Alternatives** Leaving the writers to derive the outcome from a node's failures, and whether a node failed from the nodes below it, states each rule once in each writer and leaves a caller nothing to read but an output.
 
-**Reasoning** Each rule then has one owner, so every output shows the node's outcome and whether the node failed as the node carries them, and the test command's result rests on the same record of whether the node failed (`../SPECIFICATION.md` R-046c, R-137). A caller can read both from the tree that every output is written from.
+**Reasoning** Each rule then has one owner, so every output shows the node's outcome and whether the node failed as the node carries them, and the result of `scalatest/test` rests on the same record of whether the node failed (`../SPECIFICATION.md` R-046c, R-137). A caller can read both from the tree that every output is written from.
 
 **Costs** A run's outcome moves off core's `RunOutcome` onto `NodeOutcome`, which gains `Stopped`, a value that only a run takes.
 

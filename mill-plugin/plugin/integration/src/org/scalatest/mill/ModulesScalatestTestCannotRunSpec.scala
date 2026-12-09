@@ -7,14 +7,14 @@ import org.scalatest.mill.tags.AreaTag
 import org.scalatest.mill.tags.Modules
 
 @Modules
-final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with SharedFixtureBuilds with FixtureBuildSteps {
+final class ModulesScalatestTestCannotRunSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with SharedFixtureBuilds with FixtureBuildSteps {
 
-  private val cannotRunModulesHeader: String = "The test command cannot run these selected test modules:"
+  private val cannotRunModulesHeader: String = "scalatest/test cannot run these selected test modules:"
 
   private val modulesWhoseTestsCannotStartHeader: String = "The tests of these selected test modules cannot start:"
 
-  private val sharedModulesTheTestCommandCannotRun: SharedFixtureBuild =
-    sharedFixtureBuildWithAPlainFileAtTheReport(FixtureName.modulesTheTestCommandCannotRun, addSharedIndirectTestAndArgsTest)
+  private val sharedModulesScalatestTestCannotRun: SharedFixtureBuild =
+    sharedFixtureBuildWithAPlainFileAtTheReport(FixtureName.modulesScalatestTestCannotRun, addSharedIndirectTestAndArgsTest)
 
   private def addShared(build: FixtureBuild): Unit =
     build.appendToBuild("object shared extends SampleModule {\n  def mvnDeps = Seq(mvn\"com.edc::scalatest::3.2.20\")\n}")
@@ -43,9 +43,9 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
         "and whose testArgsDefault is --not-a-scalatest-argument"
     )
 
-  private def inSharedModulesTheTestCommandCannotRun[A](test: FixtureBuild => A): A = {
+  private def inSharedModulesScalatestTestCannotRun[A](test: FixtureBuild => A): A = {
     givenTheBuild()
-    sharedModulesTheTestCommandCannotRun.use(test)
+    sharedModulesScalatestTestCannotRun.use(test)
   }
 
   private def givenTheBuild(): Unit = {
@@ -66,58 +66,58 @@ final class ModulesTheTestCommandCannotRunSpec extends AnyFeatureSpec with Given
     )
     And("<markers> is an absolute path at which an empty folder exists, and each test, when it runs, creates a file in <markers>")
     And("<report> is an absolute path at which a file exists")
-    And("the test command is invoked as mill -j 2 scalatest/test <selectors> -fJ <report>, each argument reaching mill exactly as written, with no shell expansion")
+    And("scalatest/test is invoked as mill -j 2 scalatest/test <selectors> -fJ <report>, each argument reaching mill exactly as written, with no shell expansion")
   }
 
   private def addSampleScalaTestModule(build: FixtureBuild, module: String, members: String*): Unit =
     build.appendToBuild(moduleWithTestModule(module, "SampleTests, TestModule.ScalaTest", members))
 
-  private def consoleLinesFrom(result: TestCommandResult, header: String): Seq[String] =
+  private def consoleLinesFrom(result: MillCommandResult, header: String): Seq[String] =
     result.consoleLines.dropWhile(line => !line.contains(header))
 
   private def namesModule(line: String, module: String): Boolean =
     line.contains(s"  $module ") || line.contains(s"  $module's ")
 
-  private def shouldNameModulesTheTestCommandCannotRun(result: TestCommandResult, modules: Seq[String]): Unit =
+  private def shouldNameModulesScalatestTestCannotRun(result: MillCommandResult, modules: Seq[String]): Unit =
     withClue(result.debugString) {
       result.consoleText should include(cannotRunModulesHeader)
       modules.filterNot(module => result.consoleLines.exists(namesModule(_, module))) shouldBe empty
     }
 
-  private def shouldNameModuleTheTestCommandCannotRunWith(result: TestCommandResult, module: String, text: String): Unit =
+  private def shouldNameModuleScalatestTestCannotRunWith(result: MillCommandResult, module: String, text: String): Unit =
     withClue(result.debugString) {
       consoleLinesFrom(result, cannotRunModulesHeader).filter(line => namesModule(line, module) && line.contains(text)) should not be empty
     }
 
-  private def shouldNotNameAmongModulesTheTestCommandCannotRun(result: TestCommandResult, module: String): Unit =
+  private def shouldNotNameAmongModulesScalatestTestCannotRun(result: MillCommandResult, module: String): Unit =
     withClue(result.debugString) {
       consoleLinesFrom(result, cannotRunModulesHeader).filter(_.contains(module)) shouldBe empty
     }
 
-  private def shouldNameModuleWhoseTestsCannotStartWith(result: TestCommandResult, module: String, failureText: String): Unit =
+  private def shouldNameModuleWhoseTestsCannotStartWith(result: MillCommandResult, module: String, failureText: String): Unit =
     withClue(result.debugString) {
       val linesAfterHeader = consoleLinesFrom(result, modulesWhoseTestsCannotStartHeader)
       Seq(s"  $module:", failureText).filterNot(text => linesAfterHeader.exists(_.contains(text))) shouldBe empty
     }
 
-  Feature("Modules the test command cannot run") {
+  Feature("Modules scalatest/test cannot run") {
 
     Scenario("A module selector that resolves to every test module", AreaTag.Arguments) {
-      inSharedModulesTheTestCommandCannotRun { build =>
+      inSharedModulesScalatestTestCannotRun { build =>
         givenShared()
         andIndirectTest()
         andArgsTest()
-        val result = whenTheTestCommandIsInvokedWithTwoJobsWritingJsonOutput(build, "__.test")
+        val result = whenScalatestTestIsInvokedWithTwoJobsWritingJsonOutput(build, "__.test")
 
-        Then("Mill reports that the test command failed, with a message naming each of munit.test, utest.test, upstream.test, other.test, js.test and native.test")
+        Then("Mill reports that scalatest/test failed, with a message naming each of munit.test, utest.test, upstream.test, other.test, js.test and native.test")
         shouldFail(result)
-        shouldNameModulesTheTestCommandCannotRun(result, Seq("munit.test", "utest.test", "upstream.test", "other.test", "js.test", "native.test"))
+        shouldNameModulesScalatestTestCannotRun(result, Seq("munit.test", "utest.test", "upstream.test", "other.test", "js.test", "native.test"))
 
         And("that message names args.test with --not-a-scalatest-argument")
-        shouldNameModuleTheTestCommandCannotRunWith(result, "args.test", "--not-a-scalatest-argument")
+        shouldNameModuleScalatestTestCannotRunWith(result, "args.test", "--not-a-scalatest-argument")
 
         And("that message does not name indirect.test")
-        shouldNotNameAmongModulesTheTestCommandCannotRun(result, "indirect.test")
+        shouldNotNameAmongModulesScalatestTestCannotRun(result, "indirect.test")
 
         And("that message names unresolved.test as a module whose tests cannot start, with a failure that contains com.example:absent_3:0.0.1")
         shouldNameModuleWhoseTestsCannotStartWith(result, "unresolved.test", "com.example:absent_3:0.0.1")

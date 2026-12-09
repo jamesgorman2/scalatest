@@ -4,8 +4,8 @@ import java.nio.file.Path
 import org.scalatest.Assertion
 import org.scalatest.GivenWhenThen
 import org.scalatest.consolidation.Consolidation
-import org.scalatest.consolidation.FilteringCharacter
 import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.OutputFilter
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
@@ -32,8 +32,8 @@ final class FilteringCharactersOfAnOutputArgumentWritingJsonOutputSpec extends A
     val consolidation = new ConsolidationUnderTest().consolidation
     SampleSuite.addRun(consolidation, ModuleName("core.test"), Seq(SampleSuite("StackSpec", Seq(SampleTest("pushes")))))
 
-    And("Priya's test command writes JSON output to `passed.json` with the filtering character `c`")
-    (consolidation, OutputFile("-fJc", OutputCharacters(Set(OutputLetter.Json), filteringCharacters = Set(FilteringCharacter.SucceededTests)), passed))
+    And("Priya's evaluation of `scalatest/test` writes JSON output to `passed.json` with the filtering character `c`")
+    (consolidation, OutputFile("-fJc", OutputCharacters(Set(OutputLetter.Json), outputFilters = Set(OutputFilter.SucceededTests)), passed))
   }
 
   Feature("Filtering characters of an output argument writing JSON output") {
@@ -41,10 +41,10 @@ final class FilteringCharactersOfAnOutputArgumentWritingJsonOutputSpec extends A
     otherOutputs.foreach { other =>
       Scenario(s"The ${other.description} in another file keeps the test that `passed.json` omits") {
         val (consolidation, passedFile) = givenTheBackground()
-        And(s"Priya's test command writes ${other.description} to `${other.file}` with no filtering character")
+        And(s"Priya's evaluation of `scalatest/test` writes ${other.description} to `${other.file}` with no filtering character")
         val otherFile = OutputFile(other.argument, OutputCharacters(Set(other.letter)), other.file)
 
-        When("Priya's test command writes its outputs")
+        When("Priya's evaluation of `scalatest/test` writes its outputs")
         val targets = new RecordingOutputTargets
         val files = new ConsolidatedOutputFiles(Seq(passedFile, otherFile), targets.at, "\n", write => write)
         consolidation.end().write(files.writers)

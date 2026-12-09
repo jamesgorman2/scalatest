@@ -20,7 +20,7 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
     And("each of those suites is an AnyFunSuite with two tests, fast and slow, both of which succeed unless the scenario says otherwise")
     And("<markers> is an absolute path at which an empty folder exists, and each test, when it runs, creates the file <suite>.<test> in <markers>")
     And("each test, once it has failed, also creates the file <suite>.<test>.failed in <markers>")
-    And("the test command is invoked as mill -j 2 <flags> scalatest/test <selectors> -fJ <report> unless the scenario states its own mill command line")
+    And("scalatest/test is invoked as mill -j 2 <flags> scalatest/test <selectors> -fJ <report> unless the scenario states its own mill command line")
     andEachArgumentReachesMillAsWritten()
     andNothingExistsAtTheReport()
     andTheJsonOutputIsParsedFromTheReport()
@@ -114,15 +114,15 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
   private val sharedSeveralModulesRestoringTheirSources: SharedFixtureBuild =
     sharedSeveralModulesRestoringFixtureFiles(os.sub / "alpha", os.sub / "beta", os.sub / "broken")
 
-  private def whenTheTestCommandIsInvokedWithNoFlagsParsingJsonOutput(build: FixtureBuild)(selectors: String*): (TestCommandResult, JsonNode) = {
-    whenTheTestCommandIsInvokedWith(s"no flags and ${theModuleSelectors(selectors)}")
-    runTestCommandWithTwoJobsParsingJsonOutput(build)(selectors*)
+  private def whenScalatestTestIsInvokedWithNoFlagsParsingJsonOutput(build: FixtureBuild)(selectors: String*): (MillCommandResult, JsonNode) = {
+    whenScalatestTestIsInvokedWith(s"no flags and ${theModuleSelectors(selectors)}")
+    runScalatestTestWithTwoJobsParsingJsonOutput(build)(selectors*)
   }
 
-  private def whenTheTestCommandIsInvokedWithClassGlobsParsingJsonOutput(build: FixtureBuild)(selectors: String*): (TestCommandResult, JsonNode) = {
+  private def whenScalatestTestIsInvokedWithClassGlobsParsingJsonOutput(build: FixtureBuild)(selectors: String*): (MillCommandResult, JsonNode) = {
     val classGlobs = classGlobsMatchingAlpha1NoisyThrowingAndFast
     When(s"mill -j 2 scalatest/test ${selectors.mkString(" ")} -fJ <report> -- ${classGlobs.mkString(" ")} is invoked")
-    build.resultAndJsonOutput(runTestCommandWithTwoJobs(build)((selectors ++ Seq("-fJ", build.jsonOutputFile.toString, "--") ++ classGlobs)*))
+    build.resultAndJsonOutput(runScalatestTestWithTwoJobs(build)((selectors ++ Seq("-fJ", build.jsonOutputFile.toString, "--") ++ classGlobs)*))
   }
 
   private def moduleOutputShouldBeOneStdoutLine(json: JsonNode, module: String, line: String): Unit = {
@@ -142,9 +142,9 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
         failAlpha1SlowBeforeBetaCompiles(build)
         And(brokenTestThatDoesNotCompile)
         addBrokenTestThatDoesNotCompile(build)
-        val (result, json) = whenTheTestCommandIsInvokedWithNoFlagsParsingJsonOutput(build)("alpha.test", "broken.test", "beta.test")
+        val (result, json) = whenScalatestTestIsInvokedWithNoFlagsParsingJsonOutput(build)("alpha.test", "broken.test", "beta.test")
 
-        Then("Mill reports that the test command failed, with the message The tests of alpha.test and broken.test failed")
+        Then("Mill reports that scalatest/test failed, with the message The tests of alpha.test and broken.test failed")
         shouldFail(result)
         shouldWriteToTheConsole(result, "The tests of alpha.test and broken.test failed")
 
@@ -176,7 +176,7 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
         And("gamma.test also holds the object samples.Fast, which extends org.scalatest.Tag with the name samples.Fast and is not a test class")
         addGammaTest(build)
         build.compileTestModules("alpha.test", "beta.test", "gamma.test")
-        val (result, json) = whenTheTestCommandIsInvokedWithClassGlobsParsingJsonOutput(build)("alpha.test", "beta.test", "gamma.test")
+        val (result, json) = whenScalatestTestIsInvokedWithClassGlobsParsingJsonOutput(build)("alpha.test", "beta.test", "gamma.test")
 
         withClue(result.debugString) {
           Then("the files in <markers> are exactly Alpha1.fast and Alpha1.slow")
@@ -208,7 +208,7 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
           shouldHaveOneFailure(json, "gamma.test", startWith(noTestMatchedMessageStart))
         }
 
-        And("the test command fails")
+        And("scalatest/test fails")
         shouldFail(result)
       }
     }

@@ -8,9 +8,9 @@ import org.scalatest.mill.tags.MillCoexistence
 @MillCoexistence
 final class AddingThePluginSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with FixtureBuilds {
 
-  Feature("The test command runs a module whose definition names nothing from the plugin") {
+  Feature("scalatest/test runs a module whose definition names nothing from the plugin") {
 
-    Scenario("Adding the plugin's header line alone lets the test command run a module built with Scala 3.9") {
+    Scenario("Adding the plugin's header line alone lets scalatest/test run a module built with Scala 3.9") {
       withFixtureBuild(FixtureName.withoutPluginOnScala39) { build =>
         Given("the build does not add the plugin, its build.mill header has no mvnDeps, and the module is built with Scala 3.9")
         And("the module is at Mill's default testLogLevel")
@@ -18,10 +18,10 @@ final class AddingThePluginSpec extends AnyFeatureSpec with GivenWhenThen with s
         And("the run writes nothing to stdout or stderr, sends no message outside a suite, and completes")
         build.buildText.linesIterator.filter(_.startsWith("//|")).toSeq shouldBe empty
 
-        When("a header line //| mvnDeps: holding the one entry com.edc::scalatest-mill, at the release of this fork that core.test tests with, is added to its build.mill, with nothing else in the build changed, and the test command runs the module")
+        When("a header line //| mvnDeps: holding the one entry com.edc::scalatest-mill, at the release of this fork that core.test tests with, is added to its build.mill, with nothing else in the build changed, and scalatest/test runs the module")
         build.addPlugin()
         build.compileTestModules("core.test")
-        val result = build.runTestCommand("core.test")
+        val result = build.runScalatestTest("core.test")
 
         Then("the human-readable output is SqrtPropSpec's")
         withClue(result.debugString) {

@@ -6,7 +6,7 @@ import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.ModuleSelector
 
 /**
- * What the test command asks of the build it runs in: to select, check and run test modules, and to write outside the
+ * What `scalatest/test` asks of the build it runs in: to select, check and run test modules, and to write outside the
  * command's own folder.
  *
  * @tparam M the build's handle on a test module

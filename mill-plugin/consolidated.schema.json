@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Consolidated JSON output",
-  "description": "The consolidated JSON output of one consolidation, such as the file a test command writes for `-fJ <path>`. It is one object, the root, whose absent values are left out rather than written as `null`. The filtering characters recorded in the root's `filteringCharacters` omit nodes and messages from every `contents` and `output` (mill-plugin/README.md § Running the test command).",
+  "description": "The consolidated JSON output of one consolidation, such as the file `scalatest/test` writes for `-fJ <path>`. It is one object, the root, whose absent values are left out rather than written as `null`. The filtering characters recorded in the root's `filteringCharacters` omit nodes and messages from every `contents` and `output` (mill-plugin/README.md § Formatting and filtering characters).",
   "$ref": "#/$defs/root",
   "$defs": {
     "root": {
@@ -21,7 +21,7 @@
           "$ref": "#/$defs/buildTool"
         },
         "moduleSelectors": {
-          "description": "Each module selector the test command was given, with the test modules it resolved to. Empty where none was given.",
+          "description": "Each module selector `scalatest/test` was given, with the test modules it resolved to. Empty where none was given.",
           "type": "array",
           "items": { "$ref": "#/$defs/moduleSelector" }
         },
@@ -41,7 +41,7 @@
           "const": "aborted"
         },
         "failures": {
-          "description": "The root failures that the consolidation library's caller attaches to the root. Under the test command, examples are the exception that Mill's evaluation of the selected modules' tests throws, and the failure naming a module whose tests were still running when that evaluation returned. Absent where none is attached.",
+          "description": "The root failures that the consolidation library's caller attaches to the root. Under `scalatest/test`, examples are the exception that Mill's evaluation of the selected modules' tests throws, and the failure naming a module whose tests were still running when that evaluation returned. Absent where none is attached.",
           "type": "array",
           "minItems": 1,
           "items": { "$ref": "#/$defs/failure" }
@@ -64,7 +64,7 @@
           "items": { "$ref": "#/$defs/module" }
         },
         "output": {
-          "description": "The output captured against the root rather than against any module or run, in the order it was written. Under the test command, this is the output of each task, such as a compile, that the tests of two or more selected test modules depend on, or that no selected test module's tests depend on; the output of the test command's own task, while the consolidation is open; and what Mill writes directly to stdout or stderr, rather than through its logger, on the test command's thread or in work that thread hands to Mill's task pool, while the consolidation is open. Absent where there is none.",
+          "description": "The output captured against the root rather than against any module or run, in the order it was written. Under `scalatest/test`, this is the output of each task, such as a compile, that the tests of two or more selected test modules depend on, or that no selected test module's tests depend on; the output of the task of `scalatest/test` itself, while the consolidation is open; and what Mill writes directly to stdout or stderr, rather than through its logger, on the thread that evaluates `scalatest/test` or in work that thread hands to Mill's task pool, while the consolidation is open. Absent where there is none.",
           "type": "array",
           "minItems": 1,
           "items": { "$ref": "#/$defs/capturedOutput" }
@@ -82,7 +82,7 @@
       "type": "object",
       "properties": {
         "name": {
-          "description": "The build tool's name, `Mill` under the test command.",
+          "description": "The build tool's name, `Mill` under `scalatest/test`.",
           "type": "string"
         },
         "version": {
@@ -505,7 +505,7 @@
           "enum": ["stdout", "stderr"]
         },
         "text": {
-          "description": "The line's text, with its line ending where it has one. Under the test command, a line captured outside a run, other than what Mill's test discovery writes to stdout or stderr, has its colour codes removed (mill-plugin/README.md § Running the test command).",
+          "description": "The line's text, with its line ending where it has one. Under `scalatest/test`, a line captured outside a run, other than what Mill's test discovery writes to stdout or stderr, has its colour codes removed (mill-plugin/README.md § Captured output).",
           "type": "string"
         }
       },

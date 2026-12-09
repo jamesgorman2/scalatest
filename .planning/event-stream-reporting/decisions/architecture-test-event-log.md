@@ -23,14 +23,14 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 **Alternatives**
 
 - A lock the run takes beyond end of file, which the operating system releases on death, worked on the JVM, but needs the emitter to keep an exclusive lock for its process's life and the plugin to try it on every file at every poll.
-- Taking the return of `callTestRunnerSubprocess`, the `@experimental` Mill call by which the plugin starts each JVM worker, as the end of every JVM run ties the signal to Mill API, where `ProcessHandle` is plain JDK. Scala.js and Native would still use `ProcessHandle`.
+- Taking the return of `callTestRunnerSubprocess`, the `@experimental` Mill call by which the plugin starts each JVM worker, as the end of every JVM run ties the signal to Mill API, whereas `ProcessHandle` is plain JDK, and still leaves Scala.js and Native on `ProcessHandle`.
 - The end of a Scala.js or Native module's Mill test task comes before its process has exited, while lines are still to come, and marks a module, not a run.
 - The exit of a Scala.js VM's launcher on Windows was signalled up to 16 ms before the VM's.
 - The run's own last line ends only a run that finishes.
 
-**Reasoning** `ProcessHandle.onExit` signalled the end of every JVM worker, Node VM and native binary on Windows and on Linux, under `NodeJs` and `JsDom`, after a normal exit, a halt or self-kill, and a forced kill alike. It needs only the process's PID and start time, not how the run ended. The launcher's header, written before the VM or binary runs, gives the PID and start time on Scala.js and for a Native binary that dies before any run exists in it. In 24 Scala.js runs the reader was still behind at the exit, though no byte reached a file after it, so after the exit the plugin reads to the end of the file. On Scala.js and Native, Mill's test task gives each process one run (`../ARCHITECTURE-EXTERNAL-SYSTEMS.md`), so its exit is that run's end.
+**Reasoning** `ProcessHandle.onExit` signalled the end of every JVM worker, Node VM and native binary on Windows and on Linux, under `NodeJs` and `JsDom`, after a normal exit, a halt or self-kill, and a forced kill alike. It needs only the process's PID and start time, not how the run ended. The launcher's header, written before the VM or binary runs, gives the PID and start time on Scala.js and for a Native binary that dies before any run exists in it. On Scala.js and Native, Mill's test task gives each process one run (`../ARCHITECTURE-EXTERNAL-SYSTEMS.md`), so its exit is that run's end.
 
-**Costs** It relies on every run's process running on the same machine as Mill's process, and on the start time to tell the run's process from a later one that reuses its PID. A JVM worker that dies before the `runStarted` event does not give a PID, so the plugin takes that worker's end from the return of `callTestRunnerSubprocess`, a second signal on the JVM. The Scala.js and Native adapters can host several runs in one process. No path in Mill was found that does so, but if one did, a run's stream would end only when that process exits, after every run it hosts.
+**Costs** It relies on every run's process running on the same machine as Mill's process, and on the start time to tell the run's process from a later one that reuses its PID. A JVM worker that dies before the `runStarted` event does not give a PID, so the plugin takes that worker's end from the return of `callTestRunnerSubprocess`, a second signal on the JVM.
 
 **Settled by**
 
@@ -54,11 +54,11 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 - A socket lost every byte not yet read on Windows when the JVM worker died (`../research/emitter-plugin-spike.md` § 4), against `../SPECIFICATION.md` R-073.
 - A JVM worker's stdout shares one pipe with test output, Mill's own runner lines and the `done()` string, so a write to file descriptor 1 from native code or a child process can land inside one of the event log's events (`../research/mill-worker-channels.md` § 3.3).
 - Under `NodeJs`, framed lines in the launcher's stdout file, as under `JsDom`, share the stream with test output and stay readable only while every event is one whole framed line.
-- On the JVM, a folder per module containing every run's file, each named by its run, leaves the test command unable to tie a file, or the lack of one, to the worker it started.
+- On the JVM, a folder per module containing every run's file, each named by its run, leaves `scalatest/test` unable to tie a file, or the lack of one, to the worker it started.
 
-**Reasoning** Every byte a JVM worker, Node VM or native binary had written to its file before it halted, killed itself or was force-killed reached the plugin, on Windows and on Linux, whether or not the reader had fallen behind. Node also lost nothing when it exited because the test adapter closed its connection to the VM. Wherever a process outlived the plugin's first read, Mill's process read its file while it appended, without a sharing error on Windows, and with a median per-file maximum delay of 10–28 ms at a 10 ms poll. Files of processes that ended sooner were read whole afterwards. A run that was not given a task, or whose process died as its runner was constructed, left at least its first event. On the JVM the file has one fixed name in the worker's `processFolder`, which the test command chose and in which Mill starts at most one JVM, so the folder ties the file to its worker, and a folder without one is a worker in which no run existed.
+**Reasoning** Every byte a JVM worker, Node VM or native binary had written to its file before it halted, killed itself or was force-killed reached the plugin, on Windows and on Linux, whether or not the reader had fallen behind. Wherever a process outlived the plugin's first read, Mill's process read its file while it appended, without a sharing error on Windows, and with a median per-file maximum delay of 10–28 ms at a 10 ms poll. A run that was not given a task, or whose process died as its runner was constructed, left at least its first event. On the JVM the file has one fixed name in the worker's `processFolder`, which `scalatest/test` chose and in which Mill starts at most one JVM, so the folder ties the file to its worker, and a folder without one is a worker in which no run existed.
 
-**Costs** A file's end is not the end of the run's stream, so the plugin needs a separate end signal, and it sees new bytes only by reading each file again. On the JVM, live reading was tested only in a folder of the plugin's own, not in a `processFolder`, where Mill polls `claim.log` and `result.log` every 10 ms. Each worker needs its own argument, so the arguments of a module's workers differ from each other by the event log path.
+**Costs** A file's end is not the end of the run's stream, so the plugin needs a separate end signal, and it sees new bytes only by reading each file again. Each worker needs its own argument, so the arguments of a module's workers differ from each other by the event log path.
 
 **Settled by**
 
@@ -79,7 +79,7 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 
 **Alternatives**
 
-- jsdom's `WebSocket` lost the `runStarted` event whenever the VM died before the socket's `open`, which came 11–59 ms after the runner's construction. It sent events only when window code yielded, up to 850 ms late, and on Windows it lost unread bytes when the connection reset.
+- jsdom's `WebSocket` lost the `runStarted` event whenever the VM died before the socket opened, and sent events only when window code yielded, up to 850 ms late.
 - A synchronous `XMLHttpRequest` costs a `spawnSync` child Node process per request, plus a CORS preflight.
 - The test-interface `Logger` is owned by Mill's test task and usable only during `execute`.
 
@@ -145,7 +145,7 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 - The plugin dropping the summary lines from a worker's captured stdout needs captured lines matched by text, which would also drop a test's own line of the same text.
 - Leaving the summary in the captured stdout puts it in the output attached to the run, against `../SPECIFICATION.md` R-044.
 
-**Reasoning** Mill's worker prints what `done()` returns to its stdout, and the test command captures that stdout as the run's output. Not returning the summary is the only way to keep it out of that output without text matching. Mill 1.3.1 prints nothing for an empty result, so `""` does not add a blank line. A run without the runner argument returns 3.2.20's summary unchanged, so the legacy outputs keep it.
+**Reasoning** Mill's worker prints what `done()` returns to its stdout, and `scalatest/test` captures that stdout as the run's output. Not returning the summary is the only way to keep it out of that output without text matching. Mill 1.3.1 prints nothing for an empty result, so `""` does not add a blank line. A run without the runner argument returns 3.2.20's summary unchanged, so the legacy outputs keep it.
 
 **Costs** Each runtime's runner must repeat the change to `done`: `Framework.done` on the JVM, `MasterRunner.done` on Scala.js and Native.
 

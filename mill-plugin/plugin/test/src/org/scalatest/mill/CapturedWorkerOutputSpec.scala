@@ -14,7 +14,7 @@ final class CapturedWorkerOutputSpec extends AnyFeatureSpec with GivenWhenThen w
     Scenario("Each stream's lines keep their order, with Mill's daemon") {
       Given("ChattySuite, whose one test writes out 1 to out 2000 to stdout and err 1 to err 2000 to stderr, alternating")
       And("Mill colours its console output")
-      When("the test command runs core.test")
+      When("scalatest/test runs core.test")
       val output = new CapturedWorkerOutput(chattySuite).ofWorkerWritingToBothStreamsAtOnce(2000)
       val underRunLines = HumanReadableLines.withoutColourOrIndent(underRunOne(output))
 
@@ -29,7 +29,7 @@ final class CapturedWorkerOutputSpec extends AnyFeatureSpec with GivenWhenThen w
       Given("CalculatorSuite, in a module whose forkArgs make the worker's JVM write a line ending Using Serial to stdout")
       val jvmLine = "[0.004s][info][gc] Using Serial"
       And("Mill colours its console output")
-      When("the test command runs core.test")
+      When("scalatest/test runs core.test")
       val output = new CapturedWorkerOutput(SampleSuite.calculatorSuite).ofWorkerWritingToStdout(jvmLine, "dividing now")
       val written = underRunOne(output).map(_.trim)
 

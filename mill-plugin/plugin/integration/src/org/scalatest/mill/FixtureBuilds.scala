@@ -4,6 +4,9 @@ import mill.testkit.IntegrationTester
 import org.scalatest.GivenWhenThen
 import org.scalatest.matchers.should
 
+def indented(levels: Int)(code: String): String =
+  code.linesIterator.map(line => if (line.isEmpty) line else "  " * levels + line).mkString("\n")
+
 trait FixtureBuilds { this: should.Matchers =>
 
   protected def withFixtureBuild[A](fixture: FixtureName, daemonMode: Boolean = false)(test: FixtureBuild => A): A = {
@@ -28,11 +31,11 @@ trait FixtureBuilds { this: should.Matchers =>
       case _ => s"the module selectors ${selectors.mkString(" ")}"
     }
 
-  protected def runTestCommandWithTwoJobs(build: FixtureBuild)(arguments: String*): TestCommandResult =
-    build.runTestCommandWithMillArguments(FixtureBuild.jobsArguments(2))(arguments*)
+  protected def runScalatestTestWithTwoJobs(build: FixtureBuild)(arguments: String*): MillCommandResult =
+    build.runScalatestTestWithMillArguments(FixtureBuild.jobsArguments(2))(arguments*)
 
-  protected def runTestCommandWithTwoJobsWritingJsonOutput(build: FixtureBuild)(selectors: String*): TestCommandResult =
-    runTestCommandWithTwoJobs(build)((selectors :+ "-fJ" :+ build.jsonOutputFile.toString)*)
+  protected def runScalatestTestWithTwoJobsWritingJsonOutput(build: FixtureBuild)(selectors: String*): MillCommandResult =
+    runScalatestTestWithTwoJobs(build)((selectors :+ "-fJ" :+ build.jsonOutputFile.toString)*)
 
   protected def moduleWithTestModuleHolding(module: String, members: String*): String = moduleWithTestModule(module, "SampleTests", members)
 
@@ -52,26 +55,23 @@ trait FixtureBuilds { this: should.Matchers =>
       "}"
     ).mkString("\n")
 
-  protected def indented(levels: Int)(code: String): String =
-    code.linesIterator.map(line => if (line.isEmpty) line else "  " * levels + line).mkString("\n")
-
-  protected def shouldSucceed(result: TestCommandResult): Unit =
+  protected def shouldSucceed(result: MillCommandResult): Unit =
     withClue(result.debugString) {
       result.succeeded shouldBe true
     }
 
-  protected def shouldFail(result: TestCommandResult): Unit =
+  protected def shouldFail(result: MillCommandResult): Unit =
     withClue(result.debugString) {
       result.succeeded shouldBe false
     }
 
-  protected def shouldHoldNoConsolidatedOutput(result: TestCommandResult): Unit =
+  protected def shouldHoldNoConsolidatedOutput(result: MillCommandResult): Unit =
     withClue(result.debugString) {
       result.treeLines shouldBe empty
       result.summaryLinesAnywhereOnTheConsole shouldBe empty
     }
 
-  protected def shouldWriteToTheConsole(result: TestCommandResult, text: String): Unit =
+  protected def shouldWriteToTheConsole(result: MillCommandResult, text: String): Unit =
     withClue(result.debugString) {
       result.consoleText should include(text)
     }
@@ -87,15 +87,15 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
   protected def andEachArgumentReachesMillAsWritten(): Unit =
     And("each argument of a mill command line reaches mill exactly as written, with no shell expansion")
 
-  protected def andAnEarlierTestCommandWroteTheReport(): Unit =
-    And("<report> is an absolute path at which a file exists that an earlier test command wrote")
+  protected def andAnEarlierEvaluationOfScalatestTestWroteTheReport(): Unit =
+    And("<report> is an absolute path at which a file exists that an earlier evaluation of scalatest/test wrote")
 
-  protected def whenTheTestCommandIsInvokedWith(arguments: String): Unit =
-    When(s"the test command is invoked with $arguments")
+  protected def whenScalatestTestIsInvokedWith(arguments: String): Unit =
+    When(s"scalatest/test is invoked with $arguments")
 
-  protected def whenTheTestCommandIsInvokedWithTwoJobsWritingJsonOutput(build: FixtureBuild, selectors: String*): TestCommandResult = {
-    whenTheTestCommandIsInvokedWith(theModuleSelectors(selectors))
-    runTestCommandWithTwoJobsWritingJsonOutput(build)(selectors*)
+  protected def whenScalatestTestIsInvokedWithTwoJobsWritingJsonOutput(build: FixtureBuild, selectors: String*): MillCommandResult = {
+    whenScalatestTestIsInvokedWith(theModuleSelectors(selectors))
+    runScalatestTestWithTwoJobsWritingJsonOutput(build)(selectors*)
   }
 
   protected def andNoFileShouldExistInTheMarkers(build: FixtureBuild): Unit = {
@@ -103,12 +103,12 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
     build.markers shouldBe empty
   }
 
-  protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, result: TestCommandResult): Unit = {
+  protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, result: MillCommandResult): Unit = {
     keyword("stdout should hold no consolidated output")
     shouldHoldNoConsolidatedOutput(result)
   }
 
-  protected def shouldStartNoTestAndWriteNoConsolidatedOutput(build: FixtureBuild, result: TestCommandResult): Unit = {
+  protected def shouldStartNoTestAndWriteNoConsolidatedOutput(build: FixtureBuild, result: MillCommandResult): Unit = {
     withClue(result.debugString) {
       andNoFileShouldExistInTheMarkers(build)
 

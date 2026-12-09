@@ -2,9 +2,9 @@ package org.scalatest.mill
 
 import java.nio.file.Path
 import org.scalatest.consolidation.ConsolidatedWriter
-import org.scalatest.consolidation.FormattingCharacter
 import org.scalatest.consolidation.HumanReadableWriter
 import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.OutputFormatting
 import org.scalatest.matchers.should
 import org.scalatest.mill.OutputLetter.HumanReadable
 import org.scalatest.mill.OutputLetter.Json
@@ -16,7 +16,7 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
 
   private val lineSeparator: String = "\r\n"
 
-  private val withoutColour: Set[FormattingCharacter] = Set(FormattingCharacter.WithoutColour)
+  private val withoutColour: Set[OutputFormatting] = Set(OutputFormatting.WithoutColour)
 
   private val module: ModuleName = ModuleName("core.test")
 
@@ -28,9 +28,9 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
       argument: String,
       letters: Set[OutputLetter],
       path: Path,
-      formatting: Set[FormattingCharacter] = Set.empty
+      outputFormattings: Set[OutputFormatting] = Set.empty
   ): OutputFile =
-    OutputFile(argument, OutputCharacters(letters, formatting), path)
+    OutputFile(argument, OutputCharacters(letters, outputFormattings), path)
 
   private def filesOf(targets: RecordingOutputTargets, outputFiles: OutputFile*): ConsolidatedOutputFiles =
     new ConsolidatedOutputFiles(outputFiles, targets.at, lineSeparator, write => write)
@@ -41,9 +41,9 @@ final class ConsolidatedOutputFilesSpec extends AnyWordSpec with should.Matchers
     consolidation.end().write(alsoInto ++ into.writers)
   }
 
-  private def humanReadableLines(formatting: Set[FormattingCharacter]): (HumanReadableWriter, mutable.Buffer[String]) = {
+  private def humanReadableLines(outputFormattings: Set[OutputFormatting]): (HumanReadableWriter, mutable.Buffer[String]) = {
     val lines = mutable.Buffer.empty[String]
-    (HumanReadableWriter(line => lines += line, formatting), lines)
+    (HumanReadableWriter(line => lines += line, outputFormattings), lines)
   }
 
   "The consolidated output files" when {

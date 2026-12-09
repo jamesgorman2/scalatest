@@ -96,10 +96,9 @@ private[scalatest] object ArgumentSplitter {
       case Nil => splitSoFar.reverse
       case argument :: following =>
         flagOf(argument) match {
-          case Some(flag) => {
+          case Some(flag) =>
             val (values, afterValues) = valuesOf(flag).splitFrom(following)
             splitAll(afterValues, SplitArgument.Flagged(flag, argument :: values) :: splitSoFar)
-          }
           case None => splitAll(following, SplitArgument.Unrecognised(argument) :: splitSoFar)
         }
     }

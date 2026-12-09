@@ -5,28 +5,28 @@ import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.tags.AreaTag
 
-final class TestCommandResultSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ResultFixture {
+final class ScalatestTestResultSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ResultFixture {
 
-  private def runInSharedResultBuild(suite: String): TestCommandResult =
+  private def runInSharedResultBuild(suite: String): MillCommandResult =
     sharedResultBuild.use { build =>
       build.addSuites(suite)
-      build.runTestCommand("core.test")
+      build.runScalatestTest("core.test")
     }
 
-  private def runInSharedResultBuildWithStopperHoldingSuite(setUp: FixtureBuild => Unit): TestCommandResult =
+  private def runInSharedResultBuildWithStopperHoldingSuite(setUp: FixtureBuild => Unit): MillCommandResult =
     sharedResultBuild.use { build =>
       build.addSuites("StopperHoldingSuite")
       setUp(build)
-      build.runTestCommand("core.test")
+      build.runScalatestTest("core.test")
     }
 
-  Feature("A worker that dies fails the test command") {
+  Feature("A worker that dies fails scalatest/test") {
 
-    Scenario("A test calling System.exit(0) fails the test command", AreaTag.Workers) {
+    Scenario("A test calling System.exit(0) fails scalatest/test", AreaTag.Workers) {
       Given("ExitSuite, whose test \"exits\" calls System.exit(0)")
       When("mill scalatest/test core.test is invoked")
       val result = runInSharedResultBuild("ExitSuite")
-      Then("the test command fails")
+      Then("scalatest/test fails")
       shouldFail(result)
     }
   }

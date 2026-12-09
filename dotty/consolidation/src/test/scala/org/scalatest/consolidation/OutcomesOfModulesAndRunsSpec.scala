@@ -5,7 +5,7 @@ import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
-final class OutcomesOfModulesAndRunsSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers with TestCommandSteps {
+final class OutcomesOfModulesAndRunsSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers with ScalatestTestSteps {
 
   Feature("The outcomes of modules and runs") {
     Rule("A module has the outcome aborted when a failure is attached to it, and no outcome otherwise") {
@@ -14,7 +14,7 @@ final class OutcomesOfModulesAndRunsSpec extends AnyFeatureSpec with GivenWhenTh
         And("`core.test` has a failure attached that says its tests did not run")
         consolidation.addModuleFailure(module, "the tests of core.test did not run")
 
-        val root = whenTheTestCommandEnds(consolidation)
+        val root = whenScalatestTestEnds(consolidation)
 
         Then("`core.test` should have the outcome aborted")
         root.coreTest.outcome shouldBe Some(NodeOutcome.Aborted)
@@ -26,7 +26,7 @@ final class OutcomesOfModulesAndRunsSpec extends AnyFeatureSpec with GivenWhenTh
         And("`core.test` has no failure attached")
         consolidation.addModuleWithNothingAttached(module)
 
-        val root = whenTheTestCommandEnds(consolidation)
+        val root = whenScalatestTestEnds(consolidation)
 
         Then("`core.test` should have no outcome")
         root.coreTest.outcome shouldBe None
@@ -41,7 +41,7 @@ final class OutcomesOfModulesAndRunsSpec extends AnyFeatureSpec with GivenWhenTh
         And("the run of `core.test` has stopped")
         consolidation.addRunOf(TestRunPart.Events("run started\nrun ended stopped"))
 
-        val root = whenTheTestCommandEnds(consolidation)
+        val root = whenScalatestTestEnds(consolidation)
 
         Then("the run of `core.test` should have the outcome stopped")
         root.coreTest.runs.map(_.outcome) shouldBe Vector(Some(NodeOutcome.Stopped))
@@ -52,7 +52,7 @@ final class OutcomesOfModulesAndRunsSpec extends AnyFeatureSpec with GivenWhenTh
         And("the run of `core.test` has completed")
         consolidation.addRunOf(TestRunPart.Events("run started\nrun ended completed"))
 
-        val root = whenTheTestCommandEnds(consolidation)
+        val root = whenScalatestTestEnds(consolidation)
 
         Then("the run of `core.test` should have no outcome")
         root.coreTest.runs.map(_.outcome) shouldBe Vector(None)

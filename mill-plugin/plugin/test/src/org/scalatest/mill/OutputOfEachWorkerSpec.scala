@@ -17,7 +17,7 @@ final class OutputOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThen wit
       And("test parallelism is off")
       val modules = new SampleJvmModules
       modules.addInForkGroups(coreTest, forkGroups)
-      When("the test command runs the module")
+      When("scalatest/test runs the module")
       val module = modules.consolidationAfterRunning(coreTest).jsonOutput.moduleNode(coreTest)
       val moduleFolder = modules.folderOf(coreTest)
       val eventLogFolders = modules.eventLogs.written.map(_.getParent)

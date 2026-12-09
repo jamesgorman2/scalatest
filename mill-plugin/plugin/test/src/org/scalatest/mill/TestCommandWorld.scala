@@ -64,7 +64,7 @@ private[mill] final class TestCommandWorld private (
     clock = now
   }
 
-  private def requireTheBuildNotMade(): Unit = require(!buildMade, "the build is fixed once the test command or its build is used")
+  private def requireTheBuildNotMade(): Unit = require(!buildMade, "the build is fixed once scalatest/test or its build is used")
 }
 
 private[mill] object TestCommandWorld {

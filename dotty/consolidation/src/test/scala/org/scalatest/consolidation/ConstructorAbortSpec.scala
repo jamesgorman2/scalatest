@@ -15,7 +15,7 @@ final class ConstructorAbortSpec extends AnyFeatureSpec with GivenWhenThen with 
       Given("suite BrokenCtorSpec, class samples.BrokenCtorSpec, an AnyFunSuite whose constructor throws IllegalStateException(\"no config\")")
       And("suite SqrtPropSpec, an AnyPropSpec whose one property, sqrt of a square is the root, succeeds")
       And("Mill colours its console output")
-      When("the test command runs core.test")
+      When("scalatest/test runs core.test")
       val output = colouredOutputOfRun(classOf[samples.BrokenCtorSpec], classOf[samples.SqrtPropSpec])
 
       Then("the lines for BrokenCtorSpec begin with BrokenCtorSpec: and samples.BrokenCtorSpec *** ABORTED ***")

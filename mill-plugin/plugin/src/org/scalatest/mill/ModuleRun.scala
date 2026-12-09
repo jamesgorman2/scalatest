@@ -4,7 +4,7 @@ package org.scalatest.mill
  * One module's run of its tests. The build calls `enter` once, from any thread, with the body that runs the tests.
  *
  * @param module the module whose tests the body runs
- * @param gate the gate of the test command's run, which decides whether this module run starts
+ * @param gate the gate of the evaluation of `scalatest/test`, which decides whether this module run starts
  */
 private[mill] final class ModuleRun[M](val module: RunnableModule[M], gate: ModuleRunGate) {
 

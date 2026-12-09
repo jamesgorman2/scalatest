@@ -20,8 +20,8 @@ final class LineCapturedWhereMillsConsoleWouldShowItSpec
   }
 
   Feature("Output captured outside a run") {
-    info("Mill runs the selected test modules' tests in an evaluation nested inside the test command. Before that evaluation, the test command checks each selected JVM test module in another nested evaluation, the check.")
-    info("The output that a task of either evaluation, or the test command's own task, writes outside any run is captured against the most specific node it can be tied to.")
+    info("Mill runs the selected test modules' tests in an evaluation nested inside scalatest/test. Before that evaluation, scalatest/test checks each selected JVM test module in another nested evaluation, the check.")
+    info("The output that a task of either evaluation, or scalatest/test's own task, writes outside any run is captured against the most specific node it can be tied to.")
 
     Rule("A line is captured only where Mill's console would have shown it") {
       info("Mill's log level decides which lines Mill's console would have shown.")
@@ -29,20 +29,20 @@ final class LineCapturedWhereMillsConsoleWouldShowItSpec
 
       Scenario("A debug line is captured where Mill's debug output is on") {
         val world = givenTheAppAndLibBackground()
-        priyaIsRunningTheTestCommandWithMillsDebugOutput(Given, world, "app.test", debugOutput = true)
+        priyaIsRunningScalatestTestWithMillsDebugOutput(Given, world, "app.test", debugOutput = true)
 
         whenCompilingWritesTheDebugLine(world, "app.test", "3 sources invalidated")
 
-        shouldHaveTheLineCapturedAgainstIt(Then, world.endTestCommandAndReadLinesCapturedAgainst, "app.test", "3 sources invalidated")
+        shouldHaveTheLineCapturedAgainstIt(Then, world.endScalatestTestAndReadLinesCapturedAgainst, "app.test", "3 sources invalidated")
       }
 
       Scenario("A debug line is not captured where Mill's debug output is off") {
         val world = givenTheAppAndLibBackground()
-        priyaIsRunningTheTestCommandWithMillsDebugOutput(Given, world, "app.test", debugOutput = false)
+        priyaIsRunningScalatestTestWithMillsDebugOutput(Given, world, "app.test", debugOutput = false)
 
         whenCompilingWritesTheDebugLine(world, "app.test", "3 sources invalidated")
 
-        shouldNotHaveTheLineCapturedAgainstIt(Then, world.endTestCommandAndReadLinesCapturedAgainst, "app.test", "3 sources invalidated")
+        shouldNotHaveTheLineCapturedAgainstIt(Then, world.endScalatestTestAndReadLinesCapturedAgainst, "app.test", "3 sources invalidated")
       }
     }
   }

@@ -5,7 +5,7 @@ import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.tags.AreaTag
 
-final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with StackSuiteFixture {
+final class ScalatestTestOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with StackSuiteFixture {
 
   Feature("Output files") {
 
@@ -14,7 +14,7 @@ final class TestCommandOutputFilesSpec extends AnyFeatureSpec with GivenWhenThen
       sharedStackSuiteBuild.use { build =>
         givenTheBackground()
         And("the build's workspace holds no folder reports")
-        val result = whenInvokedWith("-fH", "reports/tests.txt")(build.runTestCommand)
+        val result = whenInvokedWith("-fH", "reports/tests.txt")(build.runScalatestTest)
 
         Then("the file reports/tests.txt below the build's workspace root should hold the human-readable output")
         fileShouldHoldTheHumanReadableOutput(reports / "tests.txt", build, result)

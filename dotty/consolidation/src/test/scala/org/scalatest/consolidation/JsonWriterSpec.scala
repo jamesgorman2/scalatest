@@ -58,9 +58,9 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       }
     }
 
-    "given a filtering character" should {
+    "given an output filter" should {
       "write the JSON output with it" in {
-        val json = new RecordingJsonWriter(Set(FilteringCharacter.MarkupMessages))
+        val json = new RecordingJsonWriter(Set(OutputFilter.MarkupMessages))
         consolidatedRoot().writeTo(json)
         json.root("filteringCharacters") shouldBe arrayOf(text("m"))
       }
@@ -69,9 +69,9 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
   "The JSON output's root" when {
 
-    "given a build tool, module selectors, a filtering character, a failure, output and times" should {
+    "given a build tool, module selectors, an output filter, a failure, output and times" should {
       "hold its module selectors, and its keys in a fixed order" in {
-        val root = jsonOutputWith(FilteringCharacter.IgnoredTests)(
+        val root = jsonOutputWith(OutputFilter.IgnoredTests)(
           consolidatedRoot(
             modules = Vector.empty,
             outcome = Some(NodeOutcome.Aborted),

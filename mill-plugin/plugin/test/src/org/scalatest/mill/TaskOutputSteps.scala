@@ -6,7 +6,7 @@ import org.scalatest.matchers.should
 private[mill] trait TaskOutputSteps extends ConsolidationSteps with CompilingSteps with MillsConsoleSteps with CapturedOutputSteps { this: GivenWhenThen & should.Matchers =>
 
   protected def theConsolidationHasEnded(keyword: String => Unit, world: TaskOutputWorld, module: String): Unit = {
-    keyword(s"the consolidation of Priya's test command on `$module` has ended")
+    keyword(s"the consolidation of Priya's evaluation of `scalatest/test` on `$module` has ended")
     world.endConsolidationOn(module)
   }
 
@@ -20,9 +20,9 @@ private[mill] trait TaskOutputSteps extends ConsolidationSteps with CompilingSte
     world.addModuleDependency(Seq(first, second), dependency)
   }
 
-  protected def priyaIsRunningTheTestCommandOnOnly(keyword: String => Unit, world: TaskOutputWorld, module: String): Unit = {
-    keyword(s"Priya is running the test command on `$module` only")
-    world.runTestCommandOn(Seq(module))
+  protected def priyaIsRunningScalatestTestOnOnly(keyword: String => Unit, world: TaskOutputWorld, module: String): Unit = {
+    keyword(s"Priya is running `scalatest/test` on `$module` only")
+    world.startScalatestTestOn(Seq(module))
   }
 
   protected def millPrefixesEachLineThatCompilingWrites(keyword: String => Unit, world: TaskOutputWorld, module: String, prefix: String): Unit = {
@@ -45,23 +45,23 @@ private[mill] trait TaskOutputSteps extends ConsolidationSteps with CompilingSte
     world.compilingLogsTheWarningInYellow(module, tag, message)
   }
 
-  protected def whenTheTestCommandsOwnTaskWritesTheLine(world: TaskOutputWorld, line: String): Unit = {
-    When(s"the test command's own task writes the line `$line`")
-    world.testCommandWrites(line)
+  protected def whenScalatestTestsOwnTaskWritesTheLine(world: TaskOutputWorld, line: String): Unit = {
+    When(s"`scalatest/test`'s own task writes the line `$line`")
+    world.scalatestTestWrites(line)
   }
 
   protected def theRootShouldHaveTheLineCapturedAgainstIt(keyword: String => Unit, world: TaskOutputWorld, line: String): Unit = {
     keyword(s"the root should have the line `$line` captured against it")
-    world.endTestCommandAndReadLinesCapturedAgainstTheRoot() should contain(line)
+    world.endScalatestTestAndReadLinesCapturedAgainstTheRoot() should contain(line)
   }
 
   protected def shouldHaveTheStderrLineCapturedAgainstIt(keyword: String => Unit, world: TaskOutputWorld, module: String, line: String): Unit = {
     keyword(s"`$module` should have the stderr line `$line` captured against it")
-    world.endTestCommandAndReadStderrLinesCapturedAgainst(module) should contain(line)
+    world.endScalatestTestAndReadStderrLinesCapturedAgainst(module) should contain(line)
   }
 
   protected def shouldHaveTheStderrLineCapturedAgainstItAfterTheLine(keyword: String => Unit, world: TaskOutputWorld, module: String, line: String, earlierLine: String): Unit = {
     keyword(s"`$module` should have the stderr line `$line` captured against it after the line `$earlierLine`")
-    world.endTestCommandAndReadStderrLinesCapturedAgainst(module) should contain inOrder (earlierLine, line)
+    world.endScalatestTestAndReadStderrLinesCapturedAgainst(module) should contain inOrder (earlierLine, line)
   }
 }

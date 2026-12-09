@@ -36,7 +36,7 @@ private[mill] final class TestCommandStreamsWorld extends TaskOutputDriver with 
   override def compilingWrites(module: String, lines: Seq[String]): Unit = {
     val compile = tasksOnTheSameCommandLine.getOrElse(module, throw new IllegalStateException(s"`$module` is not compiling on the same command line"))
     // Mill replaces `System.out` and `System.err` for its whole JVM with proxies to each thread's
-    // `SystemStreams.current`, so a binding of the test command's own streams that replaced `System.out` would capture
+    // `SystemStreams.current`, so a binding of `scalatest/test`'s own streams that replaced `System.out` would capture
     // this write.
     SystemStreamsUtils.withTopLevelSystemStreamProxy {
       TestCommand.withOwnStreamsCaptured(capture, new TaskLineText(StandardCharsets.UTF_8), millsStreams)(_ => compile.writes(lines))
@@ -45,7 +45,7 @@ private[mill] final class TestCommandStreamsWorld extends TaskOutputDriver with 
 
   override def millsConsoleLines: Seq[String] = Seq(millsStdout, millsStderr).flatMap(_.toString(StandardCharsets.UTF_8).linesIterator)
 
-  /** Runs on a thread that the test command did not start, with Mill's streams bound, as Mill's executor runs a task. */
+  /** Runs on a thread that `scalatest/test` did not start, with Mill's streams bound, as Mill's executor runs a task. */
   private final class CompileOnTheSameCommandLine {
 
     private val linesToWrite = new CompletableFuture[Seq[String]]

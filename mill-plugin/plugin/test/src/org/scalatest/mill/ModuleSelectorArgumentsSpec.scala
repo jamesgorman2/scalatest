@@ -37,7 +37,7 @@ final class ModuleSelectorArgumentsSpec
     andAlphaTestHoldsAlpha1AndAlpha2AndBetaTestHoldsBeta1()
     And("each of those suites is an AnyFunSuite with two tests, fast and slow, both of which succeed")
     And("<markers> is an absolute path at which an empty folder exists, and each test, when it runs, appends one line to the file <suite>.<test> in <markers>")
-    And("the test command is invoked as mill -j 2 scalatest/test <selectors> -fJ <report> unless the scenario states its own mill command line")
+    And("scalatest/test is invoked as mill -j 2 scalatest/test <selectors> -fJ <report> unless the scenario states its own mill command line")
     andEachArgumentReachesMillAsWritten()
     andNothingExistsAtTheReport()
     andTheJsonOutputIsParsedFromTheReport()
@@ -59,7 +59,7 @@ final class ModuleSelectorArgumentsSpec
       And("the JSON output's root moduleSelectors holds exactly two entries, whose selector values are alpha.test and beta.test, in that order")
       world.outputFiles.jsonRoot(report).moduleSelectors.map(_.text) shouldBe Seq("alpha.test", "beta.test")
 
-      And("the test command succeeds")
+      And("scalatest/test succeeds")
       result shouldBe Right(())
     }
 
@@ -68,11 +68,11 @@ final class ModuleSelectorArgumentsSpec
       When("mill -j 2 scalatest/test -fJ <report> is invoked")
       val result = world.testCommand.execute("-fJ", world.outputFiles.pathOf(report).toString)
 
-      millReportsTheTestCommandFailed(
+      millReportsScalatestTestFailed(
         Then,
         result,
-        "saying that the test command was given no module selector",
-        "The test command takes one or more module selectors, but was given none"
+        "saying that scalatest/test was given no module selector",
+        "scalatest/test takes one or more module selectors, but was given none"
       )
 
       shouldStartNoTestAndWriteNoConsolidatedOutput(world, report)
@@ -88,7 +88,7 @@ final class ModuleSelectorArgumentsSpec
       And(s"each of the files ${EnglishList.of(alphaAndBetaMarkers)} in <markers> holds exactly one line")
       world.build.testsRun.timesEachRan(alphaAndBetaMarkers) shouldBe alphaAndBetaMarkers.map(_ -> 1).toMap
 
-      And("the test command succeeds")
+      And("scalatest/test succeeds")
       result shouldBe Right(())
     }
 

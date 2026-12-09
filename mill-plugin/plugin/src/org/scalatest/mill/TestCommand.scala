@@ -2,6 +2,7 @@ package org.scalatest.mill
 
 import java.io.PrintStream
 import java.nio.charset.Charset
+import java.nio.file.Path
 import java.time.Instant
 import mill.api.BuildCtx
 import mill.api.BuildInfo
@@ -15,34 +16,30 @@ import org.scalatest.consolidation.BuildTool
 
 private[mill] object TestCommand {
 
-  def run(
-      evaluator: Evaluator,
-      arguments: Seq[String],
-      ctx: TaskCtx,
-      now: () => Instant,
-      systemProperty: String => Option[String]
-  ): Result[Unit] = {
+  def run(evaluator: Evaluator, ctx: TaskCtx)(argumentsFor: Path => Seq[String]): Result[Unit] = {
+    val testCommandFolder = ctx.dest / os.up
+    val arguments = argumentsFor(testCommandFolder.toNIO)
     val stdout = ctx.log.streams.out
     val originalStreams = SystemStreams.current.value
     val capture = new TaskOutputCapture(new MillTaskOutputConsole(ctx.log, originalStreams))
     val lineText = new TaskLineText(Charset.defaultCharset())
     withOwnStreamsCaptured(capture, lineText, originalStreams) { withPartialLinesPassed =>
       new TestCommandRun(
-        new MillTestCommandBuild(evaluator, ctx, systemProperty, capture, lineText),
+        new MillTestCommandBuild(evaluator, ctx, sys.props.get, capture, lineText),
         capture,
         withPartialLinesPassed,
         BuildCtx.workspaceRoot.toNIO,
         ConsolidatedOutputFile(_, _),
-        module => ModuleFolder.cleared((ctx.dest / os.up / "modules").toNIO, module),
+        module => ModuleFolder.cleared((testCommandFolder / "modules").toNIO, module),
         line => stdout.println(line),
         BuildTool("Mill", BuildInfo.millVersion),
         System.lineSeparator(),
-        now
+        () => Instant.now()
       ).execute(arguments)
     }.fold(failure => Result.Failure(failure.message), _ => Result.Success(()))
   }
 
-  // The test command's own output reaches:
+  // The output that an evaluation of `scalatest/test` writes itself reaches:
   // - `System.out` and `System.err`, which write to `SystemStreams.current`;
   // - Scala's `println`, which writes to `Console`;
   // - a subprocess started with `os.Inherit`, which writes to `os.Inherit`.

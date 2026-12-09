@@ -25,12 +25,12 @@ private[consolidation] object ProvidedMessage {
 
   def of(event: DecodedEvent.Message): ProvidedMessage =
     event match {
-      case info: DecodedEvent.InfoProvided => provided(MessageKind.Info, info.message, info.throwable, info)
-      case note: DecodedEvent.NoteProvided => provided(MessageKind.Note, note.message, note.throwable, note)
-      case alert: DecodedEvent.AlertProvided => provided(MessageKind.Alert, alert.message, alert.throwable, alert)
-      case markup: DecodedEvent.MarkupProvided => provided(MessageKind.Markup, markup.text, None, markup)
+      case info: DecodedEvent.InfoProvided => from(MessageKind.Info, info.message, info.throwable, info)
+      case note: DecodedEvent.NoteProvided => from(MessageKind.Note, note.message, note.throwable, note)
+      case alert: DecodedEvent.AlertProvided => from(MessageKind.Alert, alert.message, alert.throwable, alert)
+      case markup: DecodedEvent.MarkupProvided => from(MessageKind.Markup, markup.text, None, markup)
     }
 
-  private def provided(kind: MessageKind, text: String, throwable: Option[DecodedThrowable], event: DecodedEvent): ProvidedMessage =
+  private def from(kind: MessageKind, text: String, throwable: Option[DecodedThrowable], event: DecodedEvent): ProvidedMessage =
     ProvidedMessage(kind, text, Instant.ofEpochMilli(event.timeStamp), event.location, throwable, event.threadName)
 }

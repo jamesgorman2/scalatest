@@ -2,9 +2,9 @@
 
 The consolidated JSON output is a UTF-8 encoded file containing a single RFC 8259 JSON object. The JSON schema is in [consolidated.schema.json](./consolidated.schema.json).
 
-The file holds the consolidated JSON output of one consolidation, such as the file a test command writes for `-fJ <path>`. Its one object is the [Root](#root). A key is present unless its entry says when it is absent. An absent value is left out, never written as `null`. Epoch milliseconds are an integer count of milliseconds since the Unix epoch; a duration is an integer count of milliseconds.
+The file holds the consolidated JSON output of one consolidation, such as the file `scalatest/test` writes for `-fJ <path>`. Its one object is the [Root](#root). A key is present unless its entry says when it is absent. An absent value is left out, never written as `null`. Epoch milliseconds are an integer count of milliseconds since the Unix epoch; a duration is an integer count of milliseconds.
 
-The filtering characters of an `-fJ`, such as `c` in `-fJc <path>`, omit nodes and messages from every `contents` and `output` in its file. The root's `filteringCharacters` records the characters, and [README.md](README.md) § Running the test command states what each omits.
+The filtering characters of an `-fJ`, such as `c` in `-fJc <path>`, omit nodes and messages from every `contents` and `output` in its file. The root's `filteringCharacters` records the characters, and [README.md](README.md) § Formatting and filtering characters states what each omits.
 
 ## Root
 
@@ -13,19 +13,19 @@ The consolidation as a whole, holding its modules.
 - `kind` — string, always `root`.
 - `scalaTestVersion` — string: the version of the release of this fork that wrote the output, such as `3.2.20`. The format may change between releases, so read the output against that release's documentation.
 - `buildTool` — [Build tool](#build-tool) object: the build tool that started the runs, which the consolidation library's caller gives.
-- `moduleSelectors` — array of [Module selector](#module-selector) objects, one for each module selector the test command was given. Empty where none was given.
+- `moduleSelectors` — array of [Module selector](#module-selector) objects, one for each module selector `scalatest/test` was given. Empty where none was given.
 - `filteringCharacters` — array of one or more strings: the filtering characters the output was written with, each once, in the order `c`, `x`, `e`, `o`, `m`, `r`. Absent where no filtering character was applied.
 - `failed` — boolean: `true` where the root failed, else `false`. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. The failures attached to the root are its `failures`.
 - `outcome` — string, always `aborted`. Present exactly when `failures` is. No outcome is rolled up from the modules.
-- `failures` — array of one or more [Failure](#failure) objects: the root failures that the consolidation library's caller attaches to the root. Under the test command, examples are the exception that Mill's evaluation of the selected modules' tests throws, and the failure naming a module whose tests were still running when that evaluation returned ([README.md](README.md) § Running the test command). Present exactly when `outcome` is; absent where no failure is attached.
+- `failures` — array of one or more [Failure](#failure) objects: the root failures that the consolidation library's caller attaches to the root. Under `scalatest/test`, examples are the exception that Mill's evaluation of the selected modules' tests throws, and the failure naming a module whose tests were still running when that evaluation returned ([README.md](README.md) § Results and failures). Present exactly when `outcome` is; absent where no failure is attached.
 - `startedAt` — integer, epoch milliseconds: the time at which the consolidation started, by the clock that the consolidation library's caller gives.
 - `endedAt` — integer, epoch milliseconds: the time at which the consolidation ended, by the same clock.
 - `duration` — integer, milliseconds: `endedAt` less `startedAt`.
 - `contents` — array of [Module](#module) objects: the root's modules. Empty where there are none.
-- `output` — array of one or more [Captured output](#captured-output) items: the output captured against the root rather than against any module or run, in the order it was written. Under the test command ([README.md](README.md) § Running the test command), this is:
+- `output` — array of one or more [Captured output](#captured-output) items: the output captured against the root rather than against any module or run, in the order it was written. Under `scalatest/test` ([README.md](README.md) § Captured output), this is:
   - the output of each task, such as a compile, that the tests of two or more selected test modules depend on, or that no selected test module's tests depend on;
-  - the output of the test command's own task, while the consolidation is open;
-  - what Mill writes directly to stdout or stderr, rather than through its logger, on the test command's thread or in work that thread hands to Mill's task pool, while the consolidation is open.
+  - the output of the task of `scalatest/test` itself, while the consolidation is open;
+  - what Mill writes directly to stdout or stderr, rather than through its logger, on the thread that evaluates `scalatest/test` or in work that thread hands to Mill's task pool, while the consolidation is open.
 
   Absent where there is none.
 
@@ -33,7 +33,7 @@ The consolidation as a whole, holding its modules.
 
 The build tool that started the runs, and its running version.
 
-- `name` — string: the build tool's name, `Mill` under the test command.
+- `name` — string: the build tool's name, `Mill` under `scalatest/test`.
 - `version` — string: the running version of the build tool, such as `1.3.1`.
 
 ## Module selector
@@ -57,12 +57,12 @@ A build tool's unit of build, holding the runs its tests produced.
 - `name` — string: the module name, such as `core.test` for a Mill module.
 - `failed` — boolean: `true` where the module failed, else `false`. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. The failures attached to a module are its `failures`.
 - `outcome` — string, always `aborted`. Present exactly when `failures` is. No outcome is rolled up from the module's runs.
-- `failures` — array of one or more [Failure](#failure) objects: the failures attached to the module, which belong to none of its runs, in the order they were attached. Under the test command, these are the failures that [README.md](README.md) § Running the test command lists as put on the module's node, such as the module's tests not starting, its class globs matching no test, or a worker failing to start. Present exactly when `outcome` is; absent where no failure is attached.
-- `startedAt` — integer, epoch milliseconds: the time at which the consolidation library's caller last started the module, by the clock the caller gives. Absent where the caller did not start it, as where its tests did not start under the test command.
+- `failures` — array of one or more [Failure](#failure) objects: the failures attached to the module, which belong to none of its runs, in the order they were attached. Under `scalatest/test`, these are the failures that [README.md](README.md) § Class globs and framework arguments, § How each module runs, § Captured output and § Results and failures list as put on the module's node, such as the module's tests not starting, its class globs matching no test, or a worker failing to start. Present exactly when `outcome` is; absent where no failure is attached.
+- `startedAt` — integer, epoch milliseconds: the time at which the consolidation library's caller last started the module, by the clock the caller gives. Absent where the caller did not start it, as where its tests did not start under `scalatest/test`.
 - `endedAt` — integer, epoch milliseconds: the time at which the caller last ended the module, by the same clock. Absent where the caller did not end it after last starting it.
 - `duration` — integer, milliseconds: `endedAt` less `startedAt`. Present exactly when both `startedAt` and `endedAt` are.
 - `contents` — array of [Run node](#run-node) objects, one for each of the module's runs. Empty where it has none, as where its tests did not start.
-- `output` — array of one or more [Captured output](#captured-output) items: the output captured against the module rather than against any of its runs, in the order it was written. Under the test command, this includes Mill's test discovery output for the module and the output of a compile that only this module's tests depend on ([README.md](README.md) § Running the test command). Absent where there is none.
+- `output` — array of one or more [Captured output](#captured-output) items: the output captured against the module rather than against any of its runs, in the order it was written. Under `scalatest/test`, this includes Mill's test discovery output for the module and the output of a compile that only this module's tests depend on ([README.md](README.md) § Captured output). Absent where there is none.
 
 ## Run node
 
@@ -173,7 +173,7 @@ One captured line, as an item of an `output`. Joined in order, the `text` of one
 
 - `kind` — string, always `stdio`.
 - `stream` — string: the stream the line is captured as, `stdout` or `stderr`.
-- `text` — string: the line's text, with its line ending where it has one. Under the test command, a line captured outside a run, other than what Mill's test discovery writes to stdout or stderr, has its colour codes removed ([README.md](README.md) § Running the test command).
+- `text` — string: the line's text, with its line ending where it has one. Under `scalatest/test`, a line captured outside a run, other than what Mill's test discovery writes to stdout or stderr, has its colour codes removed ([README.md](README.md) § Captured output).
 
 ## Throwable
 

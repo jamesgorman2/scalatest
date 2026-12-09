@@ -1,0 +1,5 @@
+package build.util
+
+object `package` extends build.SampleModule {
+  object it extends SampleTests
+}

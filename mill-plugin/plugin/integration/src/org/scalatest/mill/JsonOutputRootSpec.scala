@@ -21,8 +21,8 @@ final class JsonOutputRootSpec extends AnyFeatureSpec with GivenWhenThen with sh
 
     Scenario("One run of one suite is written as the root, module, run, suite and test, each with its times", CoreTag) {
       Given("CalculatorSuite, whose one test, `adds two numbers`, registered at line 5, prints dividing now and succeeds")
-      When("the test command is invoked as mill scalatest/test core.test -fJ <report>")
-      val json = withJsonOutputFixture("CalculatorSuite")(_.jsonOutputOfTestCommand())
+      When("mill scalatest/test core.test -fJ <report> is invoked")
+      val json = withJsonOutputFixture("CalculatorSuite")(_.jsonOutputOfScalatestTest())
 
       Then("the JSON output is the root, holding this fork's release, Mill and the module selector, then the module, its run and the run's suite and test, each with its times")
       withClue(s"in ${ujson.write(json.raw, indent = 2)}\n") {
