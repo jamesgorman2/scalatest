@@ -19,7 +19,7 @@ A build's groups of tests, such as its integration tests or its performance test
 ## Scope
 
 - A build makes one of its modules, a `ConsolidatedTest` module, set the arguments of `scalatest/test` by extending the plugin's trait `org.scalatest.mill.ConsolidatedTest`. A `ConsolidatedTest` module's default task runs `scalatest/test` with the arguments the module sets, so a `mill` command naming only that module runs `scalatest/test` with those arguments.
-- `scalatest/test` treats the arguments a `ConsolidatedTest` module sets as it treats the arguments given to `mill scalatest/test`, including the arguments `scalatest/test` refuses (`mill-plugin/README.md` § Running the test command), such as:
+- `scalatest/test` treats the arguments a `ConsolidatedTest` module sets as it treats the arguments given to `mill scalatest/test`, including the arguments `scalatest/test` refuses (`mill-plugin/README.md` § Running `scalatest/test`), such as:
   - a thread count below 1;
   - a `-D` entry with an empty key;
   - two `-f` that name one file, as `.f(J).f(J.c)` do;

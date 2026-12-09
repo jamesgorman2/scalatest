@@ -78,7 +78,7 @@ A `mill` command that names only a module runs that module's default task. `scal
   - the thread count, span scale factor, sorting timeout, seed, and slowpoke delay and period, each either none or the value of its latest call.
 
   `classes`, and the methods that take a tag, a package name or a test name, take `String`s, because the build's classpath holds neither the test modules' classes nor their tag annotations.
-- **Conversion.** A method of the argument value takes the `ConsolidatedTest` module's own folder as a `java.nio.file.Path`. The method returns the arguments of `scalatest/test` as the strings `TestCommandArguments.parse` reads (`mill-plugin/README.md` § Running the test command), in this order (`TECHNICAL-DESIGN-DECISIONS.md` "A `ConsolidatedTest` module's argument value converts to strings that `TestCommandArguments.parse` reads…"):
+- **Conversion.** A method of the argument value takes the `ConsolidatedTest` module's own folder as a `java.nio.file.Path`. The method returns the arguments of `scalatest/test` as the strings `TestCommandArguments.parse` reads (`mill-plugin/README.md` § Running `scalatest/test`), in this order (`TECHNICAL-DESIGN-DECISIONS.md` "A `ConsolidatedTest` module's argument value converts to strings that `TestCommandArguments.parse` reads…"):
   1. each module selector;
   2. the `-o`, where one is set: `-o` joined to its output letters and characters, or `-o` alone for `.o()`;
   3. each `-f`: `-f` joined to its output letters and characters, then its path. For an `-f` without a path, the path is the absolute path, in the `ConsolidatedTest` module's own folder, of the file that `SPECIFICATION.md` § Scope names;
