@@ -1,5 +1,7 @@
 package org.scalatest.consolidation
 
+import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.NodeKind
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -10,14 +12,16 @@ final class JsonOutputFilteringSpec extends AnyWordSpec with should.Matchers wit
   private val popsFails: BuiltExecution = endedByFailure("""TestFailed(message: "the stack is empty")""")
 
   private def jsonOutputOfStackSpecWith(outputFilter: OutputFilter)(tests: BuiltNode*): JsonOutputRoot =
-    jsonOutputWith(outputFilter)(rootOfRunHolding(suiteNode("StackSpec")(tests*)))
+    jsonOutputWith(outputFilter)(stateOfRunHolding(suiteNode("StackSpec")(tests*)))
+
+  private def endedState: ConsolidationState = endedStateOf(builtModule())
 
   "The JSON output with an output filter" when {
 
     "a run sent only messages the output filter omits" should {
       "write the run without output" in {
-        val run = assembledRun(output = Vector(runMessage("""InfoProvided(message: "discovered 1 suite")""")))
-        jsonOutputWith(InfoMessages)(rootOfRuns(run)).runNode.get("output") shouldBe None
+        val run = builtRun(output = Vector(runMessage("""InfoProvided(message: "discovered 1 suite")""")))
+        jsonOutputWith(InfoMessages)(stateOfRuns(run)).runNode.get("output") shouldBe None
       }
     }
 
@@ -37,18 +41,17 @@ final class JsonOutputFilteringSpec extends AnyWordSpec with should.Matchers wit
   }
 
   "The JSON root" when {
-    val root = timedRootOf(consolidatedModule())
 
     "written with every output filter" should {
       "record each of them, in the order c, x, e, o, m, r" in {
-        val json = jsonOutputWith(OutputFilter.values.reverse*)(root)
+        val json = jsonOutputWith(OutputFilter.values.reverse*)(endedState)
         json.schemaValidRoot("filteringCharacters") shouldBe arrayOf(text("c"), text("x"), text("e"), text("o"), text("m"), text("r"))
       }
     }
 
     "written with one output filter" should {
       "record that output filter alone" in {
-        jsonOutputWith(PendingScopes)(root).schemaValidRoot("filteringCharacters") shouldBe arrayOf(text("r"))
+        jsonOutputWith(PendingScopes)(endedState).schemaValidRoot("filteringCharacters") shouldBe arrayOf(text("r"))
       }
     }
   }

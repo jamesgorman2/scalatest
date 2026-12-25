@@ -45,9 +45,9 @@ final class HumanReadableSummaryLineSpec extends AnyFeatureSpec with GivenWhenTh
 
     Scenario("A run that aborts while a suite and a test are open") {
       Given("an event log of a run that aborts while a suite and one of its tests are open, before its last test starts")
-      val stackFunSuite = suiteNode("StackFunSuite", BuiltExecution.aborted)(
+      val stackFunSuite = suiteNode("StackFunSuite", BuiltExecution.unclosed)(
         testNode("is empty", BuiltExecution.succeeded),
-        testNode("pushes", BuiltExecution.aborted),
+        testNode("pushes", BuiltExecution.unclosed),
         testNode("pops", BuiltExecution.notRun)
       )
 
@@ -60,13 +60,23 @@ final class HumanReadableSummaryLineSpec extends AnyFeatureSpec with GivenWhenTh
 
     Scenario("A test that runs twice counts twice") {
       Given("an event log of a test that fails, then runs again and succeeds")
-      val retrySuite = suiteNode("RetrySuite")(
-        testNode("flaky", endedByFailure("""TestFailed(throwable: java.lang.IllegalStateException "not yet")""")),
-        testNode("flaky", BuiltExecution.succeededOnSecondExecution)
-      )
+      val eventLog =
+        """
+        run started
+        structure
+          suite "RetrySuite", class "samples.RetrySuite"
+            test "flaky", label "- flaky"
+        suite "RetrySuite": SuiteStarting
+        test "flaky": TestStarting
+        test "flaky": TestFailed(throwable: java.lang.IllegalStateException "not yet")
+        test "flaky" execution 2: TestStarting
+        test "flaky" execution 2: TestSucceeded
+        suite "RetrySuite": SuiteCompleted
+        run ended completed
+        """
 
       When("the library consolidates it")
-      val output = outputOfRunHolding(retrySuite)
+      val output = outputOfRunFrom(eventLog)
 
       Then("the summary line counts each execution of the test")
       output.plainSummaryLine should include("Tests: 2 of 2 run: succeeded 1, failed 1")
@@ -102,7 +112,7 @@ final class HumanReadableSummaryLineSpec extends AnyFeatureSpec with GivenWhenTh
         """
 
       When("the library consolidates it")
-      val output = outputAssembledFrom(eventLog)
+      val output = outputOfRunFrom(eventLog)
 
       Then("the summary line counts the two tests that ran, and neither attributed test")
       output.plainSummaryLine should include("Tests: 2 of 2 run")
@@ -133,7 +143,7 @@ final class HumanReadableSummaryLineSpec extends AnyFeatureSpec with GivenWhenTh
         """
 
       When("the library consolidates it")
-      val output = outputAssembledFrom(eventLog)
+      val output = outputOfRunFrom(eventLog)
 
       Then("the summary line counts the suites and the test that ran, and neither the attributed suite nor its test")
       output.plainSummaryLine should (include("Suites: 2 of 2 completed") and include("Tests: 1 of 1 run"))

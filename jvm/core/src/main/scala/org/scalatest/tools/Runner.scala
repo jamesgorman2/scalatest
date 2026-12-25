@@ -31,12 +31,11 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.ThreadFactory
 import SuiteDiscoveryHelper._
 import org.scalatest.time.Span
-import org.scalatest.time.Seconds
 import org.scalatest.time.Millis
 import java.util.concurrent.atomic.AtomicInteger
-import Suite.{mergeMap, CHOSEN_STYLES, SELECTED_TAG}
-import ArgsParser._
+import Suite.{mergeMap, SELECTED_TAG}
 import org.scalactic.Requirements._
+import org.scalatest.arguments.ArgumentParser
 import org.scalatest.prop.Seed
 
 /*
@@ -823,67 +822,41 @@ object Runner {
     readRunAgainFile: String => List[Memento]
   ): Boolean = {
 
-    checkArgsForValidity(args) match {
-      case Some(s) => {
-        println(s)
-        System.exit(1) // TODO: Shouldn't this be returning false?
-      }
-      case None =>
-    }
+    if (args == null)
+      throw new IllegalArgumentException("args was null.")
 
-    val (
-      ParsedArgs(
-        runpathArgs,
-        reporterArgs,
-        suiteArgs,
-        againArgs,
-        junitArgs,
-        propertiesArgs,
-        tagsToIncludeArgs,
-        tagsToExcludeArgs,
-        concurrentArgs,
-        membersOnlyArgs,
-        wildcardArgs,
-        testNGArgs,
-        suffixes,
-        chosenStyles,
-        spanScaleFactors,
-        testSortingReporterTimeouts,
-        slowpokeArgs,
-        seedArgs
-      ),
-      testEventLogFile
-    ) = parseArgsWithTestEventLog(args)
+    val arguments: RunArguments = RunArguments.parse(args, ArgumentParser.default, rejectUnrecognised)
+
+    arguments.createJunitXmlDirectories()
+
+    val testEventLogFile: Option[String] = arguments.testEventLogFile
 
     val fullReporterConfigurations: ReporterConfigurations =
-      if (reporterArgs.isEmpty && testEventLogFile.isEmpty)
+      if (!arguments.hasReporterArgument && testEventLogFile.isEmpty)
         // If no reporters specified, just give them a graphic reporter
         new ReporterConfigurations(Some(GraphicReporterConfiguration(Set())), Nil, Nil, Nil, /*Nil, Nil, */None, None, Nil, Nil, Nil, Nil)
       else
-        parseReporterArgsIntoConfigurations(reporterArgs)
+        arguments.reporterConfigurations
 
-    if (testEventLogFile.isDefined && fullReporterConfigurations.graphicReporterConfiguration.isDefined)
-      throw new IllegalArgumentException("The graphic reporter (-g) is not supported with " + TestEventLogArgument.flag + ".")
+    val suitesList: List[SuiteParam] = arguments.suiteParams
+    val testSpecs: List[TestSpec] = arguments.testSpecs
+    val agains: List[String] = arguments.tryAgainFiles
+    val junitsList: List[String] = arguments.junitClasses
+    val runpathList: List[String] = arguments.runpath
+    val tagsToInclude: Set[String] = arguments.tagsToInclude
+    val tagsToExclude: Set[String] = arguments.tagsToExclude
+    val concurrent: Boolean = arguments.isConcurrent
+    val concurrentConfig: ConcurrentConfig = arguments.concurrentConfig
+    val membersOnlyList: List[String] = arguments.membersOnlyPackages
+    val wildcardList: List[String] = arguments.wildcardPackages
+    val testNGList: List[String] = arguments.testNgXmlFiles
+    val suffixes: Option[Pattern] = arguments.suffixPattern
+    val chosenStyleSet: Set[String] = arguments.chosenStyles
+    val slowpokeConfig: Option[SlowpokeConfig] = arguments.slowpokeConfig
+    val seedList: Option[Long] = arguments.seed
 
-    val (suitesList: List[SuiteParam], testSpecs: List[TestSpec]) =
-      parseSuiteArgs(suiteArgs)
-    val agains: List[String] = parseAgainArgs(againArgs)
-    val junitsList: List[String] = parseSuiteArgsIntoNameStrings(junitArgs, "-j")
-    val runpathList: List[String] = parseRunpathArgIntoList(runpathArgs)
-    val propertiesMap: ConfigMap = parsePropertiesArgsIntoMap(propertiesArgs)
-    val tagsToInclude: Set[String] = parseCompoundArgIntoSet(tagsToIncludeArgs, "-n")
-    val tagsToExclude: Set[String] = parseCompoundArgIntoSet(tagsToExcludeArgs, "-l")
-    val concurrent: Boolean = !concurrentArgs.isEmpty
-    val concurrentConfig: ConcurrentConfig = parseConcurrentConfig(concurrentArgs)
-    val membersOnlyList: List[String] = parseSuiteArgsIntoNameStrings(membersOnlyArgs, "-m")
-    val wildcardList: List[String] = parseSuiteArgsIntoNameStrings(wildcardArgs, "-w")
-    val testNGList: List[String] = parseSuiteArgsIntoNameStrings(testNGArgs, "-b")
-    val chosenStyleSet: Set[String] = parseChosenStylesIntoChosenStyleSet(chosenStyles, "-y")
-    val slowpokeConfig: Option[SlowpokeConfig] = parseSlowpokeConfig(slowpokeArgs)
-    val seedList: Option[Long] = parseLongArgument(seedArgs, "-S")
-
-    spanScaleFactor = parseDoubleArgument(spanScaleFactors, "-F", 1.0)
-    val testSortingReporterTimeout = Span(parseDoubleArgument(testSortingReporterTimeouts, "-T", Suite.defaultTestSortingReporterTimeoutInSeconds), Seconds)
+    spanScaleFactor = arguments.spanScaleFactor
+    val testSortingReporterTimeout = arguments.testSortingReporterTimeout
 
     seedList match {
       case Some(seed) => Seed.configuredRef.getAndSet(Some(seed))
@@ -917,13 +890,7 @@ object Runner {
 
     val passFailReporter = if (runWithPassFailReporter) Some(new PassFailReporter) else None
 
-    if (propertiesMap.isDefinedAt(CHOSEN_STYLES))
-      throw new IllegalArgumentException("Property name '" + CHOSEN_STYLES + "' is used by ScalaTest, please choose other property name.")
-    val configMap: ConfigMap = 
-      if (chosenStyleSet.isEmpty)
-        propertiesMap
-      else
-        propertiesMap + (CHOSEN_STYLES -> chosenStyleSet)
+    val configMap: ConfigMap = arguments.configMap
 
     if (chosenStyleSet.nonEmpty)
       println(Resources.deprecatedChosenStyleWarning)
@@ -1036,6 +1003,22 @@ object Runner {
       case None => false
     }
   }
+
+  // ScalaTest 3.2.20 checks every argument before parsing any, and its check passes an argument that begins with one of
+  // these. Its parse then rejects the argument with an exception rather than exiting.
+  private val prefixesOfParsedArguments: List[String] =
+    List(
+      "-A", "-b", "-C", "-D", "-e", "-f", "-F", "-g", "-h", "-i", "-j", "-k", "-K", "-l", "-m", "-M",
+      "-n", "-o", "-P", "-q", "-Q", "-R", "-s", "-S", "-t", "-T", "-u", "-w", "-W", "-y", "-z"
+    )
+
+  private def rejectUnrecognised(argument: String): Nothing =
+    if (prefixesOfParsedArguments.exists(argument.startsWith))
+      RunArguments.rejectUnrecognised(argument)
+    else {
+      println("Argument unrecognized by ScalaTest's Runner: " + argument + ".")
+      sys.exit(1)
+    }
 
   // For debugging.
 /*

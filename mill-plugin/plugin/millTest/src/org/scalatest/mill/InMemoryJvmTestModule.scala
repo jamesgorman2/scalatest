@@ -1,0 +1,141 @@
+package org.scalatest.mill
+
+import java.nio.charset.StandardCharsets
+import org.scalatest.arguments.Arguments
+import org.scalatest.arguments.WildcardArgument
+import org.scalatest.concurrent.Signaler
+import org.scalatest.concurrent.ThreadSignaler
+import org.scalatest.concurrent.TimeLimits.failAfter
+import org.scalatest.consolidation.ForkGroup
+import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.Worker
+import org.scalatest.consolidation.WorkerIndex
+import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.consolidation.testresults.state.ModuleState
+import org.scalatest.consolidation.testresults.state.ModuleStateBuilder
+import org.scalatest.mill.InMemoryJvmTestModule.Launch
+import org.scalatest.mill.arguments.RunArguments
+import org.scalatest.mill.eventlog.EventLogReader
+import org.scalatest.mill.output.RunnerOutputCapture
+import org.scalatest.mill.workers.ForkGroupLabel
+import org.scalatest.mill.workers.ForkGroupWork
+import org.scalatest.mill.workers.JvmTestModuleRunner
+import org.scalatest.mill.workers.WorkPlan
+import org.scalatest.mill.workers.WorkPlanFailure
+import org.scalatest.mill.workers.WorkPlanner
+import org.scalatest.mill.workers.WorkerExit
+import org.scalatest.mill.workers.WorkerLauncher
+import org.scalatest.mill.workers.WorkerProvider
+import scala.collection.mutable
+import scala.concurrent.Await
+import scala.concurrent.Future
+import scala.concurrent.duration.Duration
+import scala.concurrent.duration.DurationInt
+
+/**
+ * The module `core.test`, run by a `JvmTestModuleRunner` over a work plan, workers and event logs in memory.
+ *
+ * @param workPlan       the module's work plan, or why it does not have one
+ * @param launchesOf     give the launch of each worker of a fork group. Where it throws, the fork group's files cannot be
+ *                       written.
+ * @param runArguments   the ScalaTest arguments of the module's runs
+ * @param workerCaptured whether each worker runs inside the capture of its output
+ */
+private[mill] final class InMemoryJvmTestModule(
+    workPlan: Either[WorkPlanFailure, WorkPlan],
+    launchesOf: ForkGroupWork => Seq[Launch],
+    runArguments: RunArguments = InMemoryJvmTestModule.unfiltered,
+    workerCaptured: Boolean = true
+) {
+
+  private val name: ModuleName = ModuleName("core.test")
+
+  private val consolidation: ConsolidationStateBuilder = SelectedModulesConsolidation.start(Seq(name))
+
+  val folder: os.Path = os.pwd / "out" / "modules" / name.value
+
+  private val eventLogs = mutable.LinkedHashMap.empty[os.Path, InMemoryEventLogFile]
+
+  /** The event log file given to each worker, in the order the workers were launched. */
+  def eventLogFiles: Seq[os.Path] = eventLogs.keys.toSeq
+
+  def consolidationState: ConsolidationState = consolidation.state
+
+  def state: ModuleState = consolidationState.modules.find(_.name == name).getOrElse(throw new IllegalStateException(s"${name.value} has not run"))
+
+  def failures: Seq[String] = state.attachments.failures
+
+  /** Run the module's tests, then end the consolidation. */
+  def run(): Unit = {
+    val runner = new JvmTestModuleRunner(
+      name,
+      consolidation,
+      InMemoryWorkPlanner,
+      _ => InMemoryWorkerProvider,
+      runArguments,
+      StandardCharsets.UTF_8,
+      (path, addRun) => new EventLogReader(eventLogs.getOrElseUpdate(path, InMemoryEventLogFile()), addRun, _ => true, 1.millis),
+      exit => Await.result(exit, Duration.Inf)
+    )
+    given signaler: Signaler = ThreadSignaler
+    failAfter(5.seconds)(runner.run())
+    consolidation.end()
+  }
+
+  private object InMemoryWorkPlanner extends WorkPlanner {
+    def plan(module: ModuleStateBuilder): Either[WorkPlanFailure, WorkPlan] = workPlan
+  }
+
+  private object InMemoryWorkerProvider extends WorkerProvider {
+    def workersFor(work: ForkGroupWork): Seq[WorkerLauncher] =
+      launchesOf(work).zipWithIndex.map((launch, index) => new InMemoryWorkerLauncher(work, index, launch))
+  }
+
+  private final class InMemoryWorkerLauncher(work: ForkGroupWork, index: Int, launch: Launch) extends WorkerLauncher {
+
+    val worker: Worker = Worker(work.forkGroup, WorkerIndex(index))
+
+    val directory: os.Path = folder / work.outputDirectory / s"worker-$index"
+
+    def launch(eventLogFile: os.Path, output: RunnerOutputCapture, onStart: () => Unit): Future[WorkerExit] = {
+      if (workerCaptured) onStart()
+      launch(eventLogs(eventLogFile))
+    }
+  }
+}
+
+private[mill] object InMemoryJvmTestModule {
+
+  /** What a worker does once its process starts, given its event log. */
+  type Launch = InMemoryEventLogFile => Future[WorkerExit]
+
+  object Launch {
+
+    def writing(eventLog: String, exit: WorkerExit): Launch = { file =>
+      file.append(eventLog)
+      Future.successful(exit)
+    }
+
+    def exiting(exit: WorkerExit): Launch = _ => Future.successful(exit)
+  }
+
+  private val samplesOnly: Arguments.Parsed = Arguments.Parsed(wildcardArgument = Some(WildcardArgument.from("samples")))
+
+  val unfiltered: RunArguments = RunArguments.from(Arguments.Parsed(), Arguments.Parsed())
+
+  /** The run arguments under `scalatest/test -- -w samples`. */
+  val filteredByCommand: RunArguments = RunArguments.from(Arguments.Parsed(), samplesOnly)
+
+  /** The run arguments of a module whose `testArgsDefault` is `-w samples`. */
+  val filteredByModule: RunArguments = RunArguments.from(samplesOnly, Arguments.Parsed())
+
+  /** A module that has one fork group for each launch, whose one worker does it. */
+  def withWorkerPerForkGroup(launches: Launch*): InMemoryJvmTestModule =
+    new InMemoryJvmTestModule(planOf(launches.size), work => Seq(launches(work.forkGroup.position)))
+
+  /** The work of the fork group at `position` of a module's two, in the folder `group-<position>`, without a class. */
+  def forkGroupAt(position: Int): ForkGroupWork = ForkGroupWork(ForkGroup.at(position), ForkGroupLabel.of(position, 2), os.sub / s"group-$position", Nil)
+
+  def planOf(forkGroups: Int): Either[WorkPlanFailure, WorkPlan] = Right(WorkPlan((0 until forkGroups).map(forkGroupAt(_))))
+}

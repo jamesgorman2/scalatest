@@ -1,6 +1,7 @@
 package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.testresults.state.NodeKind
 import org.scalatest.events.JsonValue
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
@@ -75,7 +76,7 @@ final class JsonOutputTreeSpec extends AnyFeatureSpec with GivenWhenThen with sh
       When("mill scalatest/test core.test -fJ <report> is invoked")
       val humanReadable = new HumanReadableLines
       val json = new RecordingJsonWriter
-      rootOfRunHolding(nestingSuite, outcomesSpec, wrappedSpec).writeTo(humanReadable.uncoloured, json)
+      stateOfRunHolding(nestingSuite, outcomesSpec, wrappedSpec).writeTo(humanReadable.uncoloured, json)
 
       Then("the human-readable output holds a line for each suite, scope and test of the JSON output, in the order of a depth-first walk")
       And("each suite's line is its name followed by a colon, and each scope's and test's starts with its label")

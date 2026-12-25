@@ -7,10 +7,12 @@ import org.scalatest.events.TestEventLogDecoder
 import org.scalatest.events.TestEventLogEncoder
 import org.scalatest.events.TestEventLogEvent
 
-/** One event of a run's test event log, as [[RunEvent.decode]] returns it. Only the run's process can be read from it. */
-opaque type RunEvent = DecodedRunEvent
-
-private[scalatest] final case class DecodedRunEvent(event: TestEventLogEvent, runProcess: Option[RunProcess])
+/**
+ * One event of a run's test event log, as [[RunEvent.decode]] returns it. Only the run's process can be read from it.
+ *
+ * @param process the run's process, if this is its `runStarted` event
+ */
+final class RunEvent private (private[consolidation] val decoded: TestEventLogEvent, val process: Option[RunProcess])
 
 opaque type Pid = Long
 
@@ -45,26 +47,17 @@ object RunEvent {
   private[scalatest] def of(event: TestEventLogEvent): RunEvent =
     event match {
       case TestEventLogEvent.RunStarted(pid, startTime) =>
-        DecodedRunEvent(event, Some(RunProcess(Pid(pid), startInstant(pid, startTime))))
+        new RunEvent(event, Some(RunProcess(Pid(pid), startInstant(pid, startTime))))
       case _ =>
-        DecodedRunEvent(event, None)
+        new RunEvent(event, None)
     }
 
   private def startInstant(pid: Long, startTime: String): Instant =
     try {
       Instant.parse(startTime)
     } catch {
-      case _: DateTimeParseException => {
+      case _: DateTimeParseException =>
         val line = TestEventLogEncoder.runStarted(pid, startTime).stripSuffix("\n")
         throw new MalformedTestEventLogException(line, s"the run's start time is not an instant: $startTime")
-      }
     }
-
-  extension (event: RunEvent) {
-
-    /** The run's process, if this is its `runStarted` event. */
-    def runProcess: Option[RunProcess] = event.runProcess
-
-    private[consolidation] def decoded: TestEventLogEvent = event.event
-  }
 }

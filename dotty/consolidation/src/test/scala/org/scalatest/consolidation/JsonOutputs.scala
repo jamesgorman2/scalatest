@@ -3,7 +3,10 @@ package org.scalatest.consolidation
 import java.time.Instant
 import scala.collection.mutable
 import org.scalatest.Assertions
-import org.scalatest.events.DecodedEvent
+import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.consolidation.testresults.state.NodeKind
+import org.scalatest.events.TestEvent
 import org.scalatest.events.JsonReader
 import org.scalatest.events.JsonValue
 import org.scalatest.events.JsonWriter as JsonText
@@ -14,14 +17,29 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
 
   val moduleSelectedAsItself: ModuleSelector = ModuleSelector("core.test", Vector(module))
 
+  final class JsonChunks extends Writer {
+
+    private val received = mutable.ArrayBuffer.empty[String]
+
+    def print(flush: Boolean)(chunk: String): Unit = received += chunk
+
+    def println(line: String): Unit = fail(s"expected the JSON output written in chunks, but this line was written: $line")
+
+    def flush(): Unit = ()
+
+    def all: Vector[String] = received.toVector
+
+    def text: String = received.mkString
+  }
+
   final class RecordingJsonWriter(outputFilters: Set[OutputFilter] = Set.empty) extends ConsolidatedWriter {
 
     private val received = mutable.ArrayBuffer.empty[String]
 
-    def apply(consolidatedRoot: ConsolidatedRoot): Unit = {
-      val text = new StringBuilder
-      JsonWriter(chunk => text.append(chunk), outputFilters)(consolidatedRoot)
-      synchronized(received += text.toString)
+    def apply(state: ConsolidationState): Unit = {
+      val chunks = new JsonChunks
+      JsonWriter(chunks, outputFilters)(state)
+      synchronized(received += chunks.text)
     }
 
     def texts: Vector[String] = synchronized(received.toVector)
@@ -83,22 +101,22 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
     }
   }
 
-  def jsonOutputOf(root: ConsolidatedRoot): JsonOutputRoot = jsonOutputWith()(root)
+  def jsonOutputOf(state: ConsolidationState): JsonOutputRoot = jsonOutputWith()(state)
 
-  def jsonOutputWith(outputFilters: OutputFilter*)(root: ConsolidatedRoot): JsonOutputRoot =
-    JsonOutputRoot(JsonOutput.rootNode(root, outputFilters.toSet))
+  def jsonOutputWith(outputFilters: OutputFilter*)(state: ConsolidationState): JsonOutputRoot =
+    JsonOutputRoot(JsonOutput.rootNode(state, outputFilters.toSet))
 
-  def runNodeOf(run: AssembledRun): JsonValue = jsonOutputOf(rootOfRuns(run)).runNode
+  def runNodeOf(run: BuiltRun): JsonValue = jsonOutputOf(stateOfRuns(run)).runNode
 
-  def jsonOutputOfRunHolding(topLevelSuites: BuiltNode.Suite*): JsonOutputRoot = jsonOutputOf(rootOfRunHolding(topLevelSuites*))
+  def jsonOutputOfRunHolding(topLevelSuites: BuiltNode.Suite*): JsonOutputRoot = jsonOutputOf(stateOfRunHolding(topLevelSuites*))
 
-  def jsonOutputAssembledFrom(eventLog: String): JsonOutputRoot = jsonOutputOf(rootAssembledFrom(TestRunPart.Events(eventLog)))
+  def jsonOutputOfRunFrom(eventLog: String): JsonOutputRoot = jsonOutputOf(stateOfRunFrom(TestRunPart.Events(eventLog)))
 
-  def startedWithModuleSelected(clock: () => Instant = clockAt(0L)): Consolidation = started(clock, Vector(moduleSelectedAsItself))
+  def startedWithModuleSelected(clock: () => Instant = clockAt(0L)): ConsolidationStateBuilder = startedSelecting(Vector(moduleSelectedAsItself), clock)
 
-  def jsonOutputAfter(act: Consolidation => Unit): RecordingJsonWriter = jsonOutputAfter(clockAt(0L))(act)
+  def jsonOutputAfter(act: ConsolidationStateBuilder => Unit): RecordingJsonWriter = jsonOutputAfter(clockAt(0L))(act)
 
-  def jsonOutputAfter(clock: () => Instant)(act: Consolidation => Unit): RecordingJsonWriter = {
+  def jsonOutputAfter(clock: () => Instant)(act: ConsolidationStateBuilder => Unit): RecordingJsonWriter = {
     val json = new RecordingJsonWriter
     endAfter(startedWithModuleSelected(clock), Vector(json))(act)
     json
@@ -106,7 +124,7 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
 
   def jsonOutputOfRun(events: Vector[RunEvent]): RecordingJsonWriter = jsonOutputAfter(_.addRunOf(events))
 
-  def runEvent(event: DecodedEvent): RunEvent = RunEvent.of(TestEventLogEvent.ScalaTestEvent(None, event))
+  def runEvent(event: TestEvent): RunEvent = RunEvent.of(TestEventLogEvent.ScalaTestEvent(None, event))
 
   def text(value: String): JsonValue = JsonValue.Text(value)
 

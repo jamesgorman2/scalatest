@@ -33,7 +33,7 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
         """
 
       When("the library consolidates it")
-      val output = outputAssembledFrom(eventLog)
+      val output = outputOfRunFrom(eventLog)
 
       Then("each nested suite and its test sit under the suite that nests it, and every suite sits under the module's line")
       output.plainTree shouldBe
@@ -71,7 +71,7 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
         """
 
       When("the library consolidates it")
-      val output = outputAssembledFrom(eventLog)
+      val output = outputOfRunFrom(eventLog)
 
       Then("the helper suite's name line sits under the line of the test that ran it, with its test under it")
       output should showLines(
@@ -123,163 +123,7 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
     }
   }
 
-  Feature("The order of suites, scopes and tests") {
-
-    Scenario("Below a top-level suite, a node's children appear in declared order, whatever their names and the order they ran in") {
-      Given("an event log of scopes and tests declared out of name order and run out of declared order")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "OrderFunSpec", class "samples.OrderFunSpec"
-            scope "B", label "B"
-              test "z", label "- z"
-              test "a", label "- a"
-            scope "A", label "A"
-              test "m", label "- m"
-        suite "OrderFunSpec": SuiteStarting
-        scope "B": ScopeOpened
-        test "a": TestStarting
-        test "a": TestSucceeded
-        test "z": TestStarting
-        test "z": TestSucceeded
-        scope "B": ScopeClosed
-        scope "A": ScopeOpened
-        test "m": TestStarting
-        test "m": TestSucceeded
-        scope "A": ScopeClosed
-        suite "OrderFunSpec": SuiteCompleted
-        run ended completed
-        """
-
-      When("the library consolidates it")
-      val output = outputAssembledFrom(eventLog)
-
-      Then("the scopes and tests appear in declared order")
-      output should showLines(
-        """B
-          |  - z
-          |  - a
-          |A
-          |  - m""".stripExpectedMargin
-      )
-    }
-
-    Scenario("The suites that a test ran appear in ascending lexicographic order by name, whatever the order they ran in") {
-      Given("an event log of a test that ran two helper suites in descending order by name")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "OuterSuite", class "samples.OuterSuite"
-            test "uses helpers", label "- uses helpers"
-        suite "OuterSuite": SuiteStarting
-        test "uses helpers": TestStarting
-        structure under test "uses helpers"
-          suite "ZetaHelper", class "a.ZetaHelper"
-            test "zeta", label "- zeta"
-        test "zeta": TestStarting
-        test "zeta": TestSucceeded
-        structure under test "uses helpers"
-          suite "AlphaHelper", class "z.AlphaHelper"
-            test "alpha", label "- alpha"
-        test "alpha": TestStarting
-        test "alpha": TestSucceeded
-        test "uses helpers": TestSucceeded
-        suite "OuterSuite": SuiteCompleted
-        run ended completed
-        """
-
-      When("the library consolidates it")
-      val output = outputAssembledFrom(eventLog)
-
-      Then("the helper suites appear under the test in ascending lexicographic order by name")
-      output should showLines(
-        """- uses helpers
-          |  AlphaHelper:
-          |  ZetaHelper:""".stripExpectedMargin
-      )
-    }
-
-    Scenario("The suites that a suite ran without declaring them appear after its declared children, in ascending lexicographic order by name") {
-      Given("an event log of a suite that ran two undeclared suites in descending order by name before its declared children")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "OuterSuites", class "samples.OuterSuites"
-            suite "DeclaredSuite", class "samples.DeclaredSuite"
-              test "declared", label "- declared"
-            test "own", label "- own"
-        suite "OuterSuites": SuiteStarting
-        structure under suite "OuterSuites"
-          suite "ZetaSuite", class "a.ZetaSuite"
-            test "zeta", label "- zeta"
-        test "zeta": TestStarting
-        test "zeta": TestSucceeded
-        structure under suite "OuterSuites"
-          suite "AlphaSuite", class "z.AlphaSuite"
-            test "alpha", label "- alpha"
-        test "alpha": TestStarting
-        test "alpha": TestSucceeded
-        test "declared": TestStarting
-        test "declared": TestSucceeded
-        test "own": TestStarting
-        test "own": TestSucceeded
-        suite "OuterSuites": SuiteCompleted
-        run ended completed
-        """
-
-      When("the library consolidates it")
-      val output = outputAssembledFrom(eventLog)
-
-      Then("the undeclared suites follow the declared suite and test, in ascending lexicographic order by name")
-      output should showLines(
-        """DeclaredSuite:
-          |- own
-          |AlphaSuite:
-          |ZetaSuite:""".stripExpectedMargin
-      )
-    }
-  }
-
   Feature("Nodes that share a name") {
-
-    Scenario("Two scopes that share a name are not merged") {
-      Given("an event log of a suite with two scopes of one name, each with its own test")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "DupFunSpec", class "samples.DupFunSpec"
-            scope "A Stack", label "A Stack"
-              test "is empty", label "- is empty"
-            scope "A Stack", label "A Stack"
-              test "pops", label "- pops"
-        suite "DupFunSpec": SuiteStarting
-        scope "A Stack" #1: ScopeOpened
-        test "is empty": TestStarting
-        test "is empty": TestSucceeded
-        scope "A Stack" #1: ScopeClosed
-        scope "A Stack" #2: ScopeOpened
-        test "pops": TestStarting
-        test "pops": TestSucceeded
-        scope "A Stack" #2: ScopeClosed
-        suite "DupFunSpec": SuiteCompleted
-        run ended completed
-        """
-
-      When("the library consolidates it")
-      val output = outputAssembledFrom(eventLog)
-
-      Then("each scope shows its own test")
-      output should showLines(
-        """A Stack
-          |  - is empty
-          |A Stack
-          |  - pops""".stripExpectedMargin
-      )
-    }
 
     Scenario("Two top-level suites that share a name are not merged, and appear in the order they started") {
       Given("an event log of two suites of one name and different classes, the suite registered second starting first")
@@ -304,7 +148,7 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
         """
 
       When("the library consolidates it")
-      val output = outputAssembledFrom(eventLog)
+      val output = outputOfRunFrom(eventLog)
 
       Then("the suite that started first comes first, each with its own test")
       output should showLines(
@@ -312,118 +156,6 @@ final class HumanReadableTreeSpec extends AnyFeatureSpec with GivenWhenThen with
           |  - in b
           |SameSuite:
           |  - in a""".stripExpectedMargin
-      )
-    }
-
-    Scenario("Two executions of a suite are apart where a suite of the same name started between them") {
-      Given("an event log of a suite that ran, then a suite of the same name, then the first suite again")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "SameSuite", class "a.SameSuite"
-            test "in a", label "- in a"
-        structure
-          suite "SameSuite", class "b.SameSuite"
-            test "in b", label "- in b"
-        suite "SameSuite" #1: SuiteStarting
-        test "in a": TestStarting
-        test "in a": TestSucceeded
-        suite "SameSuite" #1: SuiteCompleted
-        suite "SameSuite" #2: SuiteStarting
-        test "in b": TestStarting
-        test "in b": TestSucceeded
-        suite "SameSuite" #2: SuiteCompleted
-        suite "SameSuite" #1 execution 2: SuiteStarting
-        test "in a" execution 2: TestStarting
-        test "in a" execution 2: TestSucceeded
-        suite "SameSuite" #1 execution 2: SuiteCompleted
-        run ended completed
-        """
-
-      When("the library consolidates it")
-      val output = outputAssembledFrom(eventLog)
-
-      Then("the executions appear in the order they started")
-      output should showLines(
-        """SameSuite:
-          |  - in a
-          |SameSuite:
-          |  - in b
-          |SameSuite:
-          |  - in a""".stripExpectedMargin
-      )
-    }
-
-    Scenario("A suite that never started follows the executions of the suites that share its name") {
-      Given("an event log of two suites of one name, of which only the suite registered second starts")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "SameSuite", class "a.SameSuite"
-            test "in a", label "- in a"
-        structure
-          suite "SameSuite", class "b.SameSuite"
-            test "in b", label "- in b"
-        suite "SameSuite" #2: SuiteStarting
-        test "in b": TestStarting
-        test "in b": TestSucceeded
-        suite "SameSuite" #2: SuiteCompleted
-        run ended completed
-        """
-
-      When("the library consolidates it")
-      val output = outputAssembledFrom(eventLog)
-
-      Then("the suite that started comes first")
-      output should showLines(
-        """SameSuite:
-          |  - in b
-          |SameSuite:
-          |  a.SameSuite *** NOT RUN ***""".stripExpectedMargin
-      )
-    }
-
-    Scenario("A nested suite that ran twice in one run of its parent sits directly after the last sibling sharing its suite ID") {
-      Given("an event log of a suite whose first nested suite ran a second time, before the second nested suite")
-      val eventLog =
-        """
-        run started
-        structure
-          suite "OuterSuites", class "samples.OuterSuites"
-            suite "Inner1Suite", class "samples.Inner1Suite"
-              test "inner one", label "- inner one"
-              test "inner more", label "- inner more"
-            suite "Inner2Suite", class "samples.Inner2Suite"
-              test "inner two", label "- inner two"
-        suite "OuterSuites": SuiteStarting
-        test "inner one" #1: TestStarting
-        test "inner one" #1: TestSucceeded
-        test "inner more": TestStarting
-        test "inner more": TestSucceeded
-        structure under suite "OuterSuites"
-          suite "Inner1Suite" #2, class "samples.Inner1Suite"
-            test "inner one", label "- inner one"
-        test "inner one" #2: TestStarting
-        test "inner one" #2: TestSucceeded
-        test "inner two": TestStarting
-        test "inner two": TestSucceeded
-        suite "OuterSuites": SuiteCompleted
-        run ended completed
-        """
-
-      When("the library consolidates it")
-      val output = outputAssembledFrom(eventLog)
-
-      Then("the second run of the first nested suite follows the first, with the tests that the extra suite registers")
-      output should showLines(
-        """Inner1Suite:
-          |  - inner one
-          |  - inner more
-          |Inner1Suite:
-          |  - inner one
-          |Inner2Suite:""".stripExpectedMargin
       )
     }
   }

@@ -13,7 +13,7 @@ import org.scalatest.Suite
 import org.scalatest.SuiteRegistration
 import org.scalatest.SuiteStart
 import org.scalatest.Tag
-import org.scalatest.events.DecodedEvent
+import org.scalatest.events.TestEvent
 import org.scalatest.events.Event
 import org.scalatest.events.InfoProvided
 import org.scalatest.events.Ordinal
@@ -744,7 +744,7 @@ final class SuiteEventHandOffSpec extends AnyWordSpec with Matchers with EventLo
       }
       val executionsByTest =
         decoded.collect { case TestEventLogEvent.ScalaTestEvent(Some(assigned), event) =>
-          assigned.node -> (assigned.executionIndex, assigned.executionPath.init.lastOption, event.isInstanceOf[DecodedEvent.TestStarting])
+          assigned.node -> (assigned.executionIndex, assigned.executionPath.init.lastOption, event.isInstanceOf[TestEvent.TestStarting])
         }.groupMap((node, _) => node)((_, execution) => execution)
       val executionsOfOneTest = (1 to executionsOfEachThread).toVector.flatMap(execution => Vector((execution, Some(1), true), (execution, Some(1), false)))
       testOfSuite.size shouldBe threadCount

@@ -1,6 +1,7 @@
 package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.testresults.state.NodeKind
 import org.scalatest.events.JsonValue
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should

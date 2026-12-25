@@ -1,6 +1,7 @@
 package org.scalatest.mill
 
 import mill.testkit.IntegrationTester
+import org.scalatest.mill.workers.JvmTestModuleRunner
 
 final class FixtureBuild(tester: IntegrationTester) {
 
@@ -38,7 +39,7 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def markers: Seq[String] = os.list(markersFolder).map(_.last).sorted
 
-  def modulesFolder: os.Path = workspace / "out" / "org.scalatest.mill.TestCommandModule" / "modules"
+  def modulesDirectory: os.Path = workspace / "out" / "org.scalatest.mill.ConsolidatedScalatestModule" / "test.dest"
 
   def buildText: String = FixtureBuild.textOf(buildFile)
 
@@ -154,7 +155,7 @@ final class FixtureBuild(tester: IntegrationTester) {
 
   def eventLogFiles: Seq[os.Path] = {
     val out = workspace / "out"
-    if (os.exists(out)) os.walk(out).filter(_.last == JvmTestModuleRun.eventLogFileName) else Nil
+    if (os.exists(out)) os.walk(out).filter(_.last == JvmTestModuleRunner.eventLogFileName) else Nil
   }
 
   def compile(): Unit = requireCompiled(tryCompile().eval)

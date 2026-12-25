@@ -7,7 +7,9 @@ import org.scalatest.mill.CapturedWorkerOutput.underRunOne
 
 final class CapturedWorkerOutputSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers {
 
-  private val chattySuite: SampleSuite = SampleSuite("ChattySuite", Seq(SampleTest("chats")))
+  private val chattySuite: SucceedingSuite = new SucceedingSuite("samples.ChattySuite", Seq("chats"))
+
+  private val calculatorSuite: SucceedingSuite = new SucceedingSuite("samples.CalculatorSuite", Seq("adds two numbers"))
 
   Feature("A run's line holds what its worker wrote to stdout and stderr") {
 
@@ -30,7 +32,7 @@ final class CapturedWorkerOutputSpec extends AnyFeatureSpec with GivenWhenThen w
       val jvmLine = "[0.004s][info][gc] Using Serial"
       And("Mill colours its console output")
       When("scalatest/test runs core.test")
-      val output = new CapturedWorkerOutput(SampleSuite.calculatorSuite).ofWorkerWritingToStdout(jvmLine, "dividing now")
+      val output = new CapturedWorkerOutput(calculatorSuite).ofWorkerWritingToStdout(jvmLine, "dividing now")
       val written = underRunOne(output).map(_.trim)
 
       Then("the lines under Run 1: hold [stdout] dividing now and a line [stdout] <text> whose text ends Using Serial")

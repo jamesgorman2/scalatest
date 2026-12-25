@@ -26,6 +26,7 @@ import org.scalatest.ScalaTestStatefulStatus
 import org.scalatest.Stopper
 import org.scalatest.Suite
 import org.scalatest.Tracker
+import org.scalatest.arguments.TestEventLogFileArgument
 import org.scalatest.events.Event
 import org.scalatest.events.BuiltEvent
 import org.scalatest.events.DiscoveryCompleted
@@ -196,7 +197,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
     }
   }
 
-  protected def runnerArgument(eventLogFile: Path): List[String] = TestEventLogArgument.forFile(eventLogFile.toString)
+  protected def runnerArgument(eventLogFile: Path): Seq[String] = TestEventLogFileArgument(eventLogFile.toString).args
 
   protected def runnerRun(arguments: Seq[String]): Boolean =
     onThreadOfRun(Runner.run(arguments.toArray))
@@ -246,7 +247,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
   protected def frameworkRunnerStartingEventLogWith(arguments: Seq[String], startEventLogIfGiven: Option[String] => Option[TestEventLogEmitter]): SbtRunner =
     new Framework().runner(arguments.toArray, Array.empty, getClass.getClassLoader, startEventLogIfGiven)
 
-  private val subclassFingerprint: SubclassFingerprint =
+  protected val subclassFingerprint: SubclassFingerprint =
     new Framework().fingerprints.collectFirst { case subclass: SubclassFingerprint => subclass }.get
 
   protected def execute(runner: SbtRunner, suiteClassName: String, eventHandler: EventHandler, logger: Logger): Unit = {
@@ -407,8 +408,11 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
         membersOnly = Nil,
         wildcard = Nil,
         autoSelectors = Nil,
+        selectorsOfSuites = Map.empty,
         configMap = configMap,
-        repConfig = ArgsParser.parseReporterArgsIntoConfigurations(List("-C", classOf[RunRecordingReporter].getName)),
+        repConfig = new ReporterConfigurations(
+          None, Nil, Nil, Nil, None, None, Nil, List(CustomReporterConfiguration(Set.empty, classOf[RunRecordingReporter].getName)), Nil, Nil
+        ),
         useSbtLogInfoReporter = false,
         presentAllDurations = false,
         presentInColor = false,
@@ -425,7 +429,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
         detectSlowpokes = slowpokeDetection.isDefined,
         slowpokeDetectionDelay = slowpokeConfig.delayInMillis,
         slowpokeDetectionPeriod = slowpokeConfig.periodInMillis,
-        concurrentConfig = ArgsParser.parseConcurrentConfig(Nil),
+        concurrentConfig = ConcurrentConfig(0, false),
         testSortingReporterTimeout = testSortingReporterTimeout,
         testEventLogEmitter = emitter
       ))

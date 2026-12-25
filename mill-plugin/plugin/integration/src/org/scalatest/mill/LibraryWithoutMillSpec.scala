@@ -4,18 +4,17 @@ import compatibility.recorders.FrameworkLauncher
 import java.time.Instant
 import mill.api.PathRef
 import org.scalatest.GivenWhenThen
-import org.scalatest.consolidation.BuildTool
-import org.scalatest.consolidation.CapturedLine
-import org.scalatest.consolidation.Consolidation
+import org.scalatest.consolidation.CapturedIO
 import org.scalatest.consolidation.HumanReadableWriter
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.RunEvent
-import org.scalatest.consolidation.RunFeed
 import org.scalatest.consolidation.RunnerArgument
+import org.scalatest.consolidation.Writer
+import org.scalatest.consolidation.testresults.state.BuildTool
+import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.tags.AreaTag
-import scala.collection.mutable
 
 final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with FixtureBuilds {
 
@@ -63,20 +62,34 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
     RunOutsideMill(os.read.lines(eventLog), result.out.lines(), result.err.lines())
   }
 
-  private def humanReadableOutputOf(run: RunOutsideMill): Seq[String] = {
-    val output = mutable.ArrayBuffer.empty[String]
-    val consolidation = Consolidation.start(Vector.empty, BuildTool("Mill", mill.api.BuildInfo.millVersion), () => Instant.now())
-    consolidation.addRun(module) { feed =>
-      addEventLog(feed, run.eventLogLines)
-      run.stdoutLines.foreach(line => feed.add(CapturedLine.Stdout(line)))
-      run.stderrLines.foreach(line => feed.add(CapturedLine.Stderr(line)))
-    }
-    consolidation.end().write(Vector(HumanReadableWriter(line => output += line)))
-    output.toVector
+  private final class RecordingWriter extends Writer {
+
+    private val written = new StringBuilder
+
+    def print(flush: Boolean)(text: String): Unit = written.append(text)
+
+    def println(line: String): Unit = written.append(line).append('\n')
+
+    def flush(): Unit = ()
+
+    def lines: Seq[String] = written.toString.linesIterator.toVector
   }
 
-  private def addEventLog(feed: RunFeed, eventLogLines: Seq[String]): Unit =
-    eventLogLines.foreach(line => feed.add(RunEvent.decode(line)))
+  private def humanReadableOutputOf(run: RunOutsideMill): Seq[String] = {
+    val consolidation = ConsolidationStateBuilder.start(BuildTool("Mill", mill.api.BuildInfo.millVersion), () => Instant.now())
+    val moduleBuilder = consolidation.module(module)
+    moduleBuilder.start()
+    val runBuilder = moduleBuilder.addRun(None)
+    run.eventLogLines.foreach(line => runBuilder.add(RunEvent.decode(line)))
+    run.stdoutLines.foreach(line => runBuilder.add(CapturedIO.Stdout(line)))
+    run.stderrLines.foreach(line => runBuilder.add(CapturedIO.Stderr(line)))
+    runBuilder.end()
+    moduleBuilder.end()
+    consolidation.end()
+    val output = new RecordingWriter
+    HumanReadableWriter(output)(consolidation.state)
+    output.lines
+  }
 
   Feature("The library writes the same human-readable output without Mill as under scalatest/test") {
 

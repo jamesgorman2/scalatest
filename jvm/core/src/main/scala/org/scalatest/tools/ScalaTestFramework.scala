@@ -16,7 +16,6 @@
 package org.scalatest.tools
 
 import org.scalatest._
-import ArgsParser._
 import SuiteDiscoveryHelper._
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
@@ -32,9 +31,10 @@ import org.scalatest.events.SuiteAborted
 import org.scalatest.events.SuiteCompleted
 import org.scalatest.events.SuiteStarting
 import org.scalatest.events.TopOfClass
-import org.scalatest.time.{Seconds, Span}
+import org.scalatest.time.Span
 import org.scalatools.testing.{Framework => SbtFramework, _}
 import org.scalatest.prop.Seed
+import org.scalatest.arguments.{ ArgumentParser, TestEventLogFileArgument, UnsupportedFlagParser, UnsupportedFlagPrefixParser }
 
 /**
  * Class that makes ScalaTest tests visible to SBT (prior to version 0.13).
@@ -139,65 +139,21 @@ class ScalaTestFramework extends SbtFramework {
     def getConfigurations(args: Array[String], loggers: Array[Logger], eventHandler: EventHandler, testLoader: ClassLoader) = 
       synchronized {
         if (reporterConfigs.get.isEmpty) {
-          val ParsedArgs(
-            runpathArgs,
-            reporterArgs,
-            suiteArgs,
-            againArgs,
-            junitArgs,
-            propertiesArgs,
-            tagsToIncludeArgs,
-            tagsToExcludeArgs,
-            concurrentArgs,
-            membersOnlyArgs,
-            wildcardArgs,
-            testNGArgs,
-            suffixes, 
-            chosenStyles, 
-            spanScaleFactors, 
-            testSortingReporterTimeouts,
-            slowpokeArgs,
-            seedArgs
-          ) = parseArgs(args)
-          
-          if (!runpathArgs.isEmpty)
-            throw new IllegalArgumentException("-R (runpath) is not supported when runs in SBT.")
-               
-          if (!suiteArgs.isEmpty)
-            throw new IllegalArgumentException("-s (suite) is not supported when runs in SBT, please use SBT's test-only instead.")
-          
-          if (!againArgs.isEmpty)
-            throw new IllegalArgumentException("-A is not supported when runs in SBT, please use SBT's test-quick instead.")
-          
-          if (!junitArgs.isEmpty)
-            throw new IllegalArgumentException("-j (junit) is not supported when runs in SBT.")
-          
-          if (!testNGArgs.isEmpty)
-            throw new IllegalArgumentException("-b (testng) is not supported when runs in SBT.")
-          
-          if (!concurrentArgs.isEmpty)
-            throw new IllegalArgumentException("-P (concurrent) is not supported when runs in SBT, please use SBT parallel configuration instead.")
-          
-          if (!suffixes.isEmpty)
-            throw new IllegalArgumentException("-q is not supported when runs in SBT, please use SBT's test-only or test filter instead.")
+          val arguments: RunArguments = RunArguments.parse(args, argumentParser, RunArguments.rejectUnrecognised)
 
-          testSortingReporterTimeout.getAndSet(Some(Span(parseDoubleArgument(testSortingReporterTimeouts, "-T", Suite.defaultTestSortingReporterTimeoutInSeconds), Seconds)))
+          testSortingReporterTimeout.getAndSet(Some(arguments.testSortingReporterTimeout))
 
-          val propertiesMap = parsePropertiesArgsIntoMap(propertiesArgs)
-          val chosenStyleSet: Set[String] = parseChosenStylesIntoChosenStyleSet(chosenStyles, "-y")
-          if (propertiesMap.isDefinedAt(Suite.CHOSEN_STYLES))
-            throw new IllegalArgumentException("Property name '" + Suite.CHOSEN_STYLES + "' is used by ScalaTest, please choose other property name.")
-          configMap.getAndSet(Some(if (chosenStyleSet.isEmpty) propertiesMap else propertiesMap + (Suite.CHOSEN_STYLES -> chosenStyleSet)))
+          configMap.getAndSet(Some(arguments.configMap))
 
-          if (chosenStyleSet.nonEmpty)
+          if (arguments.chosenStyles.nonEmpty)
             println(Resources.deprecatedChosenStyleWarning)
 
-          val tagsToInclude: Set[String] = parseCompoundArgIntoSet(tagsToIncludeArgs, "-n")
-          val tagsToExclude: Set[String] = parseCompoundArgIntoSet(tagsToExcludeArgs, "-l")
+          val tagsToInclude: Set[String] = arguments.tagsToInclude
+          val tagsToExclude: Set[String] = arguments.tagsToExclude
           filter.getAndSet(Some(org.scalatest.Filter(if (tagsToInclude.isEmpty) None else Some(tagsToInclude), tagsToExclude)))
-          membersOnly.getAndSet(Some(parseSuiteArgsIntoNameStrings(membersOnlyArgs, "-m")))
-          wildcard.getAndSet(Some(parseSuiteArgsIntoNameStrings(wildcardArgs, "-w")))
-          val slowpokeConfig: Option[SlowpokeConfig] = parseSlowpokeConfig(slowpokeArgs)
+          membersOnly.getAndSet(Some(arguments.membersOnlyPackages))
+          wildcard.getAndSet(Some(arguments.wildcardPackages))
+          val slowpokeConfig: Option[SlowpokeConfig] = arguments.slowpokeConfig
           //val (detectSlowpokes: Boolean, slowpokeDetectionDelay: Long, slowpokeDetectionPeriod: Long) =
           slowpokeConfig match {
             case Some(SlowpokeConfig(delayInMillis, periodInMillis)) => 
@@ -215,14 +171,15 @@ class ScalaTestFramework extends SbtFramework {
           val obj = module.get(runnerCompanionClass)
           val runnerInstance = obj.asInstanceOf[org.scalatest.tools.Runner.type]
 
-          runnerInstance.spanScaleFactor = parseDoubleArgument(spanScaleFactors, "-F", 1.0)
+          runnerInstance.spanScaleFactor = arguments.spanScaleFactor
 
-          parseLongArgument(seedArgs, "-S") match {
+          arguments.seed match {
             case Some(seed) => Seed.configuredRef.getAndSet(Some(seed))
             case None => // do nothing
           }
-          
-          val fullReporterConfigurations = parseReporterArgsIntoConfigurations(reporterArgs)
+
+          arguments.createJunitXmlDirectories()
+          val fullReporterConfigurations = arguments.reporterConfigurations
           val sbtNoFormat = java.lang.Boolean.getBoolean("sbt.log.noformat")
           
           fullReporterConfigurations.standardOutReporterConfiguration match {
@@ -244,7 +201,7 @@ class ScalaTestFramework extends SbtFramework {
               presentReminderWithoutCanceledTests.getAndSet(configSet.contains(PresentReminderWithoutCanceledTests))
               presentJson.getAndSet(configSet.contains(PresentJson))
             case None => 
-              useStdout.getAndSet(reporterArgs.isEmpty)  // If no reporters specified, just give them a default stdout reporter
+              useStdout.getAndSet(!arguments.hasReporterArgument)  // If no reporters specified, just give them a default stdout reporter
               presentAllDurations.getAndSet(false)
               presentInColor.getAndSet(!sbtNoFormat)
               presentShortStackTraces.getAndSet(false)
@@ -279,6 +236,25 @@ class ScalaTestFramework extends SbtFramework {
         (dispatchReporter, filter.get.get, configMap.get.get, membersOnly.get.get, wildcard.get.get, testSortingReporterTimeout.get.get)
       }
     
+    private val suiteNotSupported: String = "-s (suite) is not supported when runs in SBT, please use SBT's test-only instead."
+
+    private val suffixesNotSupported: String = "-q is not supported when runs in SBT, please use SBT's test-only or test filter instead."
+
+    private val argumentParser: ArgumentParser =
+      ArgumentParser.default.without("-c", "-p", "-r", TestEventLogFileArgument.Parser.flag).overriddenBy(
+        new UnsupportedFlagParser("-R", "-R (runpath) is not supported when runs in SBT."),
+        new UnsupportedFlagParser("-s", suiteNotSupported),
+        new UnsupportedFlagParser("-i", suiteNotSupported),
+        new UnsupportedFlagParser("-t", suiteNotSupported),
+        new UnsupportedFlagParser("-z", suiteNotSupported),
+        new UnsupportedFlagParser("-A", "-A is not supported when runs in SBT, please use SBT's test-quick instead."),
+        new UnsupportedFlagParser("-j", "-j (junit) is not supported when runs in SBT."),
+        new UnsupportedFlagParser("-b", "-b (testng) is not supported when runs in SBT."),
+        new UnsupportedFlagPrefixParser("-P", "-P (concurrent) is not supported when runs in SBT, please use SBT parallel configuration instead."),
+        new UnsupportedFlagParser("-q", suffixesNotSupported),
+        new UnsupportedFlagParser("-Q", suffixesNotSupported),
+      )
+
     private val atomicCount = new AtomicInteger(0)
   
     def increaseLatch(): Unit = {

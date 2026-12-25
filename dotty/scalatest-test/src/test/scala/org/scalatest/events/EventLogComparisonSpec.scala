@@ -739,7 +739,7 @@ final class EventLogComparisonSpec extends AnyWordSpec with Matchers {
     "compare a throwable that is its own cause only as deep as the throwable written" in {
       lazy val selfCaused: DecodedThrowable =
         new DecodedThrowable("java.lang.Error", Some("loop"), None, false, Vector.empty, Some(selfCaused), Vector(selfCaused))
-      val logged = TestEventLogEvent.ScalaTestEvent(None, DecodedEvent.RunAborted("loop", Some(selfCaused), None, None, None, "main", 0L))
+      val logged = TestEventLogEvent.ScalaTestEvent(None, TestEvent.RunAborted("loop", Some(selfCaused), None, None, None, "main", 0L))
 
       EventLogComparison.mismatchWhenIs(
         Vector(logged),

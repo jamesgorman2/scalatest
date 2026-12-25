@@ -3,30 +3,19 @@ package org.scalatest.consolidation
 import java.time.Instant
 import scala.collection.mutable
 import org.scalatest.Assertions
-import org.scalatest.events.BuiltEvent
+import org.scalatest.consolidation.testresults.state.Attachments
+import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.consolidation.testresults.state.ExecutionNode
+import org.scalatest.consolidation.testresults.state.RunStateBuilder
 import org.scalatest.events.BuiltRunItem
-import org.scalatest.events.CapturedStream
 import org.scalatest.events.RunOutcome
-import org.scalatest.events.TestEventLogEvent
 import org.scalatest.events.TestRunBuilder
 import org.scalatest.events.TestRunPart
 import org.scalatest.matchers.MatchResult
 import org.scalatest.matchers.Matcher
 
 private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Assertions =>
-
-  val otherModule: ModuleName = ModuleName("api.test")
-
-  final class SettableClock(startingAt: Instant) extends (() => Instant) {
-
-    @volatile private var current = startingAt
-
-    def apply(): Instant = current
-
-    def setTo(millis: Long): Unit = current = Instant.ofEpochMilli(millis)
-  }
-
-  def clockAt(millis: Long): SettableClock = new SettableClock(Instant.ofEpochMilli(millis))
 
   extension (literal: String) {
 
@@ -35,126 +24,103 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
         // A CRLF checkout gives the literal CRLF line endings; the output's are LF.
         .replace("\r\n", "\n")
 
-    def toRunEvent: RunEvent =
-      runEventsOf(TestRunPart.Events(literal)) match {
-        case Vector(event) => event
-        case events => fail(s"expected one event, but the notation built $events")
-      }
-
     def interleavingsWith(lines: Vector[TestRunPart]): Vector[Vector[TestRunPart]] =
       ConsolidatedRuns.interleavings(ConsolidatedRuns.eventNotationsOf(literal).map(TestRunPart.Events(_)), lines)
   }
 
-  extension (consolidation: Consolidation) {
+  extension (consolidation: ConsolidationStateBuilder) {
 
-    def addRunOf(parts: TestRunPart*): EndedRun = consolidation.addRun(module)(feed => feed.addAll(parts*))
+    /** Adds a run of `core.test`, feeds it and ends it. */
+    def addRunOf(parts: TestRunPart*): Unit = consolidation.addRun(module)(_.addAll(parts*))
 
-    def addRunOf(events: Vector[RunEvent]): EndedRun = consolidation.addRun(module)(feed => events.foreach(event => feed.add(event)))
+    def addRunOf(events: Vector[RunEvent]): Unit = consolidation.addRun(module)(run => events.foreach(run.add))
 
-    def addRunIn(worker: Worker, parts: TestRunPart*): EndedRun = consolidation.addRun(module, Some(worker))(feed => feed.addAll(parts*))
-
-    def addModuleWithNothingAttached(module: ModuleName): Unit = {
-      // A module with no run and nothing attached appears under the root only once it has started or ended.
-      consolidation.startModule(module)
-      consolidation.endModule(module)
+    /** Adds a run of the module, feeds it, then ends it. */
+    def addRun(runModule: ModuleName, worker: Option[Worker] = None)(feed: RunStateBuilder => Unit): Unit = {
+      val run = consolidation.module(runModule).addRun(worker)
+      feed(run)
+      run.end()
     }
 
+    /** Ends the consolidation, then writes its state to each writer. */
     def endInto(writers: ConsolidatedWriter*): ConsolidationState = {
-      val ended = consolidation.end()
-      ended.write(writers)
-      ended.state
-    }
-
-    def rootAfterEndingInto(writers: ConsolidatedWriter*): ConsolidatedRoot = {
-      consolidation.endInto(writers*)
-      consolidation.root
+      consolidation.end()
+      val ended = consolidation.state
+      ended.writeTo(writers*)
+      ended
     }
   }
 
-  extension (root: ConsolidatedRoot) {
+  extension (state: ConsolidationState) {
 
-    def writeTo(writers: ConsolidatedWriter*): Unit = writers.foreach(writer => writer(root))
+    def writeTo(writers: ConsolidatedWriter*): Unit = writers.foreach(writer => writer(state))
 
-    def coreTest: ConsolidatedModule = root.modules.find(_.name == module).getOrElse(fail(s"expected the module ${module.value}"))
-
-    def onlyRunOfCoreTest: ConsolidatedRun =
-      coreTest.runs match {
-        case Vector(run) => run
-        case runs => fail(s"expected one run, but the module holds ${runs.size}")
-      }
-
-    def topLevelSuites: Vector[AssembledNode] = root.runs.flatMap(_.eventStream.topLevelSuites)
-
-    def nodeNamed(name: String): AssembledNode = nodeNamedAmong(topLevelSuites, name)
+    def topLevelSuites: Vector[ExecutionNode] = state.modules.flatMap(_.runs).flatMap(_.suites)
   }
 
-  def nodeNamedAmong(topLevelSuites: Vector[AssembledNode], name: String): AssembledNode =
-    topLevelSuites.flatMap(_.withDescendants).find(_.name == name).getOrElse(fail(s"the tree holds no suite, scope or test named $name"))
+  def nodeNamedAmong(topLevelSuites: Vector[ExecutionNode], name: String): ExecutionNode = {
+    def withDescendants(node: ExecutionNode): Vector[ExecutionNode] = node +: node.children.flatMap(withDescendants)
+    topLevelSuites.flatMap(withDescendants).find(_.name == name).getOrElse(fail(s"the tree holds no suite, scope or test named $name"))
+  }
 
-  extension (feed: RunFeed) {
+  extension (run: RunStateBuilder) {
 
     def addAll(parts: TestRunPart*): Unit =
       TestRunBuilder.build(parts*).items.foreach {
-        case BuiltRunItem.Event(built) => feed.add(runEventOf(built))
-        case BuiltRunItem.CapturedLine(stream, line) => feed.add(capturedLineOf(stream, line))
+        case BuiltRunItem.Event(built) => run.add(RunEvent.of(built.event))
+        case BuiltRunItem.CapturedLine(stream, line) => run.add(BuiltRun.capturedLineOf(stream, line))
       }
   }
 
-  def runAssembledFrom(assembly: RunAssembly, parts: TestRunPart*): AssembledRun = {
-    val fed = TestRunBuilder.build(parts*).items.foldLeft(assembly) {
-      case (assembly, BuiltRunItem.Event(built)) => assembly.added(built.event)
-      case (assembly, BuiltRunItem.CapturedLine(stream, line)) => assembly.added(capturedLineOf(stream, line))
-    }
-    val ended = fed.withEventStreamEnded
-    ended.assembled(ended.assembledWholeEventStream)
+  def outputOfRunFrom(eventLog: String): ColourMarkedOutput = outputOfRunFrom(TestRunPart.Events(eventLog))
+
+  def outputOfRunFrom(parts: TestRunPart*): ColourMarkedOutput = humanReadableOutputOf(stateOfRunFrom(parts*))
+
+  /** The state of a consolidation, not ended, holding one ended run of `core.test` fed the parts. */
+  def stateOfRunFrom(parts: TestRunPart*): ConsolidationState = {
+    val consolidation = started()
+    consolidation.addRunOf(parts*)
+    consolidation.state
   }
 
-  def outputAssembledFrom(eventLog: String): ColourMarkedOutput = outputAssembledFrom(TestRunPart.Events(eventLog))
-
-  def outputAssembledFrom(parts: TestRunPart*): ColourMarkedOutput = humanReadableOutputOf(rootAssembledFrom(parts*))
-
-  def rootAssembledFrom(parts: TestRunPart*): ConsolidatedRoot = rootOfRuns(runAssembledFrom(RunAssembly(module, None), parts*))
-
   def humanReadableOutputOf(
-    root: ConsolidatedRoot,
+    state: ConsolidationState,
     showsDurations: Boolean = false,
     outputFilters: Set[OutputFilter] = Set.empty
   ): ColourMarkedOutput =
     ColourMarkedOutput(
-      new HumanReadableOutput(root, showsDurations, outputFilters).lines.toVector
+      new HumanReadableOutput(state, showsDurations, outputFilters).lines.toVector
         .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(true)))
     )
 
-  def humanReadableOutputWith(outputFilters: OutputFilter*)(root: ConsolidatedRoot): ColourMarkedOutput =
-    humanReadableOutputOf(root, outputFilters = outputFilters.toSet)
+  def humanReadableOutputWith(outputFilters: OutputFilter*)(state: ConsolidationState): ColourMarkedOutput =
+    humanReadableOutputOf(state, outputFilters = outputFilters.toSet)
 
-  def plainLinesWith(outputFilters: OutputFilter*)(root: ConsolidatedRoot): Vector[String] = {
-    val lines = humanReadableOutputWith(outputFilters*)(root).plainTreeLines.map(_.trim)
+  def plainLinesWith(outputFilters: OutputFilter*)(state: ConsolidationState): Vector[String] = {
+    val lines = humanReadableOutputWith(outputFilters*)(state).plainTreeLines.map(_.trim)
     shouldHoldALine(lines)
     lines
   }
 
-  def plainLinesOf(root: ConsolidatedRoot): Vector[String] = plainLinesWith()(root)
+  def plainLinesOf(state: ConsolidationState): Vector[String] = plainLinesWith()(state)
 
   def outputOfModule(
-    module: ConsolidatedModule,
+    module: BuiltModule,
     rootAttachments: Attachments = Attachments.none,
-    rootOutcome: Option[NodeOutcome] = None,
-    rootTimes: TimeRange = TimeRange.unmeasured,
     showsDurations: Boolean = false,
     outputFilters: Set[OutputFilter] = Set.empty
   ): ColourMarkedOutput =
-    humanReadableOutputOf(consolidatedRoot(Vector(module), rootOutcome, rootTimes, rootAttachments), showsDurations, outputFilters)
+    humanReadableOutputOf(consolidationOf(Vector(module), rootAttachments), showsDurations, outputFilters)
 
   enum Attached {
     case Failure(message: String)
-    case Line(line: CapturedLine)
+    case Line(line: CapturedIO)
 
     def row: Vector[String] =
       this match {
-        case Failure(message) => Vector("failure", message.replace("\n", "\\n"))
-        case Line(CapturedLine.Stdout(text)) => Vector("stdout line", text.stripLineEnd)
-        case Line(CapturedLine.Stderr(text)) => Vector("stderr line", text.stripLineEnd)
+        case Failure(message)              => Vector("failure", message.replace("\n", "\\n"))
+        case Line(CapturedIO.Stdout(text)) => Vector("stdout line", text.stripLineEnd)
+        case Line(CapturedIO.Stderr(text)) => Vector("stderr line", text.stripLineEnd)
       }
   }
 
@@ -166,17 +132,17 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     def table: String = DataTable.of("attachment", "text")(attached.map(_.row)*)
   }
 
-  def linesWrittenFrom(root: ConsolidatedRoot)(writerTo: HumanReadableLines => HumanReadableWriter): HumanReadableLines = {
+  def linesWrittenFrom(state: ConsolidationState)(writerTo: HumanReadableLines => HumanReadableWriter): HumanReadableLines = {
     val output = new HumanReadableLines
-    root.writeTo(writerTo(output))
+    state.writeTo(writerTo(output))
     output
   }
 
-  def outputOfRuns(runs: AssembledRun*): ColourMarkedOutput = humanReadableOutputOf(rootOfRuns(runs*))
+  def outputOfRuns(runs: BuiltRun*): ColourMarkedOutput = humanReadableOutputOf(stateOfRuns(runs*))
 
-  def rootOfRunHolding(topLevelSuites: BuiltNode.Suite*): ConsolidatedRoot = rootOfRuns(runHolding(topLevelSuites*))
+  def stateOfRunHolding(topLevelSuites: BuiltNode.Suite*): ConsolidationState = stateOfRuns(runHolding(topLevelSuites*))
 
-  def outputOfRunHolding(topLevelSuites: BuiltNode.Suite*): ColourMarkedOutput = humanReadableOutputOf(rootOfRunHolding(topLevelSuites*))
+  def outputOfRunHolding(topLevelSuites: BuiltNode.Suite*): ColourMarkedOutput = humanReadableOutputOf(stateOfRunHolding(topLevelSuites*))
 
   /** Matches an output whose tree lines, with colour markers removed, show the lines `outline` names:
     *
@@ -195,33 +161,17 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     }
   }
 
-  def runEventsOf(parts: TestRunPart*): Vector[RunEvent] = TestRunBuilder.build(parts*).events.map(runEventOf)
+  def runEventsFrom(parts: TestRunPart*): Vector[RunEvent] = TestRunBuilder.build(parts*).events.map(built => RunEvent.of(built.event))
 
-  def eventsOf(eventLog: String): Vector[TestEventLogEvent] =
-    TestRunBuilder.build(TestRunPart.Events(eventLog)).events.map(_.event)
-
-  def recordedRunOf(eventLog: String): RecordedRun = recordedRunOf(eventsOf(eventLog))
-
-  def recordedRunOf(events: Seq[TestEventLogEvent]): RecordedRun = events.foldLeft(RecordedRun.empty)(_.added(_))
-
-  def topLevelSuitesFrom(eventLog: String): Vector[AssembledNode] = topLevelSuitesFrom(eventsOf(eventLog))
-
-  def topLevelSuitesFrom(events: Seq[TestEventLogEvent]): Vector[AssembledNode] =
-    TreeAssembler.topLevelSuitesOf(recordedRunOf(events).withEventStreamEnded)
-
-  private def runEventOf(built: BuiltEvent): RunEvent = RunEvent.of(built.event)
-
-  private def capturedLineOf(stream: CapturedStream, line: String): CapturedLine =
-    stream match {
-      case CapturedStream.Stdout => CapturedLine.Stdout(line)
-      case CapturedStream.Stderr => CapturedLine.Stderr(line)
-    }
-
-  final class HumanReadableLines extends (String => Unit) {
+  final class HumanReadableLines extends Writer {
 
     private val received = mutable.ArrayBuffer.empty[String]
 
-    def apply(line: String): Unit = synchronized(received += line)
+    def print(flush: Boolean)(text: String): Unit = fail(s"expected the human-readable output written by line, but this was printed: $text")
+
+    def println(line: String): Unit = synchronized(received += line)
+
+    def flush(): Unit = ()
 
     def lines: Vector[String] = synchronized(received.toVector)
 
@@ -311,13 +261,11 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   val addsTest: String = """test "adds", label "- adds""""
 
-  val addsSucceeds: Vector[String] = Vector("""test "adds": TestStarting""", """test "adds": TestSucceeded""")
-
   val popsTest: String = """test "pops", label "- pops""""
 
   val abortedSpecWithTwoLineScopeOpen: BuiltNode.Suite =
     suiteNode("AbortedSpec", abortedByRuntimeException("database unreachable"))(
-      scopeNode("A calculator", BuiltExecution.aborted)(testNode("adds", BuiltExecution.succeeded)).copy(label = "A calculator\nin base 2")
+      scopeNode("A calculator", BuiltExecution.unclosed)(testNode("adds", BuiltExecution.succeeded)).copy(label = "A calculator\nin base 2")
     )
 
   def colourMarkerOf(line: String): Option[String] = Option.when(line.startsWith("{"))(line.take(line.indexOf('}') + 1))
@@ -329,11 +277,6 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   def runOfCalculatorSuiteEndingWith(runEnding: Seq[String], events: String*): TestRunPart =
     TestRunPart.Events(runEndingWith(runEnding, eventLogOfSuite("CalculatorSuite", addsTest, events*)))
-
-  def runOfCalculatorSuiteHolding(nodes: String, events: String*): TestRunPart =
-    TestRunPart.Events(completedRunOf(eventLogOfSuite("CalculatorSuite", nodes, events*)))
-
-  val runWithSucceededTest: TestRunPart = runOfCalculatorSuite(addsSucceeds*)
 
   def structureOf(suite: String, nodes: String): String =
     (Vector("structure", s"""  suite "$suite", class "samples.$suite"""") ++ ConsolidatedRuns.nested(nodes, depth = 2)).mkString("\n")
@@ -351,26 +294,27 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   def runOfSuites(testsBySuite: (String, Seq[String])*): Vector[TestRunPart] =
     runStarts +: testsBySuite.zipWithIndex.map { case ((suite, tests), index) => suiteRuns(suite, tests, occurrenceAmongTestsOfItsName = index + 1) }.toVector :+ runEndsCompleted
 
-  def workerAt(forkGroup: Int, workerIndex: Int): Worker =
-    Worker(ForkGroup.at(forkGroup), WorkerIndex(workerIndex))
+  def startedSelecting(moduleSelectors: Seq[ModuleSelector], clock: () => Instant = clockAt(0L)): ConsolidationStateBuilder = {
+    val consolidation = started(clock)
+    moduleSelectors.foreach(consolidation.add)
+    consolidation
+  }
 
-  def started(clock: () => Instant = clockAt(0L), moduleSelectors: Seq[ModuleSelector] = Vector.empty): Consolidation =
-    Consolidation.start(moduleSelectors, buildTool, clock)
-
-  def rootAfterRunOf(eventLogParts: String*): ConsolidatedRoot = {
+  /** The state of a consolidation ended after a run of `core.test` fed the event log's parts. */
+  def stateAfterRunOf(eventLogParts: String*): ConsolidationState = {
     val consolidation = started()
     consolidation.addRunOf(eventLogParts.map(TestRunPart.Events(_))*)
-    consolidation.rootAfterEndingInto()
+    consolidation.endInto()
   }
 
   def consolidateInto(
     writers: Seq[ConsolidatedWriter],
     moduleSelectors: Seq[ModuleSelector] = Vector.empty,
     clock: () => Instant = clockAt(0L)
-  )(act: Consolidation => Unit): Unit =
-    endAfter(started(clock, moduleSelectors), writers)(act)
+  )(act: ConsolidationStateBuilder => Unit): Unit =
+    endAfter(startedSelecting(moduleSelectors, clock), writers)(act)
 
-  def endAfter(consolidation: Consolidation, writers: Seq[ConsolidatedWriter])(act: Consolidation => Unit): Unit = {
+  def endAfter(consolidation: ConsolidationStateBuilder, writers: Seq[ConsolidatedWriter])(act: ConsolidationStateBuilder => Unit): Unit = {
     act(consolidation)
     consolidation.endInto(writers*)
   }
@@ -379,7 +323,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     // A check that a line is absent passes on an output holding no line.
     if (lines.isEmpty) fail("expected the human-readable output to hold a line, but it holds none")
 
-  def colourMarkedOutputAfter(act: Consolidation => Unit): ColourMarkedOutput = {
+  def colourMarkedOutputAfter(act: ConsolidationStateBuilder => Unit): ColourMarkedOutput = {
     val output = new HumanReadableLines
     consolidateInto(Vector(output.coloured))(act)
     output.colourMarkedOutput
@@ -387,29 +331,12 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   def colourMarkedOutputFrom(parts: TestRunPart*): ColourMarkedOutput = colourMarkedOutputAfter(_.addRunOf(parts*))
 
-  val sqrtPropSpecEventLog: String =
-    """
-    run started
-    structure
-      suite "SqrtPropSpec", class "samples.SqrtPropSpec"
-        test "sqrt of a square is the root", label "- sqrt of a square is the root"
-    suite "SqrtPropSpec": SuiteStarting
-    test "sqrt of a square is the root": TestStarting
-    test "sqrt of a square is the root": TestSucceeded
-    suite "SqrtPropSpec": SuiteCompleted
-    run ended completed
-    """
+  val sqrtPropSpecRun: BuiltRun = runHolding(suiteNode("SqrtPropSpec")(testNode("sqrt of a square is the root", BuiltExecution.succeeded)))
 
-  def addSqrtPropSpecRun(consolidation: Consolidation): Unit =
-    consolidation.addRunOf(TestRunPart.Events(sqrtPropSpecEventLog))
+  val runEndedAborted: BuiltRun = builtRun(ending = Some(RunOutcome.Aborted))
 
-  val sqrtPropSpecRun: AssembledRun =
-    assembledRun(assembledEventStream(Vector(suiteNode("SqrtPropSpec")(testNode("sqrt of a square is the root", BuiltExecution.succeeded)))))
-
-  val runEndedAborted: AssembledRun = assembledRun(assembledEventStream(recordedOutcome = Some(RunOutcome.Aborted)))
-
-  val rootOfCalculatorSuiteWhoseAddsFailedAfter12Millis: ConsolidatedRoot =
-    rootOfRunHolding(suiteNode("CalculatorSuite")(testNode("adds", endedByFailure("TestFailed").closedAfter(12L))))
+  val stateOfCalculatorSuiteWhoseAddsFailedAfter12Millis: ConsolidationState =
+    stateOfRunHolding(suiteNode("CalculatorSuite")(testNode("adds", endedByFailure("TestFailed").closedAfter(12L))))
 }
 
 private[consolidation] object ConsolidatedRuns {

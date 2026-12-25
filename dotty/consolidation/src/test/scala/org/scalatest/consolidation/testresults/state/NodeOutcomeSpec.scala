@@ -1,0 +1,198 @@
+package org.scalatest.consolidation.testresults.state
+
+import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
+import org.scalatest.matchers.should
+import org.scalatest.wordspec.AnyWordSpec
+
+final class NodeOutcomeSpec extends AnyWordSpec with should.Matchers with StateBuilders {
+
+  private val addsSucceedsAndPopsLeftOpen: String =
+    """|suite "CalculatorSuite": SuiteStarting
+       |test "adds": TestStarting
+       |test "adds": TestSucceeded
+       |test "pops": TestStarting"""
+
+  private val stackAndQueueStructure: String =
+    """|structure
+       |  suite "StackSpec", class "samples.StackSpec"
+       |    scope "A Stack", label "A Stack"
+       |      test "pops", label "- pops"
+       |    scope "A Queue", label "A Queue"
+       |      test "polls", label "- polls""""
+
+  private def outcomesOf(state: ConsolidationState, names: String*): Vector[Option[NodeOutcome]] = names.toVector.map(state.nodeNamed(_).outcome)
+
+  "A suite, scope or test" when {
+    "its run has not ended" should {
+      "have no outcome while it has no closing event" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, addsSucceedsAndPopsLeftOpen)
+        outcomesOf(consolidation.state, "CalculatorSuite", "pops") shouldBe Vector(None, None)
+      }
+      "have no outcome while it has not run" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure)
+        outcomesOf(consolidation.state, "CalculatorSuite", "adds") shouldBe Vector(None, None)
+      }
+      "keep the outcome its closing event carries" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, addsSucceedsAndPopsLeftOpen)
+        consolidation.state.nodeNamed("adds").outcome shouldBe Some(NodeOutcome.Succeeded)
+      }
+      "be ignored where its structure marks it ignored" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure)
+        consolidation.state.nodeNamed("divides").outcome shouldBe Some(NodeOutcome.Ignored)
+      }
+    }
+
+    "its run never ended" should {
+      "be aborted with cause not ended where it started and has no closing event" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, addsSucceedsAndPopsLeftOpen)
+        consolidation.module(core).end()
+        outcomesOf(consolidation.state, "CalculatorSuite", "pops") shouldBe Vector.fill(2)(Some(NodeOutcome.Aborted(AbortCause.NotEnded)))
+      }
+      "be aborted with cause not ended where only a node below it started" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, stackAndQueueStructure, """test "pops": TestStarting""")
+        consolidation.end()
+        outcomesOf(consolidation.state, "StackSpec", "A Stack") shouldBe Vector.fill(2)(Some(NodeOutcome.Aborted(AbortCause.NotEnded)))
+      }
+      "be not run where it has not started" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure)
+        consolidation.end()
+        outcomesOf(consolidation.state, "CalculatorSuite", "adds") shouldBe Vector.fill(2)(Some(NodeOutcome.NotRun))
+      }
+      "be not run where it has not started, beside a node that started" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, stackAndQueueStructure, """test "pops": TestStarting""")
+        consolidation.module(core).end()
+        outcomesOf(consolidation.state, "A Queue", "polls") shouldBe Vector.fill(2)(Some(NodeOutcome.NotRun))
+      }
+      "keep the outcome its closing event carries" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, addsSucceedsAndPopsLeftOpen)
+        consolidation.end()
+        consolidation.state.nodeNamed("adds").outcome shouldBe Some(NodeOutcome.Succeeded)
+      }
+      "keep no outcome where its closing event carries none" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, """suite "CalculatorSuite": SuiteStarting""", """suite "CalculatorSuite": SuiteCompleted""")
+        consolidation.end()
+        consolidation.state.nodeNamed("CalculatorSuite").outcome shouldBe None
+      }
+      "stay ignored where its structure marks it ignored" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure)
+        consolidation.end()
+        consolidation.state.nodeNamed("divides").outcome shouldBe Some(NodeOutcome.Ignored)
+      }
+      "not be a test result" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, """test "pops": TestStarting""")
+        consolidation.end()
+        consolidation.state.nodeNamed("pops").hasTestResult shouldBe false
+      }
+    }
+
+    "its run ended" should {
+      "be aborted with cause no closing event where it started and has none" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, addsSucceedsAndPopsLeftOpen, runCompletes).end()
+        consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.NoClosingEvent))
+      }
+      "be aborted with cause suite aborted around where a suite above it reported that it aborted" in {
+        val consolidation = started()
+        runOfCoreGiven(
+          consolidation,
+          calculatorStructure,
+          """|suite "CalculatorSuite": SuiteStarting
+             |test "pops": TestStarting
+             |suite "CalculatorSuite": SuiteAborted(message: "database unreachable", timeStamp: 70)""",
+          runCompletes
+        ).end()
+        consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.SuiteAbortedAround))
+      }
+      "end when the suite above it aborted, where it is aborted with cause suite aborted around" in {
+        val consolidation = started()
+        runOfCoreGiven(
+          consolidation,
+          calculatorStructure,
+          """|suite "CalculatorSuite": SuiteStarting
+             |test "pops": TestStarting(timeStamp: 40)
+             |suite "CalculatorSuite": SuiteAborted(message: "database unreachable", timeStamp: 70)""",
+          runCompletes
+        ).end()
+        consolidation.state.nodeNamed("pops").duration shouldBe TimeRange(at(40L), at(70L))
+      }
+      "be aborted as its suite reported, where it is a suite that reported that it aborted" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, """suite "CalculatorSuite": SuiteStarting""", """suite "CalculatorSuite": SuiteAborted(message: "database unreachable")""")
+        consolidation.state.nodeNamed("CalculatorSuite").outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.Reported(Some("database unreachable"), None)))
+      }
+      "be aborted with cause never opened where it is a suite with no opening or closing event" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, """test "adds": TestStarting""", """test "adds": TestSucceeded""", runCompletes).end()
+        consolidation.state.nodeNamed("CalculatorSuite").outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.NeverOpened))
+      }
+      "be not run where it is a test that has not run in a suite that ran" in {
+        val consolidation = started()
+        runOfCoreGiven(
+          consolidation,
+          calculatorStructure,
+          """|suite "CalculatorSuite": SuiteStarting
+             |test "adds": TestStarting
+             |test "adds": TestSucceeded
+             |suite "CalculatorSuite": SuiteCompleted""",
+          runCompletes
+        ).end()
+        consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeOutcome.NotRun)
+      }
+      "stay ignored where its structure marks it ignored" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, runCompletes).end()
+        consolidation.state.nodeNamed("divides").outcome shouldBe Some(NodeOutcome.Ignored)
+      }
+      "be not run where it has not started" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, runCompletes).end()
+        outcomesOf(consolidation.state, "CalculatorSuite", "adds") shouldBe Vector.fill(2)(Some(NodeOutcome.NotRun))
+      }
+      "be failed as its closing event reports" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, """test "adds": TestStarting""", """test "adds": TestFailed(message: "1 did not equal 2")""")
+        consolidation.state.nodeNamed("adds").outcome match {
+          case Some(NodeOutcome.Failed(message, None, analysis)) => (message, analysis) shouldBe (("1 did not equal 2", Vector.empty))
+          case other                                             => fail(s"expected the test to have failed, but its outcome is $other")
+        }
+      }
+    }
+
+    "it has no closing event in a run that completed" should {
+      "abort the run where its cause is no closing event" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, addsSucceedsAndPopsLeftOpen, """suite "CalculatorSuite": SuiteCompleted""", runCompletes).end()
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.NodeNotClosed))
+      }
+      "not abort the run where its cause is suite aborted around" in {
+        val consolidation = started()
+        runOfCoreGiven(
+          consolidation,
+          calculatorStructure,
+          """|suite "CalculatorSuite": SuiteStarting
+             |test "pops": TestStarting
+             |suite "CalculatorSuite": SuiteAborted(message: "database unreachable")""",
+          runCompletes
+        ).end()
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe None
+      }
+      "not abort the run where its cause is never opened" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, """test "adds": TestStarting""", """test "adds": TestSucceeded""", runCompletes).end()
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe None
+      }
+    }
+  }
+}

@@ -1,11 +1,14 @@
 package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
-import org.scalatest.events.DecodedEvent
+import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.NodeKind
+import org.scalatest.events.TestEvent
 import org.scalatest.events.DecodedStackFrame
 import org.scalatest.events.DecodedThrowable
 import org.scalatest.events.JsonValue
 import org.scalatest.events.Summary
+import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
@@ -24,7 +27,7 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
   }
 
   private def jsonOutputHolding(moduleNode: String): String =
-    s"""{"kind":"root","scalaTestVersion":"${Consolidation.scalaTestVersion}","buildTool":{"name":"Mill","version":"1.3.1"},"moduleSelectors":[],"failed":false,"startedAt":1000,"endedAt":2000,"duration":1000,"contents":[$moduleNode]}"""
+    s"""{"kind":"root","scalaTestVersion":"${ConsolidationState.scalaTestVersion}","buildTool":{"name":"Mill","version":"1.3.1"},"moduleSelectors":[],"failed":false,"startedAt":1000,"endedAt":2000,"duration":1000,"contents":[$moduleNode]}"""
 
   private def jsonOutputWhoseModuleContains(contentNode: String): String =
     jsonOutputHolding(s"""{"kind":"module","name":"core.test","failed":false,"contents":[$contentNode]}""")
@@ -52,23 +55,24 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
     val json = new RecordingJsonWriter(Set(OutputFilter.SucceededTests))
     val clock = clockAt(1000L)
     val consolidation = startedWithModuleSelected(clock)
+    consolidation.add(CapturedIO.Stderr("discovering\n"))
+    consolidation.addFailure("discovery failed")
     clock.setTo(1100L)
-    consolidation.startModule(module)
-    clock.setTo(1900L)
-    consolidation.endModule(module)
-    consolidation.addRootOutput(CapturedLine.Stderr("discovering\n"))
-    consolidation.addRootFailure("discovery failed")
+    consolidation.module(module).start()
     consolidation.addRun(module) { feed =>
       runEventsWithEveryKey.foreach(event => feed.add(event))
-      feed.add(CapturedLine.Stdout("dividing\n"))
+      feed.add(CapturedIO.Stdout("dividing\n"))
+      feed.addFailure("the event log ended early")
     }
+    clock.setTo(1900L)
+    consolidation.module(module).end()
     clock.setTo(2000L)
     consolidation.endInto(json)
     json.root
   }
 
   private def runEventsWithEveryKey: Vector[RunEvent] = {
-    val notated = eventsOf(
+    val notated = runEventsFrom(TestRunPart.Events(
       """
       run started
       structure
@@ -88,7 +92,7 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
       run: InfoProvided(message: "outside any suite", location: LineInFile(3, "RowSuite.scala", None))
       run ended aborted
       """
-    ).map(RunEvent.of)
+    ))
     val shared = new DecodedThrowable("java.io.IOException", None, None, false, Vector.empty)
     val thrown = new DecodedThrowable(
       "java.lang.IllegalStateException",
@@ -103,23 +107,78 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
       Vector(shared)
     )
     val runLevelEvents = Vector(
-      DecodedEvent.RunStarting(3, Map("zone" -> "UTC"), None, "main", 100L),
-      DecodedEvent.DiscoveryStarting("main", 110L),
-      DecodedEvent.DiscoveryCompleted(Some(15L), "main", 125L)
+      TestEvent.RunStarting(3, Map("zone" -> "UTC"), None, "main", 100L),
+      TestEvent.DiscoveryStarting("main", 110L),
+      TestEvent.DiscoveryCompleted(Some(15L), "main", 125L)
     ).map(runEvent)
-    val runAborted = runEvent(DecodedEvent.RunAborted("boom", Some(thrown), Some(400L), Some(Summary(1, 2, 3, 4, 5, 6, 7, 8)), None, "main", 500L))
+    val runAborted = runEvent(TestEvent.RunAborted("boom", Some(thrown), Some(400L), Some(Summary(1, 2, 3, 4, 5, 6, 7, 8)), None, "main", 500L))
     (notated.head +: runLevelEvents) ++ notated.tail.init ++ Vector(runAborted, notated.last)
   }
 
   Feature("The Mill plugin's documents describe the JSON output") {
 
-    Scenario("The JSON schema refuses a module's outcome without its failures") {
-      Given("a JSON output whose module holds an outcome but no failures")
-      val jsonOutput = jsonOutputHolding("""{"kind":"module","name":"core.test","failed":true,"outcome":"aborted","contents":[]}""")
+    Scenario("The JSON schema refuses a module's outcome aborted without its failures or a reason") {
+      Given("a JSON output whose ended module has the outcome aborted but no failures and no reason")
+      val jsonOutput = jsonOutputHolding("""{"kind":"module","name":"core.test","failed":true,"outcome":"aborted","endedAt":1500,"contents":[]}""")
 
       val violations = whenAToolValidatesAgainstTheSchema(jsonOutput)
 
       thenConsolidatedSchemaShouldRefuseTheJsonOutput(violations)
+    }
+
+    for (
+      (present, fields) <- Vector(
+        ("failures", """"failures":[{"message":"boom"}],"endedAt":1500"""),
+        ("a reason", """"reason":"notEnded"""")
+      )
+    ) {
+      Scenario(s"The JSON schema refuses a module's outcome noTestsMatched with $present") {
+        Given(s"a JSON output whose module has the outcome noTestsMatched and $present")
+        val jsonOutput = jsonOutputHolding(s"""{"kind":"module","name":"core.test","failed":false,"outcome":"noTestsMatched",$fields,"contents":[]}""")
+
+        val violations = whenAToolValidatesAgainstTheSchema(jsonOutput)
+
+        thenConsolidatedSchemaShouldRefuseTheJsonOutput(violations)
+      }
+    }
+
+    Scenario("The JSON schema refuses a run's failures without its outcome") {
+      Given("a JSON output whose run holds a failure but no outcome")
+      val jsonOutput = jsonOutputHolding(
+        """{"kind":"module","name":"core.test","failed":true,"endedAt":1500,"contents":[{"kind":"run","number":1,"failed":true,"failures":[{"message":"boom"}],"contents":[]}]}"""
+      )
+
+      val violations = whenAToolValidatesAgainstTheSchema(jsonOutput)
+
+      thenConsolidatedSchemaShouldRefuseTheJsonOutput(violations)
+    }
+
+    Scenario("The JSON schema accepts the JSON output of a run the consolidation ended before") {
+      Given("a consolidation that ends while a module's run is running a test, with no failure attached")
+      val json = new RecordingJsonWriter
+      val consolidation = startedWithModuleSelected()
+      consolidation.module(module).start()
+      val run = consolidation.module(module).addRun(None)
+      runEventsFrom(TestRunPart.Events(
+        """
+        run started
+        structure
+          suite "RowSuite", class "samples.RowSuite"
+            test "adds", label "- adds"
+        suite "RowSuite": SuiteStarting
+        test "adds": TestStarting
+        """
+      )).foreach(run.add)
+      consolidation.endInto(json)
+      val written = JsonOutputRoot(json.root)
+
+      And("its JSON output gives the module, the run and the test the reason notEnded")
+      Vector(written.module, written.runNode, json.node(NodeKind.Test, "adds")).map(_.get("reason")) shouldBe Vector.fill(3)(Some(text("notEnded")))
+
+      val violations = whenAToolValidatesAgainstTheSchema(json.text)
+
+      Then("consolidated.schema.json should accept the JSON output")
+      violations shouldBe empty
     }
 
     Scenario("The JSON schema refuses a test node in a module's contents") {

@@ -633,8 +633,7 @@ object GenScalaTestNative {
         "StringReporterSuite.scala",
         "StringReporterSummarySpec.scala",
         "SuiteDiscoveryHelperSuite.scala",
-        "XmlSocketReporterSpec.scala",
-        "ArgsParserSpec.scala"   // skipped because it is causing crash
+        "XmlSocketReporterSpec.scala"
       )
     )
   }

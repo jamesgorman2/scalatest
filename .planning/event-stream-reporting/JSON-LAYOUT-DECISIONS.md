@@ -136,23 +136,24 @@ A scope's or test's declared place is its registration index among its parent's 
 
 ---
 
-## The root's and a module's failures are a `failures` array of `{ "message" }` objects beside an `outcome` of `aborted`.
+## The failures attached to the root, a module or a run are a `failures` array of `{ "message" }` objects beside an `outcome`.
 
 **Alternatives**
 
-- One `message` key, as a run node has, holds one failure, but the root and a module can each be given several.
+- One `message` key holds one failure, but the root, a module and a run can each be given several. A run node's `message` is the message its `RunAborted` event carries, which a failure attached to the run must not replace.
 - An array of plain strings cannot gain a key, such as a throwable, without changing each item's type.
 - Putting failures in `output` mixes a failure with what runners wrote, and a reader must search `output` to learn why the node aborted.
 - A new outcome value, such as `error`, is one more value every reader must handle, and pre-empts the outcome reason a later feature may add beside `outcome`.
 - `failures` with no `outcome`, which `SPECIFICATION.md` R-098e permits, leaves a node that holds an error without an outcome, so a reader cannot find every aborted node by its `outcome` alone.
 
-**Reasoning** A failure attached to the root or to a module is why that node aborted, as a run node's `message` is why the run aborted, so it sits beside `outcome`. An object per failure keeps the order the failures were attached in and lets an item gain keys later. One shape on both nodes gives a reader one way to read failures on either node.
+**Reasoning** A failure attached to a node is why that node failed, so it sits beside `outcome`. That `outcome` is `aborted`, except on a stopped run, where it is `stopped`. An object per failure keeps the order the failures were attached in and lets an item gain keys later. One shape on all three kinds of node gives a reader one way to read failures.
 
-**Costs** A reader that wants one reason for a node's abort must join the messages itself. A module's `outcome` does not say whether its tests started; a reader learns that from its `contents` and its failures' messages.
+**Costs** A reader that wants one reason for a node's abort must join the messages itself. A module's `aborted` outcome does not say whether its tests started; a reader learns that from its `contents` and its failures' messages.
 
 **Settled by**
 
 - [Library JSON output: encoding, root, module and run node](https://github.com/jamesgorman2/scalatest/issues/142).
 - [Many modules in one test command - How a module's error is shown](https://github.com/jamesgorman2/scalatest/issues/241).
+- per conversation
 
 ---

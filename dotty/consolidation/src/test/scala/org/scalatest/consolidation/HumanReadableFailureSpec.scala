@@ -3,6 +3,7 @@ package org.scalatest.consolidation
 import org.scalatest.GivenWhenThen
 import org.scalatest.events.DecodedThrowable
 import org.scalatest.events.RunOutcome
+import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
@@ -31,11 +32,16 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
   private val laterSpec: BuiltNode.Suite =
     suiteNode("LaterSpec")(testNode("later", BuiltExecution.succeeded.withMessages(providedMessage("""InfoProvided(message: "still checked")"""))))
 
-  private def withThrowableAsItsOwnCause(execution: BuiltExecution): BuiltExecution =
-    execution.withFailureRelinked { throwable =>
-      lazy val itsOwnCause: DecodedThrowable = LinkedThrowables.relinked(throwable, Some(itsOwnCause))
-      itsOwnCause
-    }
+  private def asItsOwnCause(throwable: DecodedThrowable): DecodedThrowable = {
+    lazy val itsOwnCause: DecodedThrowable = LinkedThrowables.relinked(throwable, Some(itsOwnCause))
+    itsOwnCause
+  }
+
+  private def outputOfRunHoldingWithEachFailureThrowableAsItsOwnCause(suite: BuiltNode.Suite): ColourMarkedOutput = {
+    val consolidation = started()
+    consolidation.addRunOf(runEventsFrom(TestRunPart.Events(BuiltNotation.ofSuites(Vector(suite))), runEndsCompleted).map(LinkedThrowables.withFailureRelinked(asItsOwnCause)))
+    humanReadableOutputOf(consolidation.state)
+  }
 
   Feature("A failure's or cancel's lines sit under its test's line") {
 
@@ -179,7 +185,7 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
       )
 
       When("the library consolidates it")
-      val output = outputAssembledFrom(eventLog)
+      val output = outputOfRunFrom(eventLog)
 
       Then("the test's abort line, with the throwable's lines under it, replaces its failure lines")
       output should showLines(
@@ -311,12 +317,10 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("A failed test whose throwable is its own cause shows the throwable once") {
       Given("an event log of a test that fails with an empty message and a throwable with no message that is its own cause")
-      val first = withThrowableAsItsOwnCause(
-        endedByFailure("""TestFailed(message: "", throwable: java.lang.IllegalStateException frames ["samples.SilentSpec.check(SilentSpec.scala:9)"])""")
-      )
+      val first = endedByFailure("""TestFailed(message: "", throwable: java.lang.IllegalStateException frames ["samples.SilentSpec.check(SilentSpec.scala:9)"])""")
 
       When("the library consolidates it")
-      val output = outputOfRunHolding(silentSpecWhoseFirstTestEndedAs(first))
+      val output = outputOfRunHoldingWithEachFailureThrowableAsItsOwnCause(silentSpecWhoseFirstTestEndedAs(first))
 
       Then("the failure shows the throwable's class and frames once, with no `Cause:` line, and the second test follows")
       output.plainSubtreeAt("- first *** FAILED ***") shouldBe
@@ -372,13 +376,11 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("An aborted run shows its throwable's class, and every other run's output still shows") {
       Given("an event log of a run that aborts with an empty message and a throwable with no message, and another run whose test succeeds")
-      val abortedRun = assembledRun(
-        assembledEventStream(
-          recordedOutcome = Some(RunOutcome.Aborted),
-          abort = Some(runAbortedBy("""RunAborted(message: "", throwable: java.lang.OutOfMemoryError)"""))
-        )
+      val abortedRun = builtRun(
+        ending = Some(RunOutcome.Aborted),
+        closing = Vector(runEventWritten("""RunAborted(message: "", throwable: java.lang.OutOfMemoryError)"""))
       )
-      val laterRun = assembledRun(assembledEventStream(Vector(laterSpec)))
+      val laterRun = runHolding(laterSpec)
       And("the run that aborts has the outcome aborted")
       And("the other run has no outcome")
 

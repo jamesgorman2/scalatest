@@ -65,27 +65,13 @@ trait FixtureBuilds { this: should.Matchers =>
       result.succeeded shouldBe false
     }
 
-  protected def shouldHoldNoConsolidatedOutput(result: MillCommandResult): Unit =
-    withClue(result.debugString) {
-      result.treeLines shouldBe empty
-      result.summaryLinesAnywhereOnTheConsole shouldBe empty
-    }
-
   protected def shouldWriteToTheConsole(result: MillCommandResult, text: String): Unit =
     withClue(result.debugString) {
       result.consoleText should include(text)
     }
-
-  protected val noTestMatchedMessageStart: String = "Test selector does not match any test"
 }
 
-trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhenThen =>
-
-  protected def givenABuildThatAddsTheMillPlugin(): Unit =
-    Given("a Mill 1.3.1 build that adds the Mill plugin, at the release of this fork under test, as the entry com.edc::scalatest-mill of its build.mill header's mvnDeps")
-
-  protected def andEachArgumentReachesMillAsWritten(): Unit =
-    And("each argument of a mill command line reaches mill exactly as written, with no shell expansion")
+trait FixtureBuildSteps extends FixtureBuilds with BackgroundSteps { this: should.Matchers & GivenWhenThen =>
 
   protected def andAnEarlierEvaluationOfScalatestTestWroteTheReport(): Unit =
     And("<report> is an absolute path at which a file exists that an earlier evaluation of scalatest/test wrote")
@@ -105,7 +91,10 @@ trait FixtureBuildSteps extends FixtureBuilds { this: should.Matchers & GivenWhe
 
   protected def stdoutShouldHoldNoConsolidatedOutput(keyword: String => Unit, result: MillCommandResult): Unit = {
     keyword("stdout should hold no consolidated output")
-    shouldHoldNoConsolidatedOutput(result)
+    withClue(result.debugString) {
+      result.treeLines shouldBe empty
+      result.summaryLinesAnywhereOnTheConsole shouldBe empty
+    }
   }
 
   protected def shouldStartNoTestAndWriteNoConsolidatedOutput(build: FixtureBuild, result: MillCommandResult): Unit = {

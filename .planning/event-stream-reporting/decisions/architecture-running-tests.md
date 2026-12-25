@@ -83,7 +83,7 @@ Decisions behind `../ARCHITECTURE.md` on how `scalatest/test` runs each module's
 
 **Reasoning** Both are named tasks upstream of the tasks the plugin evaluates, so the plugin can put its own value in their place while the module's definition stays unchanged (R-092). Mill's own test body then runs, producing its results and JUnit XML. Tests ran under the launcher in 112 of 112 Scala.js module runs, and on Native the exit status and JUnit XML test cases matched Mill's own task.
 
-**Costs** The swap relies on Mill's test task using each value only as `../ARCHITECTURE-EXTERNAL-SYSTEMS.md` describes, so a Mill change there breaks it at run time, not compile time. Mill's own test body also writes the module's JUnit XML report into the task folder of that evaluation, which is the module folder, so the plugin must also replace `testReportXml`'s value with `None` there (`../SPECIFICATION.md` R-047).
+**Costs** The swap relies on Mill's test task using each value only as `../ARCHITECTURE-EXTERNAL-SYSTEMS.md` describes, so a Mill change there breaks it at run time, not compile time. Mill's own test body also writes the module's JUnit XML report into the task folder of that evaluation, which is the module directory, so the plugin must also replace `testReportXml`'s value with `None` there (`../SPECIFICATION.md` R-047).
 
 **Settled by**
 
@@ -149,7 +149,7 @@ Decisions behind `../ARCHITECTURE.md` on how `scalatest/test` runs each module's
 
 **Reasoning** On Mill 1.3.1, in four cold runs, each module's anonymous task started 0.01 s to 0.18 s after the module's own compile. The anonymous task of a module that compiled 15 s after another module's compile had failed still ran. No worker's output reached the console on any worker path: queue workers forked through `fork.async`, a queue worker on the anonymous task's own thread, and batch workers.
 
-**Costs** An anonymous task does not have a `dest` and runs under Mill's filesystem checker, so the module run must turn the checker off to write the module folder. A module whose inputs fail never runs its anonymous task, so `scalatest/test` learns that module's failure only from the nested evaluation's results, and does not learn of such a failure where the nested evaluation throws.
+**Costs** An anonymous task does not have a `dest` and runs under Mill's filesystem checker, so the module run must turn the checker off to write the module directory. A module whose inputs fail never runs its anonymous task, so `scalatest/test` learns that module's failure only from the nested evaluation's results, and does not learn of such a failure where the nested evaluation throws.
 
 **Settled by** [Many modules in one test command - The fail-fast-off nested evaluation on Mill 1.3.1](https://github.com/jamesgorman2/scalatest/issues/242).
 

@@ -1,6 +1,6 @@
 package org.scalatest.compatibility
 
-import org.scalatest.events.DecodedEvent
+import org.scalatest.events.TestEvent
 import org.scalatest.events.DecodedThrowable
 import org.scalatest.events.NodeExecution
 import org.scalatest.events.NodePlace
@@ -17,7 +17,7 @@ object EventLogFields {
     val fields = event.productElementNames
       .zip(event.productIterator)
       .collect { case (name, value) if withTimeStamp || name != "timeStamp" => name + "=" + rendered(value) }
-    node(logged.execution) + " " + event.productPrefix + fields.mkString("(", ", ", ")")
+    node(logged.execution) + " " + publicNameOf(event) + fields.mkString("(", ", ", ")")
   }
 
   def quotedSuiteIdOrRun(written: String): String =
@@ -30,6 +30,15 @@ object EventLogFields {
         closing += (if (written.charAt(closing) == '\\') 2 else 1)
       }
       written.substring(opening, closing + 1)
+    }
+
+  private def publicNameOf(event: TestEvent): String =
+    event match {
+      case _: TestEvent.InfoMessage => "InfoProvided"
+      case _: TestEvent.AlertMessage => "AlertProvided"
+      case _: TestEvent.Note => "NoteProvided"
+      case _: TestEvent.Markup => "MarkupProvided"
+      case _ => event.productPrefix
     }
 
   private def node(execution: Option[NodeExecution]): String =
@@ -148,6 +157,6 @@ object EventLogCoverage {
 
   def suitesStartedAsLogged(eventLog: Seq[TestEventLogEvent.ScalaTestEvent]): Seq[String] =
     eventLog
-      .filter(_.event.isInstanceOf[DecodedEvent.SuiteStarting])
+      .filter(_.event.isInstanceOf[TestEvent.SuiteStarting])
       .map(logged => EventLogFields.quotedSuiteIdOrRun(EventLogFields.of(logged, withTimeStamp = false)))
 }

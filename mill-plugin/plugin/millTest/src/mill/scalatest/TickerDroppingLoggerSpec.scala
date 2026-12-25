@@ -11,7 +11,7 @@ final class TickerDroppingLoggerSpec extends AnyWordSpec with should.Matchers {
     val millsPrompt: RecordingPrompt = new RecordingPrompt(debugOutput)
 
     // Built as Mill builds a nested task's log, under the key `4-7`. Its ticker sets the detail on the task's prompt line.
-    private val runTaskLog: PrefixLogger = PrefixLogger(new TestCommandLog(millsPrompt), Seq("7"), message = "Task.Anon")
+    private val runTaskLog: PrefixLogger = PrefixLogger(new ScalatestCommandLog(millsPrompt), Seq("7"), message = "Task.Anon")
 
     val logger: TickerDroppingLogger = new TickerDroppingLogger(runTaskLog)
 

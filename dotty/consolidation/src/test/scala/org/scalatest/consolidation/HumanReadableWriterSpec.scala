@@ -6,7 +6,7 @@ import org.scalatest.wordspec.AnyWordSpec
 final class HumanReadableWriterSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns {
 
   private def linesWrittenWith(outputFormattings: OutputFormatting*): HumanReadableLines =
-    linesWrittenFrom(rootOfCalculatorSuiteWhoseAddsFailedAfter12Millis)(_.withFormatting(outputFormattings*))
+    linesWrittenFrom(stateOfCalculatorSuiteWhoseAddsFailedAfter12Millis)(_.withFormatting(outputFormattings*))
 
   "The human-readable writer" when {
 

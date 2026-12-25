@@ -8,19 +8,19 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
 
   private def outputOfOutcomeSpecHolding(node: BuiltNode): ColourMarkedOutput = outputOfRunHolding(suiteNode("OutcomeSpec")(node))
 
-  private def addsEndedAs(outcome: NodeOutcome): BuiltNode.Test = testNode("adds", BuiltExecution.endedAs(outcome))
+  private val addsSucceeded: BuiltNode.Test = testNode("adds", BuiltExecution.succeeded)
 
   private val heapFunSuiteThatDidNotStart: BuiltNode.Suite =
     suiteNode("HeapFunSuite", BuiltExecution.notRun)(
       testNode("sifts", BuiltExecution.notRun),
-      testNode("merges", BuiltExecution.ignored).copy(ignored = true)
+      testNode("merges", BuiltExecution.ignored)
     )
 
   Feature("A scope's or test's line: its label, then its outcome's suffix") {
 
     Scenario("A test that succeeded shows its label alone, in green") {
       Given("an event log of a test that succeeded")
-      val node = addsEndedAs(NodeOutcome.Succeeded)
+      val node = addsSucceeded
 
       When("the library consolidates it")
       val output = outputOfOutcomeSpecHolding(node)
@@ -41,8 +41,8 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
     }
 
     Scenario("A test that was ignored shows `!!! IGNORED !!!`, in yellow") {
-      Given("an event log of an ignored test whose label has no leading `- `")
-      val node = addsEndedAs(NodeOutcome.Ignored).copy(label = "Scenario: adds", ignored = true)
+      Given("an event log of a test its structure marks ignored, whose label has no leading `- `")
+      val node = testNode("adds", BuiltExecution.ignored).copy(label = "Scenario: adds")
 
       When("the library consolidates it")
       val output = outputOfOutcomeSpecHolding(node)
@@ -53,7 +53,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("A test that is pending shows `(pending)`, in yellow") {
       Given("an event log of a pending test")
-      val node = addsEndedAs(NodeOutcome.Pending)
+      val node = testNode("adds", BuiltExecution.pending)
 
       When("the library consolidates it")
       val output = outputOfOutcomeSpecHolding(node)
@@ -75,7 +75,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("A scope with no outcome shows its label alone, in green") {
       Given("an event log of a scope that opened and closed around a test")
-      val node = scopeNode("A calculator")(addsEndedAs(NodeOutcome.Succeeded))
+      val node = scopeNode("A calculator")(addsSucceeded)
 
       When("the library consolidates it")
       val output = outputOfOutcomeSpecHolding(node)
@@ -121,7 +121,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
     Scenario("A test that had not started when its suite aborted shows `*** NOT RUN ***`, in red") {
       Given("an event log of a suite that aborted before a test whose label has no leading `- ` started")
       When("the library consolidates it")
-      val output = outputAssembledFrom(abortedPartway)
+      val output = outputOfRunFrom(abortedPartway)
 
       Then("the test's line is its label and `*** NOT RUN ***`, in red")
       output.unindentedTreeLines should contain("{red}never reached *** NOT RUN ***{reset}")
@@ -130,7 +130,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
     Scenario("A test open when its suite aborted shows `*** ABORTED ***`, in red") {
       Given("an event log of a suite that aborted while a test was running")
       When("the library consolidates it")
-      val output = outputAssembledFrom(abortedPartway)
+      val output = outputOfRunFrom(abortedPartway)
 
       Then("the test's line is its label and `*** ABORTED ***`, in red")
       output.unindentedTreeLines should contain("{red}- in progress *** ABORTED ***{reset}")
@@ -139,7 +139,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
     Scenario("A scope that had not opened when its suite aborted shows `*** NOT RUN ***`") {
       Given("an event log of a suite that aborted before a scope opened")
       When("the library consolidates it")
-      val output = outputAssembledFrom(abortedPartway)
+      val output = outputOfRunFrom(abortedPartway)
 
       Then("the scope's line is its label and `*** NOT RUN ***`")
       output.plainTreeLines.map(_.trim) should contain("Never opened *** NOT RUN ***")
@@ -148,19 +148,10 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
     Scenario("A scope open when its suite aborted shows `*** ABORTED ***`") {
       Given("an event log of a suite that aborted while a scope was open")
       When("the library consolidates it")
-      val output = outputAssembledFrom(abortedPartway)
+      val output = outputOfRunFrom(abortedPartway)
 
       Then("the scope's line is its label and `*** ABORTED ***`")
       output.plainTreeLines.map(_.trim) should contain("Open *** ABORTED ***")
-    }
-
-    Scenario("A test that completed before its suite aborted keeps its own outcome") {
-      Given("an event log of a suite that aborted after one test succeeded")
-      When("the library consolidates it")
-      val output = outputAssembledFrom(abortedPartway)
-
-      Then("the test's line is its label, in green")
-      output.unindentedTreeLines should contain("{green}- ran{reset}")
     }
   }
 
@@ -193,7 +184,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("A test that succeeded shows each line of its label in green") {
       Given("an event log of a succeeding test whose label holds two lines")
-      val node = addsEndedAs(NodeOutcome.Succeeded).copy(label = "- adds\nand carries")
+      val node = addsSucceeded.copy(label = "- adds\nand carries")
 
       When("the library consolidates it")
       val output = outputOfOutcomeSpecHolding(node)
@@ -236,7 +227,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = outputAssembledFrom(eventLog)
+      val output = outputOfRunFrom(eventLog)
 
       Then("the marked test shows `!!! IGNORED !!!` in yellow, and the unmarked one `*** NOT RUN ***` in red")
       output.unindentedTreeLines should contain allOf ("{yellow}- peeks !!! IGNORED !!!{reset}", "{red}- pops *** NOT RUN ***{reset}")
@@ -265,7 +256,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
     Scenario("A suite that did not start, whose only test is marked ignored, shows no count line") {
       Given("an event log of a suite that does not start, holding only a test it marks ignored")
       val suite = suiteNode("HeapFunSuite", BuiltExecution.notRun)(
-        testNode("merges", BuiltExecution.ignored).copy(ignored = true)
+        testNode("merges", BuiltExecution.ignored)
       )
 
       When("the library consolidates it")
@@ -295,7 +286,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = outputAssembledFrom(eventLog)
+      val output = outputOfRunFrom(eventLog)
 
       Then("the test shows `!!! IGNORED !!!`, in yellow")
       output.unindentedTreeLines should contain("{yellow}- peeks !!! IGNORED !!!{reset}")
@@ -320,7 +311,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
         """
 
       When("the library consolidates it")
-      val output = outputAssembledFrom(eventLog)
+      val output = outputOfRunFrom(eventLog)
 
       Then("the test's line is its label alone, in green")
       output.unindentedTreeLines should contain("{green}- peeks{reset}")

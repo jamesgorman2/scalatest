@@ -2,7 +2,7 @@ package org.scalatest.tools
 
 import org.scalatest.events.AlertProvided
 import org.scalatest.events.BuiltEvent
-import org.scalatest.events.DecodedEvent
+import org.scalatest.events.TestEvent
 import org.scalatest.events.Event
 import org.scalatest.events.EventLogComparison
 import org.scalatest.events.InfoProvided
@@ -53,22 +53,22 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
     logged.size shouldBe told.size
     // Runner.run without -P tells its reporters each event in the order the event log holds it, so the logged and told events pair by position.
     logged.zip(told).flatMap {
-      case (TestEventLogEvent.ScalaTestEvent(None, DecodedEvent.SuiteStarting(_, threadName, timeStamp)), starting: SuiteStarting)
-          if starting.threadName == threadName && starting.timeStamp == timeStamp =>
+      case (TestEventLogEvent.ScalaTestEvent(None, TestEvent.SuiteStarting(_, threadName, timeStamp)), starting: SuiteStarting)
+          if starting.threadName == threadName && starting.timeStamp == timeStamp                                               =>
         Some(s"SuiteStarting ${starting.suiteName}")
-      case (TestEventLogEvent.ScalaTestEvent(None, DecodedEvent.SuiteCompleted(_, _, threadName, timeStamp)), completed: SuiteCompleted)
-          if completed.threadName == threadName && completed.timeStamp == timeStamp =>
+      case (TestEventLogEvent.ScalaTestEvent(None, TestEvent.SuiteCompleted(_, _, threadName, timeStamp)), completed: SuiteCompleted)
+          if completed.threadName == threadName && completed.timeStamp == timeStamp                                             =>
         Some(s"SuiteCompleted ${completed.suiteName}")
-      case (TestEventLogEvent.ScalaTestEvent(None, logged @ (_: DecodedEvent.SuiteStarting | _: DecodedEvent.SuiteCompleted)), other) =>
+      case (TestEventLogEvent.ScalaTestEvent(None, logged @ (_: TestEvent.SuiteStarting | _: TestEvent.SuiteCompleted)), other) =>
         fail(s"the event log's $logged pairs with the told $other")
-      case _ => None
+      case _                                                                                                                    => None
     }
   }
 
   private def isAlert(event: TestEventLogEvent): Boolean = {
     event match {
-      case TestEventLogEvent.ScalaTestEvent(_, _: DecodedEvent.AlertProvided) => true
-      case _ => false
+      case TestEventLogEvent.ScalaTestEvent(_, _: TestEvent.AlertMessage) => true
+      case _                                                              => false
     }
   }
 
@@ -319,7 +319,7 @@ final class TestEventLogNodeEventsSpec extends AnyFeatureSpec with TestEventLogR
       // alerts, in the same order. An alert sent as the run ends reaches the reporters after RunCompleted, once the
       // event log has closed.
       val alertsReported = run.reported.takeWhile(!_.isInstanceOf[RunCompleted]).collect { case alert: AlertProvided => alert.message }
-      val alertsInEventLog = eventLog.collect { case TestEventLogEvent.ScalaTestEvent(execution, alert: DecodedEvent.AlertProvided) =>
+      val alertsInEventLog = eventLog.collect { case TestEventLogEvent.ScalaTestEvent(execution, alert: TestEvent.AlertMessage) =>
         execution.map(_.node) -> alert.message
       }
       alertsReported.head should startWith("Test still running after ")

@@ -1,16 +1,16 @@
 package org.scalatest.consolidation
 
-import org.scalatest.consolidation.JsonOutput.toJsonValue
+import org.scalatest.consolidation.testresults.state.ConsolidationState
 import org.scalatest.events.JsonWriter as JsonAppender
 
 final class JsonWriter(
-  write: String => Unit,
+  writer: Writer,
   outputFilters: Set[OutputFilter] = Set.empty
 ) extends ConsolidatedWriter {
 
-  def apply(consolidatedRoot: ConsolidatedRoot): Unit = {
-    val appendable = new AppendableChunkedWriter(write)
-    JsonAppender.write(consolidatedRoot.toJsonValue(outputFilters), appendable)
+  def apply(consolidation: ConsolidationState): Unit = {
+    val appendable = new AppendableChunkedWriter(writer.print(flush = true))
+    JsonAppender.write(JsonOutput.rootNode(consolidation, outputFilters), appendable)
     appendable.flush()
   }
 }

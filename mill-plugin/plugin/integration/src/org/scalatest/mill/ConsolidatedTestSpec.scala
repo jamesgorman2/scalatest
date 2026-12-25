@@ -48,12 +48,12 @@ final class ConsolidatedTestSpec(refusedConsolidatedTestsCompile: => RefusedCons
     RefusedConsolidatedTest("a `ConsolidatedTest` module with a command named `consolidated` that takes no parameters", RefusedConsolidatedTestDefinition.CommandNamedConsolidatedWithoutParameters)
   )
 
-  private final case class OutputWithoutPath(letter: OutputLetter, file: os.SubPath, shouldHoldTheOutputOfCoreIt: os.Path => Unit)
+  private final case class OutputWithoutPath(reporter: OutputReporter, file: os.SubPath, shouldHoldTheOutputOfCoreIt: os.Path => Unit)
 
   private val outputsWithoutPath: Seq[OutputWithoutPath] = Seq(
-    OutputWithoutPath(OutputLetter.Json, os.sub / "consolidated.json", file => JsonNode.read(file).contents.map(_.name) shouldBe Seq("core.it")),
+    OutputWithoutPath(OutputReporter.Json, os.sub / "consolidated.json", file => JsonNode.read(file).contents.map(_.name) shouldBe Seq("core.it")),
     OutputWithoutPath(
-      OutputLetter.HumanReadable,
+      OutputReporter.HumanReadable,
       os.sub / "consolidated.txt",
       file => new HumanReadableOutputFile(file).trimmedUncolouredLines.take(3) shouldBe Seq("[core.it]", "LedgerIt:", "- writes the ledger")
     )
@@ -107,18 +107,18 @@ final class ConsolidatedTestSpec(refusedConsolidatedTestsCompile: => RefusedCons
     Rule("A `ConsolidatedTest` module's output arguments choose the outputs of `scalatest/test`") {
 
       outputsWithoutPath.foreach { example =>
-        Scenario(s"An output argument without a path, set by a `ConsolidatedTest` module, writes its output in that `ConsolidatedTest` module's own folder: ${example.letter.outputName}") {
+        Scenario(s"An output argument without a path, set by a `ConsolidatedTest` module, writes its output in that `ConsolidatedTest` module's own folder: ${example.reporter.outputName}") {
           sharedBuild.use { build =>
             givenTheBuildHasTheTestModules(coreIt)
             val consolidatedTest = andTheConsolidatedTestModuleSetsTheModuleSelectors(build, coreIt)
-            And(s"`$integrationTests` sets an output argument that writes ${example.letter.outputName} without naming its file")
-            consolidatedTest.add(OutputArgument.withoutPath(example.letter))
+            And(s"`$integrationTests` sets an output argument that writes ${example.reporter.outputName} without naming its file")
+            consolidatedTest.add(OutputArgument.withoutPath(example.reporter))
 
             val result = whenPriyaRunsTheConsolidatedTestModuleSuccessfully(build)
 
             val file = consolidatedTestFolder / example.file
             withClue(result.debugString) {
-              Then(s"`$file` should hold the ${example.letter.outputName} of the tests of `core.it`")
+              Then(s"`$file` should hold the ${example.reporter.outputName} of the tests of `core.it`")
               example.shouldHoldTheOutputOfCoreIt(build.workspace / file)
             }
           }
@@ -126,19 +126,19 @@ final class ConsolidatedTestSpec(refusedConsolidatedTestsCompile: => RefusedCons
       }
     }
 
-    Rule("`scalatest/test` run by a `ConsolidatedTest` module keeps its module folders in that module's own folder") {
+    Rule("`scalatest/test` run by a `ConsolidatedTest` module keeps its module directories in that module's own folder") {
 
-      Scenario("`scalatest/test` run by a `ConsolidatedTest` module keeps a selected test module's folder under the `ConsolidatedTest` module's own folder") {
+      Scenario("`scalatest/test` run by a `ConsolidatedTest` module keeps a selected test module's directory under the `ConsolidatedTest` module's own folder") {
         sharedBuild.use { build =>
           givenTheBuildHasTheTestModules(coreIt)
           andTheConsolidatedTestModuleSetsTheModuleSelectors(build, coreIt)
 
           val result = whenPriyaRunsTheConsolidatedTestModuleSuccessfully(build)
 
-          val moduleFolder = consolidatedTestFolder / "modules" / coreIt.name.value
+          val moduleDirectory = consolidatedTestFolder / "runScalatest.dest" / coreIt.name.value
           withClue(result.debugString) {
-            Then(s"the module folder of `core.it` should be `$moduleFolder`")
-            moduleFoldersOf(build, coreIt.name) shouldBe Set(moduleFolder)
+            Then(s"the module directory of `core.it` should be `$moduleDirectory`")
+            moduleDirectoriesOf(build, coreIt.name) shouldBe Set(moduleDirectory)
           }
         }
       }
@@ -165,7 +165,7 @@ final class ConsolidatedTestSpec(refusedConsolidatedTestsCompile: => RefusedCons
         sharedBuild.use { build =>
           givenTheBuildHasTheTestModules(coreIt)
           And(s"the `ConsolidatedTest` module `$integrationTests` sets an output argument that writes JSON output to `$jsonReport`")
-          defineConsolidatedTest(build, integrationTests, coreIt.reference).add(OutputArgument.to(OutputLetter.Json, jsonReport))
+          defineConsolidatedTest(build, integrationTests, coreIt.reference).add(OutputArgument.to(OutputReporter.Json, jsonReport))
 
           When("Priya runs `mill __.testForked`")
           val result = build.runMill("__.testForked")

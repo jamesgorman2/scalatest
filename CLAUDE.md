@@ -1,6 +1,6 @@
 ## Project overview
 
-This is a fork of `ScalaTest` that that keeps test output readable, by people and by tools, on parallel and multi-module runs. 
+This is a fork of `ScalaTest` that keeps test output readable, by people and by tools, on parallel and multi-module runs. 
 
 ## Skills to use
 
@@ -67,12 +67,6 @@ Run the library's tests, `sbt scalatestConsolidation/test`, for a change to any 
 - `dotty/consolidation/`
 - the compatibility fixture's suites, `dotty/compatibility-test/src/fixture/`
 - `mill-plugin/consolidated.schema.json`, `mill-plugin/JSON.md` or `mill-plugin/README.md`
-
-### Where a test is bound
-
-- A test of data tests the `Consolidation` object.
-- A test of output tests the writer.
-- A test of `-o` or another output writes to a string buffer, not a file. Only tests of writing the file itself write a real file: writing to a file is slow, tests nothing more, and wears the disk.
 
 ### BDD Gherkins
 

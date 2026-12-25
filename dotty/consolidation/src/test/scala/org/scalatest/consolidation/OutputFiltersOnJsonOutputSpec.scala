@@ -1,9 +1,13 @@
 package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.testresults.state.MessageKind
+import org.scalatest.consolidation.testresults.state.NodeKind
+import org.scalatest.consolidation.testresults.state.RunNumber
 import org.scalatest.events.JsonValue
 import org.scalatest.events.RunOutcome
 import org.scalatest.events.Summary
+import org.scalatest.events.TestEvent
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
@@ -42,7 +46,7 @@ final class OutputFiltersOnJsonOutputSpec
     MatchedNode(PendingScopes, NodeKind.Scope, "A queue", "pending", scopeNode("A queue", BuiltExecution.pending)())
   )
 
-  private final case class MatchedMessage(outputFilter: OutputFilter, kind: MessageKind, message: String, place: String, run: AssembledRun)
+  private final case class MatchedMessage(outputFilter: OutputFilter, kind: MessageKind, message: String, place: String, run: BuiltRun)
 
   private val messagesEachOutputFilterMatches = Vector(
     MatchedMessage(
@@ -57,7 +61,7 @@ final class OutputFiltersOnJsonOutputSpec
       MessageKind.Markup,
       "*all added*",
       "in run 1 of `core.test`, outside any suite",
-      assembledRun(output = Vector(runMessage("""MarkupProvided(text: "*all added*")""")))
+      builtRun(output = Vector(runMessage("""MarkupProvided(text: "*all added*")""")))
     )
   )
 
@@ -94,7 +98,7 @@ final class OutputFiltersOnJsonOutputSpec
           val run = runHolding(suiteNode("StackSpec")(example.node))
 
           When(s"the consolidation writes the JSON output with the output filter `${example.outputFilter.character}`")
-          val json = jsonOutputWith(example.outputFilter)(rootOfRuns(run))
+          val json = jsonOutputWith(example.outputFilter)(stateOfRuns(run))
 
           Then(s"the JSON output should not show ${example.kind.word} `${example.name}`")
           json.nodes(example.kind, example.name) shouldBe empty
@@ -106,7 +110,7 @@ final class OutputFiltersOnJsonOutputSpec
           Given(s"the ${example.kind.word} `${example.message}` was sent ${example.place}")
 
           When(s"the consolidation writes the JSON output with the output filter `${example.outputFilter.character}`")
-          val json = jsonOutputWith(example.outputFilter)(rootOfRuns(example.run))
+          val json = jsonOutputWith(example.outputFilter)(stateOfRuns(example.run))
 
           Then(s"the JSON output should not show the ${example.kind.word} `${example.message}`")
           messagesOf(json, example.kind, example.message) shouldBe empty
@@ -123,7 +127,7 @@ final class OutputFiltersOnJsonOutputSpec
           val run = runHolding(suiteNode("HeapSpec")(example.node))
 
           When(s"the consolidation writes the JSON output with the output filter `${example.outputFilter.character}`")
-          val json = jsonOutputWith(example.outputFilter)(rootOfRuns(run))
+          val json = jsonOutputWith(example.outputFilter)(stateOfRuns(run))
 
           Then(s"the JSON output should show ${example.kind.word} `${example.name}` as ${example.outcome}")
           json.node(example.kind, example.name)("outcome") shouldBe text(example.outcome)
@@ -137,7 +141,7 @@ final class OutputFiltersOnJsonOutputSpec
         val run = runHolding(suiteNode("HeapSpec")(scopeNode("A heap", BuiltExecution.pending.withMessages(providedAlert("heap resized")))(testNode("shrinks", shrinksFails))))
 
         When("the consolidation writes the JSON output with the output filter `r`")
-        val json = jsonOutputWith(PendingScopes)(rootOfRuns(run))
+        val json = jsonOutputWith(PendingScopes)(stateOfRuns(run))
 
         Then("the JSON output should not show the alert `heap resized`")
         messagesOf(json, MessageKind.Alert, "heap resized") shouldBe empty
@@ -153,7 +157,7 @@ final class OutputFiltersOnJsonOutputSpec
         val run = runHolding(suiteNode("StackSpec")(scopeNode("A set")(scopeNode("when empty")(hasSize0Succeeds))))
 
         When("the consolidation writes the JSON output with the output filter `c`")
-        val json = jsonOutputWith(SucceededTests)(rootOfRuns(run))
+        val json = jsonOutputWith(SucceededTests)(stateOfRuns(run))
 
         Then("the JSON output should not show scope `A set`")
         json.nodes(NodeKind.Scope, "A set") shouldBe empty
@@ -166,7 +170,7 @@ final class OutputFiltersOnJsonOutputSpec
         val run = runHolding(suiteNode("StackSpec")(scopeNode("A set", BuiltExecution().withMessages(providedInfo("built")))(hasSize0Succeeds)))
 
         When("the consolidation writes the JSON output with the output filter `c`")
-        val json = jsonOutputWith(SucceededTests)(rootOfRuns(run))
+        val json = jsonOutputWith(SucceededTests)(stateOfRuns(run))
 
         Then("the JSON output should not show scope `A set`")
         json.nodes(NodeKind.Scope, "A set") shouldBe empty
@@ -177,11 +181,11 @@ final class OutputFiltersOnJsonOutputSpec
         And("scope `A repo` holds only test `saves`")
         And("test `saves` succeeded")
         val run = runEndedAs(RunOutcome.Aborted)(
-          suiteNode("RepoSpec", BuiltExecution.aborted)(scopeNode("A repo", BuiltExecution.aborted)(testNode("saves", BuiltExecution.succeeded)))
+          suiteNode("RepoSpec", BuiltExecution.unclosed)(scopeNode("A repo", BuiltExecution.unclosed)(testNode("saves", BuiltExecution.succeeded)))
         )
 
         When("the consolidation writes the JSON output with the output filter `c`")
-        val json = jsonOutputWith(SucceededTests)(rootOfRuns(run))
+        val json = jsonOutputWith(SucceededTests)(stateOfRuns(run))
 
         Then("the JSON output should show scope `A repo`")
         json.nodes(NodeKind.Scope, "A repo") should have size 1
@@ -193,7 +197,7 @@ final class OutputFiltersOnJsonOutputSpec
         val run = runHolding(suiteNode("StackSpec")(scopeNode("A queue")()))
 
         When("the consolidation writes the JSON output with the output filter `c`")
-        val json = jsonOutputWith(SucceededTests)(rootOfRuns(run))
+        val json = jsonOutputWith(SucceededTests)(stateOfRuns(run))
 
         Then("the JSON output should show scope `A queue`")
         json.nodes(NodeKind.Scope, "A queue") should have size 1
@@ -210,7 +214,7 @@ final class OutputFiltersOnJsonOutputSpec
           val run = runHolding(suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.succeeded)))
 
           When("the consolidation writes the JSON output with the output filter `c`")
-          val json = jsonOutputWith(SucceededTests)(rootOfRuns(run))
+          val json = jsonOutputWith(SucceededTests)(stateOfRuns(run))
 
           Then(s"the JSON output should show ${example.description}")
           example.shown(json) should have size 1
@@ -225,15 +229,13 @@ final class OutputFiltersOnJsonOutputSpec
         And("test `adds` succeeded")
         And("run 1 reported a summary counting 1 succeeded test")
         val summary = Summary(1, 0, 0, 0, 0, 1, 0, 0)
-        val run = assembledRun(
-          assembledEventStream(
-            Vector(suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.succeeded))),
-            closing = Some(RunClosing(at(0L), None, Some(summary)))
-          )
+        val run = builtRun(
+          Vector(suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.succeeded))),
+          closing = Vector(TestEvent.RunCompleted(None, Some(summary), None, "main", 0L))
         )
 
         When("the consolidation writes the JSON output with the output filter `c`")
-        val json = jsonOutputWith(SucceededTests)(rootOfRuns(run))
+        val json = jsonOutputWith(SucceededTests)(stateOfRuns(run))
 
         Then("the JSON output should show run 1's summary counting 1 succeeded test")
         runsOf(json, RunNumber(1), ModuleName("core.test")).map(_("summary")("testsSucceededCount")) shouldBe Vector(integer(1L))
@@ -244,7 +246,7 @@ final class OutputFiltersOnJsonOutputSpec
 
       Scenario("The JSON output records the output filters it was written with in their fixed order") {
         When("the consolidation writes the JSON output with the output filters `o` and `c`")
-        val json = jsonOutputWith(InfoMessages, SucceededTests)(consolidatedRoot())
+        val json = jsonOutputWith(InfoMessages, SucceededTests)(consolidationOf())
 
         Then("the JSON output should record the output filters `c` then `o` as applied")
         json.root("filteringCharacters") shouldBe arrayOf(text("c"), text("o"))
@@ -252,7 +254,7 @@ final class OutputFiltersOnJsonOutputSpec
 
       Scenario("The JSON output written without output filters records none") {
         When("the consolidation writes the JSON output with no output filter")
-        val json = jsonOutputWith()(consolidatedRoot())
+        val json = jsonOutputWith()(consolidationOf())
 
         Then("the JSON output should record no output filter as applied")
         json.root.get("filteringCharacters") shouldBe None

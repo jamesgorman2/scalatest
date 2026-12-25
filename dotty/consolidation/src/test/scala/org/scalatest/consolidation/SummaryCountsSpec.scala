@@ -5,7 +5,7 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class SummaryCountsSpec extends AnyWordSpec with should.Matchers with BuiltTrees {
 
-  private def countsOf(runs: AssembledRun*): SummaryCounts = SummaryCounts.of(runs)
+  private def countsOf(runs: BuiltRun*): SummaryCounts = SummaryCounts.of(stateOfRuns(runs*).modules.flatMap(_.runs))
 
   private val oneCompletedSuite: SummaryCounts = SummaryCounts.none.copy(suitesExpected = 1, completed = 1)
 
@@ -14,22 +14,23 @@ final class SummaryCountsSpec extends AnyWordSpec with should.Matchers with Buil
     "given two runs" should {
       "sum the counts of both" in {
         val first = runHolding(suiteNode("StackSpec")(testNode("pushes", BuiltExecution.succeeded)))
-        val second = runHolding(suiteNode("QueueSpec")(testNode("enqueues", BuiltExecution.endedAs(NodeOutcome.Failed))))
+        val second = runHolding(suiteNode("QueueSpec")(testNode("enqueues", endedByFailure("TestFailed"))))
         countsOf(first, second) shouldBe SummaryCounts.none.copy(suitesExpected = 2, completed = 2, testsExpected = 2, testsRun = 2, succeeded = 1, failed = 1)
       }
     }
 
     "given scopes of every outcome" should {
       "count none of them" in {
-        val scopes = Vector(None, Some(NodeOutcome.Pending), Some(NodeOutcome.Aborted), Some(NodeOutcome.NotRun))
-          .map(outcome => scopeNode("A stack", BuiltExecution(outcome = outcome))())
+        val scopes = Vector(BuiltExecution.succeeded, BuiltExecution.pending, BuiltExecution.unclosed, BuiltExecution.notRun)
+          .map(execution => scopeNode("A stack", execution)())
         countsOf(runHolding(suiteNode("StackSpec")(scopes*))) shouldBe oneCompletedSuite
       }
     }
 
-    "given a test with no outcome" should {
+    "given a test with no outcome, in a run that has not ended" should {
       "count it as expected but not run" in {
-        countsOf(runHolding(suiteNode("StackSpec")(testNode("pushes")))) shouldBe oneCompletedSuite.copy(testsExpected = 1)
+        val run = builtRun(Vector(suiteNode("StackSpec")(testNode("pushes", BuiltExecution.unclosed))), ends = false)
+        countsOf(run) shouldBe oneCompletedSuite.copy(testsExpected = 1)
       }
     }
 

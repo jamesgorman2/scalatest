@@ -1,5 +1,12 @@
 package org.scalatest.consolidation
 
+import org.scalatest.consolidation.ExecutionNodeTree.kind
+import org.scalatest.consolidation.testresults.state.ExecutionNode
+import org.scalatest.consolidation.testresults.state.Message
+import org.scalatest.consolidation.testresults.state.MessageKind
+import org.scalatest.consolidation.testresults.state.NodeKind
+import org.scalatest.consolidation.testresults.state.NodeOutcome
+
 /**
  * An output filter, which omits one kind of node or message from the output of a [[HumanReadableWriter]] or a
  * [[JsonWriter]] it is given to, as its case states below. An output argument gives an output filter by its `character`.
@@ -33,10 +40,10 @@ enum OutputFilter(val character: Char) {
   /** `r`: pending scopes. */
   case PendingScopes extends OutputFilter('r')
 
-  private[consolidation] def matches(node: AssembledNode): Boolean =
+  private[consolidation] def matches(node: ExecutionNode): Boolean =
     nodeKindAndOutcome.exists(_.matches(node))
 
-  private[consolidation] def matches(message: ProvidedMessage): Boolean =
+  private[consolidation] def matches(message: Message): Boolean =
     messageKind.contains(message.kind)
 
   private def nodeKindAndOutcome: Option[OutputFilter.NodeKindAndOutcome] =
@@ -60,6 +67,6 @@ object OutputFilter {
 
   private final case class NodeKindAndOutcome(kind: NodeKind, outcome: NodeOutcome) {
 
-    def matches(node: AssembledNode): Boolean = node.kind == kind && node.execution.outcome.contains(outcome)
+    def matches(node: ExecutionNode): Boolean = node.kind == kind && node.outcome.contains(outcome)
   }
 }

@@ -66,18 +66,17 @@ final class EnvironmentOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThe
           s"${EnglishList.of(sentVariables)}, each absent where it is not set"
       )
       And(s"testForked has run $secondTestModule")
-      When(s"scalatest/test runs core.test and $secondTestModule, writing JSON output, with -- samples.Alpha1")
-      withOneMarkingSuiteUnderMillsDaemon { build =>
+      When(s"scalatest/test runs core.test and $secondTestModule, writing JSON output, with -- -s samples.Alpha1")
+      withOneSuiteUnderMillsDaemon { build =>
         build.addToTestModule("def propagateEnv = true", forkEnvMember, testReportXmlMember)
         build.addScalaTestModule(
           secondModule,
           "def testParallelism = false",
           "def testSandboxWorkingDir = false",
           "def propagateEnv = false",
-          "def forkArgs = Task { Seq(s\"-Dmarkers=${BuildCtx.workspaceRoot / \"markers\"}\") }",
           forkEnvMember,
           testReportXmlMember,
-          "def sources = Task.Sources(BuildCtx.workspaceRoot / \"core\" / \"test\" / \"src\")"
+          "def sources = Task.Sources(mill.api.BuildCtx.workspaceRoot / \"core\" / \"test\" / \"src\")"
         )
         makeAlpha1FastSendInfo(build, sendingVariablesAndWorkingDirectory(sentVariables))
         startDaemonInAnotherEnvironment(build)
@@ -89,6 +88,7 @@ final class EnvironmentOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThe
             "-fJ",
             build.jsonOutputFile.toString,
             "--",
+            "-s",
             "samples.Alpha1"
           )
         )
@@ -111,8 +111,8 @@ final class EnvironmentOfEachWorkerSpec extends AnyFeatureSpec with GivenWhenThe
           secondModuleVariables.flatMap(_.get(workingDirectoryKey)) shouldBe testForkedWorkingDirectories
         }
 
-        And("neither module folder holds a JUnit XML report")
-        Seq("core.test", secondTestModule).flatMap(module => JUnitXmlReports.in(build.modulesFolder / module)) shouldBe empty
+        And("neither module directory holds a JUnit XML report")
+        Seq("core.test", secondTestModule).flatMap(module => JUnitXmlReports.in(build.modulesDirectory / module)) shouldBe empty
 
         And("scalatest/test succeeds")
         shouldSucceed(result)

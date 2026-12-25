@@ -1,243 +1,249 @@
 package org.scalatest.consolidation
 
-import org.scalatest.consolidation.JsonValues.{ Field, epochMillis, millis, objectOf }
-import org.scalactic.source.Position
-import org.scalatest.events.DecodedStackDepth
-import org.scalatest.events.DecodedStackFrame
-import org.scalatest.events.DecodedThrowable
-import org.scalatest.events.JsonValue
-import org.scalatest.events.LineInFile
-import org.scalatest.events.Location
-import org.scalatest.events.SeeStackDepthException
-import org.scalatest.events.StructureNode
-import org.scalatest.events.Summary
-import org.scalatest.events.TopOfClass
-import org.scalatest.events.TopOfMethod
+import org.scalatest.consolidation.ExecutionNodeTree.kind
+import org.scalatest.consolidation.ExecutionNodeTree.ownScopesAndTests
+import org.scalatest.consolidation.JsonValues.*
+import org.scalatest.consolidation.testresults.state.*
+import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
+import org.scalatest.events.*
+
+import java.time.Duration
 
 object JsonOutput {
-  extension (consolidatedRoot: ConsolidatedRoot) {
-    def toJsonValue(outputFilters: Set[OutputFilter]): JsonValue = JsonOutput.rootNode(consolidatedRoot, outputFilters)
-  }
-
   /** The root's JSON value, which records `outputFilters` under `filteringCharacters` and leaves out the nodes and messages they omit. */
-  def rootNode(root: ConsolidatedRoot, outputFilters: Set[OutputFilter]): JsonValue = {
+  def rootNode(consolidation: ConsolidationState, outputFilters: Set[OutputFilter]): JsonValue = {
     val nodeTreeFilter = new NodeTreeFilter(outputFilters)
-    objectOf(
+    val attachments = consolidation.attachments
+    (
       Vector[Field](
         "kind" -> Some(JsonValue.Text("root")),
-        "scalaTestVersion" -> Some(JsonValue.Text(Consolidation.scalaTestVersion)),
-        "buildTool" -> Some(root.buildTool.toJson),
-        "moduleSelectors" -> Some(JsonValue.Array(root.moduleSelectors.toVector.map(_.toJson))),
+        "scalaTestVersion" -> Some(JsonValue.Text(ConsolidationState.scalaTestVersion)),
+        "buildTool" -> consolidation.buildTool.someJson,
+        "moduleSelectors" -> Some(JsonValue.Array(consolidation.selectors.map(_.toJson))),
         "filteringCharacters" -> appliedOutputFiltering(outputFilters)
       ) ++
-        (failedField(root.failed) +: outcomeAndFailuresFields(root.outcome, root.attachments)) ++
-        timeFields(root.times) ++
+        (failedField(consolidation.failed) +: outcomeAndFailuresFields(consolidation.outcome, attachments)) ++
+        timeFields(consolidation.duration) ++
         Vector[Field](
-          "contents" -> Some(JsonValue.Array(root.modules.map(moduleNode(_, nodeTreeFilter)))),
-          "output" -> capturedOutputField(root.attachments)
+          "contents" -> Some(JsonValue.Array(consolidation.modules.map(moduleNode(_, nodeTreeFilter)))),
+          "output" -> capturedOutputField(attachments)
         )
-    )
+      ).toJson
   }
 
   private def appliedOutputFiltering(outputFilters: Set[OutputFilter]): Option[JsonValue] =
     nonEmptyArray(OutputFilter.values.toVector.filter(outputFilters.contains)
       .map(applied => JsonValue.Text(applied.character.toString)))
 
-  private def moduleNode(module: ConsolidatedModule, nodeTreeFilter: NodeTreeFilter): JsonValue =
-    objectOf(
+  private def moduleNode(module: ModuleState, nodeTreeFilter: NodeTreeFilter): JsonValue = {
+    val attachments = module.attachments
+    (
       Vector[Field](
         "kind" -> Some(JsonValue.Text("module")),
         "name" -> Some(JsonValue.Text(module.name.value))
       ) ++
-        (failedField(module.failed) +: outcomeAndFailuresFields(module.outcome, module.attachments)) ++
-        timeFields(module.times) ++
+        (failedField(module.failed) +: outcomeAndFailuresFields(module.outcome, attachments)) ++
+        timeFields(module.duration) ++
         Vector[Field](
           "contents" -> Some(JsonValue.Array(module.runs.map(runNode(_, nodeTreeFilter)))),
-          "output" -> capturedOutputField(module.attachments)
+          "output" -> capturedOutputField(attachments)
         )
-    )
+      ).toJson
+  }
 
   private def outcomeAndFailuresFields(outcome: Option[NodeOutcome], attachments: Attachments): Vector[Field] =
     Vector(
       "outcome" -> outcome.map(outcomeValue),
-      "failures" -> nonEmptyArray(attachments.failures.map(failure => objectOf(Vector[Field]("message" -> Some(JsonValue.Text(failure))))))
+      "reason" -> outcome.flatMap(notEndedReason),
+      failuresField(attachments.failures)
     )
+
+  private def failuresField(failures: Vector[String]): Field =
+    "failures" -> nonEmptyArray(failures.map(failure => Vector[Field]("message" -> Some(JsonValue.Text(failure))).toJson))
 
   private def failedField(failed: Boolean): Field = "failed" -> Some(JsonValue.Bool(failed))
 
-  private def capturedOutputField(attachments: Attachments): Option[JsonValue] = nonEmptyArray(attachments.output.map(capturedOutputItem))
+  private def capturedOutputField(attachments: Attachments): Option[JsonValue] =
+    nonEmptyArray(attachments.output.map(capturedOutputItem))
 
   private def timeFields(times: TimeRange): Vector[Field] =
     Vector(
-      "startedAt" -> times.startedAt.map(epochMillis),
-      "endedAt" -> times.endedAt.map(epochMillis),
-      "duration" -> times.duration.map(millis)
+      "startedAt" -> times.startedAt.map(_.toJson),
+      "endedAt" -> times.endedAt.map(_.toJson),
+      "duration" -> times.duration.map(_.toJson)
     )
 
-  private def runNode(run: ConsolidatedRun, nodeTreeFilter: NodeTreeFilter): JsonValue = {
-    val assembled = run.assembled
-    val eventStream = assembled.eventStream
-    val starting = eventStream.starting
-    val closing = eventStream.closing
-    objectOf(
-      Vector[Field](
-        "kind" -> Some(JsonValue.Text("run")),
-        "number" -> Some(JsonValue.Integer(run.number.value.toLong)),
-        "forkGroup" -> assembled.worker.map(worker => JsonValue.Integer(worker.forkGroup.position.toLong)),
-        "testCount" -> starting.map(_.testCount).filter(_ != 0).map(count => JsonValue.Integer(count.toLong)),
-        "configMap" -> starting.map(_.configMap.toJson),
-        "discovery" -> eventStream.discovery.map(_.toJson),
-        failedField(run.failed),
-        "outcome" -> run.outcome.map(outcomeValue),
-        "reason" -> run.reason.map(reasonValue),
-        "message" -> eventStream.abort.map(aborted => JsonValue.Text(aborted.message)),
-        "throwable" -> eventStream.abort.flatMap(_.throwable).map(throwableRecord),
-        "startedAt" -> eventStream.startedAt.map(epochMillis),
-        "endedAt" -> closing.map(closed => epochMillis(closed.at)),
-        "duration" -> closing.flatMap(_.duration).map(millis),
-        "summary" -> closing.flatMap(_.summary).map(_.toJson),
-        "contents" -> Some(
-          JsonValue.Array(
-            eventStream.topLevelSuites
-              .map(nodeTreeFilter.filtered)
-              .collect(toJsonValue)
-          )
-        ),
-        "output" -> nonEmptyArray(nodeTreeFilter.filtered(assembled.output).map(runOutputItem))
-      )
-    )
+  private def runNode(run: RunState, nodeTreeFilter: NodeTreeFilter): JsonValue = {
+    val start = run.start
+    val abort = run.outcome.collect { case NodeOutcome.Aborted(reported: AbortCause.Reported) => reported }
+
+    Vector[Field](
+      "kind" -> Some(JsonValue.Text("run")),
+      "number" -> Some(JsonValue.Integer(run.number.value.toLong)),
+      "forkGroup" -> run.worker.map(worker => JsonValue.Integer(worker.forkGroup.position.toLong)),
+      "testCount" -> start.map(_.testCount).filter(_ != 0).map(count => JsonValue.Integer(count.toLong)),
+      "configMap" -> start.map(_.configMap.toJson),
+      "discovery" -> run.discovery.map(discoveryValue),
+      failedField(run.failed),
+      "outcome" -> run.outcome.map(outcomeValue),
+      "reason" -> run.outcome.flatMap(runAbortReason),
+      failuresField(run.failures),
+      "message" -> abort.flatMap(_.message).map(JsonValue.Text(_)),
+      "throwable" -> abort.flatMap(_.throwable).map(throwableRecord),
+      "startedAt" -> run.duration.startedAt.map(_.toJson),
+      "endedAt" -> run.duration.endedAt.map(_.toJson),
+      "duration" -> run.reportedDuration.map(_.toJson),
+      "summary" -> run.summary.map(_.toJson),
+      "contents" -> Some(
+        JsonValue.Array(
+          run.suites
+            .map(nodeTreeFilter.filtered)
+            .collect(toJsonValue)
+        )
+      ),
+      "output" -> nonEmptyArray(nodeTreeFilter.filtered(run.output).map(runOutputItem))
+    ).toJson
+
   }
 
   private val toJsonValue: PartialFunction[FilteredNode, JsonValue] = {
     case kept: FilteredNode.Kept =>
-      val assembled = kept.node
-      val execution = assembled.execution
-      val threadName = assembled.threadName
-      val ending = execution.ending
-      objectOf(
-        Vector[Field](
-          "kind" -> Some(JsonValue.Text(assembled.kind.word)),
-          "name" -> Some(JsonValue.Text(assembled.name)),
-          "label" -> assembled.label.map(JsonValue.Text(_)),
-          "suiteId" -> assembled.suiteId.map(suiteId => JsonValue.Text(suiteId.value)),
-          "location" -> locationOf(assembled),
-          failedField(assembled.failed),
-          "outcome" -> execution.outcome.map(outcomeValue),
-          "reason" -> execution.outcome.filter(_ == NodeOutcome.NotRun).map(_ => JsonValue.Text("notRun")),
-          "message" -> ending.map(failure => JsonValue.Text(failure.message)),
-          "throwable" -> ending.flatMap(_.throwable).map(throwableRecord),
-          "startedAt" -> assembled.startedAt.map(epochMillis),
-          "endedAt" -> assembled.endedAt.map(epochMillis),
-          "duration" -> assembled.duration.map(millis),
-          "threadName" -> threadName.map(JsonValue.Text(_)),
-          "contents" -> Some(JsonValue.Array(kept.children.collect(toJsonValue))),
-          "output" -> nonEmptyArray(kept.shownMessages.map(placed => messageItem(placed.message, threadName)))
-        )
-      )
+      val node = kept.node
+      val threadName = node.threadName
+      val ending = node.outcome.flatMap(failureEndingOf)
+
+      Vector[Field](
+        "kind" -> Some(JsonValue.Text(node.kind.word)),
+        "name" -> Some(JsonValue.Text(node.name)),
+        "label" -> labelOf(node).map(JsonValue.Text(_)),
+        "suiteId" -> suiteIdOf(node).map(suiteId => JsonValue.Text(suiteId.value)),
+        "location" -> locationOf(node),
+        failedField(node.failed),
+        "outcome" -> node.outcome.map(outcomeValue),
+        "reason" -> node.outcome.flatMap(nodeAbortReason),
+        "message" -> ending.map((message, _) => JsonValue.Text(message)),
+        "throwable" -> ending.flatMap((_, throwable) => throwable).map(throwableRecord),
+        "startedAt" -> node.duration.startedAt.map(_.toJson),
+        "endedAt" -> node.duration.endedAt.map(_.toJson),
+        "duration" -> durationOf(node).map(_.toJson),
+        "threadName" -> threadName.map(JsonValue.Text(_)),
+        "contents" -> Some(JsonValue.Array(kept.children.collect(toJsonValue))),
+        "output" -> nonEmptyArray(kept.shownMessages.map(placed => messageItem(placed.message, threadName)))
+      ).toJson
+
   }
 
-  private def locationOf(assembled: AssembledNode): Option[JsonValue] =
-    assembled.node match {
-      case suite: StructureNode.Suite => Some(suiteLocation(suite, assembled.execution))
-      case _                          => assembled.eventLocation.flatMap(_.toJson)
+  private def labelOf(node: ExecutionNode): Option[String] =
+    node match {
+      case _: SuiteState     => None
+      case scope: ScopeState => Some(scope.label)
+      case test: TestState   => Some(test.label)
+    }
+
+  private def suiteIdOf(node: ExecutionNode): Option[SuiteId] =
+    node match {
+      case suite: SuiteState => Some(suite.suiteId)
+      case _                 => None
+    }
+
+  private def eventLocationOf(node: ExecutionNode): Option[Location] =
+    node match {
+      case _: SuiteState     => None
+      case scope: ScopeState => scope.location
+      case test: TestState   => test.location
+    }
+
+  private def locationOf(node: ExecutionNode): Option[JsonValue] =
+    node match {
+      case suite: SuiteState => Some(suiteLocation(suite))
+      case _                 => eventLocationOf(node).flatMap(_.someJson)
+    }
+
+  // A suite's or test's closing event carries its duration. A scope's carries none, and a node without a closing event
+  // has its duration measured up to when it was aborted.
+  private def durationOf(node: ExecutionNode): Option[Duration] =
+    node match {
+      case _: ScopeState                                          => node.duration.duration
+      case _ if node.outcome.exists(isAbortedWithoutClosingEvent) => node.duration.duration
+      case _                                                      => node.reportedDuration
+    }
+
+  private def isAbortedWithoutClosingEvent(outcome: NodeOutcome): Boolean =
+    outcome match {
+      case NodeOutcome.Aborted(cause) => cause.hasNoClosingEvent
+      case _                          => false
+    }
+
+  /** The message and throwable of the `TestFailed`, `TestCanceled` or `SuiteAborted` that closed a node. */
+  private def failureEndingOf(outcome: NodeOutcome): Option[(String, Option[DecodedThrowable])] =
+    outcome match {
+      case NodeOutcome.Failed(message, throwable, _)                          => Some((message, throwable))
+      case NodeOutcome.Canceled(message, throwable)                           => Some((message, throwable))
+      case NodeOutcome.Aborted(AbortCause.Reported(Some(message), throwable)) => Some((message, throwable))
+      case _                                                                  => None
     }
 
   private def outcomeValue(outcome: NodeOutcome): JsonValue =
     JsonValue.Text(
       outcome match {
-        case NodeOutcome.Succeeded                    => "succeeded"
-        case NodeOutcome.Failed                       => "failed"
-        case NodeOutcome.Ignored                      => "ignored"
-        case NodeOutcome.Pending                      => "pending"
-        case NodeOutcome.Canceled                     => "canceled"
-        case NodeOutcome.Aborted | NodeOutcome.NotRun => "aborted"
-        case NodeOutcome.Stopped                      => "stopped"
+        case NodeOutcome.Succeeded                       => "succeeded"
+        case _: NodeOutcome.Failed                       => "failed"
+        case NodeOutcome.Ignored                         => "ignored"
+        case NodeOutcome.Pending                         => "pending"
+        case _: NodeOutcome.Canceled                     => "canceled"
+        case _: NodeOutcome.Aborted | NodeOutcome.NotRun => "aborted"
+        case NodeOutcome.Stopped                         => "stopped"
+        case NodeOutcome.NoTestsMatched                  => "noTestsMatched"
       }
     )
 
-  private def reasonValue(reason: RunAbortReason): JsonValue =
-    JsonValue.Text(
-      reason match {
-        case RunAbortReason.ProcessFailed => "processFailed"
-      }
-    )
+  private def notEndedReason(outcome: NodeOutcome): Option[JsonValue] =
+    Option.when(outcome == NodeOutcome.Aborted(AbortCause.NotEnded))(JsonValue.Text("notEnded"))
 
-  private def suiteLocation(suite: StructureNode.Suite, execution: AssembledExecution): JsonValue = {
+  private def runAbortReason(outcome: NodeOutcome): Option[JsonValue] =
+    outcome match {
+      case NodeOutcome.Aborted(AbortCause.RunNotEnded | AbortCause.NoWorkerResult | AbortCause.NodeNotClosed) => Some(JsonValue.Text("processFailed"))
+      case _                                                                                                  => notEndedReason(outcome)
+    }
+
+  private def nodeAbortReason(outcome: NodeOutcome): Option[JsonValue] =
+    outcome match {
+      case NodeOutcome.NotRun => Some(JsonValue.Text("notRun"))
+      case _                  => notEndedReason(outcome)
+    }
+
+  private def discoveryValue(discovery: TimeRange): JsonValue =
+    Vector(
+      "startedAt" -> discovery.startedAt.map(_.toJson),
+      "duration" -> discovery.duration.map(_.toJson)
+    ).toJson
+
+  private def suiteLocation(suite: SuiteState): JsonValue = {
     // A suite's events name no file, so its location takes the file its scopes and tests share.
-    val locations = execution.ownScopesAndTests.flatMap(_.eventLocation)
-    val files = locations.map(fileFields).distinct
+    val locations = suite.ownScopesAndTests.flatMap(eventLocationOf)
+    val files = locations.map(_.fileFields).distinct
     val sharedFile = files match {
       case Vector(file) if file.nonEmpty => file
       case _                             => Vector.empty
     }
-    objectOf(("className" -> Some(JsonValue.Text(suite.className.value))) +: sharedFile)
-  }
-
-  extension (location: Location) {
-    private def toJson: Option[JsonValue] =
-      location match {
-        case TopOfClass(className)            =>
-          Some(objectOf(Vector[Field]("className" -> Some(JsonValue.Text(className)))))
-        case TopOfMethod(className, methodId) =>
-          Some(objectOf(Vector[Field]("className" -> Some(JsonValue.Text(className)), "methodId" -> Some(JsonValue.Text(methodId)))))
-        case line: LineInFile                 =>
-          Some(objectOf(fileFields(line) :+ ("lineNumber" -> Some(JsonValue.Integer(line.lineNumber.toLong)))))
-        case SeeStackDepthException           =>
-          None
-      }
-  }
-
-  private def fileFields(location: Location): Vector[Field] =
-    location match {
-      case line: LineInFile =>
-        Vector(fileField(Some(line.fileName), line.filePathname))
-      case _                =>
-        Vector.empty
-    }
-
-  private def fileField(fileName: Option[String], filePathname: Option[String]): Field =
-    filePathname
-      .filterNot(_ == Position.unfilledFilePathname)
-      .fold[Field]("fileName" -> fileName.map(JsonValue.Text(_)))(path => "filePath" -> Some(JsonValue.Text(path)))
-
-  extension (configMap: Map[String, String]) {
-    private def toJson: JsonValue =
-      JsonValue.Object(configMap.toVector.sortBy((key, _) => key).map((key, value) => key -> JsonValue.Text(value)))
-  }
-
-  extension (summary: Summary) {
-    private def toJson: JsonValue =
-      JsonValue.Object(
-        Vector(
-          "testsSucceededCount" -> summary.testsSucceededCount,
-          "testsFailedCount" -> summary.testsFailedCount,
-          "testsIgnoredCount" -> summary.testsIgnoredCount,
-          "testsPendingCount" -> summary.testsPendingCount,
-          "testsCanceledCount" -> summary.testsCanceledCount,
-          "suitesCompletedCount" -> summary.suitesCompletedCount,
-          "suitesAbortedCount" -> summary.suitesAbortedCount,
-          "scopesPendingCount" -> summary.scopesPendingCount
-        ).map((key, count) => key -> JsonValue.Integer(count.toLong))
-      )
+    (("className" -> Some(JsonValue.Text(suite.className.value))) +: sharedFile).toJson
   }
 
   private def runOutputItem(output: RunOutput): JsonValue =
     output match {
-      case RunOutput.Message(message) => messageItem(message, nodeThreadName = None)
-      case RunOutput.Captured(line)   => capturedOutputItem(line)
+      case RunOutput.Provided(message) => messageItem(message, nodeThreadName = None)
+      case RunOutput.Captured(line)    => capturedOutputItem(line)
     }
 
-  private def messageItem(message: ProvidedMessage, nodeThreadName: Option[String]): JsonValue =
-    objectOf(
-      Vector[Field](
-        "kind" -> Some(JsonValue.Text(message.kind.word)),
-        "message" -> Some(JsonValue.Text(message.text)),
-        "at" -> Some(epochMillis(message.at)),
-        "location" -> message.location.flatMap(_.toJson),
-        "throwable" -> message.throwable.map(throwableRecord),
-        "threadName" -> Option.when(!nodeThreadName.contains(message.threadName))(JsonValue.Text(message.threadName))
-      )
-    )
+  private def messageItem(message: Message, nodeThreadName: Option[String]): JsonValue =
+    Vector[Field](
+      "kind" -> Some(JsonValue.Text(message.kind.word)),
+      "message" -> Some(JsonValue.Text(message.text)),
+      "at" -> message.at.someJson,
+      "location" -> message.location.flatMap(_.someJson),
+      "throwable" -> message.throwable.map(throwableRecord),
+      "threadName" -> Option.when(!nodeThreadName.contains(message.threadName))(JsonValue.Text(message.threadName))
+    ).toJson
 
   private enum ThrowableEntry {
     case Recorded(id: Int, throwable: DecodedThrowable)
@@ -278,7 +284,7 @@ object JsonOutput {
   private def withEntryWritten(entry: ThrowableEntry, written: List[JsonValue]): List[JsonValue] =
     entry match {
       case ThrowableEntry.Ref(id)                 =>
-        objectOf(Vector[Field]("ref" -> Some(JsonValue.Integer(id.toLong)))) :: written
+        Vector[Field]("ref" -> Some(JsonValue.Integer(id.toLong))).toJson :: written
       case ThrowableEntry.Recorded(id, throwable) =>
         // Entries were visited depth-first and are written last to first, so `written` starts with the record of this
         // throwable's cause, then those of its suppressed throwables.
@@ -288,51 +294,37 @@ object JsonOutput {
     }
 
   private def recordedThrowable(id: Int, throwable: DecodedThrowable, cause: Option[JsonValue], suppressed: Vector[JsonValue]): JsonValue =
-    objectOf(
-      Vector[Field](
-        "id" -> Some(JsonValue.Integer(id.toLong)),
-        "className" -> Some(JsonValue.Text(throwable.className)),
-        "message" -> throwable.message.map(JsonValue.Text(_)),
-        "location" -> throwable.stackDepth.flatMap(failedCodeLocation),
-        "stackTrace" -> Option.when(throwable.stackDepth.isEmpty)(JsonValue.Array(throwable.stackTrace.toVector.map(_.toJson))),
-        "cause" -> cause,
-        "suppressed" -> nonEmptyArray(suppressed)
-      )
-    )
+    Vector[Field](
+      "id" -> Some(JsonValue.Integer(id.toLong)),
+      "className" -> Some(JsonValue.Text(throwable.className)),
+      "message" -> throwable.message.map(JsonValue.Text(_)),
+      "location" -> throwable.stackDepth.flatMap(failedCodeLocation),
+      "stackTrace" -> Option.when(throwable.stackDepth.isEmpty)(JsonValue.Array(throwable.stackTrace.toVector.map(_.toJson))),
+      "cause" -> cause,
+      "suppressed" -> nonEmptyArray(suppressed)
+    ).toJson
+
 
   private def failedCodeLocation(stackDepth: DecodedStackDepth): Option[JsonValue] = {
     val fields = Vector[Field](
       fileField(stackDepth.fileName, stackDepth.filePathname),
       "lineNumber" -> stackDepth.lineNumber.map(line => JsonValue.Integer(line.toLong))
     )
-    Option.when(fields.exists((_, value) => value.nonEmpty))(objectOf(fields))
+    Option.when(fields.exists((_, value) => value.nonEmpty))(fields.toJson)
   }
 
-  extension (frame: DecodedStackFrame) {
-    private def toJson: JsonValue =
-      objectOf(
-        Vector[Field](
-          "className" -> Some(JsonValue.Text(frame.className)),
-          "methodName" -> Some(JsonValue.Text(frame.methodName)),
-          "fileName" -> frame.fileName.map(JsonValue.Text(_)),
-          "lineNumber" -> frame.lineNumber.filter(_ >= 0).map(line => JsonValue.Integer(line.toLong)),
-          "isNative" -> Option.when(frame.isNative)(JsonValue.Bool(true))
-        )
-      )
-  }
-
-  private def capturedOutputItem(line: CapturedLine): JsonValue = {
+  private def capturedOutputItem(line: CapturedIO): JsonValue = {
     val (stream, text) = line match {
-      case CapturedLine.Stdout(text) => ("stdout", text)
-      case CapturedLine.Stderr(text) => ("stderr", text)
+      case CapturedIO.Stdout(text) => ("stdout", text)
+      case CapturedIO.Stderr(text) => ("stderr", text)
     }
-    objectOf(
-      Vector[Field](
-        "kind" -> Some(JsonValue.Text("stdio")),
-        "stream" -> Some(JsonValue.Text(stream)),
-        "text" -> Some(JsonValue.Text(text))
-      )
-    )
+
+    Vector[Field](
+      "kind" -> Some(JsonValue.Text("stdio")),
+      "stream" -> Some(JsonValue.Text(stream)),
+      "text" -> Some(JsonValue.Text(text))
+    ).toJson
+
   }
 
   private def nonEmptyArray(items: Vector[JsonValue]): Option[JsonValue] = Option.when(items.nonEmpty)(JsonValue.Array(items))

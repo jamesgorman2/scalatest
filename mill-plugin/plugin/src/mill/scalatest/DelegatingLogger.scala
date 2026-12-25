@@ -4,13 +4,12 @@ import mill.api.Logger
 import mill.api.SystemStreams
 
 /**
- * A logger that passes every member except `prompt` to `log`. A logger of this package overrides only the members it
- * changes, and gives its own prompt.
+ * Delegate every member except `prompt` to `log`.
  *
- * `withRedirectOutToErr` and `withOutStream` are not overridden. Mill's defaults return this logger, so its changes
- * are kept.
+ * Do not override `withRedirectOutToErr` or `withOutStream`: their defaults return this logger, which keeps a
+ * subclass's prompt.
  *
- * Not API: in this package only to implement Mill's `private[mill]` logger members.
+ * This class is in `mill.scalatest` so that it can override Mill's `private[mill]` members.
  */
 abstract class DelegatingLogger(log: Logger) extends Logger {
 

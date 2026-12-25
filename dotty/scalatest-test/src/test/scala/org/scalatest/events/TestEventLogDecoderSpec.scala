@@ -76,15 +76,15 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
 
   private def throwableIn(line: String): DecodedThrowable = {
     TestEventLogDecoder.decode(line) match {
-      case TestEventLogEvent.ScalaTestEvent(_, DecodedEvent.SuiteAborted(_, Some(throwable), _, _, _, _)) => throwable
-      case other => fail(s"the line did not decode to a SuiteAborted with a throwable: $other")
+      case TestEventLogEvent.ScalaTestEvent(_, TestEvent.SuiteAborted(_, Some(throwable), _, _, _, _)) => throwable
+      case other                                                                                       => fail(s"the line did not decode to a SuiteAborted with a throwable: $other")
     }
   }
 
   private def infoMessageIn(line: String): String = {
     TestEventLogDecoder.decode(line) match {
-      case TestEventLogEvent.ScalaTestEvent(_, DecodedEvent.InfoProvided(message, _, _, _, _)) => message
-      case other => fail(s"the line did not decode to an InfoProvided: $other")
+      case TestEventLogEvent.ScalaTestEvent(_, TestEvent.InfoMessage(message, _, _, _, _)) => message
+      case other                                                                           => fail(s"the line did not decode to an InfoProvided: $other")
     }
   }
 
@@ -181,7 +181,7 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
       "yield no node or executions for an event assigned to the run" in {
         TestEventLogDecoder.decode(
           """{"item":"event","event":"DiscoveryStarting","threadName":"main","timeStamp":1700000000000}"""
-        ) shouldBe TestEventLogEvent.ScalaTestEvent(None, DecodedEvent.DiscoveryStarting("main", timeStamp))
+        ) shouldBe TestEventLogEvent.ScalaTestEvent(None, TestEvent.DiscoveryStarting("main", timeStamp))
       }
 
       "yield an absent value for an omitted key and an empty sequence for an omitted array" in {
@@ -190,7 +190,7 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
             """"threadName":"main","timeStamp":1700000000000}"""
         ) shouldBe TestEventLogEvent.ScalaTestEvent(
           testExecution,
-          DecodedEvent.TestFailed("1 did not equal 2", Vector.empty, None, None, None, "main", timeStamp)
+          TestEvent.TestFailed("1 did not equal 2", Vector.empty, None, None, None, "main", timeStamp)
         )
       }
 
@@ -200,7 +200,7 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
             """"configMap":{"Beta":"text","alpha":"List(a, b)","zeta":"1"},"threadName":"main","timeStamp":1700000000000}"""
         ) shouldBe TestEventLogEvent.ScalaTestEvent(
           None,
-          DecodedEvent.RunStarting(3, Map("Beta" -> "text", "alpha" -> "List(a, b)", "zeta" -> "1"), None, "main", timeStamp)
+          TestEvent.RunStarting(3, Map("Beta" -> "text", "alpha" -> "List(a, b)", "zeta" -> "1"), None, "main", timeStamp)
         )
       }
 
@@ -209,22 +209,22 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
           threadAndTimeText) ->
           TestEventLogEvent.ScalaTestEvent(
             suiteExecution,
-            DecodedEvent.SuiteStarting(Some(TopOfClass("example.StackSpec")), "main", timeStamp)
+            TestEvent.SuiteStarting(Some(TopOfClass("example.StackSpec")), "main", timeStamp)
           ),
         (testEventText + """"TestStarting",""" +
           """"location":{"kind":"LineInFile","lineNumber":12,"fileName":"StackSpec.scala","filePathname":"/src/StackSpec.scala"},""" +
           threadAndTimeText) ->
           TestEventLogEvent.ScalaTestEvent(
             testExecution,
-            DecodedEvent.TestStarting(Some(LineInFile(12, "StackSpec.scala", Some("/src/StackSpec.scala"))), "main", timeStamp)
+            TestEvent.TestStarting(Some(LineInFile(12, "StackSpec.scala", Some("/src/StackSpec.scala"))), "main", timeStamp)
           ),
         (testEventText + """"TestSucceeded","duration":5,""" + lineInFileText + threadAndTimeText) ->
-          TestEventLogEvent.ScalaTestEvent(testExecution, DecodedEvent.TestSucceeded(Some(5L), lineInFile, "main", timeStamp)),
+          TestEventLogEvent.ScalaTestEvent(testExecution, TestEvent.TestSucceeded(Some(5L), lineInFile, "main", timeStamp)),
         (testEventText + """"TestFailed","message":"1 did not equal 2","analysis":["first line","second line"],""" + boomText +
           """"duration":7,"location":{"kind":"SeeStackDepthException"},""" + threadAndTimeText) ->
           TestEventLogEvent.ScalaTestEvent(
             testExecution,
-            DecodedEvent.TestFailed(
+            TestEvent.TestFailed(
               "1 did not equal 2", Vector("first line", "second line"), boom, Some(7L), Some(SeeStackDepthException), "main", timeStamp
             )
           ),
@@ -233,57 +233,57 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
           threadAndTimeText) ->
           TestEventLogEvent.ScalaTestEvent(
             testExecution,
-            DecodedEvent.TestIgnored(
+            TestEvent.TestIgnored(
               Some(TopOfMethod("example.StackSpec", "public void example.StackSpec.pop()")), "main", timeStamp
             )
           ),
         (testEventText + """"TestPending","duration":7,""" + lineInFileText + threadAndTimeText) ->
-          TestEventLogEvent.ScalaTestEvent(testExecution, DecodedEvent.TestPending(Some(7L), lineInFile, "main", timeStamp)),
+          TestEventLogEvent.ScalaTestEvent(testExecution, TestEvent.TestPending(Some(7L), lineInFile, "main", timeStamp)),
         (testEventText + """"TestCanceled","message":"the database was down",""" + boomText + """"duration":7,""" +
           lineInFileText + threadAndTimeText) ->
           TestEventLogEvent.ScalaTestEvent(
             testExecution,
-            DecodedEvent.TestCanceled("the database was down", boom, Some(7L), lineInFile, "main", timeStamp)
+            TestEvent.TestCanceled("the database was down", boom, Some(7L), lineInFile, "main", timeStamp)
           ),
         (suiteEventText + """"SuiteCompleted","duration":7,""" + lineInFileText + threadAndTimeText) ->
-          TestEventLogEvent.ScalaTestEvent(suiteExecution, DecodedEvent.SuiteCompleted(Some(7L), lineInFile, "main", timeStamp)),
+          TestEventLogEvent.ScalaTestEvent(suiteExecution, TestEvent.SuiteCompleted(Some(7L), lineInFile, "main", timeStamp)),
         (suiteEventText + """"SuiteAborted","message":"the suite aborted",""" + boomText + """"duration":7,""" +
           lineInFileText + threadAndTimeText) ->
           TestEventLogEvent.ScalaTestEvent(
             suiteExecution,
-            DecodedEvent.SuiteAborted("the suite aborted", boom, Some(7L), lineInFile, "main", timeStamp)
+            TestEvent.SuiteAborted("the suite aborted", boom, Some(7L), lineInFile, "main", timeStamp)
           ),
         (runEventText + """"RunStarting","testCount":3,"configMap":{"key":"value"},""" + lineInFileText + threadAndTimeText) ->
           TestEventLogEvent.ScalaTestEvent(
             None,
-            DecodedEvent.RunStarting(3, Map("key" -> "value"), lineInFile, "main", timeStamp)
+            TestEvent.RunStarting(3, Map("key" -> "value"), lineInFile, "main", timeStamp)
           ),
         (runEventText + """"RunCompleted","duration":7,""" + summaryText + lineInFileText + threadAndTimeText) ->
-          TestEventLogEvent.ScalaTestEvent(None, DecodedEvent.RunCompleted(Some(7L), Some(summary), lineInFile, "main", timeStamp)),
+          TestEventLogEvent.ScalaTestEvent(None, TestEvent.RunCompleted(Some(7L), Some(summary), lineInFile, "main", timeStamp)),
         (runEventText + """"RunStopped","duration":7,""" + summaryText + lineInFileText + threadAndTimeText) ->
-          TestEventLogEvent.ScalaTestEvent(None, DecodedEvent.RunStopped(Some(7L), Some(summary), lineInFile, "main", timeStamp)),
+          TestEventLogEvent.ScalaTestEvent(None, TestEvent.RunStopped(Some(7L), Some(summary), lineInFile, "main", timeStamp)),
         (runEventText + """"RunAborted","message":"the run aborted",""" + boomText + """"duration":7,""" + summaryText +
           lineInFileText + threadAndTimeText) ->
           TestEventLogEvent.ScalaTestEvent(
             None,
-            DecodedEvent.RunAborted("the run aborted", boom, Some(7L), Some(summary), lineInFile, "main", timeStamp)
+            TestEvent.RunAborted("the run aborted", boom, Some(7L), Some(summary), lineInFile, "main", timeStamp)
           ),
         (testEventText + """"InfoProvided","message":"some info",""" + boomText + lineInFileText + threadAndTimeText) ->
-          TestEventLogEvent.ScalaTestEvent(testExecution, DecodedEvent.InfoProvided("some info", boom, lineInFile, "main", timeStamp)),
+          TestEventLogEvent.ScalaTestEvent(testExecution, TestEvent.InfoMessage("some info", boom, lineInFile, "main", timeStamp)),
         (testEventText + """"AlertProvided","message":"an alert",""" + boomText + lineInFileText + threadAndTimeText) ->
-          TestEventLogEvent.ScalaTestEvent(testExecution, DecodedEvent.AlertProvided("an alert", boom, lineInFile, "main", timeStamp)),
+          TestEventLogEvent.ScalaTestEvent(testExecution, TestEvent.AlertMessage("an alert", boom, lineInFile, "main", timeStamp)),
         (testEventText + """"NoteProvided","message":"a note",""" + boomText + lineInFileText + threadAndTimeText) ->
-          TestEventLogEvent.ScalaTestEvent(testExecution, DecodedEvent.NoteProvided("a note", boom, lineInFile, "main", timeStamp)),
+          TestEventLogEvent.ScalaTestEvent(testExecution, TestEvent.Note("a note", boom, lineInFile, "main", timeStamp)),
         (testEventText + """"MarkupProvided","text":"*markup*",""" + lineInFileText + threadAndTimeText) ->
-          TestEventLogEvent.ScalaTestEvent(testExecution, DecodedEvent.MarkupProvided("*markup*", lineInFile, "main", timeStamp)),
+          TestEventLogEvent.ScalaTestEvent(testExecution, TestEvent.Markup("*markup*", lineInFile, "main", timeStamp)),
         (testEventText + """"ScopeOpened",""" + lineInFileText + threadAndTimeText) ->
-          TestEventLogEvent.ScalaTestEvent(testExecution, DecodedEvent.ScopeOpened(lineInFile, "main", timeStamp)),
+          TestEventLogEvent.ScalaTestEvent(testExecution, TestEvent.ScopeOpened(lineInFile, "main", timeStamp)),
         (testEventText + """"ScopeClosed",""" + lineInFileText + threadAndTimeText) ->
-          TestEventLogEvent.ScalaTestEvent(testExecution, DecodedEvent.ScopeClosed(lineInFile, "main", timeStamp)),
+          TestEventLogEvent.ScalaTestEvent(testExecution, TestEvent.ScopeClosed(lineInFile, "main", timeStamp)),
         (testEventText + """"ScopePending",""" + lineInFileText + threadAndTimeText) ->
-          TestEventLogEvent.ScalaTestEvent(testExecution, DecodedEvent.ScopePending(lineInFile, "main", timeStamp)),
+          TestEventLogEvent.ScalaTestEvent(testExecution, TestEvent.ScopePending(lineInFile, "main", timeStamp)),
         (runEventText + """"DiscoveryCompleted","duration":7,""" + threadAndTimeText) ->
-          TestEventLogEvent.ScalaTestEvent(None, DecodedEvent.DiscoveryCompleted(Some(7L), "main", timeStamp))
+          TestEventLogEvent.ScalaTestEvent(None, TestEvent.DiscoveryCompleted(Some(7L), "main", timeStamp))
       )
 
       linesHoldingEveryKeyOfAnEventClass.foreach { case (line, expectedEvent) =>
@@ -315,7 +315,7 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
       "yield one a Double cannot hold exactly" in {
         TestEventLogDecoder.decode(
           """{"item":"event","event":"DiscoveryStarting","threadName":"main","timeStamp":9007199254740993}"""
-        ) shouldBe TestEventLogEvent.ScalaTestEvent(None, DecodedEvent.DiscoveryStarting("main", 9007199254740993L))
+        ) shouldBe TestEventLogEvent.ScalaTestEvent(None, TestEvent.DiscoveryStarting("main", 9007199254740993L))
       }
       "yield the largest and the smallest Long" in {
         TestEventLogDecoder.decode("""{"item":"runStarted","pid":9223372036854775807,"startTime":"1970-01-01T00:00:00Z"}""") shouldBe

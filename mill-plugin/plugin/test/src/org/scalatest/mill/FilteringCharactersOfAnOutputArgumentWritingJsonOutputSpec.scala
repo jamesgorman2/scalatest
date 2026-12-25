@@ -1,23 +1,27 @@
 package org.scalatest.mill
 
-import java.nio.file.Path
 import org.scalatest.Assertion
 import org.scalatest.GivenWhenThen
-import org.scalatest.consolidation.Consolidation
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.OutputFilter
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
+import org.scalatest.mill.arguments.ConsolidationArguments
+import org.scalatest.mill.arguments.ConsolidationReporterArgument
+import org.scalatest.mill.arguments.ConsolidationReporterArgument.HumanReadable
+import org.scalatest.mill.arguments.ConsolidationReporterArgument.Json
+import org.scalatest.mill.filesystem.FilesystemTest
 
+@FilesystemTest
 final class FilteringCharactersOfAnOutputArgumentWritingJsonOutputSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers {
 
-  private val passed: Path = Path.of("passed.json")
+  private val passed: String = "passed.json"
 
-  private final case class OtherOutput(description: String, argument: String, letter: OutputLetter, file: Path, shouldShowTestPushes: String => Assertion)
+  private final case class OtherOutput(description: String, reporter: ConsolidationReporterArgument, file: String, shouldShowTestPushes: String => Assertion)
 
   private val otherOutputs: Seq[OtherOutput] = Seq(
-    OtherOutput("JSON output", "-fJ", OutputLetter.Json, Path.of("all.json"), jsonShouldShowTestPushes),
-    OtherOutput("human-readable output", "-fH", OutputLetter.HumanReadable, Path.of("tests.txt"), humanReadableShouldShowTestPushes)
+    OtherOutput("JSON output", Json(Set.empty), "all.json", jsonShouldShowTestPushes),
+    OtherOutput("human-readable output", HumanReadable(Set.empty, Set.empty), "tests.txt", humanReadableShouldShowTestPushes)
   )
 
   private def jsonShouldShowTestPushes(text: String): Assertion = testsNamedPushesIn(text) should not be empty
@@ -27,33 +31,46 @@ final class FilteringCharactersOfAnOutputArgumentWritingJsonOutputSpec extends A
   private def humanReadableShouldShowTestPushes(text: String): Assertion =
     HumanReadableLines.withoutColourOrIndent(text.linesIterator.toSeq) should contain("- pushes")
 
-  private def givenTheBackground(): (Consolidation, OutputFile) = {
+  private def givenTheBackground(): (ConsolidationUnderTest, ConsolidationArguments) = {
     Given("test `pushes` of suite `StackSpec` succeeded")
-    val consolidation = new ConsolidationUnderTest().consolidation
-    SampleSuite.addRun(consolidation, ModuleName("core.test"), Seq(SampleSuite("StackSpec", Seq(SampleTest("pushes")))))
+    val consolidation = new ConsolidationUnderTest
+    val run = consolidation.module(ModuleName("core.test")).addRun(None)
+    new SucceedingSuite("samples.StackSpec", Seq("pushes")).addTo(run)
+    run.end()
 
     And("Priya's evaluation of `scalatest/test` writes JSON output to `passed.json` with the filtering character `c`")
-    (consolidation, OutputFile("-fJc", OutputCharacters(Set(OutputLetter.Json), outputFilters = Set(OutputFilter.SucceededTests)), passed))
+    (consolidation, ConsolidationArguments().withFileOutput(Json(Set(OutputFilter.SucceededTests)), os.FilePath(passed)))
   }
+
+  private def writeOutputs(consolidation: ConsolidationUnderTest, arguments: ConsolidationArguments, workspace: os.Path): Unit =
+    arguments.writers(new RecordingWriter, workspace) match {
+      case Right((files, _, resultWriters)) =>
+        try {
+          resultWriters.write(consolidation.end())
+        } finally {
+          files.close()
+        }
+      case Left(failure) => fail(failure.message)
+    }
 
   Feature("Filtering characters of an output argument writing JSON output") {
 
     otherOutputs.foreach { other =>
       Scenario(s"The ${other.description} in another file keeps the test that `passed.json` omits") {
-        val (consolidation, passedFile) = givenTheBackground()
-        And(s"Priya's evaluation of `scalatest/test` writes ${other.description} to `${other.file}` with no filtering character")
-        val otherFile = OutputFile(other.argument, OutputCharacters(Set(other.letter)), other.file)
+        TemporaryFolder.within("filtering-characters") { workspace =>
+          val (consolidation, passedArguments) = givenTheBackground()
+          And(s"Priya's evaluation of `scalatest/test` writes ${other.description} to `${other.file}` with no filtering character")
+          val arguments = passedArguments.withFileOutput(other.reporter, os.FilePath(other.file))
 
-        When("Priya's evaluation of `scalatest/test` writes its outputs")
-        val targets = new RecordingOutputTargets
-        val files = new ConsolidatedOutputFiles(Seq(passedFile, otherFile), targets.at, "\n", write => write)
-        consolidation.end().write(files.writers)
+          When("Priya's evaluation of `scalatest/test` writes its outputs")
+          writeOutputs(consolidation, arguments, workspace)
 
-        Then("`passed.json` should not show test `pushes`")
-        testsNamedPushesIn(targets.written(passed)) shouldBe empty
+          Then("`passed.json` should not show test `pushes`")
+          testsNamedPushesIn(os.read(workspace / passed)) shouldBe empty
 
-        And(s"`${other.file}` should show test `pushes`")
-        other.shouldShowTestPushes(targets.written(other.file))
+          And(s"`${other.file}` should show test `pushes`")
+          other.shouldShowTestPushes(os.read(workspace / other.file))
+        }
       }
     }
   }

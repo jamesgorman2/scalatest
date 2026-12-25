@@ -1,7 +1,7 @@
 package org.scalatest.consolidation
 
 import java.nio.file.Path
-import org.scalatest.tools.TestEventLogArgument
+import org.scalatest.arguments.TestEventLogFileArgument
 
 /** The ScalaTest runner argument that makes a run write its test event log. */
 object RunnerArgument {
@@ -15,6 +15,6 @@ object RunnerArgument {
    */
   def forEventLogFile(eventLogFile: Path): Seq[String] = {
     require(eventLogFile.isAbsolute, s"the event log file's path must be absolute, but was $eventLogFile")
-    TestEventLogArgument.forFile(eventLogFile.toString)
+    TestEventLogFileArgument(eventLogFile.toString).args
   }
 }

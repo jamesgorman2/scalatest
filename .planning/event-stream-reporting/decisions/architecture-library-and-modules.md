@@ -67,27 +67,11 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 ## The consolidation library, not the Mill plugin, decides whether `scalatest/test` has failed.
 
-**Alternatives** Having the **Decode** handle expose each event's facts, so that the plugin derives the result, repeats in the plugin the rules by which the library decides how each run ended (`../SPECIFICATION.md` R-098d, R-102), and widens what the plugin sees of core's events.
+**Alternatives** Having `RunEvent` expose each event's facts, so that the plugin derives the result, repeats in the plugin the rules by which the library decides how each run ended (`../SPECIFICATION.md` R-098d, R-102), and widens what the plugin sees of core's events.
 
 **Reasoning** For its output the library already decides whether each node failed (`../SPECIFICATION.md` R-046c), which is all that R-137 turns on. Deciding R-137 there keeps one reading of the rule by which a node fails, so the result of `scalatest/test` cannot disagree with the output, and the plugin does not derive a result from any event.
 
-**Costs** The library does more than write output, and the result of `scalatest/test` rests on library state the plugin cannot inspect.
-
-**Settled by** [How does the test command learn whether a run reported a failure, and whether its stream ended without a runEnded event?](https://github.com/jamesgorman2/scalatest/issues/103).
-
----
-
-## The library gives the consolidation state as a synchronous read of four states, available from **Start**.
-
-**Alternatives**
-
-- **End** returning the result alone leaves `--halt-on-failure` (`../SPECIFICATION.md` R-055) unable to learn of a failure while runs are still going.
-- A Boolean reads as passed before **End**, where false means only that nothing has failed yet.
-- A value that resolves once, on the first failure or at **End**, cannot tell failed and still open from failed and ended, and, as a future, needs a dependency or callbacks that the library does not have.
-
-**Reasoning** Whether the consolidation has ended and whether anything has failed are independent facts, so four states carry both. One read then serves the result of `scalatest/test` after **End** and `--halt-on-failure`'s check while runs are still going. A plain read asks nothing of the library but the state it already keeps.
-
-**Costs** A caller can only poll: `--halt-on-failure` learns of a failure when it next reads the state, before it starts a module's tests, not when the failure happens.
+**Costs** The library does more than write output.
 
 **Settled by** [How does the test command learn whether a run reported a failure, and whether its stream ended without a runEnded event?](https://github.com/jamesgorman2/scalatest/issues/103).
 
@@ -114,7 +98,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 **Alternatives**
 
 - Writing the root's and a module's times into a run's test event log ties them to one run, though a module can have several runs or none, and the root is outside every run.
-- The caller passing each time as a value, to **Start**, **End** and an operation that times a module, leaves the library's timing set by whatever the caller passes, so a test cannot drive and check that timing through the library itself.
+- The caller passing each time as a value, in the calls that start and end the consolidation and each module, leaves the library's timing set by whatever the caller passes, so a test cannot drive and check that timing through the library itself.
 
 **Reasoning** Only `scalatest/test` sees when the consolidation and each module's tests start and end, and `scalatest/test` is the library's caller. The library reads the caller's clock in the operations the caller calls at those moments, so the test event log stays a record of one run alone, and a test drives the library's timing through the clock that the test gives the library.
 
@@ -129,17 +113,17 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 ## The consolidation library, not Mill's per-worker results, tells `scalatest/test` whether a test result reached a module.
 
-**Alternatives** Reading the results that Mill's test-runner subprocess call returns for each worker, from the worker's `out.json`, keeps a second source of test facts beside the consolidation for one check: whether `mill.javalib.TestModuleUtil.runTests` finds no test result while selectors were given (`com.lihaoyi:mill-libs-javalib_3:1.3.1`).
+**Alternatives** Reading the results that Mill's test-runner subprocess call returns for each worker, from the worker's `out.json`, keeps a second source of test facts beside the consolidation for one check: whether the module gave a test result.
 
-**Reasoning** The library already knows from each run's event stream which tests and suites the run reported, so it answers whether any of them reached a module without a second reading of the module's runs. The plugin attaches the failure `testOnly` fails with to the module from that answer, so the consolidation state still decides the result of `scalatest/test` (`../SPECIFICATION.md` R-053a, R-137).
+**Reasoning** The library already knows from each run's event stream which tests and suites the run reported, so it answers whether any of them reached a module without a second reading of the module's runs. From that answer the plugin attaches a failure to a module that gave no test result, or records that no tests matched in it, so the module's node in the consolidation still shows whether the module failed (`../SPECIFICATION.md` R-098e, R-178).
 
-**Costs** The answer can differ from `testOnly`'s: where ScalaTest's `SuiteSortingReporter` drops a helper suite's events before they reach Mill, the library can count a test result where `testOnly` sees none, so `scalatest/test` passes where `testOnly` fails.
+**Costs** The answer can differ from the one Mill's results give: where ScalaTest's `SuiteSortingReporter` drops a helper suite's events before they reach Mill, the library can count a test result where Mill's results have none, so `scalatest/test` can pass a module where Mill's `testOnly` fails it.
 
 **Settled by** [Class globs and framework arguments - Where the no-test-result check reads from](https://github.com/jamesgorman2/scalatest/issues/218).
 
 ---
 
-## Consolidation decides each node's outcome, and whether the node failed, as it builds the node, and the writers only write them.
+## The consolidation state gives each node's outcome, and whether the node failed, and the writers only write them.
 
 **Alternatives** Leaving the writers to derive the outcome from a node's failures, and whether a node failed from the nodes below it, states each rule once in each writer and leaves a caller nothing to read but an output.
 
@@ -154,20 +138,28 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 ---
 
-## A caller reads the outcome of the root and of each module, and whether each failed, from **Read the root**.
+## The library gives its whole state as an immutable snapshot, which a caller can read at any time without waiting for writes.
 
 **Alternatives**
 
-- A separate read on the consolidation states the outcome rule and the rule by which a node fails a second time, so what a caller reads could differ from what is written.
+- Giving the state only once the consolidation has ended leaves `scalatest/test` unable to learn, while other modules' tests are still running, whether a module has failed or has a test result (`../SPECIFICATION.md` R-178, R-184).
+- One Boolean for the result reads as passed before the consolidation ends, where false means only that nothing has failed yet.
+- A separate read for each fact, such as a module's outcome, states the outcome rule and the rule by which a node fails a second time, so what a caller reads could differ from what is written.
+- Reads that take the consolidation's lock wait for writes in progress, and a writer that takes it stops every run from being recorded while it writes.
 - Reading the JSON output proves the JSON writer, which library tests already prove, not the consolidation's state that `../SPECIFICATION.md` R-098e and R-046c govern.
 
-**Reasoning** **Read the root** already builds the one tree that every output is written from, and each node in that tree carries its outcome, and whether it failed, as Consolidation decides them. What a caller reads is therefore what the outputs show.
+**Reasoning** Every output is written from the same `ConsolidationState` that a caller reads, and each node in it gives its outcome and whether it failed, so what a caller reads is what the outputs show. Whether the consolidation has ended and whether anything has failed are independent facts, so the state gives each on its own. A snapshot does not change, so every fact that a caller reads from one agrees with the others, whatever is recorded meanwhile.
 
-**Costs** `ConsolidatedRoot`, `ConsolidatedModule` and `NodeOutcome` join the library's public API. That API then fixes every node's outcome values, `NodeOutcome.NotRun` and `NodeOutcome.Stopped` included, and not only those of the root and a module.
+**Costs**
+
+- `ConsolidationState`, every node's state type and `NodeOutcome` are in the library's public API. That API then fixes every node's outcome values, `NodeOutcome.NotRun` and `NodeOutcome.Stopped` included, and not only those of the root and a module.
+- A snapshot can be out of date as soon as it is read, so a caller that must check and write in one step needs an operation of the library's own, as `ConsolidationStateBuilder.addToModuleOrRoot` is.
+- A read after a write builds the state again. The library reuses the state of each run that has not changed, but builds a changed run's suites again.
 
 **Settled by**
 
 - [Which acceptance criteria that existing tests already prove does the spec keep?](https://github.com/jamesgorman2/scalatest/issues/356).
 - [When does a node fail?](https://github.com/jamesgorman2/scalatest/issues/358).
+- per conversation
 
 ---

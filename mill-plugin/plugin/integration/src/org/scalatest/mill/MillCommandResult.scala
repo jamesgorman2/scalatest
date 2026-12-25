@@ -30,8 +30,6 @@ final case class MillCommandResult(eval: IntegrationTester.EvalResult) {
 
   def colourMarkedTreeLines: Seq[String] = colourMarkedHumanReadableLines.take(prefixedTreeLines.size)
 
-  def summaryLine: Option[String] = prefixedSummaryLine.map(MillCommandResult.withoutMillPrefix)
-
   def summaryLinesAnywhereOnTheConsole: Seq[String] =
     consoleLines.map(MillCommandResult.withoutMillPrefix).filter(MillCommandResult.isSummaryLine)
 

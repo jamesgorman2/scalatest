@@ -4,9 +4,9 @@ import java.io.ByteArrayOutputStream
 import mill.api.Logger
 
 /**
- * A prompt that passes every member to `parent`. A prompt of this package overrides only the members it changes.
+ * Delegate every member to `parent`.
  *
- * Not API: in this package only to implement Mill's `private[mill]` prompt members.
+ * This class is in `mill.scalatest` so that it can override Mill's `private[mill]` members.
  */
 abstract class DelegatingPrompt(parent: Logger.Prompt) extends Logger.Prompt {
 

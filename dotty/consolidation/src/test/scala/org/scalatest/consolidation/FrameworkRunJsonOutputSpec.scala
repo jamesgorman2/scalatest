@@ -4,6 +4,7 @@ import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.testresults.state.NodeKind
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import scala.util.Try

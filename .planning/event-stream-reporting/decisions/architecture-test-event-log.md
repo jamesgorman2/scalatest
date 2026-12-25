@@ -117,7 +117,7 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 
 **Reasoning** The run events already reach the emitter by the hand-off for events sent outside every structure wrapper (`architecture-test-structure.md` "Events sent outside every structure wrapper reach the emitter…"), so the emitter writes them like any other ScalaTest event assigned to the run. The `runEnded` event does not need a run event, so a run whose runner sends none still ends (`../ARCHITECTURE-APIS.md` § The emitter and the Mill plugin).
 
-**Costs** A run whose event stream contains its closing run event but no `runEnded` event does not finish, though that event says how it ended. This happens when the `runEnded` event is torn or the process dies between the two writes.
+**Costs** Two events can say how a run ended: its closing run event and its `runEnded` event. The library takes the first closing run event and, only where none arrived, the `runEnded` event (`../ARCHITECTURE-APIS.md` § The emitter and the Mill plugin, "What the library takes"). A run whose process dies between the two writes, or whose `runEnded` event is torn, therefore has the ending that its closing run event reported.
 
 **Settled by** [What is the test event log's format: its framing, its encoding, and how it carries the run's own state, throwables and the events of item 3?](https://github.com/jamesgorman2/scalatest/issues/67).
 
@@ -159,7 +159,7 @@ Decisions behind `../ARCHITECTURE.md` on the test event log's format and codec, 
 
 **Reasoning** A shared `Stopper` keeps the suites not yet started from starting, as `Runner` does, and lets `done` send `RunStopped`, which the emitter writes as a stopped run. `../SPECIFICATION.md` R-051 requires only that the build tool still receives test-interface events with the emitter on, not that they are the events it receives with the emitter off. With the emitter off each suite keeps its own `Stopper`, so `../SPECIFICATION.md` R-150 to R-152 hold.
 
-**Costs** After a stop, the build tool does not receive test-interface events for the run's suites that had not started. A JVM worker whose run was stopped goes on claiming classes from Mill's test queue and runs none of them, so the library must report each such class as not run (`../ARCHITECTURE-MODULES.md` § Consolidation library, Runs that do not complete).
+**Costs** After a stop, the build tool does not receive test-interface events for the run's suites that had not started. A JVM worker whose run was stopped goes on claiming classes from Mill's test queue and runs none of them, so the library must report each such class as not run (`../ARCHITECTURE-MODULES.md` § Consolidation library, Consolidation state; `../ROADMAP.md` feature 8).
 
 **Settled by** [Formatting, filtering and human-readable output to a file](https://github.com/jamesgorman2/scalatest/issues/269).
 

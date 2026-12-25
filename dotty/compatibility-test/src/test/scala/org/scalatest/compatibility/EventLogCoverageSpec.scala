@@ -1,6 +1,6 @@
 package org.scalatest.compatibility
 
-import org.scalatest.events.DecodedEvent
+import org.scalatest.events.TestEvent
 import org.scalatest.events.NodeExecution
 import org.scalatest.events.NodeId
 import org.scalatest.events.NodePlace
@@ -15,9 +15,9 @@ final class EventLogCoverageSpec extends AnyWordSpec with Matchers {
   private val suite = NodeExecution(NodeId(Vector(NodePlace.Suite(SuiteId("s"), 0))), Vector(1))
   private val test = NodeExecution(NodeId(Vector(NodePlace.Suite(SuiteId("s"), 0), NodePlace.Test(TestName("t")))), Vector(1, 1))
 
-  private val suiteStarting = new TestEventLogEvent.ScalaTestEvent(Some(suite), DecodedEvent.SuiteStarting(None, "main", 1L))
-  private val testStarting = new TestEventLogEvent.ScalaTestEvent(Some(test), DecodedEvent.TestStarting(None, "main", 2L))
-  private val infoProvided = new TestEventLogEvent.ScalaTestEvent(Some(test), DecodedEvent.InfoProvided("checked", None, None, "main", 3L))
+  private val suiteStarting = new TestEventLogEvent.ScalaTestEvent(Some(suite), TestEvent.SuiteStarting(None, "main", 1L))
+  private val testStarting = new TestEventLogEvent.ScalaTestEvent(Some(test), TestEvent.TestStarting(None, "main", 2L))
+  private val infoProvided = new TestEventLogEvent.ScalaTestEvent(Some(test), TestEvent.InfoMessage("checked", None, None, "main", 3L))
 
   "An event of the event log" should {
     "be written with its node and every field" in {
@@ -47,7 +47,7 @@ final class EventLogCoverageSpec extends AnyWordSpec with Matchers {
     "in the event log in each suite's order, though not the run's" should {
       val otherSuiteStarting = new TestEventLogEvent.ScalaTestEvent(
         Some(NodeExecution(NodeId(Vector(NodePlace.Suite(SuiteId("other"), 0))), Vector(1))),
-        DecodedEvent.SuiteStarting(None, "main", 0L)
+        TestEvent.SuiteStarting(None, "main", 0L)
       )
       val receivedFromTwoSuites = received :+ ("received " + EventLogFields.of(otherSuiteStarting, withTimeStamp = true))
 
@@ -64,7 +64,7 @@ final class EventLogCoverageSpec extends AnyWordSpec with Matchers {
   "The suites' starts" when {
     val otherSuiteStarting = new TestEventLogEvent.ScalaTestEvent(
       Some(NodeExecution(NodeId(Vector(NodePlace.Suite(SuiteId("other"), 0))), Vector(1))),
-      DecodedEvent.SuiteStarting(None, "main", 4L)
+      TestEvent.SuiteStarting(None, "main", 4L)
     )
     val received = List(suiteStarting, testStarting, otherSuiteStarting).map(event => "received " + EventLogFields.of(event, withTimeStamp = true))
 
@@ -85,7 +85,7 @@ final class EventLogCoverageSpec extends AnyWordSpec with Matchers {
 
     "in the event log with another timestamp" should {
       "be covered" in {
-        val calledEarlier = infoProvided.copy(event = DecodedEvent.InfoProvided("checked", None, None, "main", 0L))
+        val calledEarlier = infoProvided.copy(event = TestEvent.InfoMessage("checked", None, None, "main", 0L))
         EventLogCoverage.missingEvents(recorded, List(calledEarlier), EmitterOrder.AcrossTheRun) shouldBe Nil
       }
     }

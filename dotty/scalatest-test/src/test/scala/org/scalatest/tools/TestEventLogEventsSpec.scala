@@ -4,7 +4,7 @@ import java.nio.file.Paths
 import scala.util.Try
 import org.scalatest.GivenWhenThen
 import org.scalatest.events.AlertProvided
-import org.scalatest.events.DecodedEvent
+import org.scalatest.events.TestEvent
 import org.scalatest.events.DecodedThrowable
 import org.scalatest.events.Event
 import org.scalatest.events.EventLogComparison
@@ -36,7 +36,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
 
   private final case class RunWithEventLog(reported: Vector[Event], linesOfTestEvents: Vector[String], messageCallTimes: Vector[(Long, Long)]) {
 
-    lazy val decodedTestEvents: Vector[DecodedEvent] =
+    lazy val decodedTestEvents: Vector[TestEvent] =
       linesOfTestEvents.map(TestEventLogDecoder.decode).collect { case TestEventLogEvent.ScalaTestEvent(_, event) => event }
   }
 
@@ -89,7 +89,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
     reported.collectFirst { case failed: TestFailed => failed }.getOrElse(fail("the reporters were told of no TestFailed"))
 
   private def throwableOfTestFailed(runWithEventLog: RunWithEventLog): DecodedThrowable =
-    runWithEventLog.decodedTestEvents.collectFirst { case failed: DecodedEvent.TestFailed => failed.throwable }.flatten.getOrElse(fail("no TestFailed holds a throwable"))
+    runWithEventLog.decodedTestEvents.collectFirst { case failed: TestEvent.TestFailed => failed.throwable }.flatten.getOrElse(fail("no TestFailed holds a throwable"))
 
   private def eventScenario(
     scenario: String,
@@ -155,10 +155,10 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
   private def messageTimeStampsArePlacedInTheirCalls(runWithEventLog: RunWithEventLog): Unit = {
     And("each message's timestamp is the time the test called it")
     val timeStamps = runWithEventLog.decodedTestEvents.collect {
-      case info: DecodedEvent.InfoProvided => info.timeStamp
-      case note: DecodedEvent.NoteProvided => note.timeStamp
-      case alert: DecodedEvent.AlertProvided => alert.timeStamp
-      case markup: DecodedEvent.MarkupProvided => markup.timeStamp
+      case info: TestEvent.InfoMessage   => info.timeStamp
+      case note: TestEvent.Note          => note.timeStamp
+      case alert: TestEvent.AlertMessage => alert.timeStamp
+      case markup: TestEvent.Markup      => markup.timeStamp
     }
     val callTimes = runWithEventLog.messageCallTimes
     callTimes should have size 4
@@ -322,7 +322,7 @@ final class TestEventLogEventsSpec extends AnyFeatureSpec with GivenWhenThen wit
       linesOfFailSuite("samples.AnalysisFailSuite", s""""analysis":["${AnalysisFailure.analysis}"],"""),
       { runWithEventLog =>
         And("the analysis is the analysis that the TestFailed the emitter receives for the test carries, which the recording reporter receives too")
-        val logged = runWithEventLog.decodedTestEvents.collectFirst { case failed: DecodedEvent.TestFailed => failed.analysis }
+        val logged = runWithEventLog.decodedTestEvents.collectFirst { case failed: TestEvent.TestFailed => failed.analysis }
         logged shouldBe Some(testFailedOf(runWithEventLog.reported).analysis)
       }
     )

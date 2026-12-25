@@ -1,20 +1,20 @@
 package org.scalatest.consolidation
 
+import org.scalatest.consolidation.testresults.state.Attachments
 import org.scalatest.events.RunOutcome
+import org.scalatest.events.TestRunPart
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
 final class HumanReadableOutputSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns {
 
   private def moduleFailureLinesOf(failure: String): Vector[String] =
-    outputOfModule(consolidatedModule(runs = Vector.empty, outcome = Some(NodeOutcome.Aborted), attachments = Attachments(Vector(failure), Vector.empty)))
-      .plainTreeLines
-      .drop(2)
+    outputOfModule(builtModule(runs = Vector.empty, attachments = Attachments(Vector(failure), Vector.empty))).plainTreeLines.drop(2)
 
   private def colouredLinesOfRootWith(attachments: Attachments): Vector[String] =
-    outputOfModule(consolidatedModule(), rootAttachments = attachments).unindentedTreeLines
+    outputOfModule(builtModule(), rootAttachments = attachments).unindentedTreeLines
 
-  private def colouredLinesOfRun(run: AssembledRun): Vector[String] = outputOfRuns(run).unindentedTreeLines
+  private def colouredLinesOfRun(run: BuiltRun): Vector[String] = outputOfRuns(run).unindentedTreeLines
 
   private def colouredLinesOfTestWithMessage(message: String): Vector[String] =
     outputOfRunHolding(suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.succeeded.withMessages(providedMessage(message))))).unindentedTreeLines
@@ -56,9 +56,10 @@ final class HumanReadableOutputSpec extends AnyWordSpec with should.Matchers wit
     }
   }
 
-  "A test with no outcome" should {
+  "A test with no outcome, in a run still running" should {
     "show its label alone, in green" in {
-      outputOfRunHolding(suiteNode("CalculatorSuite")(testNode("adds"))).unindentedTreeLines should contain("{green}- adds{reset}")
+      val run = builtRun(Vector(suiteNode("CalculatorSuite", BuiltExecution.unclosed)(testNode("adds", BuiltExecution.unclosed))), ending = None, ends = false)
+      outputOfRuns(run).unindentedTreeLines should contain("{green}- adds{reset}")
     }
   }
 
@@ -73,19 +74,19 @@ final class HumanReadableOutputSpec extends AnyWordSpec with should.Matchers wit
 
   "The line of a module" should {
     "be cyan" in {
-      outputOfModule(consolidatedModule()).unindentedTreeLines should contain("{cyan}[core.test]{reset}")
+      outputOfModule(builtModule()).unindentedTreeLines should contain("{cyan}[core.test]{reset}")
     }
   }
 
   "The line of a run" should {
     "be cyan" in {
-      colouredLinesOfRun(assembledRun(output = Vector(stdout("dividing now")))) should contain("{cyan}Run 1:{reset}")
+      colouredLinesOfRun(builtRun(output = Vector(stdout("dividing now")))) should contain("{cyan}Run 1:{reset}")
     }
   }
 
   "The line of the root" should {
     "be cyan" in {
-      colouredLinesOfRootWith(Attachments(Vector.empty, Vector(CapturedLine.Stdout("discovering tests")))) should contain("{cyan}Consolidated tests:{reset}")
+      colouredLinesOfRootWith(Attachments(Vector.empty, Vector(stdout("discovering tests")))) should contain("{cyan}Consolidated tests:{reset}")
     }
   }
 
@@ -104,21 +105,20 @@ final class HumanReadableOutputSpec extends AnyWordSpec with should.Matchers wit
 
   "A captured stdout line" should {
     "carry no colour" in {
-      colouredLinesOfRun(assembledRun(output = Vector(stdout("dividing now")))) should contain("[stdout] dividing now")
+      colouredLinesOfRun(builtRun(output = Vector(stdout("dividing now")))) should contain("[stdout] dividing now")
     }
   }
 
   "A run that has the outcome stopped" should {
     "end with the run's stop line, in red" in {
-      colouredLinesOfRun(assembledRun(assembledEventStream(recordedOutcome = Some(RunOutcome.Stopped)))).lastOption shouldBe
-        Some("{red}*** RUN STOPPED ***{reset}")
+      colouredLinesOfRun(builtRun(ending = Some(RunOutcome.Stopped))).lastOption shouldBe Some("{red}*** RUN STOPPED ***{reset}")
     }
   }
 
   "A run that has the outcome aborted" should {
     "show the run's abort and the lines under it in red" in {
-      val abort = runAbortedBy("""RunAborted(message: "out of memory", throwable: java.lang.OutOfMemoryError "Java heap space")""")
-      colouredLinesOfRun(assembledRun(assembledEventStream(recordedOutcome = Some(RunOutcome.Aborted), abort = Some(abort)))).drop(2) shouldBe Vector(
+      val abort = runEventWritten("""RunAborted(message: "out of memory", throwable: java.lang.OutOfMemoryError "Java heap space")""")
+      colouredLinesOfRun(builtRun(ending = Some(RunOutcome.Aborted), closing = Vector(abort))).drop(2) shouldBe Vector(
         "{red}*** RUN ABORTED ***{reset}",
         "{red}out of memory{reset}",
         "{red}java.lang.OutOfMemoryError: Java heap space{reset}",
@@ -150,9 +150,23 @@ final class HumanReadableOutputSpec extends AnyWordSpec with should.Matchers wit
 
     "a suite sent it after its first test, which an output filter omits" should {
       "sit before the suite's second test" in {
-        val emptiedAfterPushes = BuiltExecution(messages = Vector(PlacedMessage(providedInfo("emptied"), childrenBefore = 1)))
-        val stackSpec = suiteNode("StackSpec", emptiedAfterPushes)(testNode("pushes", BuiltExecution.succeeded), testNode("pops", endedByFailure("""TestFailed(message: "the stack is empty")""")))
-        val lines = plainLinesWith(OutputFilter.SucceededTests)(rootOfRunHolding(stackSpec))
+        val eventLog =
+          """
+          run started
+          structure
+            suite "StackSpec", class "samples.StackSpec"
+              test "pushes", label "- pushes"
+              test "pops", label "- pops"
+          suite "StackSpec": SuiteStarting
+          test "pushes": TestStarting
+          test "pushes": TestSucceeded
+          suite "StackSpec": InfoProvided(message: "emptied")
+          test "pops": TestStarting
+          test "pops": TestFailed(message: "the stack is empty")
+          suite "StackSpec": SuiteCompleted
+          run ended completed
+          """
+        val lines = plainLinesWith(OutputFilter.SucceededTests)(stateOfRunFrom(TestRunPart.Events(eventLog)))
         lines.dropWhile(_ != "[info] emptied").take(2) shouldBe Vector("[info] emptied", "- pops *** FAILED ***")
       }
     }

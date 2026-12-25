@@ -1,6 +1,7 @@
 package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.testresults.state.NodeKind
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
@@ -15,7 +16,7 @@ final class ConsolidatedWritersSpec extends AnyFeatureSpec with GivenWhenThen wi
     val withoutFormatting = new HumanReadableLines
 
     When("the library consolidates it into both outputs")
-    rootOfCalculatorSuiteWhoseAddsFailedAfter12Millis.writeTo(withOutputFormatting.withFormatting(outputFormatting), withoutFormatting.coloured)
+    stateOfCalculatorSuiteWhoseAddsFailedAfter12Millis.writeTo(withOutputFormatting.withFormatting(outputFormatting), withoutFormatting.coloured)
     withoutFormatting.colourMarkedOutput
   }
 
@@ -60,10 +61,10 @@ final class ConsolidatedWritersSpec extends AnyFeatureSpec with GivenWhenThen wi
       var written = Vector.empty[String]
       val consolidation = started()
       consolidation.addRunOf(failedRun)
-      val ended = consolidation.end()
+      consolidation.end()
 
       When("the ended consolidation is written to them")
-      ended.write(Vector(_ => written :+= "first", _ => written :+= "second", _ => written :+= "third"))
+      consolidation.state.writeTo(_ => written :+= "first", _ => written :+= "second", _ => written :+= "third")
 
       Then("each writer is called once: first, then second, then third")
       written shouldBe Vector("first", "second", "third")

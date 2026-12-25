@@ -10,29 +10,26 @@ private[mill] final class CapturedOutputFixture private (build: FixtureBuild) {
 
   private var millsTickerArguments: Seq[String] = Nil
 
-  private var moduleWithTheConsolidationOpen: Option[String] = None
-
   def addInputThatMillWarnsAboutTheFirstTimeItSerializesTheValue(): Unit = {
     build.appendToBuild(flakyValue)
     build.addToTestModule("def flakyInput = Task.Input { FlakyValue(\"flaky\") }")
   }
 
-  // The check evaluates the module's `testArgsDefault` before the consolidation starts.
-  def serializeTheInputFirstBeforeTheConsolidationStarts(): Unit =
+  // The check evaluates the module's `testArgsDefault`.
+  def serializeTheInputFirstInTheCheckOf(module: String): JsonNode = {
     build.addToTestModule("def testArgsDefault = Task { flakyInput(); Seq.empty[String] }")
+    runScalatestTestWritingJsonOutputOn(module)._2
+  }
 
-  def openTheConsolidationOn(module: String): Unit = moduleWithTheConsolidationOpen = Some(module)
-
-  // Only the run evaluation, which runs while the consolidation is open, reaches the module's `forkEnv`.
-  def serializeTheInputFirst(): JsonNode = {
-    val module = moduleWithTheConsolidationOpen.getOrElse(throw new IllegalStateException("The consolidation is not open in any module"))
+  // Only the evaluation that runs the tests reaches the module's `forkEnv`.
+  def serializeTheInputFirstInTheTestsOf(module: String): JsonNode = {
     build.addToTestModule("def forkEnv = Task { super.forkEnv() ++ Map(\"FLAKY\" -> flakyInput().value) }")
     runScalatestTestWritingJsonOutputOn(module)._2
   }
 
   // The check evaluates the module's `testArgsDefault`. ScalaTest does not recognise `--not-a-scalatest-argument`, so
-  // `scalatest/test` cannot run the module and stops before the consolidation starts.
-  def checkWritesTheLineThenScalatestTestStops(line: String): Unit =
+  // `scalatest/test` refuses the module before any test starts.
+  def checkWritesTheLineThenScalatestTestRefusesTheModule(line: String): Unit =
     build.addToTestModule(s"def testArgsDefault = Task { println(\"$line\"); Seq(\"--not-a-scalatest-argument\") }")
 
   def addCompileWarningThatAMatchMayNotBeExhaustive(): Unit =

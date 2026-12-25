@@ -1,0 +1,132 @@
+package org.scalatest.consolidation.testresults.state
+
+import java.time.Instant
+import org.scalatest.consolidation.{ CapturedIO, ModuleName, Worker }
+
+/** Records one module of a consolidation. */
+trait ModuleStateBuilder extends AddIO {
+
+  /**
+   * Records the module's start time. A module started again takes the later start time.
+   *
+   * @throws java.lang.IllegalStateException if the module or the consolidation has ended
+   */
+  def start(): Unit
+
+  /**
+   * Records the module's end time.
+   *
+   * @throws java.lang.IllegalStateException if the module or the consolidation has ended
+   */
+  def end(): Unit
+
+  /**
+   * Attaches the message of the failure that stopped the module starting, such as a check on it failing before anything
+   * ran, and ends the module. It records the module's end time and no start time.
+   *
+   * @throws java.lang.IllegalStateException if the module has started, the module has ended or the consolidation has
+   *                                         ended
+   */
+  def failedToStart(message: String): Unit
+
+  /**
+   * Does not end the module.
+   *
+   * @throws java.lang.IllegalStateException if the module or the consolidation has ended
+   */
+  def noTestsMatched(): Unit
+
+  /**
+   * Adds a run and returns its builder.
+   *
+   * @param worker the worker the run ran in
+   * @throws java.lang.IllegalStateException if the module or the consolidation has ended
+   */
+  def addRun(worker: Option[Worker]): RunStateBuilder
+
+  /**
+   * Attaches a line captured from a runner that is not a run, such as a build tool's discovery runner.
+   *
+   * @throws java.lang.IllegalStateException if the module or the consolidation has ended
+   */
+  def add(line: CapturedIO): Unit
+
+  /**
+   * Attaches the message of a failure that belongs to none of the module's runs, such as its tests not starting.
+   *
+   * @throws java.lang.IllegalStateException if the module or the consolidation has ended
+   */
+  def addFailure(message: String): Unit
+}
+
+object ModuleStateBuilder {
+
+  private[state] def from(recorder: Recorder, name: ModuleName): ModuleStateBuilder = new Impl(recorder, name)
+
+  final class Impl private[state] (recorder: Recorder, name: ModuleName) extends ModuleStateBuilder {
+
+    // The clock is read under the consolidation's lock, so that a later write never records an earlier time.
+    def start(): Unit = write(_.started(recorder.now()))
+
+    def end(): Unit = write(_.ended(recorder.now()))
+
+    def failedToStart(message: String): Unit = write(_.failedToStart(message, recorder.now()))
+
+    def noTestsMatched(): Unit = write(_.withNoTestsMatched)
+
+    def addRun(worker: Option[Worker]): RunStateBuilder = RunStateBuilder.from(recorder, name, recorder.write(_.withRunAdded(name, worker)))
+
+    def add(line: CapturedIO): Unit = write(_.withOutput(line))
+
+    def addFailure(message: String): Unit = write(_.withFailure(message))
+
+    private def write(change: RecordedModule => RecordedModule): Unit = recorder.update(_.withModuleChanged(name)(change))
+  }
+}
+
+/** @param runs the module's runs, in the order in which they were added */
+private[state] final case class RecordedModule(
+  name:           ModuleName,
+  duration:       TimeRange,
+  attachments:    Attachments,
+  runs:           Vector[RecordedRun],
+  noTestsMatched: Boolean
+) {
+
+  def isEnded: Boolean = duration.endedAt.nonEmpty
+
+  def requireOpen(): Unit =
+    if (isEnded) {
+      throw new IllegalStateException(s"the module ${name.value} has ended")
+    }
+
+  def started(at: Instant): RecordedModule = copy(duration = TimeRange.startingAt(at))
+
+  def ended(at: Instant): RecordedModule = copy(duration = duration.end(at))
+
+  def failedToStart(message: String, at: Instant): RecordedModule = {
+    if (duration.startedAt.nonEmpty) {
+      throw new IllegalStateException(s"the module ${name.value} has started")
+    }
+    withFailure(message).ended(at)
+  }
+
+  def withNoTestsMatched: RecordedModule = copy(noTestsMatched = true)
+
+  def withRun(worker: Option[Worker]): RecordedModule = copy(runs = runs :+ RecordedRun.added(worker))
+
+  def withOutput(line: CapturedIO): RecordedModule = copy(attachments = attachments.withOutput(line))
+
+  def withFailure(message: String): RecordedModule = copy(attachments = attachments.withFailure(message))
+
+  def withRunChanged(index: Int)(change: RecordedRun => RecordedRun): RecordedModule = {
+    val run = runs(index)
+    run.requireOpen()
+    copy(runs = runs.updated(index, change(run)))
+  }
+}
+
+private[state] object RecordedModule {
+
+  def added(name: ModuleName): RecordedModule = RecordedModule(name, TimeRange.unmeasured, Attachments.none, Vector.empty, noTestsMatched = false)
+}

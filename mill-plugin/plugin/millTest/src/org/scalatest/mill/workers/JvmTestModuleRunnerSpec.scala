@@ -1,0 +1,226 @@
+package org.scalatest.mill.workers
+
+import org.scalatest.arguments.Arguments
+import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.testresults.state.NodeOutcome
+import org.scalatest.matchers.should
+import org.scalatest.mill.DiscoveringJvmWorker
+import org.scalatest.mill.EventLogs
+import org.scalatest.mill.InMemoryJvmTestModule
+import org.scalatest.mill.InMemoryJvmTestModule.Launch
+import org.scalatest.mill.InMemoryJvmTestModule.forkGroupAt
+import org.scalatest.mill.InMemoryJvmTestModule.planOf
+import org.scalatest.mill.InMemoryJvmTestModule.withWorkerPerForkGroup
+import org.scalatest.mill.RecordingFork
+import org.scalatest.mill.SampleJvmTestModuleInputs
+import org.scalatest.mill.SampleTaskCtx
+import org.scalatest.mill.SelectedModulesConsolidation
+import org.scalatest.mill.SuiteEventLog
+import org.scalatest.mill.TemporaryFolder
+import org.scalatest.mill.arguments.RunArguments
+import org.scalatest.mill.workers.WorkPlanFailure.ForkGroupsShareFolders
+import org.scalatest.wordspec.AnyWordSpec
+import scala.concurrent.Future
+
+final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
+
+  private val completedRunWithNoSuite: Launch = Launch.writing(EventLogs.completedRun, WorkerExit.WithResult)
+
+  private val runWithAbortedSuite: String = {
+    val suite = new SuiteEventLog("samples.Alpha1", tests = Nil)
+    Seq(EventLogs.runStarted, suite.structure, suite.suiteStarting(1), suite.suiteAborted("beforeAll failed")(2), EventLogs.runEndedCompleted)
+      .map(_ + "\n")
+      .mkString
+  }
+
+  private def failuresOnceRun(module: InMemoryJvmTestModule): Seq[String] = {
+    module.run()
+    module.failures
+  }
+
+  private def moduleWhoseFirstForkGroupsFilesCannotBeWritten: InMemoryJvmTestModule =
+    new InMemoryJvmTestModule(
+      planOf(2),
+      work => if (work == forkGroupAt(0)) throw new IllegalStateException("disk full") else Seq(completedRunWithNoSuite)
+    )
+
+  "A runner for a module's settings" when {
+    val forkGroupPerClass = Seq(Seq("samples.A1"), Seq("samples.B1"))
+
+    /** The folders, in the module directory, of the workers that the runner forks under test parallelism. */
+    def foldersOfWorkersForked(testBatchFrameworkTasks: Boolean, discovered: Seq[String]): Seq[os.SubPath] =
+      TemporaryFolder.within("jvm-test-module-runner") { moduleDirectory =>
+        val module = ModuleName("core.test")
+        val fork = new RecordingFork
+        JvmTestModuleRunner
+          .from(
+            moduleName = module,
+            consolidation = SelectedModulesConsolidation.start(Seq(module)),
+            inputs = SampleJvmTestModuleInputs.of(forkGroupPerClass, testParallelism = true, testBatchFrameworkTasks, new DiscoveringJvmWorker(getTestTasks = _ => discovered)),
+            runArguments = RunArguments.from(Arguments.Parsed(), Arguments.Parsed()),
+            moduleDirectory = moduleDirectory,
+            filesystemIgnoresCase = false,
+            taskCtx = new SampleTaskCtx(moduleDirectory, fork)
+          )
+          .run()
+        fork.forkedDirectories.map(_.subRelativeTo(moduleDirectory))
+      }
+
+    "the module sets testBatchFrameworkTasks" should {
+      "launch every worker as a batch, without test discovery" in {
+        foldersOfWorkersForked(testBatchFrameworkTasks = true, discovered = Nil) shouldBe Seq(os.sub / "samples.A1", os.sub / "samples.B1")
+      }
+    }
+
+    "the module does not set testBatchFrameworkTasks" should {
+      "launch every worker from Mill's test queue" in {
+        foldersOfWorkersForked(testBatchFrameworkTasks = false, discovered = forkGroupPerClass.flatten) shouldBe
+          Seq(os.sub / "samples.A1" / "worker-0", os.sub / "samples.B1" / "worker-0")
+      }
+    }
+  }
+
+  "Running a module's workers" when {
+    "two workers share a fork group" should {
+      "give each worker an event log file of its own, in the worker's folder" in {
+        val module = new InMemoryJvmTestModule(planOf(1), _ => Seq.fill(2)(Launch.exiting(WorkerExit.NotStarted)))
+        module.run()
+        module.eventLogFiles shouldBe Seq(
+          module.folder / "group-0" / "worker-0" / JvmTestModuleRunner.eventLogFileName,
+          module.folder / "group-0" / "worker-1" / JvmTestModuleRunner.eventLogFileName
+        )
+      }
+    }
+
+    "starting a worker throws a NoSuchMethodError" should {
+      "attach only the error to the module, naming the worker, and fail the consolidation" in {
+        val module = withWorkerPerForkGroup(_ => throw new NoSuchMethodError("runTestFuture"))
+        failuresOnceRun(module) shouldBe Seq("Could not run worker 0 of fork group 0: java.lang.NoSuchMethodError: runTestFuture")
+        module.consolidationState.failed shouldBe true
+      }
+    }
+
+    "starting a worker throws a fatal error" should {
+      "rethrow it, attaching it to the module" in {
+        val module = withWorkerPerForkGroup(_ => throw new StackOverflowError("stack exhausted"))
+        a[StackOverflowError] should be thrownBy module.run()
+        exactly(1, module.failures) should include("stack exhausted")
+      }
+    }
+  }
+
+  "Planning a module's work" when {
+    "it fails because two fork groups share a folder" should {
+      "attach why to the module, without naming the module" in {
+        val sharedFolder = SharedFolder(Seq(forkGroupAt(0).forkGroup, forkGroupAt(1).forkGroup), os.sub / "samples.Alpha")
+        failuresOnceRun(new InMemoryJvmTestModule(Left(new ForkGroupsShareFolders(Seq(sharedFolder))), _ => Nil)) shouldBe
+          Seq("Could not run the tests: fork groups 0 and 1 share the folder samples.Alpha")
+      }
+    }
+
+    "it gives no work" should {
+      "not start the module" in {
+        val module = new InMemoryJvmTestModule(planOf(0), _ => Nil)
+        module.run()
+        module.state.duration.startedAt shouldBe None
+      }
+    }
+  }
+
+  "A module that gives no test result" when {
+    def moduleWhoseWorkersReportNoTest(runArguments: RunArguments): InMemoryJvmTestModule =
+      new InMemoryJvmTestModule(planOf(1), _ => Seq(completedRunWithNoSuite), runArguments)
+
+    "its workers ran and reported no test, and the command's arguments filter which tests run" should {
+      "have the outcome no tests matched" in {
+        val module = moduleWhoseWorkersReportNoTest(InMemoryJvmTestModule.filteredByCommand)
+        module.run()
+        module.state.outcome shouldBe Some(NodeOutcome.NoTestsMatched)
+        module.state.failed shouldBe false
+      }
+    }
+
+    "its workers ran and reported no test, and no argument filters which tests run" should {
+      "fail, saying so" in {
+        failuresOnceRun(moduleWhoseWorkersReportNoTest(InMemoryJvmTestModule.unfiltered)) shouldBe Seq("no tests returned")
+      }
+    }
+
+    "its workers ran and reported no test, and only its own testArgsDefault filters which tests run" should {
+      "fail, naming those arguments" in {
+        failuresOnceRun(moduleWhoseWorkersReportNoTest(InMemoryJvmTestModule.filteredByModule)) shouldBe
+          Seq("testArgsDefault -w samples returned no tests")
+      }
+    }
+
+    "one of its workers failed to start or run" should {
+      "have only the worker's failure" in {
+        val failedWorker: Launch = _ => Future.failed(new IllegalStateException("claim folder missing"))
+        failuresOnceRun(withWorkerPerForkGroup(completedRunWithNoSuite, failedWorker)) shouldBe
+          Seq("Could not run worker 0 of fork group 1: java.lang.IllegalStateException: claim folder missing")
+      }
+    }
+
+    "one of its workers failed after the worker's run started" should {
+      "have only the worker's failure, on the run" in {
+        val failedWorker: Launch = { file =>
+          file.append(EventLogs.completedRun)
+          Future.failed(new IllegalStateException("claim log unreadable"))
+        }
+        val module = withWorkerPerForkGroup(failedWorker)
+        failuresOnceRun(module) shouldBe empty
+        module.state.runs.map(_.failures) shouldBe
+          Seq(Seq("Could not run worker 0 of fork group 0: java.lang.IllegalStateException: claim log unreadable"))
+      }
+    }
+
+    "a line of a worker's event log cannot be decoded" should {
+      "have only the failure to read the event log, on the worker's run" in {
+        val module = withWorkerPerForkGroup(Launch.writing(EventLogs.runWithUndecodableLine, WorkerExit.WithResult))
+        failuresOnceRun(module) shouldBe empty
+        module.state.runs.map(_.failures) shouldBe Seq(
+          Seq("Could not read the event log of worker 0 of fork group 0: org.scalatest.events.MalformedTestEventLogException: no value starts at offset 0, in not an event")
+        )
+      }
+    }
+
+    "one of its workers ran outside the capture of its output" should {
+      "have only the worker's failure, on the worker's run" in {
+        val module = new InMemoryJvmTestModule(planOf(1), _ => Seq(completedRunWithNoSuite), workerCaptured = false)
+        failuresOnceRun(module) shouldBe empty
+        module.state.runs.map(_.failures) shouldBe
+          Seq(Seq("Worker 0 of fork group 0 ran outside scalatest/test's capture, so its output went to Mill's console"))
+      }
+    }
+
+    "one of its workers died before the worker's run started" should {
+      "have only the worker's failure" in {
+        failuresOnceRun(withWorkerPerForkGroup(Launch.exiting(WorkerExit.WithoutResult))) shouldBe
+          Seq("Worker 0 of fork group 0 ended before its run started")
+      }
+    }
+
+  }
+
+  "A module whose only suite aborted" should {
+    "have no failure for giving no test result" in {
+      failuresOnceRun(withWorkerPerForkGroup(Launch.writing(runWithAbortedSuite, WorkerExit.WithResult))) shouldBe empty
+    }
+  }
+
+  "Writing the files of a module's fork groups" when {
+    "writing those of the first of two fork groups throws" should {
+      "attach what it threw to the module, naming the first fork group, and fail the consolidation" in {
+        val module = moduleWhoseFirstForkGroupsFilesCannotBeWritten
+        failuresOnceRun(module) shouldBe Seq("Could not write the files of fork group 0: java.lang.IllegalStateException: disk full")
+        module.consolidationState.failed shouldBe true
+      }
+
+      "run only the second fork group's worker" in {
+        val module = moduleWhoseFirstForkGroupsFilesCannotBeWritten
+        module.run()
+        module.state.runs.flatMap(_.worker).map(_.forkGroup) shouldBe Seq(forkGroupAt(1).forkGroup)
+      }
+    }
+  }
+}

@@ -17,6 +17,8 @@ package org.scalatest.tools
 
 import java.util.regex.Pattern
 
+// Kept, though nothing builds it, because ScalaTest 3.2.20 publishes this class and binary compatibility requires every
+// class it publishes to exist.
 private[scalatest] case class ParsedArgs(
   // SKIP-SCALATESTJS,NATIVE-START
   runpath: List[String],

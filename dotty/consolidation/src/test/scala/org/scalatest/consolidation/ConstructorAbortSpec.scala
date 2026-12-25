@@ -6,8 +6,7 @@ import org.scalatest.matchers.should
 
 final class ConstructorAbortSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with EmittedRuns {
 
-  private def colouredOutputOfRun(suiteClasses: Class[?]*): ColourMarkedOutput =
-    colourMarkedOutputAfter(_.addRunOf(eventLogOfFrameworkRun(suiteClasses)))
+  private def colouredOutputOfRun(suiteClasses: Class[?]*): ColourMarkedOutput = colourMarkedOutputFrom(eventLogOfFrameworkRun(suiteClasses))
 
   Feature("A suite whose constructor throws is aborted, and the module's other suites still run") {
 

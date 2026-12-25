@@ -14,5 +14,5 @@ Each kind maps to a per-kind file in this directory.
 
 ## Curating learnings
 
-Edit this register only after reading the `add-learning` skill
-(`.claude/skills/add-learning/SKILL.md`), and always follow its rules.
+Edit this register only after reading the `add-learning` skill, and always
+follow its rules.

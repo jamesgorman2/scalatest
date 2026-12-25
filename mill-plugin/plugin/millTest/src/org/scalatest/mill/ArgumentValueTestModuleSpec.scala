@@ -1,6 +1,5 @@
 package org.scalatest.mill
 
-import java.nio.file.Path
 import mill.api.Discover
 import mill.api.internal.RootModule0
 import mill.javalib.JavaModule
@@ -8,6 +7,7 @@ import mill.javalib.TestModule
 import mill.util.TokenReaders.*
 import org.scalatest.matchers.should
 import org.scalatest.mill.Scalatest.Consolidation
+import org.scalatest.mill.arguments.ModuleSelectorArgument
 import org.scalatest.wordspec.AnyWordSpec
 
 final class ArgumentValueTestModuleSpec extends AnyWordSpec with should.Matchers {
@@ -16,7 +16,8 @@ final class ArgumentValueTestModuleSpec extends AnyWordSpec with should.Matchers
     "add each test module, in call order, after the module selectors it holds" in {
       val argumentValue = Consolidation.select("__.test").select(TestModuleBuild.core.it, TestModuleBuild.util.it)
 
-      argumentValue.forTestCommand(Path.of("out", "smokeTests")) shouldBe Seq("__.test", "core.it", "util.it")
+      val (consolidationArguments, _) = argumentValue.argumentsResolvedWith(os.pwd / "out" / "smokeTests")
+      consolidationArguments.moduleSelectorArguments shouldBe Seq("__.test", "core.it", "util.it").map(ModuleSelectorArgument(_))
     }
   }
 }

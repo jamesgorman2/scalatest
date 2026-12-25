@@ -31,7 +31,7 @@ final class TestRunBuilderSpec extends AnyWordSpec with Matchers {
   private def executionsOf(notation: String): Vector[Option[NodeExecution]] =
     eventsOf(notation).collect { case TestEventLogEvent.ScalaTestEvent(execution, _) => execution }
 
-  private def lastDecodedEventOf(notation: String): DecodedEvent = {
+  private def lastDecodedEventOf(notation: String): TestEvent = {
     eventsOf(notation).last match {
       case TestEventLogEvent.ScalaTestEvent(_, decoded) => decoded
       case other => fail(s"the last event is not a ScalaTest event: $other")
@@ -42,8 +42,8 @@ final class TestRunBuilderSpec extends AnyWordSpec with Matchers {
 
   private def throwableOf(written: String): DecodedThrowable = {
     lastDecodedEventOf(s"run: RunAborted(throwable: $written)") match {
-      case DecodedEvent.RunAborted(_, Some(throwable), _, _, _, _, _) => throwable
-      case other => fail(s"the event has no throwable: $other")
+      case TestEvent.RunAborted(_, Some(throwable), _, _, _, _, _) => throwable
+      case other                                                   => fail(s"the event has no throwable: $other")
     }
   }
 
@@ -103,7 +103,7 @@ final class TestRunBuilderSpec extends AnyWordSpec with Matchers {
           BuiltRunItem.Event(
             BuiltEvent(
               "suite \"DivideSuite\": SuiteStarting",
-              TestEventLogEvent.ScalaTestEvent(execution(divideSuiteId, 1), DecodedEvent.SuiteStarting(None, "main", 0L)),
+              TestEventLogEvent.ScalaTestEvent(execution(divideSuiteId, 1), TestEvent.SuiteStarting(None, "main", 0L)),
               WrittenParts.none
             )
           ),
@@ -115,7 +115,7 @@ final class TestRunBuilderSpec extends AnyWordSpec with Matchers {
       "resolve a node that an earlier part's structure holds" in {
         val run = built(TestRunPart.Events(stackSuite), TestRunPart.CapturedLine(CapturedStream.Stdout, "popping"), TestRunPart.Events("""test "pops": TestStarting"""))
 
-        run.events.last.event shouldBe TestEventLogEvent.ScalaTestEvent(execution(popsId, 1, 1, 1), DecodedEvent.TestStarting(None, "main", 0L))
+        run.events.last.event shouldBe TestEventLogEvent.ScalaTestEvent(execution(popsId, 1, 1, 1), TestEvent.TestStarting(None, "main", 0L))
       }
 
       "build no event from notation that holds none" in {
@@ -914,7 +914,7 @@ final class TestRunBuilderSpec extends AnyWordSpec with Matchers {
 
       "assign an event of the run to no node" in {
         eventsOf("""run: AlertProvided(message: "slow")""") shouldBe Vector(
-          TestEventLogEvent.ScalaTestEvent(None, DecodedEvent.AlertProvided("slow", None, None, "main", 0L))
+          TestEventLogEvent.ScalaTestEvent(None, TestEvent.AlertMessage("slow", None, None, "main", 0L))
         )
       }
 
@@ -1176,28 +1176,28 @@ final class TestRunBuilderSpec extends AnyWordSpec with Matchers {
     "given a ScalaTest event that writes no field" should {
       "build each event class with no optional field, an empty message and empty lists" in {
         val expectedByClassName = Vector(
-          "TestStarting" -> DecodedEvent.TestStarting(None, "main", 0L),
-          "TestSucceeded" -> DecodedEvent.TestSucceeded(None, None, "main", 0L),
-          "TestFailed" -> DecodedEvent.TestFailed("", Vector.empty, None, None, None, "main", 0L),
-          "TestIgnored" -> DecodedEvent.TestIgnored(None, "main", 0L),
-          "TestPending" -> DecodedEvent.TestPending(None, None, "main", 0L),
-          "TestCanceled" -> DecodedEvent.TestCanceled("", None, None, None, "main", 0L),
-          "SuiteStarting" -> DecodedEvent.SuiteStarting(None, "main", 0L),
-          "SuiteCompleted" -> DecodedEvent.SuiteCompleted(None, None, "main", 0L),
-          "SuiteAborted" -> DecodedEvent.SuiteAborted("", None, None, None, "main", 0L),
-          "RunStarting" -> DecodedEvent.RunStarting(0, Map.empty, None, "main", 0L),
-          "RunCompleted" -> DecodedEvent.RunCompleted(None, None, None, "main", 0L),
-          "RunStopped" -> DecodedEvent.RunStopped(None, None, None, "main", 0L),
-          "RunAborted" -> DecodedEvent.RunAborted("", None, None, None, None, "main", 0L),
-          "InfoProvided" -> DecodedEvent.InfoProvided("", None, None, "main", 0L),
-          "AlertProvided" -> DecodedEvent.AlertProvided("", None, None, "main", 0L),
-          "NoteProvided" -> DecodedEvent.NoteProvided("", None, None, "main", 0L),
-          "MarkupProvided" -> DecodedEvent.MarkupProvided("", None, "main", 0L),
-          "ScopeOpened" -> DecodedEvent.ScopeOpened(None, "main", 0L),
-          "ScopeClosed" -> DecodedEvent.ScopeClosed(None, "main", 0L),
-          "ScopePending" -> DecodedEvent.ScopePending(None, "main", 0L),
-          "DiscoveryStarting" -> DecodedEvent.DiscoveryStarting("main", 0L),
-          "DiscoveryCompleted" -> DecodedEvent.DiscoveryCompleted(None, "main", 0L)
+          "TestStarting" -> TestEvent.TestStarting(None, "main", 0L),
+          "TestSucceeded" -> TestEvent.TestSucceeded(None, None, "main", 0L),
+          "TestFailed" -> TestEvent.TestFailed("", Vector.empty, None, None, None, "main", 0L),
+          "TestIgnored" -> TestEvent.TestIgnored(None, "main", 0L),
+          "TestPending" -> TestEvent.TestPending(None, None, "main", 0L),
+          "TestCanceled" -> TestEvent.TestCanceled("", None, None, None, "main", 0L),
+          "SuiteStarting" -> TestEvent.SuiteStarting(None, "main", 0L),
+          "SuiteCompleted" -> TestEvent.SuiteCompleted(None, None, "main", 0L),
+          "SuiteAborted" -> TestEvent.SuiteAborted("", None, None, None, "main", 0L),
+          "RunStarting" -> TestEvent.RunStarting(0, Map.empty, None, "main", 0L),
+          "RunCompleted" -> TestEvent.RunCompleted(None, None, None, "main", 0L),
+          "RunStopped" -> TestEvent.RunStopped(None, None, None, "main", 0L),
+          "RunAborted" -> TestEvent.RunAborted("", None, None, None, None, "main", 0L),
+          "InfoProvided" -> TestEvent.InfoMessage("", None, None, "main", 0L),
+          "AlertProvided" -> TestEvent.AlertMessage("", None, None, "main", 0L),
+          "NoteProvided" -> TestEvent.Note("", None, None, "main", 0L),
+          "MarkupProvided" -> TestEvent.Markup("", None, "main", 0L),
+          "ScopeOpened" -> TestEvent.ScopeOpened(None, "main", 0L),
+          "ScopeClosed" -> TestEvent.ScopeClosed(None, "main", 0L),
+          "ScopePending" -> TestEvent.ScopePending(None, "main", 0L),
+          "DiscoveryStarting" -> TestEvent.DiscoveryStarting("main", 0L),
+          "DiscoveryCompleted" -> TestEvent.DiscoveryCompleted(None, "main", 0L)
         )
 
         expectedByClassName.map { case (className, _) => className -> lastDecodedEventOf(s"run: $className") } shouldBe expectedByClassName
@@ -1212,7 +1212,7 @@ final class TestRunBuilderSpec extends AnyWordSpec with Matchers {
       "build a failed test's fields" in {
         lastDecodedEventOf(
           """run: TestFailed(message: "1 was not 0", analysis: ["Stack(size: 1 -> 0)", "second"], duration: 12, location: LineInFile(7, "FailSuite.scala", None), threadName: "worker-3", timeStamp: 1700000000000)"""
-        ) shouldBe DecodedEvent.TestFailed(
+        ) shouldBe TestEvent.TestFailed(
           "1 was not 0",
           Vector("Stack(size: 1 -> 0)", "second"),
           None,
@@ -1224,40 +1224,40 @@ final class TestRunBuilderSpec extends AnyWordSpec with Matchers {
       }
 
       "build a markup's text" in {
-        lastDecodedEventOf("""run: MarkupProvided(text: "*markup*")""") shouldBe DecodedEvent.MarkupProvided("*markup*", None, "main", 0L)
+        lastDecodedEventOf("""run: MarkupProvided(text: "*markup*")""") shouldBe TestEvent.Markup("*markup*", None, "main", 0L)
       }
 
       "build a starting run's test count" in {
-        lastDecodedEventOf("run: RunStarting(testCount: 42)") shouldBe DecodedEvent.RunStarting(42, Map.empty, None, "main", 0L)
+        lastDecodedEventOf("run: RunStarting(testCount: 42)") shouldBe TestEvent.RunStarting(42, Map.empty, None, "main", 0L)
       }
 
       "build an empty list" in {
-        lastDecodedEventOf("run: TestFailed(analysis: [])") shouldBe DecodedEvent.TestFailed("", Vector.empty, None, None, None, "main", 0L)
+        lastDecodedEventOf("run: TestFailed(analysis: [])") shouldBe TestEvent.TestFailed("", Vector.empty, None, None, None, "main", 0L)
       }
 
       "build a location that is a line in a file with a pathname" in {
         lastDecodedEventOf("""run: TestStarting(location: LineInFile(7, "FailSuite.scala", Some("/src/FailSuite.scala")))""") shouldBe
-          DecodedEvent.TestStarting(Some(LineInFile(7, "FailSuite.scala", Some("/src/FailSuite.scala"))), "main", 0L)
+          TestEvent.TestStarting(Some(LineInFile(7, "FailSuite.scala", Some("/src/FailSuite.scala"))), "main", 0L)
       }
 
       "build a location that is the top of a class" in {
         lastDecodedEventOf("""run: SuiteStarting(location: TopOfClass("samples.FailSuite"))""") shouldBe
-          DecodedEvent.SuiteStarting(Some(TopOfClass("samples.FailSuite")), "main", 0L)
+          TestEvent.SuiteStarting(Some(TopOfClass("samples.FailSuite")), "main", 0L)
       }
 
       "build a location that is the top of a method" in {
         lastDecodedEventOf("""run: TestStarting(location: TopOfMethod("samples.FailSuite", "public void samples.FailSuite.fails()"))""") shouldBe
-          DecodedEvent.TestStarting(Some(TopOfMethod("samples.FailSuite", "public void samples.FailSuite.fails()")), "main", 0L)
+          TestEvent.TestStarting(Some(TopOfMethod("samples.FailSuite", "public void samples.FailSuite.fails()")), "main", 0L)
       }
 
       "build a location that defers to the stack depth exception" in {
         lastDecodedEventOf("run: TestFailed(location: SeeStackDepthException)") shouldBe
-          DecodedEvent.TestFailed("", Vector.empty, None, None, Some(SeeStackDepthException), "main", 0L)
+          TestEvent.TestFailed("", Vector.empty, None, None, Some(SeeStackDepthException), "main", 0L)
       }
 
       "read a string's escapes, a lone surrogate among them" in {
         lastDecodedEventOf("""run: InfoProvided(message: "line\n\r\ttab \"quoted\" back\\slash \u00e9 \uD800 end")""") shouldBe
-          DecodedEvent.InfoProvided("line\n\r\ttab \"quoted\" back\\slash " + 0xE9.toChar + " " + 0xD800.toChar + " end", None, None, "main", 0L)
+          TestEvent.InfoMessage("line\n\r\ttab \"quoted\" back\\slash " + 0xE9.toChar + " " + 0xD800.toChar + " end", None, None, "main", 0L)
       }
 
       "reject a field the event's class does not have" in {
@@ -1326,31 +1326,31 @@ final class TestRunBuilderSpec extends AnyWordSpec with Matchers {
     "defaulting an event's message" should {
       "take the message the event writes, whatever its throwable's" in {
         lastDecodedEventOf("""run: RunAborted(message: "ran out", throwable: java.lang.OutOfMemoryError "heap")""") match {
-          case DecodedEvent.RunAborted(message, throwable, None, None, None, "main", 0L) =>
+          case TestEvent.RunAborted(message, throwable, None, None, None, "main", 0L) =>
             message shouldBe "ran out"
             throwable.flatMap(_.message) shouldBe Some("heap")
-          case other => fail(s"not the RunAborted given: $other")
+          case other                                                                  => fail(s"not the RunAborted given: $other")
         }
       }
 
       "take its throwable's message" in {
         lastDecodedEventOf("""run: TestCanceled(throwable: java.lang.IllegalStateException "boom")""") match {
-          case DecodedEvent.TestCanceled(message, Some(_), None, None, "main", 0L) => message shouldBe "boom"
-          case other => fail(s"not the TestCanceled given: $other")
+          case TestEvent.TestCanceled(message, Some(_), None, None, "main", 0L) => message shouldBe "boom"
+          case other                                                            => fail(s"not the TestCanceled given: $other")
         }
       }
 
       "leave it empty when its throwable's message is null" in {
         lastDecodedEventOf("run: SuiteAborted(throwable: java.lang.IllegalStateException null)") match {
-          case DecodedEvent.SuiteAborted(message, Some(_), None, None, "main", 0L) => message shouldBe ""
-          case other => fail(s"not the SuiteAborted given: $other")
+          case TestEvent.SuiteAborted(message, Some(_), None, None, "main", 0L) => message shouldBe ""
+          case other                                                            => fail(s"not the SuiteAborted given: $other")
         }
       }
 
       "leave it empty when its throwable writes no message" in {
         lastDecodedEventOf("run: NoteProvided(throwable: java.lang.IllegalStateException)") match {
-          case DecodedEvent.NoteProvided(message, Some(_), None, "main", 0L) => message shouldBe ""
-          case other => fail(s"not the NoteProvided given: $other")
+          case TestEvent.Note(message, Some(_), None, "main", 0L) => message shouldBe ""
+          case other                                              => fail(s"not the NoteProvided given: $other")
         }
       }
     }

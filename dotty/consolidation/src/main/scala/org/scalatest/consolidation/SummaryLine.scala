@@ -1,6 +1,12 @@
 package org.scalatest.consolidation
 
-import org.scalatest.events.StructureNode
+import org.scalatest.consolidation.ExecutionNodeTree.withDescendants
+import org.scalatest.consolidation.testresults.state.ExecutionNode
+import org.scalatest.consolidation.testresults.state.NodeOutcome
+import org.scalatest.consolidation.testresults.state.RunState
+import org.scalatest.consolidation.testresults.state.ScopeState
+import org.scalatest.consolidation.testresults.state.SuiteState
+import org.scalatest.consolidation.testresults.state.TestState
 import org.scalatest.tools.AnsiCyan
 import org.scalatest.tools.AnsiGreen
 import org.scalatest.tools.AnsiRed
@@ -38,21 +44,21 @@ private[consolidation] object SummaryCounts {
 
   val none: SummaryCounts = SummaryCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
-  def of(runs: Seq[AssembledRun]): SummaryCounts =
-    runs.flatMap(_.eventStream.topLevelSuites).flatMap(_.withDescendants).map(countsOf).foldLeft(none)(_.plus(_))
+  def of(runs: Seq[RunState]): SummaryCounts =
+    runs.flatMap(_.suites).flatMap(_.withDescendants).map(countsOf).foldLeft(none)(_.plus(_))
 
-  private def countsOf(node: AssembledNode): SummaryCounts =
-    (node.node, node.execution.outcome) match {
-      case (_: StructureNode.Suite, None) => none.copy(suitesExpected = 1, completed = 1)
-      case (_: StructureNode.Suite, Some(NodeOutcome.Aborted)) => none.copy(suitesExpected = 1, aborted = 1)
-      case (_: StructureNode.Suite, _) => none.copy(suitesExpected = 1)
-      case (_: StructureNode.Test, Some(NodeOutcome.Ignored)) => none.copy(ignored = 1)
-      case (_: StructureNode.Test, Some(NodeOutcome.Succeeded)) => testRun.copy(succeeded = 1)
-      case (_: StructureNode.Test, Some(NodeOutcome.Failed)) => testRun.copy(failed = 1)
-      case (_: StructureNode.Test, Some(NodeOutcome.Canceled)) => testRun.copy(canceled = 1)
-      case (_: StructureNode.Test, Some(NodeOutcome.Pending)) => testRun.copy(pending = 1)
-      case (_: StructureNode.Test, _) => none.copy(testsExpected = 1)
-      case (_: StructureNode.Scope, _) => none
+  private def countsOf(node: ExecutionNode): SummaryCounts =
+    (node, node.outcome) match {
+      case (_: SuiteState, None) => none.copy(suitesExpected = 1, completed = 1)
+      case (_: SuiteState, Some(_: NodeOutcome.Aborted)) => none.copy(suitesExpected = 1, aborted = 1)
+      case (_: SuiteState, _) => none.copy(suitesExpected = 1)
+      case (_: TestState, Some(NodeOutcome.Ignored)) => none.copy(ignored = 1)
+      case (_: TestState, Some(NodeOutcome.Succeeded)) => testRun.copy(succeeded = 1)
+      case (_: TestState, Some(_: NodeOutcome.Failed)) => testRun.copy(failed = 1)
+      case (_: TestState, Some(_: NodeOutcome.Canceled)) => testRun.copy(canceled = 1)
+      case (_: TestState, Some(NodeOutcome.Pending)) => testRun.copy(pending = 1)
+      case (_: TestState, _) => none.copy(testsExpected = 1)
+      case (_: ScopeState, _) => none
     }
 
   private val testRun: SummaryCounts = none.copy(testsExpected = 1, testsRun = 1)
@@ -60,7 +66,7 @@ private[consolidation] object SummaryCounts {
 
 private[consolidation] object SummaryLine {
 
-  def of(runs: Seq[AssembledRun]): Vector[Segment] = segmentsOf(SummaryCounts.of(runs))
+  def of(runs: Seq[RunState]): Vector[Segment] = segmentsOf(SummaryCounts.of(runs))
 
   private def segmentsOf(counts: SummaryCounts): Vector[Segment] = {
     import counts.*

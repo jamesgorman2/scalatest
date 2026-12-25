@@ -1,30 +1,24 @@
 package org.scalatest.mill
 
-import java.time.Instant
-import org.scalatest.consolidation.BuildTool
-import org.scalatest.consolidation.Consolidation
-import org.scalatest.consolidation.ConsolidationState
-import org.scalatest.consolidation.EndedConsolidation
 import org.scalatest.consolidation.HumanReadableWriter
 import org.scalatest.consolidation.JsonWriter
-import org.scalatest.consolidation.ModuleSelector
+import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.OutputFormatting
-import scala.collection.mutable
+import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.consolidation.testresults.state.ModuleStateBuilder
 
-private[mill] final class ConsolidationUnderTest(
-    now: () => Instant = () => Instant.EPOCH,
-    moduleSelectors: Vector[ModuleSelector] = Vector.empty,
-    buildTool: BuildTool = BuildTool("Mill", "1.3.1")
-) {
+private[mill] final class ConsolidationUnderTest {
 
-  val consolidation: Consolidation = Consolidation.start(moduleSelectors, buildTool, now)
+  val consolidation: ConsolidationStateBuilder = SelectedModulesConsolidation.start(Nil)
 
-  @volatile private var ended: Option[EndedConsolidation] = None
+  def module(name: ModuleName): ModuleStateBuilder = consolidation.module(name)
 
+  /** Ends each module still open, as the module's own run does, then ends the consolidation. */
   def end(): ConsolidationState = {
-    val endedConsolidation = consolidation.end()
-    ended = Some(endedConsolidation)
-    endedConsolidation.state
+    consolidation.state.modules.filterNot(_.complete).foreach(module => consolidation.module(module.name).end())
+    consolidation.end()
+    consolidation.state
   }
 
   /** The human-readable output without colour, written from the consolidation once it has ended. */
@@ -37,18 +31,22 @@ private[mill] final class ConsolidationUnderTest(
 
   /** The JSON text, written from the consolidation once it has ended. */
   def jsonText: String = {
-    val text = new StringBuilder
-    endedConsolidation.write(Vector(JsonWriter(piece => text.append(piece))))
-    text.toString
+    val writer = new RecordingWriter
+    JsonWriter(writer)(endedState)
+    writer.text
   }
-
-  def jsonOutput: JsonOutputRoot = JsonOutputRoot.read(jsonText)
 
   private def humanReadableOutput(outputFormattings: Set[OutputFormatting]): Seq[String] = {
-    val lines = mutable.ArrayBuffer.empty[String]
-    endedConsolidation.write(Vector(HumanReadableWriter(line => lines += line, outputFormattings)))
-    lines.toSeq
+    val writer = new RecordingWriter
+    HumanReadableWriter(writer, outputFormattings)(endedState)
+    writer.lines
   }
 
-  private def endedConsolidation: EndedConsolidation = ended.getOrElse(throw new IllegalStateException("the consolidation has not ended"))
+  private def endedState: ConsolidationState = {
+    val state = consolidation.state
+    if (!state.complete) {
+      throw new IllegalStateException("the consolidation has not ended")
+    }
+    state
+  }
 }

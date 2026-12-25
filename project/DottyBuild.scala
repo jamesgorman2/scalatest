@@ -249,6 +249,7 @@ trait DottyBuild { this: BuildCommons =>
     ).settings(osgiSettings: _*).settings(
     OsgiKeys.exportPackage := Seq(
       "org.scalatest", 
+        "org.scalatest.arguments",
         "org.scalatest.concurrent",  
         "org.scalatest.enablers",  
         "org.scalatest.exceptions",  
@@ -317,6 +318,7 @@ trait DottyBuild { this: BuildCommons =>
     ).settings(osgiSettings: _*).settings(
     OsgiKeys.exportPackage := Seq(
       "org.scalatest", 
+      "org.scalatest.arguments",
       "org.scalatest.compatible", 
       "org.scalatest.concurrent",  
       "org.scalatest.enablers",  

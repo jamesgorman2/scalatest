@@ -46,7 +46,7 @@ final class CompatibilityFixtureSpec extends AnyFeatureSpec with GivenWhenThen w
 
   // The fixture's AnyFunSuiteSpec writes these lines, which a build tool captures from the test process's streams. The run
   // here discards what the fixture writes, and the lines are fed by hand.
-  private val capturedLines: Seq[CapturedLine] = Seq(CapturedLine.Stdout("a line on stdout"), CapturedLine.Stderr("a line on stderr"))
+  private val capturedIOS: Seq[CapturedIO] = Seq(CapturedIO.Stdout("a line on stdout"), CapturedIO.Stderr("a line on stderr"))
 
   private def eventLogOfFixtureRun(): Vector[RunEvent] = {
     val discarded = new PrintStream(OutputStream.nullOutputStream())
@@ -304,11 +304,9 @@ final class CompatibilityFixtureSpec extends AnyFeatureSpec with GivenWhenThen w
       When("scalatest/test runs core.test")
       val eventLog = eventLogOfFixtureRun()
       val output = new HumanReadableLines
-      consolidateInto(Vector(output.uncoloured)) { consolidation =>
-        consolidation.addRun(module) { feed =>
-          eventLog.foreach(event => feed.add(event))
-          capturedLines.foreach(line => feed.add(line))
-        }
+      stateAfterCoreTestRan(output.uncoloured) { run =>
+        eventLog.foreach(run.add)
+        capturedIOS.foreach(run.add)
       }
 
       Then("the human-readable output shows every suite, scope and test, apart from every node below the root of a collapsed subtree, a subtree whose root is aborted and in which no other node has an execution, every failure with its message, and every line the fixture wrote to stdout or stderr")

@@ -1,7 +1,7 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
-import org.scalatest.consolidation.CapturedLine
+import org.scalatest.consolidation.CapturedIO
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.tags.AreaTag
@@ -14,7 +14,7 @@ import scala.util.matching.Regex
 final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with SeveralModulesFixture {
 
   protected def givenTheBackground(): Unit = {
-    givenABuildThatAddsTheMillPlugin()
+    givenABuildThatAddsThePlugin()
     andAlphaTestAndBetaTestUseThatRelease()
     andAlphaTestHoldsAlpha1AndAlpha2AndBetaTestHoldsBeta1()
     And("each of those suites is an AnyFunSuite with two tests, fast and slow, both of which succeed unless the scenario says otherwise")
@@ -51,7 +51,7 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
 
   private def addBrokenTestThatDoesNotCompile(build: FixtureBuild): Unit = {
     build.appendToBuild(moduleWithEmptyTestModule("broken"))
-    val fast = SampleTest.Fast.source.untagged
+    val fast = SampleTest.Fast.source
     replaceInSuite(build, "broken", "Broken1")(fast.withEmptyBody, fast.withBody("notDefinedAnywhere"))
   }
 
@@ -82,7 +82,7 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
   // The scenario also fails if the check before any test starts compiles a module that beta.test depends on through
   // moduleDeps: that check would wait for a test that cannot start until it ends.
   private def failAlpha1SlowBeforeBetaCompiles(build: FixtureBuild): Unit = {
-    val slow = SampleTest.Slow.source.untagged
+    val slow = SampleTest.Slow.source
     replaceInSuite(build, "alpha", "Alpha1")(slow.withEmptyBody, slow.failing)
     build.replaceInBuild(
       moduleWithEmptyTestModule("beta"),
@@ -109,7 +109,8 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
   private def addGammaTest(build: FixtureBuild): Unit =
     build.appendToBuild(moduleWithEmptyTestModule("gamma"))
 
-  private val classGlobsMatchingAlpha1NoisyThrowingAndFast: Seq[String] = Seq("samples.Alpha1", "samples.Noisy", "samples.Throwing", "samples.Fast")
+  private val suitesAlpha1NoisyThrowingAndFast: Seq[String] =
+    Seq("samples.Alpha1", "samples.Noisy", "samples.Throwing", "samples.Fast").flatMap(suite => Seq("-s", suite))
 
   private val sharedSeveralModulesRestoringTheirSources: SharedFixtureBuild =
     sharedSeveralModulesRestoringFixtureFiles(os.sub / "alpha", os.sub / "beta", os.sub / "broken")
@@ -119,17 +120,17 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
     runScalatestTestWithTwoJobsParsingJsonOutput(build)(selectors*)
   }
 
-  private def whenScalatestTestIsInvokedWithClassGlobsParsingJsonOutput(build: FixtureBuild)(selectors: String*): (MillCommandResult, JsonNode) = {
-    val classGlobs = classGlobsMatchingAlpha1NoisyThrowingAndFast
-    When(s"mill -j 2 scalatest/test ${selectors.mkString(" ")} -fJ <report> -- ${classGlobs.mkString(" ")} is invoked")
-    build.resultAndJsonOutput(runScalatestTestWithTwoJobs(build)((selectors ++ Seq("-fJ", build.jsonOutputFile.toString, "--") ++ classGlobs)*))
+  private def whenScalatestTestIsInvokedWithSuiteMatchersParsingJsonOutput(build: FixtureBuild)(selectors: String*): (MillCommandResult, JsonNode) = {
+    val suiteMatchers = suitesAlpha1NoisyThrowingAndFast
+    When(s"mill -j 2 scalatest/test ${selectors.mkString(" ")} -fJ <report> -- ${suiteMatchers.mkString(" ")} is invoked")
+    build.resultAndJsonOutput(runScalatestTestWithTwoJobs(build)((selectors ++ Seq("-fJ", build.jsonOutputFile.toString, "--") ++ suiteMatchers)*))
   }
 
   private def moduleOutputShouldBeOneStdoutLine(json: JsonNode, module: String, line: String): Unit = {
     val output = moduleNode(json, module).output
     output.map(_.kind) shouldBe Seq(OutputItemKind.Stdio)
     output.head.capturedLine match {
-      case CapturedLine.Stdout(text) => text should fullyMatch regex s"""${Regex.quote(line)}(\\r\\n|\\n|\\r)"""
+      case CapturedIO.Stdout(text) => text should fullyMatch regex s"""${Regex.quote(line)}(\\r\\n|\\n|\\r)"""
       case capturedLine => fail(s"$capturedLine is not on stdout")
     }
   }
@@ -176,7 +177,7 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
         And("gamma.test also holds the object samples.Fast, which extends org.scalatest.Tag with the name samples.Fast and is not a test class")
         addGammaTest(build)
         build.compileTestModules("alpha.test", "beta.test", "gamma.test")
-        val (result, json) = whenScalatestTestIsInvokedWithClassGlobsParsingJsonOutput(build)("alpha.test", "beta.test", "gamma.test")
+        val (result, json) = whenScalatestTestIsInvokedWithSuiteMatchersParsingJsonOutput(build)("alpha.test", "beta.test", "gamma.test")
 
         withClue(result.debugString) {
           Then("the files in <markers> are exactly Alpha1.fast and Alpha1.slow")
@@ -204,8 +205,10 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
           And("the module node alpha.test has no failures")
           shouldHaveNoKeys(moduleNode(json, "alpha.test"), "failures")
 
-          And(s"the module node gamma.test's failures holds exactly one entry, whose message starts with $noTestMatchedMessageStart")
-          shouldHaveOneFailure(json, "gamma.test", startWith(noTestMatchedMessageStart))
+          And("the module node gamma.test has no failures, and its outcome is noTestsMatched")
+          val gammaTest = moduleNode(json, "gamma.test")
+          shouldHaveNoKeys(gammaTest, "failures")
+          gammaTest("outcome").str shouldBe "noTestsMatched"
         }
 
         And("scalatest/test fails")

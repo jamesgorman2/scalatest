@@ -2,13 +2,13 @@ package org.scalatest.compatibility
 
 import compatibility.normalisation.ReporterText
 import org.scalatest.GivenWhenThen
-import org.scalatest.events.DecodedEvent
+import org.scalatest.arguments.TestEventLogFileArgument
+import org.scalatest.events.TestEvent
 import org.scalatest.events.TestEventLogDecoder
 import org.scalatest.events.TestEventLogEvent
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.tags.Slow
-import org.scalatest.tools.TestEventLogArgument
 
 import java.util.concurrent.Executors
 
@@ -274,8 +274,11 @@ final class UpstreamCompatibilitySpec extends AnyFeatureSpec with GivenWhenThen 
       Scenario(s"A launch by ${launch.described} rejects the runner argument without a file, or given twice") {
         Given("an argument list that holds the runner argument's flag with no file after it, and one that holds the runner argument twice")
         val runnerArgumentLists = List[java.nio.file.Path => Seq[String]](
-          _ => List("-o", TestEventLogArgument.flag),
-          eventLogFile => "-o" :: TestEventLogArgument.forFile(eventLogFile.toString) ::: TestEventLogArgument.forFile(eventLogFile.toString)
+          _ => List("-o", TestEventLogFileArgument.Parser.flag),
+          eventLogFile => {
+            val runnerArgument = TestEventLogFileArgument(eventLogFile.toString).args
+            "-o" +: (runnerArgument ++ runnerArgument)
+          }
         )
 
         When(s"${launch.described} is given each on this fork")
@@ -329,7 +332,7 @@ final class UpstreamCompatibilitySpec extends AnyFeatureSpec with GivenWhenThen 
     launch match {
       // Without -g, which Runner.run on 3.2.20 answers by opening the graphic reporter's window
       // and waiting for it to be closed.
-      case Launch.RunnerRun => argumentListsOfBothLaunches
+      case Launch.RunnerRun => argumentListsOfBothLaunches :+ List("-o", "--suite-test")
       case Launch.Framework => argumentListsOfBothLaunches :+ List("-g")
     }
 
@@ -386,16 +389,16 @@ final class UpstreamCompatibilitySpec extends AnyFeatureSpec with GivenWhenThen 
 
   private def timedMessagesNotStampedWithTheirCall(logged: Seq[TestEventLogEvent.ScalaTestEvent]): Seq[String] = {
     val calls = logged.collect {
-      case TestEventLogEvent.ScalaTestEvent(Some(execution), DecodedEvent.InfoProvided(CompatibilityFixture.timedMessageCalled(before, after), _, _, _, _)) =>
+      case TestEventLogEvent.ScalaTestEvent(Some(execution), TestEvent.InfoMessage(CompatibilityFixture.timedMessageCalled(before, after), _, _, _, _)) =>
         (execution, before.toLong, after.toLong)
     }
     calls should have size CompatibilityFixture.messageCallTimesSuiteClassNames.size.toLong
     calls.flatMap { (execution, before, after) =>
       val messageStamp = logged.collectFirst {
-        case TestEventLogEvent.ScalaTestEvent(Some(`execution`), DecodedEvent.InfoProvided(CompatibilityFixture.timedMessage, _, _, _, timeStamp)) => timeStamp
+        case TestEventLogEvent.ScalaTestEvent(Some(`execution`), TestEvent.InfoMessage(CompatibilityFixture.timedMessage, _, _, _, timeStamp)) => timeStamp
       }
       val closingStamp = logged.collectFirst {
-        case TestEventLogEvent.ScalaTestEvent(Some(`execution`), DecodedEvent.TestSucceeded(_, _, _, timeStamp)) => timeStamp
+        case TestEventLogEvent.ScalaTestEvent(Some(`execution`), TestEvent.TestSucceeded(_, _, _, timeStamp)) => timeStamp
       }
       (messageStamp, closingStamp) match {
         case (Some(stamp), Some(closed)) if before <= stamp && stamp <= after && closed > after => None

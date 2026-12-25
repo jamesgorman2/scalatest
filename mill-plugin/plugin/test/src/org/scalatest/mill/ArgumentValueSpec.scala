@@ -1,140 +1,179 @@
 package org.scalatest.mill
 
+import java.nio.file.InvalidPathException
 import java.nio.file.Path
+import org.scalatest.arguments.Arguments as TestArguments
+import org.scalatest.consolidation.OutputFilter
+import org.scalatest.consolidation.OutputFormatting
 import org.scalatest.matchers.should
 import org.scalatest.mill.Scalatest.Consolidation
 import org.scalatest.mill.Scalatest.Consolidation.Arguments
 import org.scalatest.mill.Scalatest.Consolidation.H
 import org.scalatest.mill.Scalatest.Consolidation.J
 import org.scalatest.mill.Scalatest.Consolidation.P
+import org.scalatest.mill.arguments.ConsoleOutputArgument
+import org.scalatest.mill.arguments.ConsolidationArguments
+import org.scalatest.mill.arguments.ConsolidationReporterArgument
+import org.scalatest.mill.arguments.ConsolidationReporterArgument.HumanReadable
+import org.scalatest.mill.arguments.ConsolidationReporterArgument.Json
+import org.scalatest.mill.arguments.ConsolidationReporterArgument.Noop
+import org.scalatest.mill.arguments.ConsolidationReporterArgument.Progress
+import org.scalatest.mill.arguments.ConsolidationReporterArgument.ProgressAndHumanReadable
+import org.scalatest.mill.arguments.FileOutputArgument
+import org.scalatest.mill.arguments.ModuleSelectorArgument
 import org.scalatest.wordspec.AnyWordSpec
 
 final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
 
-  private val consolidatedTestFolder: Path = NamedArgumentValue.consolidatedTestFolderOf(ArgumentValueName("smokeTests"))
+  private val consolidatedTestFolder: os.Path = os.pwd / "out" / "smokeTests"
 
   private val coreTest: Arguments = Consolidation.select("core.test")
 
-  private def converted(argumentValue: Arguments): Seq[String] = argumentValue.forTestCommand(consolidatedTestFolder)
+  private val withoutColour: Set[OutputFormatting] = Set(OutputFormatting.WithoutColour)
 
-  private def convertedAfterTheSelector(argumentValue: Arguments): Seq[String] = converted(argumentValue).drop(1)
+  private val everyFormatting: Set[OutputFormatting] = OutputFormatting.values.toSet
 
-  private def frameworkArguments(argumentValue: Arguments): Seq[String] = {
-    val arguments = converted(argumentValue)
-    arguments.drop(arguments.lastIndexOf("--") + 1)
+  private val everyFilter: Set[OutputFilter] = OutputFilter.values.toSet
+
+  private def resolved(argumentValue: Arguments): (ConsolidationArguments, TestArguments.Parsed) =
+    argumentValue.argumentsResolvedWith(consolidatedTestFolder)
+
+  private def consolidationArguments(argumentValue: Arguments): ConsolidationArguments = {
+    val (consolidationArguments, _) = resolved(argumentValue)
+    consolidationArguments
   }
 
-  private def inConsolidatedTestFolder(file: String): String = consolidatedTestFolder.resolve(file).toString
+  private def moduleSelectors(argumentValue: Arguments): Seq[ModuleSelectorArgument] = consolidationArguments(argumentValue).moduleSelectorArguments
+
+  private def consoleReporter(argumentValue: Arguments): Option[ConsolidationReporterArgument] =
+    consolidationArguments(argumentValue).consoleOutputArgument.map(_.reporter)
+
+  private def fileReporters(argumentValue: Arguments): Seq[(ConsolidationReporterArgument, os.FilePath)] =
+    consolidationArguments(argumentValue).fileOutputArgument.toSeq.flatMap(_.reporters)
+
+  private def testArguments(argumentValue: Arguments): Seq[String] = {
+    val (_, testArguments) = resolved(argumentValue)
+    testArguments.args
+  }
 
   private def withNestedClasses(declaring: Class[?]): Seq[Class[?]] = declaring +: declaring.getDeclaredClasses.toSeq.flatMap(withNestedClasses)
 
   "An argument value" when {
     "given module selectors as strings" should {
       "hold each as given, in call order, whatever it resolves to" in {
-        converted(Consolidation.select("core.test", "nothing.it").select("__.it", "util.test")) shouldBe
-          Seq("core.test", "nothing.it", "__.it", "util.test")
+        moduleSelectors(Consolidation.select("core.test", "nothing.it").select("__.it", "util.test")) shouldBe
+          Seq("core.test", "nothing.it", "__.it", "util.test").map(ModuleSelectorArgument(_))
       }
     }
 
-    "given no .o" should {
-      "set no -o" in {
-        converted(coreTest) shouldBe Seq("core.test")
+    "given only a module selector" should {
+      "set no output argument and no test argument" in {
+        resolved(coreTest) shouldBe ((ConsolidationArguments(moduleSelectorArguments = Seq(ModuleSelectorArgument("core.test"))), TestArguments.Parsed()))
       }
     }
 
     "given .o" should {
-      "set an -o with no output letter where given nothing" in {
-        convertedAfterTheSelector(coreTest.o()) shouldBe Seq("-o")
+      "write nothing to the console where given nothing" in {
+        consoleReporter(coreTest.o()) shouldBe Some(Noop)
       }
 
-      "set an -o holding each set of output letters it takes" in {
-        convertedAfterTheSelector(coreTest.o(P)) shouldBe Seq("-oP")
-        convertedAfterTheSelector(coreTest.o(H.P)) shouldBe Seq("-oHP")
+      "write to the console with each reporter it takes" in {
+        consoleReporter(coreTest.o(H)) shouldBe Some(HumanReadable(Set.empty, Set.empty))
+        consoleReporter(coreTest.o(P)) shouldBe Some(Progress(Set.empty))
+        consoleReporter(coreTest.o(H.P)) shouldBe Some(ProgressAndHumanReadable(Set.empty, Set.empty))
       }
 
-      "replace an earlier .o, through either name" in {
-        convertedAfterTheSelector(coreTest.o(P).stdoutReporter(H.P)) shouldBe Seq("-oHP")
-        convertedAfterTheSelector(coreTest.stdoutReporter(P).o()) shouldBe Seq("-o")
-        convertedAfterTheSelector(coreTest.o().stdoutReporter(H.w)) shouldBe Seq("-oHw")
-        convertedAfterTheSelector(coreTest.o(P).stdoutReporter()) shouldBe Seq("-o")
+      "fail as a second one is called, through either name" in {
+        intercept[ScalatestCommandException](coreTest.o(P).stdoutReporter(H.P)) shouldBe ScalatestCommandException.DuplicateConsoleOutput
+        intercept[ScalatestCommandException](coreTest.stdoutReporter(P).o()) shouldBe ScalatestCommandException.DuplicateConsoleOutput
+        intercept[ScalatestCommandException](coreTest.o().stdoutReporter()) shouldBe ScalatestCommandException.DuplicateConsoleOutput
+        intercept[ScalatestCommandException](coreTest.stdoutReporter().o(H.w)) shouldBe ScalatestCommandException.DuplicateConsoleOutput
       }
     }
 
-    "given output letters followed by characters" should {
-      "write every character that H takes after it" in {
-        convertedAfterTheSelector(coreTest.o(H.w.d.c.x.e.o.m.r)) shouldBe Seq("-oHwdcxeomr")
+    "given a reporter with options" should {
+      "hold every option that H takes" in {
+        consoleReporter(coreTest.o(H.w.d.c.x.e.o.m.r)) shouldBe Some(HumanReadable(everyFormatting, everyFilter))
       }
 
-      "write every character that P takes after it" in {
-        convertedAfterTheSelector(coreTest.o(P.w)) shouldBe Seq("-oPw")
+      "hold every option that P takes" in {
+        consoleReporter(coreTest.o(P.w)) shouldBe Some(Progress(withoutColour))
       }
 
-      "write every character that J takes after it" in {
-        convertedAfterTheSelector(coreTest.f(J.c.x.e.o.m.r, "tests.json")) shouldBe Seq("-fJcxeomr", "tests.json")
+      "hold every option that J takes" in {
+        fileReporters(coreTest.f(J.c.x.e.o.m.r, "tests.json")) shouldBe Seq((Json(everyFilter), os.sub / "tests.json"))
       }
 
-      "write every character that H with P takes after them" in {
-        convertedAfterTheSelector(coreTest.o(H.P.w.d.c.x.e.o.m.r)) shouldBe Seq("-oHPwdcxeomr")
+      "hold every option that H with P takes" in {
+        consoleReporter(coreTest.o(H.P.w.d.c.x.e.o.m.r)) shouldBe Some(ProgressAndHumanReadable(everyFormatting, everyFilter))
       }
 
-      "write a character given twice once" in {
-        convertedAfterTheSelector(coreTest.o(H.c.w.c)) shouldBe Seq("-oHcw")
+      "write an option given twice once" in {
+        H.c.w.c.toString shouldBe "Hwc"
       }
 
-      "give H with P from H.P and from P.H, keeping the characters already given" in {
-        convertedAfterTheSelector(coreTest.o(H.w.P.d)) shouldBe Seq("-oHPwd")
-        convertedAfterTheSelector(coreTest.o(P.w.H.c)) shouldBe Seq("-oHPwc")
+      "give H with P from H.P and from P.H, keeping the options already given" in {
+        consoleReporter(coreTest.o(H.w.P.d)) shouldBe Some(ProgressAndHumanReadable(everyFormatting, Set.empty))
+        consoleReporter(coreTest.o(P.w.H.c)) shouldBe Some(ProgressAndHumanReadable(withoutColour, Set(OutputFilter.SucceededTests)))
       }
     }
 
     "given .f with a path" should {
-      "add an -f followed by the path, in call order, through either name" in {
-        convertedAfterTheSelector(coreTest.f(H.w, "tests.txt").fileReporter("progress.txt", P).f(H.P, "both.txt")) shouldBe
-          Seq("-fHw", "tests.txt", "-fP", "progress.txt", "-fHP", "both.txt")
+      "write to the path with the reporter, in call order, through either name" in {
+        fileReporters(coreTest.f(H.w, "tests.txt").fileReporter("progress.txt", P).f(H.P, "both.txt")) shouldBe Seq(
+          (HumanReadable(withoutColour, Set.empty), os.sub / "tests.txt"),
+          (Progress(Set.empty), os.sub / "progress.txt"),
+          (ProgressAndHumanReadable(Set.empty, Set.empty), os.sub / "both.txt")
+        )
+      }
+    }
+
+    "given .f with an invalid path" should {
+      "fail as scalatest/test does, naming the path and why it is not valid" in {
+        val invalidPath = "tests\u0000.json"
+        val reason = intercept[InvalidPathException](Path.of(invalidPath)).getReason
+        intercept[ScalatestCommandException](coreTest.f(J, invalidPath)) shouldBe
+          ScalatestCommandException.OutputPathInvalid(invalidPath, reason)
+      }
+
+      "fail where an absolute path resolves above the filesystem root, naming the path" in {
+        val aboveRoot = "/a/../../../tests.json"
+        intercept[ScalatestCommandException](coreTest.f(J, aboveRoot)) shouldBe
+          ScalatestCommandException.OutputPathInvalid(aboveRoot, "resolves above the filesystem root")
       }
     }
 
     "given .f without a path" should {
       "name consolidated.txt in the ConsolidatedTest module's folder for H with P" in {
-        convertedAfterTheSelector(coreTest.f(H.P)) shouldBe Seq("-fHP", inConsolidatedTestFolder("consolidated.txt"))
+        fileReporters(coreTest.f(H.P)) shouldBe Seq((ProgressAndHumanReadable(Set.empty, Set.empty), consolidatedTestFolder / "consolidated.txt"))
       }
 
       "add it through .fileReporter too" in {
-        convertedAfterTheSelector(coreTest.fileReporter(H.P.w)) shouldBe Seq("-fHPw", inConsolidatedTestFolder("consolidated.txt"))
+        fileReporters(coreTest.fileReporter(H.P.w)) shouldBe
+          Seq((ProgressAndHumanReadable(withoutColour, Set.empty), consolidatedTestFolder / "consolidated.txt"))
       }
 
       "add an -f for each call, even where they name the same file, leaving scalatest/test to refuse it" in {
-        convertedAfterTheSelector(coreTest.f(J).f(J.c)) shouldBe
-          Seq("-fJ", inConsolidatedTestFolder("consolidated.json"), "-fJc", inConsolidatedTestFolder("consolidated.json"))
-      }
-    }
-
-    "given class globs" should {
-      "add them after one --, in call order" in {
-        convertedAfterTheSelector(coreTest.classes("samples.Alpha*", "samples.Beta1").classes("samples.Gamma*")) shouldBe
-          Seq("--", "samples.Alpha*", "samples.Beta1", "samples.Gamma*")
-      }
-    }
-
-    "given class globs and framework arguments" should {
-      "write the class globs after the first -- and the framework arguments after the second" in {
-        convertedAfterTheSelector(coreTest.classes("samples.Alpha*").z("fast")) shouldBe Seq("--", "samples.Alpha*", "--", "-z", "fast")
+        fileReporters(coreTest.f(J).f(J.c)) shouldBe Seq(
+          (Json(Set.empty), consolidatedTestFolder / "consolidated.json"),
+          (Json(Set(OutputFilter.SucceededTests)), consolidatedTestFolder / "consolidated.json")
+        )
       }
     }
 
     "given -D entries" should {
-      "hold one entry for each key, with its latest value, in the order each key was first given, through either name" in {
-        frameworkArguments(coreTest.D("colour" -> "blue", "size" -> "large").config("shape" -> "round").D("colour" -> "red")) shouldBe
+      "hold one entry for each key, with its latest value, through either name" in {
+        testArguments(coreTest.D("colour" -> "blue", "size" -> "large").config("shape" -> "round").D("colour" -> "red")) should contain theSameElementsAs
           Seq("-Dcolour=red", "-Dsize=large", "-Dshape=round")
       }
 
       "hold an entry with an empty key as given, leaving its refusal to scalatest/test" in {
-        frameworkArguments(coreTest.D("" -> "blue")) shouldBe Seq("-D=blue")
+        testArguments(coreTest.D("" -> "blue")) shouldBe Seq("-D=blue")
       }
     }
 
-    "given framework arguments that a later call adds to" should {
-      "hold each flag and its value in call order, through either name" in {
+    "given test arguments that a later call adds to" should {
+      "hold the values of each flag in call order, through either name" in {
         val argumentValue = coreTest
           .n("samples.Fast")
           .includeTags("samples.Db")
@@ -148,44 +187,56 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
           .testName("reads the ledger")
           .z("ledger")
           .testNameSubstring("audit")
+          .s("samples.LedgerSpec")
+          .suite("samples.AuditSpec")
           .n("samples.Network")
-        frameworkArguments(argumentValue) shouldBe Seq(
-          "-n", "samples.Fast", "-n", "samples.Db", "-l", "samples.Flaky", "-l", "samples.Manual", "-m", "samples.ledger", "-m",
-          "samples.audit", "-w", "samples.reports", "-w", "samples.export", "-t", "writes the ledger", "-t", "reads the ledger",
-          "-z", "ledger", "-z", "audit", "-n", "samples.Network"
-        )
+        testArguments(argumentValue) shouldBe Seq(
+          Seq("-m", "samples.ledger", "-m", "samples.audit"),
+          Seq("-t", "writes the ledger", "-t", "reads the ledger", "-z", "ledger", "-z", "audit"),
+          Seq("-s", "samples.LedgerSpec", "-s", "samples.AuditSpec"),
+          Seq("-l", "samples.Flaky", "-l", "samples.Manual"),
+          Seq("-n", "samples.Fast", "-n", "samples.Db", "-n", "samples.Network"),
+          Seq("-w", "samples.reports", "-w", "samples.export")
+        ).flatten
       }
     }
 
-    "given framework arguments that a later call replaces" should {
+    "given .t and .z after one .s and before another" should {
+      "put them after the first -s only" in {
+        testArguments(coreTest.t("reads").s("samples.LedgerSpec").t("writes").z("adds").s("samples.AuditSpec")) shouldBe
+          Seq("-t", "reads", "-s", "samples.LedgerSpec", "-t", "writes", "-z", "adds", "-s", "samples.AuditSpec")
+      }
+    }
+
+    "given test arguments that a later call replaces" should {
       "hold only the latest -P, through either name" in {
-        frameworkArguments(coreTest.P(2).parallel(4)) shouldBe Seq("-P4")
-        frameworkArguments(coreTest.parallel(4).P(1)) shouldBe Seq("-P1")
+        testArguments(coreTest.P(2).parallel(4)) shouldBe Seq("-P4")
+        testArguments(coreTest.parallel(4).P(1)) shouldBe Seq("-P1")
       }
 
       "hold only the latest -F, through either name, as Scala writes the number" in {
-        frameworkArguments(coreTest.F(1.5).spanScaleFactor(2)) shouldBe Seq("-F", "2.0")
-        frameworkArguments(coreTest.spanScaleFactor(2).F(0.25)) shouldBe Seq("-F", "0.25")
+        testArguments(coreTest.F(1.5).spanScaleFactor(2)) shouldBe Seq("-F", "2.0")
+        testArguments(coreTest.spanScaleFactor(2).F(0.25)) shouldBe Seq("-F", "0.25")
       }
 
       "hold only the latest -T, through either name" in {
-        frameworkArguments(coreTest.T(1.5).testSortingTimeout(3)) shouldBe Seq("-T", "3.0")
-        frameworkArguments(coreTest.testSortingTimeout(3).T(0.5)) shouldBe Seq("-T", "0.5")
+        testArguments(coreTest.T(1.5).testSortingTimeout(3)) shouldBe Seq("-T", "3.0")
+        testArguments(coreTest.testSortingTimeout(3).T(0.5)) shouldBe Seq("-T", "0.5")
       }
 
       "hold only the latest -S, through either name" in {
-        frameworkArguments(coreTest.S(1).seed(9876543210L)) shouldBe Seq("-S", "9876543210")
-        frameworkArguments(coreTest.seed(1).S(-3)) shouldBe Seq("-S", "-3")
+        testArguments(coreTest.S(1).seed(9876543210L)) shouldBe Seq("-S", "9876543210")
+        testArguments(coreTest.seed(1).S(-3)) shouldBe Seq("-S", "-3")
       }
 
       "hold only the latest -W, through either name" in {
-        frameworkArguments(coreTest.W(60, 30).slowpokeDetection(120, 15)) shouldBe Seq("-W", "120", "15")
-        frameworkArguments(coreTest.slowpokeDetection(120, 15).W(5, 1)) shouldBe Seq("-W", "5", "1")
+        testArguments(coreTest.W(60, 30).slowpokeDetection(120, 15)) shouldBe Seq("-W", "120", "15")
+        testArguments(coreTest.slowpokeDetection(120, 15).W(5, 1)) shouldBe Seq("-W", "5", "1")
       }
     }
 
     "given every kind of argument" should {
-      "convert them in the order scalatest/test reads them" in {
+      "hold them all, whatever the call order" in {
         val argumentValue = Consolidation
           .select("core.test")
           .W(60, 30)
@@ -196,27 +247,32 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
           .n("samples.Fast")
           .P(4)
           .D("colour" -> "blue")
-          .classes("samples.Ledger*")
+          .w("samples.ledger")
           .f(J, "reports/tests.json")
           .o(H)
           .select("util.test")
-        converted(argumentValue) shouldBe Seq(
-          "core.test", "util.test", "-oH", "-fJ", "reports/tests.json", "--", "samples.Ledger*", "--", "-Dcolour=blue", "-P4", "-z",
-          "ledger", "-n", "samples.Fast", "-F", "1.5", "-T", "2.5", "-S", "42", "-W", "60", "30"
+        consolidationArguments(argumentValue) shouldBe ConsolidationArguments(
+          consoleOutputArgument = Some(ConsoleOutputArgument(HumanReadable(Set.empty, Set.empty))),
+          fileOutputArgument = Some(FileOutputArgument(Seq((Json(Set.empty), os.FilePath("reports/tests.json"))))),
+          moduleSelectorArguments = Seq("core.test", "util.test").map(ModuleSelectorArgument(_))
+        )
+        testArguments(argumentValue) shouldBe Seq(
+          "-Dcolour=blue", "-P4", "-S", "42", "-W", "60", "30", "-F", "1.5", "-z", "ledger", "-n", "samples.Fast", "-T", "2.5", "-w",
+          "samples.ledger"
         )
       }
     }
 
     "a method is called on it" should {
       "leave it unchanged" in {
-        val base = coreTest.o(H).n("samples.Fast")
-        val before = converted(base)
+        val base = coreTest.f(H, "base.txt").n("samples.Fast")
+        val before = resolved(base)
         Seq(
           base.select("util.test"),
           base.o(P),
           base.f(J),
           base.f(H, "tests.txt"),
-          base.classes("samples.Alpha*"),
+          base.s("samples.Alpha"),
           base.D("colour" -> "blue"),
           base.n("samples.Db"),
           base.P(2),
@@ -224,8 +280,8 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
           base.T(2),
           base.S(2),
           base.W(2, 1)
-        ).foreach(converted)
-        converted(base) shouldBe before
+        ).foreach(resolved)
+        resolved(base) shouldBe before
       }
     }
   }

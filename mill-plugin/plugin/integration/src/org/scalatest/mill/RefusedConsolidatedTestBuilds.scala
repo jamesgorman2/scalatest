@@ -43,13 +43,13 @@ object RefusedConsolidatedTestCode {
 
 enum RefusedConsolidatedTestDefinition(val code: RefusedConsolidatedTestCode) {
 
-  case ChildModuleNamedModules
+  case ChildModuleNamedConsolidated
       extends RefusedConsolidatedTestDefinition(
         RefusedConsolidatedTestCode.withAReservedName(
-          ConsolidatedTestName("childModuleNamedModules"),
+          ConsolidatedTestName("childModuleNamedConsolidated"),
           ConsolidatedTestMember.childModule,
           nearCopyName = ChildName("reports"),
-          reservedName = ChildName("modules")
+          reservedName = ChildName("consolidated")
         )
       )
 

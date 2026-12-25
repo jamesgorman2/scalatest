@@ -2,17 +2,16 @@ package org.scalatest.mill
 
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.CountDownLatch
-import mill.api.daemon.internal.TestReporter.LogLevel
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.RunEvent
-import org.scalatest.mill.OutputCaptureWriter.writeStderr
-import org.scalatest.mill.OutputCaptureWriter.writeStdout
+import org.scalatest.mill.RunnerOutputCaptureWriter.writeStderr
+import org.scalatest.mill.RunnerOutputCaptureWriter.writeStdout
+import org.scalatest.mill.output.RunnerOutputCapture
 
 /**
- * The human-readable output, in colour, of core.test's one run of the suite, whose worker's stdout and stderr the test
- * command captures as the worker writes them.
+ * The human-readable output, in colour, of core.test's one run of the suite, whose worker's stdout and stderr
+ * `scalatest/test` captures as the worker writes them.
  */
-private[mill] final class CapturedWorkerOutput(suite: SampleSuite) {
+private[mill] final class CapturedWorkerOutput(suite: SucceedingSuite) {
 
   def ofWorkerWritingToStdout(lines: String*): Seq[String] = humanReadableOutput(capture => lines.foreach(line => writeStdout(capture, s"$line\n")))
 
@@ -25,27 +24,15 @@ private[mill] final class CapturedWorkerOutput(suite: SampleSuite) {
       writers.foreach(_.join())
     }
 
-  /** The worker runs at `workerLogLevel`, then the test writes `stdoutLine` to stdout and `stderrLine` to stderr. */
-  def ofWorkerAtLogLevel(workerLogLevel: LogLevel, stdoutLine: String, stderrLine: String): Seq[String] =
-    humanReadableOutput { capture =>
-      // Below Info, Mill's test reporter writes the line to the worker's stderr before the test class runs.
-      if (workerLogLevel.level < LogLevel.Info.level) {
-        writeStderr(capture, s"Running Test Class ${suite.className.value}\n")
-      }
-      // At every level, the worker passes on the test's own stdout and stderr.
-      writeStdout(capture, s"$stdoutLine\n")
-      writeStderr(capture, s"$stderrLine\n")
-    }
-
-  private def humanReadableOutput(worker: OutputCapture => Unit): Seq[String] = {
+  private def humanReadableOutput(worker: RunnerOutputCapture => Unit): Seq[String] = {
     val consolidationUnderTest = new ConsolidationUnderTest
-    val capture = new OutputCapture(StandardCharsets.UTF_8)
-    consolidationUnderTest.consolidation.addRun(ModuleName("core.test")) { feed =>
-      capture.addTo(feed.add)
-      worker(capture)
-      capture.endStreams()
-      SampleSuite.run(Seq(suite)).foreach(line => feed.add(RunEvent.decode(line)))
-    }
+    val capture = new RunnerOutputCapture(StandardCharsets.UTF_8)
+    val run = consolidationUnderTest.module(ModuleName("core.test")).addRun(None)
+    capture.addTo(run)
+    worker(capture)
+    capture.flushAndStop()
+    suite.addTo(run)
+    run.end()
     consolidationUnderTest.end()
     consolidationUnderTest.colouredOutput
   }

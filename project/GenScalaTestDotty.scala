@@ -445,6 +445,8 @@ object GenScalaTestDotty {
     copyDir("dotty/core/src/main/scala/org/scalatest/enablers", "org/scalatest/enablers", targetDir, List.empty, ScalaJsLineEnding) ++
     copyDir("dotty/core/src/main/scala/org/scalatest/events", "org/scalatest/events", targetDir, List.empty, ScalaJsLineEnding) ++
     copyDir("dotty/core/src/main/scala/org/scalatest/expectations", "org/scalatest/expectations", targetDir, List.empty, ScalaJsLineEnding) ++
+    copyDir("dotty/core/src/main/scala/org/scalatest/arguments", "org/scalatest/arguments", targetDir, List.empty, ScalaJsLineEnding) ++
+    copyDir("dotty/core/src/main/scala-js-native/org/scalatest/tools", "org/scalatest/tools", targetDir, List.empty, ScalaJsLineEnding) ++
     copyDir("js/core/src/main/scala/org/scalatest/compatible", "org/scalatest/compatible", targetDir, List.empty, ScalaJsLineEnding) ++
     copyDir("js/core/src/main/scala/org/scalatest/concurrent", "org/scalatest/concurrent", targetDir, List.empty, ScalaJsLineEnding) ++
     copyDir("js/core/src/main/scala/org/scalatest/tools", "org/scalatest/tools", targetDir, List.empty, ScalaJsLineEnding) ++
@@ -507,6 +509,8 @@ object GenScalaTestDotty {
     copyDir("dotty/core/src/main/scala/org/scalatest/enablers", "org/scalatest/enablers", targetDir, List.empty) ++
     copyDir("dotty/core/src/main/scala/org/scalatest/events", "org/scalatest/events", targetDir, List.empty) ++
     copyDir("dotty/core/src/main/scala/org/scalatest/expectations", "org/scalatest/expectations", targetDir, List.empty) ++ 
+    copyDir("dotty/core/src/main/scala/org/scalatest/arguments", "org/scalatest/arguments", targetDir, List.empty) ++
+    copyDir("dotty/core/src/main/scala-js-native/org/scalatest/tools", "org/scalatest/tools", targetDir, List.empty) ++
     copyDir("native/core/src/main/scala/org/scalatest/compatible", "org/scalatest/compatible", targetDir, List.empty) ++ 
     copyDir("native/core/src/main/scala/org/scalatest/concurrent", "org/scalatest/concurrent", targetDir, List.empty) ++ 
     copyDir("native/core/src/main/scala/org/scalatest/tools", "org/scalatest/tools", targetDir, List.empty) ++ 

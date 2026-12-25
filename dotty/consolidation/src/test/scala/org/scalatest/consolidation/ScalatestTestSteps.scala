@@ -2,21 +2,22 @@ package org.scalatest.consolidation
 
 import org.scalatest.Assertions
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
 
 private[consolidation] trait ScalatestTestSteps extends ConsolidatedRuns { this: GivenWhenThen & Assertions =>
 
-  def givenTheBuildHasCoreTest(): Consolidation = {
+  def givenTheBuildHasCoreTest(): ConsolidationStateBuilder = {
     Given("the build has the JVM test module `core.test`")
-    started(moduleSelectors = Vector(ModuleSelector("core.test", Vector(module))))
+    startedSelecting(Vector(ModuleSelector("core.test", Vector(module))))
   }
 
-  def andTheRootHasAFailureAttached(consolidation: Consolidation): Unit = {
+  def andTheRootHasAFailureAttached(consolidation: ConsolidationStateBuilder): Unit = {
     And("the root has a failure attached")
-    consolidation.addRootFailure("evaluator lost")
+    consolidation.addFailure("evaluator lost")
   }
 
-  def whenScalatestTestEnds(consolidation: Consolidation, writers: ConsolidatedWriter*): ConsolidatedRoot = {
+  def whenScalatestTestEnds(consolidation: ConsolidationStateBuilder, writers: ConsolidatedWriter*): Unit = {
     When("scalatest/test ends")
-    consolidation.rootAfterEndingInto(writers*)
+    consolidation.endInto(writers*)
   }
 }

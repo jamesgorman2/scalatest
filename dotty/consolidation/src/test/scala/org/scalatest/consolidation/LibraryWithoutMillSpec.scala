@@ -1,6 +1,5 @@
 package org.scalatest.consolidation
 
-import scala.util.Try
 import org.scalatest.GivenWhenThen
 import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
@@ -22,22 +21,7 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
     """
   )
 
-  Feature("The library writes human-readable output only once every run's event stream and the consolidation have ended") {
-
-    Scenario("A completed run whose event stream is held open") {
-      Given("an event log of a completed run")
-      val consolidation = started()
-      consolidation.addRun(module) { feed =>
-        And("every event has been fed and the event stream is held open")
-        feed.addAll(completedRun)
-
-        When("the caller ends the consolidation")
-        val ending = Try(consolidation.end())
-
-        Then("the library refuses to end the consolidation")
-        ending.failed.get shouldBe an[IllegalStateException]
-      }
-    }
+  Feature("The library writes human-readable output of a consolidation that the caller has ended") {
 
     Scenario("A completed run whose event stream has ended") {
       Given("an event log of a completed run, every event fed and the event stream ended")
@@ -46,10 +30,10 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
       consolidation.addRunOf(completedRun)
 
       And("the caller has ended the consolidation")
-      val ended = consolidation.end()
+      consolidation.end()
 
       When("the caller writes the consolidation")
-      ended.write(Vector(output.coloured))
+      consolidation.state.writeTo(output.coloured)
 
       Then("the library writes the human-readable output")
       output.lines should not be empty

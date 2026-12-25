@@ -6,7 +6,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Alternatives** Holding only which tests run and their results, and leaving their processes to each feature, is cheaper to build but breaks a build whose tests rely on Mill's fork grouping, parallelism or sandbox working directory.
 
-**Reasoning** A user who runs `scalatest/test` in place of Mill's test task expects the same tests to run in the same processes, working directory and environment (`../SPECIFICATION.md` R-053a, R-053b).
+**Reasoning** A user who runs `scalatest/test` in place of Mill's test task expects the same tests to run in the same processes, working directory and environment (`../SPECIFICATION.md` R-053a, R-053b). The exception is a module that gives no test result ("A selected module that gives no test result fails, unless…").
 
 **Costs** The plugin must take each run's output from the processes Mill's fork grouping and parallelism start, in Mill's sandbox working directory, rather than from processes it chooses because their output is easier to take, such as one worker for every module.
 
@@ -91,7 +91,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 - Leaving such a module to Mill's own console error omits the module from the report (`../SPECIFICATION.md` R-098e).
 - Showing such a module without failing `scalatest/test` lets a build whose tests never ran look green.
 
-**Reasoning** A module that did not run is a gap in coverage whatever stopped it, so `scalatest/test` fails (R-046c, R-137) and the consolidated output shows both that it did not run and why (R-098e). Counting it as a failure makes `--halt-on-failure` stop on it as on any other (R-055).
+**Reasoning** A module whose tests were stopped from running is a gap in coverage whatever stopped them, so `scalatest/test` fails (R-046c, R-137) and the consolidated output shows both that it did not run and why (R-098e). Counting it as a failure makes `--halt-on-failure` stop on it as on any other (R-055).
 
 **Costs** One module that fails to compile fails `scalatest/test`, and under `--halt-on-failure` it also skips the modules not yet started.
 
@@ -108,7 +108,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Reasoning** Of the Mill mechanisms examined, only an exclusive command that takes the `Evaluator` has a start, an end and the failure path (`../research/mill-command-lifetime.md` § 2, § 3). Confining the plugin's replacement of a module's test task to that command keeps `../SPECIFICATION.md` R-003 and R-060 without the replacement having to stand aside for other launches.
 
-**Costs** Users run a command other than `mill __.test`, built on evaluator commands that Mill documents as experimental, and `scalatest/test` does not give consolidated output when an earlier goal on the command line fails without `--keep-going` (`../SPECIFICATION.md` R-062). `+` cannot join module selectors, one set of class globs and framework arguments applies to every module (R-055), and nothing covers `testLocal` or `testCached`.
+**Costs** Users run a command other than `mill __.test`, built on evaluator commands that Mill documents as experimental, and `scalatest/test` does not give consolidated output when an earlier goal on the command line fails without `--keep-going` (`../SPECIFICATION.md` R-062). `+` cannot join module selectors, one set of test arguments applies to every module (R-055), and nothing covers `testLocal` or `testCached`.
 
 **Settled by** [Which runs does one set of consolidated output cover, and how does the user start it?](https://github.com/jamesgorman2/scalatest/issues/35).
 
@@ -192,13 +192,13 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## A test module's `testArgsDefault` arguments outside `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W` are suppressed (`../SPECIFICATION.md` R-161).
+## A test module's `testArgsDefault` arguments outside `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-s`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W` are suppressed (`../SPECIFICATION.md` R-161).
 
 **Alternatives**
 
 - Passing the module's own arguments as Mill's task does lets a reporter the module configures print in each run, repeating the events as text in the consolidated output.
 - Withholding only `-o` and `-e` keeps reporters off the console, but still passes the module's other reporters, which write output of their own, and its JUnit and TestNG arguments.
-- A deny-list of every reporter, JUnit and TestNG argument still passes the arguments ScalaTest's `Framework` rejects (`-R`, `-s`, `-i`, `-q`, `-Q`, `-A`); the user named the arguments a run keeps instead.
+- A deny-list of every reporter, JUnit and TestNG argument still passes the arguments ScalaTest's `Framework` rejects (`-R`, `-i`, `-q`, `-Q`, `-A`); the user named the arguments a run keeps instead.
 - Letting a module's own `-o` format the consolidated output formats one module apart from the rest, which is meaningless in output that consolidates every module.
 
 **Reasoning** Under `scalatest/test` all console output goes through the plugin, so a reporter in a run only repeats what the event log already carries (`../SPECIFICATION.md` R-040, R-125a).
@@ -248,5 +248,46 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 **Costs** A build that uses the plugin on an unsupported Mill release, even one that defines no `ConsolidatedTest` module, has no guarantee that Mill's own test tasks and IDE launches behave as they do without the plugin.
 
 **Settled by** [Plan: A module that sets a test command's arguments](https://github.com/jamesgorman2/scalatest/issues/432).
+
+---
+
+## A selected module that gives no test result fails, unless `scalatest/test` was given an argument that filters which tests run.
+
+**Alternatives**
+
+- Failing each module that gives no test result whatever arguments `scalatest/test` was given, as Mill's `testOnly` fails a module where its selectors match nothing, makes `__.test` with `-s` unusable, since most of the modules it selects do not have the class.
+- Passing each module that gives no test result, as Mill's `testForked` does, hides a module that has no test class, or whose own `testArgsDefault` match none of its tests.
+- Treating a module's own `testArgsDefault` as a reason not to fail the module hides arguments in it that match nothing.
+- Running one worker on an empty queue for a module with no test class to run, as Mill's `testForked` does, starts a JVM that cannot give a test result.
+- Compiling every selected module and discovering its test classes before any module's tests run reports suite matchers that match nothing earlier, but delays every module's tests until the slowest compile finishes, against `../SPECIFICATION.md` R-056b.
+
+**Reasoning** A module that gives no test result on its own terms is misconfigured, and passing it hides that (R-178). A module that the command's own arguments leave without a test is an expected result of selecting many modules, so it does not fail (R-098e). Arguments that leave every selected module without a test are almost certainly a mistake, so `scalatest/test` fails (R-175).
+
+**Costs**
+
+- A module with no tests passes under Mill's `testForked` and fails under `scalatest/test`.
+- Where a filter argument is given, `scalatest/test` does not report a module that would give no test result without the argument either.
+- Where one of several suite matchers matches nothing, such as a mistyped one, `scalatest/test` does not report it as long as a selected module gives a test result.
+- `scalatest/test` learns that no tests matched in any selected module only once every selected module has ended.
+
+**Settled by** per conversation
+
+---
+
+## A `-t` or `-z` that follows a `-s` applies to the suite of that `-s` only (`../SPECIFICATION.md` R-179).
+
+**Alternatives**
+
+- Applying every `-t` and `-z` to every suite that runs skips tests that the user asked for, without reporting it: `-s A -t x -s B` then runs only the test `x` of each suite, not every test of `B`. It also differs from ScalaTest's own `Runner`.
+- Failing `scalatest/test` with an error on each combination whose meaning is ambiguous, such as a `-t` between two `-s`, makes valid ScalaTest arguments unusable.
+
+**Reasoning** The order of the arguments says which suite the user means a test name for, and ScalaTest's `Runner` reads it that way. A user who knows ScalaTest's arguments therefore gets the tests they expect, and no test that they asked for is skipped.
+
+**Costs**
+
+- ScalaTest's `Framework`, which runs the tests under Mill, rejects `-s`. The fork's JVM `Framework` therefore accepts an argument of its own, `--suite-test`, by which the plugin gives a test worker the test matchers of one suite (`../ARCHITECTURE-APIS.md` § The emitter and the Mill plugin).
+- The order of the arguments changes which tests run: `-t x -s A -s B` runs the test `x` of both suites, and `-s A -t x -s B` runs the test `x` of `A` and every test of `B`.
+
+**Settled by** per conversation
 
 ---

@@ -18,18 +18,22 @@ Decisions behind `../SPECIFICATION.md` on which node an error or a discovery run
 
 ---
 
-## An error that no run, suite, scope or test records, and that `scalatest/test` can attribute to one selected test module, is attached to that module's node, not to the root (`../SPECIFICATION.md` R-155).
+## An error that no run, suite, scope or test records, and that `scalatest/test` can attribute to one selected test module, is attached to the most specific node it can be attributed to, that module or one of its runs, not to the root (`../SPECIFICATION.md` R-155).
 
 **Alternatives**
 
 - Keeping such errors on the root, each naming its module in its message, leaves a tool parsing messages to learn which module failed.
-- Moving to the module only two failures, its tests not starting and its class globs not matching any test, leaves the module's other failures, such as a worker failing to start, on the root.
+- Moving to the module only two failures, its tests not starting and its tests not giving any test result, leaves the module's other failures, such as a worker failing to start, on the root.
+- Attaching to the module a failure that belongs to one of its runs, such as the run's test event log not being readable, leaves a tool parsing the message to learn which run failed.
 
-**Reasoning** This fork exists so that tools read test output without parsing its text. The tree already names each module, so a module's node is where a reader looks for that module's failures.
+**Reasoning** This fork exists so that tools read test output without parsing its text. The tree already has a node for each module and each run, so that node is where a reader looks for the failures of that module or run.
 
-**Costs** A reader collecting every failure must walk the modules as well as the root.
+**Costs** A reader collecting every failure must walk the modules and their runs as well as the root.
 
-**Settled by** [Many modules in one test command - How a module's error is shown](https://github.com/jamesgorman2/scalatest/issues/241).
+**Settled by**
+
+- [Many modules in one test command - How a module's error is shown](https://github.com/jamesgorman2/scalatest/issues/241).
+- per conversation
 
 ---
 
@@ -42,7 +46,7 @@ Decisions behind `../SPECIFICATION.md` on which node an error or a discovery run
 
 **Reasoning** A discovery runner runs for one module, so that module is the most specific node its output can be attributed to. A module's output then sits beside the module's failures, where a reader looks for why that module's tests behaved as they did.
 
-**Costs** A module gains an `output` key in the JSON output and output lines in the human-readable output. `scalatest/test` must capture what Mill's discovery runner writes for each module.
+**Costs** A module gains an `output` key in the JSON output and output lines in the human-readable output, which leaves out a module in which no tests matched together with its output (`../SPECIFICATION.md` R-106c). `scalatest/test` must capture what Mill's discovery runner writes for each module.
 
 **Settled by** [Many modules in one test command - How a module's error is shown](https://github.com/jamesgorman2/scalatest/issues/241).
 

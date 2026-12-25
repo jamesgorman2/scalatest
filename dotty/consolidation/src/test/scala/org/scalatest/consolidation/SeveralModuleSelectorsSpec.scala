@@ -26,10 +26,10 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
     val json = new RecordingJsonWriter
     val selectors = runsByModule.map((module, _) => ModuleSelector(module.value, Vector(module)))
     consolidateInto(Vector(json), selectors) { consolidation =>
-      for ((module, run) <- runsByModule) {
-        consolidation.startModule(module)
-        consolidation.addRun(module)(_.addAll(run*))
-        consolidation.endModule(module)
+      for ((name, run) <- runsByModule) {
+        consolidation.module(name).start()
+        consolidation.addRun(name)(_.addAll(run*))
+        consolidation.module(name).end()
       }
     }
     json

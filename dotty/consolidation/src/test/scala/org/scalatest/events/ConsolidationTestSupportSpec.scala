@@ -23,7 +23,7 @@ final class ConsolidationTestSupportSpec extends AnyWordSpec with should.Matcher
           BuiltRunItem.Event(
             BuiltEvent(
               "suite \"DivideSuite\": SuiteStarting",
-              TestEventLogEvent.ScalaTestEvent(Some(NodeExecution(NodeId.topLevelSuite(SuiteId("samples.DivideSuite"), 0), Vector(1))), DecodedEvent.SuiteStarting(None, "main", 0L)),
+              TestEventLogEvent.ScalaTestEvent(Some(NodeExecution(NodeId.topLevelSuite(SuiteId("samples.DivideSuite"), 0), Vector(1))), TestEvent.SuiteStarting(None, "main", 0L)),
               WrittenParts.none
             )
           ),

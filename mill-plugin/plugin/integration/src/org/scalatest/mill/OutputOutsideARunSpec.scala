@@ -31,14 +31,26 @@ final class OutputOutsideARunSpec extends AnyFeatureSpec with GivenWhenThen with
     Rule("`scalatest/test`'s own output is captured against the root") {
       info("`scalatest/test`'s own output also includes what Mill writes to standard output or standard error rather than through its logger.")
 
-      Scenario("Output that Mill writes to stderr for `scalatest/test` while the consolidation is open is captured against the root", AreaTag.Capture) {
+      Scenario("Output that Mill writes to stderr for `scalatest/test` while it evaluates the modules' tests is captured against the root", AreaTag.Capture) {
         val json = withCapturedOutputFixture { fixture =>
           Given("`core.test` has an input, `flakyInput`, whose value Mill warns about the first time it serializes the value")
           fixture.addInputThatMillWarnsAboutTheFirstTimeItSerializesTheValue()
-          And("the consolidation of Priya's evaluation of `scalatest/test` on `core.test` is open")
-          fixture.openTheConsolidationOn("core.test")
-          When("Mill first serializes `flakyInput`")
-          fixture.serializeTheInputFirst()
+          When("Mill first serializes `flakyInput` while it evaluates the tests of `core.test`")
+          fixture.serializeTheInputFirstInTheTestsOf("core.test")
+        }
+
+        Then("the root should have the line naming `core.test.flakyInput` captured against it")
+        withClue(s"in ${ujson.write(json.raw, indent = 2)}\n") {
+          json.stderrLines.filter(_.contains("core.test.flakyInput")) should have size 1
+        }
+      }
+
+      Scenario("Output that Mill writes to stderr for `scalatest/test` during the check is captured against the root", AreaTag.Capture) {
+        val json = withCapturedOutputFixture { fixture =>
+          Given("`core.test` has an input, `flakyInput`, whose value Mill warns about the first time it serializes the value")
+          fixture.addInputThatMillWarnsAboutTheFirstTimeItSerializesTheValue()
+          When("Mill first serializes `flakyInput` in the check of `core.test`")
+          fixture.serializeTheInputFirstInTheCheckOf("core.test")
         }
 
         Then("the root should have the line naming `core.test.flakyInput` captured against it")

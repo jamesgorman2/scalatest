@@ -20,7 +20,6 @@ import org.scalatest.events.Summary
 import sbt.testing.{Framework => BaseFramework, Event => SbtEvent, Status => SbtStatus, _}
 
 import scala.compat.Platform
-import ArgsParser._
 import org.scalatest.prop.Seed
 
 class MasterRunner(theArgs: Array[String], theRemoteArgs: Array[String], testClassLoader: ClassLoader) extends Runner {
@@ -38,89 +37,37 @@ class MasterRunner(theArgs: Array[String], theRemoteArgs: Array[String], testCla
 
   val sbtNoFormat = false   // System property not supported in scala-js
 
-  val ParsedArgs(
-  reporterArgs,
-  suiteArgs,
-  tagsToIncludeArgs,
-  tagsToExcludeArgs,
-  membersOnlyArgs,
-  wildcardArgs, 
-  seedArgs
-  ) = parseArgs(args)
+  private val arguments: JsNativeRunArguments = JsNativeRunArguments.parse(args)
 
-  val (
-    presentAllDurations,
-    presentInColor,
-    presentShortStackTraces,
-    presentFullStackTraces,
-    presentUnformatted,
-    presentReminder,
-    presentReminderWithShortStackTraces,
-    presentReminderWithFullStackTraces,
-    presentReminderWithoutCanceledTests,
-    presentFilePathname,
-    presentJson,
-    configSet
-    ) = {
-    if (reporterArgs.length == 1 && reporterArgs(0).startsWith("-o")) {
-      val configSet = parseConfigSet(reporterArgs(0))
-      (
-        configSet.contains(PresentAllDurations),
-        !configSet.contains(PresentWithoutColor) && !sbtNoFormat,
-        configSet.contains(PresentShortStackTraces) || configSet.contains(PresentFullStackTraces),
-        configSet.contains(PresentFullStackTraces),
-        configSet.contains(PresentUnformatted),
-        configSet.exists { ele =>
-          ele == PresentReminderWithoutStackTraces || ele == PresentReminderWithShortStackTraces || ele == PresentReminderWithFullStackTraces
-        },
-        configSet.contains(PresentReminderWithShortStackTraces) && !configSet.contains(PresentReminderWithFullStackTraces),
-        configSet.contains(PresentReminderWithFullStackTraces),
-        configSet.contains(PresentReminderWithoutCanceledTests),
-        configSet.contains(PresentFilePathname),
-        configSet.contains(PresentJson),
-        configSet
-      )
-    }
-    else if (reporterArgs.length > 1)
-      throw new IllegalArgumentException("Only one -o can be passed in as test argument.")
-    else
-      (false, !sbtNoFormat, false, false, false, false, false, false, false, false, false, Set.empty[ReporterConfigParam])
-  }
+  val reporterArgs: List[String] = arguments.reporterArgs
+  val suiteArgs: List[String] = arguments.suiteArgs
+  val tagsToIncludeArgs: List[String] = arguments.tagsToIncludeArgs
+  val tagsToExcludeArgs: List[String] = arguments.tagsToExcludeArgs
+  val membersOnlyArgs: List[String] = arguments.membersOnlyArgs
+  val wildcardArgs: List[String] = arguments.wildcardArgs
+  val seedArgs: List[String] = arguments.seedArgs
 
-  parseLongArgument(seedArgs, "-S") match {
-    case Some(seed) => Seed.configuredRef.getAndSet(Some(seed))
-    case None => // do nothing
-  }
+  val presentAllDurations: Boolean = arguments.presentAllDurations
+  val presentInColor: Boolean = arguments.presentInColor && !sbtNoFormat
+  val presentShortStackTraces: Boolean = arguments.presentShortStackTraces
+  val presentFullStackTraces: Boolean = arguments.presentFullStackTraces
+  val presentUnformatted: Boolean = arguments.presentUnformatted
+  val presentReminder: Boolean = arguments.presentReminder
+  val presentReminderWithShortStackTraces: Boolean = arguments.presentReminderWithShortStackTraces
+  val presentReminderWithFullStackTraces: Boolean = arguments.presentReminderWithFullStackTraces
+  val presentReminderWithoutCanceledTests: Boolean = arguments.presentReminderWithoutCanceledTests
+  val presentFilePathname: Boolean = arguments.presentFilePathname
+  val presentJson: Boolean = arguments.presentJson
+  val configSet: Set[ReporterConfigParam] = arguments.configSet
 
-  val tagsToInclude: Set[String] = parseCompoundArgIntoSet(tagsToIncludeArgs, "-n")
-  val tagsToExclude: Set[String] = parseCompoundArgIntoSet(tagsToExcludeArgs, "-l")
-  val membersOnly: List[String] = parseSuiteArgsIntoNameStrings(membersOnlyArgs, "-m")
-  val wildcard: List[String] = parseSuiteArgsIntoNameStrings(wildcardArgs, "-w")
+  arguments.seed.foreach(seed => Seed.configuredRef.getAndSet(Some(seed)))
 
-  private def parseSuiteArgs(suiteArgs: List[String]): List[Selector] = {
-    val itr = suiteArgs.iterator
-    val wildcards = new scala.collection.mutable.ListBuffer[Selector]()
-    while (itr.hasNext) {
-      val next = itr.next
-      next match {
-        case "-z" =>
-          if (itr.hasNext)
-            wildcards += new TestWildcardSelector(itr.next)
-          else
-            new IllegalArgumentException("-z must be followed by a wildcard string.")
-        case "-t" =>
-          if (itr.hasNext)
-            wildcards += new TestSelector(itr.next)
-          else
-            new IllegalArgumentException("-t must be followed by a test name string.")
-        case _ =>
-          throw new IllegalArgumentException("Specifying a suite (-s <suite>) or nested suite (-i <nested suite>) is not supported when running ScalaTest from sbt; Please use sbt's test-only instead.")
-      }
-    }
-    wildcards.toList
-  }
+  val tagsToInclude: Set[String] = arguments.tagsToInclude
+  val tagsToExclude: Set[String] = arguments.tagsToExclude
+  val membersOnly: List[String] = arguments.membersOnly
+  val wildcard: List[String] = arguments.wildcard
 
-  val autoSelectors = parseSuiteArgs(suiteArgs)
+  val autoSelectors: List[Selector] = arguments.selectors
 
   val runStartTime = Platform.currentTime
 

@@ -1,3 +1,5 @@
+//| mill-version: 1.3.1
+//| mill-jvm-version: zulu:21.0.10
 package build
 
 import mill.*
@@ -7,6 +9,8 @@ import mill.scalalib.publish.*
 
 object Versions {
   val mill: String = "1.3.1"
+  // The os-lib that Mill depends on, so that `plugin.test` runs with the os-lib the plugin compiles against.
+  val osLib: String = "0.11.8"
   val scala: String = "3.9.0"
   // The fork's `releaseVersion` (`project/BuildCommons.scala`): the plugin is released with the fork.
   // `sbt scalatestConsolidation/checkMillPluginVersion` fails if the two differ. Keep this line's form.
@@ -59,35 +63,39 @@ object plugin extends PluginScalaModule, PublishModule {
     developers = Seq()
   )
 
-  // The step definitions that `plugin.test` and `plugin.millTest` share, so that each step has one definition
-  // (`mill-plugin/CONTRIBUTING.md` § Testing the plugin).
+  // The test helpers that `plugin.test` and `plugin.millTest` share (`mill-plugin/CONTRIBUTING.md` § Testing the plugin).
   trait SharedStepsTests extends ScalaTests, TestModule.ScalaTest {
     def sharedSteps: T[Seq[PathRef]] = Task.Sources(plugin.moduleDir / "testSteps" / "src")
 
     def sources: T[Seq[PathRef]] = Task { super.sources() ++ sharedSteps() }
   }
 
-  // Compiles against the Mill and os-lib classes that the plugin compiles against. Scala needs the parameter types of
-  // every overload to resolve a call, so without them a test cannot call the `String` form of a method whose inline
-  // overloads take a Mill or os-lib type. The tests do not run with os-lib, or with any of Mill beyond
-  // `mill-core-api-daemon` and its dependencies.
+  // Scala needs the parameter types of every overload to resolve a call, so these tests compile against Mill to call the
+  // `String` form of a method whose inline overloads take a Mill type.
   object test extends SharedStepsTests {
     def compileMvnDeps: T[Seq[Dep]] = Task { plugin.compileMvnDeps() }
-    // The plugin depends on Mill compile-only, so the unit tests, which build Mill's `Result.SerializedException`, add
-    // `mill-core-api-daemon` themselves.
+    // The plugin depends on Mill and os-lib compile-only, so the unit tests add os-lib, for the plugin's paths, and
+    // `mill-core-api-daemon`, for Mill's `Result.SerializedException`, themselves.
     def mvnDeps: T[Seq[Dep]] = Seq(
       TestDependencies.scalatest,
+      mvn"com.lihaoyi::os-lib::${Versions.osLib}",
       mvn"com.lihaoyi::mill-core-api-daemon::${Versions.mill}"
     )
   }
 
-  // Tests of the classes in `mill.scalatest`, of `TestCommand`'s binding of the own streams of `scalatest/test`, and of the
-  // argument value's methods that take an os-lib path or a Mill test module. They need the Mill and os-lib classes that
-  // the plugin compiles against at run time, so they are kept out of `plugin.test`, where they would compile but fail.
+  // Tests of the whole of `scalatest/test`, of the classes in `mill.scalatest`, of the plugin's other classes that use Mill's
+  // classes at run time, and of the argument value's methods that take an os-lib path or a Mill test module. They need the
+  // Mill classes that the plugin compiles against at run time, so they are kept out of `plugin.test`, where they would
+  // compile but fail.
   // `mill-core-internal` gives the tests Mill's `PrefixLogger`, which Mill's evaluation puts over the logger it is passed.
+  // `mill-testkit` gives them Mill's evaluator, for the tests that run the whole of `scalatest/test` over a sample build.
   object millTest extends SharedStepsTests {
     def mvnDeps: T[Seq[Dep]] = Task {
-      plugin.compileMvnDeps() ++ Seq(TestDependencies.scalatest, mvn"com.lihaoyi::mill-core-internal::${Versions.mill}")
+      plugin.compileMvnDeps() ++ Seq(
+        TestDependencies.scalatest,
+        mvn"com.lihaoyi::mill-core-internal::${Versions.mill}",
+        mvn"com.lihaoyi::mill-testkit::${Versions.mill}"
+      )
     }
   }
 
@@ -107,18 +115,28 @@ object plugin extends PluginScalaModule, PublishModule {
 
     // NotationText lives in the fork's sbt common-test project, which this module cannot depend on, so the recorders
     // take it as a source file, as the sbt fixture does.
-    def compatibilityRecorders: T[Seq[PathRef]] = Task.Sources(
-      compatibilityTest / "fixture" / "scala" / "compatibility" / "recorders",
-      compatibilityTest / "fixture" / "scala-jvm" / "compatibility" / "recorders",
-      commonTest / "main" / "scala" / "org" / "scalatest" / "events" / "NotationText.scala"
-    )
+    // Mill's BSP server fails on a source input outside the workspace, and reads only a PathRef or Seq[PathRef] input
+    // result, so the recorders are an input of another shape.
+    def compatibilityRecorderInputs: T[Map[String, PathRef]] = Task.Input {
+      Seq(
+        compatibilityTest / "fixture" / "scala" / "compatibility" / "recorders",
+        compatibilityTest / "fixture" / "scala-jvm" / "compatibility" / "recorders",
+        commonTest / "main" / "scala" / "org" / "scalatest" / "events" / "NotationText.scala"
+      ).map(path => path.toString -> PathRef(path)).toMap
+    }
 
-    // Only the Gherkin keywords: the other shared step definitions drive the plugin in-process, which these tests do not.
-    def sharedGherkinKeywords: T[Seq[PathRef]] = Task.Sources(
+    def compatibilityRecorders: T[Seq[PathRef]] = Task {
+      compatibilityRecorderInputs().toSeq.sortBy(_._1).map(_._2)
+    }
+
+    // Only the Gherkin keywords and the steps that only state text: the other shared test helpers are for tests that call
+    // the plugin in-process, which these do not.
+    def sharedScenarioText: T[Seq[PathRef]] = Task.Sources(
+      plugin.moduleDir / "testSteps" / "src" / "org" / "scalatest" / "mill" / "BackgroundSteps.scala",
       plugin.moduleDir / "testSteps" / "src" / "org" / "scalatest" / "mill" / "GherkinKeywords.scala"
     )
 
-    def sources: T[Seq[PathRef]] = Task { super.sources() ++ compatibilityRecorders() ++ sharedGherkinKeywords() }
+    def sources: T[Seq[PathRef]] = Task { super.sources() ++ compatibilityRecorders() ++ sharedScenarioText() }
 
     def forkEnv: T[Map[String, String]] = Task {
       val repositories = Seq(

@@ -108,7 +108,7 @@ private[scalatest] object TestEventLogDecoder {
     }
   }
 
-  private def scalaTestEvent(eventName: String, reader: JsonObjectReader): DecodedEvent = {
+  private def scalaTestEvent(eventName: String, reader: JsonObjectReader): TestEvent = {
     val throwables = new ThrowableDecoder
     def readMessage: String = reader.text("message")
     def readThrowable: Option[DecodedThrowable] = reader.optionalObject("throwable").map(throwables.decode)
@@ -118,69 +118,69 @@ private[scalatest] object TestEventLogDecoder {
     def readThreadName: String = reader.text("threadName")
     def readTimeStamp: Long = reader.long("timeStamp")
 
-    def started(build: (Option[Location], String, Long) => DecodedEvent): DecodedEvent =
+    def started(build: (Option[Location], String, Long) => TestEvent): TestEvent =
       build(readLocation, readThreadName, readTimeStamp)
-    def timed(build: (Option[Long], Option[Location], String, Long) => DecodedEvent): DecodedEvent = {
+    def timed(build: (Option[Long], Option[Location], String, Long) => TestEvent): TestEvent = {
       val duration = readDuration
       started(build(duration, _, _, _))
     }
-    def withMessage(build: (String, Option[DecodedThrowable], Option[Location], String, Long) => DecodedEvent): DecodedEvent = {
+    def withMessage(build: (String, Option[DecodedThrowable], Option[Location], String, Long) => TestEvent): TestEvent = {
       val message = readMessage
       val throwable = readThrowable
       started(build(message, throwable, _, _, _))
     }
     def stoppedByThrowable(
-      build: (String, Option[DecodedThrowable], Option[Long], Option[Location], String, Long) => DecodedEvent
-    ): DecodedEvent = {
+      build: (String, Option[DecodedThrowable], Option[Long], Option[Location], String, Long) => TestEvent
+    ): TestEvent = {
       val message = readMessage
       val throwable = readThrowable
       timed(build(message, throwable, _, _, _, _))
     }
-    def runClosed(build: (Option[Long], Option[Summary], Option[Location], String, Long) => DecodedEvent): DecodedEvent = {
+    def runClosed(build: (Option[Long], Option[Summary], Option[Location], String, Long) => TestEvent): TestEvent = {
       val duration = readDuration
       val summary = readSummary
       started(build(duration, summary, _, _, _))
     }
 
     eventName match {
-      case "TestStarting" => started(DecodedEvent.TestStarting(_, _, _))
-      case "TestSucceeded" => timed(DecodedEvent.TestSucceeded(_, _, _, _))
+      case "TestStarting" => started(TestEvent.TestStarting(_, _, _))
+      case "TestSucceeded" => timed(TestEvent.TestSucceeded(_, _, _, _))
       case "TestFailed" => {
         val message = readMessage
         val analysis = reader.texts("analysis")
         val throwable = readThrowable
-        timed(DecodedEvent.TestFailed(message, analysis, throwable, _, _, _, _))
+        timed(TestEvent.TestFailed(message, analysis, throwable, _, _, _, _))
       }
-      case "TestIgnored" => started(DecodedEvent.TestIgnored(_, _, _))
-      case "TestPending" => timed(DecodedEvent.TestPending(_, _, _, _))
-      case "TestCanceled" => stoppedByThrowable(DecodedEvent.TestCanceled(_, _, _, _, _, _))
-      case "SuiteStarting" => started(DecodedEvent.SuiteStarting(_, _, _))
-      case "SuiteCompleted" => timed(DecodedEvent.SuiteCompleted(_, _, _, _))
-      case "SuiteAborted" => stoppedByThrowable(DecodedEvent.SuiteAborted(_, _, _, _, _, _))
+      case "TestIgnored" => started(TestEvent.TestIgnored(_, _, _))
+      case "TestPending" => timed(TestEvent.TestPending(_, _, _, _))
+      case "TestCanceled" => stoppedByThrowable(TestEvent.TestCanceled(_, _, _, _, _, _))
+      case "SuiteStarting" => started(TestEvent.SuiteStarting(_, _, _))
+      case "SuiteCompleted" => timed(TestEvent.SuiteCompleted(_, _, _, _))
+      case "SuiteAborted" => stoppedByThrowable(TestEvent.SuiteAborted(_, _, _, _, _, _))
       case "RunStarting" => {
         val testCount = reader.int("testCount")
         val configMap = reader.required("configMap", reader.optionalObject("configMap")).allTexts
-        started(DecodedEvent.RunStarting(testCount, configMap, _, _, _))
+        started(TestEvent.RunStarting(testCount, configMap, _, _, _))
       }
-      case "RunCompleted" => runClosed(DecodedEvent.RunCompleted(_, _, _, _, _))
-      case "RunStopped" => runClosed(DecodedEvent.RunStopped(_, _, _, _, _))
+      case "RunCompleted" => runClosed(TestEvent.RunCompleted(_, _, _, _, _))
+      case "RunStopped" => runClosed(TestEvent.RunStopped(_, _, _, _, _))
       case "RunAborted" => {
         val message = readMessage
         val throwable = readThrowable
-        runClosed(DecodedEvent.RunAborted(message, throwable, _, _, _, _, _))
+        runClosed(TestEvent.RunAborted(message, throwable, _, _, _, _, _))
       }
-      case "InfoProvided" => withMessage(DecodedEvent.InfoProvided(_, _, _, _, _))
-      case "AlertProvided" => withMessage(DecodedEvent.AlertProvided(_, _, _, _, _))
-      case "NoteProvided" => withMessage(DecodedEvent.NoteProvided(_, _, _, _, _))
+      case "InfoProvided" => withMessage(TestEvent.InfoMessage(_, _, _, _, _))
+      case "AlertProvided" => withMessage(TestEvent.AlertMessage(_, _, _, _, _))
+      case "NoteProvided" => withMessage(TestEvent.Note(_, _, _, _, _))
       case "MarkupProvided" => {
         val text = reader.text("text")
-        started(DecodedEvent.MarkupProvided(text, _, _, _))
+        started(TestEvent.Markup(text, _, _, _))
       }
-      case "ScopeOpened" => started(DecodedEvent.ScopeOpened(_, _, _))
-      case "ScopeClosed" => started(DecodedEvent.ScopeClosed(_, _, _))
-      case "ScopePending" => started(DecodedEvent.ScopePending(_, _, _))
-      case "DiscoveryStarting" => DecodedEvent.DiscoveryStarting(readThreadName, readTimeStamp)
-      case "DiscoveryCompleted" => DecodedEvent.DiscoveryCompleted(readDuration, readThreadName, readTimeStamp)
+      case "ScopeOpened" => started(TestEvent.ScopeOpened(_, _, _))
+      case "ScopeClosed" => started(TestEvent.ScopeClosed(_, _, _))
+      case "ScopePending" => started(TestEvent.ScopePending(_, _, _))
+      case "DiscoveryStarting" => TestEvent.DiscoveryStarting(readThreadName, readTimeStamp)
+      case "DiscoveryCompleted" => TestEvent.DiscoveryCompleted(readDuration, readThreadName, readTimeStamp)
       case other => reader.malformed(s"unknown event $other")
     }
   }

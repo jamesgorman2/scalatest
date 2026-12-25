@@ -1,6 +1,6 @@
 package org.scalatest.mill
 
-import org.scalatest.consolidation.CapturedLine
+import org.scalatest.consolidation.CapturedIO
 
 trait JsonKind {
   def json: String
@@ -49,10 +49,10 @@ final class OutputItem(val raw: ujson.Value) extends JsonWrapper {
 
   def message: String = raw("message").str
 
-  def capturedLine: CapturedLine =
+  def capturedLine: CapturedIO =
     raw("stream").str match {
-      case "stdout" => CapturedLine.Stdout(raw("text").str)
-      case "stderr" => CapturedLine.Stderr(raw("text").str)
+      case "stdout" => CapturedIO.Stdout(raw("text").str)
+      case "stderr" => CapturedIO.Stderr(raw("text").str)
       case stream => throw new IllegalArgumentException(s"The output item $raw names an unknown stream $stream")
     }
 
@@ -89,11 +89,11 @@ final class JsonNode(val raw: ujson.Value) extends JsonWrapper {
 
   def infoMessagesInSubtree: Seq[String] = nodes.flatMap(_.output).filter(_.kind == OutputItemKind.Info).map(_.message)
 
-  def capturedLines: Seq[CapturedLine] = output.filter(_.kind == OutputItemKind.Stdio).map(_.capturedLine)
+  def capturedLines: Seq[CapturedIO] = output.filter(_.kind == OutputItemKind.Stdio).map(_.capturedLine)
 
-  def stdoutLines: Seq[String] = capturedLines.collect { case CapturedLine.Stdout(text) => text }.mkString.linesIterator.toSeq
+  def stdoutLines: Seq[String] = capturedLines.collect { case CapturedIO.Stdout(text) => text }.mkString.linesIterator.toSeq
 
-  def stderrLines: Seq[String] = capturedLines.collect { case CapturedLine.Stderr(text) => text }.mkString.linesIterator.toSeq
+  def stderrLines: Seq[String] = capturedLines.collect { case CapturedIO.Stderr(text) => text }.mkString.linesIterator.toSeq
 
   override def toString: String = raw.toString
 }

@@ -11,8 +11,8 @@ final class ConsolidatedTestModulesThatDoNotCompileSpec(refusedConsolidatedTests
     with RefusedConsolidatedTestBuilds {
 
   "A build fails to compile where" - {
-    "a ConsolidatedTest module has a child module named modules" in {
-      shouldBeRefused(refusedConsolidatedTestsCompile, RefusedConsolidatedTestDefinition.ChildModuleNamedModules)
+    "a ConsolidatedTest module has a child module named consolidated" in {
+      shouldBeRefused(refusedConsolidatedTestsCompile, RefusedConsolidatedTestDefinition.ChildModuleNamedConsolidated)
     }
 
     "a ConsolidatedTest module has a task named consolidated" in {

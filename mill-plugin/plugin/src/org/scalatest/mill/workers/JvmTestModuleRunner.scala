@@ -1,0 +1,148 @@
+package org.scalatest.mill.workers
+
+import mill.api.TaskCtx
+import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.testresults.state.{ConsolidationStateBuilder, ModuleStateBuilder, RunStateBuilder}
+import org.scalatest.mill.arguments.RunArguments
+import org.scalatest.mill.evaluation.ThrownException
+import org.scalatest.mill.eventlog.EventLogReader
+import org.scalatest.mill.modules.moduleNamed
+import org.scalatest.mill.output.RunnerOutputCapture
+
+import java.nio.charset.Charset
+import scala.concurrent.{Await, Future}
+import scala.concurrent.duration.Duration
+import scala.util.{Failure, Success, Try}
+import scala.util.control.NonFatal
+
+/**
+ * Run one test module's tests in forked JVMs.
+ *
+ * @param moduleName     the module's name
+ * @param consolidation  the consolidation that takes the module's results
+ * @param workPlanner    plan the module's work
+ * @param workerProvider give the provider of the workers for a plan
+ * @param runArguments   the ScalaTest arguments of the module's runs
+ * @param workerCharset  the charset of the workers' output
+ * @param eventLogReader give the reader of an event log file, which adds a run once the file exists
+ * @param awaitExit      wait for a worker to exit
+ */
+private[mill] final class JvmTestModuleRunner(
+  moduleName:     ModuleName,
+  consolidation:  ConsolidationStateBuilder,
+  workPlanner:    WorkPlanner,
+  workerProvider: WorkPlan => WorkerProvider,
+  runArguments:   RunArguments,
+  workerCharset:  Charset,
+  eventLogReader: (os.Path, () => RunStateBuilder) => EventLogReader,
+  awaitExit:      Future[WorkerExit] => WorkerExit,
+) {
+
+  private val module: ModuleStateBuilder = consolidation.module(moduleName)
+
+  def run(): Unit =
+    try {
+      workPlanner.plan(module) match {
+        case Left(failure) =>
+          module.addFailure(failure.moduleMessage)
+        case Right(plan) =>
+          if (!plan.isEmpty) runTests(plan)
+          requireTestResult()
+      }
+    } catch {
+      case thrown: Throwable =>
+        module.addFailure(ThrownException.errorOf(thrown))
+        if (!NonFatal(thrown)) throw thrown
+    } finally {
+      module.end()
+    }
+
+  private def runTests(plan: WorkPlan): Unit = {
+    val provider = workerProvider(plan)
+    val workers = plan.forkGroups.flatMap(workersFor(provider, _))
+    module.start()
+    workers.map(start).foreach(_.awaitEnd(awaitExit))
+  }
+
+  private def workersFor(provider: WorkerProvider, work: ForkGroupWork): Seq[WorkerLauncher] =
+    Try(provider.workersFor(work)) match {
+      case Success(workers) =>
+        workers
+      case Failure(thrown) =>
+        module.addFailure(s"Could not write the files of ${work.forkGroup.description}: $thrown")
+        Nil
+    }
+
+  private def start(launcher: WorkerLauncher): ScalaTestWorker = {
+    val eventLogFile = launcher.directory / JvmTestModuleRunner.eventLogFileName
+    val output = new RunnerOutputCapture(workerCharset)
+    def addRun(): RunStateBuilder = {
+      val run = module.addRun(Some(launcher.worker))
+      output.addTo(run)
+      run
+    }
+    ScalaTestWorker.start(module, launcher.worker, eventLogReader(eventLogFile, addRun), output) { onStart =>
+      launcher.launch(eventLogFile, output, onStart)
+    }
+  }
+
+  private def requireTestResult(): Unit =
+    if (consolidation.state.moduleNamed(moduleName).exists(state => !state.failed && !state.hasTestResult)) {
+      if (runArguments.mustReturnTests)
+        module.addFailure(noTestResultMessage)
+      else
+        module.noTestsMatched()
+    }
+
+  private def noTestResultMessage: String =
+    if (runArguments.moduleTestAndSuiteFilterArgs.isEmpty) "no tests returned"
+    else s"testArgsDefault ${runArguments.moduleTestAndSuiteFilterArgs.mkString(" ")} returned no tests"
+}
+
+private[mill] object JvmTestModuleRunner {
+
+  // Mill does not write a file of this name in a worker's `processFolder`.
+  val eventLogFileName: String = "scalatest-event-log.jsonl"
+
+  /**
+   * @param moduleName            the module's name
+   * @param consolidation         the consolidation that takes the module's results
+   * @param inputs                the module's settings
+   * @param runArguments          the ScalaTest arguments of the module's runs
+   * @param moduleDirectory       the module's output directory
+   * @param filesystemIgnoresCase whether two folder names that differ only in case name one folder
+   * @param taskCtx               the context of the task that runs the module's tests
+   */
+  def from(
+    moduleName:            ModuleName,
+    consolidation:         ConsolidationStateBuilder,
+    inputs:                JvmTestModuleInputs,
+    runArguments:          RunArguments,
+    moduleDirectory:       os.Path,
+    filesystemIgnoresCase: Boolean,
+    taskCtx:               TaskCtx,
+  ): JvmTestModuleRunner = {
+    val ctx = new ModuleDirectoryTaskCtx(taskCtx, moduleDirectory)
+    val arguments = runArguments.commandLine
+    new JvmTestModuleRunner(
+      moduleName = moduleName,
+      consolidation = consolidation,
+      workPlanner = new WorkPlanner.Impl(
+        testForkGrouping = inputs.testForkGroups,
+        suiteMatchers = runArguments.suiteMatchers,
+        // Mill does not run test discovery for batches.
+        testDiscovery = Option.unless(inputs.testBatchFrameworkTasks)(new TestDiscovery.Impl(inputs, arguments, ctx)),
+        filesystemIgnoresCase = filesystemIgnoresCase,
+      ),
+      workerProvider = plan =>
+        if (inputs.testBatchFrameworkTasks)
+          new WorkerProvider.Batch(plan, inputs, arguments, moduleDirectory, ctx)
+        else
+          new WorkerProvider.Queue(plan, inputs, arguments, moduleDirectory, ctx),
+      runArguments = runArguments,
+      workerCharset = RunnerOutputCapture.nativeCharset(sys.props.get),
+      eventLogReader = EventLogReader.from,
+      awaitExit = exit => ctx.fork.blocking(Await.result(exit, Duration.Inf)),
+    )
+  }
+}

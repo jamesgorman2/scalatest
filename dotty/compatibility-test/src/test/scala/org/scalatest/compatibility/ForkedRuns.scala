@@ -9,7 +9,7 @@ import java.util.Comparator
 import java.util.Properties
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
-import org.scalatest.tools.TestEventLogArgument
+import org.scalatest.arguments.TestEventLogFileArgument
 import scala.jdk.CollectionConverters.*
 
 enum Library(val label: String) {
@@ -120,7 +120,7 @@ final class ForkedRuns(classpaths: ComparisonClasspaths) {
       (library, file) =>
         library match {
           case Library.Upstream => arguments
-          case Library.Fork => TestEventLogArgument.forFile(file.toString) ++ arguments
+          case Library.Fork => TestEventLogFileArgument(file.toString).args ++ arguments
         }
     )
 
@@ -157,7 +157,7 @@ final class ForkedRuns(classpaths: ComparisonClasspaths) {
     val eventLog = directory.resolve("test-event-log.jsonl")
     val runnerArgument = emitter match {
       case Emitter.Off => Nil
-      case Emitter.On => TestEventLogArgument.forFile(eventLog.toString)
+      case Emitter.On => TestEventLogFileArgument(eventLog.toString).args
     }
     val loggerLines = directory.resolve("logger-lines.txt")
     val summary = directory.resolve("summary.txt")

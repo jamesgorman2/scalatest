@@ -2,7 +2,10 @@ package org.scalatest.consolidation
 
 import org.scalatest.Assertion
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.MessageKind
 import org.scalatest.events.RunOutcome
+import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
@@ -12,22 +15,18 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val withoutColour: Vector[OutputFormatting] = Vector(OutputFormatting.WithoutColour)
 
-  private def outputWith(outputFilters: OutputFilter*)(run: AssembledRun): ColourMarkedOutput =
-    humanReadableOutputWith(outputFilters*)(rootOfRuns(run))
+  private def treeWith(outputFilters: OutputFilter*)(state: ConsolidationState): String = humanReadableOutputWith(outputFilters*)(state).plainTree
 
-  private def treeWith(outputFilters: OutputFilter*)(run: AssembledRun): String = outputWith(outputFilters*)(run).plainTree
+  private def linesWith(outputFilters: OutputFilter*)(state: ConsolidationState): Vector[String] = plainLinesWith(outputFilters*)(state)
 
-  private def linesWith(outputFilters: OutputFilter*)(run: AssembledRun): Vector[String] =
-    plainLinesWith(outputFilters*)(rootOfRuns(run))
-
-  private def linesOfStackSpecRootWrittenAloneWith(outputFilters: OutputFilter*): Vector[String] =
-    linesWrittenFrom(stackSpecRoot)(_.withFormattingAndFilters(withoutColour, outputFilters)).lines
+  private def linesOfStackSpecWrittenAloneWith(outputFilters: OutputFilter*): Vector[String] =
+    linesWrittenFrom(stackSpec)(_.withFormattingAndFilters(withoutColour, outputFilters)).lines
 
   private def theLines(lines: Seq[String]): String = lines.map(line => s"`$line`").mkString(", ")
 
   private val everyOutputFilter: Seq[OutputFilter] = OutputFilter.values.toSeq
 
-  private val stackSpecRun: AssembledRun = runHolding(
+  private val stackSpec: ConsolidationState = stateOfRunHolding(
     suiteNode("StackSpec")(
       scopeNode("A stack")(
         testNode("pushes", BuiltExecution.succeeded.withMessages(providedNote("pushed"))),
@@ -40,22 +39,20 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     )
   )
 
-  private val stackSpecRoot: ConsolidatedRoot = rootOfRuns(stackSpecRun)
-
   private val shrinksFails: BuiltExecution = endedByFailure("""TestFailed(message: "too small")""")
 
-  private def heapSpecRun(shrinks: BuiltExecution, scopeMessages: ProvidedMessage*): AssembledRun =
-    runHolding(suiteNode("HeapSpec")(scopeNode("A heap", BuiltExecution.pending.withMessages(scopeMessages*))(testNode("shrinks", shrinks))))
+  private def heapSpec(shrinks: BuiltExecution, scopeMessages: BuiltMessage*): ConsolidationState =
+    stateOfRunHolding(suiteNode("HeapSpec")(scopeNode("A heap", BuiltExecution.pending.withMessages(scopeMessages*))(testNode("shrinks", shrinks))))
 
-  private def partlyRunSpecRun(scopeMessages: ProvidedMessage*): AssembledRun =
-    runHolding(
+  private def partlyRunSpec(scopeMessages: BuiltMessage*): ConsolidationState =
+    stateOfRunHolding(
       suiteNode("PartlyRunSpec", abortedByRuntimeException("database unreachable"))(
-        scopeNode("A repo", BuiltExecution.aborted.withMessages(scopeMessages*))(labelledTestNode("read", "- should read", BuiltExecution.notRun))
+        scopeNode("A repo", BuiltExecution.unclosed.withMessages(scopeMessages*))(labelledTestNode("read", "- should read", BuiltExecution.notRun))
       )
     )
 
-  private def outerSpecRun(delegatesMessages: ProvidedMessage*): AssembledRun =
-    runHolding(
+  private def outerSpec(delegatesMessages: BuiltMessage*): ConsolidationState =
+    stateOfRunHolding(
       suiteNode("OuterSpec")(
         testNodeRunning("delegates", BuiltExecution.succeeded.withMessages(delegatesMessages*))(suiteNode("InnerSuite")(testNode("helps", BuiltExecution.succeeded)))
       )
@@ -63,12 +60,14 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val calculatorSuite: BuiltNode.Suite = suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.succeeded))
 
-  private val rootOfAStoppedRun: ConsolidatedRoot = rootOfRuns(runEndedAs(RunOutcome.Stopped)(calculatorSuite))
+  private val stoppedRunOfCalculatorSuite: ConsolidationState = stateOfRuns(runEndedAs(RunOutcome.Stopped)(calculatorSuite))
 
-  private val runWithMessages: AssembledRun =
-    assembledRun(
-      assembledEventStream(Vector(calculatorSuite)),
-      output = Vector(runMessage("""InfoProvided(message: "discovered 1 suite")"""), runMessage("""MarkupProvided(text: "*all added*")"""))
+  private val stateWithRunMessages: ConsolidationState =
+    stateOfRuns(
+      builtRun(
+        Vector(calculatorSuite),
+        output = Vector(runMessage("""InfoProvided(message: "discovered 1 suite")"""), runMessage("""MarkupProvided(text: "*all added*")"""))
+      )
     )
 
   private val failedPops = "- pops *** FAILED ***"
@@ -93,7 +92,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     lines should contain(failedPops)
   }
 
-  private final case class ExampleRun(context: Vector[String], run: AssembledRun, line: String) {
+  private final case class ExampleRun(context: Vector[String], state: ConsolidationState, line: String) {
     def givenContext(): Unit = {
       Given(context.head)
       context.tail.foreach(And(_))
@@ -101,7 +100,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
   }
 
   private final case class RunMessage(outputFilter: OutputFilter, kind: MessageKind, text: String) {
-    val example: ExampleRun = ExampleRun(Vector(s"a run that sent the ${kind.word} $text outside any suite"), runWithMessages, s"[${kind.word}] $text")
+    val example: ExampleRun = ExampleRun(Vector(s"a run that sent the ${kind.word} $text outside any suite"), stateWithRunMessages, s"[${kind.word}] $text")
   }
 
   private val runMessages =
@@ -109,37 +108,45 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val suiteInfo = ExampleRun(
     Vector("a run of CalculatorSuite, which sent the info warming up outside its test"),
-    runHolding(suiteNode("CalculatorSuite", BuiltExecution().withMessages(providedInfo("warming up")))(testNode("adds", BuiltExecution.succeeded))),
+    stateOfRunHolding(suiteNode("CalculatorSuite", BuiltExecution().withMessages(providedInfo("warming up")))(testNode("adds", BuiltExecution.succeeded))),
     "[info] warming up"
   )
 
   private val collapsedScopeInfo = ExampleRun(
     Vector("a run of PartlyRunSpec, whose suite aborted while its scope A repo was open", "the scope A repo sent the info connecting"),
-    partlyRunSpecRun(providedInfo("connecting")),
+    partlyRunSpec(providedInfo("connecting")),
     "[info] connecting"
   )
 
   private val pendingScopeInfo = ExampleRun(
     Vector("a run of HeapSpec, whose pending scope A heap holds only the failed test shrinks", "the scope A heap sent the info heaped"),
-    heapSpecRun(shrinksFails, providedInfo("heaped")),
+    heapSpec(shrinksFails, providedInfo("heaped")),
     "[info] heaped"
   )
 
   private val succeededTestNote = ExampleRun(
     Vector("a run of OuterSpec, whose test delegates ran the suite InnerSuite", "the test delegates sent the note delegated", "the test delegates succeeded"),
-    outerSpecRun(providedNote("delegated")),
+    outerSpec(providedNote("delegated")),
     "[note] delegated"
   )
 
   private val pendingScopeOfIgnoredTest =
-    ExampleRun(Vector("a run of HeapSpec, whose pending scope A heap holds only the ignored test shrinks"), heapSpecRun(BuiltExecution.ignored), "A heap (pending)")
+    ExampleRun(Vector("a run of HeapSpec, whose pending scope A heap holds only the ignored test shrinks"), heapSpec(BuiltExecution.ignored), "A heap (pending)")
 
   private val retriedTest = ExampleRun(
     Vector("a run of RetrySpec, whose test retries failed on its first execution", "the test retries succeeded on its second execution"),
-    runHolding(
-      suiteNode("RetrySpec")(
-        testNode("retries", endedByFailure("""TestFailed(message: "not yet")""")),
-        testNode("retries", BuiltExecution.succeededOnSecondExecution)
+    stateOfRunFrom(
+      TestRunPart.Events(
+        completedRunOf(
+          eventLogOfSuite(
+            "RetrySpec",
+            """test "retries", label "- retries"""",
+            """test "retries": TestStarting""",
+            """test "retries": TestFailed(message: "not yet")""",
+            """test "retries" execution 2: TestStarting""",
+            """test "retries" execution 2: TestSucceeded"""
+          )
+        )
       )
     ),
     "- retries"
@@ -184,7 +191,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("Without an output filter, every line is shown") {
       Given(s"a run of StackSpec, with these scopes, tests and messages:\n$stackSpecNodes")
       When("the library consolidates it into an output without output filters")
-      val tree = treeWith()(stackSpecRun)
+      val tree = treeWith()(stackSpec)
 
       Then("every node and message has its line")
       tree shouldBe
@@ -211,7 +218,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       Scenario(s"Without an output filter, ${shown.subject} is shown") {
         shown.example.givenContext()
         When("the library consolidates it into an output without output filters")
-        val lines = linesWith()(shown.example.run)
+        val lines = linesWith()(shown.example.state)
 
         Then(s"the line `${shown.example.line}` is shown")
         lines should contain(shown.example.line)
@@ -222,7 +229,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       Given("a run of StackSpec, whose tests pushes and has size 0 succeeded")
       And("the test pops failed")
       When("the library consolidates it into an output with `c`")
-      val lines = linesWith(SucceededTests)(stackSpecRun)
+      val lines = linesWith(SucceededTests)(stackSpec)
 
       Then("the succeeded tests pushes and has size 0 are omitted")
       lines should contain noneOf ("- pushes", "- has size 0")
@@ -233,7 +240,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       Scenario(s"`${omitted.outputFilter.character}` omits each ${omitted.outcome} test") {
         Given(s"a run of StackSpec, whose test ${omitted.test} is ${omitted.outcome}")
         When(s"the library consolidates it into an output with `${omitted.outputFilter.character}`")
-        val lines = linesWith(omitted.outputFilter)(stackSpecRun)
+        val lines = linesWith(omitted.outputFilter)(stackSpec)
 
         Then(s"the ${omitted.outcome} test ${omitted.test} is omitted")
         lines should not contain omitted.line
@@ -246,7 +253,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("`e` keeps a pending scope holding no test") {
       Given("a run of StackSpec, whose pending scope A queue holds no test")
       When("the library consolidates it into an output with `e`")
-      val lines = linesWith(PendingTests)(stackSpecRun)
+      val lines = linesWith(PendingTests)(stackSpec)
 
       Then("the pending scope A queue is kept")
       lines should contain("A queue (pending)")
@@ -256,7 +263,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       Given("a run of StackSpec, whose failed test pops sent the info checked")
       And("the scope when empty sent the info built")
       When("the library consolidates it into an output with `o`")
-      val lines = linesWith(InfoMessages)(stackSpecRun)
+      val lines = linesWith(InfoMessages)(stackSpec)
 
       Then("the info checked is omitted")
       lines should not contain "[info] checked"
@@ -268,7 +275,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       Scenario(s"Under all output filters, a kept test's ${kept.kind.word} is kept") {
         Given(s"a run of StackSpec, whose failed test pops sent the ${kept.kind.word} ${kept.text}")
         When("the library consolidates it into an output with all output filters")
-        val lines = linesWith(everyOutputFilter*)(stackSpecRun)
+        val lines = linesWith(everyOutputFilter*)(stackSpec)
 
         Then(s"the ${kept.kind.word} ${kept.text} is kept")
         lines should contain(kept.line)
@@ -278,7 +285,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("`m` omits each markup message") {
       Given("a run of StackSpec, whose failed test pops sent the markup popped")
       When("the library consolidates it into an output with `m`")
-      val lines = linesWith(MarkupMessages)(stackSpecRun)
+      val lines = linesWith(MarkupMessages)(stackSpec)
 
       Then("the markup popped is omitted")
       lines should not contain "[markup] popped"
@@ -288,7 +295,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("`m` keeps each info message") {
       Given("a run of StackSpec, whose failed test pops sent the info checked")
       When("the library consolidates it into an output with `m`")
-      val lines = linesWith(MarkupMessages)(stackSpecRun)
+      val lines = linesWith(MarkupMessages)(stackSpec)
 
       Then("the info checked is kept")
       lines should contain("[info] checked")
@@ -298,7 +305,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       Given("a run of StackSpec, whose scope A queue is pending")
       And("the test clears is pending")
       When("the library consolidates it into an output with `r`")
-      val lines = linesWith(PendingScopes)(stackSpecRun)
+      val lines = linesWith(PendingScopes)(stackSpec)
 
       Then("the pending scope A queue is omitted")
       lines should not contain "A queue (pending)"
@@ -310,7 +317,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       Given("a run of StackSpec, whose test pushes succeeded")
       And("the test peeks was ignored")
       When("the library consolidates it into an output with `c` and `x`")
-      val lines = linesWith(SucceededTests, IgnoredTests)(stackSpecRun)
+      val lines = linesWith(SucceededTests, IgnoredTests)(stackSpec)
 
       Then("the succeeded test pushes is omitted")
       lines should not contain "- pushes"
@@ -322,7 +329,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       Scenario(s"`${omitted.outputFilter.character}` omits ${omitted.subject}") {
         omitted.example.givenContext()
         When(s"the library consolidates it into an output with `${omitted.outputFilter.character}`")
-        val lines = linesWith(omitted.outputFilter)(omitted.example.run)
+        val lines = linesWith(omitted.outputFilter)(omitted.example.state)
 
         Then(s"the line `${omitted.example.line}` is omitted")
         lines should not contain omitted.example.line
@@ -332,7 +339,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("`c` omits only the succeeded executions of a test") {
       retriedTest.givenContext()
       When("the library consolidates it into an output with `c`")
-      val lines = linesWith(SucceededTests)(retriedTest.run)
+      val lines = linesWith(SucceededTests)(retriedTest.state)
 
       Then("the only line of retries is `- retries *** FAILED ***`")
       lines.filter(_.startsWith("- retries")) shouldBe Vector("- retries *** FAILED ***")
@@ -344,7 +351,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("Under `c`, the note of an omitted test is omitted") {
       Given("a run of StackSpec, whose succeeded test pushes sent the note pushed")
       When("the library consolidates it into an output with `c`")
-      val lines = linesWith(SucceededTests)(stackSpecRun)
+      val lines = linesWith(SucceededTests)(stackSpec)
 
       Then("the note pushed is omitted")
       lines should not contain "[note] pushed"
@@ -354,7 +361,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       Given("a run of StackSpec, whose scope when empty sent the info built")
       And("the scope when empty holds only the succeeded test has size 0")
       When("the library consolidates it into an output with `c`")
-      val lines = linesWith(SucceededTests)(stackSpecRun)
+      val lines = linesWith(SucceededTests)(stackSpec)
 
       Then("the info built is omitted")
       lines should not contain "[info] built"
@@ -363,7 +370,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("Under `c`, the messages of a kept test are kept") {
       Given(s"a run of StackSpec, whose failed test pops sent these messages:\n$messagesOfPops")
       When("the library consolidates it into an output with `c`")
-      val tree = treeWith(SucceededTests)(stackSpecRun)
+      val tree = treeWith(SucceededTests)(stackSpec)
 
       Then("the four messages are shown under the line of pops")
       tree should include(
@@ -378,7 +385,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("Under `r`, the info of a pending scope kept as a header is omitted") {
       pendingScopeInfo.givenContext()
       When("the library consolidates it into an output with `r`")
-      val lines = linesWith(PendingScopes)(pendingScopeInfo.run)
+      val lines = linesWith(PendingScopes)(pendingScopeInfo.state)
 
       Then("the info heaped is omitted")
       lines should not contain pendingScopeInfo.line
@@ -387,7 +394,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("Under `c`, the note of a succeeded test kept as a header is omitted") {
       succeededTestNote.givenContext()
       When("the library consolidates it into an output with `c`")
-      val lines = linesWith(SucceededTests)(succeededTestNote.run)
+      val lines = linesWith(SucceededTests)(succeededTestNote.state)
 
       Then("the note delegated is omitted")
       lines should not contain succeededTestNote.line
@@ -399,7 +406,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("Under `r`, a pending scope holding a failed test keeps its line above that test") {
       Given("a run of HeapSpec, whose pending scope A heap holds only the failed test shrinks")
       When("the library consolidates it into an output with `r`")
-      val tree = treeWith(PendingScopes)(heapSpecRun(shrinksFails))
+      val tree = treeWith(PendingScopes)(heapSpec(shrinksFails))
 
       Then("the line of the test shrinks sits under the line of the scope A heap")
       tree should include(
@@ -412,7 +419,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       Given("a run of OuterSpec, whose test delegates ran the suite InnerSuite")
       And("the test delegates succeeded")
       When("the library consolidates it into an output with `c`")
-      val tree = treeWith(SucceededTests)(outerSpecRun())
+      val tree = treeWith(SucceededTests)(outerSpec())
 
       Then("the line of InnerSuite sits under the line of the test delegates")
       tree should include(
@@ -424,7 +431,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("Under `rx`, a pending scope whose only test is ignored is omitted") {
       pendingScopeOfIgnoredTest.givenContext()
       When("the library consolidates it into an output with `r` and `x`")
-      val lines = linesWith(PendingScopes, IgnoredTests)(pendingScopeOfIgnoredTest.run)
+      val lines = linesWith(PendingScopes, IgnoredTests)(pendingScopeOfIgnoredTest.state)
 
       Then("the scope A heap is omitted")
       lines should not contain pendingScopeOfIgnoredTest.line
@@ -438,7 +445,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
         Given("a run of CalculatorSuite, which holds only the succeeded test adds")
         And("the run has the outcome stopped")
         When("the library consolidates it into an output with `c`")
-        val lines = plainLinesWith(SucceededTests)(rootOfAStoppedRun)
+        val lines = plainLinesWith(SucceededTests)(stoppedRunOfCalculatorSuite)
 
         Then(s"the line `$line` is kept")
         lines should contain(line)
@@ -452,7 +459,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       Given("a run of PartlyRunSpec, whose suite aborted while its scope A repo was open")
       And("the test read in the scope A repo never started")
       When("the library consolidates it into an output with all output filters")
-      val tree = treeWith(everyOutputFilter*)(partlyRunSpecRun())
+      val tree = treeWith(everyOutputFilter*)(partlyRunSpec())
 
       Then("the line `(1 test not run)` sits under the line `A repo *** ABORTED ***`")
       tree should include(
@@ -467,7 +474,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     Scenario("Under all output filters, the summary line counts every suite and test") {
       Given("a run of StackSpec, with 2 succeeded, 1 failed, 1 ignored and 1 pending test")
       When("the library consolidates it into an output with all output filters")
-      val output = outputWith(everyOutputFilter*)(stackSpecRun)
+      val output = humanReadableOutputWith(everyOutputFilter*)(stackSpec)
 
       Then("the summary line counts 1 completed suite, 2 succeeded, 1 failed, 1 ignored and 1 pending test")
       output.plainSummaryLine should (
@@ -485,12 +492,12 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       val withoutFiltering = new HumanReadableLines
 
       When("the library consolidates a run of StackSpec into both")
-      stackSpecRoot.writeTo(withC.withFormattingAndFilters(withoutColour, Vector(SucceededTests)), withoutFiltering.withFormattingAndFilters(withoutColour, Vector.empty))
+      stackSpec.writeTo(withC.withFormattingAndFilters(withoutColour, Vector(SucceededTests)), withoutFiltering.withFormattingAndFilters(withoutColour, Vector.empty))
 
       Then("the output without output filters holds the lines it holds when consolidated alone")
-      withoutFiltering.lines shouldBe linesOfStackSpecRootWrittenAloneWith()
+      withoutFiltering.lines shouldBe linesOfStackSpecWrittenAloneWith()
       And("the output with `c` holds the lines it holds when consolidated alone")
-      withC.lines shouldBe linesOfStackSpecRootWrittenAloneWith(SucceededTests)
+      withC.lines shouldBe linesOfStackSpecWrittenAloneWith(SucceededTests)
     }
 
     Scenario("`c` on a human-readable output leaves the JSON output unchanged") {
@@ -500,11 +507,11 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       val json = new RecordingJsonWriter
 
       When("the library consolidates a run of StackSpec into both")
-      stackSpecRoot.writeTo(withC.withFormattingAndFilters(withoutColour, Vector(SucceededTests)), json)
+      stackSpec.writeTo(withC.withFormattingAndFilters(withoutColour, Vector(SucceededTests)), json)
 
       Then("the JSON output is the one written when it is consolidated alone")
       val jsonWrittenAlone = new RecordingJsonWriter
-      stackSpecRoot.writeTo(jsonWrittenAlone)
+      stackSpec.writeTo(jsonWrittenAlone)
       json.text shouldBe jsonWrittenAlone.text
     }
   }

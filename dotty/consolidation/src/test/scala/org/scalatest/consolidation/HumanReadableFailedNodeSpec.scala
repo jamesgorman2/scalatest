@@ -1,5 +1,7 @@
 package org.scalatest.consolidation
 
+import org.scalatest.consolidation.testresults.state.Attachments
+import org.scalatest.consolidation.testresults.state.ConsolidationState
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -9,33 +11,33 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
 
   private val calculatorSuiteWhoseAddsFailed: BuiltNode.Suite = suiteNode("CalculatorSuite")(addsFailed)
 
-  private val rootOfModuleWhoseAddsFailed: ConsolidatedRoot = rootOfRunHolding(calculatorSuiteWhoseAddsFailed)
+  private val stateOfModuleWhoseAddsFailed: ConsolidationState = stateOfRunHolding(calculatorSuiteWhoseAddsFailed)
 
   private val failureAndOutput: Attachments =
-    Attachments(Vector("compile failed"), Vector(CapturedLine.Stdout("compiling"), CapturedLine.Stderr("deprecated API")))
+    Attachments(Vector("compile failed"), Vector(CapturedIO.Stdout("compiling"), CapturedIO.Stderr("deprecated API")))
 
-  private def unindentedLines(root: ConsolidatedRoot): Vector[String] = humanReadableOutputOf(root).unindentedTreeLines
+  private def unindentedLines(state: ConsolidationState): Vector[String] = humanReadableOutputOf(state).unindentedTreeLines
 
-  private def rootOfCalculatorSpecHolding(node: BuiltNode): ConsolidatedRoot = rootOfRunHolding(suiteNode("CalculatorSpec")(node))
+  private def stateOfCalculatorSpecHolding(node: BuiltNode): ConsolidationState = stateOfRunHolding(suiteNode("CalculatorSpec")(node))
 
   "The human-readable output in colour" when {
 
     "a failure is attached to the root" should {
       "print the root's line in red" in {
-        val root = consolidatedRoot(outcome = Some(NodeOutcome.Aborted), attachments = Attachments(Vector("evaluation threw"), Vector.empty))
-        unindentedLines(root) should contain("{red}Consolidated tests:{reset}")
+        val state = consolidationOf(attachments = Attachments(Vector("evaluation threw"), Vector.empty))
+        unindentedLines(state) should contain("{red}Consolidated tests:{reset}")
       }
     }
 
     "the root failed only through a module" should {
       "print no root line" in {
-        plainLinesOf(rootOfModuleWhoseAddsFailed) should not contain "Consolidated tests:"
+        plainLinesOf(stateOfModuleWhoseAddsFailed) should not contain "Consolidated tests:"
       }
     }
 
     "a failure is attached to a module" should {
-      val module = consolidatedModule(Vector.empty, outcome = Some(NodeOutcome.Aborted), attachments = failureAndOutput)
-      val lines = unindentedLines(consolidatedRoot(Vector(module)))
+      val module = builtModule(runs = Vector.empty, attachments = failureAndOutput)
+      val lines = unindentedLines(consolidationOf(Vector(module)))
 
       "print the module's line in red" in {
         lines should contain("{red}[core.test]{reset}")
@@ -47,8 +49,8 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
     }
 
     "a run that holds captured output failed only through a test" should {
-      val run = assembledRun(assembledEventStream(Vector(calculatorSuiteWhoseAddsFailed)), output = Vector(stdout("connecting"), stderr("slow query")))
-      val lines = unindentedLines(rootOfRuns(run))
+      val run = builtRun(Vector(calculatorSuiteWhoseAddsFailed), output = Vector(stdout("connecting"), stderr("slow query")))
+      val lines = unindentedLines(stateOfRuns(run))
 
       "print the run's line in red" in {
         lines should contain("{red}Run 1:{reset}")
@@ -61,29 +63,29 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
 
     "a run with no outcome and no captured output failed only through a test" should {
       "print no run line" in {
-        plainLinesOf(rootOfModuleWhoseAddsFailed) should not contain "Run 1:"
+        plainLinesOf(stateOfModuleWhoseAddsFailed) should not contain "Run 1:"
       }
     }
 
     "a pending scope holds a failed test" should {
       "print the scope's line in red" in {
-        val root = rootOfCalculatorSpecHolding(scopeNode("A calculator", BuiltExecution.pending)(addsFailed))
-        unindentedLines(root) should contain("{red}A calculator (pending){reset}")
+        val state = stateOfCalculatorSpecHolding(scopeNode("A calculator", BuiltExecution.pending)(addsFailed))
+        unindentedLines(state) should contain("{red}A calculator (pending){reset}")
       }
     }
 
     "a test was canceled with a throwable" should {
       "print the lines of its closing event's throwable in red" in {
         val canceled = endedByFailure("""TestCanceled(message: "no database", throwable: java.lang.IllegalStateException "no database")""")
-        val lines = unindentedLines(rootOfCalculatorSpecHolding(testNode("adds", canceled)))
+        val lines = unindentedLines(stateOfCalculatorSpecHolding(testNode("adds", canceled)))
         lines.dropWhile(_ != "{red}- adds !!! CANCELED !!!{reset}").drop(1) shouldBe Vector("{red}java.lang.IllegalStateException: no database{reset}", "{red}...{reset}")
       }
     }
 
     "durations are shown" should {
       "print a failed suite's line, duration included, in red" in {
-        val root = rootOfRunHolding(suiteNode("StackSpec", abortedByRuntimeException("database unreachable").closedAfter(12L))(testNode("pushes", BuiltExecution.succeeded)))
-        humanReadableOutputOf(root, showsDurations = true).unindentedTreeLines should contain("{red}StackSpec: (12 milliseconds){reset}")
+        val state = stateOfRunHolding(suiteNode("StackSpec", abortedByRuntimeException("database unreachable").closedAfter(12L))(testNode("pushes", BuiltExecution.succeeded)))
+        humanReadableOutputOf(state, showsDurations = true).unindentedTreeLines should contain("{red}StackSpec: (12 milliseconds){reset}")
       }
     }
   }

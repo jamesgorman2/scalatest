@@ -161,13 +161,13 @@ private[scalatest] object EventLogComparison {
   }
 
   private def scalaTestEventMismatch(
-    nodes: MatchedNodes,
-    latestNodes: LatestNodes,
-    written: WrittenParts,
+    nodes:             MatchedNodes,
+    latestNodes:       LatestNodes,
+    written:           WrittenParts,
     expectedExecution: Option[NodeExecution],
-    expected: DecodedEvent,
-    execution: Option[NodeExecution],
-    event: DecodedEvent
+    expected:          TestEvent,
+    execution:         Option[NodeExecution],
+    event:             TestEvent
   ): Option[String] = {
     if (expected.productPrefix != event.productPrefix) {
       Some(s"it is a ${event.productPrefix}")
@@ -188,7 +188,7 @@ private[scalatest] object EventLogComparison {
     }
   }
 
-  private def fieldsOf(event: DecodedEvent): Map[String, Any] = event.productElementNames.zip(event.productIterator).toMap
+  private def fieldsOf(event: TestEvent): Map[String, Any] = event.productElementNames.zip(event.productIterator).toMap
 
   private def executionMismatch(
     nodes: MatchedNodes,

@@ -58,11 +58,11 @@ private[scalatest] final case class NodeExecution(
 private[scalatest] enum TestEventLogEvent {
   case RunStarted(pid: Long, startTime: String)
   case Structure(nodes: IndexedSeq[StructureNode])
-  case ScalaTestEvent(execution: Option[NodeExecution], event: DecodedEvent)
+  case ScalaTestEvent(execution: Option[NodeExecution], event: TestEvent)
   case RunEnded(outcome: RunOutcome)
 }
 
-private[scalatest] enum DecodedEvent {
+private[scalatest] enum TestEvent {
   case TestStarting(override val location: Option[Location], threadName: String, timeStamp: Long)
   case TestSucceeded(override val duration: Option[Long], override val location: Option[Location], threadName: String, timeStamp: Long)
   case TestFailed(
@@ -124,28 +124,28 @@ private[scalatest] enum DecodedEvent {
     threadName: String,
     timeStamp: Long
   )
-  case InfoProvided(
+  case InfoMessage(
     message: String,
     throwable: Option[DecodedThrowable],
     override val location: Option[Location],
     threadName: String,
     timeStamp: Long
   )
-  case AlertProvided(
+  case AlertMessage(
     message: String,
     throwable: Option[DecodedThrowable],
     override val location: Option[Location],
     threadName: String,
     timeStamp: Long
   )
-  case NoteProvided(
+  case Note(
     message: String,
     throwable: Option[DecodedThrowable],
     override val location: Option[Location],
     threadName: String,
     timeStamp: Long
   )
-  case MarkupProvided(text: String, override val location: Option[Location], threadName: String, timeStamp: Long)
+  case Markup(text: String, override val location: Option[Location], threadName: String, timeStamp: Long)
   case ScopeOpened(override val location: Option[Location], threadName: String, timeStamp: Long)
   case ScopeClosed(override val location: Option[Location], threadName: String, timeStamp: Long)
   case ScopePending(override val location: Option[Location], threadName: String, timeStamp: Long)
@@ -162,7 +162,7 @@ private[scalatest] enum DecodedEvent {
 }
 
 // Every event is a node opening, a node closing, a message, a run closing, or a run's start or discovery.
-private[scalatest] object DecodedEvent {
+private[scalatest] object TestEvent {
 
   type NodeOpening = SuiteStarting | ScopeOpened | TestStarting
 
@@ -170,7 +170,7 @@ private[scalatest] object DecodedEvent {
 
   type NodeFailure = TestFailed | TestCanceled | SuiteAborted
 
-  type Message = InfoProvided | AlertProvided | NoteProvided | MarkupProvided
+  type Message = InfoMessage | AlertMessage | Note | Markup
 
   type RunClosing = RunCompleted | RunStopped | RunAborted
 }

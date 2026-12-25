@@ -25,13 +25,19 @@ object ConsolidatedTestName {
   }
 }
 
+/** A reporter that a `ConsolidatedTest` module's output argument names. */
+enum OutputReporter(val name: String, val outputName: String) {
+  case HumanReadable extends OutputReporter("H", "human-readable output")
+  case Json extends OutputReporter("J", "JSON output")
+}
+
 opaque type OutputArgument = String
 
 object OutputArgument {
 
-  def withoutPath(letter: OutputLetter): OutputArgument = s".f(Consolidation.${letter.character})"
+  def withoutPath(reporter: OutputReporter): OutputArgument = s".f(Consolidation.${reporter.name})"
 
-  def to(letter: OutputLetter, file: os.SubPath): OutputArgument = s""".f(Consolidation.${letter.character}, "$file")"""
+  def to(reporter: OutputReporter, file: os.SubPath): OutputArgument = s""".f(Consolidation.${reporter.name}, "$file")"""
 
   extension (argument: OutputArgument) {
     def code: String = argument
@@ -132,11 +138,11 @@ trait ConsolidatedTestBuilds extends FixtureBuilds { this: should.Matchers =>
       result.consoleText should (include(s"Unknown argument: \"$argument\"") and include("Expected Signature:"))
     }
 
-  // `scalatest/test` writes each worker's event log in the module folder, which is named after the module.
-  protected def moduleFoldersOf(build: FixtureBuild, module: ModuleName): Set[os.SubPath] =
-    build.eventLogFiles.flatMap(eventLog => moduleFolderOf(module, eventLog.subRelativeTo(build.workspace))).toSet
+  // `scalatest/test` writes each worker's event log in the module directory, which is named after the module.
+  protected def moduleDirectoriesOf(build: FixtureBuild, module: ModuleName): Set[os.SubPath] =
+    build.eventLogFiles.flatMap(eventLog => moduleDirectoryOf(module, eventLog.subRelativeTo(build.workspace))).toSet
 
-  private def moduleFolderOf(module: ModuleName, eventLog: os.SubPath): Option[os.SubPath] =
+  private def moduleDirectoryOf(module: ModuleName, eventLog: os.SubPath): Option[os.SubPath] =
     eventLog.segments.indexOf(module.value) match {
       case -1 => None
       case index => Some(os.sub / eventLog.segments.take(index + 1))

@@ -32,14 +32,15 @@ Publish the fork and the library first, as in step 1 of [Publishing](#publishing
 ./mill --no-daemon plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked
 ```
 
-- `plugin.test` holds the in-process tests and the contract tests that write real files. Some in-process tests evaluate `scalatest/test` over test doubles of Mill.
+- `plugin.test` has the in-process tests that need no Mill class at run time beyond those below, and the contract tests that write real files.
   - It compiles against `mill-libs`, as the plugin does. A test can therefore call the `String` overload of a method whose `inline` overloads take a Mill or os-lib type.
-  - Its run-time classpath has no os-lib, and from Mill only `mill-core-api-daemon`, `mill-core-constants` and `mill-moduledefs`. A test of a class that uses any other Mill or os-lib type compiles, then fails at run time.
-- `plugin.millTest` holds the in-process tests that need Mill and os-lib at run time. Its classpath also has Mill's `mill-core-internal`. It cannot use `plugin.test`'s test helpers. It tests:
+  - Its run-time classpath has os-lib, at the version Mill uses, but from Mill only `mill-core-api-daemon`, `mill-core-constants` and `mill-moduledefs`. A test of a class that uses any other Mill type compiles, then fails at run time.
+- `plugin.millTest` has the in-process tests that need Mill at run time. Its classpath also has Mill's `mill-core-internal` and `mill-testkit`. It cannot use `plugin.test`'s own test helpers. Its step definitions are in one file per domain concept. It tests:
+  - the whole of `scalatest/test`, run by `mill-testkit`'s evaluator over a sample build;
   - the classes in `mill.scalatest`;
-  - `TestCommand`'s binding of the streams of `scalatest/test` itself;
+  - the plugin's other classes that use Mill's classes at run time, such as `OutputCapture`, `ModuleSelectors` and `WorkerProvider`;
   - the methods of the [argument value](README.md#the-argument-value) that take an os-lib path or a Mill test module.
-- `plugin/testSteps/src/` holds the step definitions, one file per domain concept, and the driver traits and test helpers that `plugin.test` and `plugin.millTest` share. It names no Mill type, because `plugin.test` runs it without most Mill classes. `plugin.integration` also compiles its `GherkinKeywords.scala`.
+- `plugin/testSteps/src/` has the test helpers that `plugin.test` and `plugin.millTest` share. It names no Mill type, because `plugin.test` runs it without most Mill classes. `plugin.integration` also compiles its `GherkinKeywords.scala` and `BackgroundSteps.scala`.
 - `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.
 
 ## Test tags

@@ -1,0 +1,245 @@
+package org.scalatest.mill.workers
+
+import java.nio.charset.StandardCharsets
+import mill.javalib.testrunner.TestArgs
+import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.RunnerArgument
+import org.scalatest.consolidation.Worker
+import org.scalatest.events.TestClassName
+import org.scalatest.matchers.should
+import org.scalatest.mill.RecordingFork
+import org.scalatest.mill.SampleJvmTestModuleInputs
+import org.scalatest.mill.SampleTaskCtx
+import org.scalatest.mill.SelectedModulesConsolidation
+import org.scalatest.mill.TemporaryFolder
+import org.scalatest.mill.Workers.workerOf
+import org.scalatest.mill.arguments.SuiteMatchers
+import org.scalatest.mill.output.RunnerOutputCapture
+import org.scalatest.wordspec.AnyWordSpec
+import scala.concurrent.Future
+import scala.util.Failure
+import scala.util.Success
+import scala.util.Try
+
+final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
+
+  private def planOf(forkGroups: Seq[Seq[String]]): WorkPlan =
+    new WorkPlanner.Impl(forkGroups.map(_.map(TestClassName(_))), SuiteMatchers(Nil), testDiscovery = None, filesystemIgnoresCase = false)
+      .plan(SelectedModulesConsolidation.start(Nil).module(ModuleName("core.test")))
+      .fold(failure => fail(failure.message), identity)
+
+  private final class WorkersUnderTest(moduleDirectory: os.Path, forkGroups: Seq[Seq[String]], testParallelism: Boolean, jobs: Int) {
+
+    private val plan: WorkPlan = planOf(forkGroups)
+
+    private val inputs: JvmTestModuleInputs = SampleJvmTestModuleInputs.of(forkGroups, testParallelism)
+
+    private val fork: RecordingFork = new RecordingFork
+
+    private val arguments: Seq[String] = Seq("-z", "refund")
+
+    private val ctx: SampleTaskCtx = new SampleTaskCtx(moduleDirectory, fork, jobs)
+
+    def ofQueue: Seq[WorkerLauncher] = plan.forkGroups.flatMap(new WorkerProvider.Queue(plan, inputs, arguments, moduleDirectory, ctx).workersFor)
+
+    def ofBatches: Seq[WorkerLauncher] = plan.forkGroups.flatMap(new WorkerProvider.Batch(plan, inputs, arguments, moduleDirectory, ctx).workersFor)
+
+    def forkedDirectories: Seq[os.Path] = fork.forkedDirectories
+
+    def argumentsWithEventLogOf(launcher: WorkerLauncher): Seq[String] = arguments ++ RunnerArgument.forEventLogFile(eventLogFileOf(launcher).toNIO)
+
+    /** Launch the worker. Where it does not fork, its JVM exits without a result, because its classpath is empty. */
+    def launch(launcher: WorkerLauncher, onStart: () => Unit = () => ()): Future[WorkerExit] =
+      launcher.launch(eventLogFileOf(launcher), new RunnerOutputCapture(StandardCharsets.UTF_8), onStart)
+
+    private def eventLogFileOf(launcher: WorkerLauncher): os.Path = launcher.directory / "event-log.jsonl"
+
+    /** Launch the worker, stopping it before its process starts where it does not fork. */
+    def launchStoppingBeforeItsProcess(launcher: WorkerLauncher): LaunchedOn = {
+      val stopped = new IllegalStateException("stopped before the process started")
+      val launched = Try(launch(launcher, () => throw stopped))
+      if (launched == Failure(stopped) && fork.forkedDirectories.isEmpty)
+        LaunchedOn.ThisThread
+      else
+        LaunchedOn.Fork(fork.forkedDirectories)
+    }
+  }
+
+  private enum LaunchedOn {
+    case ThisThread
+    case Fork(directories: Seq[os.Path])
+  }
+
+  private def withWorkers[A](forkGroups: Seq[Seq[String]], testParallelism: Boolean = false, jobs: Int = 4)(test: (WorkersUnderTest, os.Path) => A): A =
+    TemporaryFolder.within("worker-provider") { moduleDirectory =>
+      test(new WorkersUnderTest(moduleDirectory, forkGroups, testParallelism, jobs), moduleDirectory)
+    }
+
+  private val twoForkGroups: Seq[Seq[String]] = Seq(Seq("samples.B1", "samples.B2"), Seq("samples.A1", "samples.A2"))
+
+  private def testArgsOf(launcher: WorkerLauncher): TestArgs = upickle.read[TestArgs](os.read(launcher.directory / "testargs"))
+
+  private def workersAndDirectories(launchers: Seq[WorkerLauncher]): Seq[(Worker, os.Path)] =
+    launchers.map(launcher => (launcher.worker, launcher.directory))
+
+  "The workers of a module's queue" when {
+    "test parallelism is off" when {
+      "the module has one fork group" should {
+        "be one worker in the module's directory, with the group's classes queued there" in {
+          withWorkers(Seq(Seq("samples.A1", "samples.B1"))) { (workers, moduleDirectory) =>
+            workersAndDirectories(workers.ofQueue) shouldBe Seq((workerOf(0), moduleDirectory))
+            os.list(moduleDirectory / "test-classes").map(_.last) shouldBe Seq("samples.A1", "samples.B1")
+          }
+        }
+      }
+
+      "the module has two fork groups" should {
+        "be one worker for each group, in the group's directory" in {
+          withWorkers(twoForkGroups) { (workers, moduleDirectory) =>
+            workersAndDirectories(workers.ofQueue) shouldBe Seq(
+              (workerOf(0), moduleDirectory / "group-0-samples.B1"),
+              (workerOf(1), moduleDirectory / "group-1-samples.A1")
+            )
+          }
+        }
+      }
+    }
+
+    "test parallelism is on" when {
+      "a fork group holds fewer classes than the jobs" should {
+        "be one worker for each class, indexed from 0 in its fork group, each in its own directory in the group's" in {
+          withWorkers(Seq(Seq("samples.B1", "samples.B2", "samples.B3"), Seq("samples.A1", "samples.A2")), testParallelism = true) { (workers, moduleDirectory) =>
+            workersAndDirectories(workers.ofQueue) shouldBe Seq(
+              (workerOf(0, 0), moduleDirectory / "group-0-samples.B1" / "worker-0"),
+              (workerOf(0, 1), moduleDirectory / "group-0-samples.B1" / "worker-1"),
+              (workerOf(0, 2), moduleDirectory / "group-0-samples.B1" / "worker-2"),
+              (workerOf(1, 0), moduleDirectory / "group-1-samples.A1" / "worker-0"),
+              (workerOf(1, 1), moduleDirectory / "group-1-samples.A1" / "worker-1")
+            )
+          }
+        }
+      }
+
+      "a fork group holds more classes than the jobs" should {
+        "be as many workers as the jobs" in {
+          withWorkers(Seq(Seq("samples.A1", "samples.A2", "samples.B1")), testParallelism = true, jobs = 2) { (workers, _) =>
+            workers.ofQueue.map(_.worker) shouldBe Seq(workerOf(0, 0), workerOf(0, 1))
+          }
+        }
+      }
+
+      "a fork group has ten workers" should {
+        "pad each worker's index to two digits in the name of the directory it forks in" in {
+          withWorkers(Seq((0 until 10).map(index => s"samples.S$index")), testParallelism = true, jobs = 10) { (workers, moduleDirectory) =>
+            val launchers = workers.ofQueue
+            launchers.take(2).map(_.directory) shouldBe Seq(moduleDirectory / "worker-00", moduleDirectory / "worker-01")
+            launchers.last.worker shouldBe workerOf(0, 9)
+            launchers.foreach(workers.launch(_))
+            workers.forkedDirectories shouldBe launchers.map(_.directory)
+          }
+        }
+      }
+
+      "the module queues exactly one class" should {
+        "be one worker in the module's directory, as Mill runs it without parallelism" in {
+          withWorkers(Seq(Nil, Seq("samples.A1")), testParallelism = true) { (workers, moduleDirectory) =>
+            workersAndDirectories(workers.ofQueue) shouldBe Seq((workerOf(1), moduleDirectory))
+          }
+        }
+      }
+
+      "the jobs are 1" should {
+        "be one worker for each fork group, still in a directory of its own" in {
+          withWorkers(Seq(Seq("samples.A1", "samples.A2")), testParallelism = true, jobs = 1) { (workers, moduleDirectory) =>
+            workersAndDirectories(workers.ofQueue) shouldBe Seq((workerOf(0), moduleDirectory / "worker-0"))
+          }
+        }
+      }
+    }
+  }
+
+  "Launching a worker of a module's queue" when {
+    "the worker's directory is its fork group's" should {
+      "run the worker on this thread" in {
+        withWorkers(Seq(Seq("samples.A1", "samples.A2"))) { (workers, _) =>
+          workers.launchStoppingBeforeItsProcess(workers.ofQueue.head) shouldBe LaunchedOn.ThisThread
+        }
+      }
+    }
+
+    "the worker has a directory of its own" should {
+      "fork the worker in that directory" in {
+        withWorkers(Seq(Seq("samples.A1", "samples.A2")), testParallelism = true) { (workers, moduleDirectory) =>
+          workers.launchStoppingBeforeItsProcess(workers.ofQueue.last) shouldBe LaunchedOn.Fork(Seq(moduleDirectory / "worker-1"))
+        }
+      }
+    }
+
+    "the worker's process starts" should {
+      "give it the module's arguments, then the one that names its event log" in {
+        withWorkers(Seq(Seq("samples.A1"))) { (workers, _) =>
+          val launcher = workers.ofQueue.head
+          workers.launch(launcher)
+          testArgsOf(launcher).arguments shouldBe workers.argumentsWithEventLogOf(launcher)
+        }
+      }
+    }
+  }
+
+  "The workers of a module's batches" when {
+    "the module has two fork groups, under test parallelism" should {
+      "be one worker for each group, index 0, in the group's directory" in {
+        withWorkers(twoForkGroups, testParallelism = true) { (workers, moduleDirectory) =>
+          workersAndDirectories(workers.ofBatches) shouldBe Seq(
+            (workerOf(0), moduleDirectory / "group-0-samples.B1"),
+            (workerOf(1), moduleDirectory / "group-1-samples.A1")
+          )
+        }
+      }
+    }
+  }
+
+  "Launching a module's batch worker" when {
+    "the module has one fork group" should {
+      "run the worker on this thread" in {
+        withWorkers(Seq(Seq("samples.A1", "samples.A2")), testParallelism = true) { (workers, _) =>
+          workers.launchStoppingBeforeItsProcess(workers.ofBatches.head) shouldBe LaunchedOn.ThisThread
+        }
+      }
+    }
+
+    "the module has two fork groups" should {
+      "fork the worker in its fork group's directory" in {
+        withWorkers(twoForkGroups) { (workers, moduleDirectory) =>
+          workers.launchStoppingBeforeItsProcess(workers.ofBatches.head) shouldBe LaunchedOn.Fork(Seq(moduleDirectory / "group-0-samples.B1"))
+        }
+      }
+    }
+
+    "the worker's process starts" should {
+      "select its fork group's classes" in {
+        withWorkers(Seq(Seq("samples.A1", "samples.A2"))) { (workers, _) =>
+          val launcher = workers.ofBatches.head
+          workers.launch(launcher)
+          testArgsOf(launcher).globSelectors shouldBe Left(Seq("samples.A1", "samples.A2"))
+        }
+      }
+
+      "give it the module's arguments, then the one that names its event log" in {
+        withWorkers(Seq(Seq("samples.A1"))) { (workers, _) =>
+          val launcher = workers.ofBatches.head
+          workers.launch(launcher)
+          testArgsOf(launcher).arguments shouldBe workers.argumentsWithEventLogOf(launcher)
+        }
+      }
+    }
+
+    "the worker's process exits without writing its result" should {
+      "give an exit without a result" in {
+        withWorkers(Seq(Seq("samples.A1"))) { (workers, _) =>
+          workers.launch(workers.ofBatches.head).value shouldBe Some(Success(WorkerExit.WithoutResult))
+        }
+      }
+    }
+  }
+}

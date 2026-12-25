@@ -137,6 +137,6 @@ Decisions behind `../SPECIFICATION.md` on what is captured from each run and how
 
 **Settled by** per conversation
 
-**See** `TestCommand.withOwnStreamsCaptured` in `mill-plugin/plugin/src/org/scalatest/mill/TestCommand.scala`. It runs the body of `scalatest/test` under Mill's `SystemStreamsUtils.withStreams`, which binds `System.out`, `System.err`, Scala `Console` and `os.Inherit` for the thread of `scalatest/test` and for the work that thread hands to Mill's task pool.
+**See** `OutputCapture.root` in `mill-plugin/plugin/src/org/scalatest/mill/output/OutputCapture.scala`. It runs the body of `scalatest/test` under Mill's `SystemStreamsUtils.withStreams`, which binds `System.out`, `System.err`, Scala `Console` and `os.Inherit` for the thread of `scalatest/test` and for the work that thread hands to Mill's task pool.
 
 ---

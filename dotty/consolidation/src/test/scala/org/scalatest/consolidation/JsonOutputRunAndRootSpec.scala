@@ -1,7 +1,8 @@
 package org.scalatest.consolidation
 
-import java.time.Instant
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.testresults.state.Attachments
+import org.scalatest.consolidation.testresults.state.NodeKind
 import org.scalatest.events.RunOutcome
 import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
@@ -40,8 +41,8 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
 
     Scenario("A test open when its suite aborts is aborted, ended by the suite's abort, with no message of its own") {
       Given("a run fed directly to the library in which suite S aborts with message `boom` while its test t is running")
-      val abortedSuite = suiteNode("S", endedByFailure("""SuiteAborted(message: "boom")"""))(
-        testNode("t", BuiltExecution.aborted.openedAt(110L).copy(abortedAt = Some(Instant.ofEpochMilli(150L))))
+      val abortedSuite = suiteNode("S", endedByFailure("""SuiteAborted(message: "boom")""").closedAt(150L))(
+        testNode("t", BuiltExecution.unclosed.openedAt(110L))
       )
 
       When("the library writes the JSON output")
@@ -62,10 +63,11 @@ final class JsonOutputRunAndRootSpec extends AnyFeatureSpec with GivenWhenThen w
     }
 
     Scenario("The root node holds the root's outcome") {
-      Given("the root has the outcome aborted")
+      Given("the root has a failure attached, which gives it the outcome aborted")
+      val failureAttached = Attachments(Vector("discovery failed"), Vector.empty)
 
       When("the library writes the JSON output")
-      val root = jsonOutputOf(consolidatedRoot(modules = Vector.empty, outcome = Some(NodeOutcome.Aborted))).root
+      val root = jsonOutputOf(consolidationOf(modules = Vector.empty, attachments = failureAttached)).root
 
       Then("the root node should hold the outcome aborted")
       root("outcome") shouldBe text("aborted")

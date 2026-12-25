@@ -41,11 +41,11 @@ object WorkspaceReset {
       paths.foreach(path => os.remove.all(build.workspace / path))
     }(build => paths.filter(path => os.exists(build.workspace / path)) shouldBe empty)
 
-  val noModuleFolders: WorkspaceReset =
-    of("out does not hold a module folder, test worker or test event log") { build =>
-      os.remove.all(build.modulesFolder)
+  val noModuleDirectories: WorkspaceReset =
+    of("out does not hold a module directory, test worker or test event log") { build =>
+      os.remove.all(build.modulesDirectory)
     } { build =>
-      os.exists(build.modulesFolder) shouldBe false
+      os.exists(build.modulesDirectory) shouldBe false
       build.anyTestWorkerStarted shouldBe false
       build.eventLogFiles shouldBe empty
     }

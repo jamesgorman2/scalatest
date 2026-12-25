@@ -17,7 +17,6 @@ package org.scalatest.tools
 
 import org.scalatest._
 import org.scalatest.events._
-import ArgsParser._
 import SuiteDiscoveryHelper._
 
 import scala.collection.JavaConverters._
@@ -25,10 +24,9 @@ import java.io.{PrintWriter, StringWriter, IOException}
 import java.util.concurrent.atomic.{AtomicBoolean, AtomicInteger, AtomicReference}
 import java.util.concurrent.{ExecutorService, Executors, LinkedBlockingQueue, ThreadFactory}
 
-import org.scalatest.time.{Millis, Seconds, Span}
+import org.scalatest.time.{Millis, Span}
 import sbt.testing.{Event => SbtEvent, Framework => SbtFramework, Runner => SbtRunner, Status => SbtStatus, _}
 
-import scala.collection.mutable.ListBuffer
 import scala.util.control.NonFatal
 import StringReporter.fragmentsForEvent
 import Suite.SELECTED_TAG
@@ -39,6 +37,20 @@ import Suite.mergeMap
 import Suite.getSuiteClassName
 // import org.scalatest.prop.Randomizer
 import org.scalatest.prop.Seed
+import org.scalatest.arguments.{
+  ArgumentParseResult,
+  ArgumentParser,
+  Arguments,
+  GraphicReporterArgument,
+  ParallelRunArgument,
+  RawArguments,
+  StandardErrReporterArgument,
+  StandardOutReporterArgument,
+  SuiteAndTestSelectionArgument,
+  SuiteTestArgument,
+  TestEventLogFileArgument,
+  UnsupportedFlagParser
+}
 
 
 /**
@@ -749,6 +761,7 @@ class Framework extends SbtFramework {
     membersOnly: List[String],
     wildcard: List[String],
     autoSelectors: List[Selector],
+    selectorsOfSuites: Map[String, List[Selector]],
     configMap: ConfigMap,
     val repConfig: ReporterConfigurations,
     val useSbtLogInfoReporter: Boolean,
@@ -839,7 +852,7 @@ class Framework extends SbtFramework {
           tracker,
           tagsToInclude,
           tagsToExclude,
-          td.selectors ++ autoSelectors,
+          td.selectors ++ autoSelectors ++ selectorsOfSuites.getOrElse(td.fullyQualifiedName, Nil),
           td.explicitlySpecified,
           configMap,
           summaryCounter,
@@ -1056,28 +1069,11 @@ class Framework extends SbtFramework {
     }
   }
 
-  private def parseSuiteArgs(suiteArgs: List[String]): List[Selector] = {
-    val itr = suiteArgs.iterator
-    val wildcards = new scala.collection.mutable.ListBuffer[Selector]()
-    while (itr.hasNext) {
-      val next = itr.next
-      next match {
-        case "-z" =>
-          if (itr.hasNext)
-            wildcards += new TestWildcardSelector(itr.next)
-          else
-            new IllegalArgumentException("-z must be followed by a wildcard string.")
-        case "-t" =>
-          if (itr.hasNext)
-            wildcards += new TestSelector(itr.next)
-          else
-            new IllegalArgumentException("-t must be followed by a test name string.")
-        case _ =>
-          throw new IllegalArgumentException("Specifying a suite (-s <suite>) or nested suite (-i <nested suite>) is not supported when running ScalaTest from sbt; Please use sbt's test-only instead.")
-      }
+  private def selectorOf(test: SuiteAndTestSelectionArgument.TestSelector): Selector =
+    test match {
+      case SuiteAndTestSelectionArgument.TestSelector.Name(name) => new TestSelector(name)
+      case SuiteAndTestSelectionArgument.TestSelector.NameSubstring(substring) => new TestWildcardSelector(substring)
     }
-    wildcards.toList
-  }
 
   /**
    *
@@ -1099,67 +1095,22 @@ class Framework extends SbtFramework {
     startEventLogIfGiven: Option[String] => Option[TestEventLogEmitter]
   ): SbtRunner = {
 
-    val (
-      ParsedArgs(
-        runpathArgs,
-        reporterArgs,
-        suiteArgs,
-        againArgs,
-        junitArgs,
-        propertiesArgs,
-        tagsToIncludeArgs,
-        tagsToExcludeArgs,
-        concurrentArgs,
-        membersOnlyArgs,
-        wildcardArgs,
-        testNGArgs,
-        suffixes,
-        chosenStyles,
-        spanScaleFactors,
-        testSortingReporterTimeouts,
-        slowpokeArgs,
-        seedArgs
-      ),
-      testEventLogFileArg
-    ) = parseArgsWithTestEventLog(args)
+    val arguments: RunArguments = RunArguments.parse(args, Framework.argumentParser, RunArguments.rejectUnrecognised)
 
-    val testEventLogFile = Framework.testEventLogFileOfRunner(testEventLogFileArg, remoteArgs)
+    val testEventLogFile = Framework.testEventLogFileOfRunner(arguments.testEventLogFile, remoteArgs)
 
-    if (!runpathArgs.isEmpty)
-      throw new IllegalArgumentException("Specifying a runpath (-R <runpath>) is not supported when running ScalaTest from sbt.")
+    val testSortingReporterTimeout = arguments.testSortingReporterTimeout
 
-    if (!againArgs.isEmpty)
-      throw new IllegalArgumentException("Run again (-A) is not supported when running ScalaTest from sbt; Please use sbt's test-quick instead.")
+    val configMap: ConfigMap = arguments.configMap
 
-    if (!junitArgs.isEmpty)
-      throw new IllegalArgumentException("Running JUnit tests (-j <junit>) is not supported when running ScalaTest from sbt.")
-
-    if (!testNGArgs.isEmpty)
-      throw new IllegalArgumentException("Running TestNG tests (-b <testng>) is not supported when running ScalaTest from sbt.")
-
-    if (!suffixes.isEmpty)
-      throw new IllegalArgumentException("Discovery suffixes (-q) is not supported when running ScalaTest from sbt; Please use sbt's test-only or test filter instead.")
-
-    val testSortingReporterTimeout = Span(parseDoubleArgument(testSortingReporterTimeouts, "-T", Suite.defaultTestSortingReporterTimeoutInSeconds), Seconds)
-
-    val propertiesMap = parsePropertiesArgsIntoMap(propertiesArgs)
-    val chosenStyleSet: Set[String] = parseChosenStylesIntoChosenStyleSet(chosenStyles, "-y")
-    if (propertiesMap.isDefinedAt(Suite.CHOSEN_STYLES))
-      throw new IllegalArgumentException("Property name '" + Suite.CHOSEN_STYLES + "' is used by ScalaTest, please choose other property name.")
-    val configMap: ConfigMap =
-      if (chosenStyleSet.isEmpty)
-        propertiesMap
-      else
-        propertiesMap + (Suite.CHOSEN_STYLES -> chosenStyleSet)
-
-    if (chosenStyleSet.nonEmpty)
+    if (arguments.chosenStyles.nonEmpty)
       println(Resources.deprecatedChosenStyleWarning)
 
-    val tagsToInclude: Set[String] = parseCompoundArgIntoSet(tagsToIncludeArgs, "-n")
-    val tagsToExclude: Set[String] = parseCompoundArgIntoSet(tagsToExcludeArgs, "-l")
-    val membersOnly: List[String] = parseSuiteArgsIntoNameStrings(membersOnlyArgs, "-m")
-    val wildcard: List[String] = parseSuiteArgsIntoNameStrings(wildcardArgs, "-w")
-    val slowpokeConfig: Option[SlowpokeConfig] = parseSlowpokeConfig(slowpokeArgs)
+    val tagsToInclude: Set[String] = arguments.tagsToInclude
+    val tagsToExclude: Set[String] = arguments.tagsToExclude
+    val membersOnly: List[String] = arguments.membersOnlyPackages
+    val wildcard: List[String] = arguments.wildcardPackages
+    val slowpokeConfig: Option[SlowpokeConfig] = arguments.slowpokeConfig
     val (detectSlowpokes: Boolean, slowpokeDetectionDelay: Long, slowpokeDetectionPeriod: Long) =
       slowpokeConfig match {
         case Some(SlowpokeConfig(delayInMillis, periodInMillis)) => (true, delayInMillis, periodInMillis)
@@ -1171,30 +1122,37 @@ class Framework extends SbtFramework {
     val obj = module.get(runnerCompanionClass)
     val runnerInstance = obj.asInstanceOf[Runner.type]
 
-    runnerInstance.spanScaleFactor = parseDoubleArgument(spanScaleFactors, "-F", 1.0)
+    runnerInstance.spanScaleFactor = arguments.spanScaleFactor
 
-    parseLongArgument(seedArgs, "-S") match {
+    arguments.seed match {
       case Some(seed) => Seed.configuredRef.getAndSet(Some(seed))
       case None => // do nothing
     }
 
-    val autoSelectors = parseSuiteArgs(suiteArgs)
-
-    val (stdoutArgs, stderrArgs, others) = {
-      val (stdoutArgs, nonStdoutArgs) = reporterArgs.partition(_.startsWith("-o"))
-      val (stderrArgs, others) = nonStdoutArgs.partition(_.startsWith("-e"))
-      (stdoutArgs.take(1), stderrArgs.take(1), others)
-    }
+    val autoSelectors = arguments.standaloneTests.map(selectorOf)
+    val selectorsOfSuites = arguments.testsOfSuites.map { case (suiteClassName, tests) => suiteClassName -> tests.map(selectorOf) }
 
     val fullReporterConfigurations: ReporterConfigurations =
       if (remoteArgs.isEmpty) {
         // Creating the normal/main runner, should create reporters as specified by args.
         // If no reporters specified, just give them a default stdout reporter
-        parseReporterArgsIntoConfigurations(stdoutArgs ::: stderrArgs ::: others)
+        arguments.createJunitXmlDirectories()
+        arguments.reporterConfigurations
       }
       else {
         // Creating a sub-process runner, should just create stdout reporter and socket reporter
-        parseReporterArgsIntoConfigurations("-K" :: remoteArgs(0) :: remoteArgs(1) :: stdoutArgs)
+        new ReporterConfigurations(
+          None,
+          Nil,
+          Nil,
+          Nil,
+          arguments.reporterConfigurations.standardOutReporterConfiguration,
+          None,
+          Nil,
+          Nil,
+          Nil,
+          List(SocketReporterConfiguration(remoteArgs(0), remoteArgs(1).toInt))
+        )
       }
 
     val sbtNoFormat = java.lang.Boolean.getBoolean("sbt.log.noformat")
@@ -1239,29 +1197,12 @@ class Framework extends SbtFramework {
           // the reason that sub-process must use stdout is that the Array[Logger] is passed in from SBT only when the
           // suite is run, in the fork mode case this happens only at the sub-process side, the main process will not be
           // able to get the Array[Logger] to create SbtInfoLoggerReporter.
-          (!remoteArgs.isEmpty || (reporterArgs.isEmpty && testEventLogFile.isEmpty), false, !sbtNoFormat, false, false, false, false, false, false, false, false, false, Set.empty[ReporterConfigParam])
+          (!remoteArgs.isEmpty || (!arguments.hasReporterArgument && testEventLogFile.isEmpty), false, !sbtNoFormat, false, false, false, false, false, false, false, false, false, Set.empty[ReporterConfigParam])
       }
 
-    //val reporterConfigs = fullReporterConfigurations.copy(standardOutReporterConfiguration = None)
-    // If there's a graphic reporter, we need to leave it out of
-    // reporterSpecs, because we want to pass all reporterSpecs except
-    // the graphic reporter's to the RunnerJFrame (because RunnerJFrame *is*
-    // the graphic reporter).
-    val reporterConfigs: ReporterConfigurations =
-      fullReporterConfigurations.graphicReporterConfiguration match {
-        case None => fullReporterConfigurations.copy(standardOutReporterConfiguration = None)
-        case Some(grs) => {
-          throw new IllegalArgumentException("Graphic reporter -g is not supported when running ScalaTest from sbt.")
-        }
-      }
+    val reporterConfigs: ReporterConfigurations = fullReporterConfigurations.copy(standardOutReporterConfiguration = None)
 
-    val concurrentConfig: ConcurrentConfig = parseConcurrentConfig(concurrentArgs)
-
-    if (concurrentConfig.enableSuiteSortingReporter)
-      throw new IllegalArgumentException("-PS is not supported when running ScalaTest from sbt, please use sbt parallel and logBuffered configuration instead.")
-
-    if (!concurrentArgs.isEmpty && concurrentConfig.numThreads == 0)
-      throw new IllegalArgumentException("-P without specifying <numthreads> is not supported when running ScalaTest from sbt, please use sbt parallel configuration instead.")
+    val concurrentConfig: ConcurrentConfig = arguments.concurrentConfig
 
     val testEventLogEmitter = startEventLogIfGiven(testEventLogFile)
     TestEventLogEmitter.endedIfThrownBy(testEventLogEmitter) {
@@ -1273,6 +1214,7 @@ class Framework extends SbtFramework {
         membersOnly,
         wildcard,
         autoSelectors,
+        selectorsOfSuites,
         configMap,
         reporterConfigs,
         useStdout,
@@ -1363,6 +1305,68 @@ class Framework extends SbtFramework {
 }
 
 private[scalatest] object Framework {
+
+  private val suiteNotSupported: String =
+    "Specifying a suite (-s <suite>) or nested suite (-i <nested suite>) is not supported when running ScalaTest from sbt; Please use sbt's test-only instead."
+
+  private val suffixesNotSupported: String =
+    "Discovery suffixes (-q) is not supported when running ScalaTest from sbt; Please use sbt's test-only or test filter instead."
+
+  /**
+   * Parses as `argumentParser` does, but accepts each flag that `argumentParser` rejects as not supported from sbt, and
+   * does not recognise `--suite-test`, which only a build tool may give.
+   */
+  val unrestrictedArgumentParser: ArgumentParser =
+    ArgumentParser.default.without("-c", "-p", "-r").overriddenBy(
+      new SuiteAndTestSelectionArgument.TestNameParser(checksStandaloneName = false),
+      new SuiteAndTestSelectionArgument.TestNameSubstringParser(checksStandaloneName = false),
+      new GraphicReporterArgument.Parser(rejectsTestEventLog = false),
+      new TestEventLogFileArgument.Parser(rejectsGraphicReporter = false),
+      new StandardOutReporterArgument.Parser(ignoresRepeats = true),
+      new StandardErrReporterArgument.Parser(ignoresRepeats = true),
+    )
+
+  val argumentParser: ArgumentParser =
+    unrestrictedArgumentParser.overriddenBy(
+      new UnsupportedFlagParser("-s", suiteNotSupported),
+      new UnsupportedFlagParser("-i", suiteNotSupported),
+      new UnsupportedFlagParser("-R", "Specifying a runpath (-R <runpath>) is not supported when running ScalaTest from sbt."),
+      new UnsupportedFlagParser("-A", "Run again (-A) is not supported when running ScalaTest from sbt; Please use sbt's test-quick instead."),
+      new UnsupportedFlagParser("-j", "Running JUnit tests (-j <junit>) is not supported when running ScalaTest from sbt."),
+      new UnsupportedFlagParser("-b", "Running TestNG tests (-b <testng>) is not supported when running ScalaTest from sbt."),
+      new UnsupportedFlagParser("-q", suffixesNotSupported),
+      new UnsupportedFlagParser("-Q", suffixesNotSupported),
+      new UnsupportedGraphicReporterParser,
+      new SuiteTestArgument.Parser(),
+    ).validatedBy(unsupportedParallelRun)
+
+  /** Checks the graphic reporter's configuration as the runner does before rejecting the graphic reporter. */
+  private final class UnsupportedGraphicReporterParser extends GraphicReporterArgument.Parser(rejectsTestEventLog = false) {
+
+    override protected def parse(value: String, followingArguments: RawArguments, parsedArguments: Arguments.Parsed): ArgumentParseResult =
+      super.parse(value, followingArguments, parsedArguments) match {
+        case Some((_: Arguments.Parsed, _)) =>
+          ArgumentParser.invalid(flag, Seq(value), "Graphic reporter -g is not supported when running ScalaTest from sbt.")
+        case failure =>
+          failure
+      }
+  }
+
+  private def unsupportedParallelRun(arguments: Arguments.Parsed): Option[Arguments.Invalid] =
+    arguments.parallelRunArgument.collect {
+      case argument if argument.sortsSuites =>
+        Arguments.Invalid(
+          ParallelRunArgument.Parser.flag,
+          Seq.empty,
+          "-PS is not supported when running ScalaTest from sbt, please use sbt parallel and logBuffered configuration instead."
+        )
+      case ParallelRunArgument(_, ParallelRunArgument.ThreadCount.Default) =>
+        Arguments.Invalid(
+          ParallelRunArgument.Parser.flag,
+          Seq.empty,
+          "-P without specifying <numthreads> is not supported when running ScalaTest from sbt, please use sbt parallel configuration instead."
+        )
+    }
 
   // The runner of a sub-process sbt forks is given the main runner's arguments, and must not write to the main runner's file.
   def testEventLogFileOfRunner(testEventLogFileArg: Option[String], remoteArgs: Array[String]): Option[String] =

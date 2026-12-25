@@ -8,14 +8,15 @@ import org.scalatest.mill.tags.Workers
 final class WorkerEndedWithoutResultSpec extends AnyFreeSpec with should.Matchers with ResultFixture {
 
   "A JVM worker whose test calls System.exit(0)" - {
-    "reaches scalatest/test as having ended without writing its result, so its class glob gets no error for reaching no test result" in {
+    "aborts its run, so scalatest/test does not report that no tests matched" in {
       val result = sharedResultBuild.use { build =>
         build.addSuites("ExitSuite")
-        build.runScalatestTest("core.test", "--", "samples.ExitSuite")
+        build.runScalatestTest("core.test", "--", "-s", "samples.ExitSuite")
       }
 
       withClue(result.debugString) {
-        result.consoleText should not include noTestMatchedMessageStart
+        result.consoleText should include("*** RUN ABORTED ***")
+        result.consoleText should not include "no tests matched"
       }
     }
   }

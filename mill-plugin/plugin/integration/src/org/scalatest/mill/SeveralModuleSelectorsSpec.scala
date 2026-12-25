@@ -8,7 +8,7 @@ import org.scalatest.mill.tags.AreaTag
 final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with SeveralModulesFixture {
 
   protected def givenTheBackground(): Unit = {
-    givenABuildThatAddsTheMillPlugin()
+    givenABuildThatAddsThePlugin()
     andAlphaTestAndBetaTestUseThatRelease()
     And("each of those modules has testParallelism off and testSandboxWorkingDir on, and leaves testForkGrouping, testBatchFrameworkTasks, testArgsDefault and testReportXml unset")
     andAlphaTestHoldsAlpha1AndAlpha2AndBetaTestHoldsBeta1()
@@ -29,7 +29,8 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
 
   private final case class NoSuchTestThenEveryModule(noSuchTest: MillCommandResult, everyModule: MillCommandResult, json: JsonNode)
 
-  private def addCrossedTest(build: FixtureBuild): Unit =
+  private def addCrossedTest(build: FixtureBuild): Unit = {
+    build.addSuiteFileTo("crossed", build.samplesOf("beta") / "Beta1.scala")
     build.appendToBuild(
       Seq(
         "object crossed extends Cross[CrossedModule](\"3.3.8\")",
@@ -39,6 +40,7 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
         "}"
       ).mkString("\n")
     )
+  }
 
   // nosuch.test runs first, so that the file at <report> once both have ended is the one __'s invocation wrote.
   private def whenScalatestTestIsInvokedWithNoSuchTestThenEveryModule(build: FixtureBuild): NoSuchTestThenEveryModule = {
@@ -60,14 +62,15 @@ final class SeveralModuleSelectorsSpec extends AnyFeatureSpec with GivenWhenThen
       inSharedBuild(sharedUnchangedSeveralModules) { build =>
         Given("the build's modules alpha and beta, which hold alpha.test and beta.test, are JVM modules that are not test modules")
         And("the build also has the cross module crossed at 3.3.8, whose JVM test module tests with com.edc::scalatest at the release under test")
+        And("crossed's test module has a copy of the suite Beta1")
         And("Mill names that test module crossed.3_3_8.test in a task name")
         addCrossedTest(build)
         val run = whenScalatestTestIsInvokedWithNoSuchTestThenEveryModule(build)
 
-        Then("Mill reports that scalatest/test invoked with nosuch.test failed, with a message that holds Failed to resolve nosuch.test: followed by the reason Mill gives")
+        Then("Mill reports that scalatest/test invoked with nosuch.test failed, with a message that holds failed to resolve nosuch.test: followed by the reason Mill gives")
         shouldFail(run.noSuchTest)
         withClue(run.noSuchTest.debugString) {
-          reasonsAfter(run.noSuchTest, "Failed to resolve nosuch.test: ") should not be empty
+          reasonsAfter(run.noSuchTest, "failed to resolve nosuch.test: ") should not be empty
         }
 
         withClue(run.everyModule.debugString) {

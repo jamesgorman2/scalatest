@@ -5,7 +5,7 @@
   "$ref": "#/$defs/root",
   "$defs": {
     "root": {
-      "description": "The root of the JSON output: the consolidation as a whole, holding its modules. Its `outcome` and `failures` are present together or not at all.",
+      "description": "The root of the JSON output: the consolidation as a whole, containing its modules. Its `outcome` and `failures` are present together or not at all.",
       "type": "object",
       "properties": {
         "kind": {
@@ -33,7 +33,7 @@
           "items": { "enum": ["c", "x", "e", "o", "m", "r"] }
         },
         "failed": {
-          "description": "Whether the root failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. The failures attached to the root are its `failures`.",
+          "description": "Whether the root failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending` or `noTestsMatched`. The failures attached to the root are its `failures`.",
           "type": "boolean"
         },
         "outcome": {
@@ -41,7 +41,7 @@
           "const": "aborted"
         },
         "failures": {
-          "description": "The root failures that the consolidation library's caller attaches to the root. Under `scalatest/test`, examples are the exception that Mill's evaluation of the selected modules' tests throws, and the failure naming a module whose tests were still running when that evaluation returned. Absent where none is attached.",
+          "description": "The root failures that the consolidation library's caller attaches to the root. Under `scalatest/test`, these are an exception that Mill's evaluation of the selected modules' checks or tests throws, and the failure of a module's task after the module's tests ended without a failure, which leaves the module's `outcome` as it was. Absent where none is attached.",
           "type": "array",
           "minItems": 1,
           "items": { "$ref": "#/$defs/failure" }
@@ -64,7 +64,7 @@
           "items": { "$ref": "#/$defs/module" }
         },
         "output": {
-          "description": "The output captured against the root rather than against any module or run, in the order it was written. Under `scalatest/test`, this is the output of each task, such as a compile, that the tests of two or more selected test modules depend on, or that no selected test module's tests depend on; the output of the task of `scalatest/test` itself, while the consolidation is open; and what Mill writes directly to stdout or stderr, rather than through its logger, on the thread that evaluates `scalatest/test` or in work that thread hands to Mill's task pool, while the consolidation is open. Absent where there is none.",
+          "description": "The output captured against the root rather than against any module or run, in the order it was written. Under `scalatest/test`, this is the output of each task, such as a compile, that the tests of two or more selected test modules depend on, or that no selected test module's tests depend on; what a task that only one selected test module's tests depend on writes after that module has ended, while the consolidation is open; the output of the task of `scalatest/test` itself, while the consolidation is open; and what Mill writes directly to stdout or stderr, rather than through its logger, on the thread that evaluates `scalatest/test` or in work that thread hands to Mill's task pool, while the consolidation is open. Absent where there is none.",
           "type": "array",
           "minItems": 1,
           "items": { "$ref": "#/$defs/capturedOutput" }
@@ -111,11 +111,11 @@
       "additionalProperties": false
     },
     "failure": {
-      "description": "A failure attached to the root or to a module: one that belongs to no run, such as a fork group failing to lay out or a worker failing to start. A failure attached to a module is not prefixed with that module's name. Text from the build tool in the failure, such as a task name, can still name the module.",
+      "description": "A failure attached to the root, a module or a run. A failure that belongs to one run, such as its test event log not being readable, is attached to that run. One that belongs to no run, such as a module's tests not starting or a worker failing to start, is attached to its module or to the root. A failure attached to a module does not itself name the module, but text from the build tool in it, such as a task name, can.",
       "type": "object",
       "properties": {
         "message": {
-          "description": "The failure's text, such as `Starting worker 0 of fork group 1 failed: …`.",
+          "description": "The failure's text, such as `Could not run worker 0 of fork group 1: …`.",
           "type": "string"
         }
       },
@@ -123,7 +123,7 @@
       "additionalProperties": false
     },
     "module": {
-      "description": "A module: a build tool's unit of build whose tests produced the runs it holds. Its `outcome` and `failures` are present together or not at all.",
+      "description": "A module: a build tool's unit of build whose tests produced the runs in its `contents`. Its `outcome` is `aborted` where `failures` or `reason` is present, and its `reason` is present exactly where `endedAt` is absent.",
       "type": "object",
       "properties": {
         "kind": {
@@ -135,15 +135,19 @@
           "type": "string"
         },
         "failed": {
-          "description": "Whether the module failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. The failures attached to a module are its `failures`.",
+          "description": "Whether the module failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending` or `noTestsMatched`. The failures attached to a module are its `failures`.",
           "type": "boolean"
         },
         "outcome": {
-          "description": "The module's outcome, `aborted`, present only where a failure is attached to the module. No outcome is rolled up from the module's runs.",
-          "const": "aborted"
+          "description": "The module's outcome: `aborted` where a failure is attached to the module or where `reason` is present; otherwise `noTestsMatched` where the arguments that filter which tests run, such as suite matchers or a tag, left the module without a test result. Absent otherwise. No outcome is rolled up from the module's runs.",
+          "enum": ["aborted", "noTestsMatched"]
+        },
+        "reason": {
+          "description": "Why the module aborted, `notEnded`, where the consolidation ended before the module did, whatever failures are attached. Present exactly where `endedAt` is absent.",
+          "const": "notEnded"
         },
         "failures": {
-          "description": "The failures attached to the module, such as its tests not starting or its class globs matching no test. Absent where none is attached.",
+          "description": "The failures attached to the module, such as its tests not starting or giving no test result. Absent where none is attached. Present only where `outcome` is `aborted`.",
           "type": "array",
           "minItems": 1,
           "items": { "$ref": "#/$defs/failure" }
@@ -153,7 +157,7 @@
           "$ref": "#/$defs/epochMillis"
         },
         "endedAt": {
-          "description": "The time at which the caller last ended the module, by the same clock. Absent where the caller did not end it after last starting it.",
+          "description": "The time at which the caller ended the module, by the same clock. A module that failed to start ended when the caller attached the failure that stopped it starting, so it has `endedAt` and no `startedAt`. Absent where the caller did not end the module before the consolidation ended.",
           "$ref": "#/$defs/epochMillis"
         },
         "duration": {
@@ -175,15 +179,38 @@
       "required": ["kind", "name", "failed", "contents"],
       "additionalProperties": false,
       "dependentRequired": {
-        "outcome": ["failures"],
         "failures": ["outcome"],
+        "reason": ["outcome"],
         "duration": ["startedAt", "endedAt"]
       },
-      "if": { "required": ["startedAt", "endedAt"] },
-      "then": { "required": ["duration"] }
+      "dependentSchemas": {
+        "outcome": {
+          "if": { "properties": { "outcome": { "const": "aborted" } } },
+          "then": {
+            "anyOf": [
+              { "required": ["failures"] },
+              { "required": ["reason"] }
+            ]
+          },
+          "else": {
+            "properties": { "failures": false, "reason": false }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "required": ["startedAt", "endedAt"] },
+          "then": { "required": ["duration"] }
+        },
+        {
+          "if": { "required": ["endedAt"] },
+          "then": { "not": { "required": ["reason"] } },
+          "else": { "required": ["reason"] }
+        }
+      ]
     },
     "run": {
-      "description": "A run node: one run's own state, including how the run ended, and its top-level suites. A key is absent where the run never reported the event that supplies it.",
+      "description": "A run node: one run's own state, including how the run ended, and its top-level suites. A key is absent where the run never reported the event that supplies it. The run's closing event is its first `RunCompleted`, `RunStopped` or `RunAborted`. Its event stream records how it ended by that event or, where there is none, by the `runEnded` item of its test event log.",
       "type": "object",
       "properties": {
         "kind": {
@@ -209,27 +236,33 @@
           "$ref": "#/$defs/configMap"
         },
         "discovery": {
-          "description": "The run's discovery of its suites. Absent unless the run reported both `DiscoveryStarting` and `DiscoveryCompleted`.",
+          "description": "The run's discovery of its suites. Absent where the run reported no `DiscoveryStarting`.",
           "$ref": "#/$defs/discovery"
         },
         "failed": {
-          "description": "Whether the run failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. No failure is attached to a run.",
+          "description": "Whether the run failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending` or `noTestsMatched`. The failures attached to a run are its `failures`.",
           "type": "boolean"
         },
         "outcome": {
-          "description": "The run's outcome where it aborted or stopped: `stopped` where the run's event stream records that it stopped, and `aborted` where the event stream records that it aborted or where `reason` is present. Absent otherwise, as where the run completed.",
+          "description": "The run's outcome where it aborted or stopped: `aborted` where `reason` is present or where the run's event stream records that it aborted; otherwise `stopped` where the event stream records that it stopped; otherwise `aborted` where a failure is attached to the run. Absent otherwise, as where the run completed with no failure attached.",
           "enum": ["aborted", "stopped"]
         },
         "reason": {
-          "description": "Why the run aborted, `processFailed`. A run aborts with this reason where it does not finish, as its event stream does not record how it ended; where its event stream records that it completed and its test worker then ended without writing its result; or where its event stream records that it completed while a suite, scope or test that ran in it has no closing event, other than a suite that was never opened or a node below a suite whose closing event is `SuiteAborted`. A worker's result is the record of its tests that it writes for Mill as it ends normally. `testNode` defines ran, opened and closing event. Its `outcome` is `aborted`.",
-          "const": "processFailed"
+          "description": "Why the run aborted, `notEnded` or `processFailed`. A run aborts with `notEnded` where its module or the consolidation ended before the run did, whatever its event stream records. Otherwise, it aborts with `processFailed` where the run ended and its event stream does not record how it ended; where its event stream records that it completed and its test worker then ended without writing its result; or where its event stream records that it completed while a suite, scope or test that ran in it has no closing event, other than a suite that was never opened or a node below a suite whose closing event is `SuiteAborted`. A worker's result is the record of its tests that it writes for Mill as it ends normally. `testNode` defines ran, opened and closing event for a suite, scope or test. Its `outcome` is `aborted`.",
+          "enum": ["notEnded", "processFailed"]
+        },
+        "failures": {
+          "description": "The failures attached to the run, such as its test event log not being readable, in the order they were attached. A failure attached to a run is not also in its module's `failures`. Absent where none is attached. Present only where `outcome` is.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/failure" }
         },
         "message": {
-          "description": "The message of the run's `RunAborted`. Absent where the run reported no `RunAborted`.",
+          "description": "The message of the run's closing event, where that is a `RunAborted`. Absent where the run has no such closing event, or where `reason` is `notEnded`.",
           "type": "string"
         },
         "throwable": {
-          "description": "The throwable of the run's `RunAborted`. Absent where the run reported no `RunAborted`, or where that event carries none.",
+          "description": "The throwable of the run's closing event, where that is a `RunAborted`. Absent where the run has no such closing event, or where that event carries none.",
           "$ref": "#/$defs/throwable"
         },
         "startedAt": {
@@ -237,15 +270,15 @@
           "$ref": "#/$defs/epochMillis"
         },
         "endedAt": {
-          "description": "The time of the run's `RunCompleted`, `RunStopped` or `RunAborted`. Absent where the run reported none of these.",
+          "description": "The time of the run's closing event. Absent where the run has none.",
           "$ref": "#/$defs/epochMillis"
         },
         "duration": {
-          "description": "The duration that the run's `RunCompleted`, `RunStopped` or `RunAborted` carries. Absent where that event carries none.",
+          "description": "The duration that the run's closing event carries. Absent where that event carries none.",
           "$ref": "#/$defs/milliseconds"
         },
         "summary": {
-          "description": "The summary that the run's `RunCompleted`, `RunStopped` or `RunAborted` carries. It counts every test, whatever the filtering characters omit. Absent where that event carries none.",
+          "description": "The summary that the run's closing event carries. It counts every test, whatever the filtering characters omit. Absent where that event carries none.",
           "$ref": "#/$defs/summary"
         },
         "contents": {
@@ -268,6 +301,7 @@
       "required": ["kind", "number", "failed", "contents"],
       "additionalProperties": false,
       "dependentRequired": {
+        "failures": ["outcome"],
         "throwable": ["message"],
         "duration": ["endedAt"],
         "summary": ["endedAt"]
@@ -293,7 +327,7 @@
           "$ref": "#/$defs/epochMillis"
         },
         "duration": {
-          "description": "The duration that the run's `DiscoveryCompleted` carries. Absent where it carries none.",
+          "description": "The time of the run's `DiscoveryCompleted` less that of its `DiscoveryStarting`. Absent where the run reported no `DiscoveryCompleted`.",
           "$ref": "#/$defs/milliseconds"
         }
       },
@@ -374,16 +408,16 @@
           "$ref": "#/$defs/location"
         },
         "failed": {
-          "description": "Whether the node failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored` or `pending`. No failure is attached to a suite, scope or test.",
+          "description": "Whether the node failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending` or `noTestsMatched`. No failure is attached to a suite, scope or test.",
           "type": "boolean"
         },
         "outcome": {
-          "description": "How the node ended, in ScalaTest's spelling: a test's may be any of these, a scope's `pending` or `aborted`, and a suite's `aborted`. A node that ran and has no closing event, opened or not, is `aborted` once its run's event stream has ended, whatever its run's outcome. Absent where the node has none, as on a suite that completed.",
+          "description": "How the node ended, in ScalaTest's spelling: a test's may be any of these, a scope's `pending` or `aborted`, and a suite's `aborted`. A node that ran and has no closing event, opened or not, is `aborted` once its run's event stream has ended, whatever its run's outcome, or once its module or the consolidation has ended before its run did. Absent where the node has none, as on a suite that completed.",
           "enum": ["succeeded", "failed", "canceled", "ignored", "pending", "aborted"]
         },
         "reason": {
-          "description": "Why the node aborted, `notRun`, on a node that never ran: no event reports it or any node below it. Its `outcome` is `aborted`.",
-          "const": "notRun"
+          "description": "Why the node aborted: `notRun` on a node that never ran, as no event reports it or any node below it; `notEnded` on a node that ran and has no closing event, where its module or the consolidation ended before its run did. Its `outcome` is `aborted`.",
+          "enum": ["notRun", "notEnded"]
         },
         "message": {
           "description": "The message of the `TestFailed`, `TestCanceled` or `SuiteAborted` that closed the node. Absent where no such event closed it.",
@@ -398,7 +432,7 @@
           "$ref": "#/$defs/epochMillis"
         },
         "endedAt": {
-          "description": "The time of the node's closing event or, for an aborted node with no closing event of its own, of the `SuiteAborted` or `RunAborted` that aborted it. Absent where there is none of these.",
+          "description": "The time of the node's closing event or, for an aborted node with no closing event of its own, of the `SuiteAborted` or `RunAborted` that aborted it. Absent where there is none of these, and where `reason` is `notEnded`.",
           "$ref": "#/$defs/epochMillis"
         },
         "duration": {
@@ -456,6 +490,12 @@
           "if": { "properties": { "kind": { "const": "scope" } }, "required": ["kind"] },
           "then": {
             "not": { "required": ["threadName"] }
+          }
+        },
+        {
+          "if": { "properties": { "reason": { "const": "notEnded" } }, "required": ["reason"] },
+          "then": {
+            "not": { "required": ["endedAt"] }
           }
         }
       ]
@@ -578,7 +618,7 @@
       "type": "object",
       "properties": {
         "className": {
-          "description": "The fully qualified name of the class holding the frame's method.",
+          "description": "The fully qualified name of the class containing the frame's method.",
           "type": "string"
         },
         "methodName": {

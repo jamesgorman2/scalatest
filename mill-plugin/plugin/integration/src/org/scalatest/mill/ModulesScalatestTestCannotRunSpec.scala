@@ -9,9 +9,9 @@ import org.scalatest.mill.tags.Modules
 @Modules
 final class ModulesScalatestTestCannotRunSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with SharedFixtureBuilds with FixtureBuildSteps {
 
-  private val cannotRunModulesHeader: String = "scalatest/test cannot run these selected test modules:"
+  private val cannotRunModulesHeader: String = "scalatest/test: selected test modules not run:"
 
-  private val modulesWhoseTestsCannotStartHeader: String = "The tests of these selected test modules cannot start:"
+  private val modulesWhoseTestsCannotStartHeader: String = "scalatest/test: selected test modules cannot start:"
 
   private val sharedModulesScalatestTestCannotRun: SharedFixtureBuild =
     sharedFixtureBuildWithAPlainFileAtTheReport(FixtureName.modulesScalatestTestCannotRun, addSharedIndirectTestAndArgsTest)
@@ -49,7 +49,7 @@ final class ModulesScalatestTestCannotRunSpec extends AnyFeatureSpec with GivenW
   }
 
   private def givenTheBuild(): Unit = {
-    givenABuildThatAddsTheMillPlugin()
+    givenABuildThatAddsThePlugin()
     And("the build's JVM test module alpha.test tests with com.edc::scalatest at that release and holds the suite Alpha1, an AnyFunSuite whose test fast succeeds")
     And(
       "the build also has these test modules, each with one test that succeeds: " +
@@ -76,7 +76,7 @@ final class ModulesScalatestTestCannotRunSpec extends AnyFeatureSpec with GivenW
     result.consoleLines.dropWhile(line => !line.contains(header))
 
   private def namesModule(line: String, module: String): Boolean =
-    line.contains(s"  $module ") || line.contains(s"  $module's ")
+    Seq(s"  $module: ", s"  $module must depend on ", s" but $module depends on ").exists(line.contains)
 
   private def shouldNameModulesScalatestTestCannotRun(result: MillCommandResult, modules: Seq[String]): Unit =
     withClue(result.debugString) {

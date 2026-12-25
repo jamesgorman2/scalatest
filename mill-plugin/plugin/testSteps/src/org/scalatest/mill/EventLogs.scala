@@ -1,0 +1,25 @@
+package org.scalatest.mill
+
+private[mill] object EventLogs {
+
+  val runStarted: String = runStartedBy(pid = 4242, startTime = "2026-11-14T01:02:03.456Z")
+  val runEndedCompleted: String = """{"item":"runEnded","outcome":"completed"}"""
+
+  val completedRun: String = s"$runStarted\n$runEndedCompleted\n"
+
+  val undecodableLine: String = "not an event"
+
+  val runWithUndecodableLine: String = s"$runStarted\n$undecodableLine\n$runEndedCompleted\n"
+
+  val completedRunThenUndecodableLine: String = s"$completedRun$undecodableLine\n"
+
+  def runStartedBy(pid: Long, startTime: String): String = s"""{"item":"runStarted","pid":$pid,"startTime":"$startTime"}"""
+
+  def runStarting(testCount: Int)(timeStamp: Long): String =
+    event(s""""event":"RunStarting","testCount":$testCount,"configMap":{}""", timeStamp)
+
+  def runCompleted(timeStamp: Long): String = event(""""event":"RunCompleted"""", timeStamp)
+
+  /** @param fields the JSON fields of the event, without those that every event has */
+  def event(fields: String, timeStamp: Long): String = s"""{"item":"event",$fields,"threadName":"main","timeStamp":$timeStamp}"""
+}

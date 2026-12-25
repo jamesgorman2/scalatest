@@ -55,11 +55,11 @@ Read the process's own output, `evalResult.result.out.text()` and `evalResult.re
 <learning>
 date: 2026-11-27
 ---
-A Mill module's `compileMvnDeps` reach neither its runtime classpath nor its `ScalaTests` test module's classpath. A Mill plugin that depends on Mill through `compileMvnDeps` therefore has no Mill or os-lib classes in its unit tests: a test naming `os.*` fails with `Not found: os`.
+A Mill module's `compileMvnDeps` reach neither its runtime classpath nor its `ScalaTests` test module's classpath. A Mill plugin that depends on Mill through `compileMvnDeps` therefore has no Mill or os-lib classes in its unit tests unless the test module adds them to its own `mvnDeps`. This repository's `plugin.test` adds os-lib, at the version Mill uses, and `mill-core-api-daemon`, but no other Mill library.
 
 Where a case class's companion object holds a method that builds a `Task.Anon`, a unit test calling the case class's `apply` compiles but fails at run time with `java.lang.NoClassDefFoundError: mill/api/Task`, and the suite aborts.
 
-Keep classes under unit test free of Mill and os-lib types. Do the Mill wiring, such as setting `os.Inherit.out`, in the class that calls Mill. Build a task in an object that no unit test loads, not in the companion of a class under unit test. Test that wiring under testkit.
+Keep Mill types, such as `Task`, out of classes under unit test; os-lib types are fine. Do the Mill wiring, such as setting `os.Inherit.out`, in the class that calls Mill. Build a task in an object that no unit test loads, not in the companion of a class under unit test. Test that wiring under testkit.
 </learning>
 
 <learning>
@@ -191,9 +191,9 @@ In the console log, a duplicated class's output appears once under each worker's
 <learning>
 date: 2026-11-20
 ---
-In Mill 1.3.1, `<module>.testForked <fully qualified class>` does not narrow the run: `testForked`'s arguments go to the test framework, and every discovered class still runs. To run only some classes, use `<module>.testOnly <class> [<class> ...]`.
+In Mill 1.3.1, `<module>.testForked <fully qualified class>` does not filter the run: `testForked`'s arguments go to the test framework, and every discovered class still runs. To run only some classes, use `<module>.testOnly <class> [<class> ...]`.
 
-`testOnly` writes its report to `out/<module>/testOnly.dest/test-report.xml`, not `testForked.dest`, so read results from there after a narrowed run.
+`testOnly` writes its report to `out/<module>/testOnly.dest/test-report.xml`, not `testForked.dest`, so read results from there after a filtered run.
 </learning>
 
 <learning>
@@ -333,9 +333,9 @@ A `Task.Input` with no upstream task starts as soon as the build starts evaluati
 </learning>
 
 <learning>
-date: 2026-12-02
+date: 2026-12-24
 ---
-This repository's full plugin run, `mill.bat --no-daemon plugin.test.testForked + plugin.integration.testForked` in `mill-plugin/`, takes about 5.5 minutes with its 24 integration scenarios in parallel. In it, `MillBspServerSpec` "The server gives core.test's JVM test environment the same with the plugin as without it" fails intermittently on changes that do not touch it, and passes when re-run alone. Mill 1.3.1's BSP server answers `buildTarget/jvmTestEnvironment` with `java.nio.channels.OverlappingFileLockException`.
+This repository's full plugin run, `mill.bat --no-daemon plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked` in `mill-plugin/`, runs the integration scenarios in parallel. In it, `MillBspServerSpec` "The server gives core.test's JVM test environment the same with the plugin as without it" fails intermittently on changes that do not touch it, and passes when re-run alone. Mill 1.3.1's BSP server answers `buildTarget/jvmTestEnvironment` with `java.nio.channels.OverlappingFileLockException`.
 
 When a full run fails only in this scenario, re-run that spec alone, as `mill.bat --no-daemon plugin.integration.testOnly org.scalatest.mill.MillBspServerSpec`, before treating the change as broken, and report both runs as test evidence. Any other failure, in this spec or elsewhere, is not covered.
 </learning>

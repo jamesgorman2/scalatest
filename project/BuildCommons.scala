@@ -189,6 +189,7 @@ trait BuildCommons {
             "-m", "org.scalatest.events",
             "-m", "org.scalatest.prop",
             "-m", "org.scalatest.tools",
+            "-m", "org.scalatest.arguments",
             "-m", "org.scalatest.matchers",
             "-m", "org.scalatest.matchers.should",
             "-m", "org.scalatest.matchers.must",

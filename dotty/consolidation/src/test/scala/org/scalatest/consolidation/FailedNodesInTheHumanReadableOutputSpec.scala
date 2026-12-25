@@ -1,6 +1,7 @@
 package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.testresults.state.ConsolidationState
 import org.scalatest.events.RunOutcome
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
@@ -13,28 +14,28 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
 
   private val stackSpecCompleted: BuiltExecution = BuiltExecution()
 
-  private def rootOfStackSpec(execution: BuiltExecution): ConsolidatedRoot = rootOfRunHolding(suiteNode("StackSpec", execution)(pushesSucceeded))
+  private def stateOfStackSpec(execution: BuiltExecution): ConsolidationState = stateOfRunHolding(suiteNode("StackSpec", execution)(pushesSucceeded))
 
-  private def colouredTreeLinesOfStackSpec(execution: BuiltExecution): Vector[String] = humanReadableOutputOf(rootOfStackSpec(execution)).treeLines
+  private def colouredTreeLinesOfStackSpec(execution: BuiltExecution): Vector[String] = humanReadableOutputOf(stateOfStackSpec(execution)).treeLines
 
   private def uncolouredLinesOfStackSpec(execution: BuiltExecution): Vector[String] =
-    linesWrittenFrom(rootOfStackSpec(execution))(_.uncoloured).linesWithoutSummaryLine
+    linesWrittenFrom(stateOfStackSpec(execution))(_.uncoloured).linesWithoutSummaryLine
 
   private def stackSpecHoldingAStack(suite: BuiltExecution, aStack: BuiltExecution): BuiltNode.Suite =
     suiteNode("StackSpec", suite)(scopeNode("A Stack", aStack)(pushesSucceeded, testNode("pops", BuiltExecution.succeeded)))
 
-  private val rootWhereAStackAbortedWithItsRun: ConsolidatedRoot =
-    rootOfRuns(runEndedAs(RunOutcome.Aborted)(stackSpecHoldingAStack(BuiltExecution.aborted, BuiltExecution.aborted)))
+  private val stateWhereAStackAbortedWithItsRun: ConsolidationState =
+    stateOfRuns(runEndedAs(RunOutcome.Aborted)(stackSpecHoldingAStack(BuiltExecution.unclosed, BuiltExecution.unclosed)))
 
-  private val rootWhereAStackClosed: ConsolidatedRoot = rootOfRunHolding(stackSpecHoldingAStack(BuiltExecution(), BuiltExecution()))
+  private val stateWhereAStackClosed: ConsolidationState = stateOfRunHolding(stackSpecHoldingAStack(BuiltExecution(), BuiltExecution()))
 
   private def lineReading(output: ColourMarkedOutput, text: String): String = {
     val lines = output.unindentedTreeLines.zip(output.plainTreeLines).collect { case (marked, plain) if plain.trim == text => marked }
     lines.headOption.getOrElse(fail(s"no line of the human-readable output reads `$text`"))
   }
 
-  private def linesOfScopeAStack(root: ConsolidatedRoot): Vector[String] =
-    plainLinesWith(OutputFilter.SucceededTests)(root).filter(_.startsWith("A Stack"))
+  private def linesOfScopeAStack(state: ConsolidationState): Vector[String] =
+    plainLinesWith(OutputFilter.SucceededTests)(state).filter(_.startsWith("A Stack"))
 
   Feature("Failed nodes in the human-readable output") {
     Rule("A failed node's own lines are red where the human-readable output prints in colour") {
@@ -46,10 +47,10 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
       Scenario("The line of a failed suite is red") {
         Given("suite `StackSpec` has failed")
         And("test `pushes` of suite `StackSpec` has not failed")
-        val root = rootOfStackSpec(stackSpecAborted)
+        val state = stateOfStackSpec(stackSpecAborted)
 
         When("the consolidation writes the human-readable output in colour")
-        val output = humanReadableOutputOf(root)
+        val output = humanReadableOutputOf(state)
 
         Then("the line of suite `StackSpec` should be red")
         lineReading(output, "StackSpec:") shouldBe "{red}StackSpec:{reset}"
@@ -89,10 +90,10 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
       Scenario("A scope that has failed is kept where succeeded tests are omitted") {
         Given("scope `A Stack` of suite `StackSpec` has failed")
         And("every test in scope `A Stack` succeeded")
-        val root = rootWhereAStackAbortedWithItsRun
+        val state = stateWhereAStackAbortedWithItsRun
 
         When("the consolidation writes the human-readable output with the output filter `c`")
-        val lines = linesOfScopeAStack(root)
+        val lines = linesOfScopeAStack(state)
 
         Then("the output should show scope `A Stack`")
         lines should not be empty
@@ -101,10 +102,10 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
       Scenario("A scope that has not failed is omitted where succeeded tests are omitted") {
         Given("scope `A Stack` of suite `StackSpec` has not failed")
         And("every test in scope `A Stack` succeeded")
-        val root = rootWhereAStackClosed
+        val state = stateWhereAStackClosed
 
         When("the consolidation writes the human-readable output with the output filter `c`")
-        val lines = linesOfScopeAStack(root)
+        val lines = linesOfScopeAStack(state)
 
         Then("the output should not show scope `A Stack`")
         lines shouldBe empty

@@ -6,12 +6,12 @@ import org.scalatest.wordspec.AnyWordSpec
 final class ArgumentValueTypeCheckSpec extends AnyWordSpec with should.Matchers {
 
   "A chain of calls" should {
-    "not compile where d follows output letters that do not hold H" in {
+    "not compile where d follows a reporter that does not write human-readable output" in {
       assertTypeError("Scalatest.Consolidation.J.d")
       assertTypeError("Scalatest.Consolidation.P.d")
     }
 
-    "not compile where a filtering character follows P alone" in {
+    "not compile where a filtering option follows P alone" in {
       assertTypeError("Scalatest.Consolidation.P.c")
     }
 
@@ -20,7 +20,7 @@ final class ArgumentValueTypeCheckSpec extends AnyWordSpec with should.Matchers 
       assertTypeError("""Scalatest.Consolidation.select("core.it").fileReporter(Scalatest.Consolidation.P)""")
     }
 
-    "not compile where it combines output letters that cannot be combined" in {
+    "not compile where it combines reporters that cannot be combined" in {
       assertTypeError("Scalatest.Consolidation.J.H")
       assertTypeError("Scalatest.Consolidation.J.P")
       assertTypeError("Scalatest.Consolidation.H.J")

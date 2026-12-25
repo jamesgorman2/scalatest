@@ -31,6 +31,21 @@ final class ScalatestTestResultSpec extends AnyFeatureSpec with GivenWhenThen wi
     }
   }
 
+  Feature("A command whose arguments match no test fails") {
+
+    Scenario("A -z that matches no test fails scalatest/test", AreaTag.Arguments) {
+      Given("ExitSuite, whose one test is \"exits\"")
+      When("mill scalatest/test core.test -- -z nothing-matches is invoked")
+      val result = sharedResultBuild.use { build =>
+        build.addSuites("ExitSuite")
+        build.runScalatestTest("core.test", "--", "-z", "nothing-matches")
+      }
+      Then("scalatest/test fails with the message scalatest/test: no tests matched -z nothing-matches in any selected module")
+      shouldFail(result)
+      shouldWriteToTheConsole(result, "scalatest/test: no tests matched -z nothing-matches in any selected module")
+    }
+  }
+
   Feature("A stop that a test requests stops its whole run") {
 
     Scenario("After a test stops the run, the run's later suite does not run", AreaTag.HumanReadable) {

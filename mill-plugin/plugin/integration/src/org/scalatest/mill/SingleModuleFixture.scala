@@ -4,11 +4,8 @@ import org.scalatest.matchers.should
 
 trait SingleModuleFixture extends FixtureBuilds { this: should.Matchers =>
 
-  protected def withOneMarkingSuiteUnderMillsDaemon[A](test: FixtureBuild => A): A =
-    withFixtureBuild(FixtureName.oneMarkingSuite, daemonMode = true) { build =>
-      os.makeDir.all(build.markersFolder)
-      test(build)
-    }
+  protected def withOneSuiteUnderMillsDaemon[A](test: FixtureBuild => A): A =
+    withFixtureBuild(FixtureName.oneSuite, daemonMode = true)(test)
 
   protected def moduleNode(json: JsonNode): JsonNode = json.node(NodeKind.Module, "core.test")
 

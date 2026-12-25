@@ -14,9 +14,7 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
     batchModule,
     modulesRunningNoTest,
     modulesRunningTests,
-    modulesUnderTestParallelism,
     modulesWithOneRunPerForkGroup,
-    modulesWithoutTestParallelism,
     noClassesModule,
     noGroupsModule,
     parallelModule,
@@ -51,7 +49,7 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       And("each test writes one line to each of stdout and stderr")
       And("each test sends two info messages: its working directory and the config map's value for launched")
       And(s"$serialModule's B1 test fails after it writes its lines")
-      When("scalatest/test runs the five modules with four jobs, Mill's ticker on and the framework argument -Dlaunched=yes")
+      When("scalatest/test runs the five modules with four jobs, Mill's ticker on and the test argument -Dlaunched=yes")
       val launch = workerLaunch
       val result = launch.result
 
@@ -70,10 +68,11 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
         }
       }
 
-      And(s"${listed(modulesRunningNoTest)} each have one run, of the first fork group, which ran nothing")
+      And(s"${listed(modulesRunningNoTest)} each have no run, and one failure, `no tests returned`")
       withClue(result.debugString) {
         modulesRunningNoTest.foreach { module =>
-          launch.runs(module).map(run => (run.forkGroup, run.contents)) shouldBe Seq((Some(0), Nil))
+          launch.runs(module) shouldBe empty
+          launch.failureMessages(module) shouldBe Seq("no tests returned")
         }
       }
 
@@ -84,22 +83,19 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
         }
       }
 
-      And(s"${listed(modulesRunningNoTest)} each have one event log, in a processFolder holding a sandbox folder")
+      And(s"${listed(modulesRunningNoTest)} have no event log")
       withClue(result.debugString) {
-        modulesRunningNoTest.foreach { module =>
-          launch.eventLogFolders(module) should have size 1
-          os.isDir(launch.eventLogFolders(module).head / "sandbox") shouldBe true
-        }
+        modulesRunningNoTest.foreach(module => launch.eventLogFolders(module) shouldBe empty)
       }
 
-      And(s"each event log of ${listed(modulesUnderTestParallelism)} is in a worker-<i> folder")
+      And(s"each event log of $parallelModule is in a worker-<i> folder")
       withClue(result.debugString) {
-        modulesUnderTestParallelism.foreach(module => launch.eventLogFoldersInWorkerFolders(module) shouldBe launch.eventLogFolders(module))
+        launch.eventLogFoldersInWorkerFolders(parallelModule) shouldBe launch.eventLogFolders(parallelModule)
       }
 
-      And(s"no event log of ${listed(modulesWithoutTestParallelism)} is in a worker-<i> folder")
+      And(s"no event log of ${listed(modulesWithOneRunPerForkGroup)} is in a worker-<i> folder")
       withClue(result.debugString) {
-        modulesWithoutTestParallelism.foreach(module => launch.eventLogFoldersInWorkerFolders(module) shouldBe empty)
+        modulesWithOneRunPerForkGroup.foreach(module => launch.eventLogFoldersInWorkerFolders(module) shouldBe empty)
       }
 
       And("every test received yes as the config map's value for launched")
@@ -126,8 +122,8 @@ final class EveryWorkerSpec extends AnyFeatureSpec with GivenWhenThen with shoul
       And("no console line holds Running Test Class")
       result.consoleLines.filter(_.contains("Running Test Class")) shouldBe empty
 
-      And("no module holds a failure")
-      WorkerLaunchRun.modules.flatMap(launch.failureMessages) shouldBe empty
+      And(s"no failure is attached to ${listed(modulesRunningTests)}, or to a run of theirs")
+      modulesRunningTests.flatMap(launch.failureMessages) shouldBe empty
 
       And("Mill's testForked and testOnly task folders do not exist")
       launch.millTestTaskFolders shouldBe empty

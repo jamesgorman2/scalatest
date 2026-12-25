@@ -13,12 +13,12 @@ trait StackSuiteFixture extends SharedFixtureBuilds with FixtureBuildSteps with 
   protected val sharedStackSuiteBuild: SharedFixtureBuild =
     sharedFixtureBuild(
       FixtureName.arguments,
-      WorkspaceReset.noModuleFolders
+      WorkspaceReset.noModuleDirectories
         .and(WorkspaceReset.nothingAt(reports))
     )(_.addSuites("StackSuite"))
 
   protected def givenTheBackground(): Unit = {
-    givenABuildThatAddsTheMillPlugin()
+    givenABuildThatAddsThePlugin()
     And(
       "the build's JVM test module core.test tests with com.edc::scalatest at that release and holds the suite StackSuite, " +
         "an AnyFunSuite whose test pushes succeeds and whose test pops fails"

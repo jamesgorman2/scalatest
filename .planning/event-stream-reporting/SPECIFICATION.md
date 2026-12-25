@@ -36,7 +36,7 @@ The emitter, the consolidation library and the Mill plugin cover runs on the JVM
 
 The Mill plugin runs on Mill 1.x releases no older than the one it is built against; older releases and other Mill major versions are out of scope. Every release of the Mill plugin is a release of this fork. Each release of the Mill plugin lists the Mill releases on which its integration tests passed. Each release of the Mill plugin supports exactly the Mill releases it lists, its *supported Mill releases*.
 
-A test event log's format, the consolidation library's API, the switch by which the Mill plugin turns the emitter on, and the JSON output's format are not promised to stay compatible across releases of this fork: any release may change them. No caller outside this fork may rely on the test event log's format, the consolidation library's API or that switch. The JSON output's format does not have a version of its own. Within one release of this fork, the consolidation library reads every test event log that the release's emitter writes.
+A test event log's format, the consolidation library's API, the switch by which the Mill plugin turns the emitter on, the argument by which it gives a test worker the test matchers of one suite, and the JSON output's format are not promised to stay compatible across releases of this fork: any release may change them. No caller outside this fork may rely on the test event log's format, the consolidation library's API, that switch or that argument. The JSON output's format does not have a version of its own. Within one release of this fork, the consolidation library reads every test event log that the release's emitter writes.
 
 ### Out of scope
 
@@ -44,7 +44,7 @@ A test event log's format, the consolidation library's API, the switch by which 
 - A supported way to turn the emitter on outside Mill.
 - Carrying an event's payload, or any other part of an event or throwable that the consolidated output neither shows nor uses.
 - Changing any existing ScalaTest reporter.
-- New or changed ScalaTest runner arguments, beyond the switch by which the Mill plugin turns the emitter on. The `-o` and `-f` arguments of `scalatest/test`, and their characters, belong to `scalatest/test`, not to ScalaTest's runner.
+- New or changed ScalaTest runner arguments, beyond the switch by which the Mill plugin turns the emitter on and the argument by which it gives a test worker the test matchers of one suite (R-179). The `-o` and `-f` arguments of `scalatest/test`, and their characters, belong to `scalatest/test`, not to ScalaTest's runner.
 - A consolidated HTML report; a follow-up epic.
 - A consolidated CTRF (Common Test Report Format) report; a possible later feature.
 - Build tools other than Mill.
@@ -101,12 +101,13 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 - R-130e A suite, scope or test that is executed more than once appears once for each execution, in the structure of that execution.
 - R-104 All nodes are identified by their position in the node tree
 - R-105 The node tree is ordered by declaration order, when known, otherwise alphanumeric by label, then execution order where two siblings have identical labels
-- R-097a All output, other than Mill's line `[error] <task> task failed` for a task that `scalatest/test` runs, is captured and attached to a node. Output is stdio, and `info`, `alert`, `note` and `markup` messages.
-- R-097b All output is attached to the most specific identifiable node.
+- R-097a All output, other than what `scalatest/test` drops (R-170, R-172), is captured and attached to a node. Output is stdio, and `info`, `alert`, `note` and `markup` messages.
+- R-097b All output is attached to the most specific identifiable node, except as R-173 states.
 - R-043 All captured output keeps its order within a node, whatever its source.
 - R-072a A runner that is not a run, such as Mill's discovery runner, does not create a node.
-- R-155 A failure that no run, suite, scope or test records, and that can be attributed to one selected test module, is attached to that module's node, as where the module's discovery runner failed.
+- R-155 A failure that no run, suite, scope or test records, and that can be attributed to one selected test module, is attached to the most specific node it can be attributed to: that module, as where the module's discovery runner failed, or one of the module's runs, as where the run's test event log cannot be read. R-184 states the exception.
 - R-156 A failure that no run, suite, scope or test records, and that cannot be attributed to one selected test module, is attached to the root.
+- R-184 A failure of the task that runs a selected test module's tests, that comes after the module has ended, is attached to the root where the module has not failed, and does not change the module's outcome. Where the module has failed, that failure is not attached to any node.
 
 ### Outcomes and durations
 
@@ -123,16 +124,17 @@ Requirements:
 - R-098b An execution of a scope has an outcome only when that execution is pending or aborted.
 - R-098c An execution of a suite has an outcome only when that execution is aborted. 
 - R-098d A run has an outcome only when the run is aborted or stopped. 
-- R-098e A module or the root has an outcome only when a failure is attached to it.
+- R-098e The root or a module has an outcome only when a failure is attached to it, except that a module that R-183 aborts is aborted, and that a module has the outcome *no tests matched* where it gives no test result (§ Running the tests), a filter argument is given and the module has not failed for another reason.
 - R-095a A suite, scope or test that never ran and is not attributed is reported as aborted with reason *not run* where it is:
   - the suite of an assigned test class that no run ran; or
   - recorded in its run's test structure.
 - R-095b A suite, scope or test that ran and has no closing event is reported as aborted.
+- R-183 A module that has not ended when the consolidation ends, or a run that has not ended when its module or the consolidation ends, is aborted with reason *not ended*, whatever outcome it reported and whatever failures are attached to it. In such a run, a suite, scope or test that ran and has no closing event is aborted with reason *not ended*.
 - R-103 A node's duration is measured from that node's own start and end, and a node whose start or end was not measured does not have a duration.
 
 ### Failed nodes
 
-A *failing outcome* is any outcome other than succeeded, ignored or pending.
+A *failing outcome* is any outcome other than succeeded, ignored, pending or no tests matched.
 
 - R-046c A node fails if, and only if:
   - the node has a failing outcome;
@@ -152,32 +154,55 @@ A *failing outcome* is any outcome other than succeeded, ignored or pending.
 
 - R-055 The arguments of `scalatest/test` let the user, or a `ConsolidatedTest` module, specify:
   - one or more module selectors, each a separate argument; `+` cannot join them, because Mill consumes it before `scalatest/test` runs;
-  - optional class globs and framework arguments, as Mill's `testOnly` takes them, applying alike to every selected test module;
+  - optional test arguments, applying alike to every selected test module;
   - whether `scalatest/test` halts on the first failure (`--halt-on-failure`) or runs every selected test module.
 - R-126 A build can define a `ConsolidatedTest` module that sets the arguments of `scalatest/test`, such as module selectors and tags, so that a `mill` command naming only that module runs `scalatest/test` with those arguments.
-- R-125a `scalatest/test` accepts and passes on the following ScalaTest arguments with their values: `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W`.
+- R-125a `scalatest/test` accepts the following ScalaTest arguments with their values, and applies them to the runs it starts: `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-s`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W`.
 - R-125b `scalatest/test` fails on any unknown arguments
 - R-056a Unless `--halt-on-failure` is given, `scalatest/test` runs the tests of every selected test module whatever happens to other modules' runs, whether or not Mill's `--keep-going` is given.
 
 ### ScalaTest Arguments
 
-- R-161 A test module's `testArgsDefault` arguments outside `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W` are suppressed and not passed to ScalaTest.
+The requirements below use these terms:
+
+- A *suite matcher* is a `-w`, `-m` or `-s` argument. It matches suites by package or class name.
+- A *test matcher* is a `-t` or `-z` argument. It matches tests by name. A test matcher is *attached* to the latest `-s` before it among the arguments it is given with. A test matcher with no `-s` before it is *unattached*. No test matcher is attached to a `-w` or `-m`.
+
+Requirements:
+
+- R-161 A test module's `testArgsDefault` arguments outside `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-s`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W` are suppressed and not passed to ScalaTest.
 - R-162 An argument in a test module's `testArgsDefault` that ScalaTest does not recognise fails `scalatest/test` before any test starts, naming the argument.
+- R-179 A test matcher that is attached to a `-s` applies only to the suite that the `-s` matches. An unattached test matcher applies to every suite that runs.
+- R-180 Where several suite matchers match one suite, the suite runs each test that any of them selects. In a suite that it matches, a suite matcher selects the tests that an unattached test matcher, or a test matcher attached to that suite matcher, matches. Where there is neither, it selects every test.
+- R-181 Where the user or a `ConsolidatedTest` module gives `scalatest/test` a suite matcher, `scalatest/test` drops the suite matchers in each selected test module's `testArgsDefault`, and the test matchers attached to them.
+- R-182 Where the user or a `ConsolidatedTest` module gives `scalatest/test` a test matcher, `scalatest/test` drops every test matcher in each selected test module's `testArgsDefault`, attached and unattached.
 
 ### Running the tests
 
-A task's *task folder* is the folder Mill gives that task to write its files in.
+The requirements below use these terms:
 
-- R-053a When class globs are provided, `scalatest/test` runs each selected test module's tests as Mill's `testOnly` with the provided globs
-- R-053b When no class globs are provided, `scalatest/test` runs each selected test module's tests as Mill's `testForked`
+- A task's *task folder* is the folder Mill gives that task to write its files in.
+- A *filter argument* is a `-w`, `-m`, `-s`, `-t`, `-z`, `-n` or `-l` argument that the user or a `ConsolidatedTest` module gives `scalatest/test`. An argument in a test module's `testArgsDefault` is not a filter argument.
+- A selected test module has *no test class to run* where `scalatest/test` has found the module's test classes, and the module either does not have any, or has none that the suite matchers given to `scalatest/test` or, where none is given, those in the module's own `testArgsDefault` match. A module that does not compile, or whose test discovery fails, is not such a module.
+- A selected test module *gives no test result* where it has no test class to run, or where its tests ran and none of its runs reported a test result (`.docs/ubiquitous-language.md` **Test result**).
+
+Requirements:
+
+- R-053a Where suite matchers match a test class of a selected test module, `scalatest/test` runs the module's matching test classes as Mill's `testOnly` runs the test classes that its selectors match. Whether a module that gives no test result fails is as R-098e and R-178 state, not as under `testOnly`.
+- R-053b Where neither the arguments of `scalatest/test` nor a selected test module's `testArgsDefault` include a suite matcher, `scalatest/test` runs the module's tests as Mill's `testForked`, except as R-174 and R-178 state.
+- R-174 `scalatest/test` does not start any process to run the tests of a selected test module that has no test class to run.
 - R-056b A selected test module may compile and run without waiting for any other test module whose compilation it does not depend on
-- R-159 `scalatest/test` gives each selected test module a module folder.
-- R-160 Every file Mill's `testOnly` or `testForked` would write in a selected test module's task folder, other than its JUnit XML report, is written at the same relative path in that module's module folder instead.
+- R-159 `scalatest/test` gives each selected test module a module directory.
+- R-160 Every file Mill's `testOnly` or `testForked` would write in a selected test module's task folder, other than its JUnit XML report, is written at the same relative path in that module's module directory instead.
 - R-092 `scalatest/test` does not require any additional annotation of existing mill test modules. 
 
 ### Failure
 
 - R-137 `scalatest/test` fails if any node has failed.
+- R-178 Where a selected test module gives no test result, no filter argument is given and the module has not failed for another reason, a failure is attached to the module.
+- R-175 Where every selected test module has the outcome *no tests matched* and no failure is attached to the root, `scalatest/test` fails, naming the filter arguments.
+- R-176 Where every selected test module has the outcome *no tests matched* and no failure is attached to the root, `scalatest/test` does not write any human-readable or JSON output.
+- R-177 Where every selected test module has the outcome *no tests matched* and no failure is attached to the root, `scalatest/test` writes the output it captured, including its runs' output, to Mill's console.
 
 ### Outputs of `scalatest/test`
 
@@ -186,7 +211,7 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-027 Human-readable and JSON output are written after the last run has ended.
 - R-106h `scalatest/test` writes its output on stdout through Mill, with Mill's line prefix.
 - R-047 `scalatest/test` does not write a JUnit XML report.
-- R-040 Nothing written to stdout or stderr by a run that `scalatest/test` starts reaches the console except through the consolidated output.
+- R-040 Nothing written to stdout or stderr by a run that `scalatest/test` starts reaches the console except through the consolidated output or as R-177 states.
 - R-129 No line that Mill's test runner writes for a test class it runs, such as `Running Test Class <name>`, is captured from the processes of a run that `scalatest/test` starts.
 - R-050a `scalatest/test` neither captures nor changes:
   - the output of other tasks named on the same `mill` command line;
@@ -194,6 +219,8 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
     - Mill's line `[error] <task> task failed` for a task that `scalatest/test` runs;
     - what Mill writes to standard output or standard error, rather than through its logger, while the consolidation is open, on `scalatest/test`'s own thread or in work that the thread hands to Mill's task pool.
 - R-170 `scalatest/test` drops Mill's line `[error] <task> task failed` for each task that `scalatest/test` runs, from the console and from captured output.
+- R-172 Once the consolidation has ended, `scalatest/test` drops whatever the tasks it runs go on writing, such as the output of a process that a task left running in the background: it is neither captured nor shown on the console. The task or process that writes it does not fail.
+- R-173 A line that a task writes after the module it would be attached to has ended, while the consolidation is open, is attached to the root.
 - R-050b when `scalatest/test` is run with other tasks, or run multiple times within a single invocation of `mill`, it may interleave output
 - R-044 For each run that `scalatest/test` starts, the console does not show the following outside the consolidated output:
   - Mill's list of failed tests;
@@ -215,10 +242,10 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-127a For each filtering character given, human-readable and JSON output omit what that character names: `c` succeeded tests, `x` ignored tests, `e` pending tests, `o` info, `m` markup and `r` pending scopes.
 - R-127b Human-readable and JSON output omit a scope that has not failed when all its children have been omitted by filtering characters or by this rule.
 - R-077 When `scalatest/test` starts, before any test starts, `scalatest/test` deletes or empties each existing file that it will write consolidated output to.
-- R-163 IF a file an `-f` names cannot be deleted or emptied before any test starts, as where a folder is at its path, THEN `scalatest/test` fails before any test starts, naming the path.
+- R-163 IF a file an `-f` names cannot be deleted or emptied before any test starts, as where a folder is at its path, or a parent folder of its path is a file, THEN `scalatest/test` fails before any test starts, naming the path.
 - R-164 IF a file an `-f` names cannot be deleted or emptied before any test starts, THEN `scalatest/test` does not produce any consolidated output.
-- R-165 IF a file an `-f` names cannot be written, THEN `scalatest/test` fails, naming the file.
-- R-166 IF a file an `-f` names cannot be written, THEN `scalatest/test` still writes every other output.
+- R-165 IF a file an `-f` names cannot be written once the tests have run, THEN `scalatest/test` fails, naming what failed in the tests, if anything did, and the file.
+- R-166 IF a file an `-f` names cannot be written once the tests have run, THEN `scalatest/test` still writes every other output.
 - R-147 `scalatest/test` attempts to delete each file an `-f` names whose output it could not write whole.
 - R-087 Worker output is captured against a run, module or root.
 
@@ -228,9 +255,10 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 - R-106b Human-readable output prints the node tree with each child indented from its parent.
 - R-106c Human-readable output prints every module, suite, scope and test of the node tree, except:
   - where a filtering character removes nodes
+  - where a module has the outcome *no tests matched*, neither the module nor any node below it is printed
   - where a suite or scope is reported as aborted and none of its children ran, no node below it is printed
-- R-106d Human-readable output prints each node's outcome and outcome message.
-- R-106e Human-readable output prints the output attached to each node, less what the filtering characters given omit
+- R-106d Human-readable output prints the outcome and outcome message of each node that it prints.
+- R-106e Human-readable output prints the output attached to each node that it prints, less what the filtering characters given omit
 - R-106f Human-readable output prints in colour, unless the `w` formatting character is given
 - R-106g Human-readable output prints durations only when the `d` formatting character is given
 - R-143 Human-readable output shows the root only where a failure or output is attached to the root.
@@ -264,11 +292,12 @@ A task's *task folder* is the folder Mill gives that task to write its files in.
 
 ### An aborted run
 
-- R-102 A run is aborted with reason *process failed* where:
-  - it does not finish;
+- R-102 A run that R-183 does not abort is aborted with reason *process failed* where:
+  - it does not finish: its event stream ends without a `RunCompleted`, `RunStopped` or `RunAborted` event, or any other record of how the run ended;
   - it reports that it completed, and its worker then ends without writing the worker's result for Mill;
   - it loses one of its processes; or
   - it reports that it completed while a suite, scope or test that ran in it, other than a suite that was never opened, has no closing event and is not below a suite whose closing event reports that the suite aborted.
+- R-171 A run that reports that it completed, and has a failure attached, is aborted.
 - R-073 When a run's process dies, the consolidated output holds every event and all output that the run handed to the operating system before the process died.
 
 ### `scalatest/test` does not run

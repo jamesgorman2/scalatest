@@ -253,7 +253,7 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
           (1 to eventsOfEachThread).foreach(event => emitter.writeRunEvent(alertProvided(s"alert $event", s"thread $thread")))
         }
         val messagesByThread =
-          decoded.collect { case TestEventLogEvent.ScalaTestEvent(None, alert: org.scalatest.events.DecodedEvent.AlertProvided) =>
+          decoded.collect { case TestEventLogEvent.ScalaTestEvent(None, alert: org.scalatest.events.TestEvent.AlertMessage) =>
             alert.threadName -> alert.message
           }.groupMap((threadName, _) => threadName)((_, message) => message)
         messagesByThread shouldBe

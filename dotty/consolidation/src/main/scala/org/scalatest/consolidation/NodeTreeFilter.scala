@@ -1,5 +1,12 @@
 package org.scalatest.consolidation
 
+import org.scalatest.consolidation.ExecutionNodeTree.kind
+import org.scalatest.consolidation.testresults.state.ExecutionMessage
+import org.scalatest.consolidation.testresults.state.ExecutionNode
+import org.scalatest.consolidation.testresults.state.Message
+import org.scalatest.consolidation.testresults.state.NodeKind
+import org.scalatest.consolidation.testresults.state.RunOutput
+
 /**
  * Decides what a set of output filters omits from the node tree and from a run's output, for each writer that takes
  * output filters.
@@ -8,8 +15,8 @@ package org.scalatest.consolidation
  */
 private[consolidation] final class NodeTreeFilter(outputFilters: Set[OutputFilter]) {
 
-  def filtered(node: AssembledNode): FilteredNode = {
-    val children = node.execution.children.map(filtered)
+  def filtered(node: ExecutionNode): FilteredNode = {
+    val children = node.children.map(filtered)
     val keepsAChild = children.exists(_.isKept)
     val isMatched = matches(node)
     val omitsAllChildren = children.nonEmpty && !keepsAChild
@@ -22,27 +29,27 @@ private[consolidation] final class NodeTreeFilter(outputFilters: Set[OutputFilte
       FilteredNode.Omitted
     else {
       val isHeader = isMatched && keepsAChild
-      val shownMessages = if (isHeader) Vector.empty else node.execution.messages.filterNot(placed => matches(placed.message))
+      val shownMessages = if (isHeader) Vector.empty else node.messages.filterNot(placed => matches(placed.message))
       FilteredNode.Kept(node, shownMessages, children)
     }
   }
 
   def filtered(output: Vector[RunOutput]): Vector[RunOutput] =
     output.filterNot {
-      case RunOutput.Message(message) => matches(message)
+      case RunOutput.Provided(message) => matches(message)
       case RunOutput.Captured(_) => false
     }
 
-  private def matches(node: AssembledNode): Boolean = outputFilters.exists(_.matches(node))
+  private def matches(node: ExecutionNode): Boolean = outputFilters.exists(_.matches(node))
 
-  private def matches(message: ProvidedMessage): Boolean = outputFilters.exists(_.matches(message))
+  private def matches(message: Message): Boolean = outputFilters.exists(_.matches(message))
 }
 
 private[consolidation] enum FilteredNode {
 
   case Omitted
 
-  case Kept(node: AssembledNode, shownMessages: Vector[PlacedMessage], children: Vector[FilteredNode])
+  case Kept(node: ExecutionNode, shownMessages: Vector[ExecutionMessage], children: Vector[FilteredNode])
 
   def isKept: Boolean =
     this match {
