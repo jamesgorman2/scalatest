@@ -127,7 +127,7 @@ Decisions behind `../ARCHITECTURE.md` on how `scalatest/test` runs each module's
 - Each run writing the classes it is given into its own test event log records nothing for a process that dies before its runner is constructed.
 - A manifest file `scalatest/test` writes before any test process starts, with an entry per fork group, repeats what the queue already records and cannot say which worker of the group took a class.
 
-**Reasoning** On the JVM `scalatest/test` lays out each fork group's queue before it starts any worker, and each claim a worker makes is a file in the `processFolder` `scalatest/test` started it in. Those files are on disk whatever the worker then does, so a class no run reported is tied to the worker that claimed it, and a class no worker claimed is still in its queue. On Scala.js and Native, Mill's test task gives a module one run in one process, so the test classes `scalatest/test` knows are that process's.
+**Reasoning** On the JVM `scalatest/test` lays out each fork group's queue before it starts any worker, and each claim a worker makes is a file in the `processFolder` `scalatest/test` started it in. Those files are on disk whatever the worker then does, so a class no run reported is tied to the worker that claimed it, and a class that `scalatest/test` queued and that no claim file names was claimed by no worker. On Scala.js and Native, Mill's test task gives a module one run in one process, so the test classes `scalatest/test` knows are that process's.
 
 **Costs** The manifest rests on Mill's `@internal` queue and claim layout. On Scala.js and Native `scalatest/test` must learn the module's test classes itself, ahead of Mill's test task, which no prototype has tried.
 
@@ -149,7 +149,7 @@ Decisions behind `../ARCHITECTURE.md` on how `scalatest/test` runs each module's
 
 **Reasoning** On Mill 1.3.1, in four cold runs, each module's anonymous task started 0.01 s to 0.18 s after the module's own compile. The anonymous task of a module that compiled 15 s after another module's compile had failed still ran. No worker's output reached the console on any worker path: queue workers forked through `fork.async`, a queue worker on the anonymous task's own thread, and batch workers.
 
-**Costs** An anonymous task does not have a `dest` and runs under Mill's filesystem checker, so the module run must turn the checker off to write the module directory. A module whose inputs fail never runs its anonymous task, so `scalatest/test` learns that module's failure only from the nested evaluation's results, and does not learn of such a failure where the nested evaluation throws.
+**Costs** An anonymous task does not have a `dest` and runs under Mill's filesystem checker, so the module run must turn the checker off to write the module directory. A module whose inputs fail never runs its anonymous task, so `scalatest/test` learns which module failed, and why, only from the nested evaluation's results, and learns neither where the nested evaluation throws.
 
 **Settled by** [Many modules in one test command - The fail-fast-off nested evaluation on Mill 1.3.1](https://github.com/jamesgorman2/scalatest/issues/242).
 

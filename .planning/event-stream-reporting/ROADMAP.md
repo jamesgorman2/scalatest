@@ -9,19 +9,19 @@ When a JVM worker dies, the consolidated output still contains everything the ru
 - every scope and test a constructed suite registered shown; the test that ended the process shown;
 - the output captured from the streams of a worker that dies before its first task, or before any run exists in it, attached to the most specific node that can be identified (R-097b);
 - `scalatest/test` compiles each module's test manifest from Mill's queue and claim files, and does not write a file of its own;
-- `scalatest/test` gives the library the assigned test classes of each run's worker and of each worker in which no run existed, tied to the worker by its `processFolder`. A worker's assigned test classes are those its `claim.log` records or, where the module sets `testBatchFrameworkTasks`, the class list `scalatest/test` gave the worker;
+- `scalatest/test` gives the library the assigned test classes of each run's worker and of each worker in which no run existed, tied to the worker by its `processFolder`. A worker's assigned test classes are those its claim files name or, where the module sets `testBatchFrameworkTasks`, the class list `scalatest/test` gave the worker;
 - each test class assigned to a run that did not finish, or to a worker in which no run existed, and not reported as a suite by any run, shown once by class name;
-- test classes left in a fork group's queue when its last worker ended shown as not run;
+- test classes left in a fork group's queue when its last worker ended, other than by a halt, shown as not run;
 - each test class a stopped run's worker claimed, and that no run reported as a suite, shown once by class name, as where the worker goes on claiming classes from Mill's test queue after its run was stopped;
-- each node that never started, because its module or worker failed before starting it, given the outcome *not run* with reason *could not start*, which is not itself a failure. This replaces today's outcome of aborted with reason *not run* (R-095a). The module or worker keeps its own failure;
+- each node that never started, because its module or worker failed before starting it, given the outcome *not run* with reason *could not start*, which is not itself a failure. This widens *not run* beyond what a halt kept from starting (`SPECIFICATION.md` § Outcomes and durations), and replaces today's outcome of aborted with reason *not run* (R-095a). The module or worker keeps its own failure;
 - each node that started and did not finish reported as *incomplete*.
 
 Builds on features 2 and 3, and on [Failed nodes](https://github.com/jamesgorman2/scalatest/issues/390). Failed nodes aborts a run that does not finish, with reason *process failed*. Failed nodes also aborts each suite, scope and test that ran in a run that does not finish and has no closing event.
 
 Enables:
 
-- `SPECIFICATION.md` R-102 (a run that loses one of its processes), R-095a (suites, scopes and tests of a run that does not finish; test classes no run reported; test classes a stopped run never ran), R-130c and R-105 (test classes aborted with reason *not run*), R-106c (on a run that does not finish), R-073, R-097b (a process that ended before any run existed in it), R-144 (a run whose worker died)
-- `ARCHITECTURE-MODULES.md` § Consolidation library (Consolidation state: a run that loses one of its processes; R-095a's test classes that no run reported), `ARCHITECTURE-MODULES.md` § Mill plugin (`scalatest/test`: compiles each module's test manifest; Test manifest, on the JVM), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (a `processFolder` without an event log file is a worker in which no run existed), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Record: `RunStateBuilder.addAssigned`, for the test classes a run's process was assigned; the test classes assigned to a process that ended before any run existed in it, and those left in a fork group's queue), `ARCHITECTURE-DATA-FLOW.md` (the module's test classes, on the JVM; failure path)
+- `SPECIFICATION.md` R-102 (a run that loses one of its processes), R-095a (suites, scopes and tests of a run that does not finish; test classes no run reported; test classes a stopped run never ran), R-130c and R-105 (test classes no run reported), R-106c (on a run that does not finish), R-073, R-097b (a process that ended before any run existed in it), R-144 (a run whose worker died)
+- `ARCHITECTURE-MODULES.md` § Consolidation library (Consolidation state: a run that loses one of its processes; R-095a's test classes that no run reported), `ARCHITECTURE-MODULES.md` § Mill plugin (`scalatest/test`: compiles each module's test manifest; Test manifest, on the JVM), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (a `processFolder` without an event log file is a worker in which no run existed), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Record: `RunStateBuilder.addAssigned`, for the test classes a run's process was assigned; the test classes assigned to a process that ended before any run existed in it, and those left in a fork group's queue other than by a halt), `ARCHITECTURE-DATA-FLOW.md` (the module's test classes, on the JVM; failure path)
 
 Settles:
 
@@ -59,7 +59,7 @@ Settles:
 
 - The form of the progress summary (R-090a fixes what it reports, not its form), and whether it is debounced (R-090d). This feature may redefine the format of the summary line that feature 1 prints, and that summary line then follows this feature's (R-141). Feature 1's summary line, the unindented last line of the human-readable output, is:
   - text: `Suites: <completed> of <suites expected> completed, <aborted> aborted. Tests: <run> of <tests expected> run: succeeded <succeeded>, failed <failed>, canceled <canceled>, ignored <ignored>, pending <pending>`;
-  - counts: each suite and test of the node tree, once per execution and once where it has none, leaving out attributed nodes. A suite not run counts only in `<suites expected>`; an ignored test only in `<ignored>`; an aborted or not-run test only in `<tests expected>`;
+  - counts: each suite and test of the node tree, once per execution and once where it has none, leaving out attributed nodes. A suite not run counts only in `<suites expected>`. The summary line already counts the suites that a halt kept from starting this way, and progress output must also count them, from the module that holds them, because no run's tree does; an ignored test only in `<ignored>`; an aborted or not-run test only in `<tests expected>`;
   - colours: each part, a word and its count, has the colour of a line of its kind whatever the count, 0 included: `<aborted> aborted` and `failed <failed>` red, `succeeded <succeeded>` green, `canceled <canceled>`, `ignored <ignored>` and `pending <pending>` yellow. Every other character is cyan.
 - How progress output counts before a run's event stream ends, where attribution and the suites its end aborts are not yet decided. One function produces the summary line's counts, text and colours by counting over the assembled tree, so it needs every run's event stream to have ended. So that its last output equals the summary line (R-141), progress output counts events as they arrive, and keeps those counts separate from the changes that a run's end makes. A run's end removes the run's attributed suites and tests from the counts, and aborts each of the run's suites that is still open. This feature must show that, once every stream has ended, progress output's counts equal that function's.
 - What a progress file contains, where nothing can be redrawn in place (R-089).
@@ -102,7 +102,7 @@ Builds on features 5 and 8.
 
 Enables:
 
-- `SPECIFICATION.md` R-167 to R-169 (JS environment), § Scope (Scala 3 on Scala.js), and on Scala.js under `NodeJs`: R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-095a, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-174, R-178 to R-182, R-159, R-160, R-047
+- `SPECIFICATION.md` R-167 to R-169 (JS environment), § Scope (Scala 3 on Scala.js), and on Scala.js under `NodeJs`: R-185 to R-188, R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-095a, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-174, R-178 to R-182, R-159, R-160, R-047
 - `ARCHITECTURE-MODULES.md` § ScalaTest core (Structure wrapper, Emitter, Codec encoder, on Scala.js), `ARCHITECTURE-MODULES.md` § Mill plugin (Scala.js launcher; launcher written once per evaluation of `scalatest/test` and swapped in; Event log reading and Process capture from launchers' files; Test manifest, on Scala.js), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (the runner argument and the `runStarted` event under `NodeJs`; the module's one event log file under `NodeJs`; launcher folder created afresh; end of the event stream from the launcher's header; each pair tied to its run by PID), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (the test classes the process was assigned, on Scala.js), `ARCHITECTURE-DATA-FLOW.md` (Scala.js and Native bullet: `testOnly` or `testForked`, `jsEnvConfig` and `testReportXml`; the module's test classes, on Scala.js), `ARCHITECTURE-EXTERNAL-SYSTEMS.md` (Scala.js test adapter; `destroyForcibly()`)
 
 Settles:
@@ -131,7 +131,7 @@ Risks:
 
 Enables:
 
-- `SPECIFICATION.md` R-167 to R-169 (`JsDom` accepted), and under `JsDom`: R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-174, R-178 to R-182, R-159, R-160, R-047
+- `SPECIFICATION.md` R-167 to R-169 (`JsDom` accepted), and under `JsDom`: R-185 to R-188, R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-053a, R-053b, R-174, R-178 to R-182, R-159, R-160, R-047
 - `ARCHITECTURE-MODULES.md` § Mill plugin (Event log reading of launchers' stdout files), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (runner argument's prefix and nonce; the `runStarted` event under `JsDom`; framed lines; a pair tied to its run by its events), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Runner argument: prefix and nonce), `ARCHITECTURE-EXTERNAL-SYSTEMS.md` (`JsDom` window code does not have `require` or `process`)
 
 Settles:
@@ -157,7 +157,7 @@ Builds on features 8 and 11.
 
 Enables:
 
-- `SPECIFICATION.md` § Scope (Scala 3 on Native), and on Native: R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-095a, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-046c, R-137, R-053a, R-053b, R-174, R-178 to R-182, R-159, R-160, R-047
+- `SPECIFICATION.md` § Scope (Scala 3 on Native), and on Native: R-185 to R-188, R-150 to R-152, R-002, R-051, R-063, R-011, R-074a, R-073, R-095a, R-040, R-106f, R-125a, R-125b, R-097a, R-097b, R-087, R-043 (order in the launcher's files), R-044, R-046c, R-137, R-053a, R-053b, R-174, R-178 to R-182, R-159, R-160, R-047
 - `ARCHITECTURE-MODULES.md` § ScalaTest core (Structure wrapper, Emitter, Codec encoder, on Native), `ARCHITECTURE-MODULES.md` § Mill plugin (Native launcher; launcher written once per evaluation of `scalatest/test` and swapped in; Test manifest, on Native), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (the runner argument and the `runStarted` event on Native; the module's one event log file on Native; header and the `runStarted` event carrying the same PID and start time), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (the test classes the process was assigned, on Native), `ARCHITECTURE-DATA-FLOW.md` (Scala.js and Native bullet: `testOnly` or `testForked`, `nativeLink` and `testReportXml`; the module's test classes, on Native), `ARCHITECTURE-EXTERNAL-SYSTEMS.md` (Native test adapter; `inheritIO()`)
 
 Settles:

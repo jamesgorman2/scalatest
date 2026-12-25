@@ -51,6 +51,7 @@ A test event log's format, the consolidation library's API, the switch by which 
 - Consolidated output for Scala.js runs in a JS environment other than `NodeJs` and `JsDom`: `ExoegoJsDomNodeJs`, `Phantom`, and the browsers that `Selenium` and `Playwright` drive; browsers are a possible later feature.
 - A `--local` option on `scalatest/test`, running each module as `testLocal` does, in Mill's JVM.
 - A `--cached` option on `scalatest/test`, returning cached test results, each flagged as cached (newer than the last edit) or missing.
+- Any effect of `--halt-on-failure` on a fatal error in Mill's own JVM, such as an `OutOfMemoryError` in a compile, which behaves as it does without `--halt-on-failure`.
 - A dry-run option on `scalatest/test`, listing each module selector's test structure without running tests; a possible later feature.
 
 ## Constraints
@@ -96,8 +97,9 @@ A throwable is compared on its class, its message and its chain of causes, and, 
   - scope
   - test
 - R-135 Every run is a run node under its module.
-- R-130c The node tree contains each node that was registered and/or executed, and a suite for each test class that is *not run* (§ Outcomes and durations).
-- R-130d The node tree is organised by the registration and execution hierarchy. The suite of a test class that is *not run* is directly under its module.
+- R-130c The node tree contains each selected test module, each node that was registered and/or executed, and a suite for each test class that is *not run* (§ Outcomes and durations).
+- R-130d The node tree is organised by the registration and execution hierarchy.
+- R-188 The suite of a test class that is *not run* (§ Outcomes and durations) is directly under its module.
 - R-130e A suite, scope or test that is executed more than once appears once for each execution, in the structure of that execution.
 - R-104 All nodes are identified by their position in the node tree
 - R-105 The node tree is ordered by declaration order, when known, otherwise alphanumeric by label, then execution order where two siblings have identical labels
@@ -114,7 +116,7 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 The requirements below use these terms:
 
 - A suite, scope or test *ran* where an event that ScalaTest sends to its reporters reports it or a node below it.
-- A module or test class is *not run* where `scalatest/test` never started it. *Not run* is an outcome, always has a reason, and is never itself a failure. It is not the reason *not run* with which a suite, scope or test is aborted.
+- A module, or a test class of a module that started, is *not run* where `--halt-on-failure` kept `scalatest/test` from starting it. The outcome *not run* is not the reason *not run* with which a suite, scope or test is aborted.
 - A node's *closing event* is the event that reports how that node ended.
 - A suite, scope or test is *opened* where an event that ScalaTest sends to its reporters reports that the node started. A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened.
 - Within a run whose execution hierarchy does not match its registration hierarchy, a registered test that never ran is *attributed* where a test that ran in the same run has the same ScalaTest test name and belongs to a suite with the same `suiteId`. A registered suite or scope that never ran is *attributed* where it has registered tests below it and all of them are attributed.
@@ -123,13 +125,17 @@ Requirements:
 
 - R-098a Every test has a recorded outcome. 
 - R-098b An execution of a scope has an outcome only when that execution is pending or aborted.
-- R-098c A suite has an outcome only when it is the suite of a test class that is *not run*, or for an execution of it that is aborted.
+- R-098c A suite has an outcome only when it is the suite of a test class that is *not run*, or when an execution of the suite is aborted.
 - R-098d A run has an outcome only when the run is aborted or stopped. 
-- R-098e The root or a module has an outcome only when a failure is attached to it, except that a module that R-183 aborts is aborted, that a module whose tests never started because of `--halt-on-failure` is *not run*, and that a module has the outcome *no tests matched* where it gives no test result (§ Running the tests), a filter argument is given and the module has not failed for another reason.
+- R-098e The root or a module has an outcome only when:
+  - a failure is attached to it;
+  - it is a module that has not ended when the consolidation ends;
+  - it is a module that is *not run*; or
+  - it is a module that has the outcome *no tests matched*, because the module gives no test result (§ Running the tests), a filter argument is given and the module has not failed for another reason.
 - R-095a A suite, scope or test that never ran and is not attributed is reported as aborted with reason *not run* where it is:
   - the suite of an assigned test class that no run ran; or
   - recorded in its run's test structure.
-- R-186 A module, or a test class of a module that started, that `scalatest/test` did not start because of `--halt-on-failure` has the outcome *not run* with reason *halt on failure*.
+- R-186 A module or test class that is *not run* has the outcome *not run* with reason *halt on failure*.
 - R-095b A suite, scope or test that ran and has no closing event is reported as aborted.
 - R-183 A module that has not ended when the consolidation ends, or a run that has not ended when its module or the consolidation ends, is aborted with reason *not ended*, whatever outcome it reported and whatever failures are attached to it. In such a run, a suite, scope or test that ran and has no closing event is aborted with reason *not ended*.
 - R-103 A node's duration is measured from that node's own start and end, and a node whose start or end was not measured does not have a duration.
@@ -173,7 +179,7 @@ The requirements below use these terms:
 Requirements:
 
 - R-161 A test module's `testArgsDefault` arguments outside `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-s`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W` are suppressed and not passed to ScalaTest.
-- R-162 An argument in a test module's `testArgsDefault` that ScalaTest does not recognise fails `scalatest/test` before any test starts, naming the argument, unless `--halt-on-failure` kept `scalatest/test` from checking the module (§ Running the tests).
+- R-162 IF `scalatest/test` checks (§ Running the tests) a selected test module whose `testArgsDefault` has an argument that ScalaTest does not recognise, THEN `scalatest/test` fails before any test starts, naming the argument.
 - R-179 A test matcher that is attached to a `-s` applies only to the suite that the `-s` matches. An unattached test matcher applies to every suite that runs.
 - R-180 Where several suite matchers match one suite, the suite runs each test that any of them selects. In a suite that it matches, a suite matcher selects the tests that an unattached test matcher, or a test matcher attached to that suite matcher, matches. Where there is neither, it selects every test.
 - R-181 Where the user or a `ConsolidatedTest` module gives `scalatest/test` a suite matcher, `scalatest/test` drops the suite matchers in each selected test module's `testArgsDefault`, and the test matchers attached to them.
@@ -183,7 +189,7 @@ Requirements:
 
 The requirements below use these terms:
 
-- `scalatest/test` *checks* each selected test module before any test starts, to find whether it can run the module's tests.
+- To *check* a selected test module is to find, before any test starts, whether `scalatest/test` can run the module's tests. A check reports a failure where it does not find that `scalatest/test` can run them.
 - A task's *task folder* is the folder Mill gives that task to write its files in.
 - A *filter argument* is a `-w`, `-m`, `-s`, `-t`, `-z`, `-n` or `-l` argument that the user or a `ConsolidatedTest` module gives `scalatest/test`. An argument in a test module's `testArgsDefault` is not a filter argument.
 - A selected test module has *no test class to run* where `scalatest/test` has found the module's test classes, and the module either does not have any, or has none that the suite matchers given to `scalatest/test` or, where none is given, those in the module's own `testArgsDefault` match. A module that does not compile, or whose test discovery fails, is not such a module.
@@ -191,9 +197,10 @@ The requirements below use these terms:
 
 Requirements:
 
-- R-053a Where suite matchers match a test class of a selected test module, `scalatest/test` runs the module's matching test classes as Mill's `testOnly` runs the test classes that its selectors match. Whether a module that gives no test result fails is as R-098e and R-178 state, not as under `testOnly`.
-- R-053b Where neither the arguments of `scalatest/test` nor a selected test module's `testArgsDefault` include a suite matcher, `scalatest/test` runs the module's tests as Mill's `testForked`, except as R-174 and R-178 state.
-- R-185 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` waits for what is running and does not start any further check, module's tests, test worker or queued test class. A running test worker finishes the test class it is on or, in a module that sets `testBatchFrameworkTasks`, every test class it was given.
+- R-053a Where suite matchers match a test class of a selected test module, `scalatest/test` runs the matching test classes that it starts as Mill's `testOnly` runs the test classes that its selectors match.
+- R-053b Where neither the arguments of `scalatest/test` nor a selected test module's `testArgsDefault` include a suite matcher, `scalatest/test` runs the module's test classes that it starts as Mill's `testForked` runs a module's test classes.
+- R-185 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` does not start any further check, module's tests or test worker, and attempts to keep every queued test class from starting.
+- R-187 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` waits for what is running to finish: a running test worker finishes the test class it is on or, in a module that sets `testBatchFrameworkTasks`, every test class it was given.
 - R-174 `scalatest/test` does not start any process to run the tests of a selected test module that has no test class to run.
 - R-056b A selected test module may compile and run without waiting for any other test module whose compilation it does not depend on
 - R-159 `scalatest/test` gives each selected test module a module directory.
@@ -318,9 +325,9 @@ A *test module that `scalatest/test` cannot run* is either of:
 
 Requirements:
 
-- R-167 IF `scalatest/test` checks a selected test module and cannot run it, THEN `scalatest/test` fails before any test starts, naming each such module.
-- R-168 IF `scalatest/test` checks a selected test module and cannot run it, THEN `scalatest/test` does not produce any consolidated output.
-- R-169 IF `scalatest/test` checks a selected test module and cannot run it, THEN each file `scalatest/test` was to write consolidated output to is left deleted or emptied.
+- R-167 IF a selected test module that `scalatest/test` checks (§ Running the tests) is a test module that `scalatest/test` cannot run, THEN `scalatest/test` fails before any test starts, naming each such module.
+- R-168 IF a selected test module that `scalatest/test` checks (§ Running the tests) is a test module that `scalatest/test` cannot run, THEN `scalatest/test` does not produce any consolidated output.
+- R-169 IF a selected test module that `scalatest/test` checks (§ Running the tests) is a test module that `scalatest/test` cannot run, THEN each file `scalatest/test` was to write consolidated output to is left deleted or emptied.
 
 ## Interrupting `scalatest/test`
 

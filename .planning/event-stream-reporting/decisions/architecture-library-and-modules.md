@@ -115,7 +115,7 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 **Alternatives** Reading the results that Mill's test-runner subprocess call returns for each worker, from the worker's `out.json`, keeps a second source of test facts beside the consolidation for one check: whether the module gave a test result.
 
-**Reasoning** The library already knows from each run's event stream which tests and suites the run reported, so it answers whether any of them reached a module without a second reading of the module's runs. From that answer the plugin attaches a failure to a module that gave no test result, or records that no tests matched in it, so the module's node in the consolidation still shows whether the module failed (`../SPECIFICATION.md` R-098e, R-178).
+**Reasoning** The library already knows from each run's event stream which tests and suites the run reported, so it answers whether any of them reached a module without a second reading of the module's runs. That answer is one input to the plugin's check of whether the module gives no test result (`../SPECIFICATION.md` § Running the tests). The plugin attaches a failure to such a module, or records that no tests matched in it, so the module's node in the consolidation still shows whether the module failed (`../SPECIFICATION.md` R-098e, R-178).
 
 **Costs** The answer can differ from the one Mill's results give: where ScalaTest's `SuiteSortingReporter` drops a helper suite's events before they reach Mill, the library can count a test result where Mill's results have none, so `scalatest/test` can pass a module where Mill's `testOnly` fails it.
 
