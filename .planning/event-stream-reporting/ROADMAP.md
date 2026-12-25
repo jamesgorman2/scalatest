@@ -2,23 +2,6 @@
 
 No feature is released before the epic is complete. Behaviour a feature leaves to a later one is undefined until that later feature, and a feature specifies it only where its own acceptance criteria need it.
 
-## 7. `--halt-on-failure`
-
-Under `--halt-on-failure`, once any node has failed (R-046c), `scalatest/test` does not start any further selected module's tests. Each such module's tests are shown as not run. The plugin's code already takes the setting, `haltOnFailure`, which `ScalatestCommand` fixes to false, and withholds those modules where it is true. Builds on feature 5.
-
-Enables:
-
-- `SPECIFICATION.md` R-055 (`--halt-on-failure`, given by the user or by a `ConsolidatedTest` module), R-056a (its exception under `--halt-on-failure`)
-- `ARCHITECTURE-DATA-FLOW.md` (`--halt-on-failure`: both nested evaluations run with fail-fast on, and each module withheld gets a failure through `ModuleStateBuilder.failedToStart`)
-
-Settles:
-
-- Whether a module whose tests `--halt-on-failure` withheld, or whose tests could not start, has an outcome reason such as *not run* or *could not start* (R-098e gives a module an outcome only where a failure is attached to it, or where it gives no test result and `scalatest/test` was given a filter argument).
-
-Risks:
-
-- `decisions/test-command.md` "`--halt-on-failure` stops `scalatest/test` starting any further selected module's tests…" (Costs: timing decides which modules report) and "A selected test module whose tests cannot start counts as a failure…" (Costs)
-
 ## 8. JVM runs that do not complete
 
 When a JVM worker dies, the consolidated output still contains everything the run handed to the operating system:

@@ -83,7 +83,7 @@ Where the second nested evaluation throws, the other modules' tests still run: `
 - where either nested evaluation threw, with the failure `the tests did not run, because of a failure attached to the root`. Mill does not give any results where its evaluation throws, so a module whose own compile failed gets this failure too;
 - otherwise with the failure `the tests did not run, because another module failed`.
 
-`--halt-on-failure` is not built yet (`ROADMAP.md` feature 7). The plugin's code takes it as a setting, `haltOnFailure`, which `ScalatestCommand` fixes to false. Where the setting is true (`SPECIFICATION.md` R-055):
+`--halt-on-failure` is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)). The plugin's code takes it as a setting, `haltOnFailure`, which `ScalatestCommand` fixes to false. Where the setting is true (`SPECIFICATION.md` R-055):
 
 - both nested evaluations run with fail-fast on, so Mill does not start a further check, or a further module's tests, once one has failed;
 - where a check task failed, `scalatest/test` does not run any module's tests;
