@@ -24,7 +24,7 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 - Deleting or renaming the queue folder ends workers that have not listed it yet, or fails on Windows while a worker reads it.
 - Opening each file so that no other process can move it excludes workers on Windows, but only through a JDK-specific open option.
 
-**Reasoning** The claim files, read once the workers have ended, already say which classes ran, so nothing depends on who won a race for a file.
+**Reasoning** The claim files, read once the workers have ended, already say which classes ran, so it does not matter whether a worker or the plugin reached a file first.
 
 **Costs** A class can very occasionally start just after the halt. The plugin also depends on the layout of Mill's claim files, which Mill does not document.
 
@@ -44,15 +44,15 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 
 ---
 
-## A failed Mill task is heard, while other tasks still run, from the text of Mill's progress header.
+## The plugin learns that a Mill task has failed, while other tasks still run, from the text of Mill's progress header.
 
 **Alternatives**
 
 - A subclass of Mill's `Execution` also names the failed task, but depends on constructor and method signatures that have changed between Mill releases, and needs `mill-core-exec` to compile against.
 - Mill's log line for a failed task is written only with fail-fast off, and only for a named task.
-- One evaluation for each module runs a task that two modules share more than once, and fails under Mill's daemon.
+- Evaluating each module separately runs a shared task once for each module that shares it, and fails under Mill's daemon.
 
-**Reasoning** Mill gives an evaluation's results only once every task has ended, and until then the queues of the running modules would go on being taken. The header is the one place where Mill 1.3.1 counts failures as they happen, and the plugin already wraps the logger that receives it.
+**Reasoning** Mill gives an evaluation's results only once every task has ended, and until then workers would go on taking classes from the queues of the running modules. The header is the one place where Mill 1.3.1 counts failures as they happen, and the plugin already wraps the logger that receives it.
 
 **Costs** The header's text is not documented. If a Mill release changes it, a failed compile no longer empties the queues of running modules, and only a test shows the change. The header also does not say which task failed.
 

@@ -26,7 +26,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## A selected test module that `scalatest/test` checks fails `scalatest/test` before any test starts where the module does not test with the release of this fork whose test event logs the Mill plugin reads, or runs on Scala.js in a JS environment the epic does not cover.
+## `scalatest/test` fails before any test starts where it checks a selected test module that does not test with the release of this fork whose test event logs the Mill plugin reads, or that runs on Scala.js in a JS environment the epic does not cover.
 
 **Alternatives**
 
@@ -308,7 +308,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 - Reporting what was not started as failed names modules in which nothing failed.
 - Reporting it as aborted, as a registered test that never ran is reported, gives an expected result and an unexpected one the same form.
 
-**Reasoning** The user asked for this work not to start, so its absence is expected, and the consolidated output only shows it (`../SPECIFICATION.md` R-186). The failure that caused the halt already fails `scalatest/test` (R-137).
+**Reasoning** The user asked for this work not to start, so its absence is expected, and the consolidated output shows that absence without counting it as a failure (`../SPECIFICATION.md` R-186). The failure that caused the halt already fails `scalatest/test` (R-137).
 
 **Costs** A reader that looks only at which nodes failed does not see that coverage is incomplete. Where a fatal error makes Mill's evaluation of the modules throw, each module that Mill never started is still given a failure, even where the halt kept the module from starting, because a fatal error behaves as it does without `--halt-on-failure`.
 

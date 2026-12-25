@@ -4,7 +4,7 @@ Scale: feature.
 
 ## Summary
 
-`scalatest/test` runs the tests of every selected test module, even after one has failed. On a large build, a developer who only needs to know that something is broken waits for every other test. `--halt-on-failure` makes `scalatest/test` start no further check, module's tests, test worker or waiting test class once it knows of a failure, and makes the consolidated output show which modules and test classes did not start.
+`scalatest/test` runs the tests of every selected test module, even after one has failed. On a large build, a developer who only needs to know that something is broken waits for every other test. `--halt-on-failure` makes `scalatest/test` start no further check, module's tests, test worker or waiting test class once it knows of a failure. It also makes the consolidated output show which modules and test classes did not start.
 
 ## Plan
 
@@ -13,13 +13,13 @@ Scale: feature.
 ## Spec documents
 
 - [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how each kind of failure begins the halt, what consults the halt before starting work, how a fork group's queue is emptied, how the consolidation library records and shows what did not start, and how the halting logic is tested in memory.
-- [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md) — why the library reports the first failure, why the queue's files are deleted without locking, why Mill's evaluation gets a port, and why a failed task is heard from Mill's progress header.
+- [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md) — why the library reports the first failure, why the queue's files are deleted without locking, why Mill's evaluation gets a port, and why the plugin learns of a failed task from Mill's progress header.
 
 ## Scope
 
 These terms are used throughout:
 
-- `scalatest/test` *halts on failure* where it is given `--halt-on-failure`, or where the `ConsolidatedTest` module that runs it sets the same.
+- `scalatest/test` *halts on failure* where it is given `--halt-on-failure`, or where the `ConsolidatedTest` module that runs it sets `.haltOnFailure`.
 - The *halt* is what the first failure begins where `scalatest/test` halts on failure: from then on, `scalatest/test` starts no further checks or tests, and waits for what is running. A failed test begins the halt when its run reports it, not when its module ends.
 - A *failure* is either of these:
   - anything that makes a node of the consolidated output fail, such as a failed or canceled test, an aborted suite, a test worker that dies, a module that does not compile, or a check that fails;

@@ -78,7 +78,7 @@ How a node ended. Succeeded, failed, canceled and ignored belong to tests alone;
 _Avoid_: Result, status, verdict
 
 **Not run**:
-The outcome of a module, or a test class of a module that started, that a halt kept from starting. It always has a reason, *halt on failure*, and is never itself a failure.
+The outcome of a module that a halt kept from starting, or of a test class that a halt kept from starting in a module that did start. It always has a reason, *halt on failure*, and is never itself a failure.
 _Avoid_: Skipped, withheld, ignored
 _Context_: A module or test class of the consolidated output; not the reason *not run* with which a suite, scope or test of a run is aborted
 

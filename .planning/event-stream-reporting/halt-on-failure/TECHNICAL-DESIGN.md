@@ -2,7 +2,12 @@
 
 ## Summary
 
-The plugin already takes a `haltOnFailure` setting, but the setting only turns on Mill's fail-fast. Fail-fast acts when a Mill task ends in failure, so a failed test stops nothing until its whole module has ended, and a check that finds a module that `scalatest/test` cannot run stops nothing at all, because its task succeeds. The plugin must instead act on each kind of failure as it happens, and must stop work that Mill does not schedule: test workers that wait for a job, and test classes in Mill's on-disk queue. It must also record what did not start without attaching a failure to it.
+The plugin already takes a `haltOnFailure` setting, but the setting only turns on Mill's fail-fast. Fail-fast acts when a Mill task ends in failure, which leaves two gaps:
+
+- a failed test stops nothing until its whole module has ended;
+- a check that finds a module that `scalatest/test` cannot run stops nothing at all, because the check's task succeeds.
+
+The plugin must instead act on each kind of failure as it happens. It must also stop work that Mill does not schedule: test workers that wait for a job, and test classes in Mill's on-disk queue. It must record what did not start, and must not attach a failure to it.
 
 Decisions: [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md).
 
@@ -16,16 +21,16 @@ Plugin paths are under `mill-plugin/plugin/src/org/scalatest/mill/`, except thos
 
 **First failure** (`testresults/state/ConsolidationStateBuilder`, `Recorder`) (`SPECIFICATION.md` S-001, S-002). `ConsolidationStateBuilder` gains a method that takes an action to run at the first failure.
 
-- The first failure is the first moment at which the root has a failure attached, or a module has failed that was not ended by a fatal error (below).
+- The first failure is the first moment at which this condition is true: the root has a failure attached, or a module that was not ended by a fatal error (below) has failed.
 - What a caller may rely on:
-  - the action runs once, after the first write that makes that condition true, and before the call that made that write returns;
+  - the action runs once, after the first write that makes the condition true, and before the call that made that write returns;
   - where the condition is already true, the action runs at once, on the calling thread;
   - the action runs without the recorder's lock, so it can read and write the consolidation;
   - an ordinary exception that the action throws does not reach the call that recorded the failure. The library attaches the exception to the root as a failure.
 - The recorder must not derive the whole state after each write, because that rebuilds the suites of the run that changed. It derives the state only while an action is registered and has not run, and only after a write that can make the condition true:
   - an event of a test, suite or run that did not complete normally;
   - an attached failure;
-  - the end of a run, a module or the consolidation, each of which can fail a node through what is missing, such as a closing event.
+  - the end of a run, a module or the consolidation, each of which can fail a node because something is missing, such as a closing event.
 - Such a write does not always make the condition true, so the action runs only where the derived state says that it is.
 - Invariant: while an action is registered and no write is in progress, the action has run if and only if the condition is true.
 
@@ -77,7 +82,7 @@ The human-readable output writes these lines in yellow, as for an ignored test. 
   - a check that finds a module that `scalatest/test` cannot run.
 - *Ask.* It says whether the halt has begun.
 - *Register.* It takes an action to run when the halt begins. An action registered after that runs at once, on the calling thread. Registering and beginning are serialised, so each action runs exactly once. The actions run outside `Halt`'s own lock.
-- It has a second form that never begins, for a `scalatest/test` that does not halt on failure. No other class tests the setting to decide what may start. Only the Mill implementation of the evaluation port also reads it, to set Mill's fail-fast.
+- It has a second form that never begins, for a `scalatest/test` that does not halt on failure. No other class tests the `haltOnFailure` setting to decide what may start. The only other class that reads the setting is the Mill implementation of the evaluation port, which sets Mill's fail-fast from it.
 
 `ScalatestCommand` builds `Halt` from the parsed arguments, before it builds the selected modules, because each selected module builds its check task once and that task consults `Halt`.
 
@@ -85,7 +90,7 @@ The human-readable output writes these lines in yellow, as for an ignored test. 
 
 | Before | In | Where the halt has begun |
 |---|---|---|
-| a module's check resolves the module's dependencies | the module check step (below) | the check gives that the module was not checked |
+| a module's check resolves the module's dependencies | the module check step (below) | the check answers that the module was not checked |
 | the evaluation of the modules' tests | `modules/SelectedModules` | the evaluation does not start, and each module that can run ends as not run |
 | a module's test discovery, and again before its start | `workers/JvmTestModuleRunner` | the module ends as not run |
 | a test worker's process, once Mill gives the worker a job and before Mill claims the worker's first class | `workers/ScalaTestWorker`, in the start step that it passes to the launcher | the worker does not start (below) |
@@ -98,12 +103,12 @@ The human-readable output writes these lines in yellow, as for an ignored test. 
 **`ModuleRunChecker`, `ModuleRunner`, `SelectedModules`** (changed) (`SPECIFICATION.md` S-001, S-008, S-011, S-015, S-016).
 
 - `ModuleRunChecker` finds that `scalatest/test` cannot run a Scala.js or Native module without evaluating a check task. Where there is such a module, it begins the halt before it evaluates any check task.
-- `ModuleRunCheckResult` holds the modules that were not checked apart from the modules whose check failed. A module was not checked where its check answered so, or where Mill skipped the check and nothing at or upstream of it failed.
+- `ModuleRunCheckResult` holds the modules that were not checked apart from the modules whose check failed. A module was not checked where its check gave that answer, or where Mill skipped the check and nothing at or upstream of it failed.
 - A refusal lists the modules that `scalatest/test` cannot run and the modules whose check failed. It never lists a module that was not checked.
 - Where nothing is refused, each module that was not checked ends as not run.
 - `ModuleRunner` ends a module as not run where Mill skipped the module's task and nothing at or upstream of that task failed. `ModuleStartFailure.notRun` is deleted.
 - A module that ended as not run inside its own task makes that task succeed.
-- Where an evaluation throws, each module that has neither started nor ended keeps today's failure.
+- Where an evaluation throws, each module that has neither started nor ended gets the failure that it gets today.
 
 **Evaluation port** (new, `evaluation/`) (`SPECIFICATION.md` S-001, J-002). Today `ModuleRunChecker` and `ModuleRunner` call Mill's evaluator themselves. Both take this port instead.
 
@@ -123,16 +128,16 @@ The Mill implementation evaluates through `MillEvaluatedTasks` over `FailFastEva
 
 **Selection port** (new, `modules/`). `ScalatestCommand` and `ModuleSelectors` take Mill's `Evaluator` today, to resolve the module selectors. They take this port instead. It takes a module selector and gives the `SelectedModule`s that the selector resolves to, or why it resolves to none. Its Mill implementation holds the evaluator and builds each `SelectedModule.Impl`. `ScalatestCommand`'s companion builds the Mill implementations of both ports, so `ScalatestCommand` itself no longer names `Evaluator`.
 
-**`JvmTestModuleRunner`** (changed) (`SPECIFICATION.md` S-003 to S-007, S-009, S-018, FR-001). It owns which of a module's test classes did not run, and takes the facts it needs from `WorkerProvider`.
+**`JvmTestModuleRunner`** (changed) (`SPECIFICATION.md` S-003 to S-007, S-009, S-018, FR-001). It decides which of a module's test classes did not run, and takes the facts it needs from `WorkerProvider`.
 
 - Once it has laid out a fork group, and before it starts any worker, it registers with `Halt` the withdrawal of that fork group's waiting classes.
 - It records each worker's end when that worker ends, whatever the order in which the workers started. Today it waits for the workers in their starting order, so a worker that dies is not noticed until every earlier worker has ended.
   - The end of a worker that runs on the calling thread is recorded before the next worker is launched.
   - The other workers' ends are recorded in the order in which their exits complete. The wait for the next exit is inside Mill's `fork.blocking`, as the wait for a worker is today.
-- Once every worker has ended, and only where the halt has begun, the test classes that no worker took are not run. It gives them to the module.
+- Once every worker has ended, and only where the halt has begun, it records in the module, as not run, the test classes that no worker took.
 - Where any test class is not run, it does not attach the failure of a module that gives no test result, and does not record the outcome *no tests matched*.
 - A module that has a failure of its own when it finds the halt, such as a fork group whose files could not be written, ends as failed and not as not run.
-- For a fatal error, which is one that `scala.util.control.NonFatal` does not match, it uses the library's method for fatal errors and rethrows, as it rethrows today. Mill treats a `LinkageError` as an ordinary failure of the task, although `NonFatal` does not match it, so for a `LinkageError` Mill's own signal begins the halt.
+- For a fatal error, which is one that `scala.util.control.NonFatal` does not match, it uses the library's method for fatal errors and rethrows, as it rethrows today. `NonFatal` does not match a `LinkageError` either, but Mill treats one as an ordinary failure of the task, so the evaluation port's action begins the halt for it.
 
 **`WorkerProvider`** (changed) (`SPECIFICATION.md` S-004 to S-007). For each fork group it now gives the group's launchers and two operations. It decides nothing about the halt.
 
@@ -150,7 +155,7 @@ The Mill implementation evaluates through `MillEvaluatedTasks` over `FailFastEva
 **`TestClassQueue`** (new, `workers/`) (`SPECIFICATION.md` S-004, S-005, FR-002). The adapter to Mill's on-disk queue for one fork group. It holds the classes that `WorkerProvider.Queue` queued, the group's queue folder and the folders of the group's workers.
 
 - *Empty the queue.* It deletes each class file, and never the folder: a Mill 1.3.1 worker lists the folder once, after its first class, and dies where the folder is missing.
-  - It tries every file once, then retries those that could not be deleted, as where Windows reports a sharing violation, a small fixed number of times with a short pause. It leaves a file that still cannot be deleted, and that class may then run.
+  - It tries every file once. It then retries each file that could not be deleted, for example because Windows reported a sharing violation, a small fixed number of times with a short pause. It leaves a file that still cannot be deleted, and the class of that file may then run.
   - A file that is already gone is a class that a worker has taken.
   - It throws no ordinary exception, and does not read or write the consolidation.
 - *Say which classes were taken.* A worker took a class where the worker's `claim.log` or its `claim` folder names the class. The answer is read once every worker of the group has ended, and does not depend on which deletions succeeded.
@@ -197,7 +202,7 @@ sequenceDiagram
 These interleavings must be safe:
 
 - **A module lays out its queue as the halt begins.** Registering with `Halt` and beginning the halt are serialised, so either the halt or the registration empties the queue.
-- **A worker takes a class as the queue is emptied.** On Windows both the worker's move and the plugin's deletion can succeed. The claim files decide, so the class is reported once, with its results.
+- **A worker takes a class as the queue is emptied.** On Windows both the worker's move and the plugin's deletion can succeed. The claim files decide whether the worker took the class, so the class is reported once, with its results.
 - **A worker passes the start step just before the halt.** The worker is running. Where Mill has already given it a class, it runs that class and then finds the queue empty. Where the queue was emptied first, it runs no class and ends normally.
 - **Two failures at once.** Beginning the halt twice changes nothing, so the queues are emptied once.
 - **Mill starts a task just before it sets its own fail-fast flag.** The header signal precedes that flag. A module's task that starts in the gap finds the halt before it starts any test, and a check finds it before it resolves anything.
@@ -218,10 +223,10 @@ These interleavings must be safe:
 
 **Integration tests**, for each seam that the fixture replaces:
 
-- *Mill's evaluator and module resolution:* `SelectedModulesSpec` in `plugin.millTest` already covers a failed check and a failed compile. Its expectations change from a failure to not run.
+- *Mill's evaluator and module resolution:* `SelectedModulesSpec` in `plugin.millTest` already covers a failed check and a failed compile. Where it expects a failure for a module that the halt kept from starting, it must expect not run instead.
 - *Mill's progress header:* a new spec in `plugin.millTest` runs the port's Mill implementation over Mill's own evaluator. A task fails only once another task is running and held, and the held task goes on only once the port's action has run. A change to Mill's header text therefore fails this spec. The spec also shows that neither a success nor a fatal error runs the action.
 - *Mill's launch of a test worker:* `WorkerProviderSpec` covers a refused start through both real launchers, on a forked job and on the calling thread.
-- *Mill's workers, the queue files and the command line:* one new test in `plugin.integration`, tagged `Modules` and `Workers`, runs a real `mill scalatest/test … --halt-on-failure` on a module with `testParallelism` on and more slow test classes than workers. It asserts that some classes are not run, that each class is either run or not run, and that every run completed. It does not assert which classes ran, because Mill's queue decides that.
+- *Mill's workers, the queue files and the command line:* one new test in `plugin.integration`, tagged `Modules` and `Workers`, runs a real `mill scalatest/test … --halt-on-failure` on a module with `testParallelism` on and more slow test classes than workers. It asserts that some classes are not run, that the consolidated output shows each class exactly once, either with its results or as not run, and that every run completed. It does not assert which classes ran, because Mill's queue decides that.
 
 **Programmer tests:**
 
