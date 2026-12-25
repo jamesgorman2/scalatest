@@ -12,7 +12,9 @@ When a JVM worker dies, the consolidated output still contains everything the ru
 - `scalatest/test` gives the library the assigned test classes of each run's worker and of each worker in which no run existed, tied to the worker by its `processFolder`. A worker's assigned test classes are those its `claim.log` records or, where the module sets `testBatchFrameworkTasks`, the class list `scalatest/test` gave the worker;
 - each test class assigned to a run that did not finish, or to a worker in which no run existed, and not reported as a suite by any run, shown once by class name;
 - test classes left in a fork group's queue when its last worker ended shown as not run;
-- each test class a stopped run's worker claimed, and that no run reported as a suite, shown once by class name, as where the worker goes on claiming classes from Mill's test queue after its run was stopped.
+- each test class a stopped run's worker claimed, and that no run reported as a suite, shown once by class name, as where the worker goes on claiming classes from Mill's test queue after its run was stopped;
+- each node that never started, because its module or worker failed before starting it, given the outcome *not run* with reason *could not start*, which is not itself a failure. This replaces today's outcome of aborted with reason *not run* (R-095a). The module or worker keeps its own failure;
+- each node that started and did not finish reported as *incomplete*.
 
 Builds on features 2 and 3, and on [Failed nodes](https://github.com/jamesgorman2/scalatest/issues/390). Failed nodes aborts a run that does not finish, with reason *process failed*. Failed nodes also aborts each suite, scope and test that ran in a run that does not finish and has no closing event.
 
@@ -23,8 +25,8 @@ Enables:
 
 Settles:
 
-- Whether a suite that has no events, and that a run was to execute, is written inside that run's node or as a child of its module (R-095a).
-- Whether the `name` of a suite scheduled to run that has no events is its simple or its fully qualified class name (R-095a).
+- Whether a suite that has no events, and that a run was to execute, is written inside that run's node or as a child of its module (R-095a). A test class that no worker took is a child of its module (`ARCHITECTURE-MODULES.md` § Consolidation library, Consolidation state).
+- How *incomplete* is reported, and which of today's aborted nodes it covers.
 - Whether an assigned test class that a ScalaTest argument such as `-m` or `-w` keeps from running counts as scheduled to be run, and so is shown as not run (R-095a).
 - How a module records the output captured from the stdout and stderr of a process that ended before any run existed in it (R-097b).
 - The reason, if any, that an unfinished run's suites, scopes and tests that ran and have no closing event carry (R-095b aborts them and does not state a reason; R-102 gives the run *process failed*, and R-095a gives registered suites, scopes and tests that have no events *not run*).

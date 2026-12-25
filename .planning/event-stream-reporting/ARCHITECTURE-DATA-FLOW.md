@@ -77,17 +77,22 @@ A module's tests did not start where:
 
 Where the second nested evaluation throws, the other modules' tests still run: `mill.exec.Execution` in Mill 1.3.1 waits for every other task to finish, and only then rethrows.
 
-`scalatest/test` ends each module that it has neither started nor ended with `ModuleStateBuilder.failedToStart` (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record):
+Except where a nested evaluation returned and a halt kept the module's tests from starting (below), `scalatest/test` ends each module that it has neither started nor ended with `ModuleStateBuilder.failedToStart` (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record):
 
 - with the module's own failure, such as the failure of a task upstream of the module's tests, where the second nested evaluation returned and its results contain that failure;
-- where either nested evaluation threw, with the failure `the tests did not run, because of a failure attached to the root`. Mill does not give any results where its evaluation throws, so a module whose own compile failed gets this failure too;
-- otherwise with the failure `the tests did not run, because another module failed`.
+- where either nested evaluation threw, with the failure `the tests did not run, because of a failure attached to the root`. Mill does not give any results where its evaluation throws, so a module whose own compile failed gets this failure too.
 
-`--halt-on-failure` is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)). The plugin's code takes it as a setting, `haltOnFailure`, which `ScalatestCommand` fixes to false. Where the setting is true (`SPECIFICATION.md` R-055):
+`--halt-on-failure` is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)). The plugin's code takes it as a setting, `haltOnFailure`, which `ScalatestCommand` fixes to false. Where the setting is true (`SPECIFICATION.md` R-185), a *halt* begins at the first failure:
 
-- both nested evaluations run with fail-fast on, so Mill does not start a further check, or a further module's tests, once one has failed;
-- where a check task failed, `scalatest/test` does not run any module's tests;
-- each module withheld gets the failure `the tests did not run, because another module failed`.
+- Both nested evaluations run with fail-fast on. In the first, Mill does not start a further check task once one has failed, and `scalatest/test` then does not run any module's tests. A module left unchecked is not refused, even where `scalatest/test` could not have run it.
+- In the second, the halt begins as the first failure is recorded, not when a module's task ends. The consolidation library then runs an action that the plugin registered, once (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record). From then on:
+  - the plugin does not start a module's tests or a test worker. It checks for a halt just before it starts each;
+  - the plugin deletes the unclaimed class files from every fork group's queue, including a queue laid out after the halt began. It keeps the queue's folder, because a worker that has not yet listed a deleted folder dies without writing its result. A worker then finishes the test class it is on and ends normally;
+  - the worker of a fork group in a module that sets `testBatchFrameworkTasks` finishes its class list, because it has no queue.
+- Mill can still start another module's compile until the task of the failed module or check ends and fail-fast takes effect.
+- Where the nested evaluation returned, each module whose tests the halt kept from starting is ended as *not run*, with no start time and no failure (R-186). Where it threw, such a module gets the failure above that names the root, because Mill then gives no results that tell the two apart.
+- Once the workers of a module that started have ended, each of its test classes that no worker claimed, or that was in the class list of a batch worker that never started, is recorded as *not run* (R-186). The workers' claims decide this, not which files the plugin deleted, because on Windows a delete and a claim of one file can both succeed.
+- A fatal error in Mill's JVM, which `scala.util.control.NonFatal` does not match, does not begin a halt by itself, and behaves as it does without `--halt-on-failure`.
 
 ```mermaid
 flowchart LR

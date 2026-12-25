@@ -2,7 +2,7 @@
 
 Decisions behind `../ARCHITECTURE.md` on how `scalatest/test` runs each module's tests under Mill, which processes it starts them through, how it knows the test classes each took, and how a `ConsolidatedTest` module runs `scalatest/test`, oldest first.
 
-## `scalatest/test` runs every selected module's tests in one nested evaluation of its own with fail-fast off, rather than relying on Mill's `--keep-going`.
+## `scalatest/test` runs every selected module's tests in one nested evaluation of its own that sets fail-fast itself, rather than relying on Mill's `--keep-going`.
 
 **Alternatives**
 
@@ -11,7 +11,7 @@ Decisions behind `../ARCHITECTURE.md` on how `scalatest/test` runs each module's
 - Requiring `--keep-going` on the command line adds a flag to every run, and without it scheduling decides which modules report (`../SPECIFICATION.md` R-056a).
 - Setting `--keep-going` in the build's `mill-opts` turns fail-fast off for every Mill command in the project.
 
-**Reasoning** The nested evaluation is one `execute` call on a copy of `mill.exec.Execution`, made by reflection with `failFast` off, which meets `../SPECIFICATION.md` R-056a without `--keep-going`. On Mill 1.1.10 and on Mill 1.3.1, the nested evaluation gave the results and start times that `--keep-going` gives: it ran every module's tests after another module's compile had failed, and started each module's tests once that module's own compile had finished, without waiting for any other module's compile. R-044, R-089 and R-092 already rest on Mill internals that a Mill change can break at run time (`capture-and-console.md` "`../SPECIFICATION.md` R-040, R-097a and R-044 hold on every runtime…" and "Progress output is a summary of the number of suites and tests expected to run…"; `test-command.md` "A test module's definition does not need to change…"). Meeting R-056a through the copy adds one more such dependency, not a new kind of risk.
+**Reasoning** The nested evaluation is one `execute` call on a copy of `mill.exec.Execution`, made by reflection with `failFast` off unless `--halt-on-failure` is given, which meets `../SPECIFICATION.md` R-056a without `--keep-going`. On Mill 1.1.10 and on Mill 1.3.1, the nested evaluation gave the results and start times that `--keep-going` gives: it ran every module's tests after another module's compile had failed, and started each module's tests once that module's own compile had finished, without waiting for any other module's compile. R-044, R-089 and R-092 already rest on Mill internals that a Mill change can break at run time (`capture-and-console.md` "`../SPECIFICATION.md` R-040, R-097a and R-044 hold on every runtime…" and "Progress output is a summary of the number of suites and tests expected to run…"; `test-command.md` "A test module's definition does not need to change…"). Meeting R-056a through the copy adds one more such dependency, not a new kind of risk.
 
 **Costs** The route reaches a `private val` of Mill's evaluator by reflection and copies `mill.exec.Execution`, both outside Mill's compatibility policy, so a Mill release that changes either breaks the route at run time. On Mill 1.3.1 the nested evaluation gives up the command's exclusive lease, so another launcher sharing the daemon can rewrite a task the nested evaluation depends on, and Mill then retries the whole nested evaluation, which would run each module's tests again.
 

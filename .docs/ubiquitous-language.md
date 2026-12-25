@@ -74,8 +74,13 @@ _Avoid_: Formatted name, display name
 _Context_: A node of the test structure
 
 **Outcome**:
-How a node ended. Succeeded, failed, canceled and ignored belong to tests alone; pending belongs to tests and scopes; aborted may belong to any node or run record; no tests matched belongs to a module alone, where the module gives no test result and `scalatest/test` was given a filter argument; stopped belongs to a run alone, recorded on its run node or, in consolidated output, its run record.
+How a node ended. Succeeded, failed, canceled and ignored belong to tests alone; pending belongs to tests and scopes; aborted may belong to any node or run record; no tests matched belongs to a module alone, where the module gives no test result and `scalatest/test` was given a filter argument; stopped belongs to a run alone, recorded on its run node or, in consolidated output, its run record; not run belongs to a module or a test class.
 _Avoid_: Result, status, verdict
+
+**Not run**:
+The outcome of a module or test class that was never started. It always has a reason, such as *halt on failure* where a halt kept it from starting, and is never itself a failure.
+_Avoid_: Skipped, withheld, ignored
+_Context_: A module or test class of the consolidated output; not the reason *not run* with which a suite, scope or test of a run is aborted
 
 **Ran**:
 A suite, scope or test ran where an event that ScalaTest sends to its reporters reports it or a node below it.
@@ -91,7 +96,7 @@ The event that reports how a node ended, such as `TestSucceeded`, `ScopeClosed` 
 _Avoid_: End event, completion event
 
 **Failed node**:
-A node that has a failing outcome or an attached failure, or that has a failed node among its children. A failing outcome is any outcome other than succeeded, ignored, pending or no tests matched. Whether a node failed is a yes-or-no fact about it, separate from its outcome: a suite can fail without having any outcome.
+A node that has a failing outcome or an attached failure, or that has a failed node among its children. A failing outcome is any outcome other than succeeded, ignored, pending, no tests matched or not run. Whether a node failed is a yes-or-no fact about it, separate from its outcome: a suite can fail without having any outcome.
 _Avoid_: Red node, node with failures, rolled-up outcome
 _Context_: A node of the consolidated output: the root, a module, a run, a suite, a scope or a test; not the outcome *failed* of a test, which is one failing outcome
 
@@ -180,6 +185,11 @@ Said of a run whose event stream ends without recording how the run ended, compl
 **Test manifest**:
 The test classes one evaluation of `scalatest/test` is to run for one module, each either claimed (picked up to run) by one or more of the module's test processes or not yet claimed by any. It names classes only, not their nested suites, scopes or tests. Shortened to "manifest" where nothing else could be meant.
 _Avoid_: Test plan, class list, expected tests
+
+**Halt**:
+What the first failure begins under `--halt-on-failure`: from then on, `scalatest/test` starts nothing more, and waits for what is running.
+_Avoid_: Stop, abort, fail fast
+_Context_: `scalatest/test`; not a run that is *stopped*
 
 **Task folder**:
 The folder Mill gives a task to write its files in.

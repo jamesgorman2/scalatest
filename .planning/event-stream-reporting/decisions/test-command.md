@@ -60,15 +60,22 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## `--halt-on-failure` stops `scalatest/test` starting any further selected module's tests once it has failed.
+## Under `--halt-on-failure`, the first failure that any check, module or run reports stops `scalatest/test` starting anything more, down to the next queued test class.
 
-**Alternatives** Always running every module, without an opt-in, loses fast feedback on a large build.
+**Alternatives**
 
-**Reasoning** Where the user trades coverage for speed, the output still shows which modules did not run.
+- Always running every module, without an opt-in, loses fast feedback on a large build.
+- Stopping only further modules, as Mill's fail-fast does once a module's task has failed, lets a failure early in a long module stop nothing until that module ends. Under Mill's default test parallelism, the other modules had by then started.
+- Reporting what was not started as failed names modules in which nothing failed.
 
-**Costs** Under `--halt-on-failure`, which modules report depends on timing again, as under Mill's fail-fast, because modules run unordered and in parallel.
+**Reasoning** The user trades coverage for speed, so the halt takes effect as the failure is reported (`../SPECIFICATION.md` R-185). What the halt kept from starting is expected, so it is shown as *not run* and is not a failure (R-186, R-046c).
 
-**Settled by** [Which runs does one set of consolidated output cover, and how does the user start it?](https://github.com/jamesgorman2/scalatest/issues/35).
+**Costs** Which modules and test classes report depends on timing again, because modules run unordered and in parallel. A check that fails can leave a module unchecked, so a module that `scalatest/test` cannot run may be shown as *not run* instead of refused (R-167).
+
+**Settled by**
+
+- [Which runs does one set of consolidated output cover, and how does the user start it?](https://github.com/jamesgorman2/scalatest/issues/35).
+- [Plan: `--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/455).
 
 ---
 
@@ -78,7 +85,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Reasoning** Mill's test task starts each module's tests on its own compile, so waiting for every compile would make `scalatest/test` slower than the task it replaces (`../SPECIFICATION.md` R-056b).
 
-**Costs** A failing compile no longer stops every test before it starts: other modules' tests may already be running, and `--halt-on-failure` stops only those not yet started (R-055).
+**Costs** A failing compile no longer stops every test before it starts: other modules' tests may already be running, and `--halt-on-failure` stops only what has not yet started (R-185).
 
 **Settled by** [Which runs does one set of consolidated output cover, and how does the user start it?](https://github.com/jamesgorman2/scalatest/issues/35).
 
@@ -91,11 +98,14 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 - Leaving such a module to Mill's own console error omits the module from the report (`../SPECIFICATION.md` R-098e).
 - Showing such a module without failing `scalatest/test` lets a build whose tests never ran look green.
 
-**Reasoning** A module whose tests were stopped from running is a gap in coverage whatever stopped them, so `scalatest/test` fails (R-046c, R-137) and the consolidated output shows both that it did not run and why (R-098e). Counting it as a failure makes `--halt-on-failure` stop on it as on any other (R-055).
+**Reasoning** A module whose tests a failure of its own stopped, such as a failed compile, is an unexpected gap in coverage, so `scalatest/test` fails (R-046c, R-137) and the consolidated output shows both that it did not run and why (R-098e). Counting it as a failure makes `--halt-on-failure` stop on it as on any other (R-185). A module that `--halt-on-failure` kept from starting is an expected gap, and is not a failure (R-186).
 
-**Costs** One module that fails to compile fails `scalatest/test`, and under `--halt-on-failure` it also skips the modules not yet started.
+**Costs** One module that fails to compile fails `scalatest/test`, and under `--halt-on-failure` it also keeps everything not yet started from starting.
 
-**Settled by** [Which runs does one set of consolidated output cover, and how does the user start it?](https://github.com/jamesgorman2/scalatest/issues/35).
+**Settled by**
+
+- [Which runs does one set of consolidated output cover, and how does the user start it?](https://github.com/jamesgorman2/scalatest/issues/35).
+- [Plan: `--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/455).
 
 ---
 
