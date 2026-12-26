@@ -43,7 +43,8 @@ A failure reaches a halting method as a plain function call:
 `../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record, states how the function is called and what it must not do.
 
 - The library calls the function after a write that attaches a failure to the root, or that leaves the module it changed failed.
-- The call comes before the write's own call returns, so the function can read and write the consolidation.
+- The recorder releases its lock before it calls the function, so the function can read and write the consolidation.
+- The write's own call returns only after the function has returned.
 - The recorder must not derive the state after every write, because that rebuilds the suites of the run that changed. It derives the state only where a function was given, and only after a write that can fail a node:
   - an event of a test, suite or run that did not complete normally;
   - an attached failure;
