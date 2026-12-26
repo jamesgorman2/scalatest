@@ -20,7 +20,7 @@ private[mill] final class ModuleRunner(taskEvaluator: TaskEvaluator, consolidati
    * the evaluation throws, give what it threw as a `Left`, and do not attach a reason to the modules that did not run.
    *
    * A failure after a module has ended goes to the root, and leaves the module's outcome as it is. A module whose tests had
-   * not started when `scalatest/test` halted ends as not run.
+   * not started when `scalatest/test` halted ends as not run, with the exceptions that [[RunnableModule.testRun]] states.
    *
    * @param modules         the modules to run
    * @param capturingLogger give the logger that captures the output of each module's tasks

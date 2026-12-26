@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets
 import java.time.Instant
 import mill.api.Discover
 import mill.api.Logger
+import mill.api.Result
 import mill.api.Task
 import mill.api.Task.Simple as T
 import mill.javalib.Dep
@@ -19,6 +20,7 @@ import org.scalatest.mill.MillsConsole
 import org.scalatest.mill.SampleBuild
 import org.scalatest.mill.SampleModule
 import org.scalatest.mill.SampleSuite
+import org.scalatest.mill.SampleTaskCtx
 import org.scalatest.mill.SampleTest
 import org.scalatest.mill.SampleTestName
 import org.scalatest.mill.arguments.ConsolidationArguments
@@ -78,6 +80,21 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
           build.testsRun shouldBe Set(SampleTestName("StackSuite", "pushes"))
           reportOf(build).moduleNode(ModuleName("core.test")).failureMessages shouldBe
             Seq("core.test.compile the disk is full")
+        }
+      }
+    }
+
+    "where a module's tests do not compile, halting on failure" - {
+      "does not start the tests of the next module" in {
+        SampleBuild.within(new BuildWhoseAppTestsDoNotCompile(_)) { build =>
+          // Mill's own fail-fast is off, so only the command's can keep the tests of `core.test` from starting.
+          build.withEvaluator(failFast = false, threads = 1) { evaluator =>
+            val modules = Seq("app.test", "core.test").map(ModuleSelectorArgument(_))
+            val ctx = new SampleTaskCtx(os.temp.dir(dir = build.workspace, deleteOnExit = false))
+            ScalatestCommand.run(evaluator, ctx)(Right((ConsolidationArguments(moduleSelectorArguments = modules, haltOnFailure = true), Arguments.Parsed())))
+          }
+
+          build.testsRun shouldBe empty
         }
       }
     }
@@ -207,6 +224,23 @@ private final class BuildWhoseCoreTestsCompileThrows(workspace: os.Path, thrown:
   object core extends SampleModule {
     object test extends SampleTests {
       override def compile: T[CompilationResult] = Task { throw thrown }
+    }
+  }
+
+  lazy val millDiscover: Discover = Discover[this.type]
+}
+
+private final class BuildWhoseAppTestsDoNotCompile(workspace: os.Path) extends SampleBuild(workspace) {
+
+  object app extends SampleModule {
+    object test extends SampleTests {
+      override def compile: T[CompilationResult] = Task { Result.Failure("Compilation failed") }
+    }
+  }
+
+  object core extends SampleModule {
+    object test extends SampleTests {
+      override def suites: Seq[SampleSuite] = Seq(stackSuite)
     }
   }
 

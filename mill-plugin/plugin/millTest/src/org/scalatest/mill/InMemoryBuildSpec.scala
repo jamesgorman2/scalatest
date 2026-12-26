@@ -22,13 +22,19 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
 
   private val webTest: InMemoryTestModule = coreTest.copy(name = ModuleName("web.test"))
 
-  private def withLaunchedWorkersOf[A](module: InMemoryTestModule)(test: (InMemoryBuild, InMemorySelectedModule) => A): A =
+  /** Check the module, then hold the task that runs its tests. */
+  private def withHeldTestRunOf[A](module: InMemoryTestModule)(test: InMemoryBuild => A): A =
     InMemoryBuild.within(module) { build =>
       build.startScalatestTest(module.name.value)
       build.runChecks()
+      test(build)
+    }
+
+  private def withLaunchedWorkersOf[A](module: InMemoryTestModule)(test: InMemorySelectedModule => A): A =
+    withHeldTestRunOf(module) { build =>
       val selected = build.selectedModule(module.name)
       build.run(selected.testRun)
-      test(build, selected)
+      test(selected)
     }
 
   /** Leave a test worker running, a task held, and an error for the next step to throw. */
@@ -43,7 +49,7 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
 
   "In an in-memory build" - {
     "a module that sets testBatchFrameworkTasks has a worker that is given its test classes all at once" in {
-      withLaunchedWorkersOf(coreTest.copy(testBatchFrameworkTasks = true)) { (_, core) =>
+      withLaunchedWorkersOf(coreTest.copy(testBatchFrameworkTasks = true)) { core =>
         core.testWorkers.foreach(_.start())
 
         core.testWorkers.map(_.testClassesTaken) shouldBe Seq(Set(invoice, ledger, statement))
@@ -52,7 +58,7 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
 
     "each worker takes only the test classes of its own fork group" in {
       val forkGroups = coreTest.forkGroups.flatten.map(Seq(_))
-      withLaunchedWorkersOf(coreTest.copy(forkGroups = forkGroups)) { (_, core) =>
+      withLaunchedWorkersOf(coreTest.copy(forkGroups = forkGroups)) { core =>
         core.testWorkers.foreach(_.start())
 
         core.testWorkers.map(worker => (worker.worker.forkGroup.position, worker.testClassesTaken)) shouldBe
@@ -61,10 +67,8 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
     }
 
     "`scalatest/test` reports a test that a worker fails as failed, and each test left to `finish` as succeeded" in {
-      withLaunchedWorkersOf(coreTest) { (build, core) =>
-        val worker = core.testWorkers.head
-        worker.start()
-        worker.startNextTestClass()
+      withHeldTestRunOf(coreTest) { build =>
+        val worker = build.startFirstTestClass(coreTest.name)
         val balances = worker.startNextTest()
         worker.startNextTest()
         worker.fail(balances)
@@ -78,10 +82,8 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
     }
 
     "a test that a worker ends as pending is pending in the consolidated output" in {
-      withLaunchedWorkersOf(coreTest) { (build, core) =>
-        val worker = core.testWorkers.head
-        worker.start()
-        worker.startNextTestClass()
+      withHeldTestRunOf(coreTest) { build =>
+        val worker = build.startFirstTestClass(coreTest.name)
         worker.pend(worker.startNextTest())
 
         build.finish().stdoutWithoutColourOrIndent should contain("- balances (pending)")

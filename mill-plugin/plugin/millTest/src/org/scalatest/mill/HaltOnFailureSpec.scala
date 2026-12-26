@@ -3,7 +3,6 @@ package org.scalatest.mill
 import org.scalatest.GivenWhenThen
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.events.TestClassName
-import org.scalatest.events.TestName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
@@ -13,17 +12,17 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
    * What happens to `core.test` before the tests of `web.test` start.
    *
    * @param coreTest      `core.test`, as the example needs it
-   * @param testArguments what the user types after `--`
+   * @param testArguments the `--` that the user types after the module selectors, and what follows it
    */
   private final case class Example(description: String, coreTest: InMemoryTestModule = coreTest, testArguments: Seq[String] = Nil)(
       val happenIn: InMemoryBuild => Unit
   )
 
-  private val coreTest: InMemoryTestModule = moduleWithOneTestClass("core.test", "core.LedgerSpec")
+  private val coreTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("core.test"), TestClassName("core.LedgerSpec"))
 
-  private val apiTest: InMemoryTestModule = moduleWithOneTestClass("api.test", "api.OrdersSpec")
+  private val apiTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("api.test"), TestClassName("api.OrdersSpec"))
 
-  private val webTest: InMemoryTestModule = moduleWithOneTestClass("web.test", "web.PageSpec")
+  private val webTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("web.test"), TestClassName("web.PageSpec"))
 
   private val failures: Seq[Example] = Seq(
     Example("the check of `core.test` fails") { build =>
@@ -35,21 +34,21 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
     },
     Example("a test of `core.test` fails while another of its tests is running") { build =>
       build.runChecks()
-      val worker = workerRunningATestClass(build, coreTest)
+      val worker = build.startFirstTestClass(coreTest.name)
       val test = worker.startNextTest()
       worker.startNextTest()
       worker.fail(test)
     },
     Example("a test worker of `core.test` dies") { build =>
       build.runChecks()
-      workerRunningATestClass(build, coreTest).die()
+      build.startFirstTestClass(coreTest.name).die()
     }
   )
 
   private val outcomesThatAreNotFailures: Seq[Example] = Seq(
     Example("a run of `core.test` reports a test as pending") { build =>
       build.runChecks()
-      val worker = workerRunningATestClass(build, coreTest)
+      val worker = build.startFirstTestClass(coreTest.name)
       worker.pend(worker.startNextTest())
     },
     Example(
@@ -61,12 +60,6 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
       build.run(build.selectedModule(coreTest.name).testRun)
     }
   )
-
-  private def moduleWithOneTestClass(module: String, testClass: String): InMemoryTestModule =
-    InMemoryTestModule(
-      ModuleName(module),
-      forkGroups = Seq(Seq(InMemoryTestClass(TestClassName(testClass), tests = Seq("the first test", "the second test").map(TestName(_)))))
-    )
 
   Feature("Halting on failure") {
 
@@ -157,7 +150,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
   private def whenATestFails(build: InMemoryBuild, module: InMemoryTestModule): Unit = {
     When(s"a test of `${ module.name.value }` fails")
-    val worker = workerRunningATestClass(build, module)
+    val worker = build.startFirstTestClass(module.name)
     worker.fail(worker.startNextTest())
   }
 
@@ -165,15 +158,5 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
     keyword(s"the tests of `${ module.name.value }` should start")
     build.finish()
     build.selectedModule(module.name).testClassesStarted should not be empty
-  }
-
-  /** Start the module's tests, its first test worker, and that worker's first test class. */
-  private def workerRunningATestClass(build: InMemoryBuild, module: InMemoryTestModule): InMemoryTestWorker = {
-    val selected = build.selectedModule(module.name)
-    build.run(selected.testRun)
-    val worker = selected.testWorkers.head
-    worker.start()
-    worker.startNextTestClass()
-    worker
   }
 }
