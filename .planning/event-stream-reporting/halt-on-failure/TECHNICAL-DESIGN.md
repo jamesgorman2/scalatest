@@ -211,7 +211,7 @@ In every other case the node keeps today's reason. Where the worker died after t
 **Recording** (`testresults/state/ModuleStateBuilder`, `ModuleState`) (`SPECIFICATION-SCENARIOS.md` S-008, S-009, S-018). `ModuleStateBuilder` gains two methods:
 
 - One ends a module that has not started, with the outcome not run and the reason halt on failure (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record). It also throws where the module or the consolidation has ended.
-- One adds the test classes of a started module that did not run, each with its reason. It does not end the module or give the module an outcome. It throws where the module has not started, or the module or the consolidation has ended.
+- One adds the test classes of a started module that did not run, and records each with the reason halt on failure (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record). It does not end the module or give the module an outcome. It also throws where the module or the consolidation has ended.
 
 `ModuleState` holds those test classes apart from its runs, sorted by class name. Each is a class name and a reason, not a suite of a run, because no run constructed it.
 
