@@ -5,7 +5,6 @@ import org.scalatest.consolidation.testresults.state.ExecutionMessage
 import org.scalatest.consolidation.testresults.state.ExecutionNode
 import org.scalatest.consolidation.testresults.state.Message
 import org.scalatest.consolidation.testresults.state.NodeKind
-import org.scalatest.consolidation.testresults.state.NodeOutcome
 import org.scalatest.consolidation.testresults.state.RunOutput
 
 /**
@@ -41,7 +40,7 @@ private[consolidation] final class NodeTreeFilter(outputFilters: Set[OutputFilte
       case RunOutput.Captured(_) => false
     }
 
-  private def isNotRun(node: ExecutionNode): Boolean = node.outcome.exists(_.isInstanceOf[NodeOutcome.NotRun])
+  private def isNotRun(node: ExecutionNode): Boolean = node.outcome.exists(_.notRunReason.nonEmpty)
 
   private def matches(node: ExecutionNode): Boolean = outputFilters.exists(_.matches(node))
 

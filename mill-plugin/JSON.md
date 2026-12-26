@@ -52,7 +52,7 @@ A failure attached to the root, a module or a run. A failure that belongs to one
 
 ## Module
 
-A build tool's unit of build, containing the runs its tests produced.
+A build tool's unit of build, containing the runs its tests produced and its test classes that are not run.
 
 - `kind` — string, always `module`.
 - `name` — string: the module name, such as `core.test` for a Mill module.

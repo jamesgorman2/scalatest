@@ -50,6 +50,12 @@ enum NodeOutcome {
       case _                     => false
     }
 
+  def notRunReason: Option[NotRunReason] =
+    this match {
+      case NotRun(reason) => Some(reason)
+      case _              => None
+    }
+
   def isFailing: Boolean =
     this match {
       case Succeeded | Ignored | Pending | NoTestsMatched => false

@@ -3,6 +3,7 @@ package org.scalatest.consolidation
 import org.scalatest.consolidation.testresults.state.ConsolidationState
 import org.scalatest.events.RunOutcome
 import org.scalatest.events.TestClassName
+import org.scalatest.events.TestRunPart
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -56,6 +57,30 @@ final class HumanReadableNotRunSpec extends AnyWordSpec with should.Matchers wit
         lines should contain inOrder (
           "      {yellow}RoundingSuite:{reset}",
           "        {yellow}samples.RoundingSuite *** NOT RUN *** (halt on failure){reset}",
+          "        {yellow}(1 test not run){reset}"
+        )
+      }
+    }
+
+    "the worker of a run halted on a failure died with a scope open, before any of the scope's tests started" should {
+      "print the scope, as aborted, in red, and the count of what is below it in yellow" in {
+        val haltedRun = runEndingWith(
+          Vector.empty,
+          eventLogOfStartedSuite(
+            "CalculatorSuite",
+            """
+            test "adds", label "- adds"
+            scope "A memory", label "A memory"
+              test "stores", label "- stores"
+            """,
+            """test "adds": TestStarting""",
+            """scope "A memory": ScopeOpened""",
+            """test "adds": TestFailed(message: "2 did not equal 3")""",
+            "run halted on failure"
+          )
+        )
+        linesUnderEveryFilteringCharacter(stateOfRunFrom(TestRunPart.Events(haltedRun))) should contain inOrder (
+          "      {red}A memory *** ABORTED ***{reset}",
           "        {yellow}(1 test not run){reset}"
         )
       }

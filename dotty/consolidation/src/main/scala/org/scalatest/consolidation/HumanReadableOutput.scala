@@ -229,12 +229,15 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
     }
 
   private def notRunCountLines(node: ExecutionNode, depth: Int): Vector[OutputLine] = {
-    val notRunWithReasons = if (node.isCollapsed) node.descendants.flatMap(below => notRunReasonOf(below).map(below -> _)) else Vector.empty
+    val notRun = if (node.isCollapsed) node.descendants.filter(notRunReasonOf(_).nonEmpty) else Vector.empty
     // No suite below a collapsed node started, so none aborted, and every node counted has the same reason.
-    notRunWithReasons.headOption.toVector.flatMap((_, reason) => linesOf(countLine(notRunWithReasons.map(_._1)), depth, notRunColour(reason)))
+    notRun.headOption.flatMap(notRunReasonOf) match {
+      case Some(reason) => linesOf(countLine(notRun), depth, notRunColour(reason))
+      case None => Vector.empty
+    }
   }
 
-  private def notRunReasonOf(node: ExecutionNode): Option[NotRunReason] = node.outcome.collect { case NodeOutcome.NotRun(reason) => reason }
+  private def notRunReasonOf(node: ExecutionNode): Option[NotRunReason] = node.outcome.flatMap(_.notRunReason)
 
   private def countLine(notRun: Vector[ExecutionNode]): String = {
     def counted(kind: String, count: Int): Option[String] = if (count == 0) None else Some(s"$count $kind" + (if (count == 1) "" else "s"))

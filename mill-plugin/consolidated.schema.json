@@ -123,7 +123,7 @@
       "additionalProperties": false
     },
     "module": {
-      "description": "A module: a build tool's unit of build whose tests produced the runs in its `contents`. Its `outcome` is `aborted` where `failures` is present or `reason` is `notEnded`, and `notRun` exactly where `reason` is `haltOnFailure`. Its `reason` is `notEnded` exactly where `endedAt` is absent.",
+      "description": "A module: a build tool's unit of build, containing the runs its tests produced and its test classes that are not run. Its `outcome` is `aborted` where `failures` is present or `reason` is `notEnded`, and `notRun` exactly where `reason` is `haltOnFailure`. Its `reason` is `notEnded` exactly where `endedAt` is absent.",
       "type": "object",
       "properties": {
         "kind": {

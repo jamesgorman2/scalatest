@@ -46,9 +46,14 @@ private[consolidation] object SummaryCounts {
 
   def of(modules: Seq[ModuleState]): SummaryCounts = modules.map(countsOf).foldLeft(none)(_.plus(_))
 
-  private def countsOf(module: ModuleState): SummaryCounts =
-    module.runs.flatMap(_.suites).flatMap(_.withDescendants).map(countsOf)
-      .foldLeft(none.copy(suitesExpected = module.testClassesNotRun.size))(_.plus(_))
+  private def countsOf(module: ModuleState): SummaryCounts = {
+    val nodeCounts = for {
+      run <- module.runs
+      suite <- run.suites
+      node <- suite.withDescendants
+    } yield countsOf(node)
+    nodeCounts.foldLeft(none.copy(suitesExpected = module.testClassesNotRun.size))(_.plus(_))
+  }
 
   private def countsOf(node: ExecutionNode): SummaryCounts =
     (node, node.outcome) match {
