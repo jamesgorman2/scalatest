@@ -45,7 +45,7 @@ Every artifact the fork's sbt build publishes, scalactic and the style artifacts
   - The decoder yields each ScalaTest event as a member of the decoded event family, one class per `org.scalatest.events` class, containing what the event log carries of that event (`decisions/architecture-test-event-log.md` "Core's decoder yields each ScalaTest event as a member of a decoded event family…").
 - **Runner argument definition** — the one definition of the runner argument's spelling and syntax (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin). Core's own argument parsing reads the argument through it.
 - **Suite test argument** — the argument that applies a `-t` or `-z` to one suite of a run (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin). Only the JVM `Framework` accepts it. For the suite it names, `Framework` runs each test that a suite test argument for that suite, or a `-t` or `-z` that applies to every suite, selects.
-- **Argument that makes a worker halt on failure** — the argument with which a JVM run starts no further test or test class once it has had a failure (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin). It is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)).
+- **Argument that makes a worker halt on failure** — the argument with which a JVM run stops after its first failure (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin). It is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)).
 - **Argument parser** — `ArgumentParser`, in package `org.scalatest.arguments`. Each runner parses its arguments with a parser list built from `ArgumentParser.default`, into one typed record, `Arguments.Parsed`. It runs in Mill's JVM on a module's ScalaTest arguments and on the test arguments of `scalatest/test` (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library).
 
 ## Consolidation library
@@ -103,7 +103,10 @@ Its own components are:
     - While the run, its module and the consolidation are open, the node has no outcome.
 
     In each case, a test that its structure marks ignored, and that has no event, is `Ignored`.
-  - Adding a suite node for each assigned test class that no run reported (`SPECIFICATION.md` R-095a; § Mill plugin, Test manifest) is not built yet (`ROADMAP.md` feature 8). Such a class is one assigned to a process that died, or one a stopped run never ran and that is not *not run* (R-186), as where a worker whose run a suite stopped goes on claiming classes from Mill's test queue.
+  - Adding a suite node for each assigned test class that no run reported (`SPECIFICATION.md` R-095a; § Mill plugin, Test manifest) is not built yet (`ROADMAP.md` feature 8). Such a class is one of these, and is not *not run* (R-186):
+    - one assigned to a process that died;
+    - one that a stopped run never ran, as where a worker whose run a suite stopped goes on claiming classes from Mill's test queue;
+    - one that a run passed over after its test event log had ended.
   - Each node gives whether it failed beside its outcome (`SPECIFICATION.md` R-046c).
 - **Writers** — `HumanReadableWriter` and `JsonWriter`, which write the human-readable and JSON output from a consolidation state (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Write). They take no lock. A writer of progress output is not built yet (`ROADMAP.md` feature 9).
   - They write each node's outcome, and whether the node failed, as the state gives them, and never derive either (`SPECIFICATION.md` R-148, R-149; `decisions/architecture-library-and-modules.md` "The consolidation state gives each node's outcome, and whether the node failed…").

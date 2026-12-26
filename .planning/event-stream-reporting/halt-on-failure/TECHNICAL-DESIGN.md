@@ -11,9 +11,9 @@ The plugin already takes a `haltOnFailure` setting, but the setting only turns o
 
 1. No new module-level work starts: no check, module's tests or test worker.
 2. The queue of each active module is drained, so that its workers find no further test class.
-3. A worker in which a suite has failed runs nothing more: no further test, and no further test class.
+3. A worker stops after its own first failure. Where a suite failed, the worker starts no further test or test class. Where the worker's event log ended before its run, it starts no further test class.
 
-The plugin stops new module-level work and drains the queues. ScalaTest core stops a worker in which a suite has failed, inside that worker, and needs nothing from the plugin once the worker has started.
+The plugin stops new module-level work and drains the queues. ScalaTest core stops a worker after its first failure, inside that worker, and needs nothing from the plugin once the worker has started.
 
 `scalatest/test` must also record what did not start, and must not attach a failure to it.
 
@@ -135,10 +135,10 @@ Both follow these rules:
 - where the module reads the flag as not set, its files were written before the drain began, so the drain finds them;
 - where the module reads the flag as set, it starts no worker, so nothing reads any file that the drain missed.
 
-**Which classes did not run** (`workers/JvmTestModuleRunner`, `workers/WorkerProvider`) (`SPECIFICATION.md` FR-002, FR-004; `SPECIFICATION-SCENARIOS.md` S-007, S-009, S-018, S-026, S-031). A worker that has had a failure still takes classes, so that a worker took a class does not show that the class ran. The worker's run therefore records each class that it did not run, with the event `testClassNotRun` (§ Level 3).
+**Which classes did not run** (`workers/JvmTestModuleRunner`, `workers/WorkerProvider`) (`SPECIFICATION.md` FR-002, FR-004, FR-007; `SPECIFICATION-SCENARIOS.md` S-007, S-009, S-018, S-026, S-031). A worker that has had a failure still takes classes, so that a worker took a class does not show that the class ran. While its event log is open, the worker's run therefore records each class that it passes over, with the event `testClassNotRun` (§ Level 3).
 
 - Once every worker has ended, and only where the flag is set, `JvmTestModuleRunner` records in the module, as not run, each of the module's test classes that did not run. A test class did not run where the run of every started worker that took the class recorded the class as not run. A class that no started worker took meets this condition.
-- A class that a worker took before the worker died, and that the worker's run did not record as not run, is therefore not recorded in the module. It is shown as it is without `--halt-on-failure`.
+- A class that a worker took, and that the worker's run did not record as not run, is therefore not recorded in the module. Such a class ran, or the worker died before the class started, or the run passed the class over after its event log had ended. The consolidated output shows only what the run recorded of the class, and leaves the class out where the run recorded nothing of it.
 - `RunState` gives the classes that its run recorded as not run.
 - A worker that did not start took no class, because the start step runs before Mill claims the worker's first class.
 - In a module that sets `testBatchFrameworkTasks`, a fork group's class list can hold a class that ScalaTest would leave out, such as one marked `@DoNotDiscover`. Where the group's worker did not start, that class is shown as not run too.
@@ -146,9 +146,9 @@ Both follow these rules:
 - **`WorkerClaims`** (new, `workers/`) reads the claim files of one worker, once it has ended. The worker took a class where its `claim.log` or its `claim` folder names the class. `WorkerClaims` reads both, because `claim.log` can lack the first class of a worker that died, and on Windows a file can leave the `claim` folder where two workers take it at once.
 - Where any test class is not run, `JvmTestModuleRunner` does not attach the failure of a module that gives no test result, and does not record the outcome *no tests matched*.
 
-### Level 3: a worker that has seen a failure runs nothing more
+### Level 3: a worker stops after its first failure
 
-(`SPECIFICATION-SCENARIOS.md` S-020 to S-023, S-025, S-026, S-032.) A worker decides this alone, from the failures of its own suites. The loop that gives a worker its test classes is Mill's and cannot be ended early: an exception thrown into it leaves the worker's result unwritten, so the worker would look dead. The worker instead stops its run, and Mill's loop goes on to its normal end without running anything.
+(`SPECIFICATION.md` FR-006; `SPECIFICATION-SCENARIOS.md` S-020 to S-023, S-025, S-026, S-032.) A worker decides this alone, from the failures of its own suites or from the end of its event log. The loop that gives a worker its test classes is Mill's and cannot be ended early: an exception thrown into it leaves the worker's result unwritten, so the worker would look dead. The worker instead stops its run, and Mill's loop goes on to its normal end without running anything.
 
 **The runner argument** (`WorkerHaltOnFailureArgument`, new, `dotty/core/.../arguments/`; `RunnerArgument` in the library; `workers/WorkerProvider`). `../ARCHITECTURE-APIS.md` § The emitter and the Mill plugin states what the argument `--worker-halt-on-failure` does and which runners accept it.
 
@@ -163,22 +163,23 @@ Both follow these rules:
 
 Where a suite had already requested a stop, the emitter does neither, because the run is stopping for another reason.
 
-An event log can end before its run does: a suite's structure cannot be read, or an event cannot be encoded or written. The emitter then sees no later failure, so with the argument the run stops at its next test class (`SPECIFICATION.md` FR-005):
-
-- `ScalaTestTask.execute` has the emitter request the stop as each test class is about to start, not as the event log ends. A suite whose structure cannot be read runs after the event log has ended, and a stop requested by then could hide the exception that it aborts with.
-- The test class that is running as the event log ends runs to its end. The exception is where the event that could not be written is the run's first failure, which stops the run at once.
-- The emitter writes neither `haltedOnFailure` nor `testClassNotRun` once the event log has ended.
-
 The emitter acts where it takes the event: at the send site, or at a wrapper for an event that has no origin. It therefore acts before the next test of the same thread can start. A reporter that watches the suite's events, as `StopOnFailureReporter` does, cannot do this, because ScalaTest sorts the events of parallel tests before that reporter gets them.
+
+An event log can end before its run does: a suite's structure cannot be read, or an event cannot be encoded or written. The emitter takes no event from then on, so it sees no later failure. With the argument, these rules then apply (`SPECIFICATION.md` FR-006):
+
+- Before each test class starts, `ScalaTestTask.execute` calls the emitter, which requests the stop where the event log has ended. The test class that the run was on as the event log ended has run to its end by then.
+- The emitter does not request the stop as the event log ends. A suite whose structure cannot be read is run after that, and an earlier stop could keep the suite from aborting with the exception that the build tool must be told.
+- Where the event that could not be encoded or written is itself the run's first failure, the emitter requests the stop as it takes that event.
+- Once the event log has ended, the emitter writes neither `haltedOnFailure` nor `testClassNotRun`.
 
 **What the stop does**, all of it as for a stop that a suite requests today:
 
 - ScalaTest's engines read the `Stopper` as they come to each test, scope and nested suite, so the failed suite starts none that it has yet to come to. The engines have already passed the tests that a suite distributes, chains or defers, for which the table below gives what must change.
 - `ScalaTestTask.execute` returns at once for every later test class, whether Mill's loop takes it from the queue or from the worker's own list. No suite of the class is constructed.
-- `done` sends `RunStopped`, so the run is reported as stopped (`SPECIFICATION-SCENARIOS.md` S-030).
+- `done` sends `RunStopped`. Where the event log is still open, the run is reported as stopped (`SPECIFICATION-SCENARIOS.md` S-030). Where the event log has ended, the library never gets that event, so the run is shown as aborted.
 - `Suite.run` sends its info message that a stop was requested, which is shown as output of the failed suite.
 
-**Recording the classes that the worker did not run** (`ScalaTestTask` and `TestEventLogEmitter`). Where `ScalaTestTask.execute` returns at once because a stop was requested, it first gives the emitter the name of its test class. The emitter writes the consolidator event `testClassNotRun` for that class only where the run halted on a failure.
+**Recording the classes that the worker did not run** (`ScalaTestTask` and `TestEventLogEmitter`). Where `ScalaTestTask.execute` returns at once because a stop was requested, it first gives the emitter the name of its test class. The emitter writes the consolidator event `testClassNotRun` for that class only where the run halted on a failure and the event log is open.
 
 A worker runs one top-level suite at a time, so no other test class of the worker is running when one fails. `ScalaTestTask.execute` waits for the suite's `Status`, for an asynchronous suite too, before it returns to Mill's loop.
 
@@ -292,7 +293,8 @@ sequenceDiagram
 
 These interleavings must be safe:
 
-- **The worker of the failed suite takes classes before the queue is drained.** The plugin reads the event log at intervals of 10 ms, so this worker can take several. It runs none of them, and records each as not run, so each is shown once as not run (`SPECIFICATION-SCENARIOS.md` S-031).
+- **The worker of the failed suite takes classes before the queue is drained.** The plugin reads the event log at intervals of 10 ms, so this worker can take several. It runs none of them and, while its event log is open, records each as not run, so each is shown once as not run (`SPECIFICATION-SCENARIOS.md` S-031).
+- **A worker's event log ends before its run and before it records a failure.** `ModuleRunner` then learns that the run has failed only once the run has ended, as aborted. Unless `scalatest/test` has halted by then for another failure, no queue is drained meanwhile, and the worker can take every class left in its queue. It passes over each class and records none, so each is left out of the consolidated output (`SPECIFICATION.md` FR-007).
 - **Another worker takes a class before the queue is drained.** The class runs, and is shown with its results (FR-002).
 - **A worker takes a class as the drain deletes its file.** On Windows both the worker's move and the plugin's deletion can succeed. The worker's claim names the class, whatever became of its file, so the class is shown once, with its results.
 - **Two workers take one class, and one of them has halted.** On Windows both can succeed. The other worker's run does not record the class as not run, so the class is shown with its results.
@@ -313,6 +315,7 @@ These interleavings must be safe:
   - the work planner, the event log files and `WorkerProvider`. The provider has a queue form and a batch form. The workers of the queue form take one class at a time from class files that are laid out as Mill lays them out, in a temporary directory.
 - The test steps each worker from one event to the next, so no test waits on a clock.
 - The workers are doubles, so after a failure they write the events that a real worker would, `haltedOnFailure`, `testClassNotRun` and `RunStopped` among them, and go on taking classes without running them. The scenarios under § The worker level test that a real worker does this.
+- A worker double, of either form, can also end its event log before its run. It then goes on taking classes, neither runs nor records them, and exits normally.
 - S-012 parses its arguments with the real `PluginArgumentParser`.
 - S-013, S-014 and S-036 start from the argument value of a module, resolve it with `argumentsResolvedWith` as `ConsolidatedTest` does, and give the result to the fixture's `ScalatestCommand`. The evaluation port holds `web.it` until the failure of `core.it` is recorded, which fixes the order. The other scenarios of `ArgumentsSetByAModuleSpec` still cover the path from a `mill` command to a `ConsolidatedTest` module.
 
@@ -335,11 +338,11 @@ These interleavings must be safe:
 - **Worker ends:** a later worker dies while an earlier one is still running, and `scalatest/test` halts before the earlier one ends.
 - **`TaskDrain`,** against a temporary directory: one module and several; a file already gone; a file that cannot be deleted; a drained queue whose folder remains; and the folder `<module directory>/sandbox/test-classes`, which is left alone.
 - **`WorkerClaims`,** against a temporary directory: a class named only in `claim.log`, and a class named only in a `claim` folder.
-- **Which classes did not run:** a class that a worker took and recorded as not run, and then died; a class that a worker took before it died, and did not record, both after a failure of its own and without one (FR-004); a class that a worker took after its event log had ended (FR-005); a class that ran under a wrapper suite with another class name; a class that two workers took and one of them ran; and a batch worker that did not start. All run on the in-memory fixture.
+- **Which classes did not run:** a class that a worker took and recorded as not run, and then died; a class that a worker took before it died, and did not record, both after a failure of its own and without one (FR-004); a class that a worker passed over after its event log had ended, for a worker of the queue form and of the batch form (FR-007); a class that ran under a wrapper suite with another class name; a class that two workers took and one of them ran; and a batch worker that did not start. All run on the in-memory fixture.
 - **`haltedOnFailure`:** the emitter writes it once, straight after the first failure's event, and not where a suite had already requested a stop. The codec writes and reads the event.
-- **`testClassNotRun`:** the emitter writes it for each test class that comes after the run's `haltedOnFailure` event, and for none where a suite requested the stop. The codec writes and reads the event.
+- **`testClassNotRun`:** while the event log is open, the emitter writes it for each test class that comes after the run's `haltedOnFailure` event, and for none where a suite requested the stop. The codec writes and reads the event.
 - **Why a test did not run:** a test below a nested suite whose abort is the first failure of the run keeps today's outcome; a test left unrun by a worker that died after its run halted on a failure is not run; and an ignored test that the run did not reach stays ignored.
-- **An event log that ends before its run (`SPECIFICATION.md` FR-005):** with the argument, a run starts no test class after one whose structure cannot be read, and the build tool is still told that the class aborted. A run whose event log could not be written stops too, and the normal end of an event log requests no stop.
+- **An event log that ends before its run (`SPECIFICATION.md` FR-006):** with the argument, a run starts no test class after one whose structure cannot be read, and the build tool is still told what that class aborted with. A run whose event log could not be written stops before its next test class, and stops at once where the event that could not be encoded or written is its first failure. The normal end of an event log requests no stop.
 - **The runner argument:** the JVM's `Framework` accepts it with an event log file and refuses it without one; every other parser refuses it.
 - **Distributed tests:** with the emitter on, a run returns where a stop keeps a distributed test and a distributed nested suite from starting. With the emitter off, `SuiteRunner` still leaves the `Status` of each incomplete.
 - **`RandomTestOrder`:** with the emitter on, a suite starts no queued test once a test has failed, and its run returns. With the emitter off, a stop that such a suite requests leaves its queued tests to run.

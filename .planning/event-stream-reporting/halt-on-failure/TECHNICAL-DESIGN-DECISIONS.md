@@ -72,7 +72,7 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 
 **Reasoning** The emitter takes each event as it is sent, before any sorting. ScalaTest already reads the shared `Stopper` before each test class and before each test that it has yet to come to, so a stopped run lets Mill's loop end normally without running anything more.
 
-**Costs** A run that has had a failure is always reported as stopped, even where nothing was left to run. The emitter, which otherwise only writes the event log, also affects which tests run, and ScalaTest must read the `Stopper` again for tests that it distributes, chains or defers.
+**Costs** A run in which a suite has failed, and whose event log records the run's end, is reported as stopped even where nothing was left to run. The emitter, which otherwise only writes the event log, also affects which tests run, and ScalaTest must read the `Stopper` again for tests that it distributes, chains or defers.
 
 **Settled by** per conversation
 

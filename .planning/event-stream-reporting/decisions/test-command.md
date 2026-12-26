@@ -332,17 +332,30 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## Under `--halt-on-failure`, a run that has had a failure starts no further test or test class.
+## Under `--halt-on-failure`, a run stops after its first failure.
 
 **Alternatives**
 
 - Letting the failed test class run to its end shows all its failures, but a long class that fails early delays the result.
 - Letting a test worker run the rest of its test classes after one has failed starts work after a failure is known.
+- Stopping a run at the moment its test event log ends can keep a suite whose structure cannot be read from aborting with the exception that the build tool must be told.
 
-**Reasoning** A test class that has failed has already given the answer the user waits for, so neither its remaining tests nor its worker's remaining test classes are worth starting (`../SPECIFICATION.md` R-191).
+**Reasoning** A test class that has failed has already given the answer the user waits for, so neither its remaining tests nor its worker's remaining test classes are worth starting (`../SPECIFICATION.md` R-191). A run whose test event log has ended before the run is always aborted (R-102), so it has failed too, and no result of a later test class could be shown. Such a run finishes the test class that it is on.
 
 **Costs** A test class with several failing tests may show only the first of them.
 
 **Settled by** per conversation
+
+---
+
+## Under `--halt-on-failure`, a test class that a run passes over after its test event log has ended is not shown as *not run*.
+
+**Alternatives** Showing such a class as *not run* needs a record that the class did not start, and once the test event log has ended nothing records which of the classes that the test worker took had run.
+
+**Reasoning** A test class that a test worker took before it died, and of which its run recorded nothing, is not shown as *not run* either, for want of the same record.
+
+**Costs** The test worker goes on taking test classes until `scalatest/test` halts or none is left, so many classes can be missing from what is shown as *not run*. Only the aborted run tells the reader so.
+
+**Settled by** [`--halt-on-failure` - A test worker stops its run at its first failure](https://github.com/jamesgorman2/scalatest/issues/473).
 
 ---

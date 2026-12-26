@@ -78,7 +78,7 @@ How a node ended. Succeeded, failed, canceled and ignored belong to tests alone;
 _Avoid_: Result, status, verdict
 
 **Not run**:
-The outcome of what did not start because `scalatest/test` had halted on a failure: a module, a test class of a module that started, or a suite, scope or test of a test class that started. It always has a reason, *halt on failure*, and is never itself a failure.
+The outcome of what did not start because `scalatest/test` had halted on a failure: a module, a test class of a module that started, or a suite, scope or test of a test class that started. It does not cover a test class that a run passed over after its test event log had ended. It always has a reason, *halt on failure*, and is never itself a failure.
 _Avoid_: Skipped, withheld, ignored
 _Context_: A module, test class, suite, scope or test of the consolidated output; not the reason *not run* with which a suite, scope or test that never ran for a reason other than `--halt-on-failure` is aborted; not an ignored test, which stays ignored where the run did not reach it
 
@@ -187,7 +187,7 @@ The test classes one evaluation of `scalatest/test` is to run for one module, ea
 _Avoid_: Test plan, class list, expected tests
 
 **Halt on failure**:
-What `scalatest/test` does under `--halt-on-failure`: once it learns of a failure, it starts no new work and waits for what is running. A run that has had a failure of its own also starts nothing more. A run *halted on a failure* where its own first failure, and not a suite's request, stopped it.
+What `scalatest/test` does under `--halt-on-failure`: once it learns of a failure, it starts no new work and waits for what is running. A run also stops after its own first failure. A run *halted on a failure* where its own first failure, and not a suite's request, stopped it.
 _Avoid_: Stop, abort, fail fast; *halt* as a noun
 _Context_: `scalatest/test` and its runs; a suite can also stop its run, without a failure
 

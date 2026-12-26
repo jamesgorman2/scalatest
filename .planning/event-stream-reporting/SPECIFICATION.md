@@ -116,10 +116,11 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 The requirements below use these terms:
 
 - A suite, scope or test *ran* where an event that ScalaTest sends to its reporters reports it or a node below it.
-- A run *has had a failure* once it has reported a failed or canceled test, or an aborted suite.
-- A run *halts on a failure* where `--halt-on-failure` is given and the run stops at its first failure. A run that a suite had stopped before then does not halt on a failure.
+- A run *has had a failure* once it has reported a failed or canceled test, or an aborted suite, or once its test event log has ended although the run has not.
+- A run *halts on a failure* where `--halt-on-failure` is given and the run's test event log records that the run stopped at its first failure. A run that a suite had stopped before then does not halt on a failure.
 - A test is *ignored* where its suite marks it as ignored, whether or not the run reaches the test. An ignored test has the outcome ignored.
-- A module, or a test class of a module that started, is *not run* where it did not start because of `--halt-on-failure`. The suite of such a test class is *not run* too.
+- A run *passes over* a test class where the class's turn to start in the run comes and the run does not start it.
+- A module, or a test class of a module that started, is *not run* where it did not start because of `--halt-on-failure`, other than a test class that a run passed over after the run's test event log had ended. The suite of a test class that is *not run* is *not run* too.
 - A suite, scope or test of a test class that started is *not run* where all of these hold:
   - it never ran, and is neither attributed nor ignored;
   - its run halted on a failure before its test class ended;
@@ -209,7 +210,7 @@ Requirements:
 - R-053b Where neither the arguments of `scalatest/test` nor a selected test module's `testArgsDefault` include a suite matcher, `scalatest/test` runs the module's test classes that it starts in the same way as Mill's `testForked` runs a module's test classes.
 - R-185 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` does not start any further check, module's tests or test worker, and attempts to keep every queued test class from starting.
 - R-190 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` waits for what is running to finish.
-- R-191 Where `--halt-on-failure` is given, a run that has had a failure (§ Outcomes and durations) does not start any further test or test class.
+- R-191 Where `--halt-on-failure` is given, a run that has had a failure (§ Outcomes and durations) does not start any further test class or, where its first failure is a failed or canceled test or an aborted suite, any further test.
 - R-192 Where `--halt-on-failure` is given, a running test worker whose run has not had a failure (§ Outcomes and durations) finishes the test class it is on or, in a module that sets `testBatchFrameworkTasks`, every test class it was given.
 - R-174 `scalatest/test` does not start any process to run the tests of a selected test module that has no test class to run.
 - R-056b A selected test module may compile and run without waiting for any other test module whose compilation it does not depend on

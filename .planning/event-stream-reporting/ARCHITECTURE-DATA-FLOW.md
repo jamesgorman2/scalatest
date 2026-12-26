@@ -104,16 +104,17 @@ The queue of each active module is drained:
 - The worker of a fork group in a module that sets `testBatchFrameworkTasks` has no queue. Unless such a worker has had a failure of its own, it runs its whole class list (R-192).
 - A queued test class can very occasionally still start, because a worker that has had no failure of its own claims it before the plugin deletes its file, or because Windows does not let the file be deleted. Such a class is reported with its real results, not as *not run*.
 
-A worker that has had a failure runs nothing more:
+A worker that has had a failure stops:
 
 - Each test worker stops its own run, because `scalatest/test` gave it the argument `--worker-halt-on-failure` (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin).
-- A worker that has had a failure goes on claiming classes from its queue until the queue is empty. The worker does not run those classes, and its run records each one as not run. A batch worker goes through the rest of its class list in the same way.
+- A worker that has had a failure goes on claiming classes from its queue until the queue is empty. The worker does not run those classes, and its run records each one as not run while its test event log is open. A batch worker goes through the rest of its class list in the same way.
+- A worker whose failure is that its run's test event log ended first finishes the test class that it is on. `scalatest/test` learns of that failure only as the worker ends. Unless `scalatest/test` has halted by then for another failure, it has not drained the queue, so the worker can claim every class that is left there. The run records none of them.
 
 What did not start is recorded:
 
 - Each module whose tests did not start because `scalatest/test` had halted is ended as *not run*, with no start time and no failure (R-186), except where the nested evaluation threw before Mill started the module's task. Mill then gives no results, so the plugin cannot tell a module that did not start for that reason from a module whose own upstream task failed. Such a module gets the failure above that names the root.
 - Once the workers of a module that started have ended, the plugin records as *not run* (R-186) each of the module's test classes that did not run. A test class did not run where the run of every started worker that took it recorded the class as not run. A class that no started worker took meets this condition. A worker took each class that it claimed or, for a batch worker, each class in its list. The files that the plugin deleted do not decide this, because on Windows a delete and a claim of one file can both succeed.
-- Each suite, scope and test that a failed test class did not start is *not run* too (R-186). The consolidation library finds these suites, scopes and tests from the run's event stream.
+- Each suite, scope and test that a failed test class did not start is *not run* too, where the run recorded that it halted on that failure (R-186). The consolidation library finds these suites, scopes and tests from the run's event stream.
 
 ```mermaid
 flowchart LR
