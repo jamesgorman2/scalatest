@@ -208,10 +208,10 @@ Each change acts only with the emitter on. With the emitter off, a run behaves a
 
 In every other case the node keeps today's reason. Where the worker died after the event, the rule is the same, because the node could no longer have started. A test that its suite marks as ignored stays ignored.
 
-**Recording** (`testresults/state/ModuleStateBuilder`, `ModuleState`) (`SPECIFICATION-SCENARIOS.md` S-008, S-009, S-018). `ModuleStateBuilder` gains two methods:
+**Recording** (`testresults/state/ModuleStateBuilder`, `ModuleState`) (`SPECIFICATION-SCENARIOS.md` S-008, S-009, S-018). `ModuleStateBuilder` gains the two methods below, each of which records the reason halt on failure. Each throws in the cases that `../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record states for it, and where the module or the consolidation has ended.
 
-- One ends a module that has not started, with the outcome not run and the reason halt on failure (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record). It also throws where the module or the consolidation has ended.
-- One adds the test classes of a started module that did not run, and records each with the reason halt on failure (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record). It does not end the module or give the module an outcome. It also throws where the module or the consolidation has ended.
+- One ends a module that has not started, with the outcome not run.
+- One adds the test classes of a started module that did not run. It does not end the module or give the module an outcome.
 
 `ModuleState` holds those test classes apart from its runs, sorted by class name. Each is a class name and a reason, not a suite of a run, because no run constructed it.
 

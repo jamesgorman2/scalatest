@@ -32,8 +32,8 @@ trait ModuleStateBuilder extends AddIO {
   def failedToStart(message: String): Unit
 
   /**
-   * Ends a module that the build tool did not start because of a failure elsewhere. The module's outcome is then not
-   * run, with the reason halt on failure. It records the module's end time and no start time.
+   * Ends a module that the build tool did not start because of a failure elsewhere, with the outcome `NotRun` and the
+   * reason `HaltOnFailure`. Records the module's end time and no start time.
    *
    * @throws java.lang.IllegalStateException if the module has started, a failure is attached to the module, the module
    *                                         has ended or the consolidation has ended
@@ -41,8 +41,8 @@ trait ModuleStateBuilder extends AddIO {
   def endAsNotRun(): Unit
 
   /**
-   * Adds test classes of the module that did not run, with the reason halt on failure. A class added more than once is
-   * kept once. Does not end the module or give it an outcome.
+   * Adds the module's test classes that did not run, each with the reason `HaltOnFailure`. A class added more than once
+   * is kept once. Does not end the module or give it an outcome.
    *
    * @throws java.lang.IllegalStateException if the module has not started, the module has ended or the consolidation
    *                                         has ended

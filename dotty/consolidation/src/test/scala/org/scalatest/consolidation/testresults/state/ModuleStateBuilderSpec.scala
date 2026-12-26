@@ -228,7 +228,7 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
     }
 
     "given test classes that did not run" should {
-      "hold them by class name, each with the reason halt on failure" in {
+      "hold them in class name order, each with the reason halt on failure" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.start()
@@ -245,7 +245,7 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
         module.addTestClassesNotRun(classes("samples.StackSuite"))
         consolidation.state.coreTest.testClassesNotRun.map(_.className) shouldBe classes("samples.StackSuite")
       }
-      "add no run, not end and have no outcome" in {
+      "stay open, with no run and no outcome" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.start()

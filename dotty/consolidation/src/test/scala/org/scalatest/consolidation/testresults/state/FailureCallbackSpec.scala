@@ -77,7 +77,7 @@ final class FailureCallbackSpec extends AnyWordSpec with should.Matchers with St
       runOfCoreGiven(consolidation, completedRunWhereAddsEndedWith("TestSucceeded")*)
       callsDuring(consolidation)(consolidation.module(core).end()) shouldBe 1
     }
-    "be called as a module ends as not run before its run" in {
+    "be called as a module with an open run ends as not run" in {
       val consolidation = started()
       runOfCoreGiven(consolidation, "run: RunStarting")
       callsDuring(consolidation)(consolidation.module(core).endAsNotRun()) shouldBe 1
