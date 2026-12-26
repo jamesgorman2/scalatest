@@ -1,0 +1,144 @@
+package org.scalatest.mill
+
+import org.scalatest.consolidation.Worker
+import org.scalatest.events.TestClassName
+import org.scalatest.mill.output.RunnerOutputCapture
+import org.scalatest.mill.workers.WorkerExit
+import org.scalatest.mill.workers.WorkerLauncher
+import scala.concurrent.Future
+import scala.concurrent.Promise
+
+/**
+ * A test worker without a process, which a test steps from one event to the next. Each step returns once everything that
+ * follows from it is over, such as the recording of the event.
+ *
+ * @param source  where the worker gets its test classes
+ * @param testsOf give the names of a test class's tests, in order
+ * @param onExit  called once the worker has exited
+ */
+private[mill] final class InMemoryTestWorker(
+    val worker: Worker,
+    val directory: os.Path,
+    source: TestClassSource,
+    testsOf: TestClassName => Seq[String],
+    threads: SteppedThreads,
+    onExit: () => Unit
+) extends WorkerLauncher {
+
+  import InMemoryTestWorker.RunningTestClass
+
+  val eventLog: SteppedEventLog = new SteppedEventLog(threads)
+
+  private val exit: Promise[WorkerExit] = Promise()
+
+  private var tryStart: Option[() => Boolean] = None
+
+  private var hasStarted: Boolean = false
+
+  private var running: Option[RunningTestClass] = None
+
+  private var started: Vector[TestClassName] = Vector.empty
+
+  private var time: Long = 0
+
+  /** Launch the worker. It starts only once the test starts it, as a worker does once Mill gives it a job. */
+  def launch(eventLogFile: os.Path, output: RunnerOutputCapture, tryStart: () => Boolean): Future[WorkerExit] = {
+    threads.change { this.tryStart = Some(tryStart) }
+    exit.future
+  }
+
+  def testClassesTaken: Set[TestClassName] = source.taken
+
+  /** The test classes that the worker has started, in order. */
+  def testClassesStarted: Seq[TestClassName] = started
+
+  def hasExited: Boolean = exit.isCompleted
+
+  /** Start the worker's process. Give whether it started. Where it did not, the worker has exited. */
+  def start(): Boolean = {
+    val mayStart = threads.change(tryStart).getOrElse(throw new IllegalStateException(s"$directory has no launched worker"))
+    require(!hasStarted && !hasExited, s"the worker of $directory has already been started")
+    hasStarted = mayStart() && source.takeFirst()
+    if (hasStarted) write(EventLogs.runStarted, EventLogs.runStarting(testCount = 0)(nextTime()))
+    else exitWith(WorkerExit.NotStarted)
+    hasStarted
+  }
+
+  /** Take the next test class and start it. Give whether there was one. */
+  def startNextTestClass(): Boolean = {
+    require(hasStarted && !hasExited && running.isEmpty, s"the worker of $directory cannot start a test class now")
+    val taken = source.takeNext()
+    taken.foreach { name =>
+      val tests = testsOf(name)
+      val log = new SuiteEventLog(name.value, tests)
+      running = Some(RunningTestClass(log, waiting = tests, started = Nil))
+      started :+= name
+      write(log.structure, log.suiteStarting(nextTime()))
+    }
+    taken.nonEmpty
+  }
+
+  /** Start the next test of the running test class. Give its name. */
+  def startNextTest(): String = {
+    val testClass = runningTestClass
+    val test = testClass.waiting.headOption.getOrElse(throw new IllegalStateException(s"no test is waiting in $directory"))
+    running = Some(testClass.copy(waiting = testClass.waiting.tail, started = testClass.started :+ test))
+    write(testClass.eventLog.testStarting(test)(nextTime()))
+    test
+  }
+
+  /** End a started test of the running test class, which succeeds. */
+  def succeed(test: String): Unit = endTest(test)(_.testSucceeded(test))
+
+  /** End a started test of the running test class, which fails. */
+  def fail(test: String): Unit = endTest(test)(_.testFailed(test, s"$test failed"))
+
+  /** Let each test of the running test class that has not ended succeed, then complete the class. */
+  def finishTestClass(): Unit = {
+    runningTestClass.started.foreach(succeed)
+    while (runningTestClass.waiting.nonEmpty) succeed(startNextTest())
+    write(runningTestClass.eventLog.suiteCompleted(nextTime()))
+    running = None
+  }
+
+  /** Start the worker if it has not started, let every test class that it still gets finish, then let it exit. */
+  def runToEnd(): Unit =
+    if (hasStarted || start()) {
+      if (running.nonEmpty) finishTestClass()
+      while (startNextTestClass()) finishTestClass()
+      write(EventLogs.runCompleted(nextTime()), EventLogs.runEndedCompleted)
+      exitWith(WorkerExit.WithResult)
+    }
+
+  private def runningTestClass: RunningTestClass =
+    running.getOrElse(throw new IllegalStateException(s"no test class is running in $directory"))
+
+  private def endTest(test: String)(event: SuiteEventLog => Long => String): Unit = {
+    val testClass = runningTestClass
+    require(testClass.started.contains(test), s"the test $test is not running in $directory")
+    running = Some(testClass.copy(started = testClass.started.filterNot(_ == test)))
+    write(event(testClass.eventLog)(nextTime()))
+  }
+
+  private def exitWith(workerExit: WorkerExit): Unit = {
+    exit.success(workerExit)
+    onExit()
+    threads.awaitRest()
+  }
+
+  private def write(lines: String*): Unit = eventLog.write(lines*)
+
+  private def nextTime(): Long = {
+    time += 1
+    time
+  }
+}
+
+private[mill] object InMemoryTestWorker {
+
+  /**
+   * @param waiting the tests that have not started
+   * @param started the tests that have started and not ended
+   */
+  private final case class RunningTestClass(eventLog: SuiteEventLog, waiting: Seq[String], started: Seq[String])
+}
