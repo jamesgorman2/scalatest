@@ -69,8 +69,6 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
 
   val tasks: Seq[Task[?]] = Seq(check, compile)
 
-  private val directory: os.Path = settings.moduleTestOutputRoot / name.value
-
   private var isCompiled: Boolean = false
 
   private var latestTestRun: Option[Task[Unit]] = None
@@ -89,28 +87,41 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
 
   def testClassesStarted: Seq[TestClassName] = testWorkers.flatMap(_.testClassesStarted)
 
+  def testClassesTaken: Set[TestClassName] = testWorkers.flatMap(_.testClassesTaken).toSet
+
+  /** The test worker that is running the test class. */
+  def workerRunning(testClass: TestClassName): InMemoryTestWorker =
+    testWorkers.find(_.testClassRunning.contains(testClass)).getOrElse(throw new IllegalStateException(s"no test worker is running ${ testClass.value }"))
+
   private final class Runnable(runArguments: RunArguments) extends RunnableModule {
 
     def name: ModuleName = InMemorySelectedModule.this.name
 
     def tasks: Seq[Task[?]] = InMemorySelectedModule.this.tasks
 
+    val outputDirectory: os.Path = settings.moduleTestOutputRoot / name.value
+
     def testRun(consolidation: ConsolidationStateBuilder, hasHalted: () => Boolean): Task[Unit] = {
       val task: Task[Unit] = Task.Anon {
         compile()
-        runTests(consolidation, runArguments, hasHalted)
+        runTests(consolidation, runArguments, outputDirectory, hasHalted)
       }
       threads.locked { latestTestRun = Some(task) }
       task
     }
   }
 
-  private def runTests(consolidation: ConsolidationStateBuilder, runArguments: RunArguments, hasHalted: () => Boolean): Result[Unit] = {
+  private def runTests(
+      consolidation: ConsolidationStateBuilder,
+      runArguments: RunArguments,
+      outputDirectory: os.Path,
+      hasHalted: () => Boolean
+  ): Result[Unit] = {
     new JvmTestModuleRunner(
       moduleName = name,
       consolidation = consolidation,
       workPlanner = _ => module.discoveryError.fold(Right(workPlan))(throw _),
-      workerProvider = workerProviderFor,
+      workerProvider = workerProviderFor(_, outputDirectory),
       runArguments = runArguments,
       workerCharset = StandardCharsets.UTF_8,
       eventLogReader = (file, addRun) => {
@@ -135,9 +146,9 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
       ForkGroupWork(ForkGroup.at(position), ForkGroupLabel.of(position, module.forkGroups.size), folder, testClasses.map(_.name))
     })
 
-  private def workerProviderFor(plan: WorkPlan): WorkerProvider =
-    if (module.testBatchFrameworkTasks) new InMemoryWorkerProvider.Batch(directory, newWorker)
-    else new InMemoryWorkerProvider.Queue(plan, directory, module.jobs, newWorker)
+  private def workerProviderFor(plan: WorkPlan, outputDirectory: os.Path): WorkerProvider =
+    if (module.testBatchFrameworkTasks) new InMemoryWorkerProvider.Batch(outputDirectory, newWorker)
+    else new InMemoryWorkerProvider.Queue(plan, outputDirectory, module.jobs, newWorker)
 
   private def newWorker(id: Worker, workerDirectory: os.Path, source: TestClassSource): InMemoryTestWorker = {
     val worker = new InMemoryTestWorker(id, workerDirectory, source, testsOf, threads, onExit = () => threads.locked { exitsToRecord += 1 })

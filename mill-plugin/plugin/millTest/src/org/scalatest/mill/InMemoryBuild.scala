@@ -89,12 +89,19 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
    * test class. Give the worker.
    */
   def startFirstTestClass(module: ModuleName): InMemoryTestWorker = {
+    val worker = launchTestWorkers(module).head
+    startTestClassIn(worker)
+    worker
+  }
+
+  /** Run the task of a module's tests, which is held, then start each of the module's test workers and a test class in it. */
+  def startTestClassInEachWorker(module: ModuleName): Unit = launchTestWorkers(module).foreach(startTestClassIn)
+
+  /** Run the task of a module's tests, which is held. Give the test workers that it launches, none of which has started. */
+  def launchTestWorkers(module: ModuleName): Seq[InMemoryTestWorker] = {
     val selected = selectedModule(module)
     run(selected.testRun)
-    val worker = selected.testWorkers.head
-    worker.start()
-    worker.startNextTestClass()
-    worker
+    selected.testWorkers
   }
 
   def failFirstTest(module: ModuleName): Unit = {
@@ -133,6 +140,11 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
       case Some(step) => close(errors ++ InMemoryBuild.resultOf(step()).left.toOption)
       case None => errors ++ Option.unless(threads.haveEnded)(nothingLeftToRun)
     }
+
+  private def startTestClassIn(worker: InMemoryTestWorker): Unit = {
+    worker.start()
+    worker.startNextTestClass()
+  }
 
   private def parsed(arguments: Seq[String]): (ConsolidationArguments, Arguments.Parsed) =
     PluginArgumentParser.default.parse(arguments).fold(throw _, identity)

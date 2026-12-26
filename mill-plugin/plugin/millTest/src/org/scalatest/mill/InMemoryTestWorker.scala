@@ -32,7 +32,7 @@ private[mill] final class InMemoryTestWorker(
 
   private var tryStart: Option[() => Boolean] = None
 
-  private var hasStarted: Boolean = false
+  private var isStarted: Boolean = false
 
   private var running: Option[RunningTestClass] = None
 
@@ -50,13 +50,25 @@ private[mill] final class InMemoryTestWorker(
 
   def testClassesStarted: Seq[TestClassName] = started
 
+  def testClassRunning: Option[TestClassName] = running.map(_.name)
+
+  /** Whether the worker has started, even if it has since exited. */
+  def hasStarted: Boolean = isStarted
+
   def hasExited: Boolean = exit.isCompleted
 
-  /** Start the worker. Give whether it started. Where it did not, it has exited. */
-  def start(): Boolean = {
+  /**
+   * Start the worker. Give whether it started. Where it did not, it has exited.
+   *
+   * @param beforeFirstTake called once the worker may start, and before it takes its first test class
+   */
+  def start(beforeFirstTake: () => Unit = () => ()): Boolean = {
     val mayStart = threads.locked(tryStart).getOrElse(throw new IllegalStateException(s"$directory has no launched worker"))
     require(!hasStarted && !hasExited, s"the worker of $directory has already been started")
-    hasStarted = mayStart() && source.takeFirst()
+    isStarted = mayStart() && {
+      beforeFirstTake()
+      source.takeFirst()
+    }
     if (hasStarted) write(EventLogs.runStarted, EventLogs.runStarting(testCount = 0)(nextTime()))
     else exitNow()
     hasStarted
@@ -69,7 +81,7 @@ private[mill] final class InMemoryTestWorker(
     taken.foreach { name =>
       val tests = testsOf(name)
       val log = new SuiteEventLog(name.value, tests.map(_.value))
-      running = Some(RunningTestClass(log, waiting = tests, started = Nil))
+      running = Some(RunningTestClass(name, log, waiting = tests, started = Nil))
       started :+= name
       write(log.structure, log.suiteStarting(nextTime()))
     }
@@ -150,5 +162,5 @@ private[mill] object InMemoryTestWorker {
    * @param waiting the tests that have not started
    * @param started the tests that have started and not ended
    */
-  private final case class RunningTestClass(eventLog: SuiteEventLog, waiting: Seq[TestName], started: Seq[TestName])
+  private final case class RunningTestClass(name: TestClassName, eventLog: SuiteEventLog, waiting: Seq[TestName], started: Seq[TestName])
 }

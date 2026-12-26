@@ -3,6 +3,7 @@ package org.scalatest.mill
 import org.scalatest.consolidation.CapturedIO
 import org.scalatest.consolidation.ForkGroup
 import org.scalatest.events.JsonValue
+import org.scalatest.events.TestClassName
 import org.scalatest.mill.JsonOutputRoot.fieldsOf
 import org.scalatest.mill.JsonOutputRoot.integerOf
 import org.scalatest.mill.JsonOutputRoot.itemsOf
@@ -29,6 +30,15 @@ private[mill] final class JsonOutputNode(fields: Map[String, JsonValue]) {
   /** Every node below this one, each before the nodes below it. */
   def descendants: Seq[JsonOutputNode] = contents.flatMap(node => node +: node.descendants)
 
+  /** The node of a test class, below this one. */
+  def suiteNode(testClass: TestClassName): JsonOutputNode =
+    descendants
+      .find(node => node.kind == "suite" && node.classNameOfLocation == testClass)
+      .getOrElse(throw new IllegalArgumentException(s"the node does not hold a suite node of ${testClass.value}"))
+
+  /** Whether this suite reported that it completed. */
+  def hasCompleted: Boolean = holds("endedAt") && outcome.isEmpty
+
   def forkGroup: Option[ForkGroup] = fields.get("forkGroup").map(position => ForkGroup.at(integerOf(position).toInt))
 
   def startedAt: Long = integerOf(field("startedAt"))
@@ -49,6 +59,8 @@ private[mill] final class JsonOutputNode(fields: Map[String, JsonValue]) {
   def holds(key: String): Boolean = fields.contains(key)
 
   def keysHeld(keys: String*): Seq[String] = keys.filter(holds)
+
+  private def classNameOfLocation: TestClassName = TestClassName(textOf(fieldsOf(field("location"))("className")))
 
   def field(key: String): JsonValue =
     fields.getOrElse(key, throw new IllegalArgumentException(s"the node does not have a field $key"))

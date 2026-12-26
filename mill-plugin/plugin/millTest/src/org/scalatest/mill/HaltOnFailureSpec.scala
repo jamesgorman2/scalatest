@@ -1,8 +1,10 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.events.TestClassName
+import org.scalatest.events.TestName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.modules.dependencies.LibraryVersion
@@ -20,9 +22,19 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
       val happenIn: InMemoryBuild => Unit
   )
 
-  private val coreTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("core.test"), TestClassName("core.LedgerSpec"))
+  private val ledger: TestClassName = TestClassName("core.LedgerSpec")
 
-  private val apiTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("api.test"), TestClassName("api.OrdersSpec"))
+  private val invoice: TestClassName = TestClassName("core.InvoiceSpec")
+
+  private val statement: TestClassName = TestClassName("core.StatementSpec")
+
+  private val orders: TestClassName = TestClassName("api.OrdersSpec")
+
+  private val refunds: TestClassName = TestClassName("api.RefundsSpec")
+
+  private val coreTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("core.test"), ledger)
+
+  private val apiTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("api.test"), orders)
 
   private val webTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("web.test"), TestClassName("web.PageSpec"))
 
@@ -106,6 +118,106 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
             theTestsShouldStart(Then, build, webTest)
           }
+        }
+      }
+    }
+
+    Rule("Once `scalatest/test` has halted, what is waiting does not start and what has not failed finishes") {
+
+      def givenTheBackground(build: InMemoryBuild): Unit = {
+        Given("Priya is running `scalatest/test` on `core.test` and `api.test`, halting on failure")
+        build.startScalatestTestHaltingOnFailure("core.test", "api.test", "-fJ", report.toString)
+        build.runChecks()
+      }
+
+      Seq((coreTest, invoice), (apiTest, orders)).foreach { (module, testClass) =>
+        Scenario(s"A running test class that has not failed finishes: `${ testClass.value }`") {
+          InMemoryBuild.within(coreTest.copy(forkGroups = Seq(testClasses(invoice, ledger)), jobs = 2), apiTest) { build =>
+            givenTheBackground(build)
+
+            Given("`core.test` is running the test classes `core.LedgerSpec` and `core.InvoiceSpec`")
+            build.startTestClassInEachWorker(coreTest.name)
+            testClassesRunningIn(build, coreTest) shouldBe Set(ledger, invoice)
+
+            And("`api.test` is running the test class `api.OrdersSpec`")
+            build.startTestClassInEachWorker(apiTest.name)
+            testClassesRunningIn(build, apiTest) shouldBe Set(orders)
+
+            whenATestOfTheLedgerFails(build)
+
+            theTestClassShouldFinish(build, module, testClass)
+          }
+        }
+      }
+
+      Scenario("A waiting test class of another running module does not start") {
+        InMemoryBuild.within(coreTest, apiTest.copy(forkGroups = Seq(testClasses(orders, refunds)))) { build =>
+          givenTheBackground(build)
+
+          Given("`api.test` is running the test class `api.OrdersSpec`")
+          build.startTestClassInEachWorker(apiTest.name)
+          testClassesRunningIn(build, apiTest) shouldBe Set(orders)
+
+          theTestClassIsWaiting(build, apiTest, refunds)
+
+          whenATestFails(build, coreTest)
+
+          theTestClassShouldNotStart(build, apiTest, refunds)
+        }
+      }
+
+      Scenario("A waiting test class of the module that failed does not start") {
+        InMemoryBuild.within(coreTest.copy(forkGroups = Seq(testClasses(invoice, ledger, statement)), jobs = 2), apiTest) { build =>
+          givenTheBackground(build)
+
+          Given("`core.test` is running the test classes `core.LedgerSpec` and `core.InvoiceSpec`, each in a test worker of its own")
+          build.startTestClassInEachWorker(coreTest.name)
+          testClassesRunningIn(build, coreTest) shouldBe Set(ledger, invoice)
+
+          theTestClassIsWaiting(build, coreTest, statement)
+
+          whenATestOfTheLedgerFails(build)
+
+          theTestClassShouldNotStart(build, coreTest, statement)
+        }
+      }
+
+      Scenario("A fork group without a running test worker does not start") {
+        InMemoryBuild.within(coreTest, apiTest.copy(forkGroups = Seq(testClasses(orders), testClasses(refunds)))) { build =>
+          givenTheBackground(build)
+
+          Given("`api.test` has two fork groups")
+          def workersOf(forkGroup: Int): Seq[InMemoryTestWorker] =
+            build.selectedModule(apiTest.name).testWorkers.filter(_.worker.forkGroup == ForkGroup.at(forkGroup))
+
+          And("only the first fork group has a running test worker")
+          build.startFirstTestClass(apiTest.name)
+          Seq(0, 1).map(workersOf(_).map(_.hasStarted)) shouldBe Seq(Seq(true), Seq(false))
+
+          whenATestFails(build, coreTest)
+
+          Then("no test worker of the second fork group should start")
+          build.finish()
+          workersOf(1).map(_.hasStarted) shouldBe Seq(false)
+        }
+      }
+
+      Scenario("A running test worker that was given all its test classes at once runs them all") {
+        InMemoryBuild.within(coreTest, apiTest.copy(forkGroups = Seq(testClasses(orders, refunds)), testBatchFrameworkTasks = true)) { build =>
+          givenTheBackground(build)
+
+          Given("`api.test` sets `testBatchFrameworkTasks`")
+
+          And("the test worker of `api.test` was given the test classes `api.OrdersSpec` and `api.RefundsSpec`")
+          build.startTestClassInEachWorker(apiTest.name)
+          build.selectedModule(apiTest.name).testClassesTaken shouldBe Set(orders, refunds)
+
+          And("the test worker is running `api.OrdersSpec`")
+          testClassesRunningIn(build, apiTest) shouldBe Set(orders)
+
+          whenATestFails(build, coreTest)
+
+          theTestClassShouldFinish(build, apiTest, refunds)
         }
       }
     }
@@ -214,6 +326,35 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
   private def moduleNodeIn(build: InMemoryBuild, module: InMemoryTestModule): JsonOutputNode =
     JsonOutputRoot.read(build.textOf(report)).moduleNode(module.name)
+
+  private def testClasses(names: TestClassName*): Seq[InMemoryTestClass] = names.map(InMemoryTestClass(_, tests = Seq(TestName("the only test"))))
+
+  private def testClassesRunningIn(build: InMemoryBuild, module: InMemoryTestModule): Set[TestClassName] =
+    build.selectedModule(module.name).testWorkers.flatMap(_.testClassRunning).toSet
+
+  private def theTestClassIsWaiting(build: InMemoryBuild, module: InMemoryTestModule, testClass: TestClassName): Unit = {
+    And(s"the test class `${ testClass.value }` is waiting")
+    build.selectedModule(module.name).testClassesTaken should not contain testClass
+  }
+
+  private def whenATestOfTheLedgerFails(build: InMemoryBuild): Unit = {
+    When("a test of `core.LedgerSpec` fails")
+    val worker = build.selectedModule(coreTest.name).workerRunning(ledger)
+    worker.fail(worker.startNextTest())
+  }
+
+  private def theTestClassShouldNotStart(build: InMemoryBuild, module: InMemoryTestModule, testClass: TestClassName): Unit = {
+    Then(s"`${ testClass.value }` should not start")
+    build.finish()
+    build.selectedModule(module.name).testClassesStarted should not contain testClass
+  }
+
+  /** An in-memory test worker finishes each class that it starts, so only the output shows whether `scalatest/test` let it. */
+  private def theTestClassShouldFinish(build: InMemoryBuild, module: InMemoryTestModule, testClass: TestClassName): Unit = {
+    Then(s"`${ testClass.value }` should finish")
+    build.finish()
+    moduleNodeIn(build, module).suiteNode(testClass).hasCompleted shouldBe true
+  }
 
   private def whenATestFails(build: InMemoryBuild, module: InMemoryTestModule): Unit = {
     When(s"a test of `${ module.name.value }` fails")

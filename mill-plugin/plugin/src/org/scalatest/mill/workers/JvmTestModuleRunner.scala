@@ -26,7 +26,7 @@ import scala.util.control.NonFatal
  * @param eventLogReader give the reader of an event log file, which adds a run once the file exists
  * @param awaitExit      call the function it is given, which waits for the next worker to exit and gives that worker
  * @param hasHalted      whether `scalatest/test` has halted. `RunnableModule.testRun` states what then happens to the
- *                       module.
+ *                       module and to its workers.
  */
 private[mill] final class JvmTestModuleRunner(
   moduleName:     ModuleName,
@@ -113,7 +113,7 @@ private[mill] final class JvmTestModuleRunner(
       output.addTo(run)
       run
     }
-    ScalaTestWorker.start(module, launcher.worker, eventLogReader(eventLogFile, addRun), output, mayStart = () => true) { tryStart =>
+    ScalaTestWorker.start(module, launcher.worker, eventLogReader(eventLogFile, addRun), output, mayStart = () => !hasHalted()) { tryStart =>
       launcher.launch(eventLogFile, output, tryStart)
     }
   }

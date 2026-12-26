@@ -67,13 +67,13 @@ private[mill] object SelectedModule {
 
     lazy val tasks: Seq[Task[?]] = Seq(check, inputs)
 
-    private lazy val outputDirectory: os.Path = settings.moduleTestOutputRoot / os.SubPath(name.value)
-
     private final class Runnable(runArguments: RunArguments) extends RunnableModule {
 
       def name: ModuleName = Impl.this.name
 
       def tasks: Seq[Task[?]] = Impl.this.tasks
+
+      val outputDirectory: os.Path = settings.moduleTestOutputRoot / os.SubPath(name.value)
 
       def testRun(consolidation: ConsolidationStateBuilder, hasHalted: () => Boolean): Task[Unit] =
         Task.Anon {

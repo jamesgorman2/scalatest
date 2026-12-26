@@ -12,6 +12,9 @@ private[mill] trait RunnableModule {
   /** The module's own tasks, as in [[SelectedModule.tasks]]. */
   def tasks: Seq[Task[?]]
 
+  /** The folder of the files of the module's test workers, which holds the queues of its fork groups. */
+  def outputDirectory: os.Path
+
   /**
    * Give a new task that runs the module's tests, and fails where they fail. Where `scalatest/test` has halted before the
    * tests start, the task starts none of them. It then ends the module as not run, and succeeds, except that:
@@ -19,6 +22,8 @@ private[mill] trait RunnableModule {
    *  - a module that has a failure of its own ends as failed, and the task fails;
    *  - where `scalatest/test` halts during the module's test discovery, a module that has no test class to run ends as if
    *    `scalatest/test` had not halted: with the outcome no tests matched, or as failed because no tests returned.
+   *
+   * Where `scalatest/test` halts after the tests start, the task starts no further test worker.
    *
    * @param consolidation the consolidation that takes the module's results
    * @param hasHalted     whether `scalatest/test` has halted

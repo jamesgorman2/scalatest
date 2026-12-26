@@ -11,17 +11,23 @@ final class TestsStartedAfterAFailureSpec extends AnyFreeSpec with should.Matche
 
   private val coreTestWhoseDiscoveryRunsOutOfMemory: InMemoryTestModule = coreTest.copy(discoveryError = Some(new OutOfMemoryError("Java heap space")))
 
-  private val apiTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("api.test"), TestClassName("api.OrdersSpec"))
+  private val orders: TestClassName = TestClassName("api.OrdersSpec")
+
+  private val apiTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("api.test"), orders)
+
+  private val report: os.SubPath = os.sub / "report.json"
 
   private val webTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("web.test"), TestClassName("web.PageSpec"))
 
   /** Check the modules, then hold the task that runs each one's tests. */
   private def withHeldTestRunsOf[A](modules: InMemoryTestModule*)(test: InMemoryBuild => A): A =
     InMemoryBuild.within(modules*) { build =>
-      build.startScalatestTestHaltingOnFailure(modules.map(_.name.value)*)
+      build.startScalatestTestHaltingOnFailure(modules.map(_.name.value) ++ Seq("-fJ", report.toString)*)
       build.runChecks()
       test(build)
     }
+
+  private def apiTestNodeIn(build: InMemoryBuild): JsonOutputNode = JsonOutputRoot.read(build.textOf(report)).moduleNode(apiTest.name)
 
   "`scalatest/test`, halting on failure," - {
     "where it has halted before a module compiles" - {
@@ -33,6 +39,33 @@ final class TestsStartedAfterAFailureSpec extends AnyFreeSpec with should.Matche
           build.finish()
 
           (web.hasCompiled, web.testClassesStarted) shouldBe ((true, Nil))
+        }
+      }
+    }
+
+    "where a test worker takes a test class just before the queues are drained" - {
+      "shows the class with its results" in {
+        withHeldTestRunsOf(coreTest, apiTest) { build =>
+          val worker = build.launchTestWorkers(apiTest.name).head
+          worker.start()
+          build.failFirstTest(coreTest.name)
+          (worker.testClassesTaken, worker.testClassesStarted) shouldBe ((Set(orders), Nil))
+          build.finish()
+
+          apiTestNodeIn(build).suiteNode(orders).hasCompleted shouldBe true
+        }
+      }
+    }
+
+    "where the queues are drained after a test worker is allowed to start, and before it takes a test class" - {
+      "runs no test class in the worker, and does not fail its run" in {
+        withHeldTestRunsOf(coreTest, apiTest) { build =>
+          val worker = build.launchTestWorkers(apiTest.name).head
+          worker.start(beforeFirstTake = () => build.failFirstTest(coreTest.name))
+          build.finish()
+
+          (worker.hasStarted, worker.testClassesStarted) shouldBe ((true, Nil))
+          apiTestNodeIn(build).runs.map(_.failed) shouldBe Seq(false)
         }
       }
     }
