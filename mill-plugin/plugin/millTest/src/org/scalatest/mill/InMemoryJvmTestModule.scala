@@ -29,9 +29,7 @@ import org.scalatest.mill.workers.WorkerExit
 import org.scalatest.mill.workers.WorkerLauncher
 import org.scalatest.mill.workers.WorkerProvider
 import scala.collection.mutable
-import scala.concurrent.Await
 import scala.concurrent.Future
-import scala.concurrent.duration.Duration
 import scala.concurrent.duration.DurationInt
 
 /**
@@ -42,12 +40,14 @@ import scala.concurrent.duration.DurationInt
  *                       written.
  * @param runArguments   the ScalaTest arguments of the module's runs
  * @param workerCaptured whether each worker runs inside the capture of its output
+ * @param beforeWait     called each time the runner is about to wait for a worker to exit
  */
 private[mill] final class InMemoryJvmTestModule(
     workPlan: Either[WorkPlanFailure, WorkPlan],
     launchesOf: ForkGroupWork => Seq[Launch],
     runArguments: RunArguments = InMemoryJvmTestModule.unfiltered,
-    workerCaptured: Boolean = true
+    workerCaptured: Boolean = true,
+    beforeWait: () => Unit = () => ()
 ) {
 
   private val name: ModuleName = ModuleName("core.test")
@@ -67,6 +67,8 @@ private[mill] final class InMemoryJvmTestModule(
 
   def failures: Seq[String] = state.attachments.failures
 
+  def onFailure(function: () => Unit): Unit = consolidation.onFailure(function)
+
   /** Run the module's tests, then end the consolidation. */
   def run(): Unit = {
     val runner = new JvmTestModuleRunner(
@@ -77,7 +79,10 @@ private[mill] final class InMemoryJvmTestModule(
       runArguments,
       StandardCharsets.UTF_8,
       (path, addRun) => new EventLogReader(eventLogs.getOrElseUpdate(path, InMemoryEventLogFile()), addRun, _ => true, 1.millis),
-      exit => Await.result(exit, Duration.Inf)
+      nextToExit => {
+        beforeWait()
+        nextToExit()
+      }
     )
     given signaler: Signaler = ThreadSignaler
     failAfter(5.seconds)(runner.run())

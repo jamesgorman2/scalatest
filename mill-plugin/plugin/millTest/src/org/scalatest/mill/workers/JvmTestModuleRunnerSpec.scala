@@ -21,6 +21,7 @@ import org.scalatest.mill.arguments.RunArguments
 import org.scalatest.mill.workers.WorkPlanFailure.ForkGroupsShareFolders
 import org.scalatest.wordspec.AnyWordSpec
 import scala.concurrent.Future
+import scala.concurrent.Promise
 
 final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
@@ -89,6 +90,40 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
           module.folder / "group-0" / "worker-0" / JvmTestModuleRunner.eventLogFileName,
           module.folder / "group-0" / "worker-1" / JvmTestModuleRunner.eventLogFileName
         )
+      }
+    }
+
+    "a later worker dies while an earlier one is still running" should {
+      "report the failure before the earlier worker ends" in {
+        val earlierExit = Promise[WorkerExit]()
+        val laterExit = Promise[WorkerExit]()
+        val earlierWorker: Launch = { file =>
+          file.append(EventLogs.completedRun)
+          earlierExit.future
+        }
+        val module = new InMemoryJvmTestModule(
+          planOf(2),
+          work => Seq(if (work == forkGroupAt(0)) earlierWorker else _ => laterExit.future),
+          beforeWait = () => laterExit.trySuccess(WorkerExit.WithoutResult)
+        )
+        // Only the report of the failure ends the earlier worker, so the module's run ends only if that report comes first.
+        module.onFailure(() => earlierExit.trySuccess(WorkerExit.WithResult))
+        failuresOnceRun(module) shouldBe Seq("Worker 0 of fork group 1 ended before its run started")
+      }
+    }
+
+    "a worker runs to its end on the calling thread" should {
+      "record its end before launching the next worker" in {
+        var failuresAtNextLaunch = Seq.empty[String]
+        lazy val module: InMemoryJvmTestModule = withWorkerPerForkGroup(
+          Launch.exiting(WorkerExit.WithoutResult),
+          file => {
+            failuresAtNextLaunch = module.failures
+            completedRunWithNoSuite(file)
+          }
+        )
+        module.run()
+        failuresAtNextLaunch shouldBe Seq("Worker 0 of fork group 0 ended before its run started")
       }
     }
 

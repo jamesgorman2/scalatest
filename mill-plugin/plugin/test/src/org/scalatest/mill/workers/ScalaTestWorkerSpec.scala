@@ -1,6 +1,7 @@
 package org.scalatest.mill.workers
 
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicReference
 import org.scalatest.concurrent.Eventually
 import org.scalatest.concurrent.Signaler
@@ -25,10 +26,8 @@ import org.scalatest.mill.output.RunnerOutputCapture
 import org.scalatest.time.Seconds
 import org.scalatest.time.Span
 import org.scalatest.wordspec.AnyWordSpec
-import scala.concurrent.Await
 import scala.concurrent.Future
 import scala.concurrent.Promise
-import scala.concurrent.duration.Duration
 import scala.concurrent.duration.DurationInt
 
 final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Eventually with TimeLimits {
@@ -69,7 +68,13 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
       (worker, millStartsProcess.get())
     }
 
-    def awaitEnd(worker: ScalaTestWorker): Unit = failAfter(patienceConfig.timeout)(worker.awaitEnd(exit => Await.result(exit, Duration.Inf)))
+    def awaitEnd(worker: ScalaTestWorker): Unit =
+      failAfter(patienceConfig.timeout) {
+        val exited = new CountDownLatch(1)
+        worker.onExit(() => exited.countDown())
+        exited.await()
+        worker.recordEnd()
+      }
 
     def awaitReaderEnd(): Unit = failAfter(patienceConfig.timeout)(reader.awaitEnd())
 
@@ -289,6 +294,15 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
         val fixture = new WorkerFixture(InMemoryEventLogFile.holding(completedRun))
         fixture.runToEnd(Future.failed(new IllegalStateException("claim log unreadable")))
         noException should be thrownBy writeStdout(fixture.output, "late\n")
+      }
+    }
+  }
+
+  "Recording a worker's end" when {
+    "the worker has not exited" should {
+      "throw, naming the worker" in {
+        val worker = new WorkerFixture().startWithoutMillStartingItsProcess(unendingWorker)
+        the[IllegalStateException] thrownBy worker.recordEnd() should have message "worker 0 of fork group 1 has not exited"
       }
     }
   }

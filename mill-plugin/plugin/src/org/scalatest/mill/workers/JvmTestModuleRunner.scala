@@ -10,8 +10,7 @@ import org.scalatest.mill.modules.moduleNamed
 import org.scalatest.mill.output.RunnerOutputCapture
 
 import java.nio.charset.Charset
-import scala.concurrent.{Await, Future}
-import scala.concurrent.duration.Duration
+import java.util.concurrent.LinkedBlockingQueue
 import scala.util.{Failure, Success, Try}
 import scala.util.control.NonFatal
 
@@ -25,7 +24,7 @@ import scala.util.control.NonFatal
  * @param runArguments   the ScalaTest arguments of the module's runs
  * @param workerCharset  the charset of the workers' output
  * @param eventLogReader give the reader of an event log file, which adds a run once the file exists
- * @param awaitExit      wait for a worker to exit
+ * @param awaitExit      call the function it is given, which waits for the next worker to exit and gives that worker
  */
 private[mill] final class JvmTestModuleRunner(
   moduleName:     ModuleName,
@@ -35,7 +34,7 @@ private[mill] final class JvmTestModuleRunner(
   runArguments:   RunArguments,
   workerCharset:  Charset,
   eventLogReader: (os.Path, () => RunStateBuilder) => EventLogReader,
-  awaitExit:      Future[WorkerExit] => WorkerExit,
+  awaitExit:      (() => ScalaTestWorker) => ScalaTestWorker,
 ) {
 
   private val module: ModuleStateBuilder = consolidation.module(moduleName)
@@ -61,8 +60,24 @@ private[mill] final class JvmTestModuleRunner(
     val provider = workerProvider(plan)
     val workers = plan.forkGroups.flatMap(workersFor(provider, _))
     module.start()
-    workers.map(start).foreach(_.awaitEnd(awaitExit))
+    runToEnd(workers)
   }
+
+  /** Launch the workers, and record each one's end in the order in which they exit. */
+  private def runToEnd(workers: Seq[WorkerLauncher]): Unit = {
+    val exited = new LinkedBlockingQueue[ScalaTestWorker]
+    val endedDuringLaunches = workers.map { launcher =>
+      val worker = start(launcher)
+      worker.onExit(() => exited.put(worker))
+      // A worker that ran on this thread has already exited, and its failure must be known before the next one starts.
+      recordEndsOfExited(exited)
+    }.sum
+    (endedDuringLaunches until workers.size).foreach(_ => awaitExit(() => exited.take()).recordEnd())
+  }
+
+  /** Record the end of each worker in the queue, without waiting for another to exit. Gives how many there were. */
+  private def recordEndsOfExited(exited: LinkedBlockingQueue[ScalaTestWorker]): Int =
+    Iterator.continually(Option(exited.poll())).takeWhile(_.isDefined).flatten.tapEach(_.recordEnd()).size
 
   private def workersFor(provider: WorkerProvider, work: ForkGroupWork): Seq[WorkerLauncher] =
     Try(provider.workersFor(work)) match {
@@ -142,7 +157,7 @@ private[mill] object JvmTestModuleRunner {
       runArguments = runArguments,
       workerCharset = RunnerOutputCapture.nativeCharset(sys.props.get),
       eventLogReader = EventLogReader.from,
-      awaitExit = exit => ctx.fork.blocking(Await.result(exit, Duration.Inf)),
+      awaitExit = nextToExit => ctx.fork.blocking(nextToExit()),
     )
   }
 }

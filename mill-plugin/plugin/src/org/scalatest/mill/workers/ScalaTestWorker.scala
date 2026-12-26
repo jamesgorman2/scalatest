@@ -7,7 +7,7 @@ import org.scalatest.mill.output.RunnerOutputCapture
 
 import java.util.concurrent.ExecutionException
 import scala.concurrent.{ExecutionContext, Future}
-import scala.util.{Failure, Success, Try}
+import scala.util.{Failure, Success}
 import scala.util.control.NonFatal
 
 /** A test worker that has been launched, with the reader of its event log and the capture of its output. */
@@ -19,13 +19,16 @@ private[mill] final class ScalaTestWorker private (
   output: RunnerOutputCapture,
 ) {
 
+  /** Call `function` when the worker exits, or at once, on the calling thread, where it already has. */
+  def onExit(function: () => Unit): Unit = exit.onComplete(_ => function())(using ExecutionContext.parasitic)
+
   /**
-   * Wait for the worker to exit, then end its run.
+   * Record how the worker ended, and end its run.
    *
-   * @param awaitExit wait for a worker to exit
+   * @throws java.lang.IllegalStateException if the worker has not exited
    */
-  def awaitEnd(awaitExit: Future[WorkerExit] => WorkerExit): Unit = {
-    val exited = Try(awaitExit(exit))
+  def recordEnd(): Unit = {
+    val exited = exit.value.getOrElse(throw new IllegalStateException(s"${id.description} has not exited"))
     // A worker that Mill ran outside its `WorkerTaskCtx` did not start the reader. Its event log can still be read.
     val ranUncaptured = exited.toOption.exists(_.startedProcess) && reader.start()
     reader.close()
