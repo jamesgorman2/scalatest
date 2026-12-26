@@ -68,7 +68,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
       (worker, millStartsProcess.get())
     }
 
-    def awaitEnd(worker: ScalaTestWorker): Unit =
+    def recordEndOnceExited(worker: ScalaTestWorker): Unit =
       failAfter(patienceConfig.timeout) {
         val exited = new CountDownLatch(1)
         worker.onExit(() => exited.countDown())
@@ -79,7 +79,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
     def awaitReaderEnd(): Unit = failAfter(patienceConfig.timeout)(reader.awaitEnd())
 
     def runToEnd(launch: => Future[WorkerExit]): Unit = {
-      awaitEnd(start(launch))
+      recordEndOnceExited(start(launch))
       endConsolidation()
     }
 
@@ -266,7 +266,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
         val worker = fixture.start(exit.future)
         fixture.append(completedRun)
         exit.success(WorkerExit.WithResult)
-        fixture.awaitEnd(worker)
+        fixture.recordEndOnceExited(worker)
         fixture.endConsolidation()
         fixture.runsAdded shouldBe 1
         fixture.outputWithoutSummaryLine shouldBe Seq("[core.test]")
@@ -277,7 +277,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
     "the worker started a process without starting its event log reader, as where it ran on the calling thread uncaptured" should {
       "read the worker's run once it has ended, and attach a failure naming the worker to the run" in {
         val fixture = new WorkerFixture(InMemoryEventLogFile.holding(completedRun))
-        fixture.awaitEnd(fixture.startWithoutMillStartingItsProcess(exitedWithResult))
+        fixture.recordEndOnceExited(fixture.startWithoutMillStartingItsProcess(exitedWithResult))
         fixture.endConsolidation()
         fixture.runsAdded shouldBe 1
         fixture.outputWithoutSummaryLine shouldBe Seq(
@@ -325,7 +325,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
         fixture.readerThreads shouldBe 1
         fixture.append(completedRun)
         exit.success(WorkerExit.WithResult)
-        fixture.awaitEnd(worker)
+        fixture.recordEndOnceExited(worker)
         fixture.runsAdded shouldBe 1
       }
     }
@@ -333,13 +333,13 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
     "it may not start" should {
       "start no event log reader, adding neither a run nor a failure" in {
         val fixture = new WorkerFixture(InMemoryEventLogFile.holding(completedRun))
-        fixture.awaitEnd(fixture.startWhereItMayNot())
+        fixture.recordEndOnceExited(fixture.startWhereItMayNot())
         fixture.runsAdded shouldBe 0
         fixture.state.failed shouldBe false
       }
     }
 
-    "it finds its fork group's queue empty and ends at once, before scalatest/test waits for it" should {
+    "it finds its fork group's queue empty and ends at once, and the worker's end is not yet recorded" should {
       "end its event log reader then, adding neither a run nor a failure" in {
         val fixture = new WorkerFixture()
         val exit = Promise[WorkerExit]()
@@ -347,13 +347,13 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
         fixture.readerThreads shouldBe 1
         exit.success(WorkerExit.NotStarted)
         eventually(fixture.readerThreads shouldBe 0)
-        fixture.awaitEnd(worker)
+        fixture.recordEndOnceExited(worker)
         fixture.runsAdded shouldBe 0
         fixture.state.failed shouldBe false
       }
     }
 
-    "its process ends before its run starts, before scalatest/test waits for it" should {
+    "its process ends before its run starts, and the worker's end is not yet recorded" should {
       "end its event log reader then" in {
         val fixture = new WorkerFixture()
         val exit = Promise[WorkerExit]()
@@ -363,7 +363,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
       }
     }
 
-    "its process starts, then it throws, as where it runs on the calling thread, before scalatest/test waits for it" should {
+    "its process starts, then it throws, as where it runs on the calling thread, and the worker's end is not yet recorded" should {
       "end its event log reader then" in {
         val fixture = new WorkerFixture()
         fixture.start(throw new IllegalStateException("claim log unreadable"))
@@ -384,11 +384,11 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
       }
     }
 
-    "Mill starts its process only once scalatest/test has waited for it" should {
+    "Mill starts its process after the worker's end has been recorded" should {
       "start no event log reader" in {
         val fixture = new WorkerFixture(InMemoryEventLogFile.holding(completedRun))
         val (worker, millStartsProcess) = fixture.startWithMillStartingItsProcessLater(Future.failed(new IllegalStateException("claim log unreadable")))
-        fixture.awaitEnd(worker)
+        fixture.recordEndOnceExited(worker)
         millStartsProcess()
         fixture.awaitReaderEnd()
         fixture.runsAdded shouldBe 0
@@ -398,7 +398,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
     "it ends without Mill having started its process" should {
       "start no event log reader" in {
         val fixture = new WorkerFixture(InMemoryEventLogFile.holding(completedRun))
-        fixture.awaitEnd(fixture.startWithoutMillStartingItsProcess(Future.failed(new IllegalStateException("claim log unreadable"))))
+        fixture.recordEndOnceExited(fixture.startWithoutMillStartingItsProcess(Future.failed(new IllegalStateException("claim log unreadable"))))
         fixture.runsAdded shouldBe 0
       }
     }

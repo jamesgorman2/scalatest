@@ -112,6 +112,22 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
+    "a worker exits on a thread that has been interrupted" should {
+      "record its end" in {
+        val exit = Promise[WorkerExit]()
+        def exitInterrupted(): Unit = {
+          Thread.currentThread.interrupt()
+          exit.success(WorkerExit.WithoutResult)
+        }
+        val module = new InMemoryJvmTestModule(
+          planOf(1),
+          _ => Seq(_ => exit.future),
+          beforeWait = () => new Thread(() => exitInterrupted()).start()
+        )
+        failuresOnceRun(module) shouldBe Seq("Worker 0 of fork group 0 ended before its run started")
+      }
+    }
+
     "a worker runs to its end on the calling thread" should {
       "record its end before launching the next worker" in {
         var failuresAtNextLaunch = Seq.empty[String]
