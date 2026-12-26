@@ -10,10 +10,10 @@ private[mill] trait TaskEvaluator {
    * Evaluate the tasks. Give what the evaluation throws, such as where a task throws a fatal error, as a `Left`.
    *
    * @param logger        take the output of the tasks, and of every task upstream of them
-   * @param onTaskFailure called as soon as any of the tasks, or a task upstream of them, fails, and possibly again
-   *                      later. The call is on a thread of the evaluation, while other tasks can still be running, so the
-   *                      function must not wait for a task or a worker, and must not throw. A fatal error does not call
-   *                      it, and an evaluation that keeps going after a failure does not have to.
+   * @param onTaskFailure called as soon as any of the tasks, or a task upstream of them, fails, and possibly again.
+   *                      Calls can be concurrent, on different threads of the evaluation. Other tasks can still be
+   *                      running, so the function must not wait for a task or a worker, and must not throw. A fatal
+   *                      error does not call it, and an evaluation that keeps going after a failure does not have to.
    */
   def evaluate[T](tasks: Seq[Task[T]], logger: Logger, onTaskFailure: () => Unit): Either[Throwable, EvaluatedTasks[Task[?]]]
 }

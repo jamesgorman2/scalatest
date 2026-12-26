@@ -14,8 +14,8 @@ import org.scalatest.mill.SampleBuild
 
 final class MillTaskEvaluatorSpec extends AnyFreeSpec with should.Matchers {
 
-  private def signalsAFailure(failFast: Boolean, taskOf: BuildOfSingleTasks => Task[Int]): Boolean =
-    SampleBuild.within(new BuildOfSingleTasks(_)) { build =>
+  private def signalsAFailure(failFast: Boolean, taskOf: BuildWithATaskPerOutcome => Task[Int]): Boolean =
+    SampleBuild.within(new BuildWithATaskPerOutcome(_)) { build =>
       build.withEvaluator() { evaluator =>
         val signalled = new AtomicBoolean(false)
         new MillTaskEvaluator(evaluator, failFast).evaluate(Seq(taskOf(build)), Logger.DummyLogger, () => signalled.set(true))
@@ -29,10 +29,10 @@ final class MillTaskEvaluatorSpec extends AnyFreeSpec with should.Matchers {
         SampleBuild.within(new BuildWithATaskHeldUntilAFailureIsSignalled(_)) { build =>
           build.withEvaluator() { evaluator =>
             new MillTaskEvaluator(evaluator, failFast = true)
-              .evaluate(Seq(build.held, build.downstreamOfFailing), Logger.DummyLogger, () => build.failureSignalled.countDown())
+              .evaluate(Seq(build.failureSignalledWhileHeld, build.downstreamOfFailing), Logger.DummyLogger, () => build.failureSignalled.countDown())
               .toTry
               .get
-              .typedResultOf(build.held) shouldBe TaskResult.Succeeded(true)
+              .typedResultOf(build.failureSignalledWhileHeld) shouldBe TaskResult.Succeeded(true)
           }
         }
       }
@@ -60,29 +60,17 @@ private final class BuildWithATaskHeldUntilAFailureIsSignalled(workspace: os.Pat
 
   private val heldIsRunning: CountDownLatch = new CountDownLatch(1)
 
-  // Gives whether a failure was signalled before the wait timed out.
-  def held: T[Boolean] = Task {
+  def failureSignalledWhileHeld: T[Boolean] = Task {
     heldIsRunning.countDown()
     failureSignalled.await(30, TimeUnit.SECONDS)
   }
 
-  // Succeeds where `held` does not start, so that `held` cannot see a failure that came before it ran.
+  // Succeeds where `failureSignalledWhileHeld` does not start, so that it cannot see a failure that came before it ran.
   def failing: T[Boolean] = Task {
     if (heldIsRunning.await(30, TimeUnit.SECONDS)) Result.Failure("the disk is full") else Result.Success(true)
   }
 
   def downstreamOfFailing: T[Boolean] = Task { failing() }
-
-  lazy val millDiscover: Discover = Discover[this.type]
-}
-
-private final class BuildOfSingleTasks(workspace: os.Path) extends SampleBuild(workspace) {
-
-  def succeeding: T[Int] = Task { 1 }
-
-  def failing: T[Int] = Task { Result.Failure("the disk is full") }
-
-  def throwingAFatalError: T[Int] = Task { throw new OutOfMemoryError("Java heap space") }
 
   lazy val millDiscover: Discover = Discover[this.type]
 }
