@@ -336,14 +336,14 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
         val emitter = TestEventLogEmitter.appendingTo(new RejectsWrites)
         emitter.haltAtFirstFailure(stopper)
         emitter.writeRunEvent(runStarting)
-        emitter.stopRunWhereEventLogHasEnded()
+        emitter.stopRunIfHaltingOnFailureAndEventLogHasEnded()
         stopper.stopRequested shouldBe true
       }
 
       "not stop the run before its next test class while the event log is open" in {
         val run = new RunOfOneTestSuite
         run.haltAtFirstFailure()
-        run.emitter.stopRunWhereEventLogHasEnded()
+        run.emitter.stopRunIfHaltingOnFailureAndEventLogHasEnded()
         run.stopper.stopRequested shouldBe false
       }
 
