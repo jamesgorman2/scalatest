@@ -18,9 +18,8 @@ import scala.util.Using
 
 /**
  * @param buildTool            the build tool that the consolidation names
- * @param moduleResolverFrom   give what resolves a module selector to selected modules with these settings
- * @param taskEvaluator        evaluate the modules' tasks. Its fail-fast must be on exactly where the companion's
- *                             `haltOnFailure` is true.
+ * @param moduleResolverFrom   give the module resolver whose selected modules have the given settings
+ * @param taskEvaluator        evaluate the modules' tasks. Its fail-fast must match the companion's `haltOnFailure`.
  * @param now                  give the current time
  * @param outputCapture        capture the output of the command and its tasks
  * @param workspaceRoot        the root of the user's build. A relative `-f` path resolves against it.

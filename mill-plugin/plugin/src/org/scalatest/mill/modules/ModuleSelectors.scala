@@ -11,7 +11,7 @@ private[mill] type ModuleResolver = ModuleSelectorArgument => Either[ModuleSelec
 
 /**
  * @param selectors      the module selectors, in the order given
- * @param haltOnFailure  whether to run no module's tests once any module's check fails
+ * @param haltOnFailure  whether any module's failed check stops every module's tests
  * @param moduleResolver resolve each module selector
  */
 private[mill] final case class ModuleSelectors(
@@ -23,8 +23,7 @@ private[mill] final case class ModuleSelectors(
   /**
    * Fail where any selector does not resolve to a test module.
    *
-   * @param taskEvaluator evaluate the modules' checks and runs. Its fail-fast must be on exactly where
-   *                      `haltOnFailure` is true.
+   * @param taskEvaluator evaluate the modules' checks and runs. Its fail-fast must match `haltOnFailure`.
    */
   def apply(
     taskEvaluator:        TaskEvaluator,

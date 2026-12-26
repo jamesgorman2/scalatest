@@ -13,7 +13,7 @@ private[mill] type ModuleTasks = Map[ModuleName, Seq[Task[?]]]
  * @param consolidationBuilder the consolidation that takes the modules' results
  * @param moduleRunChecker     check which modules can run
  * @param moduleRunner         run the tests of the modules that can run
- * @param haltOnFailure        whether to run no module's tests once any module's check fails
+ * @param haltOnFailure        whether any module's failed check stops every module's tests
  * @param modules              the modules, sorted by name
  */
 private[mill] final class SelectedModules(
@@ -24,11 +24,7 @@ private[mill] final class SelectedModules(
   modules:              Seq[SelectedModule],
 ) {
 
-  /**
-   * Run the modules' tests, unless any selected module is not a test module. Where `haltOnFailure` is true, a module
-   * that fails to start stops every other module's tests. Where the fail-fast of `moduleRunner`'s evaluator is on, a
-   * run that fails stops any run that has not started.
-   */
+  /** Run the modules' tests, unless any selected module is not a test module. */
   def runTests(capturingLogger: ModuleTasks => Logger): Either[ScalatestCommandException, Unit] =
     moduleRunChecker.check(modules, capturingLogger) match {
       case Left(thrown) =>

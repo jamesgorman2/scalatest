@@ -34,7 +34,7 @@ private[mill] object SelectedModule {
   /**
    * What every selected module of one `scalatest/test` shares.
    *
-   * @param moduleTestOutputRoot the folder that holds the folder of each module's test workers
+   * @param moduleTestOutputRoot the folder that has a subfolder for each module's test workers
    */
   final case class Settings(
     testArguments:         Arguments.Parsed,
