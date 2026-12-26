@@ -116,7 +116,7 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 The requirements below use these terms:
 
 - A suite, scope or test *ran* where an event that ScalaTest sends to its reporters reports it or a node below it.
-- A module, or a test class of a module that started, is *not run* where `--halt-on-failure` kept `scalatest/test` from starting it. The outcome *not run* is not the reason *not run* with which a suite, scope or test is aborted.
+- A module, or a test class of a module that started, is *not run* where `scalatest/test` did not start it because of `--halt-on-failure`. The outcome *not run* is not the reason *not run* with which a suite, scope or test is aborted.
 - A node's *closing event* is the event that reports how that node ended.
 - A suite, scope or test is *opened* where an event that ScalaTest sends to its reporters reports that the node started. A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened.
 - Within a run whose execution hierarchy does not match its registration hierarchy, a registered test that never ran is *attributed* where a test that ran in the same run has the same ScalaTest test name and belongs to a suite with the same `suiteId`. A registered suite or scope that never ran is *attributed* where it has registered tests below it and all of them are attributed.
@@ -200,7 +200,7 @@ Requirements:
 - R-053a Where suite matchers match a test class of a selected test module, `scalatest/test` runs the matching test classes that it starts in the same way as Mill's `testOnly` runs the test classes that its selectors match.
 - R-053b Where neither the arguments of `scalatest/test` nor a selected test module's `testArgsDefault` include a suite matcher, `scalatest/test` runs the module's test classes that it starts in the same way as Mill's `testForked` runs a module's test classes.
 - R-185 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` does not start any further check, module's tests or test worker, and attempts to keep every queued test class from starting.
-- R-187 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` waits for what is running to finish: a running test worker finishes the test class it is on or, in a module that sets `testBatchFrameworkTasks`, every test class it was given.
+- R-187 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` waits for what is running to finish. A test class that has reported a failed or canceled test, or an aborted nested suite, does not start any further test, and its tests that are already running finish. Every other running test class runs to its end. In a module that sets `testBatchFrameworkTasks`, a running test worker runs every test class that it was given.
 - R-174 `scalatest/test` does not start any process to run the tests of a selected test module that has no test class to run.
 - R-056b A selected test module may compile and run without waiting for any other test module whose compilation it does not depend on
 - R-159 `scalatest/test` gives each selected test module a module directory.

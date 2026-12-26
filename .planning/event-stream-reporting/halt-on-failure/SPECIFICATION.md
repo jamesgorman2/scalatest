@@ -4,7 +4,7 @@ Scale: feature.
 
 ## Summary
 
-`scalatest/test` runs the tests of every selected test module, even after one has failed. On a large build, a developer who only needs to know that something is broken waits for every other test. `--halt-on-failure` makes `scalatest/test` start no further check, module's tests, test worker or waiting test class once it knows of a failure. It also makes the consolidated output show which modules and test classes did not start.
+`scalatest/test` runs the tests of every selected test module, even after one has failed. On a large build, a developer who only needs to know that something is broken waits for every other test. `--halt-on-failure` makes `scalatest/test` start no further check, module's tests, test worker or waiting test class once it knows of a failure. A test class that has failed starts no further tests. The option also makes the consolidated output show which modules and test classes did not start.
 
 ## Plan
 
@@ -12,27 +12,29 @@ Scale: feature.
 
 ## Spec documents
 
-- [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how each kind of failure begins the halt, what consults the halt before starting work, how a fork group's queue is emptied, how the consolidation library records and shows what did not start, and how the halting logic is tested in memory.
-- [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md) — why the library reports the first failure, why the queue's files are deleted without locking, why Mill's evaluation gets a port, and why the plugin learns of a failed task from Mill's progress header.
+- [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how `scalatest/test` learns of each kind of failure, how it then starts no new module-level work, how it drains the queues of the active modules, how a suite that has failed starts no further tests, how the consolidation library records and shows what did not start, and how this is tested in memory.
+- [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md) — why the library calls the plugin at each failure, why the queue's files are deleted without locking, why a suite's failure is seen in the emitter, why Mill's evaluation gets a port, and why the plugin learns of a failed task from Mill's progress header.
 
 ## Scope
 
 These terms are used throughout:
 
 - `scalatest/test` *halts on failure* where it is given `--halt-on-failure`, or where the `ConsolidatedTest` module that runs it sets `.haltOnFailure`.
-- The *halt* is what the first failure begins where `scalatest/test` halts on failure: from then on, `scalatest/test` starts no further checks or tests, and waits for what is running. A failed test begins the halt when its run reports it, not when its module ends.
+- `scalatest/test` *has halted* once it halts on failure and has learned of a failure. It learns of a failed test when the test's run reports the failure, not when the test's module ends.
 - A *failure* is either of these:
   - anything that makes a node of the consolidated output fail, such as a failed or canceled test, an aborted suite, a test worker that dies, a module that does not compile, or a check that fails;
   - a check that finds a module that `scalatest/test` cannot run.
 - A *check* is what `scalatest/test` does for each selected test module before any test starts, to find whether it can run the module. A check *fails* where it ends in an error, such as a dependency that does not resolve.
+- A test class *has failed* once it has reported a failed or canceled test, or a nested suite that aborted.
 - A test class *waits* where its module's tests have started and no test worker has taken the class.
-- *Not run* is the outcome of a test module, or of a test class of a module whose tests started, that the halt kept from starting. *Not run* is never a failure. It has a reason, which is *halt on failure*.
+- *Not run* is the outcome of a test module, or of a test class of a module whose tests started, that did not start because `scalatest/test` had halted. *Not run* is never a failure. It has a reason, which is *halt on failure*.
 
 This feature creates or changes:
 
 - **The command line.** `--halt-on-failure` is an argument of `scalatest/test`. It takes no value and goes before the `--` that starts the test arguments.
 - **The argument value of a `ConsolidatedTest` module.** The method `.haltOnFailure` takes no value.
-- **What starts after the halt.** Except as § Requirements states, no further check, module's tests, test worker or waiting test class starts. `scalatest/test` waits for whatever is already running, and then ends as it does without a halt.
+- **What starts once `scalatest/test` has halted.** Except as § Requirements states, no further check, module's tests, test worker or waiting test class starts. `scalatest/test` waits for whatever is already running, and then ends as it does without `--halt-on-failure`.
+- **A test class that has failed.** Where `scalatest/test` halts on failure, a test class that has failed starts no further tests. Its tests that are already running finish. Every other running test class runs to its end, in the same module and in others.
 - **The refusal of a module that `scalatest/test` cannot run.** Where `scalatest/test` halts on failure, the refusal names only the modules that `scalatest/test` checked.
 - **The consolidated output.** The human-readable and JSON outputs show each module and each test class that is not run, with the reason. A test class that is not run is shown under its module by its fully qualified class name. The summary line counts such a test class only in the number of suites expected. The test classes of a module that is not run are not known, so the summary line does not count them.
 - **The documentation.** `mill-plugin/README.md` describes `--halt-on-failure`, `.haltOnFailure` and the outcome *not run*, and no longer says without qualification that every selected module runs. `mill-plugin/JSON.md` and `mill-plugin/consolidated.schema.json` describe the outcome *not run* and its reason.
@@ -40,8 +42,8 @@ This feature creates or changes:
 ### Out of scope
 
 - A fatal error in Mill's own JVM, such as an `OutOfMemoryError` in a compile. It ends `scalatest/test` as it does without `--halt-on-failure`.
-- Nodes that did not start for any reason other than the halt, and nodes that started and did not finish. How the consolidated output shows them does not change.
-- Stopping a test class that is already running.
+- Modules and test classes that did not start for any reason other than that `scalatest/test` had halted, and nodes that started and did not finish. How the consolidated output shows them does not change.
+- Interrupting a test that is already running.
 - Adding `--halt-on-failure` to a `mill` command that names a `ConsolidatedTest` module. Such a command takes no further argument.
 
 ## Journeys
@@ -60,7 +62,8 @@ Test location: create mill-plugin/plugin/millTest/src/org/scalatest/mill/HaltOnF
 * `core.test` and `api.test` each have another test class waiting
 * `web.test` has not started
 * A test in the running test class of `core.test` fails
-* The running test classes of `core.test` and `api.test` should finish
+* The running test class of `core.test` should start no further tests
+* The running test class of `api.test` should finish
 * The waiting test classes should not start
 * The tests of `web.test` should not start
 * The consolidated output should show the results of the test classes that ran
@@ -126,7 +129,7 @@ Journey test: no
 # Test location: create mill-plugin/plugin/millTest/src/org/scalatest/mill/HaltOnFailureSpec.scala
 Feature: Halting on failure
 
-  Rule: The first failure that `scalatest/test` is told of halts it
+  Rule: `scalatest/test` halts once it learns of a failure
 
     Background:
       Given Priya is running `scalatest/test` on `core.test` and `web.test`, halting on failure
@@ -152,21 +155,21 @@ Feature: Halting on failure
         | a run of `core.test` reports a test as pending     |
         | `core.test` ends with the outcome no tests matched |
 
-  Rule: What is running at the halt finishes, and what is waiting does not start
+  Rule: Once `scalatest/test` has halted, what is waiting does not start and what has not failed finishes
 
     Background:
       Given Priya is running `scalatest/test` on `core.test` and `api.test`, halting on failure
 
-    Scenario Outline: S-003 A test class that is running at the halt finishes
-      Given `core.test` is running the test class `core.LedgerSpec`
+    Scenario Outline: S-003 A running test class that has not failed finishes
+      Given `core.test` is running the test classes `core.LedgerSpec` and `core.InvoiceSpec`
       And `api.test` is running the test class `api.OrdersSpec`
       When a test of `core.LedgerSpec` fails
       Then <test class> should finish
 
-      Examples: The failed test's own class, and a class of another module
-        | test class        |
-        | `core.LedgerSpec` |
-        | `api.OrdersSpec`  |
+      Examples: Another class of the failed test's module, and a class of another module
+        | test class         |
+        | `core.InvoiceSpec` |
+        | `api.OrdersSpec`   |
 
     Scenario: S-004 A waiting test class of another running module does not start
       Given `api.test` is running the test class `api.OrdersSpec`
@@ -193,18 +196,18 @@ Feature: Halting on failure
       When a test of `core.test` fails
       Then `api.RefundsSpec` should finish
 
-  Rule: The consolidated output shows what a halt kept from starting as not run
+  Rule: The consolidated output shows modules and test classes that did not start as not run
 
     Background:
       Given Priya is running `scalatest/test` on `core.test`, `api.test` and `web.test`, halting on failure
 
-    Scenario: S-008 A module that a halt kept from starting is shown as not run
+    Scenario: S-008 A module that has not started when `scalatest/test` halts is shown as not run
       Given the tests of `web.test` have not started
       When a test of `core.test` fails
       Then the consolidated output should show `web.test` as not run, with the reason halt on failure
       But the consolidated output should not show `web.test` as failed
 
-    Scenario: S-009 A test class that a halt kept from starting is shown under its module as not run
+    Scenario: S-009 A test class that is waiting when `scalatest/test` halts is shown under its module as not run
       Given `api.test` is running the test class `api.OrdersSpec`
       And the test class `api.RefundsSpec` is waiting
       When a test of `core.test` fails
@@ -216,7 +219,7 @@ Feature: Halting on failure
       When a test of `core.test` fails
       Then `scalatest/test` should fail, naming only `core.test`
 
-    Scenario: S-018 A started module whose test classes were all waiting at the halt is not shown as failed
+    Scenario: S-018 A started module whose test classes are all waiting when `scalatest/test` halts is not shown as failed
       Given the tests of `api.test` have started
       And every test class of `api.test` is waiting
       When a test of `core.test` fails
@@ -253,7 +256,7 @@ Feature: Halting on failure
       Then `scalatest/test` should refuse `tool.test`
       But `scalatest/test` should not produce any consolidated output
 
-  Rule: The user asks for the halt on the command line
+  Rule: The user asks `scalatest/test` to halt on failure on the command line
 
     Scenario Outline: S-012 `--halt-on-failure` halts `scalatest/test` however often it is given
       Given Priya is running `scalatest/test` on `core.test` and `web.test`, having given `--halt-on-failure` <times>
@@ -302,13 +305,72 @@ Feature: Arguments of `scalatest/test` set by a module
         | halting on failure |
 ```
 
+```gherkin
+# Test location: create dotty/scalatest-test/src/test/scala/org/scalatest/tools/StopSuiteOnFailureSpec.scala
+Feature: A test class that fails while halting on failure
+
+  Rule: A test class that has failed starts no further tests
+
+    Background:
+      Given Priya is running `scalatest/test` on `core.test`, halting on failure
+      And `core.test` is running the test class `core.LedgerSpec`
+
+    Scenario Outline: S-020 A test class that has failed starts no further tests
+      Given the test `closes the ledger` of `core.LedgerSpec` has not started
+      When <failure>
+      Then `closes the ledger` should not start
+
+      Examples: What makes a test class fail while it has tests left
+        | failure                                    |
+        | a test of `core.LedgerSpec` fails          |
+        | a test of `core.LedgerSpec` is canceled    |
+        | a suite nested in `core.LedgerSpec` aborts |
+
+    Scenario: S-021 A pending test lets its test class start further tests
+      Given the test `closes the ledger` of `core.LedgerSpec` has not started
+      When a test of `core.LedgerSpec` is reported as pending
+      Then `closes the ledger` should start
+
+    Scenario Outline: S-022 A test that is running when its test class fails finishes
+      Given `core.LedgerSpec` runs <tests> in parallel
+      And the test `reads the ledger` of `core.LedgerSpec` is running
+      When another test of `core.LedgerSpec` fails
+      Then `reads the ledger` should finish
+
+      Examples: Both ways of running a test class's tests in parallel
+        | tests              |
+        | its tests          |
+        | asynchronous tests |
+
+    Scenario: S-023 A test that is waiting for a thread when its test class fails does not start
+      Given `core.LedgerSpec` runs its tests in parallel
+      And the test `closes the ledger` of `core.LedgerSpec` is waiting for a thread
+      When another test of `core.LedgerSpec` fails
+      Then `closes the ledger` should not start
+
+    Scenario: S-024 A test worker that was given all its test classes at once runs the others after one has failed
+      Given the test worker of `core.test` was given the test classes `core.LedgerSpec` and `core.StatementSpec`
+      And `core.StatementSpec` has not started
+      When a test of `core.LedgerSpec` fails
+      Then `core.StatementSpec` should finish
+
+  Rule: Without `--halt-on-failure`, a test class that has failed runs its remaining tests
+
+    Scenario: S-025 Without `--halt-on-failure`, a failed test lets its test class start further tests
+      Given Priya is running `scalatest/test` on `core.test` without `--halt-on-failure`
+      And the test `closes the ledger` of `core.LedgerSpec` has not started
+      When another test of `core.LedgerSpec` fails
+      Then `closes the ledger` should start
+```
+
 ### Journey coverage
 
 | Journey | Step | Covered by |
 |---|---|---|
-| J-001 | Priya runs `scalatest/test`, halting on failure | S-012, S-017 |
+| J-001 | Priya runs `scalatest/test`, halting on failure | S-012, S-017, S-025 |
 | J-001 | A test in the running test class of `core.test` fails | S-001, S-002 |
-| J-001 | The running test classes should finish | S-003, S-007 |
+| J-001 | The running test class of `core.test` should start no further tests | S-020, S-021, S-022, S-023, S-024 |
+| J-001 | The running test class of `api.test` should finish | S-003, S-007 |
 | J-001 | The waiting test classes should not start | S-004, S-005, S-006 |
 | J-001 | The tests of `web.test` should not start | S-001 |
 | J-001 | The results of the test classes that ran are shown | existing: `EveryModuleRunsSpec`, "A test of alpha.test fails and the JSON output cannot be written" |
@@ -343,14 +405,14 @@ Feature: Arguments of `scalatest/test` set by a module
 | Epic requirement | Covered by |
 |---|---|
 | R-055 | S-012, S-013, S-014 |
-| R-056a | S-017 |
+| R-056a | S-017, S-025 |
 | R-126 | S-013, S-014 |
 | R-185 | S-001, S-002, S-004, S-005, S-006, S-011, S-015, FR-001, FR-002 |
 | R-186 | S-008, S-009, S-010, S-011, S-018, S-019, FR-002 |
-| R-187 | S-003, S-007 |
+| R-187 | S-003, S-007, S-020, S-021, S-022, S-023, S-024 |
 | R-188 | S-009 |
 
 ## Requirements
 
-- FR-001 Where Mill starts to compile a selected module after the halt, as Mill can do until the task that failed has ended, `scalatest/test` must not start that module's tests.
-- FR-002 Where a waiting test class starts after the halt, because a test worker takes the class at the moment of the halt or because Windows does not let the class's file be deleted from Mill's queue, the consolidated output must show the class with its results and not as not run.
+- FR-001 Where Mill starts to compile a selected module once `scalatest/test` has halted, as Mill can do until the task that failed has ended, `scalatest/test` must not start that module's tests.
+- FR-002 Where a waiting test class starts after a failure, because a test worker takes the class before `scalatest/test` has deleted the class's file from Mill's queue or because Windows does not let that file be deleted, the consolidated output must show the class with its results and not as not run.

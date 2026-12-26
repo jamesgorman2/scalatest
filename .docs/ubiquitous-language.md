@@ -78,7 +78,7 @@ How a node ended. Succeeded, failed, canceled and ignored belong to tests alone;
 _Avoid_: Result, status, verdict
 
 **Not run**:
-The outcome of a module that a halt kept from starting, or of a test class that a halt kept from starting in a module that did start. It always has a reason, *halt on failure*, and is never itself a failure.
+The outcome of a module that did not start because `scalatest/test` had halted on a failure, or of a test class that did not start for that reason in a module that did. It always has a reason, *halt on failure*, and is never itself a failure.
 _Avoid_: Skipped, withheld, ignored
 _Context_: A module or test class of the consolidated output; not the reason *not run* with which a suite, scope or test of a run is aborted
 
@@ -186,9 +186,9 @@ Said of a run whose event stream ends without recording how the run ended, compl
 The test classes one evaluation of `scalatest/test` is to run for one module, each either claimed (picked up to run) by one or more of the module's test processes or not yet claimed by any. It names classes only, not their nested suites, scopes or tests. Shortened to "manifest" where nothing else could be meant.
 _Avoid_: Test plan, class list, expected tests
 
-**Halt**:
-What the first failure begins under `--halt-on-failure`: from then on, `scalatest/test` starts no further checks or tests, and waits for what is running.
-_Avoid_: Stop, abort, fail fast
+**Halt on failure**:
+What `scalatest/test` does under `--halt-on-failure`: once it learns of a failure, it starts no further check, module's tests, test worker or queued test class, and waits for what is running. A test class that has failed starts no further tests.
+_Avoid_: Stop, abort, fail fast; *halt* as a noun
 _Context_: `scalatest/test`; not a run that is *stopped*
 
 **Task folder**:

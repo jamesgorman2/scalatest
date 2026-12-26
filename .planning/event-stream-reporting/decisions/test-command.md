@@ -1,12 +1,12 @@
 # Decisions: `scalatest/test` and running modules
 
-Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mill releases `scalatest/test` runs on, how it runs them and with which of a module's own arguments, on which Mill releases Mill's own test tasks and IDE launches keep their behaviour, what `--halt-on-failure` keeps from starting, and when `scalatest/test` fails, oldest first.
+Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mill releases `scalatest/test` runs on, how it runs them and with which of a module's own arguments, on which Mill releases Mill's own test tasks and IDE launches keep their behaviour, what `scalatest/test` does not start under `--halt-on-failure`, and when `scalatest/test` fails, oldest first.
 
 ## Under `scalatest/test`, each selected module's tests run as Mill's `testOnly` or `testForked` would run them.
 
 **Alternatives** Holding only which tests run and their results, and leaving their processes to each feature, is cheaper to build but breaks a build whose tests rely on Mill's fork grouping, parallelism or sandbox working directory.
 
-**Reasoning** A user who runs `scalatest/test` in place of Mill's test task expects the same tests to run in the same processes, working directory and environment (`../SPECIFICATION.md` R-053a, R-053b). There are two exceptions: a module that gives no test result ("A selected module that gives no test result fails, unless…"), and the test classes that `--halt-on-failure` keeps from starting (R-185).
+**Reasoning** A user who runs `scalatest/test` in place of Mill's test task expects the same tests to run in the same processes, working directory and environment (`../SPECIFICATION.md` R-053a, R-053b). There are two exceptions: a module that gives no test result ("A selected module that gives no test result fails, unless…"), and the tests that do not start under `--halt-on-failure` (R-185, R-187).
 
 **Costs** The plugin must take each run's output from the processes Mill's fork grouping and parallelism start, in Mill's sandbox working directory, rather than from processes it chooses because their output is easier to take, such as one worker for every module.
 
@@ -60,21 +60,24 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## Under `--halt-on-failure`, the first failure that any check, module or run reports keeps every further check, module's tests, test worker and queued test class from starting.
+## Under `--halt-on-failure`, once any check, module or run reports a failure, no further check, module's tests, test worker or queued test class starts, and a test class that has failed starts no further tests.
 
 **Alternatives**
 
 - Always running every module, without an opt-in, loses fast feedback on a large build.
 - Stopping only further modules once a module's task has failed, as Mill's fail-fast does, lets a long module that fails early run to its end, and stops nothing where the other modules have already started.
+- Letting the failed test class run to its end shows all its failures, but a long class that fails early delays the result.
+- Stopping every running test class once one has failed ends sooner, but leaves classes in which nothing failed with only part of their results.
 
-**Reasoning** The user trades coverage for speed, so once `scalatest/test` knows of a failure, no work that has yet to start is worth starting (`../SPECIFICATION.md` R-185).
+**Reasoning** The user trades coverage for speed, so once `scalatest/test` knows of a failure, no work that has yet to start is worth starting (`../SPECIFICATION.md` R-185). A test class that has failed has already given the answer the user waits for, so its remaining tests are not worth starting either (R-187).
 
-**Costs** Which modules and test classes report depends on timing again, because modules run unordered and in parallel. Mill may still start another module's compile just after the failure, and a queued test class may very occasionally still start, in which case the class is reported with its real results.
+**Costs** Which modules and test classes report depends on timing again, because modules run unordered and in parallel. Mill may still start another module's compile just after the failure, and a worker may still take a queued test class before `scalatest/test` learns of the failure, in which case the class is reported with its real results. A test class with several failing tests may show only the first of them.
 
 **Settled by**
 
 - [Which runs does one set of consolidated output cover, and how does the user start it?](https://github.com/jamesgorman2/scalatest/issues/35).
 - [Plan: `--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/455).
+- Per conversation, for a test class that has failed.
 
 ---
 
@@ -84,7 +87,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Reasoning** Mill's test task starts each module's tests on its own compile, so waiting for every compile would make `scalatest/test` slower than the task it replaces (`../SPECIFICATION.md` R-056b).
 
-**Costs** A failing compile no longer stops every test before it starts: other modules' tests may already be running, and `--halt-on-failure` stops only what has not yet started (R-185).
+**Costs** A failing compile no longer stops every test before it starts: other modules' tests may already be running, and `--halt-on-failure` lets them go on (R-185, R-187).
 
 **Settled by** [Which runs does one set of consolidated output cover, and how does the user start it?](https://github.com/jamesgorman2/scalatest/issues/35).
 
@@ -301,16 +304,16 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## What `--halt-on-failure` kept from starting is *not run*, and is not a failure.
+## A module or test class that does not start because of `--halt-on-failure` is *not run*, and is not a failure.
 
 **Alternatives**
 
 - Reporting what was not started as failed names modules in which nothing failed.
 - Reporting it as aborted, as a registered test that never ran is reported, gives an expected result and an unexpected one the same form.
 
-**Reasoning** The user asked for this work not to start, so its absence is expected, and the consolidated output shows that absence without counting it as a failure (`../SPECIFICATION.md` R-186). The failure that caused the halt already fails `scalatest/test` (R-137).
+**Reasoning** The user asked for this work not to start, so its absence is expected, and the consolidated output shows that absence without counting it as a failure (`../SPECIFICATION.md` R-186). The failure for which `scalatest/test` halted already fails it (R-137).
 
-**Costs** A reader that looks only at which nodes failed does not see that coverage is incomplete. Where a fatal error makes Mill's evaluation of the modules throw, each module that Mill never started is still given a failure, even where the halt kept the module from starting, because a fatal error behaves as it does without `--halt-on-failure`.
+**Costs** A reader that looks only at which nodes failed does not see that coverage is incomplete. Where a fatal error makes Mill's evaluation of the modules throw, each module that Mill never started is still given a failure, even where the module did not start because `scalatest/test` had halted, because a fatal error behaves as it does without `--halt-on-failure`.
 
 **Settled by** [Plan: `--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/455).
 
@@ -318,9 +321,9 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ## Under `--halt-on-failure`, a check that reports a failure stops the remaining checks, though a module that `scalatest/test` cannot run may then go unreported.
 
-**Alternatives** Finishing every check before halting names each selected module that `scalatest/test` cannot run, but starts work after a failure is known.
+**Alternatives** Finishing every check before `scalatest/test` halts names each selected module that `scalatest/test` cannot run, but starts work after a failure is known.
 
-**Reasoning** A check is work like any other, so the halt applies to it (`../SPECIFICATION.md` R-185). Finding a module that `scalatest/test` cannot run is a failure too, and `scalatest/test` is still refused for it, without any consolidated output, even where another module's check failed (R-167, R-168).
+**Reasoning** A check is work like any other, so none starts once `scalatest/test` has halted (`../SPECIFICATION.md` R-185). Finding a module that `scalatest/test` cannot run is a failure too, and `scalatest/test` is still refused for it, without any consolidated output, even where another module's check failed (R-167, R-168).
 
 **Costs** The refusal may name only the first of several modules that `scalatest/test` cannot run. A module left unchecked is *not run* instead of refused, so the user may fix one failure only to have the next `scalatest/test` refuse another module.
 
