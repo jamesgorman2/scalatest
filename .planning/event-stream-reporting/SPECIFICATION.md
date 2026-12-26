@@ -36,7 +36,7 @@ The emitter, the consolidation library and the Mill plugin cover runs on the JVM
 
 The Mill plugin runs on Mill 1.x releases no older than the one it is built against; older releases and other Mill major versions are out of scope. Every release of the Mill plugin is a release of this fork. Each release of the Mill plugin lists the Mill releases on which its integration tests passed. Each release of the Mill plugin supports exactly the Mill releases it lists, its *supported Mill releases*.
 
-A test event log's format, the consolidation library's API, the switch by which the Mill plugin turns the emitter on, the argument by which it gives a test worker the test matchers of one suite, and the JSON output's format are not promised to stay compatible across releases of this fork: any release may change them. No caller outside this fork may rely on the test event log's format, the consolidation library's API, that switch or that argument. The JSON output's format does not have a version of its own. Within one release of this fork, the consolidation library reads every test event log that the release's emitter writes.
+A test event log's format, the consolidation library's API, the runner arguments that only the Mill plugin gives to the runs it starts, and the JSON output's format are not promised to stay compatible across releases of this fork: any release may change them. No caller outside this fork may rely on the test event log's format, the consolidation library's API or those runner arguments. The JSON output's format does not have a version of its own. Within one release of this fork, the consolidation library reads every test event log that the release's emitter writes.
 
 ### Out of scope
 
@@ -44,7 +44,7 @@ A test event log's format, the consolidation library's API, the switch by which 
 - A supported way to turn the emitter on outside Mill.
 - Carrying an event's payload, or any other part of an event or throwable that the consolidated output neither shows nor uses.
 - Changing any existing ScalaTest reporter.
-- New or changed ScalaTest runner arguments, beyond the switch by which the Mill plugin turns the emitter on and the argument by which it gives a test worker the test matchers of one suite (R-179). The `-o` and `-f` arguments of `scalatest/test`, and their characters, belong to `scalatest/test`, not to ScalaTest's runner.
+- New or changed ScalaTest runner arguments, beyond those that only the Mill plugin gives to the runs it starts. The `-o` and `-f` arguments of `scalatest/test`, and their characters, belong to `scalatest/test`, not to ScalaTest's runner.
 - A consolidated HTML report; a follow-up epic.
 - A consolidated CTRF (Common Test Report Format) report; a possible later feature.
 - Build tools other than Mill.
@@ -116,11 +116,15 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 The requirements below use these terms:
 
 - A suite, scope or test *ran* where an event that ScalaTest sends to its reporters reports it or a node below it.
-- A module, a test class of a module that started, or a suite, scope or test of a test class that started, is *not run* where it did not start because of `--halt-on-failure`. A suite, scope or test of a test class that started is *not run* only where all of these hold:
-  - it never ran and is not attributed;
+- A run *has had a failure* once it has reported a failed or canceled test, or an aborted suite.
+- A run *halts on a failure* where `--halt-on-failure` is given and the run stops at its first failure. A run that a suite had stopped before then does not halt on a failure.
+- A test is *ignored* where its suite marks it as ignored, whether or not the run reaches the test. An ignored test has the outcome ignored.
+- A module, or a test class of a module that started, is *not run* where it did not start because of `--halt-on-failure`. The suite of such a test class is *not run* too.
+- A suite, scope or test of a test class that started is *not run* where all of these hold:
+  - it never ran, and is neither attributed nor ignored;
   - its run halted on a failure before its test class ended;
   - no suite above it reported that it aborted.
-- The outcome *not run* is not the reason *not run* with which a suite, scope or test that never ran for any other reason is aborted.
+- The outcome *not run* is not the reason *not run*. A suite, scope or test that never ran for a reason other than `--halt-on-failure` is aborted with the reason *not run*.
 - A node's *closing event* is the event that reports how that node ended.
 - A suite, scope or test is *opened* where an event that ScalaTest sends to its reporters reports that the node started. A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened.
 - Within a run whose execution hierarchy does not match its registration hierarchy, a registered test that never ran is *attributed* where a test that ran in the same run has the same ScalaTest test name and belongs to a suite with the same `suiteId`. A registered suite or scope that never ran is *attributed* where it has registered tests below it and all of them are attributed.
@@ -128,15 +132,15 @@ The requirements below use these terms:
 Requirements:
 
 - R-098a Every test has a recorded outcome. 
-- R-098b An execution of a scope has an outcome only when that execution is pending, aborted or *not run*.
-- R-098c A suite has an outcome only when it is the suite of a test class that is *not run*, or when an execution of the suite is aborted or *not run*.
+- R-098b A scope has an outcome only when an execution of it is pending or aborted, or when the scope is *not run*.
+- R-098c A suite has an outcome only when an execution of it is aborted, or when the suite is *not run*.
 - R-098d A run has an outcome only when the run is aborted or stopped. 
 - R-098e The root or a module has an outcome only when:
   - a failure is attached to it;
   - it is a module that has not ended when the consolidation ends;
   - it is a module that is *not run*; or
   - it is a module that has the outcome *no tests matched*, because the module gives no test result (§ Running the tests), a filter argument is given and the module has not failed for another reason.
-- R-095a A suite, scope or test that never ran, is not attributed and does not have the outcome *not run* is reported as aborted with reason *not run* where it is:
+- R-095a A suite, scope or test that never ran, and is neither attributed, ignored nor *not run*, is reported as aborted with reason *not run* where it is:
   - the suite of an assigned test class that no run ran; or
   - recorded in its run's test structure.
 - R-186 A module, test class, suite, scope or test that is *not run* has the outcome *not run* with reason *halt on failure*.
@@ -204,7 +208,9 @@ Requirements:
 - R-053a Where suite matchers match a test class of a selected test module, `scalatest/test` runs the matching test classes that it starts in the same way as Mill's `testOnly` runs the test classes that its selectors match.
 - R-053b Where neither the arguments of `scalatest/test` nor a selected test module's `testArgsDefault` include a suite matcher, `scalatest/test` runs the module's test classes that it starts in the same way as Mill's `testForked` runs a module's test classes.
 - R-185 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` does not start any further check, module's tests or test worker, and attempts to keep every queued test class from starting.
-- R-187 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` waits for what is running to finish. A test worker whose run has reported a failed or canceled test, or an aborted suite, does not start any further test or test class, and its tests that are already running finish. Every other running test worker finishes the test class it is on or, in a module that sets `testBatchFrameworkTasks`, every test class it was given.
+- R-190 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` waits for what is running to finish.
+- R-191 Where `--halt-on-failure` is given, a run that has had a failure (§ Outcomes and durations) does not start any further test or test class.
+- R-192 Where `--halt-on-failure` is given, a running test worker whose run has not had a failure (§ Outcomes and durations) finishes the test class it is on or, in a module that sets `testBatchFrameworkTasks`, every test class it was given.
 - R-174 `scalatest/test` does not start any process to run the tests of a selected test module that has no test class to run.
 - R-056b A selected test module may compile and run without waiting for any other test module whose compilation it does not depend on
 - R-159 `scalatest/test` gives each selected test module a module directory.
@@ -304,7 +310,7 @@ Requirements:
 ### A stopped run
 
 - R-101 Where a run is stopped, no node other than the run has the outcome stopped.
-- R-189 Where `--halt-on-failure` is given, a run that has reported a failed or canceled test, or an aborted suite, is stopped, unless R-102 or R-183 aborts it.
+- R-189 Where `--halt-on-failure` is given, a run that has had a failure (§ Outcomes and durations) and is not aborted is stopped.
 
 ### An aborted run
 

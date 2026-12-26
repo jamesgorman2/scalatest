@@ -26,7 +26,7 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 - Deleting or renaming the queue folder ends workers that have not listed it yet, or fails on Windows while a worker reads it.
 - Opening each file so that no other process can move it excludes workers on Windows, but only through a JDK-specific open option.
 
-**Reasoning** The runs' reports and the workers' claim files, read once the workers have ended, say which classes ran, so it does not matter whether a worker or the plugin reached a file first.
+**Reasoning** The workers' claim files and the classes that each run recorded as not run, read once the workers have ended, say which classes ran, so it does not matter whether a worker or the plugin reached a file first.
 
 **Costs** A class can very occasionally still start just after a failure, in a worker that has had no failure of its own. The plugin also depends on the layout of Mill's claim files, which Mill does not document.
 
@@ -70,9 +70,9 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 - Ending Mill's loop from inside the worker is possible only with an exception, which leaves the worker's result unwritten, so the worker looks dead.
 - A reporter around the suite's reporter, as `StopOnFailureReporter` is, gets the events of parallel tests only after ScalaTest has sorted them, so it can see a failure late.
 
-**Reasoning** The emitter takes each event as it is sent, before any sorting. ScalaTest already reads the shared `Stopper` before each test and each test class, so a stopped run lets Mill's loop end normally without running anything more.
+**Reasoning** The emitter takes each event as it is sent, before any sorting. ScalaTest already reads the shared `Stopper` before each test class and before each test that it has yet to come to, so a stopped run lets Mill's loop end normally without running anything more.
 
-**Costs** A run that has had a failure is always reported as stopped, even where nothing was left to run. A batch worker does not run its remaining test classes. The emitter, which otherwise only writes the event log, also affects which tests run.
+**Costs** A run that has had a failure is always reported as stopped, even where nothing was left to run. The emitter, which otherwise only writes the event log, also affects which tests run, and ScalaTest must read the `Stopper` again for tests that it distributes, chains or defers.
 
 **Settled by** per conversation
 
@@ -90,6 +90,18 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 
 **Costs** The event log's format gains a consolidator event that most runs never write.
 
-**Settled by** per conversation
+**Settled by** [`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454).
+
+---
+
+## A run that halted on a failure records in its event log each test class that it then did not run.
+
+**Alternatives** Inferring those classes, from the classes that a worker took and the suites that its run reported, wrongly shows some as not run: a class that ran under a wrapper suite of the user's, whose reported class name is the wrapper's, and a class that ScalaTest leaves out of a run.
+
+**Reasoning** ScalaTest already returns early for exactly those classes, and knows their names. The plugin then has one rule for every class, which needs neither how a worker ended nor which suites its run reported.
+
+**Costs** The event log's format gains a second consolidator event that most runs never write.
+
+**Settled by** [`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454).
 
 ---

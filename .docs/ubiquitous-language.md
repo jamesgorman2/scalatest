@@ -80,7 +80,7 @@ _Avoid_: Result, status, verdict
 **Not run**:
 The outcome of what did not start because `scalatest/test` had halted on a failure: a module, a test class of a module that started, or a suite, scope or test of a test class that started. It always has a reason, *halt on failure*, and is never itself a failure.
 _Avoid_: Skipped, withheld, ignored
-_Context_: A module, test class, suite, scope or test of the consolidated output; not the reason *not run* with which a suite, scope or test that never ran for any other reason is aborted
+_Context_: A module, test class, suite, scope or test of the consolidated output; not the reason *not run* with which a suite, scope or test that never ran for a reason other than `--halt-on-failure` is aborted; not an ignored test, which stays ignored where the run did not reach it
 
 **Ran**:
 A suite, scope or test ran where an event that ScalaTest sends to its reporters reports it or a node below it.
@@ -187,9 +187,9 @@ The test classes one evaluation of `scalatest/test` is to run for one module, ea
 _Avoid_: Test plan, class list, expected tests
 
 **Halt on failure**:
-What `scalatest/test` does under `--halt-on-failure`: once it learns of a failure, it starts no further check, module's tests, test worker or queued test class, and waits for what is running. A test worker that has had a failure of its own runs nothing more, and its run ends stopped.
+What `scalatest/test` does under `--halt-on-failure`: once it learns of a failure, it starts no new work and waits for what is running. A run that has had a failure of its own also starts nothing more. A run *halted on a failure* where its own first failure, and not a suite's request, stopped it.
 _Avoid_: Stop, abort, fail fast; *halt* as a noun
-_Context_: `scalatest/test`; not a run that is *stopped*
+_Context_: `scalatest/test` and its runs; a suite can also stop its run, without a failure
 
 **Task folder**:
 The folder Mill gives a task to write its files in.

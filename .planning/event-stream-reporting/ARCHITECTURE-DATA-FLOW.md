@@ -100,20 +100,20 @@ No new module-level work starts:
 
 The queue of each active module is drained:
 
-- The plugin deletes the unclaimed class files from every fork group's queue. A worker that has had no failure of its own then finishes the test class it is on and ends normally (R-187).
-- The worker of a fork group in a module that sets `testBatchFrameworkTasks` has no queue. Unless it has had a failure of its own, it runs its whole class list (R-187).
+- The plugin deletes the unclaimed class files from every fork group's queue. A worker that has had no failure of its own then finishes the test class it is on and ends normally (R-192).
+- The worker of a fork group in a module that sets `testBatchFrameworkTasks` has no queue. Unless such a worker has had a failure of its own, it runs its whole class list (R-192).
 - A queued test class can very occasionally still start, because a worker that has had no failure of its own claims it before the plugin deletes its file, or because Windows does not let the file be deleted. Such a class is reported with its real results, not as *not run*.
 
 A worker that has had a failure runs nothing more:
 
-- Each test worker does this itself, because `scalatest/test` gave it the argument `--worker-halt-on-failure` (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin). The failed suite's running tests finish (R-187), and the run ends as stopped (R-189).
-- The worker goes on claiming classes from its queue, without running them, until the queue is empty. A batch worker goes through the rest of its class list in the same way.
+- Each test worker stops its own run, because `scalatest/test` gave it the argument `--worker-halt-on-failure` (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin).
+- A worker that has had a failure goes on claiming classes from its queue until the queue is empty. The worker does not run those classes, and its run records each one as not run. A batch worker goes through the rest of its class list in the same way.
 
 What did not start is recorded:
 
 - Each module whose tests did not start because `scalatest/test` had halted is ended as *not run*, with no start time and no failure (R-186), except where the nested evaluation threw before Mill started the module's task. Mill then gives no results, so the plugin cannot tell a module that did not start for that reason from a module whose own upstream task failed. Such a module gets the failure above that names the root.
-- Once the workers of a module that started have ended, the plugin records as *not run* (R-186) each of the module's test classes that no run reported, except one that a worker took which had no failure of its own or did not end normally. A batch worker that started took every class in its list. The runs' reports and the workers' claims decide this, not which files the plugin deleted, because on Windows a delete and a claim of one file can both succeed.
-- Each suite, scope and test that a failed test class did not start is *not run* too (R-186). The consolidation library finds these from the run's event stream.
+- Once the workers of a module that started have ended, the plugin records as *not run* (R-186) each of the module's test classes that did not run. A test class did not run where the run of every started worker that took it recorded the class as not run. A class that no started worker took meets this condition. A worker took each class that it claimed or, for a batch worker, each class in its list. The files that the plugin deleted do not decide this, because on Windows a delete and a claim of one file can both succeed.
+- Each suite, scope and test that a failed test class did not start is *not run* too (R-186). The consolidation library finds these suites, scopes and tests from the run's event stream.
 
 ```mermaid
 flowchart LR
@@ -180,6 +180,7 @@ flowchart LR
   - What the process wrote to stdout and stderr still reaches the library through process capture.
   - A process that dies before any run exists in it writes nothing to a test event log; the plugin attaches to the process's module a failure that holds the output captured from its streams (R-097b).
   - Reporting each class the dead worker was assigned that no run reported, from the test manifest (`ARCHITECTURE-MODULES.md` § Mill plugin, Test manifest), is not built yet (`ROADMAP.md` feature 8). On the JVM:
-    - a queue worker claims one class at a time, so its one such class is the last one it claimed before it died;
+    - a queue worker claims one class at a time, so a worker whose run had not stopped has at most one such class, the last one it claimed before it died;
+    - a queue worker whose run had stopped can have several such classes, because it went on claiming classes without running them. A class that its run recorded as not run is *not run* (above), and is not such a class;
     - a batch worker was assigned the class list `scalatest/test` gave it, so every class in that list that no run reported is such a class.
   - Except where `scalatest/test` has halted (above), each class that no worker claimed stays in its fork group's queue, and is to be reported as not run (`SPECIFICATION.md` R-095a; `ROADMAP.md` feature 8). A module that sets `testBatchFrameworkTasks` does not leave any class in a queue.

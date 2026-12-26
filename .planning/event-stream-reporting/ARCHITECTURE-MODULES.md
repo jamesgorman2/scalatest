@@ -45,7 +45,7 @@ Every artifact the fork's sbt build publishes, scalactic and the style artifacts
   - The decoder yields each ScalaTest event as a member of the decoded event family, one class per `org.scalatest.events` class, containing what the event log carries of that event (`decisions/architecture-test-event-log.md` "Core's decoder yields each ScalaTest event as a member of a decoded event family…").
 - **Runner argument definition** — the one definition of the runner argument's spelling and syntax (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin). Core's own argument parsing reads the argument through it.
 - **Suite test argument** — the argument that applies a `-t` or `-z` to one suite of a run (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin). Only the JVM `Framework` accepts it. For the suite it names, `Framework` runs each test that a suite test argument for that suite, or a `-t` or `-z` that applies to every suite, selects.
-- **Argument that makes a worker halt on failure** — the argument with which a run starts no further test or test class once it has had a failure (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin). Only the JVM `Framework` accepts it. The emitter then requests a stop of the `Stopper` that the run's suites share, and writes the `haltedOnFailure` event. It is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)).
+- **Argument that makes a worker halt on failure** — the argument with which a JVM run starts no further test or test class once it has had a failure (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin). It is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)).
 - **Argument parser** — `ArgumentParser`, in package `org.scalatest.arguments`. Each runner parses its arguments with a parser list built from `ArgumentParser.default`, into one typed record, `Arguments.Parsed`. It runs in Mill's JVM on a module's ScalaTest arguments and on the test arguments of `scalatest/test` (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library).
 
 ## Consolidation library
@@ -82,7 +82,7 @@ Its own components are:
     - the root: `Aborted`, or none.
 
     `Aborted` carries its cause, `AbortCause`. `NotRun` carries its reason, which decides how the node is reported and whether it failed:
-    - With the reason *halt on failure*, which any of these nodes can have, the node is reported as *not run* with that reason, and `NotRun` is not a failing outcome (R-186). The reason that `NotRun` carries is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)).
+    - With the reason *halt on failure*, which a module, the suite of a test class, or a suite, scope or test in a run can have, the node is reported as *not run* with that reason, and `NotRun` is not a failing outcome (R-186). The reason that `NotRun` carries is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)).
     - With any other reason, which only a suite, scope or test in a run has, the node is reported as aborted with reason *not run*, and has failed (R-095a).
   - A run takes its outcome from the first of these rules that applies:
     1. The run is still open, and its module or the consolidation has ended: `Aborted` with cause `NotEnded` (`SPECIFICATION.md` R-183), whatever the run reported.
