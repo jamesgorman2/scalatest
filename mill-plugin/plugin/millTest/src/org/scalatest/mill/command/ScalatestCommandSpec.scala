@@ -123,7 +123,7 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
             val command = new ScalatestCommand(
               buildTool = BuildTool("Mill", "1.3.1"),
               moduleResolverFrom = settings => MillModuleResolver.from(evaluator, new SelectedModule.Impl(_, settings)),
-              taskEvaluator = new MillTaskEvaluator(evaluator, failFast = false),
+              taskEvaluator = new MillTaskEvaluator(evaluator),
               now = () => Instant.now(),
               outputCapture = new OutputCapture(console.log, StandardCharsets.UTF_8),
               workspaceRoot = build.workspace,

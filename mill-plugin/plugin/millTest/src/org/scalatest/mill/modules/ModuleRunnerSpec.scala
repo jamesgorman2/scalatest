@@ -21,7 +21,7 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
         SampleBuild.within(new BuildWhoseLibTestDiscoveryThrows(_)) { build =>
           val consolidation = SelectedModulesConsolidation.start(Nil)
           build.withEvaluator() { evaluator =>
-            val taskEvaluator = new MillTaskEvaluator(evaluator, failFast = true)
+            val taskEvaluator = new MillTaskEvaluator(evaluator)
             val runnable = SampleSelectedModule.readyToRun(build.lib.test, build.workspace, taskEvaluator)
             new ModuleRunner(taskEvaluator, consolidation, haltOnFailure = true).run(Seq(runnable), _ => Logger.DummyLogger)
           }
@@ -39,7 +39,7 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
           val consolidation = SelectedModulesConsolidation.start(Nil)
           val runnable = new ModuleWhoseTestRunFailsAfterItEnded(ModuleName("lib.test"))
           build.withEvaluator() { evaluator =>
-            new ModuleRunner(new MillTaskEvaluator(evaluator, failFast = true), consolidation, haltOnFailure = true).run(Seq(runnable), _ => Logger.DummyLogger)
+            new ModuleRunner(new MillTaskEvaluator(evaluator), consolidation, haltOnFailure = true).run(Seq(runnable), _ => Logger.DummyLogger)
           } shouldBe Right(())
 
           val state = consolidation.state

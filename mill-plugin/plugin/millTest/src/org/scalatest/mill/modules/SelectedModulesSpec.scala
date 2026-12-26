@@ -55,7 +55,7 @@ final class SelectedModulesSpec extends AnyFreeSpec with should.Matchers {
           haltOnFailure = haltOnFailure,
           moduleResolver = MillModuleResolver.from(evaluator, SampleSelectedModule.of(_, sampleBuild.workspace))
         )
-        val result = moduleSelectors(new MillTaskEvaluator(evaluator, failFast = haltOnFailure), consolidation).flatMap(_.runTests(_ => Logger.DummyLogger))
+        val result = moduleSelectors(new MillTaskEvaluator(evaluator), consolidation).flatMap(_.runTests(_ => Logger.DummyLogger))
         (result, consolidation.state.modules)
       }
     }
@@ -77,11 +77,15 @@ final class SelectedModulesSpec extends AnyFreeSpec with should.Matchers {
 
   "Selected modules that halt on a failure" - {
     "where a module's check fails" - {
-      "run no module's tests, and end every other module as not run, whether or not it was checked" in {
-        val (result, modules) = run(new BuildWhoseLibTestCheckFails(_), Seq("__.test"), haltOnFailure = true)
+      "still check the next module, and end a module that can run as not run" in {
+        val (result, modules) = run(new BuildWhoseLibAndUtilTestChecksFail(_), Seq("__.test"), haltOnFailure = true)
         result shouldBe Right(())
-        failuresOf(modules) shouldBe Seq(appTest -> Nil, libTest -> Seq("lib.test.testArgsDefault the arguments are lost"), utilTest -> Nil)
-        notRun(modules) shouldBe Seq(appTest, utilTest)
+        failuresOf(modules) shouldBe Seq(
+          appTest -> Nil,
+          libTest -> Seq("lib.test.testArgsDefault the arguments of lib.test are lost"),
+          utilTest -> Seq("util.test.testArgsDefault the arguments of util.test are lost")
+        )
+        notRun(modules) shouldBe Seq(appTest)
       }
     }
 
@@ -141,7 +145,7 @@ private final class BuildWhoseLibTestIsNotATestModule(workspace: os.Path) extend
   lazy val millDiscover: Discover = Discover[this.type]
 }
 
-private final class BuildWhoseLibTestCheckFails(workspace: os.Path) extends SampleBuild(workspace) {
+private final class BuildWhoseLibAndUtilTestChecksFail(workspace: os.Path) extends SampleBuild(workspace) {
 
   object app extends SampleModule {
     object test extends SampleTests {
@@ -151,13 +155,13 @@ private final class BuildWhoseLibTestCheckFails(workspace: os.Path) extends Samp
 
   object lib extends SampleModule {
     object test extends SampleTests {
-      override def testArgsDefault: T[Seq[String]] = Task { throw new IllegalStateException("the arguments are lost") }
+      override def testArgsDefault: T[Seq[String]] = Task { throw new IllegalStateException("the arguments of lib.test are lost") }
     }
   }
 
   object util extends SampleModule {
     object test extends SampleTests {
-      override def suites: Seq[SampleSuite] = Seq(stackSuite)
+      override def testArgsDefault: T[Seq[String]] = Task { throw new IllegalStateException("the arguments of util.test are lost") }
     }
   }
 

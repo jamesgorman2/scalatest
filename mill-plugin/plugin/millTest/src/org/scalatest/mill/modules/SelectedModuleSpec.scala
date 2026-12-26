@@ -20,9 +20,9 @@ final class SelectedModuleSpec extends AnyFreeSpec with should.Matchers {
         SampleBuild.within(new BuildWhoseLibTestDiscoveryThrows(_)) { build =>
           val consolidation = SelectedModulesConsolidation.start(Nil)
           build.withEvaluator() { evaluator =>
-            val taskEvaluator = new MillTaskEvaluator(evaluator, failFast = true)
+            val taskEvaluator = new MillTaskEvaluator(evaluator)
             val testRun = SampleSelectedModule.readyToRun(build.lib.test, build.workspace, taskEvaluator).testRun(consolidation, hasHalted = () => true)
-            taskEvaluator.evaluate(Seq(testRun), Logger.DummyLogger, onTaskFailure = () => ())
+            taskEvaluator.evaluate(Seq(testRun), Logger.DummyLogger, onTaskFailure = None)
           }
 
           consolidation.state.modules.map(module => module.name -> module.outcome) shouldBe

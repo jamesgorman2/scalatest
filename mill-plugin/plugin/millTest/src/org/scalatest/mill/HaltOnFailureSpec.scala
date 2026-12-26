@@ -5,6 +5,8 @@ import org.scalatest.consolidation.ModuleName
 import org.scalatest.events.TestClassName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
+import org.scalatest.mill.modules.dependencies.LibraryVersion
+import org.scalatest.mill.modules.dependencies.ResolvedDependency
 
 final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers {
 
@@ -23,6 +25,13 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
   private val apiTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("api.test"), TestClassName("api.OrdersSpec"))
 
   private val webTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("web.test"), TestClassName("web.PageSpec"))
+
+  private val toolTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("tool.test"), TestClassName("tool.CompilerSpec"))
+
+  private val toolTestOfAnotherRelease: InMemoryTestModule =
+    toolTest.copy(scalaTestDependency = ResolvedDependency.pluginScalaTestVersion.copy(version = LibraryVersion("3.2.19")))
+
+  private val report: os.SubPath = os.sub / "report.json"
 
   private val failures: Seq[Example] = Seq(
     Example("the check of `core.test` fails") { build =>
@@ -106,7 +115,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
       Scenario("A module that has not started when `scalatest/test` halts is shown as not run") {
         InMemoryBuild.within(coreTest, apiTest, webTest) { build =>
           Given("Priya is running `scalatest/test` on `core.test`, `api.test` and `web.test`, halting on failure")
-          build.startScalatestTestHaltingOnFailure("core.test", "api.test", "web.test", "-fJ", "report.json")
+          build.startScalatestTestHaltingOnFailure("core.test", "api.test", "web.test", "-fJ", report.toString)
           build.runChecks()
 
           theTestsHaveNotStarted(Given, build, webTest)
@@ -115,11 +124,61 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
           Then("the consolidated output should show `web.test` as not run, with the reason halt on failure")
           build.finish()
-          val webTestNode = JsonOutputRoot.read(build.textOf(os.sub / "report.json")).moduleNode(webTest.name)
+          val webTestNode = moduleNodeIn(build, webTest)
           (webTestNode.outcome, webTestNode.reason) shouldBe ((Some("notRun"), Some("haltOnFailure")))
 
           But("the consolidated output should not show `web.test` as failed")
           webTestNode.failed shouldBe false
+        }
+      }
+    }
+
+    Rule("Halting on failure, `scalatest/test` checks every selected module") {
+
+      def givenTheBackground(build: InMemoryBuild): Unit = {
+        Given("Priya is running `scalatest/test` on `api.test` and `tool.test`, halting on failure")
+        build.startScalatestTestHaltingOnFailure("api.test", "tool.test", "-oH", "-fJ", report.toString)
+      }
+
+      Scenario("A module that `scalatest/test` cannot run is refused even where another check has failed") {
+        InMemoryBuild.within(apiTest, toolTestOfAnotherRelease) { build =>
+          givenTheBackground(build)
+
+          theCheckFails(Given, build, apiTest, "the check of `api.test` has failed")
+
+          // The build holds each check until a step ends it.
+          And("`tool.test` has not been checked")
+
+          When("the check of `tool.test` finds that `scalatest/test` cannot run it")
+          build.run(build.selectedModule(toolTest.name).check)
+
+          Then("`scalatest/test` should refuse `tool.test`, naming `api.test` as a module that cannot start")
+          val run = build.finish()
+          val (refused, cannotStart) = run.result.left.getOrElse("").linesIterator.toSeq.span(!_.endsWith("selected test modules cannot start:"))
+          refused.mkString("\n") should include("tool.test depends on")
+          cannotStart should contain("  api.test:")
+
+          But("`scalatest/test` should not produce any consolidated output")
+          (run.stdout, build.hasWritten(report)) shouldBe (("", false))
+        }
+      }
+
+      Scenario("Every module whose check fails is shown as failed") {
+        InMemoryBuild.within(apiTest, toolTest) { build =>
+          givenTheBackground(build)
+
+          theCheckFails(Given, build, toolTest, "the check of `tool.test` has failed")
+
+          And("`api.test` has not been checked")
+
+          theCheckFails(When, build, apiTest, "the check of `api.test` fails")
+
+          Then("the consolidated output should show `tool.test` as failed")
+          build.finish()
+          moduleNodeIn(build, toolTest).failed shouldBe true
+
+          And("the consolidated output should show `api.test` as failed")
+          moduleNodeIn(build, apiTest).failed shouldBe true
         }
       }
     }
@@ -147,6 +206,14 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
     keyword(s"the tests of `${ module.name.value }` have not started")
     build.selectedModule(module.name).testClassesStarted shouldBe empty
   }
+
+  private def theCheckFails(keyword: String => Unit, build: InMemoryBuild, module: InMemoryTestModule, step: String): Unit = {
+    keyword(step)
+    build.fail(build.selectedModule(module.name).check, "Resolution failed")
+  }
+
+  private def moduleNodeIn(build: InMemoryBuild, module: InMemoryTestModule): JsonOutputNode =
+    JsonOutputRoot.read(build.textOf(report)).moduleNode(module.name)
 
   private def whenATestFails(build: InMemoryBuild, module: InMemoryTestModule): Unit = {
     When(s"a test of `${ module.name.value }` fails")

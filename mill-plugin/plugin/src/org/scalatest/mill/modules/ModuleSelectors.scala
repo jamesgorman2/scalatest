@@ -23,7 +23,7 @@ private[mill] final case class ModuleSelectors(
   /**
    * Fail where any selector does not resolve to a test module.
    *
-   * @param taskEvaluator evaluate the modules' checks and runs. Its fail-fast must match `haltOnFailure`.
+   * @param taskEvaluator evaluate the modules' checks and runs
    */
   def apply(
     taskEvaluator:        TaskEvaluator,

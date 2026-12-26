@@ -13,7 +13,9 @@ import org.scalatest.matchers.should
 import org.scalatest.mill.SampleBuild
 import org.scalatest.mill.SampleModule
 import org.scalatest.mill.SampleSelectedModule
+import org.scalatest.mill.evaluation.EvaluatedTasks
 import org.scalatest.mill.evaluation.MillTaskEvaluator
+import org.scalatest.mill.evaluation.TaskEvaluator
 import org.scalatest.wordspec.AnyWordSpec
 
 final class ModuleRunCheckerSpec extends AnyWordSpec with should.Matchers {
@@ -25,7 +27,7 @@ final class ModuleRunCheckerSpec extends AnyWordSpec with should.Matchers {
           build.withEvaluator(failFast = false) { evaluator =>
             val modules = Seq(build.app.test, build.core.test, build.js.test, build.lib.test, build.util.test)
               .map(SampleSelectedModule.of(_, build.workspace))
-            val result = new ModuleRunChecker(new MillTaskEvaluator(evaluator, failFast = false)).check(modules, _ => Logger.DummyLogger).toTry.get
+            val result = new ModuleRunChecker(new MillTaskEvaluator(evaluator)).check(modules, _ => Logger.DummyLogger).toTry.get
 
             result.notTestModules shouldBe
               Seq(NotTestModuleReason.InvalidScalaTestVersion(ModuleName("core.test"), None), NotTestModuleReason.NotJvm(ModuleName("js.test")))
@@ -37,7 +39,25 @@ final class ModuleRunCheckerSpec extends AnyWordSpec with should.Matchers {
         }
       }
     }
+
+    "a check was skipped although nothing at or upstream of it failed" should {
+      "throw, naming the module" in {
+        SampleBuild.within(new BuildOfModulesThatCannotRun(_)) { build =>
+          val checker = new ModuleRunChecker(EvaluatorThatSkipsEveryTask)
+          val modules = Seq(SampleSelectedModule.of(build.lib.test, build.workspace))
+
+          the[IllegalStateException] thrownBy checker.check(modules, _ => Logger.DummyLogger) should have message
+            "the check of lib.test was skipped, although nothing at or upstream of it failed"
+        }
+      }
+    }
   }
+}
+
+private object EvaluatorThatSkipsEveryTask extends TaskEvaluator {
+
+  def evaluate[T](tasks: Seq[Task[T]], logger: Logger, onTaskFailure: Option[() => Unit]): Either[Throwable, EvaluatedTasks[Task[?]]] =
+    Right(new EvaluatedTasks(outcomes = Map.empty, _.inputs, name = _ => None))
 }
 
 private final class BuildOfModulesThatCannotRun(workspace: os.Path) extends SampleBuild(workspace) {

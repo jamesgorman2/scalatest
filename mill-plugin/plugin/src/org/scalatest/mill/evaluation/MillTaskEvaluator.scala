@@ -6,16 +6,15 @@ import mill.api.Task
 import mill.scalatest.FailureSignallingLogger
 
 /**
+ * Evaluates tasks with Mill, which stops dispatching them once one fails exactly where `onTaskFailure` is given, whatever
+ * Mill's `--keep-going` says.
+ *
  * @param evaluator the evaluator of the command
- * @param failFast  whether an evaluation calls `onTaskFailure` and stops dispatching tasks once one fails, whatever
- *                  Mill's `--keep-going` says
  */
-private[mill] final class MillTaskEvaluator(evaluator: Evaluator, failFast: Boolean) extends TaskEvaluator {
+private[mill] final class MillTaskEvaluator(evaluator: Evaluator) extends TaskEvaluator {
 
-  private lazy val failFastEvaluator: Evaluator = FailFastEvaluator.from(evaluator, failFast)
-
-  def evaluate[T](tasks: Seq[Task[T]], logger: Logger, onTaskFailure: () => Unit): Either[Throwable, EvaluatedTasks[Task[?]]] = {
-    val evaluationLogger = if (failFast) new FailureSignallingLogger(logger, onTaskFailure) else logger
-    MillEvaluatedTasks.evaluate(failFastEvaluator, tasks, evaluationLogger)
+  def evaluate[T](tasks: Seq[Task[T]], logger: Logger, onTaskFailure: Option[() => Unit]): Either[Throwable, EvaluatedTasks[Task[?]]] = {
+    val evaluationLogger = onTaskFailure.fold(logger)(new FailureSignallingLogger(logger, _))
+    MillEvaluatedTasks.evaluate(FailFastEvaluator.from(evaluator, failFast = onTaskFailure.nonEmpty), tasks, evaluationLogger)
   }
 }

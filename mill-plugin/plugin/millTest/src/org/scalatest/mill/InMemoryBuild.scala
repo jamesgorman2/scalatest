@@ -73,6 +73,8 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
   def selectedModule(name: ModuleName): InMemorySelectedModule =
     threads.locked(selectedModules).find(_.name == name).getOrElse(throw new IllegalArgumentException(s"scalatest/test is not running on ${ name.value }"))
 
+  def hasWritten(file: os.SubPath): Boolean = os.exists(workspace / file)
+
   /** The text of a file that `scalatest/test` has written, such as that of an `-f`. */
   def textOf(file: os.SubPath): String = os.read(workspace / file)
 

@@ -7,7 +7,7 @@ import org.scalatest.mill.arguments.HaltOnFailure
 import org.scalatest.mill.evaluation.{TaskEvaluator, TaskResult}
 
 /**
- * @param taskEvaluator evaluate the runs. With fail-fast on, it stops dispatching runs once one fails.
+ * @param taskEvaluator evaluate the runs
  * @param consolidation the consolidation that takes the modules' results
  * @param haltOnFailure whether `scalatest/test` starts no further module's tests once it knows of a failure
  */
@@ -26,10 +26,11 @@ private[mill] final class ModuleRunner(taskEvaluator: TaskEvaluator, consolidati
    * @param capturingLogger give the logger that captures the output of each module's tasks
    */
   def run(modules: Seq[RunnableModule], capturingLogger: ModuleTasks => Logger): Either[Throwable, Unit] = {
-    if (haltOnFailure) consolidation.onFailure(() => halt())
+    val onFailure = Option.when(haltOnFailure)(() => halt())
+    onFailure.foreach(consolidation.onFailure)
     val testRuns = modules.map(module => module -> module.testRun(consolidation, hasHalted = () => hasHalted))
     val logger = capturingLogger(testRuns.map((module, testRun) => module.name -> (module.tasks :+ testRun)).toMap)
-    taskEvaluator.evaluate(testRuns.map((_, testRun) => testRun), logger, onTaskFailure = () => halt()).map { evaluated =>
+    taskEvaluator.evaluate(testRuns.map((_, testRun) => testRun), logger, onTaskFailure = onFailure).map { evaluated =>
       testRuns.foreach { (module, testRun) =>
         evaluated.resultOf(testRun) match {
           case TaskResult.Succeeded(_) => ()
@@ -41,7 +42,7 @@ private[mill] final class ModuleRunner(taskEvaluator: TaskEvaluator, consolidati
   }
 
   // Called on Mill's threads and on those of the event log readers, and by several at once.
-  private def halt(): Unit = if (haltOnFailure) hasHalted = true
+  private def halt(): Unit = hasHalted = true
 
   private def attachFailure(module: ModuleName, message: String): Unit =
     consolidation.state.moduleNamed(module).filter(_.complete) match {

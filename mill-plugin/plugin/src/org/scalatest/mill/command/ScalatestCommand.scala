@@ -19,8 +19,7 @@ import scala.util.Using
 /**
  * @param buildTool            the build tool that the consolidation names
  * @param moduleResolverFrom   give the module resolver whose selected modules have the given settings
- * @param taskEvaluator        evaluate the modules' tasks. Its fail-fast must match the `haltOnFailure` of the
- *                             arguments given to `run`.
+ * @param taskEvaluator        evaluate the modules' tasks
  * @param now                  give the current time
  * @param outputCapture        capture the output of the command and its tasks
  * @param workspaceRoot        the root of the user's build. A relative `-f` path resolves against it.
@@ -114,7 +113,7 @@ private[mill] object ScalatestCommand {
         new ScalatestCommand(
           buildTool = BuildTool("Mill", BuildInfo.millVersion),
           moduleResolverFrom = settings => MillModuleResolver.from(evaluator, new SelectedModule.Impl(_, settings)),
-          taskEvaluator = new MillTaskEvaluator(evaluator, failFast = consolidationArguments.haltOnFailure),
+          taskEvaluator = new MillTaskEvaluator(evaluator),
           now = () => Instant.now(),
           outputCapture = new OutputCapture(ctx.log, Charset.defaultCharset()),
           workspaceRoot = BuildCtx.workspaceRoot,

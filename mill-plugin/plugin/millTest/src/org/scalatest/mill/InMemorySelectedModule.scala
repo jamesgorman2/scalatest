@@ -33,13 +33,15 @@ private[mill] final case class InMemoryTestClass(name: TestClassName, tests: Seq
  *                                has one for each fork group.
  * @param testBatchFrameworkTasks whether each worker is given all its test classes at once, or takes them one at a time
  * @param discoveryError          what test discovery throws, if anything
+ * @param scalaTestDependency     the ScalaTest that the module depends on
  */
 private[mill] final case class InMemoryTestModule(
     name: ModuleName,
     forkGroups: Seq[Seq[InMemoryTestClass]],
     jobs: Int = 1,
     testBatchFrameworkTasks: Boolean = false,
-    discoveryError: Option[Throwable] = None
+    discoveryError: Option[Throwable] = None,
+    scalaTestDependency: ResolvedDependency = ResolvedDependency.pluginScalaTestVersion
 )
 
 private[mill] object InMemoryTestModule {
@@ -60,7 +62,7 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
 
   val check: Task[Either[Seq[NotTestModuleReason], RunnableModule]] =
     Task.Anon {
-      ModuleCheck(testArgsDefault = Nil, runtimeDependencies = Set(ResolvedDependency.pluginScalaTestVersion))
+      ModuleCheck(testArgsDefault = Nil, runtimeDependencies = Set(module.scalaTestDependency))
         .runArguments(name, settings.testArguments)
         .map(new Runnable(_))
     }

@@ -27,7 +27,7 @@ final class ModuleSelectorsSpec extends AnyWordSpec with should.Matchers with In
           haltOnFailure = false,
           moduleResolver = MillModuleResolver.from(evaluator, SampleSelectedModule.of(_, build.workspace))
         )
-        (moduleSelectors(new MillTaskEvaluator(evaluator, failFast = false), consolidation), consolidation)
+        (moduleSelectors(new MillTaskEvaluator(evaluator), consolidation), consolidation)
       }
     }
 

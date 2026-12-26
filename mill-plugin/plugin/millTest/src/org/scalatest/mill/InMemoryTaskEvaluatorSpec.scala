@@ -25,7 +25,7 @@ final class InMemoryTaskEvaluatorSpec extends AnyFreeSpec with should.Matchers {
     val evaluator: InMemoryTaskEvaluator = new InMemoryTaskEvaluator(threads, os.pwd, nameOf)
 
     threads.start("evaluation") {
-      val ended = evaluator.evaluate(tasks, Logger.DummyLogger, () => signalFailure())
+      val ended = evaluator.evaluate(tasks, Logger.DummyLogger, Some(() => signalFailure()))
       threads.locked { evaluated = Some(ended) }
     }
     threads.awaitRest()

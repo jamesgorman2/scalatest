@@ -15,8 +15,7 @@ import scala.util.control.NonFatal
 
 /**
  * Evaluates tasks without Mill. Each task of an evaluation is held until the test runs it or fails it, so the test chooses
- * the order. It keeps going after a task fails, as Mill does with fail-fast off. It also calls `onTaskFailure`, which
- * `TaskEvaluator` does not require where an evaluation keeps going.
+ * the order. It goes on after a task fails, whether or not `onTaskFailure` is given.
  *
  * @param dest   the `Task.dest` of every task
  * @param nameOf give a task's name, or `None` if it is anonymous
@@ -25,7 +24,7 @@ private[mill] final class InMemoryTaskEvaluator(threads: SteppedThreads, dest: o
 
   private var latest: Option[Evaluation] = None
 
-  def evaluate[T](tasks: Seq[Task[T]], logger: Logger, onTaskFailure: () => Unit): Either[Throwable, EvaluatedTasks[Task[?]]] = {
+  def evaluate[T](tasks: Seq[Task[T]], logger: Logger, onTaskFailure: Option[() => Unit]): Either[Throwable, EvaluatedTasks[Task[?]]] = {
     val evaluation = new Evaluation(tasks, logger, onTaskFailure)
     threads.locked { latest = Some(evaluation) }
     evaluation.awaitEnd()
@@ -48,7 +47,7 @@ private[mill] final class InMemoryTaskEvaluator(threads: SteppedThreads, dest: o
     threads.awaitRest()
   }
 
-  private final class Evaluation(tasks: Seq[Task[?]], logger: Logger, onTaskFailure: () => Unit) {
+  private final class Evaluation(tasks: Seq[Task[?]], logger: Logger, onTaskFailure: Option[() => Unit]) {
 
     var held: Seq[Task[?]] = tasks
 
@@ -121,7 +120,7 @@ private[mill] final class InMemoryTaskEvaluator(threads: SteppedThreads, dest: o
     private def end(task: Task[?], outcome: TaskOutcome): Unit = {
       threads.locked { outcomes = outcomes.updated(task, outcome) }
       outcome match {
-        case TaskOutcome.Failed(_) => onTaskFailure()
+        case TaskOutcome.Failed(_) => onTaskFailure.foreach(_())
         case TaskOutcome.Succeeded(_) => ()
       }
     }

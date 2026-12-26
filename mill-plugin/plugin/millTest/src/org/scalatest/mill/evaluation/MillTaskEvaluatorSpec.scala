@@ -14,22 +14,33 @@ import org.scalatest.mill.SampleBuild
 
 final class MillTaskEvaluatorSpec extends AnyFreeSpec with should.Matchers {
 
-  private def signalsAFailure(failFast: Boolean, taskOf: BuildWithATaskPerOutcome => Task[Int]): Boolean =
+  private def signalsAFailure(taskOf: BuildWithATaskPerOutcome => Task[Int]): Boolean =
     SampleBuild.within(new BuildWithATaskPerOutcome(_)) { build =>
       build.withEvaluator() { evaluator =>
         val signalled = new AtomicBoolean(false)
-        new MillTaskEvaluator(evaluator, failFast).evaluate(Seq(taskOf(build)), Logger.DummyLogger, () => signalled.set(true))
+        new MillTaskEvaluator(evaluator).evaluate(Seq(taskOf(build)), Logger.DummyLogger, Some(() => signalled.set(true)))
         signalled.get
       }
     }
 
+  private def resultOfTheTaskAfterTheFailedOne(millFailsFast: Boolean, onTaskFailure: Option[() => Unit]): TaskResult[Int] =
+    SampleBuild.within(new BuildWithATaskPerOutcome(_)) { build =>
+      build.withEvaluator(failFast = millFailsFast, threads = 1) { evaluator =>
+        new MillTaskEvaluator(evaluator)
+          .evaluate(Seq(build.failing, build.succeeding), Logger.DummyLogger, onTaskFailure)
+          .toTry
+          .get
+          .typedResultOf(build.succeeding)
+      }
+    }
+
   "Mill's evaluation of tasks" - {
-    "with fail-fast on" - {
+    "given a function to call when a task fails" - {
       "signals a failure upstream of its tasks while another task is still running" in {
         SampleBuild.within(new BuildWithATaskHeldUntilAFailureIsSignalled(_)) { build =>
           build.withEvaluator() { evaluator =>
-            new MillTaskEvaluator(evaluator, failFast = true)
-              .evaluate(Seq(build.failureSignalledWhileHeld, build.downstreamOfFailing), Logger.DummyLogger, () => build.failureSignalled.countDown())
+            new MillTaskEvaluator(evaluator)
+              .evaluate(Seq(build.failureSignalledWhileHeld, build.downstreamOfFailing), Logger.DummyLogger, Some(() => build.failureSignalled.countDown()))
               .toTry
               .get
               .typedResultOf(build.failureSignalledWhileHeld) shouldBe TaskResult.Succeeded(true)
@@ -38,17 +49,21 @@ final class MillTaskEvaluatorSpec extends AnyFreeSpec with should.Matchers {
       }
 
       "does not signal a failure where a task succeeds" in {
-        signalsAFailure(failFast = true, _.succeeding) shouldBe false
+        signalsAFailure(_.succeeding) shouldBe false
       }
 
       "does not signal a failure where a task throws a fatal error" in {
-        signalsAFailure(failFast = true, _.throwingAFatalError) shouldBe false
+        signalsAFailure(_.throwingAFatalError) shouldBe false
+      }
+
+      "does not run a task that comes after a failed one, even where Mill keeps going" in {
+        resultOfTheTaskAfterTheFailedOne(millFailsFast = false, onTaskFailure = Some(() => ())) shouldBe TaskResult.NotRun
       }
     }
 
-    "with fail-fast off" - {
-      "does not signal a failure where a task fails" in {
-        signalsAFailure(failFast = false, _.failing) shouldBe false
+    "given no function" - {
+      "runs a task that comes after a failed one, even where Mill fails fast" in {
+        resultOfTheTaskAfterTheFailedOne(millFailsFast = true, onTaskFailure = None) shouldBe TaskResult.Succeeded(1)
       }
     }
   }
