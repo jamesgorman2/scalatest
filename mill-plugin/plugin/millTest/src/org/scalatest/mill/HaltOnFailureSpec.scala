@@ -150,8 +150,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
   private def whenATestFails(build: InMemoryBuild, module: InMemoryTestModule): Unit = {
     When(s"a test of `${ module.name.value }` fails")
-    val worker = build.startFirstTestClass(module.name)
-    worker.fail(worker.startNextTest())
+    build.failFirstTest(module.name)
   }
 
   private def theTestsShouldStart(keyword: String => Unit, build: InMemoryBuild, module: InMemoryTestModule): Unit = {

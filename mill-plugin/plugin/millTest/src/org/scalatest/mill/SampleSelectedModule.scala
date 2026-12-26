@@ -18,7 +18,6 @@ private[mill] object SampleSelectedModule {
       SelectedModule.Settings(Arguments.Parsed(), ProgressWriters(Nil), workspace / "modules", filesystemIgnoresCase = false)
     )
 
-  /** Select a module as `of` does, and check it. */
   def readyToRun(module: ScalaTestModule, workspace: os.Path, taskEvaluator: TaskEvaluator): RunnableModule =
     new ModuleRunChecker(taskEvaluator).check(Seq(of(module, workspace)), _ => Logger.DummyLogger).toTry.get.runnable.head
 }

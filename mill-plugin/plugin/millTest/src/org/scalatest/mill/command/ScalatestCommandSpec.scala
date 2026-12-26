@@ -94,6 +94,7 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
             ScalatestCommand.run(evaluator, ctx)(Right((ConsolidationArguments(moduleSelectorArguments = modules, haltOnFailure = true), Arguments.Parsed())))
           }
 
+          if (!build.hasRunAppTestsCompile) fail("app.test.compile did not run")
           build.testsRun shouldBe empty
         }
       }
@@ -232,9 +233,14 @@ private final class BuildWhoseCoreTestsCompileThrows(workspace: os.Path, thrown:
 
 private final class BuildWhoseAppTestsDoNotCompile(workspace: os.Path) extends SampleBuild(workspace) {
 
+  @volatile var hasRunAppTestsCompile: Boolean = false
+
   object app extends SampleModule {
     object test extends SampleTests {
-      override def compile: T[CompilationResult] = Task { Result.Failure("Compilation failed") }
+      override def compile: T[CompilationResult] = Task {
+        hasRunAppTestsCompile = true
+        Result.Failure("Compilation failed")
+      }
     }
   }
 

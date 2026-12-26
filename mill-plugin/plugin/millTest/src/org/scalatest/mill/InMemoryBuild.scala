@@ -95,6 +95,11 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
     worker
   }
 
+  def failFirstTest(module: ModuleName): Unit = {
+    val worker = startFirstTestClass(module)
+    worker.fail(worker.startNextTest())
+  }
+
   /**
    * Run each check that is held, in the order in which `scalatest/test` gives them. Do not call it once every check has
    * run: the tasks held then are the modules' tests, and it would run them.

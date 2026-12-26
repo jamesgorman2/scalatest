@@ -44,7 +44,6 @@ private[mill] final case class InMemoryTestModule(
 
 private[mill] object InMemoryTestModule {
 
-  /** A module that has one fork group, whose one test class has two tests. */
   def withOneTestClass(name: ModuleName, testClass: TestClassName): InMemoryTestModule =
     InMemoryTestModule(name, forkGroups = Seq(Seq(InMemoryTestClass(testClass, tests = Seq("the first test", "the second test").map(TestName(_))))))
 }

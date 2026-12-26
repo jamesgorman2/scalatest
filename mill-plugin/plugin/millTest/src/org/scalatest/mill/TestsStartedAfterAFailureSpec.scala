@@ -23,16 +23,11 @@ final class TestsStartedAfterAFailureSpec extends AnyFreeSpec with should.Matche
       test(build)
     }
 
-  private def failATestOf(build: InMemoryBuild, module: InMemoryTestModule): Unit = {
-    val worker = build.startFirstTestClass(module.name)
-    worker.fail(worker.startNextTest())
-  }
-
   "`scalatest/test`, halting on failure," - {
     "where a module compiles once it has halted" - {
       "does not start that module's tests" in {
         withHeldTestRunsOf(coreTest, webTest) { build =>
-          failATestOf(build, coreTest)
+          build.failFirstTest(coreTest.name)
           val web = build.selectedModule(webTest.name)
           web.hasCompiled shouldBe false
           build.finish()
@@ -55,7 +50,7 @@ final class TestsStartedAfterAFailureSpec extends AnyFreeSpec with should.Matche
       "does not start the tests of another module once a test has failed" in {
         withHeldTestRunsOf(coreTestWhoseDiscoveryRunsOutOfMemory, apiTest, webTest) { build =>
           build.run(build.selectedModule(coreTest.name).testRun)
-          failATestOf(build, apiTest)
+          build.failFirstTest(apiTest.name)
           build.finish()
 
           build.selectedModule(webTest.name).testClassesStarted shouldBe empty
