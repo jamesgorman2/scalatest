@@ -4,7 +4,7 @@ import mill.api.*
 import org.scalatest.arguments.Arguments
 import org.scalatest.consolidation.testresults.state.{BuildTool, ConsolidationState, ConsolidationStateBuilder, NodeOutcome}
 import org.scalatest.mill.ScalatestCommandException
-import org.scalatest.mill.arguments.{ConsolidationArguments, HaltOnFailure, TestArguments}
+import org.scalatest.mill.arguments.{ConsolidationArguments, TestArguments}
 import org.scalatest.mill.arguments.TestArguments.testAndSuiteFilterArgs
 import org.scalatest.mill.evaluation.{MillTaskEvaluator, TaskEvaluator}
 import org.scalatest.mill.modules.{MillModuleResolver, ModuleResolver, ModuleSelectors, SelectedModule}
@@ -19,7 +19,8 @@ import scala.util.Using
 /**
  * @param buildTool            the build tool that the consolidation names
  * @param moduleResolverFrom   give the module resolver whose selected modules have the given settings
- * @param taskEvaluator        evaluate the modules' tasks. Its fail-fast must match the companion's `haltOnFailure`.
+ * @param taskEvaluator        evaluate the modules' tasks. Its fail-fast must match the `haltOnFailure` of the
+ *                             arguments given to `run`.
  * @param now                  give the current time
  * @param outputCapture        capture the output of the command and its tasks
  * @param workspaceRoot        the root of the user's build. A relative `-f` path resolves against it.
@@ -49,7 +50,7 @@ private[mill] final class ScalatestCommand(
       )
       moduleSelectors = ModuleSelectors(
         selectors = consolidationArguments.moduleSelectorArguments,
-        haltOnFailure = ScalatestCommand.haltOnFailure,
+        haltOnFailure = consolidationArguments.haltOnFailure,
         moduleResolver = moduleResolverFrom(settings),
       )
       _ <- BuildCtx.withFilesystemCheckerDisabled(
@@ -105,8 +106,6 @@ private[mill] final class ScalatestCommand(
 
 private[mill] object ScalatestCommand {
 
-  private val haltOnFailure: HaltOnFailure = false
-
   def run(evaluator: Evaluator, ctx: TaskCtx)(
     arguments: Either[ScalatestCommandException, (ConsolidationArguments, Arguments.Parsed)]
   ): Result[Unit] =
@@ -115,7 +114,7 @@ private[mill] object ScalatestCommand {
         new ScalatestCommand(
           buildTool = BuildTool("Mill", BuildInfo.millVersion),
           moduleResolverFrom = settings => MillModuleResolver.from(evaluator, new SelectedModule.Impl(_, settings)),
-          taskEvaluator = new MillTaskEvaluator(evaluator, failFast = haltOnFailure),
+          taskEvaluator = new MillTaskEvaluator(evaluator, failFast = consolidationArguments.haltOnFailure),
           now = () => Instant.now(),
           outputCapture = new OutputCapture(ctx.log, Charset.defaultCharset()),
           workspaceRoot = BuildCtx.workspaceRoot,

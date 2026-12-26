@@ -11,7 +11,7 @@ private[mill] type ModuleResolver = ModuleSelectorArgument => Either[ModuleSelec
 
 /**
  * @param selectors      the module selectors, in the order given
- * @param haltOnFailure  whether any module's failed check stops every module's tests
+ * @param haltOnFailure  whether a failure stops the tests of each module that has not started
  * @param moduleResolver resolve each module selector
  */
 private[mill] final case class ModuleSelectors(
@@ -34,7 +34,7 @@ private[mill] final case class ModuleSelectors(
       new SelectedModules(
         consolidationBuilder = consolidationBuilder,
         moduleRunChecker = new ModuleRunChecker(taskEvaluator),
-        moduleRunner = new ModuleRunner(taskEvaluator, consolidationBuilder),
+        moduleRunner = new ModuleRunner(taskEvaluator, consolidationBuilder, haltOnFailure),
         haltOnFailure = haltOnFailure,
         modules = distinctSortedByName(resolvedSelectors.flatMap(_.modules)),
       )

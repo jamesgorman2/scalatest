@@ -13,9 +13,11 @@ private[mill] trait RunnableModule {
   def tasks: Seq[Task[?]]
 
   /**
-   * Give a new task that runs the module's tests, and fails where they fail.
+   * Give a new task that runs the module's tests, and fails where they fail. Where `scalatest/test` has halted before the
+   * tests start, the task ends the module as not run, and succeeds.
    *
    * @param consolidation the consolidation that takes the module's results
+   * @param hasHalted     whether `scalatest/test` has halted
    */
-  def testRun(consolidation: ConsolidationStateBuilder): Task[Unit]
+  def testRun(consolidation: ConsolidationStateBuilder, hasHalted: () => Boolean): Task[Unit]
 }

@@ -34,7 +34,7 @@ private[mill] final class SelectedModules(
       case Right(checkResult) =>
         checkResult.startFailures.foreach(_.attachTo(consolidationBuilder))
         if (haltOnFailure && checkResult.startFailures.nonEmpty)
-          checkResult.runnable.foreach(runnable => ModuleStartFailure.notRun(runnable.name).attachTo(consolidationBuilder))
+          (checkResult.runnable.map(_.name) ++ checkResult.notChecked).foreach(consolidationBuilder.module(_).endAsNotRun())
         else
           moduleRunner.run(checkResult.runnable, runTasks => capturingLogger(ownTasks ++ runTasks)).left.foreach(failRoot)
         Right(())

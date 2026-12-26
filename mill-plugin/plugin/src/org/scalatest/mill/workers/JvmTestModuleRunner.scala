@@ -25,6 +25,8 @@ import scala.util.control.NonFatal
  * @param workerCharset  the charset of the workers' output
  * @param eventLogReader give the reader of an event log file, which adds a run once the file exists
  * @param awaitExit      call the function it is given, which waits for the next worker to exit and gives that worker
+ * @param hasHalted      whether `scalatest/test` has halted. Where it has before the module's workers start, they do not
+ *                       start, and the module ends as not run unless it has a failure of its own.
  */
 private[mill] final class JvmTestModuleRunner(
   moduleName:     ModuleName,
@@ -35,33 +37,46 @@ private[mill] final class JvmTestModuleRunner(
   workerCharset:  Charset,
   eventLogReader: (os.Path, () => RunStateBuilder) => EventLogReader,
   awaitExit:      (() => ScalaTestWorker) => ScalaTestWorker,
+  hasHalted:      () => Boolean,
 ) {
 
   private val module: ModuleStateBuilder = consolidation.module(moduleName)
 
-  def run(): Unit =
-    try {
-      workPlanner.plan(module) match {
-        case Left(failure) =>
-          module.addFailure(failure.moduleMessage)
-        case Right(plan) =>
-          if (!plan.isEmpty) runTests(plan)
-          requireTestResult()
+  def run(): Unit = {
+    val haltedFirst =
+      try {
+        hasHalted() || planAndRunTests()
+      } catch {
+        case NonFatal(thrown) =>
+          module.addFailure(ThrownException.errorOf(thrown))
+          false
+        case fatal: Throwable =>
+          module.endedByFatalError(ThrownException.errorOf(fatal))
+          throw fatal
       }
-    } catch {
-      case thrown: Throwable =>
-        module.addFailure(ThrownException.errorOf(thrown))
-        if (!NonFatal(thrown)) throw thrown
-    } finally {
-      module.end()
-    }
-
-  private def runTests(plan: WorkPlan): Unit = {
-    val provider = workerProvider(plan)
-    val workers = plan.forkGroups.flatMap(workersFor(provider, _))
-    module.start()
-    runToEnd(workers)
+    if (haltedFirst && !hasFailed) module.endAsNotRun() else module.end()
   }
+
+  /** Plan the module's work and run its tests. Give whether `scalatest/test` halted first, so that no worker started. */
+  private def planAndRunTests(): Boolean =
+    workPlanner.plan(module) match {
+      case Left(failure) =>
+        module.addFailure(failure.moduleMessage)
+        false
+      case Right(plan) if plan.isEmpty =>
+        requireTestResult()
+        false
+      case Right(plan) =>
+        val provider = workerProvider(plan)
+        val workers = plan.forkGroups.flatMap(workersFor(provider, _))
+        val haltedFirst = hasHalted()
+        if (!haltedFirst) {
+          module.start()
+          runToEnd(workers)
+          requireTestResult()
+        }
+        haltedFirst
+    }
 
   private def runToEnd(workers: Seq[WorkerLauncher]): Unit = {
     val exited = new LinkedBlockingQueue[ScalaTestWorker]
@@ -103,6 +118,8 @@ private[mill] final class JvmTestModuleRunner(
     }
   }
 
+  private def hasFailed: Boolean = consolidation.state.moduleNamed(moduleName).exists(_.failed)
+
   private def requireTestResult(): Unit =
     if (consolidation.state.moduleNamed(moduleName).exists(state => !state.failed && !state.hasTestResult)) {
       if (runArguments.mustReturnTests)
@@ -128,6 +145,7 @@ private[mill] object JvmTestModuleRunner {
    * @param runArguments          the ScalaTest arguments of the module's runs
    * @param moduleDirectory       the module's output directory
    * @param filesystemIgnoresCase whether two folder names that differ only in case name one folder
+   * @param hasHalted             whether `scalatest/test` has halted
    * @param taskCtx               the context of the task that runs the module's tests
    */
   def from(
@@ -137,6 +155,7 @@ private[mill] object JvmTestModuleRunner {
     runArguments:          RunArguments,
     moduleDirectory:       os.Path,
     filesystemIgnoresCase: Boolean,
+    hasHalted:             () => Boolean,
     taskCtx:               TaskCtx,
   ): JvmTestModuleRunner = {
     val ctx = new ModuleDirectoryTaskCtx(taskCtx, moduleDirectory)
@@ -160,6 +179,7 @@ private[mill] object JvmTestModuleRunner {
       workerCharset = RunnerOutputCapture.nativeCharset(sys.props.get),
       eventLogReader = EventLogReader.from,
       awaitExit = nextToExit => ctx.fork.blocking(nextToExit()),
+      hasHalted = hasHalted,
     )
   }
 }

@@ -16,6 +16,10 @@ private[mill] final class JsonOutputNode(fields: Map[String, JsonValue]) {
 
   def outcome: Option[String] = fields.get("outcome").map(textOf)
 
+  def reason: Option[String] = fields.get("reason").map(textOf)
+
+  def failed: Boolean = field("failed") == JsonValue.Bool(true)
+
   def failureMessages: Seq[String] = fields.get("failures").toSeq.flatMap(itemsOf).map(failure => textOf(fieldsOf(failure)("message")))
 
   def contents: Seq[JsonOutputNode] = fields.get("contents").toSeq.flatMap(itemsOf).map(node => new JsonOutputNode(fieldsOf(node)))

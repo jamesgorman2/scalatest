@@ -77,6 +77,17 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
+    "a test that a worker ends as pending is pending in the consolidated output" in {
+      withLaunchedWorkersOf(coreTest) { (build, core) =>
+        val worker = core.testWorkers.head
+        worker.start()
+        worker.startNextTestClass()
+        worker.pend(worker.startNextTest())
+
+        build.finish().stdoutWithoutColourOrIndent should contain("- balances (pending)")
+      }
+    }
+
     "an error on one thread as the build closes is thrown, and every thread still ends" in {
       var threads = Option.empty[SteppedThreads]
 

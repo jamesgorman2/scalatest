@@ -10,6 +10,9 @@ import mill.javalib.api.CompilationResult
 import mill.util.TokenReaders.*
 import org.scalatest.consolidation.CapturedIO
 import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.testresults.state.ModuleState
+import org.scalatest.consolidation.testresults.state.NodeOutcome
+import org.scalatest.consolidation.testresults.state.NodeOutcome.NotRunReason
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.JsonOutputRoot
@@ -31,14 +34,19 @@ final class SelectedModulesSpec extends AnyFreeSpec with should.Matchers {
 
   private val utilTest: ModuleName = ModuleName("util.test")
 
-  private def notRun(module: ModuleName): String = ModuleStartFailure.notRun(module).message
+  private val notRunBecauseOfARootFailure: Seq[String] = Seq("the tests did not run, because of a failure attached to the root")
 
-  /** Run the tests of the selected modules one after another, and give the result and each module's failures. */
+  private def failuresOf(modules: Seq[ModuleState]): Seq[(ModuleName, Seq[String])] = modules.map(module => module.name -> module.attachments.failures)
+
+  private def notRun(modules: Seq[ModuleState]): Seq[ModuleName] =
+    modules.filter(_.outcome.contains(NodeOutcome.NotRun(NotRunReason.HaltOnFailure))).map(_.name)
+
+  /** Run the tests of the selected modules one after another, and give the result and each module's state. */
   private def run(
       build: os.Path => SampleBuild,
       selectors: Seq[String],
       haltOnFailure: Boolean
-  ): (Either[ScalatestCommandException, Unit], Seq[(ModuleName, Seq[String])]) =
+  ): (Either[ScalatestCommandException, Unit], Seq[ModuleState]) =
     SampleBuild.within(build) { sampleBuild =>
       sampleBuild.withEvaluator(failFast = false, threads = 1) { evaluator =>
         val consolidation = SelectedModulesConsolidation.start(Nil)
@@ -48,7 +56,7 @@ final class SelectedModulesSpec extends AnyFreeSpec with should.Matchers {
           moduleResolver = MillModuleResolver.from(evaluator, SampleSelectedModule.of(_, sampleBuild.workspace))
         )
         val result = moduleSelectors(new MillTaskEvaluator(evaluator, failFast = haltOnFailure), consolidation).flatMap(_.runTests(_ => Logger.DummyLogger))
-        (result, consolidation.state.modules.map(module => module.name -> module.attachments.failures))
+        (result, consolidation.state.modules)
       }
     }
 
@@ -69,19 +77,29 @@ final class SelectedModulesSpec extends AnyFreeSpec with should.Matchers {
 
   "Selected modules that halt on a failure" - {
     "where a module's check fails" - {
-      "run no module's tests, and give each module checked before or after it a failure that says so" in {
-        val (result, failures) = run(new BuildWhoseLibTestCheckFails(_), Seq("__.test"), haltOnFailure = true)
+      "run no module's tests, and end the module checked before it and the module not checked as not run" in {
+        val (result, modules) = run(new BuildWhoseLibTestCheckFails(_), Seq("__.test"), haltOnFailure = true)
         result shouldBe Right(())
-        failures shouldBe
-          Seq(appTest -> Seq(notRun(appTest)), libTest -> Seq("lib.test.testArgsDefault the arguments are lost"), utilTest -> Seq(notRun(utilTest)))
+        failuresOf(modules) shouldBe Seq(appTest -> Nil, libTest -> Seq("lib.test.testArgsDefault the arguments are lost"), utilTest -> Nil)
+        notRun(modules) shouldBe Seq(appTest, utilTest)
       }
     }
 
     "where a module's run fails" - {
-      "do not start the next module's tests, and give that module a failure that says so" in {
-        val (result, failures) = run(new BuildWhoseAppTestCompileFails(_), Seq("__.test"), haltOnFailure = true)
+      "do not start the next module's tests, and end that module as not run" in {
+        val (result, modules) = run(new BuildWhoseAppTestCompileFails(_), Seq("__.test"), haltOnFailure = true)
         result shouldBe Right(())
-        failures shouldBe Seq(appTest -> Seq("app.test.compile the disk is full"), libTest -> Seq(notRun(libTest)))
+        failuresOf(modules) shouldBe Seq(appTest -> Seq("app.test.compile the disk is full"), libTest -> Nil)
+        notRun(modules) shouldBe Seq(libTest)
+      }
+    }
+
+    "where a task throws a fatal error and then another module's run fails" - {
+      "give each module whose tests never started a failure that names the root, and end none as not run" in {
+        val (result, modules) = run(new BuildWhoseAppTestCompileRunsOutOfMemory(_), Seq("__.test"), haltOnFailure = true)
+        result shouldBe Right(())
+        failuresOf(modules) shouldBe Seq(appTest, libTest, utilTest).map(_ -> notRunBecauseOfARootFailure)
+        notRun(modules) shouldBe empty
       }
     }
   }
@@ -155,6 +173,29 @@ private final class BuildWhoseAppTestCompileFails(workspace: os.Path) extends Sa
   }
 
   object lib extends SampleModule {
+    object test extends SampleTests {
+      override def suites: Seq[SampleSuite] = Seq(stackSuite)
+    }
+  }
+
+  lazy val millDiscover: Discover = Discover[this.type]
+}
+
+private final class BuildWhoseAppTestCompileRunsOutOfMemory(workspace: os.Path) extends SampleBuild(workspace) {
+
+  object app extends SampleModule {
+    object test extends SampleTests {
+      override def compile: T[CompilationResult] = Task { throw new OutOfMemoryError("Java heap space") }
+    }
+  }
+
+  object lib extends SampleModule {
+    object test extends SampleTests {
+      override def compile: T[CompilationResult] = Task { throw new IllegalStateException("the disk is full") }
+    }
+  }
+
+  object util extends SampleModule {
     object test extends SampleTests {
       override def suites: Seq[SampleSuite] = Seq(stackSuite)
     }

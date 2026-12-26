@@ -3,36 +3,45 @@ package org.scalatest.mill.modules
 import mill.api.Logger
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.mill.arguments.HaltOnFailure
 import org.scalatest.mill.evaluation.{TaskEvaluator, TaskResult}
 
 /**
  * @param taskEvaluator evaluate the runs. With fail-fast on, it stops dispatching runs once one fails.
  * @param consolidation the consolidation that takes the modules' results
+ * @param haltOnFailure whether a failure stops the tests of each module that has not started
  */
-private[mill] final class ModuleRunner(taskEvaluator: TaskEvaluator, consolidation: ConsolidationStateBuilder) {
+private[mill] final class ModuleRunner(taskEvaluator: TaskEvaluator, consolidation: ConsolidationStateBuilder, haltOnFailure: HaltOnFailure) {
+
+  @volatile private var hasHalted: Boolean = false
 
   /**
    * Run the modules' tests. Each module's results, or the reason its tests did not run, go to the consolidation. Where
    * the evaluation throws, give what it threw as a `Left`, and do not attach a reason to the modules that did not run.
    *
-   * A failure after a module has ended goes to the root, and leaves the module's outcome as it is.
+   * A failure after a module has ended goes to the root, and leaves the module's outcome as it is. A module whose tests had
+   * not started when `scalatest/test` halted ends as not run.
    *
    * @param modules         the modules to run
    * @param capturingLogger give the logger that captures the output of each module's tasks
    */
   def run(modules: Seq[RunnableModule], capturingLogger: ModuleTasks => Logger): Either[Throwable, Unit] = {
-    val testRuns = modules.map(module => module -> module.testRun(consolidation))
+    if (haltOnFailure) consolidation.onFailure(() => halt())
+    val testRuns = modules.map(module => module -> module.testRun(consolidation, hasHalted = () => hasHalted))
     val logger = capturingLogger(testRuns.map((module, testRun) => module.name -> (module.tasks :+ testRun)).toMap)
-    taskEvaluator.evaluate(testRuns.map((_, testRun) => testRun), logger, onTaskFailure = () => ()).map { evaluated =>
+    taskEvaluator.evaluate(testRuns.map((_, testRun) => testRun), logger, onTaskFailure = () => halt()).map { evaluated =>
       testRuns.foreach { (module, testRun) =>
         evaluated.resultOf(testRun) match {
           case TaskResult.Succeeded(_) => ()
           case TaskResult.Failed(message) => attachFailure(module.name, message)
-          case TaskResult.NotRun => ModuleStartFailure.notRun(module.name).attachTo(consolidation)
+          case TaskResult.NotRun => consolidation.module(module.name).endAsNotRun()
         }
       }
     }
   }
+
+  // Called on Mill's threads and on those of the event log readers, and by several at once.
+  private def halt(): Unit = if (haltOnFailure) hasHalted = true
 
   private def attachFailure(module: ModuleName, message: String): Unit =
     consolidation.state.moduleNamed(module).filter(_.complete) match {

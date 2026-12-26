@@ -5,10 +5,12 @@ import org.scalatest.mill.ScalatestCommandException
 import org.scalatest.mill.output.*
 import org.scalatest.mill.output.files.{FileHandles, FileResultWriter, FileWriter}
 
+/** @param haltOnFailure whether `scalatest/test` starts no further module's tests once it knows of a failure */
 private[mill] final case class ConsolidationArguments(
   consoleOutputArgument:   Option[ConsoleOutputArgument] = None,
   fileOutputArgument:      Option[FileOutputArgument] = None,
   moduleSelectorArguments: Seq[ModuleSelectorArgument] = Seq.empty,
+  haltOnFailure:           HaltOnFailure = false,
 ) {
 
   def withConsoleOutput(reporter: ConsolidationReporterArgument): Either[ScalatestCommandException, ConsolidationArguments] =

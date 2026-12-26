@@ -36,6 +36,8 @@ private[mill] final class SuiteEventLog(className: String, tests: Seq[String]) {
 
   def testSucceeded(test: String)(timeStamp: Long): String = testEvent(test, """"event":"TestSucceeded"""", timeStamp)
 
+  def testPending(test: String)(timeStamp: Long): String = testEvent(test, """"event":"TestPending"""", timeStamp)
+
   /** The test fails at line 1 of the suite's source file. */
   def testFailed(test: String, message: String)(timeStamp: Long): String = {
     val stackDepth = s"""{"fileName":${ quoted(s"$name.scala") },"lineNumber":1}"""

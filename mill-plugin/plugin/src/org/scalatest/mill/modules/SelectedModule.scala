@@ -75,14 +75,14 @@ private[mill] object SelectedModule {
 
       def tasks: Seq[Task[?]] = Impl.this.tasks
 
-      def testRun(consolidation: ConsolidationStateBuilder): Task[Unit] =
+      def testRun(consolidation: ConsolidationStateBuilder, hasHalted: () => Boolean): Task[Unit] =
         Task.Anon {
           val moduleInputs = inputs()
           val ctx = Task.ctx()
           // Mill's filesystem checker refuses an anonymous task's writes to the module's output directory.
           BuildCtx.withFilesystemCheckerDisabled {
             os.makeDir.all(outputDirectory)
-            JvmTestModuleRunner.from(name, consolidation, moduleInputs, runArguments, outputDirectory, settings.filesystemIgnoresCase, ctx).run()
+            JvmTestModuleRunner.from(name, consolidation, moduleInputs, runArguments, outputDirectory, settings.filesystemIgnoresCase, hasHalted, ctx).run()
             settings.progressWriters.write(consolidation.state)
           }
           if (consolidation.state.moduleNamed(name).exists(_.failed))

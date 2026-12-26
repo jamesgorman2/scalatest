@@ -91,6 +91,9 @@ private[mill] final class InMemoryTestWorker(
   /** End a started test of the running test class as failed. */
   def fail(test: TestName): Unit = endTest(test)(_.testFailed(test.value, s"${ test.value } failed"))
 
+  /** End a started test of the running test class as pending. */
+  def pend(test: TestName): Unit = endTest(test)(_.testPending(test.value))
+
   /** Let each test of the running test class that has not ended succeed, then complete the class. */
   def finishTestClass(): Unit = {
     runningTestClass.started.foreach(succeed)
@@ -109,8 +112,16 @@ private[mill] final class InMemoryTestWorker(
     }
 
   /** Let the worker exit without another step, whatever it has left to run. */
-  def exitNow(): Unit = {
-    exit.success(if (hasStarted) WorkerExit.WithResult else WorkerExit.NotStarted)
+  def exitNow(): Unit = exitAs(if (hasStarted) WorkerExit.WithResult else WorkerExit.NotStarted)
+
+  /** Let the process of the worker, which has started, die. */
+  def die(): Unit = {
+    require(hasStarted, s"the worker of $directory has not started")
+    exitAs(WorkerExit.WithoutResult)
+  }
+
+  private def exitAs(ended: WorkerExit): Unit = {
+    exit.success(ended)
     onExit()
     threads.awaitRest()
   }

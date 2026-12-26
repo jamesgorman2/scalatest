@@ -32,12 +32,14 @@ private[mill] final case class InMemoryTestClass(name: TestClassName, tests: Seq
  * @param jobs                    the most test workers that a fork group has. A module that sets `testBatchFrameworkTasks`
  *                                has one for each fork group.
  * @param testBatchFrameworkTasks whether each worker is given all its test classes at once, or takes them one at a time
+ * @param discoveryError          what test discovery throws, if anything
  */
 private[mill] final case class InMemoryTestModule(
     name: ModuleName,
     forkGroups: Seq[Seq[InMemoryTestClass]],
     jobs: Int = 1,
-    testBatchFrameworkTasks: Boolean = false
+    testBatchFrameworkTasks: Boolean = false,
+    discoveryError: Option[Throwable] = None
 )
 
 /** A module of an in-memory build that `scalatest/test` is running on, with the tasks and test workers that a test steps. */
@@ -48,7 +50,7 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
 
   val isJvm: Boolean = true
 
-  val compile: Task[Unit] = Task.Anon(())
+  val compile: Task[Unit] = Task.Anon { threads.locked { isCompiled = true } }
 
   val check: Task[Either[Seq[NotTestModuleReason], RunnableModule]] =
     Task.Anon {
@@ -61,11 +63,15 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
 
   private val directory: os.Path = settings.moduleTestOutputRoot / name.value
 
+  private var isCompiled: Boolean = false
+
   private var latestTestRun: Option[Task[Unit]] = None
 
   private var workers: Vector[InMemoryTestWorker] = Vector.empty
 
   private var exitsToRecord: Int = 0
+
+  def hasCompiled: Boolean = threads.locked(isCompiled)
 
   /** The task that runs the module's tests. It exists once the checks have found that the module can run. */
   def testRun: Task[Unit] = threads.locked(latestTestRun).getOrElse(throw new IllegalStateException(s"${ name.value } has no task that runs its tests"))
@@ -81,21 +87,21 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
 
     def tasks: Seq[Task[?]] = InMemorySelectedModule.this.tasks
 
-    def testRun(consolidation: ConsolidationStateBuilder): Task[Unit] = {
+    def testRun(consolidation: ConsolidationStateBuilder, hasHalted: () => Boolean): Task[Unit] = {
       val task: Task[Unit] = Task.Anon {
         compile()
-        runTests(consolidation, runArguments)
+        runTests(consolidation, runArguments, hasHalted)
       }
       threads.locked { latestTestRun = Some(task) }
       task
     }
   }
 
-  private def runTests(consolidation: ConsolidationStateBuilder, runArguments: RunArguments): Result[Unit] = {
+  private def runTests(consolidation: ConsolidationStateBuilder, runArguments: RunArguments, hasHalted: () => Boolean): Result[Unit] = {
     new JvmTestModuleRunner(
       moduleName = name,
       consolidation = consolidation,
-      workPlanner = _ => Right(workPlan),
+      workPlanner = _ => module.discoveryError.fold(Right(workPlan))(throw _),
       workerProvider = workerProviderFor,
       runArguments = runArguments,
       workerCharset = StandardCharsets.UTF_8,
@@ -107,7 +113,8 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
         threads.waitUntil(exitsToRecord > 0)
         threads.locked { exitsToRecord -= 1 }
         nextToExit()
-      }
+      },
+      hasHalted = hasHalted
     ).run()
     settings.progressWriters.write(consolidation.state)
     if (consolidation.state.moduleNamed(name).exists(_.failed)) Result.Failure(s"the tests of ${ name.value } failed")

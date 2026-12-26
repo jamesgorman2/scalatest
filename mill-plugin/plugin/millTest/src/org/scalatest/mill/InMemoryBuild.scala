@@ -37,8 +37,14 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
 
   /** Start `scalatest/test` with the arguments that a user types after it. */
   def startScalatestTest(arguments: String*): Unit = {
-    val (consolidationArguments, testArguments) = PluginArgumentParser.default.parse(arguments).fold(throw _, identity)
+    val (consolidationArguments, testArguments) = parsed(arguments)
     startScalatestTest(consolidationArguments, testArguments)
+  }
+
+  /** Start `scalatest/test`, halting on failure, with the other arguments that a user types after it. */
+  def startScalatestTestHaltingOnFailure(arguments: String*): Unit = {
+    val (consolidationArguments, testArguments) = parsed(arguments)
+    startScalatestTest(consolidationArguments.copy(haltOnFailure = true), testArguments)
   }
 
   /** Start `scalatest/test`, which then waits for the test to run the check of each selected module. */
@@ -66,6 +72,9 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
   /** A module that `scalatest/test` is running on. */
   def selectedModule(name: ModuleName): InMemorySelectedModule =
     threads.locked(selectedModules).find(_.name == name).getOrElse(throw new IllegalArgumentException(s"scalatest/test is not running on ${ name.value }"))
+
+  /** The text of a file that `scalatest/test` has written, such as that of an `-f`. */
+  def textOf(file: os.SubPath): String = os.read(workspace / file)
 
   /** Run a task that is held, until it ends or waits for a test worker. */
   def run(task: Task[?]): Unit = evaluator.run(task)
@@ -104,6 +113,9 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
       case Some(step) => close(errors ++ InMemoryBuild.resultOf(step()).left.toOption)
       case None => errors ++ Option.unless(threads.haveEnded)(nothingLeftToRun)
     }
+
+  private def parsed(arguments: Seq[String]): (ConsolidationArguments, Arguments.Parsed) =
+    PluginArgumentParser.default.parse(arguments).fold(throw _, identity)
 
   private def nextStep(endWorker: InMemoryTestWorker => Unit): Option[() => Unit] =
     evaluator.heldTasks.headOption

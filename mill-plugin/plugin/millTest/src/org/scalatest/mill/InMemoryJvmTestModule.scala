@@ -35,19 +35,21 @@ import scala.concurrent.duration.DurationInt
 /**
  * The module `core.test`, run by a `JvmTestModuleRunner` over a work plan, workers and event logs in memory.
  *
- * @param workPlan       the module's work plan, or why it does not have one
+ * @param workPlan       the module's work plan, or why it does not have one. Evaluated as the runner plans the work.
  * @param launchesOf     give the launch of each worker of a fork group. Where it throws, the fork group's files cannot be
  *                       written.
  * @param runArguments   the ScalaTest arguments of the module's runs
  * @param workerCaptured whether each worker runs inside the capture of its output
  * @param beforeWait     called each time the runner is about to wait for a worker to exit
+ * @param hasHalted      whether `scalatest/test` has halted
  */
 private[mill] final class InMemoryJvmTestModule(
-    workPlan: Either[WorkPlanFailure, WorkPlan],
+    workPlan: => Either[WorkPlanFailure, WorkPlan],
     launchesOf: ForkGroupWork => Seq[Launch],
     runArguments: RunArguments = InMemoryJvmTestModule.unfiltered,
     workerCaptured: Boolean = true,
-    beforeWait: () => Unit = () => ()
+    beforeWait: () => Unit = () => (),
+    hasHalted: () => Boolean = () => false
 ) {
 
   private val name: ModuleName = ModuleName("core.test")
@@ -82,7 +84,8 @@ private[mill] final class InMemoryJvmTestModule(
       nextToExit => {
         beforeWait()
         nextToExit()
-      }
+      },
+      hasHalted
     )
     given signaler: Signaler = ThreadSignaler
     failAfter(5.seconds)(runner.run())
