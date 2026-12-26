@@ -86,10 +86,8 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
       case Some(ended) =>
         CommandRun(ended.left.map(_.message), console.stdoutLines.mkString("\n"), console.stderrLines.mkString("\n"))
       case None =>
-        evaluator.heldTasks.headOption match {
-          case Some(task) => evaluator.run(task)
-          case None => testWorkersLeft.headOption.getOrElse(throw nothingLeftToRun).runToEnd()
-        }
+        val step = nextStep(_.runToEnd()).getOrElse(throw nothingLeftToRun)
+        step()
         finish()
     }
 
@@ -98,16 +96,17 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
    * Give each error, in order.
    */
   @tailrec
-  private def close(errors: Vector[Throwable] = Vector.empty): Seq[Throwable] = {
+  private def close(errors: Vector[Throwable] = Vector.empty): Seq[Throwable] =
     // Each step takes its task or its worker from what is left even where it throws, so this always ends.
-    val nextStep = evaluator.heldTasks.headOption
-      .map(task => () => evaluator.run(task))
-      .orElse(testWorkersLeft.headOption.map(worker => () => worker.exitNow()))
-    nextStep match {
+    nextStep(_.exitNow()) match {
       case Some(step) => close(errors ++ InMemoryBuild.resultOf(step()).left.toOption)
       case None => errors ++ Option.unless(threads.haveEnded)(nothingLeftToRun)
     }
-  }
+
+  private def nextStep(endWorker: InMemoryTestWorker => Unit): Option[() => Unit] =
+    evaluator.heldTasks.headOption
+      .map(task => () => evaluator.run(task))
+      .orElse(testWorkersLeft.headOption.map(worker => () => endWorker(worker)))
 
   private def testWorkersLeft: Seq[InMemoryTestWorker] = threads.locked(selectedModules).flatMap(_.testWorkers).filterNot(_.hasExited)
 
