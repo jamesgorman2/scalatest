@@ -143,7 +143,7 @@ final class StopOfWaitingTestsSpec extends AnyFreeSpec with Matchers {
   "With the emitter on, once a test has failed and halted the run" - {
 
     distributedWork.foreach { (distributed, newSuite) =>
-      s"a distributed $distributed that does not start does not keep the run from completing" in {
+      s"a distributed $distributed that does not start lets the run complete" in {
         runHaltedByAFailedTestOf(newSuite).hasCompleted shouldBe true
       }
     }
@@ -188,7 +188,8 @@ final class StopOfWaitingTestsSpec extends AnyFreeSpec with Matchers {
     }
 
     "a suite of asynchronous tests with an ExecutionContext of its own still starts each chained test" in {
-      // The test in the scope is not chained by then: ScalaTest comes to a scope's tests only as the scope starts.
+      // The test in the scope is not yet chained when the stop is requested: ScalaTest chains a scope's tests only as the
+      // scope starts.
       runWithoutTheEmitterStoppedByATestOf(asynchronousTests).startedTests shouldBe Vector("first", "second")
     }
   }

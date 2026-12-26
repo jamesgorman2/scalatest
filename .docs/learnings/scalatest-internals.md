@@ -43,19 +43,19 @@ Such a suite marks itself registered before it registers, so only the first call
 <learning>
 date: 2026-12-26
 ---
-`Runner.run` never returns where a stop is requested while a suite it has not started remains. `SuiteRunner.run` starts nothing once `stopper.stopRequested` is true, and never completes the `ScalaTestStatefulStatus` of the suite that the stop keeps from starting. `Runner` waits on that status: in `status.waitUntilCompleted()` when it runs suites one after another, and on the `CompositeStatus` of all suites under `-P`.
+`Runner.run` never returns where a stop is requested before it has started every suite. `SuiteRunner.run` starts nothing once `stopper.stopRequested` is true, and never completes the `ScalaTestStatefulStatus` of the suite that the stop keeps from starting. `Runner` waits on that status: in `status.waitUntilCompleted()` when it runs suites one after another, and on the `CompositeStatus` of all suites under `-P`.
 
 This holds only:
 
 - with the emitter off; or
-- with the emitter on, where the thread that runs or distributes the suite or test has no invocation context. These have none:
+- with the emitter on, where the thread that runs or distributes the suite or test has no invocation context, which is the emitter's record of the node that the thread's code runs in. These have none:
   - `Runner`'s own thread;
   - a thread that a test or suite starts itself;
-  - a thread that runs a `DiscoverySuite`. `Runner` makes one for each `-w` and `-m`, and one for the whole runpath where the command line selects no suite or test: no `-w`, `-m`, `-s`, `-j`, `-b` or `-A`, and no `-t` or `-z`. `Runner` clears the context for it, so under `-P` the suites it distributes have none.
+  - a thread that runs a `DiscoverySuite`. `Runner` makes one for each `-w` and `-m`, or one for the whole runpath where the command line has none of `-w`, `-m`, `-s`, `-j`, `-b`, `-A`, `-t` and `-z`. `Runner` clears the context for a `DiscoverySuite`, so under `-P` the suites that the `DiscoverySuite` distributes have none.
 
-Otherwise `SuiteRunner.run` completes the status. `ConcurrentDistributor` carries the context of the thread that distributes to the pool's thread, so a test or nested suite that a suite distributes from its own run gets a completed status wherever that run has an invocation context.
+Otherwise `SuiteRunner.run` completes the status. `ConcurrentDistributor` gives the pool's thread the context of the distributing thread. A test or nested suite that a suite distributes from its own run therefore gets a completed status wherever that run has an invocation context.
 
-A run of one suite that requests a stop does return, with `RunStopped`, unless it distributed a test or nested suite that the stop keeps from starting and whose status never completes. To test what a suite skipped after a stop does, drive `SuiteRunner` or `ConcurrentDistributor` directly with a `Stopper` already asked to stop.
+A run of one suite that requests a stop does return, with `RunStopped`, unless the stop leaves incomplete the status of a test or nested suite that the suite distributed. To test what a suite skipped after a stop does, drive `SuiteRunner` or `ConcurrentDistributor` directly with a `Stopper` already asked to stop.
 </learning>
 
 <learning>

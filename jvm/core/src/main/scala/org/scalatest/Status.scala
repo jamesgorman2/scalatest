@@ -429,7 +429,8 @@ private[scalatest] object Status {
 
   // Completing a status runs its callbacks, and one of them can complete the next status of a chain. Here that next status
   // waits until those callbacks return, so that a long chain with nothing left to run does not overflow the stack.
-  // A callback that throws leaves the waiting statuses incomplete, so only a chain's last status may have one that runs user code.
+  // A callback that throws leaves the waiting statuses incomplete, so only a chain's last status may have a callback that
+  // runs user code.
   def completeUnnested(status: ScalaTestStatefulStatus): Unit =
     waitingToComplete.get match {
       case Some(statuses) => statuses.enqueue(status)
