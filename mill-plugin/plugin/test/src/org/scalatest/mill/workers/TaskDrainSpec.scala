@@ -34,9 +34,9 @@ final class TaskDrainSpec extends AnyWordSpec with should.Matchers {
     "it has one fork group" should {
       "delete each class file, leaving the queue's folder" in {
         withFolder { module =>
-          val classFiles = queue(module, "samples.A1", "samples.A2")
+          val queueFolder = queue(module, "samples.A1", "samples.A2")
           new TaskDrain().drain(module) shouldBe true
-          os.list(classFiles) shouldBe empty
+          os.list(queueFolder) shouldBe empty
         }
       }
     }
@@ -70,9 +70,9 @@ final class TaskDrainSpec extends AnyWordSpec with should.Matchers {
       "say so, and delete the others" in {
         withFolder { module =>
           val undeletable = queueUndeletable(module, "samples.A1")
-          val classFiles = queue(module, "samples.A2")
+          val queueFolder = queue(module, "samples.A2")
           new TaskDrain().drain(module) shouldBe false
-          os.list(classFiles) shouldBe Seq(undeletable)
+          os.list(queueFolder) shouldBe Seq(undeletable)
         }
       }
     }
@@ -98,9 +98,9 @@ final class TaskDrainSpec extends AnyWordSpec with should.Matchers {
     "the thread's filesystem checker refuses the module's directory, as on a thread of another module's task" should {
       "still delete each class file" in {
         withFolder { module =>
-          val classFiles = queue(module, "samples.A1")
+          val queueFolder = queue(module, "samples.A1")
           os.checker.withValue(RefusingChecker)(new TaskDrain().drain(module)) shouldBe true
-          os.list(classFiles) shouldBe empty
+          os.list(queueFolder) shouldBe empty
         }
       }
     }
@@ -128,6 +128,20 @@ final class TaskDrainSpec extends AnyWordSpec with should.Matchers {
           }).drainAll(Seq(module))
           os.exists(classFile) shouldBe false
           pauses shouldBe 1
+        }
+      }
+    }
+
+    "a class file can be deleted only after the last permitted pause" should {
+      "delete it after that pause" in {
+        withFolder { module =>
+          val classFile = queueUndeletable(module, "samples.A1")
+          var pauses = 0
+          new TaskDrain(pause = { () =>
+            pauses += 1
+            if (pauses == TaskDrain.maxFurtherPasses) makeDeletable(classFile)
+          }).drainAll(Seq(module))
+          os.exists(classFile) shouldBe false
         }
       }
     }

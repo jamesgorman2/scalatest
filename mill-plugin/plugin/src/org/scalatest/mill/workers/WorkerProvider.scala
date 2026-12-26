@@ -13,7 +13,6 @@ private[mill] trait WorkerProvider {
   def workersFor(work: ForkGroupWork): Seq[WorkerLauncher]
 }
 
-/** Launches one worker. */
 private[mill] trait WorkerLauncher {
 
   def worker: Worker
@@ -22,14 +21,14 @@ private[mill] trait WorkerLauncher {
   def directory: os.Path
 
   /**
-   * Start the worker, unless `onStart` refuses. Where Mill would not fork it, run it to its end before returning.
+   * Start the worker, unless `tryStart` refuses. Where Mill would not fork it, run it to its end before returning.
    *
    * @param eventLogFile the file that the worker writes its events to
    * @param output       the capture that takes the output of the worker's process
-   * @param onStart      called on the thread that starts the worker's process, before the worker takes a test class and its
+   * @param tryStart     called on the thread that starts the worker's process, before the worker takes a test class and its
    *                     process starts. Gives whether the worker may start. Where it may not, the exit is `NotStarted`.
    */
-  def launch(eventLogFile: os.Path, output: RunnerOutputCapture, onStart: () => Boolean): Future[WorkerExit]
+  def launch(eventLogFile: os.Path, output: RunnerOutputCapture, tryStart: () => Boolean): Future[WorkerExit]
 
   /** The test classes that the worker took, none where it did not start. Complete only once the worker has ended. */
   def testClassesTaken: Set[TestClassName]
@@ -71,8 +70,8 @@ private[mill] object WorkerProvider {
 
       val directory: os.Path = if (forksWorkers) groupDirectory / s"worker-${PaddedIndex.of(index, count)}" else groupDirectory
 
-      def launch(eventLogFile: os.Path, output: RunnerOutputCapture, onStart: () => Boolean): Future[WorkerExit] = {
-        val workerCtx = new WorkerTaskCtx(ctx, output, onStart)
+      def launch(eventLogFile: os.Path, output: RunnerOutputCapture, tryStart: () => Boolean): Future[WorkerExit] = {
+        val workerCtx = new WorkerTaskCtx(ctx, output, tryStart)
         def joinQueue() =
           inputs
             .testModuleUtil(arguments ++ RunnerArgument.forEventLogFile(eventLogFile.toNIO), workerCtx)
@@ -129,8 +128,8 @@ private[mill] object WorkerProvider {
 
       @volatile private var hasStarted: Boolean = false
 
-      def launch(eventLogFile: os.Path, output: RunnerOutputCapture, onStart: () => Boolean): Future[WorkerExit] = {
-        val workerCtx = new WorkerTaskCtx(ctx, output, onStart)
+      def launch(eventLogFile: os.Path, output: RunnerOutputCapture, tryStart: () => Boolean): Future[WorkerExit] = {
+        val workerCtx = new WorkerTaskCtx(ctx, output, tryStart)
         def runProcess(): WorkerExit = {
           hasStarted = true
           exitOf(

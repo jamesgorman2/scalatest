@@ -81,8 +81,8 @@ private[mill] final class JvmTestModuleRunner(
       output.addTo(run)
       run
     }
-    ScalaTestWorker.start(module, launcher.worker, eventLogReader(eventLogFile, addRun), output, mayStart = () => true) { onStart =>
-      launcher.launch(eventLogFile, output, onStart)
+    ScalaTestWorker.start(module, launcher.worker, eventLogReader(eventLogFile, addRun), output, mayStart = () => true) { tryStart =>
+      launcher.launch(eventLogFile, output, tryStart)
     }
   }
 

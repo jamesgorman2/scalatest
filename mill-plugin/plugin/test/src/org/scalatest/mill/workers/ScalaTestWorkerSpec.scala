@@ -46,8 +46,8 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
 
     /** Start the worker, whose process starts, then does what `launch` does. */
     def start(launch: => Future[WorkerExit]): ScalaTestWorker =
-      ScalaTestWorker.start(module, workerOf(1), reader, output, mayStart = () => true) { onStart =>
-        onStart()
+      ScalaTestWorker.start(module, workerOf(1), reader, output, mayStart = () => true) { tryStart =>
+        tryStart()
         launch
       }
 
@@ -55,15 +55,15 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
       ScalaTestWorker.start(module, workerOf(1), reader, output, mayStart = () => true)(_ => launch)
 
     def startWhereItMayNot(): ScalaTestWorker =
-      ScalaTestWorker.start(module, workerOf(1), reader, output, mayStart = () => false) { onStart =>
-        Future.successful(if (onStart()) WorkerExit.WithResult else WorkerExit.NotStarted)
+      ScalaTestWorker.start(module, workerOf(1), reader, output, mayStart = () => false) { tryStart =>
+        Future.successful(if (tryStart()) WorkerExit.WithResult else WorkerExit.NotStarted)
       }
 
     /** Start the worker, and give what Mill calls when it later starts the worker's process. */
     def startWithMillStartingItsProcessLater(launch: => Future[WorkerExit]): (ScalaTestWorker, () => Boolean) = {
       val millStartsProcess = new AtomicReference[() => Boolean](() => true)
-      val worker = ScalaTestWorker.start(module, workerOf(1), reader, output, mayStart = () => true) { onStart =>
-        millStartsProcess.set(onStart)
+      val worker = ScalaTestWorker.start(module, workerOf(1), reader, output, mayStart = () => true) { tryStart =>
+        millStartsProcess.set(tryStart)
         launch
       }
       (worker, millStartsProcess.get())

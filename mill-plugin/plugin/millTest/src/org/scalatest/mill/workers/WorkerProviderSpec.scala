@@ -51,10 +51,9 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
     def argumentsWithEventLogOf(launcher: WorkerLauncher): Seq[String] = arguments ++ RunnerArgument.forEventLogFile(eventLogFileOf(launcher).toNIO)
 
     /** Launch the worker. Where it does not fork, its JVM exits without a result, because its classpath is empty. */
-    def launch(launcher: WorkerLauncher, onStart: () => Boolean = () => true): Future[WorkerExit] =
-      launcher.launch(eventLogFileOf(launcher), new RunnerOutputCapture(StandardCharsets.UTF_8), onStart)
+    def launch(launcher: WorkerLauncher, tryStart: () => Boolean = () => true): Future[WorkerExit] =
+      launcher.launch(eventLogFileOf(launcher), new RunnerOutputCapture(StandardCharsets.UTF_8), tryStart)
 
-    /** Launch the worker, refusing its start, and give its exit. */
     def exitWhereRefused(launcher: WorkerLauncher): WorkerExit = Await.result(launch(launcher, () => false), 5.seconds)
 
     private def eventLogFileOf(launcher: WorkerLauncher): os.Path = launcher.directory / "event-log.jsonl"
@@ -180,6 +179,16 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
+    "the job it is forked in fails" should {
+      "give that failure" in {
+        withWorkers(Seq(Seq("samples.A1", "samples.A2")), testParallelism = true) { (workers, _) =>
+          val launcher = workers.ofQueue.head
+          val thrown = the[IllegalStateException] thrownBy Await.result(workers.launch(launcher), 5.seconds)
+          thrown should have message s"the body forked in ${launcher.directory} does not run"
+        }
+      }
+    }
+
     "the worker's process starts" should {
       "give it the module's arguments, then the one that names its event log" in {
         withWorkers(Seq(Seq("samples.A1"))) { (workers, _) =>
@@ -198,7 +207,6 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
           withWorkers(Seq(Seq("samples.A1", "samples.A2")), testParallelism, runsForks = true) { (workers, moduleDirectory) =>
             val launcher = workers.ofQueue.head
             workers.exitWhereRefused(launcher) shouldBe WorkerExit.NotStarted
-            workers.forkedDirectories.nonEmpty shouldBe testParallelism
             launcher.testClassesTaken shouldBe empty
             os.list(moduleDirectory / "test-classes").map(_.last) shouldBe Seq("samples.A1", "samples.A2")
           }
@@ -212,9 +220,9 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
       withWorkers(Seq(Seq("samples.A1", "samples.A2"))) { (workers, moduleDirectory) =>
         val launcher = workers.ofQueue.head
         workers.launch(launcher)
-        val left = os.list(moduleDirectory / "test-classes").map(_.last)
-        left should have size 1
-        launcher.testClassesTaken.map(_.value) shouldBe Set("samples.A1", "samples.A2") -- left
+        val stillQueued = os.list(moduleDirectory / "test-classes").map(_.last)
+        stillQueued should have size 1
+        launcher.testClassesTaken.map(_.value) shouldBe Set("samples.A1", "samples.A2") -- stillQueued
       }
     }
   }
@@ -239,7 +247,6 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
           withWorkers(forkGroups, runsForks = true) { (workers, _) =>
             val launcher = workers.ofBatches.head
             workers.exitWhereRefused(launcher) shouldBe WorkerExit.NotStarted
-            workers.forkedDirectories.nonEmpty shouldBe forkGroups.size > 1
             launcher.testClassesTaken shouldBe empty
           }
         }

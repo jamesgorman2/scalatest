@@ -27,7 +27,7 @@ private[mill] final class TaskDrain(
   def drain(moduleDirectory: os.Path): Boolean =
     // The caller can be on a thread of another module's task, which Mill's filesystem checker does not let write here.
     os.checker.withValue(os.Checker.Nop) {
-      succeedsForEach(queuesOf(moduleDirectory))(drainQueue)
+      succeedsForEach(Try(queuesOf(moduleDirectory)))(drainQueue)
     }
 
   /**
@@ -47,7 +47,7 @@ private[mill] final class TaskDrain(
     }
 
   // A worker lists its queue's folder after its first class, and dies where the folder is missing, so the folder stays.
-  private def drainQueue(queue: os.Path): Boolean = succeedsForEach(os.list(queue))(delete)
+  private def drainQueue(queue: os.Path): Boolean = succeedsForEach(Try(os.list(queue)))(delete)
 
   private def delete(classFile: os.Path): Boolean =
     Try(deleteFile(classFile)) match {
@@ -74,6 +74,9 @@ private[mill] object TaskDrain {
   }
 
   /** Call `act` for every path, whichever calls fail. Give whether the paths could be listed and every call succeeded. */
-  private def succeedsForEach(paths: => Seq[os.Path])(act: os.Path => Boolean): Boolean =
-    Try(paths).map(_.map(act)).toOption.exists(_.forall(identity))
+  private def succeedsForEach(paths: Try[Seq[os.Path]])(act: os.Path => Boolean): Boolean =
+    paths match {
+      case Success(listed) => listed.map(act).forall(identity)
+      case Failure(_) => false
+    }
 }

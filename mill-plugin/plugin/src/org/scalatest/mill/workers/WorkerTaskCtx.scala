@@ -11,15 +11,15 @@ import scala.util.control.NoStackTrace
 /**
  * The context Mill starts one test worker in.
  *
- * @param ctx     the context of the task that runs the module's tests
- * @param output  the capture that takes the output of the worker's process
- * @param onStart called on the thread that starts the worker's process, before the process starts. Gives whether the
- *                worker may start.
+ * @param ctx      the context of the task that runs the module's tests
+ * @param output   the capture that takes the output of the worker's process
+ * @param tryStart called on the thread that starts the worker's process, before the process starts. Gives whether the
+ *                 worker may start.
  */
 private[mill] final class WorkerTaskCtx(
-  ctx:     TaskCtx,
-  output:  RunnerOutputCapture,
-  onStart: () => Boolean,
+  ctx:      TaskCtx,
+  output:   RunnerOutputCapture,
+  tryStart: () => Boolean,
 ) extends DelegatingTaskCtx(ctx) {
 
   import WorkerTaskCtx.StartRefused
@@ -40,7 +40,7 @@ private[mill] final class WorkerTaskCtx(
   }
 
   /**
-   * Give the exit of the worker that `launch` starts in this context, or `NotStarted` where `onStart` refused to start it.
+   * Give the exit of the worker that `launch` starts in this context, or `NotStarted` where `tryStart` refused to start it.
    */
   def exitUnlessRefused(launch: => Future[WorkerExit]): Future[WorkerExit] =
     try {
@@ -51,7 +51,7 @@ private[mill] final class WorkerTaskCtx(
 
   /** Start the worker in `body`, without forking a thread for it. Call it inside `exitUnlessRefused`. */
   def runOnThisThread[T](body: => T): T = {
-    if (!onStart()) throw new StartRefused
+    if (!tryStart()) throw new StartRefused
     os.Inherit.out.withValue(writingTo(output.stdout)) {
       os.Inherit.err.withValue(writingTo(output.stderr)) {
         body

@@ -34,6 +34,15 @@ final class WorkerClaimsSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
+    "its claim.log and its claim folder name different classes" should {
+      "include both" in {
+        testClassesTaken { workerDirectory =>
+          os.write(workerDirectory / "claim.log", "CLAIM samples.A1 1000\n")
+          os.write(workerDirectory / "claim" / "samples.B1", "", createFolders = true)
+        } shouldBe Set(TestClassName("samples.A1"), TestClassName("samples.B1"))
+      }
+    }
+
     "it has neither a claim.log nor a claim folder, as where it did not start" should {
       "be none" in {
         testClassesTaken(_ => ()) shouldBe empty

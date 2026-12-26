@@ -99,10 +99,14 @@ private[mill] final class InMemoryJvmTestModule(
 
     val directory: os.Path = folder / work.outputDirectory / s"worker-$index"
 
-    def launch(eventLogFile: os.Path, output: RunnerOutputCapture, onStart: () => Boolean): Future[WorkerExit] =
-      if (workerCaptured && !onStart()) Future.successful(WorkerExit.NotStarted) else launch(eventLogs(eventLogFile))
+    @volatile private var hasStarted: Boolean = false
 
-    def testClassesTaken: Set[TestClassName] = work.testClasses.toSet
+    def launch(eventLogFile: os.Path, output: RunnerOutputCapture, tryStart: () => Boolean): Future[WorkerExit] = {
+      hasStarted = !workerCaptured || tryStart()
+      if (hasStarted) launch(eventLogs(eventLogFile)) else Future.successful(WorkerExit.NotStarted)
+    }
+
+    def testClassesTaken: Set[TestClassName] = if (hasStarted) work.testClasses.toSet else Set.empty
   }
 }
 
