@@ -94,7 +94,7 @@ Its own components are:
   - A module takes its outcome from the first of these rules that applies (`SPECIFICATION.md` R-098e, R-183):
     1. The module is still open, and the consolidation has ended: `Aborted` with cause `NotEnded`, whatever is attached to the module.
     2. A failure is attached to the module: `Aborted` with cause `FailureAttached`.
-    3. The caller recorded that the module was not run: `NotRun`, with the reason the caller gave (R-186).
+    3. The caller recorded that the module was not run: `NotRun`, with the reason *halt on failure* (R-186).
     4. The caller recorded that no tests matched in the module: `NoTestsMatched`, which is not a failing outcome.
   - The root is `Aborted`, with cause `FailureAttached`, where a failure is attached to it.
   - A suite, scope or test takes its outcome from its closing event. Where it has none, its outcome depends on its run:
