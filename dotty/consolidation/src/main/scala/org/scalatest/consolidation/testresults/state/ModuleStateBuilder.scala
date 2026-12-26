@@ -76,9 +76,9 @@ object ModuleStateBuilder {
     // The clock is read under the consolidation's lock, so that a later write never records an earlier time.
     def start(): Unit = write(_.started(recorder.now()))
 
-    def end(): Unit = writeThatCanFail(_.ended(recorder.now()))
+    def end(): Unit = writeThatCanFailANode(_.ended(recorder.now()))
 
-    def failedToStart(message: String): Unit = writeThatCanFail(_.failedToStart(message, recorder.now()))
+    def failedToStart(message: String): Unit = writeThatCanFailANode(_.failedToStart(message, recorder.now()))
 
     // One write, because ending the module also fails its open runs.
     def endedByFatalError(message: String): Unit = write(_.withFailure(message).ended(recorder.now()))
@@ -89,12 +89,12 @@ object ModuleStateBuilder {
 
     def add(line: CapturedIO): Unit = write(_.withOutput(line))
 
-    def addFailure(message: String): Unit = writeThatCanFail(_.withFailure(message))
+    def addFailure(message: String): Unit = writeThatCanFailANode(_.withFailure(message))
 
     private def write(change: RecordedModule => RecordedModule): Unit = recorder.update(_.withModuleChanged(name)(change))
 
-    private def writeThatCanFail(change: RecordedModule => RecordedModule): Unit =
-      recorder.updateThatCanFailModule(name)(_.withModuleChanged(name)(change))
+    private def writeThatCanFailANode(change: RecordedModule => RecordedModule): Unit =
+      recorder.updateThatCanFailANodeOf(name)(_.withModuleChanged(name)(change))
   }
 }
 

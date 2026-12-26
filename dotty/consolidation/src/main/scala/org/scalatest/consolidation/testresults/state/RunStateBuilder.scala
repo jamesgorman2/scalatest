@@ -62,16 +62,16 @@ object RunStateBuilder {
     def add(event: RunEvent): Unit = {
       val change: RecordedRun => RecordedRun = _.withEvent(event.decoded)
       if (RunEventState.canFailANode(event.decoded))
-        writeThatCanFail(change)
+        writeThatCanFailANode(change)
       else
         write(change)
     }
 
     def add(line: CapturedIO): Unit = write(_.withLine(line))
 
-    def addFailure(message: String): Unit = writeThatCanFail(_.withFailure(message))
+    def addFailure(message: String): Unit = writeThatCanFailANode(_.withFailure(message))
 
-    def end(): Unit = writeThatCanFail(_.ended)
+    def end(): Unit = writeThatCanFailANode(_.ended)
 
     def workerEnded(wroteResult: Boolean): Unit = write(_.withWorkerEnd(WorkerEnd.from(wroteResult)))
 
@@ -79,8 +79,8 @@ object RunStateBuilder {
 
     private def write(change: RecordedRun => RecordedRun): Unit = recorder.update(_.withRunChanged(module, index)(change))
 
-    private def writeThatCanFail(change: RecordedRun => RecordedRun): Unit =
-      recorder.updateThatCanFailModule(module)(_.withRunChanged(module, index)(change))
+    private def writeThatCanFailANode(change: RecordedRun => RecordedRun): Unit =
+      recorder.updateThatCanFailANodeOf(module)(_.withRunChanged(module, index)(change))
   }
 }
 
