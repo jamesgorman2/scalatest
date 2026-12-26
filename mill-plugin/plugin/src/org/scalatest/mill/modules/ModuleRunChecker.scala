@@ -7,8 +7,8 @@ import org.scalatest.mill.evaluation.{TaskEvaluator, TaskResult, typedResultOf}
 private[mill] final class ModuleRunChecker(taskEvaluator: TaskEvaluator) {
 
   /**
-   * Check every module, whether or not the check of another fails. Give what the evaluation of the checks throws as a
-   * `Left`.
+   * Check which modules can run. A failed check does not keep another module from being checked. Give what the
+   * evaluation of the checks throws as a `Left`.
    *
    * @param modules         the modules, sorted by name
    * @param capturingLogger give the logger that captures the output of each module's tasks

@@ -6,8 +6,8 @@ import mill.api.Task
 import mill.scalatest.FailureSignallingLogger
 
 /**
- * Evaluates tasks with Mill, which stops dispatching them once one fails exactly where `onTaskFailure` is given, whatever
- * Mill's `--keep-going` says.
+ * Evaluates tasks with Mill. Where `onTaskFailure` is given, Mill stops dispatching tasks once one fails. Where it is
+ * not, Mill goes on. Mill's `--keep-going` changes neither.
  *
  * @param evaluator the evaluator of the command
  */

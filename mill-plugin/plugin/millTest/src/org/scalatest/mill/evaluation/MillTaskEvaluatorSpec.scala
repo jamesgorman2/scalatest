@@ -56,13 +56,13 @@ final class MillTaskEvaluatorSpec extends AnyFreeSpec with should.Matchers {
         signalsAFailure(_.throwingAFatalError) shouldBe false
       }
 
-      "does not run a task that comes after a failed one, even where Mill keeps going" in {
+      "does not run a task that comes after a failed one, even with Mill's `--keep-going`" in {
         resultOfTheTaskAfterTheFailedOne(millFailsFast = false, onTaskFailure = Some(() => ())) shouldBe TaskResult.NotRun
       }
     }
 
     "given no function" - {
-      "runs a task that comes after a failed one, even where Mill fails fast" in {
+      "runs a task that comes after a failed one, even without Mill's `--keep-going`" in {
         resultOfTheTaskAfterTheFailedOne(millFailsFast = true, onTaskFailure = None) shouldBe TaskResult.Succeeded(1)
       }
     }

@@ -77,7 +77,7 @@ final class SelectedModulesSpec extends AnyFreeSpec with should.Matchers {
 
   "Selected modules that halt on a failure" - {
     "where a module's check fails" - {
-      "still check the next module, and end a module that can run as not run" in {
+      "still check the next module, and end a runnable module as not run" in {
         val (result, modules) = run(new BuildWhoseLibAndUtilTestChecksFail(_), Seq("__.test"), haltOnFailure = true)
         result shouldBe Right(())
         failuresOf(modules) shouldBe Seq(
