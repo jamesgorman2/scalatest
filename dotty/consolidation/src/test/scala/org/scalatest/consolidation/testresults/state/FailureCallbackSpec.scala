@@ -122,6 +122,19 @@ final class FailureCallbackSpec extends AnyWordSpec with should.Matchers with St
       runOfCoreGiven(consolidation, addsStructure, addsStarts, """test "adds": TestFailed""")
       (failedWhenCalled, consolidation.state.coreTest.attachments.output) shouldBe ((Vector(true), Vector(stdout("halting"))))
     }
+    "be called again, before its first call returns, as it attaches a failure itself" in {
+      val consolidation = started()
+      val calls = new AtomicInteger
+      @volatile var callsAsTheFirstReturns = 0
+      consolidation.onFailure { () =>
+        if (calls.incrementAndGet() == 1) {
+          consolidation.module(core).addFailure("the tests of core.test were halted")
+          callsAsTheFirstReturns = calls.get
+        }
+      }
+      consolidation.addFailure("the evaluation of the tests failed")
+      callsAsTheFirstReturns shouldBe 2
+    }
     "not keep another thread from writing while it runs" in {
       val consolidation = started()
       @volatile var writtenDuringTheCall = false

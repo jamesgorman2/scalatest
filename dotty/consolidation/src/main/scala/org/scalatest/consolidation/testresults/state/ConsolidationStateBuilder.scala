@@ -58,8 +58,8 @@ trait ConsolidationStateBuilder extends AddIO {
    * consolidation, so the function can read and write the consolidation. Several threads can call it at once. The
    * function must not throw, and must not wait for a test worker or for a task of the build tool.
    *
-   * The function's own writes call it again in the same way, before each write returns. So a function that attaches a
-   * failure, or that ends a failed module or a run of one, must guard against being called again.
+   * Where the function itself makes a change of a kind listed above, it is called again before its first call has
+   * returned. The function must allow for such a nested call.
    */
   def onFailure(function: () => Unit): Unit
 
