@@ -20,6 +20,19 @@ final class NodeOutcomeSpec extends AnyWordSpec with should.Matchers with StateB
        |    scope "A Queue", label "A Queue"
        |      test "polls", label "- polls""""
 
+  private val ledgerSuitesStructure: String =
+    """|structure
+       |  suite "LedgerSuites", class "samples.LedgerSuites"
+       |    suite "AuditSuite", class "samples.AuditSuite"
+       |      test "audits", label "- audits"
+       |    test "posts", label "- posts""""
+
+  private val addsFailsAndHaltsTheRun: String =
+    """|suite "CalculatorSuite": SuiteStarting
+       |test "adds": TestStarting
+       |test "adds": TestFailed
+       |run halted on failure"""
+
   private def outcomesOf(state: ConsolidationState, names: String*): Vector[Option[NodeOutcome]] = names.toVector.map(state.nodeNamed(_).outcome)
 
   "A suite, scope or test" when {
@@ -167,6 +180,71 @@ final class NodeOutcomeSpec extends AnyWordSpec with should.Matchers with StateB
           case Some(NodeOutcome.Failed(message, None, analysis)) => (message, analysis) shouldBe (("1 did not equal 2", Vector.empty))
           case other                                             => fail(s"expected the test to have failed, but its outcome is $other")
         }
+      }
+    }
+
+    "its run halted on a failure" should {
+      "be not run because of the halt where it has not started, though the worker died and nothing recorded how its suite or run ended" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, addsFailsAndHaltsTheRun).end()
+        consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeOutcome.NotRun(NotRunReason.HaltOnFailure))
+      }
+      "be not run because of the halt where it has not started, and its module ended before its run" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, addsFailsAndHaltsTheRun)
+        consolidation.module(core).end()
+        consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeOutcome.NotRun(NotRunReason.HaltOnFailure))
+      }
+      "be not run because of the halt where it has not started, and its top-level suite was running for a second time" in {
+        val consolidation = started()
+        runOfCoreGiven(
+          consolidation,
+          calculatorStructure,
+          """|suite "CalculatorSuite": SuiteStarting
+             |suite "CalculatorSuite": SuiteCompleted
+             |suite "CalculatorSuite" execution 2: SuiteStarting
+             |test "adds", in suite "CalculatorSuite" execution 2: TestStarting
+             |test "adds", in suite "CalculatorSuite" execution 2: TestFailed
+             |run halted on failure
+             |suite "CalculatorSuite" execution 2: SuiteCompleted""",
+          "run ended stopped"
+        ).end()
+        consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeOutcome.NotRun(NotRunReason.HaltOnFailure))
+      }
+      "be not run for another reason where a nested suite above it aborted, and that abort was the failure" in {
+        val consolidation = started()
+        runOfCoreGiven(
+          consolidation,
+          ledgerSuitesStructure,
+          """|suite "LedgerSuites": SuiteStarting
+             |suite "AuditSuite": SuiteStarting
+             |suite "AuditSuite": SuiteAborted
+             |run halted on failure
+             |suite "LedgerSuites": SuiteCompleted""",
+          "run ended stopped"
+        ).end()
+        consolidation.state.nodeNamed("audits").outcome shouldBe Some(NodeOutcome.NotRun(NotRunReason.Other))
+      }
+      "be not run for another reason where a nested suite above it aborted after the failure" in {
+        val consolidation = started()
+        runOfCoreGiven(
+          consolidation,
+          ledgerSuitesStructure,
+          """|suite "LedgerSuites": SuiteStarting
+             |suite "AuditSuite": SuiteStarting
+             |test "posts": TestStarting
+             |test "posts": TestFailed
+             |run halted on failure
+             |suite "AuditSuite": SuiteAborted
+             |suite "LedgerSuites": SuiteCompleted""",
+          "run ended stopped"
+        ).end()
+        consolidation.state.nodeNamed("audits").outcome shouldBe Some(NodeOutcome.NotRun(NotRunReason.Other))
+      }
+      "stay ignored where its structure marks it ignored" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, addsFailsAndHaltsTheRun, """suite "CalculatorSuite": SuiteCompleted""", "run ended stopped").end()
+        consolidation.state.nodeNamed("divides").outcome shouldBe Some(NodeOutcome.Ignored)
       }
     }
 

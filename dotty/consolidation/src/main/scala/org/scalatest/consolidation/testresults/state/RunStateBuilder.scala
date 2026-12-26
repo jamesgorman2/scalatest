@@ -151,6 +151,7 @@ private[state] final case class RecordedRun(
       output,
       events.reportedTestResult,
       ranNoneOfItsAssignedTestClasses,
+      events.testClassesNotRun.toVector.sortBy(_.value),
       complete = isEnded
     )
   }

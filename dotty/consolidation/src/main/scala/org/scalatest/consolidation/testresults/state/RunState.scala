@@ -1,7 +1,7 @@
 package org.scalatest.consolidation.testresults.state
 
 import org.scalatest.consolidation.Worker
-import org.scalatest.events.Summary
+import org.scalatest.events.{ Summary, TestClassName }
 
 import java.time.Duration
 
@@ -41,6 +41,9 @@ import java.time.Duration
  * @param ranNoneOfItsAssignedTestClasses true where the run has assigned test classes, and none of them is the class
  *                                        of a suite in the run's event stream
  *
+ * @param testClassesNotRun               the test classes that the run recorded as not run by it, because it had halted
+ *                                        on a failure, ordered by class name. Another run of the module can have run them.
+ *
  * @param complete                        true once the run has ended, with or without a closing event
  */
 final case class RunState private[consolidation](
@@ -57,6 +60,7 @@ final case class RunState private[consolidation](
   output:                          Vector[RunOutput],
   hasTestResult:                   Boolean,
   ranNoneOfItsAssignedTestClasses: Boolean,
+  testClassesNotRun:               Vector[TestClassName],
   complete:                        Boolean
 ) extends Node with Completable {
 

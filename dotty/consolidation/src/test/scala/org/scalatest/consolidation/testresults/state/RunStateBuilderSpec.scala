@@ -262,6 +262,28 @@ final class RunStateBuilderSpec extends AnyWordSpec with should.Matchers with St
       }
     }
 
+    "it halted on a failure" should {
+      "give each test class that it recorded as not run once, in class name order" in {
+        val consolidation = started()
+        runOfCoreGiven(
+          consolidation,
+          """|run halted on failure
+             |test class "samples.StackSuite" not run
+             |test class "samples.QueueSuite" not run
+             |test class "samples.StackSuite" not run"""
+        )
+        consolidation.state.onlyRunOfCoreTest.testClassesNotRun shouldBe Vector(TestClassName("samples.QueueSuite"), TestClassName("samples.StackSuite"))
+      }
+    }
+
+    "it recorded no test class as not run" should {
+      "give none, though it has a suite that never started" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, runCompletes).end()
+        consolidation.state.onlyRunOfCoreTest.testClassesNotRun shouldBe empty
+      }
+    }
+
     "its outcome is decided" should {
       "be aborted with cause not ended where its module ended before it, whatever it reported" in {
         val consolidation = started()
