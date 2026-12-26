@@ -102,6 +102,11 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
         module.end()
         an[IllegalStateException] should be thrownBy module.noTestsMatched()
       }
+      "refuse to be ended by a fatal error" in {
+        val module = started().module(core)
+        module.end()
+        an[IllegalStateException] should be thrownBy module.endedByFatalError("out of memory")
+      }
       "refuse a run" in {
         val module = started().module(core)
         module.end()
@@ -183,6 +188,28 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
       }
     }
 
+    "ended by a fatal error" should {
+      "attach the failure and end, keeping its start time" in {
+        val clock = clockAt(0L)
+        val consolidation = started(clock)
+        val module = consolidation.module(core)
+        clock.setTo(1000L)
+        module.start()
+        clock.setTo(1800L)
+        module.endedByFatalError("out of memory")
+        val state = consolidation.state.coreTest
+        (state.attachments.failures, state.duration) shouldBe ((Vector("out of memory"), TimeRange(at(1000L), at(1800L))))
+      }
+      "attach the failure and end where it has not started" in {
+        val clock = clockAt(0L)
+        val consolidation = started(clock)
+        clock.setTo(1800L)
+        consolidation.module(core).endedByFatalError("out of memory")
+        val state = consolidation.state.coreTest
+        (state.attachments.failures, state.duration) shouldBe ((Vector("out of memory"), TimeRange(None, at(1800L))))
+      }
+    }
+
     "recorded as having no tests matched" should {
       "have the outcome no tests matched" in {
         val consolidation = started()
@@ -225,6 +252,12 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
         val module = consolidation.module(core)
         consolidation.end()
         an[IllegalStateException] should be thrownBy module.noTestsMatched()
+      }
+      "refuse to be ended by a fatal error" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        consolidation.end()
+        an[IllegalStateException] should be thrownBy module.endedByFatalError("out of memory")
       }
       "refuse a run" in {
         val consolidation = started()

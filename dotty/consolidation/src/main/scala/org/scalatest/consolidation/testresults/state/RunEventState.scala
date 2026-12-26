@@ -174,6 +174,14 @@ private[state] object RunEventState {
       reportedTestResult = false
     )
 
+  /** True where the event reports that a test, suite or run did not complete normally, so that adding it can fail a node. */
+  def canFailANode(event: TestEventLogEvent): Boolean =
+    event match {
+      case TestEventLogEvent.ScalaTestEvent(_, _: (TestEvent.NodeFailure | TestEvent.RunStopped | TestEvent.RunAborted)) => true
+      case TestEventLogEvent.RunEnded(outcome)                                                                           => outcome.isAbnormal
+      case _                                                                                                             => false
+    }
+
   private def reportsTestResult(event: TestEventLogEvent): Boolean =
     event match {
       case TestEventLogEvent.ScalaTestEvent(_, _: (TestEvent.NodeFailure | TestEvent.TestSucceeded | TestEvent.TestIgnored | TestEvent.TestPending)) => true

@@ -46,6 +46,21 @@ trait ConsolidationStateBuilder extends AddIO {
   def addFailure(message: String): Unit
 
   /**
+   * Gives a function to call at each failure recorded from now on, other than a fatal error's (see
+   * [[ModuleStateBuilder#endedByFatalError]]). It replaces any function given earlier.
+   *
+   * The function is called as a failure is attached to the root. It is also called where a module has failed after an
+   * event reports that a test, suite or run of the module did not complete normally, after a failure is attached to the
+   * module or a run of it, or after the module or a run of it ends. So it can be called more than once for one failure.
+   * The end of the consolidation does not call it, though that fails each module that is still open.
+   *
+   * Each call is on the thread that records the failure, before that thread's write returns, and holds no lock of the
+   * consolidation, so the function can read and write the consolidation. Several threads can call it at once. The
+   * function must not throw, and must not wait for a test worker or for a task of the build tool.
+   */
+  def onFailure(function: () => Unit): Unit
+
+  /**
    * Records the consolidation's end time.
    *
    * @throws java.lang.IllegalStateException if the consolidation has already ended
@@ -64,19 +79,7 @@ object ConsolidationStateBuilder {
     // Guarded by the recorder's lock, so that a module's builder exists exactly when the module is recorded.
     private var moduleBuilders: Map[ModuleName, ModuleStateBuilder] = Map.empty
 
-    // Two readers that race may both derive a state, and the later write may hold the older snapshot's. Each reader
-    // still returns the state of the snapshot it read; a reader that finds the older one derives again.
-    @volatile private var derived: Option[DerivedState] = None
-
-    def state: ConsolidationState = {
-      val recorded = recorder.recorded
-      val earlier = derived
-      earlier.filter(_.recorded eq recorded).getOrElse {
-        val next = DerivedState.of(recorded, earlier.fold(Map.empty[RunKey, DerivedRun])(_.runs))
-        derived = Some(next)
-        next
-      }.state
-    }
+    def state: ConsolidationState = recorder.stateOf(recorder.recorded)
 
     def add(selector: ModuleSelector): Unit = recorder.update(_.withSelector(selector))
 
@@ -100,7 +103,9 @@ object ConsolidationStateBuilder {
           module(name).add(line)
       }
 
-    def addFailure(message: String): Unit = recorder.update(_.withFailure(message))
+    def addFailure(message: String): Unit = recorder.updateThatCanFail(_.withFailure(message))(_.attachments.failures.nonEmpty)
+
+    def onFailure(function: () => Unit): Unit = recorder.onFailure(function)
 
     def end(): Unit = recorder.update(_.ended(recorder.now()))
   }
@@ -118,7 +123,25 @@ private[state] final class Recorder(initial: RecordedConsolidation, val now: () 
 
   @volatile private var current: RecordedConsolidation = initial
 
+  // Guarded by this recorder's lock, so that the function is called for exactly the failures recorded after it was given.
+  private var callAtFailure: Option[() => Unit] = None
+
+  // Two threads that race may both derive a state, and the later write may hold the older snapshot's. Each still
+  // returns the state of its own snapshot; a thread that finds another snapshot's derives again.
+  @volatile private var derived: Option[DerivedState] = None
+
   def recorded: RecordedConsolidation = current
+
+  def stateOf(recorded: RecordedConsolidation): ConsolidationState = {
+    val earlier = derived
+    earlier.filter(_.recorded eq recorded).getOrElse {
+      val next = DerivedState.of(recorded, earlier.fold(Map.empty[RunKey, DerivedRun])(_.runs))
+      derived = Some(next)
+      next
+    }.state
+  }
+
+  def onFailure(function: () => Unit): Unit = locked { callAtFailure = Some(function) }
 
   /** Applies a change and returns what it gives. A change that throws records nothing. */
   def write[A](change: RecordedConsolidation => (RecordedConsolidation, A)): A =
@@ -129,6 +152,22 @@ private[state] final class Recorder(initial: RecordedConsolidation, val now: () 
     }
 
   def update(change: RecordedConsolidation => RecordedConsolidation): Unit = write(recorded => (change(recorded), ()))
+
+  /**
+   * Applies a change, then calls the function given to `onFailure`, if any, where the change leaves a state that has
+   * failed. Never call it with the lock held, because the function runs on this thread.
+   */
+  def updateThatCanFail(change: RecordedConsolidation => RecordedConsolidation)(hasFailed: ConsolidationState => Boolean): Unit = {
+    val (changed, function) = write { recorded =>
+      val next = change(recorded)
+      (next, (next, callAtFailure))
+    }
+    // Not the latest state, which can already hold the failure of a fatal error that another thread has recorded.
+    function.filter(_ => hasFailed(stateOf(changed))).foreach(call => call())
+  }
+
+  def updateThatCanFailModule(name: ModuleName)(change: RecordedConsolidation => RecordedConsolidation): Unit =
+    updateThatCanFail(change)(_.modules.exists(module => module.name == name && module.failed))
 
   def locked[A](body: => A): A = synchronized(body)
 }
