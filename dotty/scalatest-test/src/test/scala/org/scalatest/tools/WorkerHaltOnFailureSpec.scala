@@ -1,12 +1,17 @@
 package org.scalatest.tools
 
+import java.util.concurrent.TimeUnit
 import org.scalatest.Args
 import org.scalatest.Assertion
 import org.scalatest.Assertions
 import org.scalatest.DoNotDiscover
 import org.scalatest.GivenWhenThen
+import org.scalatest.ParallelTestExecution
 import org.scalatest.Status
 import org.scalatest.Suite
+import org.scalatest.concurrent.Signaler
+import org.scalatest.concurrent.ThreadSignaler
+import org.scalatest.concurrent.TimeLimits.failAfter
 import org.scalatest.events.NodePlace
 import org.scalatest.events.StructureNode
 import org.scalatest.events.SuiteId
@@ -15,8 +20,15 @@ import org.scalatest.events.TestEventLogEvent
 import org.scalatest.events.TestName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.funsuite.AnyFunSuite
+import org.scalatest.funsuite.AsyncFunSuite
 import org.scalatest.matchers.should.Matchers
+import org.scalatest.time.Seconds
+import org.scalatest.time.Span
 import sbt.testing.Runner as SbtRunner
+import scala.concurrent.Await
+import scala.concurrent.ExecutionContext
+import scala.concurrent.Promise
+import scala.concurrent.duration.Duration
 
 final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with Matchers with TestEventLogRuns {
 
@@ -24,16 +36,22 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
 
   private final case class WorkerRun(eventLog: Vector[TestEventLogEvent]) {
 
-    def startedTest(testName: String): Boolean = {
+    def startedTest(testName: String): Boolean =
+      placesReporting { case _: TestEvent.TestStarting => true }.contains(placeOfTest(testName))
+
+    def finishedTest(testName: String): Boolean =
+      placesReporting { case _: TestEvent.TestSucceeded => true }.contains(placeOfTest(testName))
+
+    def startedTestClass(testClass: Class[? <: Suite]): Boolean =
+      placesReporting { case _: TestEvent.SuiteStarting => true }.contains(NodePlace.Suite(SuiteId(testClass.getName), 0))
+
+    private def placeOfTest(testName: String): NodePlace = {
       val place = NodePlace.Test(TestName(testName))
       if (!nodes.exists(_.id.places.last == place)) {
         fail(s"no test class of the run has the test $testName")
       }
-      placesReporting { case _: TestEvent.TestStarting => true }.contains(place)
+      place
     }
-
-    def startedTestClass(testClass: Class[? <: Suite]): Boolean =
-      placesReporting { case _: TestEvent.SuiteStarting => true }.contains(NodePlace.Suite(SuiteId(testClass.getName), 0))
 
     private def nodes: Vector[StructureNode] = eventLog.collect { case TestEventLogEvent.Structure(nodes) => nodes }.flatten
 
@@ -43,6 +61,9 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
 
   private val haltingOnFailure = Seq("--worker-halt-on-failure")
   private val notHaltingOnFailure = Seq.empty[String]
+  private val withOneThreadForTests = Seq("-P1")
+
+  private given interruptingTheRun: Signaler = ThreadSignaler
 
   // Mill calls the runner's `tasks` once for each test class where it takes them from a queue, or once for them all where
   // it was given a list.
@@ -54,7 +75,9 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
     arguments: Seq[String] = haltingOnFailure,
     executeTestClasses: (SbtRunner, Seq[String]) => Unit = takesOneAtATime
   ): WorkerRun =
-    WorkerRun(eventLogOfFrameworkRun(arguments)(executeTestClasses(_, testClasses.map(_.getName))))
+    failAfter(Span(runTimeLimitSeconds, Seconds)) {
+      WorkerRun(eventLogOfFrameworkRun(arguments)(executeTestClasses(_, testClasses.map(_.getName))))
+    }
 
   private def givenClosesTheLedgerHasNotStarted(step: String => Unit): Unit =
     step("the test `closes the ledger` of `core.LedgerSpec` has not started")
@@ -110,6 +133,34 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
       }
 
       Seq(
+        "its tests" -> classOf[ParallelTestsLedgerSpec],
+        "asynchronous tests" -> classOf[ParallelAsynchronousTestsLedgerSpec]
+      ).foreach { (tests, ledgerSpec) =>
+        Scenario(s"A test that is running when its test class fails finishes: it runs $tests in parallel") {
+          givenTheBackground()
+          Given(s"`core.LedgerSpec` runs $tests in parallel")
+          And("the test `reads the ledger` of `core.LedgerSpec` is running")
+
+          When("another test of `core.LedgerSpec` fails")
+          val run = workerRunOf(ledgerSpec)()
+
+          Then("`reads the ledger` should finish")
+          run.finishedTest(readsTheLedger) shouldBe true
+        }
+      }
+
+      Scenario("A test that is waiting for a thread when its test class fails does not start") {
+        givenTheBackground()
+        Given("`core.LedgerSpec` runs its tests in parallel")
+        And("the test `closes the ledger` of `core.LedgerSpec` is waiting for a thread")
+
+        When("another test of `core.LedgerSpec` fails")
+        val run = workerRunOf(classOf[TestWaitingForAThreadLedgerSpec])(arguments = haltingOnFailure ++ withOneThreadForTests)
+
+        thenClosesTheLedgerShouldNotStart(run)
+      }
+
+      Seq(
         "takes its test classes one at a time" -> takesOneAtATime,
         "was given all its test classes at once" -> givenAllAtOnce
       ).foreach { (howItGetsItsTestClasses, executeTestClasses) =>
@@ -153,11 +204,39 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
 
 private[tools] object WorkerHaltOnFailureSpec {
 
+  val opensTheLedger: String = "opens the ledger"
+  val readsTheLedger: String = "reads the ledger"
   val closesTheLedger: String = "closes the ledger"
 
-  sealed abstract class LedgerSpec(opensTheLedger: => Assertion) extends AnyFunSuite {
+  private val signalTimeLimit = Duration(30, TimeUnit.SECONDS)
 
-    test("opens the ledger")(opensTheLedger)
+  // Shared by the instance that the run constructs and the instance of each of its tests.
+  final class LedgerSignals {
+    val testsAreDistributed: Promise[Unit] = Promise()
+    val readsTheLedgerIsRunning: Promise[Unit] = Promise()
+    val opensTheLedgerHasFailed: Promise[Unit] = Promise()
+  }
+
+  trait SignalsItsProgress extends ParallelTestExecution { this: Suite =>
+
+    protected def signals: LedgerSignals
+
+    protected def waitFor(signal: Promise[Unit]): Unit = Await.result(signal.future, signalTimeLimit)
+
+    abstract override def run(testName: Option[String], args: Args): Status = {
+      val status = super.run(testName, args)
+      testName match {
+        case None => signals.testsAreDistributed.success(())
+        case Some(`opensTheLedger`) => status.whenCompleted(_ => signals.opensTheLedgerHasFailed.success(()))
+        case Some(_) => ()
+      }
+      status
+    }
+  }
+
+  sealed abstract class LedgerSpec(resultOfOpeningTheLedger: => Assertion) extends AnyFunSuite {
+
+    test(opensTheLedger)(resultOfOpeningTheLedger)
 
     test(closesTheLedger)(succeed)
   }
@@ -184,6 +263,59 @@ private[tools] object WorkerHaltOnFailureSpec {
 
   @DoNotDiscover
   final class AbortingLedgerSpec extends LedgerSpec(Assertions.succeed) with Aborts
+
+  @DoNotDiscover
+  final class ParallelTestsLedgerSpec(protected val signals: LedgerSignals) extends AnyFunSuite with SignalsItsProgress {
+
+    def this() = this(new LedgerSignals)
+
+    override def newInstance: ParallelTestsLedgerSpec = new ParallelTestsLedgerSpec(signals)
+
+    test(opensTheLedger) {
+      waitFor(signals.readsTheLedgerIsRunning)
+      fail("the ledger does not balance")
+    }
+
+    test(readsTheLedger) {
+      signals.readsTheLedgerIsRunning.success(())
+      waitFor(signals.opensTheLedgerHasFailed)
+      succeed
+    }
+  }
+
+  @DoNotDiscover
+  final class ParallelAsynchronousTestsLedgerSpec(protected val signals: LedgerSignals) extends AsyncFunSuite with SignalsItsProgress {
+
+    def this() = this(new LedgerSignals)
+
+    implicit override def executionContext: ExecutionContext = ExecutionContext.global
+
+    override def newInstance: ParallelAsynchronousTestsLedgerSpec = new ParallelAsynchronousTestsLedgerSpec(signals)
+
+    test(opensTheLedger) {
+      signals.readsTheLedgerIsRunning.future.map(_ => fail("the ledger does not balance"))
+    }
+
+    test(readsTheLedger) {
+      signals.readsTheLedgerIsRunning.success(())
+      signals.opensTheLedgerHasFailed.future.map(_ => succeed)
+    }
+  }
+
+  @DoNotDiscover
+  final class TestWaitingForAThreadLedgerSpec(protected val signals: LedgerSignals) extends AnyFunSuite with SignalsItsProgress {
+
+    def this() = this(new LedgerSignals)
+
+    override def newInstance: TestWaitingForAThreadLedgerSpec = new TestWaitingForAThreadLedgerSpec(signals)
+
+    test(opensTheLedger) {
+      waitFor(signals.testsAreDistributed)
+      fail("the ledger does not balance")
+    }
+
+    test(closesTheLedger)(succeed)
+  }
 
   @DoNotDiscover
   final class LedgerAuditSpec extends AnyFunSuite with Aborts
