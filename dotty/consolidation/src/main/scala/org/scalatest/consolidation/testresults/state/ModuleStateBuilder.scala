@@ -80,7 +80,7 @@ object ModuleStateBuilder {
 
     def failedToStart(message: String): Unit = writeThatCanFailANode(_.failedToStart(message, recorder.now()))
 
-    // One write, because ending the module also fails its open runs.
+    // One write, because ending the module also fails its open runs, and those failures must not count as ordinary ones.
     def endedByFatalError(message: String): Unit = write(_.withFailure(message).ended(recorder.now()))
 
     def noTestsMatched(): Unit = write(_.withNoTestsMatched)

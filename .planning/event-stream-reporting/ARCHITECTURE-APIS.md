@@ -137,10 +137,16 @@ The caller records a consolidation through three builders, one for each of the r
 - `add(line)` and `addFailure(message)` attach output or a failure to the root (R-156, R-098e).
   - `scalatest/test` attaches to the root each root failure (`.docs/ubiquitous-language.md` **Root failure**). One is either nested evaluation (`ARCHITECTURE-DATA-FLOW.md`) throwing. Another is a module's task failing after the module ended without failing (R-184).
   - `scalatest/test` attaches an exception that a nested evaluation throws only where `scala.util.control.NonFatal` matches the exception. Any other exception escapes `scalatest/test`.
-- `onFailure(function)` gives a function for the library to call at each failure recorded after that in the consolidation. A function given to `onFailure` replaces any function given earlier.
-  - The library calls the function as a failure is attached to the root. The library also calls the function after each of these changes to a module that leaves the module failed: a failure is attached to the module or to a run of it, an event reports that a test, suite or run of it did not complete normally, or the module or a run of it ends. The library can call the function more than once for one failure.
+- `onFailure(function)` gives the library a function to call at each failure recorded in the consolidation from then on. A function given to `onFailure` replaces any function given earlier.
+  - The library calls the function after a failure is attached to the root. It also calls the function after each of these changes to a module, where the change leaves the module failed:
+    - a failure is attached to the module or to a run of it;
+    - an event reports that a test, suite or run of the module did not complete normally;
+    - the module or a run of it ends.
+  - The library can call the function more than once for one failure.
   - Neither `ModuleStateBuilder.endedByFatalError` nor `ConsolidationStateBuilder.end()` calls the function, although each can fail a module.
-  - The call is on the thread that made the change, so several threads can call the function at once. The call holds no lock of the consolidation, so the function can read and write the consolidation. Where the function itself makes a change of a kind listed above, the library calls the function again before the first call has returned. The function must allow for such a nested call.
+  - The call is on the thread that made the change, so several threads can call the function at once.
+  - The call holds no lock of the consolidation, so the function can read and write the consolidation.
+  - The function must allow for a nested call: where the function itself makes a change listed above, the library calls it again before the first call has returned.
   - The function must not throw, and must not wait for a test worker or a Mill task.
   - Under `--halt-on-failure`, `scalatest/test` halts when this function is called (`ARCHITECTURE-DATA-FLOW.md`; R-185). This is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)).
 - `addToModuleOrRoot(name, line)` attaches a line of output to the module, adding the module where it does not exist yet, or to the root where the module has ended (R-173). Checking whether the module has ended and attaching the line are one step, so the module cannot end between them.
@@ -154,7 +160,7 @@ The caller records a consolidation through three builders, one for each of the r
 - `failedToStart(message)` attaches the failure that stopped the module's tests, and ends the module without a start time (R-098e). It throws where the module has started.
 - A caller that never started a module's tests can end the module as *not run*, with a reason. The module then has no start time and no failure. The call throws where the module has started or has a failure (R-186). This is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)).
 - A caller can add the test classes of the module that are *not run*, with a reason, before it ends the module (R-186). This is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)).
-- `endedByFatalError(message)` records a fatal error in one call, which attaches the error's failure to the module and ends the module, whether or not the module has started. The Mill plugin does not call `endedByFatalError` yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)).
+- `endedByFatalError(message)` attaches a fatal error's failure to the module and ends the module, whether or not the module has started. The Mill plugin does not call `endedByFatalError` yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)).
 - `noTestsMatched()` records that no tests matched in a module that gives no test result where `scalatest/test` was given a filter argument (`.docs/ubiquitous-language.md` **Filter argument**). The module may have started, and may have runs. The call does not end the module.
 - `addRun(worker)` adds a run, and returns its `RunStateBuilder`. The worker is optional: the position of its fork group among the groups the module's `testForkGrouping` gives, and its index within that fork group. The library numbers the module's runs from these two values (`../../mill-plugin/consolidated.schema.json` `$defs/run`, `number`).
   - The Mill plugin takes the position from its own enumeration of the module's `testForkGrouping`. It takes the worker index from the index under which it starts the worker, which Mill's folder name `worker-<i>` carries; a fork group's only worker has index 0.

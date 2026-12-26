@@ -66,7 +66,7 @@ final class FailureCallbackSpec extends AnyWordSpec with should.Matchers with St
       val run = runOfCoreGiven(consolidation, "run: RunStarting")
       callsDuring(consolidation)(run.end()) shouldBe 1
     }
-    "be called as a run ends whose worker wrote no result, not as the worker ends" in {
+    "be called as a run whose worker wrote no result ends, but not as the worker ends" in {
       val consolidation = started()
       val run = runOfCoreGiven(consolidation, completedRunWhereAddsEndedWith("TestSucceeded")*)
       val callsAsTheWorkerEnds = callsDuring(consolidation)(run.workerEnded(wroteResult = false))
@@ -78,10 +78,10 @@ final class FailureCallbackSpec extends AnyWordSpec with should.Matchers with St
       callsDuring(consolidation)(consolidation.module(core).end()) shouldBe 1
     }
 
-    "not be called as a suite that is no node of the run aborts" in {
+    "not be called as an event reports that a suite aborted, where the suite is not a node of the run" in {
       callsDuringTheLastEventOf("run: SuiteAborted") shouldBe 0
     }
-    "not be called as a run that completed then reports that it aborted" in {
+    "not be called as an event reports that the run aborted, where the run has already completed" in {
       callsDuringTheLastEventOf("run: RunCompleted", "run: RunAborted") shouldBe 0
     }
     "not be called as a run and its module end with nothing missing, though another module has failed" in {
@@ -112,7 +112,7 @@ final class FailureCallbackSpec extends AnyWordSpec with should.Matchers with St
       } shouldBe 0
     }
 
-    "read the failure that it is called for, and write to the consolidation" in {
+    "be able to read the failure that it is called for, and to write to the consolidation" in {
       val consolidation = started()
       @volatile var failedWhenCalled = Vector.empty[Boolean]
       consolidation.onFailure { () =>
@@ -122,7 +122,7 @@ final class FailureCallbackSpec extends AnyWordSpec with should.Matchers with St
       runOfCoreGiven(consolidation, addsStructure, addsStarts, """test "adds": TestFailed""")
       (failedWhenCalled, consolidation.state.coreTest.attachments.output) shouldBe ((Vector(true), Vector(stdout("halting"))))
     }
-    "be called again, before its first call returns, as it attaches a failure itself" in {
+    "be called again, before its first call returns, when the function itself attaches a failure" in {
       val consolidation = started()
       val calls = new AtomicInteger
       @volatile var callsAsTheFirstReturns = 0
