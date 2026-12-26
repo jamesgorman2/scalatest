@@ -13,6 +13,7 @@ import java.util.IdentityHashMap
 import org.scalatest.Filter
 import org.scalatest.RegisteredNode
 import org.scalatest.Reporter
+import org.scalatest.Stopper
 import org.scalatest.Suite
 import org.scalatest.SuiteStart
 import org.scalatest.events.AlertProvided
@@ -55,6 +56,8 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
   // `TestSortingReporter`, may pass one on to the outer wrappers after a nested suite's run has completed.
   private val handedOffAwaitingTopLevelWrapper = new GuardedByEmitter(this, new util.IdentityHashMap[Event, RegisteredSuite])
 
+  private val halting = new GuardedByEmitter[TestEventLogEmitter.Halting](this, TestEventLogEmitter.Halting.Never)
+
   def assertLockHeld(): Unit = assert(Thread.holdsLock(this), "The test event log emitter's lock is not held")
 
   private def underLockKeepingThrown(body: => Option[Throwable]): Unit =
@@ -63,6 +66,18 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
   def writeRunEvent(event: Event): Unit = {
     val encoded = TestEventLogEmitter.caughtOutsideLock(TestEventLogEncoder.event(event, None))
     append(encoded, RunOutcome.reportedBy(event).map(TestEventLogEncoder.runEnded))
+  }
+
+  def haltAtFirstFailure(stopperOfRun: Stopper): Unit = synchronized(halting.set(TestEventLogEmitter.Halting.AtFirstFailure(stopperOfRun)))
+
+  def recordTestClassNotRun(className: TestClassName): Unit = {
+    underLockKeepingThrown {
+      if (isOpen.get && halting.get == TestEventLogEmitter.Halting.Halted) {
+        writeOrClose(TestEventLogEncoder.testClassNotRun(className))
+      } else {
+        None
+      }
+    }
   }
 
   def startOfTopLevelSuite(suite: Suite, filter: Filter, reporter: Reporter): SuiteStart = {
@@ -200,7 +215,12 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
     assertLockHeld()
     // Encoded under the lock, so structures are written in the order they become the latest. This is safe because
     // encoding a structure calls none of the run's own code.
-    val written = TestEventLogEmitter.caught(write(TestEventLogEncoder.structure(nodes)))
+    writeOrClose(TestEventLogEncoder.structure(nodes))
+  }
+
+  private def writeOrClose(line: => String): Option[Throwable] = {
+    assertLockHeld()
+    val written = TestEventLogEmitter.caught(write(line))
     if (written.isLeft) {
       close()
     }
@@ -222,7 +242,7 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
       underLockKeepingThrown {
         if (handsOffAtSendSite(registration, event, messagesHandedOff)) {
           handedOffAwaitingTopLevelWrapper.get.put(event, registration.topLevel)
-          writeEvent(encoded, assignWithOrigin(origin, event))
+          writeEvent(event, encoded, assignWithOrigin(origin, event))
         } else {
           None
         }
@@ -264,11 +284,15 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
     }
     messagesHandedOffWhereFirstHandedOff(wrapper, event).foreach { messagesHandedOff =>
       val encoded = TestEventLogEmitter.encodedWithRecorded(event, messagesHandedOff)
-      underLockKeepingThrown(if (isOpen.get) writeEvent(encoded, assignFromItsOwnData(wrapper, event)) else encoded.left.toOption)
+      underLockKeepingThrown(if (isOpen.get) writeEvent(event, encoded, assignFromItsOwnData(wrapper, event)) else encoded.left.toOption)
     }
   }
 
-  private def writeEvent(encoded: Either[Throwable, Vector[EncodedEvent]], assigned: => TestEventLogEmitter.Assignment): Option[Throwable] = {
+  private def writeEvent(
+    event: Event,
+    encoded: Either[Throwable, Vector[EncodedEvent]],
+    assigned: => TestEventLogEmitter.Assignment
+  ): Option[Throwable] = {
     assertLockHeld()
     val written = encoded.flatMap { events =>
       TestEventLogEmitter.caught {
@@ -281,7 +305,20 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
     if (written.isLeft) {
       close()
     }
-    written.left.toOption
+    // Also where the failure could not be written: the run must stop even though its event log has ended.
+    val thrownByHalting = if (TestEventLogEmitter.isFailure(event)) haltWhereFirstFailure() else None
+    written.left.toOption.orElse(thrownByHalting)
+  }
+
+  private def haltWhereFirstFailure(): Option[Throwable] = {
+    assertLockHeld()
+    halting.get match {
+      case TestEventLogEmitter.Halting.AtFirstFailure(stopperOfRun) if !stopperOfRun.stopRequested =>
+        stopperOfRun.requestStop()
+        halting.set(TestEventLogEmitter.Halting.Halted)
+        if (isOpen.get) writeOrClose(TestEventLogEncoder.haltedOnFailure) else None
+      case _ => None
+    }
   }
 
   def writeTestMessage(origin: OriginInRegisteredSuite, built: Either[Throwable, (Event, EncodedEvent)]): Unit = {
@@ -289,7 +326,7 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
     underLockKeepingThrown {
       if (isOpen.get && registration.table.isDefined && !registration.hasBeenRemoved) {
         built match {
-          case Right((message, encoded)) => writeEvent(Right(Vector(encoded)), assignWithOrigin(origin, message))
+          case Right((message, encoded)) => writeEvent(message, Right(Vector(encoded)), assignWithOrigin(origin, message))
           case Left(thrownByBuild) =>
             close()
             Some(thrownByBuild)
@@ -436,6 +473,12 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
 
 private[scalatest] object TestEventLogEmitter {
 
+  private enum Halting {
+    case Never
+    case AtFirstFailure(stopperOfRun: Stopper)
+    case Halted
+  }
+
   private final case class Assignment(execution: NodeExecution, furtherStructure: Option[Vector[StructureNode]])
 
   private def messagesRecordedIn(event: Event): Vector[RecordableEvent] = {
@@ -454,6 +497,13 @@ private[scalatest] object TestEventLogEmitter {
       case _ => false
     }
     executions.latestOpen.getOrElse(if (opensAnExecution) executions.newExecution() else executions.lastIndexed.getOrElse(executions.newExecution()))
+  }
+
+  private def isFailure(event: Event): Boolean = {
+    event match {
+      case _: TestFailed | _: TestCanceled | _: SuiteAborted => true
+      case _ => false
+    }
   }
 
   def closesItsScopeOrTest(event: Event): Boolean = {

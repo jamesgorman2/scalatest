@@ -6,6 +6,8 @@ import org.scalatest.events.RunCompleted
 import org.scalatest.events.RunStopped
 import org.scalatest.events.SuiteCompleted
 import org.scalatest.events.SuiteStarting
+import org.scalatest.events.TestClassName
+import org.scalatest.events.TestEventLogEvent
 import org.scalatest.events.TestStarting
 import org.scalatest.events.TestSucceeded
 import org.scalatest.freespec.AnyFreeSpec
@@ -112,6 +114,21 @@ final class FrameworkStopSpec extends AnyFreeSpec with Matchers with TestEventLo
       "closes with RunCompleted" in {
         finishedRunWithTheEmitterOf(stoppingSuite)
         finishedRunWithTheEmitterOf(laterSuite, otherSuite).closingRunEvents.map(_.getClass) shouldBe Vector(classOf[RunCompleted])
+      }
+    }
+  }
+
+  "A build tool's run that halts on failure" - {
+
+    "where a test of its first suite fails" - {
+
+      "records in its event log that it halted, then the class of each later suite as not run" in {
+        val eventLog = eventLogOfFrameworkRun(Seq("--worker-halt-on-failure"))(executeInOrder(_, Seq(classOf[samples.FailSuite].getName, laterSuite, otherSuite)))
+        eventLog.collect { case halt @ (TestEventLogEvent.HaltedOnFailure | _: TestEventLogEvent.TestClassNotRun) => halt } shouldBe Vector(
+          TestEventLogEvent.HaltedOnFailure,
+          TestEventLogEvent.TestClassNotRun(TestClassName(laterSuite)),
+          TestEventLogEvent.TestClassNotRun(TestClassName(otherSuite))
+        )
       }
     }
   }

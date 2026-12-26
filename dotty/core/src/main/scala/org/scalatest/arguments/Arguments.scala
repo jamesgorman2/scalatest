@@ -37,6 +37,7 @@ object Arguments {
     testSortingReporterTimeoutArgument: Option[TestSortingReporterTimeoutArgument] = None,
     tryAgainArgument: Option[TryAgainArgument] = None,
     wildcardArgument: Option[WildcardArgument] = None,
+    workerHaltOnFailureArgument: Option[WorkerHaltOnFailureArgument] = None,
     xmlSocketReporterArgument: Option[SocketReporterArgument] = None,
   ) extends Arguments {
     lazy val args: Seq[String] =
@@ -70,6 +71,7 @@ object Arguments {
         testSortingReporterTimeoutArgument,
         tryAgainArgument,
         wildcardArgument,
+        workerHaltOnFailureArgument,
         xmlSocketReporterArgument,
       ).flatten.flatMap(_.args)
   }

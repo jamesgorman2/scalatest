@@ -49,7 +49,8 @@ import org.scalatest.arguments.{
   SuiteAndTestSelectionArgument,
   SuiteTestArgument,
   TestEventLogFileArgument,
-  UnsupportedFlagParser
+  UnsupportedFlagParser,
+  WorkerHaltOnFailureArgument
 }
 
 
@@ -419,7 +420,8 @@ class Framework extends SbtFramework {
     configSet: Set[ReporterConfigParam],
     execService: ExecutorService,
     startOfTopLevelSuite: (Suite, Filter, Reporter) => SuiteStart,
-    stopper: Stopper
+    stopper: Stopper,
+    recordNotRun: () => Unit
   ) extends Task {
 
     def this(
@@ -477,7 +479,8 @@ class Framework extends SbtFramework {
         configSet,
         execService,
         TestEventLogHandOff.startWithoutEventLog,
-        Stopper.default
+        Stopper.default,
+        () => ()
       )
 
     def loadSuiteClass = {
@@ -514,8 +517,10 @@ class Framework extends SbtFramework {
       }
 
     def execute(eventHandler: EventHandler, loggers: Array[Logger]) = {
-      if (stopper.stopRequested)
+      if (stopper.stopRequested) {
+        recordNotRun()
         Array.empty[Task]
+      }
       else if (accessible || runnable) {
         val suite =
           try {
@@ -782,7 +787,8 @@ class Framework extends SbtFramework {
     slowpokeDetectionPeriod: Long,
     concurrentConfig: ConcurrentConfig,
     testSortingReporterTimeout: Span,
-    testEventLogEmitter: Option[TestEventLogEmitter]
+    testEventLogEmitter: Option[TestEventLogEmitter],
+    haltsOnFailure: Boolean
   ) extends sbt.testing.Runner {
     private val handOffToTestEventLog = TestEventLogEmitter.handOffTo(testEventLogEmitter)
     private val startOfTopLevelSuite = TestEventLogEmitter.startOfTopLevelSuiteFor(testEventLogEmitter)
@@ -795,6 +801,9 @@ class Framework extends SbtFramework {
     // With the emitter on, the run's suites share one Stopper, so a stop one suite requests stops the suites not yet
     // started, as under Runner. With it off, each suite has its own Stopper, as in ScalaTest 3.2.20.
     private val runStopper: Option[Stopper] = testEventLogEmitter.map(_ => Stopper.default)
+
+    if (haltsOnFailure)
+      for (emitter <- testEventLogEmitter; stopper <- runStopper) emitter.haltAtFirstFailure(stopper)
 
     val dispatchReporter = ReporterFactory.getDispatchReporter(repConfig, None, None, loader, Some(resultHolder), detectSlowpokes, slowpokeDetectionDelay, slowpokeDetectionPeriod)
 
@@ -872,7 +881,8 @@ class Framework extends SbtFramework {
           configSet,
           execSvc,
           startOfTopLevelSuite,
-          runStopper.getOrElse(Stopper.default)
+          runStopper.getOrElse(Stopper.default),
+          () => testEventLogEmitter.foreach(_.recordTestClassNotRun(TestClassName(td.fullyQualifiedName)))
         )
 
     private def filterWildcard(paths: List[String], taskDefs: Array[TaskDef]): Array[TaskDef] =
@@ -1099,6 +1109,9 @@ class Framework extends SbtFramework {
 
     val testEventLogFile = Framework.testEventLogFileOfRunner(arguments.testEventLogFile, remoteArgs)
 
+    if (arguments.haltsOnFailure && testEventLogFile.isEmpty)
+      throw new IllegalArgumentException(Framework.haltOnFailureNeedsTestEventLog)
+
     val testSortingReporterTimeout = arguments.testSortingReporterTimeout
 
     val configMap: ConfigMap = arguments.configMap
@@ -1235,7 +1248,8 @@ class Framework extends SbtFramework {
         slowpokeDetectionPeriod,
         concurrentConfig,
         testSortingReporterTimeout,
-        testEventLogEmitter
+        testEventLogEmitter,
+        arguments.haltsOnFailure
       )
     }
   }
@@ -1312,9 +1326,12 @@ private[scalatest] object Framework {
   private val suffixesNotSupported: String =
     "Discovery suffixes (-q) is not supported when running ScalaTest from sbt; Please use sbt's test-only or test filter instead."
 
+  private val haltOnFailureNeedsTestEventLog: String =
+    s"${WorkerHaltOnFailureArgument.Parser.flag} is supported only in a run that writes a test event log (${TestEventLogFileArgument.Parser.flag})."
+
   /**
    * Parses as `argumentParser` does, but accepts each flag that `argumentParser` rejects as not supported from sbt, and
-   * does not recognise `--suite-test`, which only a build tool may give.
+   * does not recognise `--suite-test` and `--worker-halt-on-failure`, which only a build tool may give.
    */
   val unrestrictedArgumentParser: ArgumentParser =
     ArgumentParser.default.without("-c", "-p", "-r").overriddenBy(
@@ -1338,6 +1355,7 @@ private[scalatest] object Framework {
       new UnsupportedFlagParser("-Q", suffixesNotSupported),
       new UnsupportedGraphicReporterParser,
       new SuiteTestArgument.Parser(),
+      new WorkerHaltOnFailureArgument.Parser(),
     ).validatedBy(unsupportedParallelRun)
 
   /** Checks the graphic reporter's configuration as the runner does before rejecting the graphic reporter. */

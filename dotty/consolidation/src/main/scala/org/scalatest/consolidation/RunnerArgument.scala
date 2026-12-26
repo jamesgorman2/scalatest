@@ -2,8 +2,9 @@ package org.scalatest.consolidation
 
 import java.nio.file.Path
 import org.scalatest.arguments.TestEventLogFileArgument
+import org.scalatest.arguments.WorkerHaltOnFailureArgument
 
-/** The ScalaTest runner argument that makes a run write its test event log. */
+/** The ScalaTest runner arguments that only this fork's runners accept. */
 object RunnerArgument {
 
   /**
@@ -17,4 +18,11 @@ object RunnerArgument {
     require(eventLogFile.isAbsolute, s"the event log file's path must be absolute, but was $eventLogFile")
     TestEventLogFileArgument(eventLogFile.toString).args
   }
+
+  /**
+   * Returns the arguments to add to a JVM run's ScalaTest arguments so that the run starts no further test or test
+   * class once one of its suites has had a failure. ScalaTest refuses them unless the run is also given those of
+   * [[forEventLogFile]].
+   */
+  def forHaltingOnFailure: Seq[String] = WorkerHaltOnFailureArgument().args
 }

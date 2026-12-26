@@ -62,7 +62,7 @@ private[state] final case class RunEventState(
       // The first keeps a failed run failed, whatever a later one reports.
       case TestEventLogEvent.RunEnded(runOutcome) =>
         copy(outcome = outcome.orElse(Some(runOutcome)))
-      case _: TestEventLogEvent.RunStarted =>
+      case _: TestEventLogEvent.RunStarted | TestEventLogEvent.HaltedOnFailure | _: TestEventLogEvent.TestClassNotRun =>
         this
     }
 

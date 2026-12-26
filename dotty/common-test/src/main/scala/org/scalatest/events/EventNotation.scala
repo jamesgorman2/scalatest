@@ -42,6 +42,8 @@ private[events] enum NotationLine {
     fields: Vector[(String, FieldValue)],
     text: String
   )
+  case HaltedOnFailure(text: String)
+  case TestClassNotRun(className: TestClassName, text: String)
   case RunEnded(outcome: RunOutcome, text: String)
 }
 
@@ -167,11 +169,24 @@ private[events] object EventNotation {
   private def runOrEvent(text: String): NotationLine = {
     if (text == "run started") {
       NotationLine.RunStarted(text)
+    } else if (text == "run halted on failure") {
+      NotationLine.HaltedOnFailure(text)
+    } else if (text.startsWith("test class ")) {
+      testClassNotRun(text)
     } else if (text.startsWith("run ended ")) {
       NotationLine.RunEnded(outcome(text.stripPrefix("run ended ")), text)
     } else {
       event(text)
     }
+  }
+
+  private def testClassNotRun(text: String): NotationLine = {
+    val cursor = new LineCursor(text)
+    cursor.expect("test class ")
+    val className = TestClassName(cursor.quoted())
+    cursor.expect(" not run")
+    cursor.end()
+    NotationLine.TestClassNotRun(className, text)
   }
 
   private def outcome(how: String): RunOutcome =

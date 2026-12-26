@@ -20,5 +20,11 @@ final class RunnerArgumentSpec extends AnyWordSpec with should.Matchers {
           "requirement failed: the event log file's path must be absolute, but was events.log"
       }
     }
+
+    "built for a run that halts on failure" should {
+      "be ScalaTest's flag" in {
+        RunnerArgument.forHaltingOnFailure shouldBe Seq("--worker-halt-on-failure")
+      }
+    }
   }
 }

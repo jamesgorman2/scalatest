@@ -6,6 +6,14 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class RunnerAndFrameworkArgumentsSpec extends AnyWordSpec with Matchers {
 
+  private val haltingOnFailureNeedsATestEventLog =
+    "--worker-halt-on-failure is supported only in a run that writes a test event log (--test-event-log)."
+
+  private def olderFrameworkRejection(arguments: String*): String =
+    the[IllegalArgumentException].thrownBy(
+      new ScalaTestFramework().RunConfig.getConfigurations(arguments.toArray, Array.empty, _ => (), getClass.getClassLoader)
+    ).getMessage
+
   private def frameworkRunner(arguments: String*): sbt.testing.Runner =
     new Framework().runner(arguments.toArray, Array.empty, getClass.getClassLoader)
 
@@ -32,14 +40,15 @@ final class RunnerAndFrameworkArgumentsSpec extends AnyWordSpec with Matchers {
 
     "given a test of one suite" should {
       "reject it as unrecognised" in {
-        the[IllegalArgumentException].thrownBy(
-          new ScalaTestFramework().RunConfig.getConfigurations(
-            Array("--suite-test", "my.Spec", "-t", "a test"),
-            Array.empty,
-            _ => (),
-            getClass.getClassLoader
-          )
-        ).getMessage shouldBe "Argument unrecognized by ScalaTest's Runner: --suite-test"
+        olderFrameworkRejection("--suite-test", "my.Spec", "-t", "a test") shouldBe
+          "Argument unrecognized by ScalaTest's Runner: --suite-test"
+      }
+    }
+
+    "told to halt on failure" should {
+      "reject the argument as unrecognised" in {
+        olderFrameworkRejection("--worker-halt-on-failure") shouldBe
+          "Argument unrecognized by ScalaTest's Runner: --worker-halt-on-failure"
       }
     }
   }
@@ -62,6 +71,24 @@ final class RunnerAndFrameworkArgumentsSpec extends AnyWordSpec with Matchers {
       "reject the graphic reporter as unsupported" in {
         frameworkRejection("-g", "--test-event-log", "events.log") shouldBe
           "Graphic reporter -g is not supported when running ScalaTest from sbt."
+      }
+    }
+
+    "told to halt on failure without a test event log" should {
+      "reject the argument, naming what it needs" in {
+        frameworkRejection("--worker-halt-on-failure") shouldBe haltingOnFailureNeedsATestEventLog
+      }
+    }
+
+    "told to halt on failure in a sub-process, which leaves the test event log to the main runner" should {
+      "reject the argument, naming what it needs" in {
+        the[IllegalArgumentException].thrownBy(
+          new Framework().runner(
+            Array("--test-event-log", "events.log", "--worker-halt-on-failure"),
+            Array("localhost", "5005"),
+            getClass.getClassLoader
+          )
+        ).getMessage shouldBe haltingOnFailureNeedsATestEventLog
       }
     }
 

@@ -10,6 +10,7 @@ import org.scalatest.ConfigMap
 import org.scalatest.Filter
 import org.scalatest.InvocationContext
 import org.scalatest.ScopePlace
+import org.scalatest.Stopper
 import org.scalatest.SucceededStatus
 import org.scalatest.Suite
 import org.scalatest.SuiteRegistration
@@ -21,9 +22,13 @@ import org.scalatest.events.Ordinal
 import org.scalatest.events.RunCompleted
 import org.scalatest.events.RunStarting
 import org.scalatest.events.SuiteId
+import org.scalatest.events.TestCanceled
 import org.scalatest.events.TestClassName
+import org.scalatest.events.TestEventLogDecoder
 import org.scalatest.events.TestEventLogEvent
+import org.scalatest.events.TestFailed
 import org.scalatest.events.TestName
+import org.scalatest.events.TestStarting
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -82,6 +87,34 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
 
   private final class OneTestSuite extends Suite {
     override def testNames: Set[String] = Set("only")
+  }
+
+  private final class RunOfOneTestSuite {
+    val stopper: Stopper = Stopper.default
+    val eventLog = new RecordingEventLog
+    val emitter: TestEventLogEmitter = TestEventLogEmitter.appendingTo(eventLog)
+    private val className = classOf[OneTestSuite].getName
+    private val reporter = new StartedTopLevelSuite(emitter, new OneTestSuite).structureWrapper
+
+    def haltAtFirstFailure(): Unit = emitter.haltAtFirstFailure(stopper)
+
+    def start(): Unit = reporter(TestStarting(ordinal, className, className, Some(className), "only", "only"))
+
+    def failWith(thrown: Throwable): Unit =
+      reporter(TestFailed(ordinal, "failed", className, className, Some(className), "only", "only", Vector.empty, Vector.empty, Some(thrown)))
+
+    def fail(): Unit = failWith(new IllegalStateException("failed"))
+
+    def cancel(): Unit = reporter(TestCanceled(ordinal, "canceled", className, className, Some(className), "only", "only", Vector.empty))
+
+    def passOver(classNames: String*): Unit = classNames.foreach(passedOver => emitter.recordTestClassNotRun(TestClassName(passedOver)))
+
+    def written: Vector[String] =
+      eventLog.writes.map(line => TestEventLogDecoder.decode(line.stripSuffix("\n"))).collect {
+        case TestEventLogEvent.ScalaTestEvent(_, event) => event.productPrefix
+        case TestEventLogEvent.HaltedOnFailure => "haltedOnFailure"
+        case TestEventLogEvent.TestClassNotRun(passedOver) => s"testClassNotRun ${passedOver.value}"
+      }
   }
 
   private val oneTestSuiteLine = {
@@ -258,6 +291,61 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
           }.groupMap((threadName, _) => threadName)((_, message) => message)
         messagesByThread shouldBe
           (1 to threadCount).map(thread => s"thread $thread" -> (1 to eventsOfEachThread).map(event => s"alert $event").toVector).toMap
+      }
+    }
+
+    "told to halt its run at the first failure" should {
+      "write once that the run halted, straight after the first failure" in {
+        val run = new RunOfOneTestSuite
+        run.haltAtFirstFailure()
+        run.start()
+        run.fail()
+        run.cancel()
+        run.written shouldBe Vector("TestStarting", "TestFailed", "haltedOnFailure", "TestCanceled")
+      }
+
+      "not write that the run halted where a suite had already requested a stop" in {
+        val run = new RunOfOneTestSuite
+        run.haltAtFirstFailure()
+        run.stopper.requestStop()
+        run.fail()
+        run.written shouldBe Vector("TestFailed")
+      }
+
+      "request the run's stop even where it cannot write the failure, which ends the event log" in {
+        val run = new RunOfOneTestSuite
+        run.haltAtFirstFailure()
+        run.failWith(new RuntimeException { override def getMessage: String = throw new IllegalStateException("no text") })
+        run.stopper.stopRequested shouldBe true
+        run.written shouldBe Vector.empty
+        run.eventLog.isClosed shouldBe true
+      }
+
+      "write each test class that the run passes over once it has halted" in {
+        val run = new RunOfOneTestSuite
+        run.haltAtFirstFailure()
+        run.passOver("samples.Earlier")
+        run.fail()
+        run.passOver("samples.Later", "samples.Last")
+        run.written shouldBe Vector("TestFailed", "haltedOnFailure", "testClassNotRun samples.Later", "testClassNotRun samples.Last")
+      }
+
+      "write no test class that the run passes over where a suite requested the stop" in {
+        val run = new RunOfOneTestSuite
+        run.haltAtFirstFailure()
+        run.stopper.requestStop()
+        run.fail()
+        run.passOver("samples.Later")
+        run.written shouldBe Vector("TestFailed")
+      }
+    }
+
+    "not told to halt its run at the first failure" should {
+      "write neither that the run halted nor a test class that it passes over" in {
+        val run = new RunOfOneTestSuite
+        run.fail()
+        run.passOver("samples.Later")
+        run.written shouldBe Vector("TestFailed")
       }
     }
 

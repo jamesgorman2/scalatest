@@ -267,6 +267,13 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
 
   protected def execute(runner: SbtRunner, suiteClassName: String, logger: Logger): Unit = execute(runner, suiteClassName, _ => (), logger)
 
+  protected def eventLogOfFrameworkRun(arguments: Seq[String])(executeTasks: SbtRunner => Unit): Vector[TestEventLogEvent] = {
+    val eventLogFile = Paths.get("events.log")
+    val eventLog = new InMemoryEventLogToStart(eventLogFile)
+    summaryAfterExecuting(frameworkRunnerStartingEventLogWith(runnerArgument(eventLogFile) ++ arguments, eventLog.start))(executeTasks)
+    decoded(eventLog.lines)
+  }
+
   protected def frameworkRunSummary(arguments: Seq[String])(executeTasks: SbtRunner => Unit): String =
     summaryAfterExecuting(frameworkRunner(arguments))(executeTasks)
 
@@ -431,7 +438,8 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
         slowpokeDetectionPeriod = slowpokeConfig.periodInMillis,
         concurrentConfig = ConcurrentConfig(0, false),
         testSortingReporterTimeout = testSortingReporterTimeout,
-        testEventLogEmitter = emitter
+        testEventLogEmitter = emitter,
+        haltsOnFailure = false
       ))
     }
   }

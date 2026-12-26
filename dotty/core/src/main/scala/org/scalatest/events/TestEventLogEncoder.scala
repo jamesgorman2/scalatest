@@ -42,6 +42,11 @@ private[scalatest] object TestEventLogEncoder {
     assigned.substring(0, assigned.length - 1) + fields + "}\n"
   }
 
+  def haltedOnFailure: String = line(text("item", "haltedOnFailure"))
+
+  def testClassNotRun(className: TestClassName): String =
+    line(text("item", "testClassNotRun"), text("className", className.value))
+
   def runEnded(outcome: RunOutcome): String = line(text("item", "runEnded"), text("outcome", outcome.word))
 
   private def line(fields: Field*): String = JsonWriter.write(record(fields: _*)) + "\n"

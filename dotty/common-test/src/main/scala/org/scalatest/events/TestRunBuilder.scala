@@ -132,6 +132,8 @@ private final class RunUnderConstruction {
       case block: NotationLine.Structure =>
         BuiltEvent(block.text, TestEventLogEvent.Structure(structureNodes(block)), WrittenParts.none)
       case event: NotationLine.Event => scalaTestEvent(event)
+      case NotationLine.HaltedOnFailure(text) => BuiltEvent(text, TestEventLogEvent.HaltedOnFailure, WrittenParts.none)
+      case NotationLine.TestClassNotRun(className, text) => BuiltEvent(text, TestEventLogEvent.TestClassNotRun(className), WrittenParts.none)
       case NotationLine.RunEnded(outcome, text) => BuiltEvent(text, TestEventLogEvent.RunEnded(outcome), WrittenParts.none)
     }
   }

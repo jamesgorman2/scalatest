@@ -30,6 +30,8 @@ private[scalatest] object TestEventLogDecoder {
       case "structure" =>
         TestEventLogEvent.Structure(reader.required("nodes", reader.optionalObjects("nodes")).map(whole(_)(structureNode)))
       case "event" => TestEventLogEvent.ScalaTestEvent(nodeExecution(reader), scalaTestEvent(reader.text("event"), reader))
+      case "haltedOnFailure" => TestEventLogEvent.HaltedOnFailure
+      case "testClassNotRun" => TestEventLogEvent.TestClassNotRun(TestClassName(reader.text("className")))
       case "runEnded" => {
         val outcome = reader.text("outcome")
         TestEventLogEvent.RunEnded(RunOutcome.fromWord(outcome).getOrElse(reader.malformed(s"unknown outcome $outcome")))

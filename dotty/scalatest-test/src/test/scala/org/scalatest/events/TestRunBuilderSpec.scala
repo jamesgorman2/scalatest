@@ -141,6 +141,24 @@ final class TestRunBuilderSpec extends AnyWordSpec with Matchers {
       }
     }
 
+    "given that the run halted on a failure" should {
+      "build the haltedOnFailure event" in {
+        eventsOf("run halted on failure") shouldBe Vector(TestEventLogEvent.HaltedOnFailure)
+      }
+    }
+
+    "given a test class that was not run" should {
+      "build the testClassNotRun event of that class" in {
+        eventsOf("""test class "samples.StackSuite" not run""") shouldBe
+          Vector(TestEventLogEvent.TestClassNotRun(TestClassName("samples.StackSuite")))
+      }
+
+      "reject text after it" in {
+        rejection("""test class "samples.StackSuite" not run yet""") shouldBe
+          """unexpected text at column 40 of 'test class "samples.StackSuite" not run yet'"""
+      }
+    }
+
     "given a suite's first structure" should {
       "mark ignored each test whose line ends ignored, and no other test" in {
         structuresOf(

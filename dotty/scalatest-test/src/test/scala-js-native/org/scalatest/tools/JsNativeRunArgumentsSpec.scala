@@ -64,6 +64,10 @@ final class JsNativeRunArgumentsSpec extends AnyWordSpec with Matchers {
         rejectionOf("--suite-test", "my.Spec", "-t", "a test") shouldBe "Argument unrecognized by ScalaTest's Runner: --suite-test"
       }
 
+      "reject the argument to halt on failure as unrecognised" in {
+        rejectionOf("--worker-halt-on-failure") shouldBe "Argument unrecognized by ScalaTest's Runner: --worker-halt-on-failure"
+      }
+
       "reject the long-deprecated flags as unrecognised" in {
         for (flag <- List("-c", "-p", "-r")) {
           withClue(flag) {

@@ -50,6 +50,7 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with M
     events.filter {
       case TestEventLogEvent.ScalaTestEvent(execution, _) => execution.isEmpty
       case _: TestEventLogEvent.Structure => false
+      case TestEventLogEvent.HaltedOnFailure | _: TestEventLogEvent.TestClassNotRun => true
       case _: TestEventLogEvent.RunStarted | _: TestEventLogEvent.RunEnded => true
     }
 
