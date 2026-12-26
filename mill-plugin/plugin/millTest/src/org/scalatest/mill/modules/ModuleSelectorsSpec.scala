@@ -13,6 +13,7 @@ import org.scalatest.mill.SampleSelectedModule
 import org.scalatest.mill.ScalatestCommandException
 import org.scalatest.mill.SelectedModulesConsolidation
 import org.scalatest.mill.arguments.ModuleSelectorArgument
+import org.scalatest.mill.evaluation.MillTaskEvaluator
 import org.scalatest.wordspec.AnyWordSpec
 
 final class ModuleSelectorsSpec extends AnyWordSpec with should.Matchers with Inside {
@@ -24,9 +25,9 @@ final class ModuleSelectorsSpec extends AnyWordSpec with should.Matchers with In
         val moduleSelectors = ModuleSelectors(
           selectors = selectors.map(ModuleSelectorArgument(_)),
           haltOnFailure = false,
-          selectedModule = SampleSelectedModule.of(_, build.workspace)
+          moduleResolver = MillModuleResolver.from(evaluator, SampleSelectedModule.of(_, build.workspace))
         )
-        (moduleSelectors(evaluator, consolidation), consolidation)
+        (moduleSelectors(new MillTaskEvaluator(evaluator, failFast = false), consolidation), consolidation)
       }
     }
 

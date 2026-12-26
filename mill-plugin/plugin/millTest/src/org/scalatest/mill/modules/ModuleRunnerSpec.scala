@@ -12,6 +12,7 @@ import org.scalatest.mill.SampleBuild
 import org.scalatest.mill.SampleModule
 import org.scalatest.mill.SampleSelectedModule
 import org.scalatest.mill.SelectedModulesConsolidation
+import org.scalatest.mill.evaluation.MillTaskEvaluator
 import org.scalatest.wordspec.AnyWordSpec
 
 final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
@@ -22,9 +23,10 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
         SampleBuild.within(new BuildWhoseLibTestDiscoveryThrows(_)) { build =>
           val consolidation = SelectedModulesConsolidation.start(Nil)
           build.withEvaluator() { evaluator =>
+            val taskEvaluator = new MillTaskEvaluator(evaluator, failFast = true)
             val selected = SampleSelectedModule.of(build.lib.test, build.workspace)
-            val runnable = new ModuleRunChecker(evaluator).check(Seq(selected), _ => Logger.DummyLogger).toTry.get.runnable
-            new ModuleRunner(evaluator, consolidation).run(runnable, _ => Logger.DummyLogger)
+            val runnable = new ModuleRunChecker(taskEvaluator).check(Seq(selected), _ => Logger.DummyLogger).toTry.get.runnable
+            new ModuleRunner(taskEvaluator, consolidation).run(runnable, _ => Logger.DummyLogger)
           }
 
           val state = consolidation.state
@@ -39,7 +41,9 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
         SampleBuild.within(new BuildWithoutModules(_)) { build =>
           val consolidation = SelectedModulesConsolidation.start(Nil)
           val runnable = new ModuleWhoseTestRunFailsAfterItEnded(ModuleName("lib.test"))
-          build.withEvaluator()(new ModuleRunner(_, consolidation).run(Seq(runnable), _ => Logger.DummyLogger)) shouldBe Right(())
+          build.withEvaluator() { evaluator =>
+            new ModuleRunner(new MillTaskEvaluator(evaluator, failFast = true), consolidation).run(Seq(runnable), _ => Logger.DummyLogger)
+          } shouldBe Right(())
 
           val state = consolidation.state
           state.modules.map(module => (module.name, module.attachments.failures, module.failed)) shouldBe Seq((ModuleName("lib.test"), Seq.empty, false))

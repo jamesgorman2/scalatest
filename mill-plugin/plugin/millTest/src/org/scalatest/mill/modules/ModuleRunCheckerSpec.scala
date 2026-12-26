@@ -13,6 +13,7 @@ import org.scalatest.matchers.should
 import org.scalatest.mill.SampleBuild
 import org.scalatest.mill.SampleModule
 import org.scalatest.mill.SampleSelectedModule
+import org.scalatest.mill.evaluation.MillTaskEvaluator
 import org.scalatest.wordspec.AnyWordSpec
 
 final class ModuleRunCheckerSpec extends AnyWordSpec with should.Matchers {
@@ -24,7 +25,7 @@ final class ModuleRunCheckerSpec extends AnyWordSpec with should.Matchers {
           build.withEvaluator(failFast = false) { evaluator =>
             val modules = Seq(build.app.test, build.core.test, build.js.test, build.lib.test, build.util.test)
               .map(SampleSelectedModule.of(_, build.workspace))
-            val result = new ModuleRunChecker(evaluator).check(modules, _ => Logger.DummyLogger).toTry.get
+            val result = new ModuleRunChecker(new MillTaskEvaluator(evaluator, failFast = false)).check(modules, _ => Logger.DummyLogger).toTry.get
 
             result.notTestModules shouldBe
               Seq(NotTestModuleReason.InvalidScalaTestVersion(ModuleName("core.test"), None), NotTestModuleReason.NotJvm(ModuleName("js.test")))

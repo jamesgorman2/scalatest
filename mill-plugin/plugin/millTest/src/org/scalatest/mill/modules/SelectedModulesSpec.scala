@@ -21,6 +21,7 @@ import org.scalatest.mill.SampleTest
 import org.scalatest.mill.ScalatestCommandException
 import org.scalatest.mill.SelectedModulesConsolidation
 import org.scalatest.mill.arguments.ModuleSelectorArgument
+import org.scalatest.mill.evaluation.MillTaskEvaluator
 
 final class SelectedModulesSpec extends AnyFreeSpec with should.Matchers {
 
@@ -44,9 +45,9 @@ final class SelectedModulesSpec extends AnyFreeSpec with should.Matchers {
         val moduleSelectors = ModuleSelectors(
           selectors = selectors.map(ModuleSelectorArgument(_)),
           haltOnFailure = haltOnFailure,
-          selectedModule = SampleSelectedModule.of(_, sampleBuild.workspace)
+          moduleResolver = MillModuleResolver.from(evaluator, SampleSelectedModule.of(_, sampleBuild.workspace))
         )
-        val result = moduleSelectors(evaluator, consolidation).flatMap(_.runTests(_ => Logger.DummyLogger))
+        val result = moduleSelectors(new MillTaskEvaluator(evaluator, failFast = haltOnFailure), consolidation).flatMap(_.runTests(_ => Logger.DummyLogger))
         (result, consolidation.state.modules.map(module => module.name -> module.attachments.failures))
       }
     }

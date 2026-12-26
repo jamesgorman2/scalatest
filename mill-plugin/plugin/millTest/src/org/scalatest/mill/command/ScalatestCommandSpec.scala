@@ -23,6 +23,9 @@ import org.scalatest.mill.SampleTest
 import org.scalatest.mill.SampleTestName
 import org.scalatest.mill.arguments.ConsolidationArguments
 import org.scalatest.mill.arguments.ModuleSelectorArgument
+import org.scalatest.mill.evaluation.MillTaskEvaluator
+import org.scalatest.mill.modules.MillModuleResolver
+import org.scalatest.mill.modules.SelectedModule
 import org.scalatest.mill.output.OutputCapture
 import scala.util.Try
 
@@ -101,7 +104,8 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
             val console = new MillsConsole
             val command = new ScalatestCommand(
               buildTool = BuildTool("Mill", "1.3.1"),
-              evaluator = evaluator,
+              moduleResolver = settings => MillModuleResolver.from(evaluator, new SelectedModule.Impl(_, settings)),
+              taskEvaluator = new MillTaskEvaluator(evaluator, failFast = false),
               now = () => Instant.now(),
               outputCapture = new OutputCapture(console.log, StandardCharsets.UTF_8),
               workspaceRoot = build.workspace,

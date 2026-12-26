@@ -1,19 +1,19 @@
 package org.scalatest.mill.modules
 
-import mill.api.{Evaluator, Logger}
+import mill.api.Logger
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
-import org.scalatest.mill.evaluation.{MillEvaluatedTasks, TaskResult}
+import org.scalatest.mill.evaluation.{TaskEvaluator, TaskResult}
 
 /**
- * @param evaluator     the evaluator of the runs. With fail-fast on, it stops dispatching runs once one fails.
+ * @param taskEvaluator evaluate the runs. With fail-fast on, it stops dispatching runs once one fails.
  * @param consolidation the consolidation that takes the modules' results
  */
-private[mill] final class ModuleRunner(evaluator: Evaluator, consolidation: ConsolidationStateBuilder) {
+private[mill] final class ModuleRunner(taskEvaluator: TaskEvaluator, consolidation: ConsolidationStateBuilder) {
 
   /**
    * Run the modules' tests. Each module's results, or the reason its tests did not run, go to the consolidation. Where
-   * Mill's evaluation throws, give what it threw as a `Left`, and do not attach a reason to the modules that did not run.
+   * the evaluation throws, give what it threw as a `Left`, and do not attach a reason to the modules that did not run.
    *
    * A failure after a module has ended goes to the root, and leaves the module's outcome as it is.
    *
@@ -23,7 +23,7 @@ private[mill] final class ModuleRunner(evaluator: Evaluator, consolidation: Cons
   def run(modules: Seq[RunnableModule], capturingLogger: ModuleTasks => Logger): Either[Throwable, Unit] = {
     val testRuns = modules.map(module => module -> module.testRun(consolidation))
     val logger = capturingLogger(testRuns.map((module, testRun) => module.name -> (module.tasks :+ testRun)).toMap)
-    MillEvaluatedTasks.evaluate(evaluator, testRuns.map((_, testRun) => testRun), logger).map { evaluated =>
+    taskEvaluator.evaluate(testRuns.map((_, testRun) => testRun), logger).map { evaluated =>
       testRuns.foreach { (module, testRun) =>
         evaluated.resultOf(testRun) match {
           case TaskResult.Succeeded(_) => ()

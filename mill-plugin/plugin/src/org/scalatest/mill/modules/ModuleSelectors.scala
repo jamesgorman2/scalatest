@@ -1,44 +1,49 @@
 package org.scalatest.mill.modules
 
-import mill.api.{Evaluator, Result, SelectMode}
 import org.scalatest.consolidation.ModuleSelector
 import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
 import org.scalatest.mill.ScalatestCommandException
 import org.scalatest.mill.arguments.{HaltOnFailure, ModuleSelectorArgument}
-import org.scalatest.mill.evaluation.FailFastEvaluator
+import org.scalatest.mill.evaluation.TaskEvaluator
+
+/** Give the test modules that a module selector resolves to, in any order, or why it resolves to none. */
+private[mill] type ModuleResolver = ModuleSelectorArgument => Either[ModuleSelectorFailure, Seq[SelectedModule]]
 
 /**
  * @param selectors      the module selectors, in the order given
- * @param haltOnFailure  whether to stop dispatching checks and runs once any module's check or run fails
- * @param selectedModule give the selected module for a test module that a selector resolves to
+ * @param haltOnFailure  whether to run no module's tests once any module's check fails
+ * @param moduleResolver resolve each module selector
  */
 private[mill] final case class ModuleSelectors(
   selectors:      Seq[ModuleSelectorArgument],
   haltOnFailure:  HaltOnFailure,
-  selectedModule: ScalaTestModule => SelectedModule,
+  moduleResolver: ModuleResolver,
 ) {
 
   /**
    * Fail where any selector does not resolve to a test module.
+   *
+   * @param taskEvaluator evaluate the modules' checks and runs. Its fail-fast must be on only where `haltOnFailure` is.
    */
   def apply(
-    evaluator:            Evaluator,
+    taskEvaluator:        TaskEvaluator,
     consolidationBuilder: ConsolidationStateBuilder,
   ): Either[ScalatestCommandException, SelectedModules] =
-    resolve(evaluator).map { resolvedSelectors =>
+    resolve.map { resolvedSelectors =>
       resolvedSelectors.foreach(resolved => consolidationBuilder.add(resolved.toModuleSelector))
-      val failFastEvaluator = FailFastEvaluator.from(evaluator, failFast = haltOnFailure)
       new SelectedModules(
         consolidationBuilder = consolidationBuilder,
-        moduleRunChecker = new ModuleRunChecker(failFastEvaluator),
-        moduleRunner = new ModuleRunner(failFastEvaluator, consolidationBuilder),
+        moduleRunChecker = new ModuleRunChecker(taskEvaluator),
+        moduleRunner = new ModuleRunner(taskEvaluator, consolidationBuilder),
         haltOnFailure = haltOnFailure,
         modules = distinctSortedByName(resolvedSelectors.flatMap(_.modules)),
       )
     }
 
-  private def resolve(evaluator: Evaluator): Either[ScalatestCommandException, Seq[ResolvedSelector]] = {
-    val (failures, resolvedSelectors) = selectors.partitionMap(ResolvedSelector.from(evaluator, selectedModule))
+  private def resolve: Either[ScalatestCommandException, Seq[ResolvedSelector]] = {
+    val (failures, resolvedSelectors) = selectors.partitionMap { selector =>
+      moduleResolver(selector).map(modules => ResolvedSelector(selector, distinctSortedByName(modules)))
+    }
     Either.cond(failures.isEmpty, resolvedSelectors, ScalatestCommandException.ModuleSelectorsWithNoTestModule(failures))
   }
 }
@@ -46,21 +51,6 @@ private[mill] final case class ModuleSelectors(
 private final case class ResolvedSelector(selector: ModuleSelectorArgument, modules: Seq[SelectedModule]) {
 
   def toModuleSelector: ModuleSelector = ModuleSelector(selector.toString, modules.map(_.name).toVector)
-}
-
-private object ResolvedSelector {
-
-  def from(
-    evaluator:      Evaluator,
-    selectedModule: ScalaTestModule => SelectedModule,
-  )(selector: ModuleSelectorArgument): Either[ModuleSelectorFailure, ResolvedSelector] =
-    evaluator.resolveModulesOrTasks(Seq(selector.toString), SelectMode.Multi) match {
-      case Result.Success(resolved) =>
-        val modules = resolved.collect { case Left(module: ScalaTestModule) => selectedModule(module) }
-        Either.cond(modules.nonEmpty, ResolvedSelector(selector, distinctSortedByName(modules)), ModuleSelectorFailure.NoTestModule(selector))
-      case failure: Result.Failure =>
-        Left(ModuleSelectorFailure.Unresolved(selector, failure.error))
-    }
 }
 
 private def distinctSortedByName(modules: Seq[SelectedModule]): Seq[SelectedModule] =

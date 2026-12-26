@@ -8,25 +8,17 @@ import mill.api.Val
 
 import scala.util.Try
 
-private[mill] final class MillEvaluatedTasks private (tasks: EvaluatedTasks[Task[?]]) {
-
-  // Mill keeps every task's value as `Any`; the task's own type says what that value is.
-  def resultOf[V](task: Task[V]): TaskResult[V] = tasks.resultOf(task).asInstanceOf[TaskResult[V]]
-}
-
 private[mill] object MillEvaluatedTasks {
 
   /** Evaluate the tasks. Give what Mill's evaluation throws, such as where a task throws a fatal error, as a `Left`. */
-  def evaluate[T](evaluator: Evaluator, tasks: Seq[Task[T]], logger: Logger): Either[Throwable, MillEvaluatedTasks] =
+  def evaluate[T](evaluator: Evaluator, tasks: Seq[Task[T]], logger: Logger): Either[Throwable, EvaluatedTasks[Task[?]]] =
     Try(evaluator.execute(tasks, logger = logger)).toEither.map(of)
 
-  private def of(evaluation: Evaluator.Result[?]): MillEvaluatedTasks =
-    new MillEvaluatedTasks(
-      new EvaluatedTasks(
-        evaluation.executionResults.transitiveResults.flatMap((task, result) => outcomeOf(result).map(task -> _)),
-        _.inputs,
-        nameOf
-      )
+  private def of(evaluation: Evaluator.Result[?]): EvaluatedTasks[Task[?]] =
+    new EvaluatedTasks(
+      evaluation.executionResults.transitiveResults.flatMap((task, result) => outcomeOf(result).map(task -> _)),
+      _.inputs,
+      nameOf
     )
 
   private def outcomeOf(result: ExecResult[Val]): Option[TaskOutcome] =

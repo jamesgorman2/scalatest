@@ -31,13 +31,19 @@ private[mill] trait SelectedModule {
 
 private[mill] object SelectedModule {
 
-  final class Impl(
-    module:                ScalaTestModule,
+  /**
+   * What every selected module of one `scalatest/test` shares.
+   *
+   * @param moduleTestOutputRoot the folder that holds the folder of each module's test workers
+   */
+  final case class Settings(
     testArguments:         Arguments.Parsed,
     progressWriters:       ProgressWriters,
     moduleTestOutputRoot:  os.Path,
     filesystemIgnoresCase: Boolean,
-  ) extends SelectedModule {
+  )
+
+  final class Impl(module: ScalaTestModule, settings: Settings) extends SelectedModule {
 
     val name: ModuleName = ModuleName(module.moduleSegments.render)
 
@@ -53,7 +59,7 @@ private[mill] object SelectedModule {
         val runtimeDependency =
           BoundDep(module.coursierDependencyTask().copy(variantSelector = VariantSelector.ConfigurationBased(Configuration.runtime)), force = false)
         ModuleCheck(module.testArgsDefault(), resolvedDependencies(module.millResolver().resolution(Seq(runtimeDependency))))
-          .runArguments(name, testArguments)
+          .runArguments(name, settings.testArguments)
           .map(new Runnable(_))
       }
 
@@ -61,7 +67,7 @@ private[mill] object SelectedModule {
 
     lazy val tasks: Seq[Task[?]] = Seq(check, inputs)
 
-    private lazy val outputDirectory: os.Path = moduleTestOutputRoot / os.SubPath(name.value)
+    private lazy val outputDirectory: os.Path = settings.moduleTestOutputRoot / os.SubPath(name.value)
 
     private final class Runnable(runArguments: RunArguments) extends RunnableModule {
 
@@ -76,8 +82,8 @@ private[mill] object SelectedModule {
           // Mill's filesystem checker refuses an anonymous task's writes to the module's output directory.
           BuildCtx.withFilesystemCheckerDisabled {
             os.makeDir.all(outputDirectory)
-            JvmTestModuleRunner.from(name, consolidation, moduleInputs, runArguments, outputDirectory, filesystemIgnoresCase, ctx).run()
-            progressWriters.write(consolidation.state)
+            JvmTestModuleRunner.from(name, consolidation, moduleInputs, runArguments, outputDirectory, settings.filesystemIgnoresCase, ctx).run()
+            settings.progressWriters.write(consolidation.state)
           }
           if (consolidation.state.moduleNamed(name).exists(_.failed))
             Result.Failure(s"the tests of ${name.displayName} failed")

@@ -14,7 +14,7 @@ import org.scalatest.wordspec.AnyWordSpec
 final class FailFastEvaluatorSpec extends AnyWordSpec with should.Matchers {
 
   private def resultOfTheTaskAfterTheFailedOne(evaluator: Evaluator, build: BuildWithAFailingTask): TaskResult[Int] =
-    MillEvaluatedTasks.evaluate(evaluator, Seq(build.failing, build.succeeding), Logger.DummyLogger).toTry.get.resultOf(build.succeeding)
+    MillEvaluatedTasks.evaluate(evaluator, Seq(build.failing, build.succeeding), Logger.DummyLogger).toTry.get.typedResultOf(build.succeeding)
 
   "An evaluator with fail-fast on, from one that keeps going" should {
     "not run a task dispatched after another fails" in {

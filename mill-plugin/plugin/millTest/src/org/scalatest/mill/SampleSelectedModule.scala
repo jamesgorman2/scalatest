@@ -9,5 +9,8 @@ private[mill] object SampleSelectedModule {
 
   /** Select a module of the build at `workspace`, with no test arguments and no progress output. */
   def of(module: ScalaTestModule, workspace: os.Path): SelectedModule =
-    new SelectedModule.Impl(module, Arguments.Parsed(), ProgressWriters(Nil), workspace / "modules", filesystemIgnoresCase = false)
+    new SelectedModule.Impl(
+      module,
+      SelectedModule.Settings(Arguments.Parsed(), ProgressWriters(Nil), workspace / "modules", filesystemIgnoresCase = false)
+    )
 }
