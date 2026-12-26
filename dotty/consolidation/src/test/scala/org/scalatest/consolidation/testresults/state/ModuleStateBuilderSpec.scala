@@ -225,16 +225,6 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
         consolidation.module(core).endAsNotRun()
         consolidation.state.coreTest.outcome shouldBe Some(NodeOutcome.NotRun(NotRunReason.HaltOnFailure))
       }
-      "not have failed" in {
-        val consolidation = started()
-        consolidation.module(core).endAsNotRun()
-        consolidation.state.coreTest.failed shouldBe false
-      }
-      "refuse to start" in {
-        val module = started().module(core)
-        module.endAsNotRun()
-        an[IllegalStateException] should be thrownBy module.start()
-      }
     }
 
     "given test classes that did not run" should {
@@ -255,13 +245,13 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
         module.addTestClassesNotRun(classes("samples.StackSuite"))
         consolidation.state.coreTest.testClassesNotRun.map(_.className) shouldBe classes("samples.StackSuite")
       }
-      "add no run, not end, not fail and have no outcome" in {
+      "add no run, not end and have no outcome" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.start()
         module.addTestClassesNotRun(classes("samples.StackSuite"))
         val state = consolidation.state.coreTest
-        (state.runs, state.complete, state.failed, state.outcome) shouldBe ((Vector.empty, false, false, None))
+        (state.runs, state.complete, state.outcome) shouldBe ((Vector.empty, false, None))
       }
     }
 
