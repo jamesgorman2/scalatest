@@ -5,6 +5,7 @@ import org.scalatest.consolidation.WorkerIndex
 import org.scalatest.events.TestClassName
 import org.scalatest.mill.workers.ForkGroupWork
 import org.scalatest.mill.workers.PaddedIndex
+import org.scalatest.mill.workers.WorkPlan
 import org.scalatest.mill.workers.WorkerClaims
 import org.scalatest.mill.workers.WorkerLauncher
 import org.scalatest.mill.workers.WorkerProvider
@@ -31,9 +32,13 @@ private[mill] object InMemoryWorkerProvider {
    * Provide workers that take one test class at a time from their fork group's queue. The queue and the claims are files
    * laid out as Mill 1.3.1 lays them out under test parallelism.
    *
+   * @param plan the work of the module
    * @param jobs the most workers that a fork group has
    */
-  final class Queue(moduleDirectory: os.Path, jobs: Int, newWorker: NewWorker) extends WorkerProvider {
+  final class Queue(plan: WorkPlan, moduleDirectory: os.Path, jobs: Int, newWorker: NewWorker) extends WorkerProvider {
+
+    // Mill gives a worker a folder of its own unless the module queues exactly one test class.
+    private val haveOwnFolders: Boolean = plan.testClassCount != 1
 
     def workersFor(work: ForkGroupWork): Seq[WorkerLauncher] = {
       val groupDirectory = moduleDirectory / work.outputDirectory
@@ -41,8 +46,9 @@ private[mill] object InMemoryWorkerProvider {
       work.testClasses.foreach(testClass => os.write(queue / testClass.value, "", createFolders = true))
       val count = Math.min(jobs, work.testClasses.size)
       (0 until count).map { index =>
-        val directory = groupDirectory / s"worker-${ PaddedIndex.of(index, count) }"
-        newWorker(Worker(work.forkGroup, WorkerIndex(index)), directory, new QueuedTestClasses(queue, directory, index))
+        val directory = if (haveOwnFolders) groupDirectory / s"worker-${ PaddedIndex.of(index, count) }" else groupDirectory
+        val worker = Worker(work.forkGroup, WorkerIndex(index))
+        newWorker(worker, directory, new QueuedTestClasses(queue, directory, worker.index))
       }
     }
   }
@@ -54,7 +60,7 @@ private[mill] object InMemoryWorkerProvider {
       Seq(newWorker(Worker(work.forkGroup, WorkerIndex(0)), moduleDirectory / work.outputDirectory, new BatchedTestClasses(work.testClasses)))
   }
 
-  private final class QueuedTestClasses(queue: os.Path, workerDirectory: os.Path, workerIndex: Int) extends TestClassSource {
+  private final class QueuedTestClasses(queue: os.Path, workerDirectory: os.Path, workerIndex: WorkerIndex) extends TestClassSource {
 
     private var first: Option[TestClassName] = None
 
@@ -65,7 +71,7 @@ private[mill] object InMemoryWorkerProvider {
     def takeFirst(): Boolean = {
       os.makeDir.all(workerDirectory / "claim")
       first = claimEach().nextOption()
-      first.nonEmpty || workerIndex == 0
+      first.nonEmpty || workerIndex == WorkerIndex(0)
     }
 
     def takeNext(): Option[TestClassName] = {

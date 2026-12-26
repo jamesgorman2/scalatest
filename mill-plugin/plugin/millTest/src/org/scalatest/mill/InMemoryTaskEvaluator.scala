@@ -26,12 +26,12 @@ private[mill] final class InMemoryTaskEvaluator(threads: SteppedThreads, dest: o
 
   def evaluate[T](tasks: Seq[Task[T]], logger: Logger, onTaskFailure: () => Unit): Either[Throwable, EvaluatedTasks[Task[?]]] = {
     val evaluation = new Evaluation(tasks, logger, onTaskFailure)
-    threads.change { latest = Some(evaluation) }
+    threads.locked { latest = Some(evaluation) }
     evaluation.awaitEnd()
   }
 
   /** The tasks given to the latest evaluation that the test has neither run nor failed, in the order given. */
-  def heldTasks: Seq[Task[?]] = threads.change(latest.toSeq.flatMap(_.held))
+  def heldTasks: Seq[Task[?]] = threads.locked(latest.toSeq.flatMap(_.held))
 
   /** Run a held task, after each task upstream of it that has not run, until it ends or waits for the test. */
   def run(task: Task[?]): Unit = step(_.run(task))
@@ -40,7 +40,7 @@ private[mill] final class InMemoryTaskEvaluator(threads: SteppedThreads, dest: o
   def fail(task: Task[?], error: String): Unit = step(_.fail(task, error))
 
   private def step(take: Evaluation => Unit): Unit = {
-    threads.change(take(latest.getOrElse(throw new IllegalStateException("no evaluation has started"))))
+    threads.locked(take(latest.getOrElse(throw new IllegalStateException("no evaluation has started"))))
     threads.awaitRest()
   }
 
@@ -80,53 +80,48 @@ private[mill] final class InMemoryTaskEvaluator(threads: SteppedThreads, dest: o
     @tailrec
     def awaitEnd(): Either[Throwable, EvaluatedTasks[Task[?]]] = {
       threads.waitUntil(stepsToStart.nonEmpty || (held.isEmpty && stepsToEnd == 0))
-      threads.change(stepsToStart.removeHeadOption()) match {
+      threads.locked(stepsToStart.removeHeadOption()) match {
         case Some(step) =>
           threads.start("in-memory task") {
             try {
               step()
             } finally {
-              threads.change { stepsToEnd -= 1 }
+              threads.locked { stepsToEnd -= 1 }
             }
           }
           awaitEnd()
         case None =>
-          threads.change(thrown.toLeft(new EvaluatedTasks[Task[?]](outcomes, _.inputs, nameOf)))
+          threads.locked(thrown.toLeft(new EvaluatedTasks[Task[?]](outcomes, _.inputs, nameOf)))
       }
     }
 
     /** The task's value, or `None` where it or a task upstream of it failed. */
     private def valueOf(task: Task[?]): Option[Any] =
-      threads.change(outcomes.get(task)) match {
-        case Some(TaskOutcome.Succeeded(value)) => Some(value)
-        case Some(TaskOutcome.Failed(_)) => None
-        case None =>
-          val inputs = task.inputs.map(valueOf)
-          if (inputs.forall(_.nonEmpty)) valueOnceRun(task, inputs.flatten.toIndexedSeq) else None
-      }
+      threads.locked(outcomes.get(task)).orElse(outcomeOnceRun(task)).collect { case TaskOutcome.Succeeded(value) => value }
 
-    private def valueOnceRun(task: Task[?], inputs: IndexedSeq[Any]): Option[Any] =
+    private def outcomeOnceRun(task: Task[?]): Option[TaskOutcome] = {
+      val inputs = task.inputs.map(valueOf)
+      val outcome = if (inputs.forall(_.nonEmpty)) outcomeOf(task, inputs.flatten.toIndexedSeq) else None
+      outcome.foreach(end(task, _))
+      outcome
+    }
+
+    private def outcomeOf(task: Task[?], inputs: IndexedSeq[Any]): Option[TaskOutcome] =
       try {
         task.evaluate(new SampleTaskCtx(dest, args = inputs, log = logger)) match {
-          case Result.Success(value) =>
-            end(task, TaskOutcome.Succeeded(value))
-            Some(value)
-          case failure: Result.Failure =>
-            end(task, TaskOutcome.Failed(failure.error))
-            None
+          case Result.Success(value) => Some(TaskOutcome.Succeeded(value))
+          case failure: Result.Failure => Some(TaskOutcome.Failed(failure.error))
         }
       } catch {
         // As Mill does, which fails a task for a `LinkageError`, and throws any other fatal error from the evaluation.
-        case failure @ (NonFatal(_) | _: LinkageError) =>
-          end(task, TaskOutcome.Failed(ThrownException.errorOf(failure)))
-          None
+        case failure @ (NonFatal(_) | _: LinkageError) => Some(TaskOutcome.Failed(ThrownException.errorOf(failure)))
         case fatal: Throwable =>
-          threads.change { thrown = Some(fatal) }
+          threads.locked { thrown = Some(fatal) }
           None
       }
 
     private def end(task: Task[?], outcome: TaskOutcome): Unit = {
-      threads.change { outcomes = outcomes.updated(task, outcome) }
+      threads.locked { outcomes = outcomes.updated(task, outcome) }
       outcome match {
         case TaskOutcome.Failed(_) => onTaskFailure()
         case TaskOutcome.Succeeded(_) => ()

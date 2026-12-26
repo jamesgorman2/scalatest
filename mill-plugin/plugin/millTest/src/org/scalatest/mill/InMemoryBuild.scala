@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets
 import java.time.Instant
 import mill.api.Task
 import org.scalatest.arguments.Arguments
+import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.testresults.state.BuildTool
 import org.scalatest.mill.arguments.ConsolidationArguments
 import org.scalatest.mill.arguments.ModuleSelectorArgument
@@ -14,7 +15,6 @@ import org.scalatest.mill.modules.ModuleSelectorFailure
 import org.scalatest.mill.modules.SelectedModule
 import org.scalatest.mill.output.OutputCapture
 import scala.annotation.tailrec
-import scala.util.Try
 import scala.util.Using
 
 /**
@@ -34,7 +34,7 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
 
   private var hasStarted: Boolean = false
 
-  private var outcome: Option[Try[Either[ScalatestCommandException, Unit]]] = None
+  private var outcome: Option[Either[ScalatestCommandException, Unit]] = None
 
   /** Start `scalatest/test` with the arguments that a user types after it. */
   def startScalatestTest(arguments: String*): Unit = {
@@ -58,15 +58,15 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
       moduleTestOutputRoot = outputRoot
     )
     threads.start("in-memory scalatest/test") {
-      val ended = Try(command.run(consolidationArguments, testArguments))
-      threads.change { outcome = Some(ended) }
+      val ended = command.run(consolidationArguments, testArguments)
+      threads.locked { outcome = Some(ended) }
     }
     threads.awaitRest()
   }
 
   /** A module that `scalatest/test` is running on. */
-  def selectedModule(name: String): InMemorySelectedModule =
-    threads.change(selectedModules).find(_.name.value == name).getOrElse(throw new IllegalArgumentException(s"scalatest/test is not running on $name"))
+  def selectedModule(name: ModuleName): InMemorySelectedModule =
+    threads.locked(selectedModules).find(_.name == name).getOrElse(throw new IllegalArgumentException(s"scalatest/test is not running on ${ name.value }"))
 
   /** Run a task that is held, until it ends or waits for a test worker. */
   def run(task: Task[?]): Unit = evaluator.run(task)
@@ -83,9 +83,9 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
    */
   @tailrec
   def finish(): CommandRun =
-    threads.change(outcome) match {
+    threads.locked(outcome) match {
       case Some(ended) =>
-        CommandRun(ended.get.left.map(_.message), console.stdoutLines.mkString("\n"), console.stderrLines.mkString("\n"))
+        CommandRun(ended.left.map(_.message), console.stdoutLines.mkString("\n"), console.stderrLines.mkString("\n"))
       case None =>
         evaluator.heldTasks.headOption match {
           case Some(task) => evaluator.run(task)
@@ -99,19 +99,19 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
 
   private def nextTestWorker: InMemoryTestWorker =
     threads
-      .change(selectedModules)
+      .locked(selectedModules)
       .flatMap(_.testWorkers)
       .find(!_.hasExited)
       .getOrElse(throw new IllegalStateException("scalatest/test has not ended, and no task or test worker is left to run"))
 
   private def selectedModulesOf(selector: ModuleSelectorArgument, settings: SelectedModule.Settings): Either[ModuleSelectorFailure, Seq[SelectedModule]] = {
     val selected = modules.filter(_.name.value == selector.toString).map(new InMemorySelectedModule(_, settings, threads))
-    threads.change { selectedModules ++= selected }
+    threads.locked { selectedModules ++= selected }
     Either.cond(selected.nonEmpty, selected, ModuleSelectorFailure.NoTestModule(selector))
   }
 
   private def nameOf(task: Task[?]): Option[TaskName] =
-    threads.change(selectedModules).find(_.compile == task).map(module => TaskName(s"${ module.name.value }.compile"))
+    threads.locked(selectedModules).find(_.compile == task).map(module => TaskName(s"${ module.name.value }.compile"))
 }
 
 private[mill] object InMemoryBuild {

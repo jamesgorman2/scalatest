@@ -3,37 +3,33 @@ package org.scalatest.mill
 import scala.collection.mutable
 import scala.concurrent.duration.Deadline
 import scala.concurrent.duration.DurationInt
+import scala.concurrent.duration.FiniteDuration
 
 /**
  * The threads of an in-memory build, which a test moves on one step at a time. A thread is at rest once it has ended, or
  * while it waits for a change that no other thread is going to make. The test makes such a change, then waits until every
  * thread is at rest again, so what each step does is over before the next step begins.
  *
- * What the threads and the test share is read and changed only inside `change`.
+ * What the threads and the test share is read and changed only inside `locked`.
+ *
+ * @param timeLimit how long the threads may take to come to rest, which only a defect exceeds
  */
-private[mill] final class SteppedThreads {
+private[mill] final class SteppedThreads(timeLimit: FiniteDuration = 30.seconds) {
 
-  private var running: Int = 0
+  // Whether each thread that has not ended is going on. A waiting thread is about to, once its condition has become true.
+  private val isGoingOn = mutable.Map.empty[Thread, () => Boolean]
 
-  private val awaited = mutable.Set.empty[() => Boolean]
+  private var escaped: Option[Throwable] = None
 
   def start(name: String)(body: => Unit): Unit = {
-    val thread = new Thread(
-      () =>
-        try {
-          body
-        } finally {
-          change { running -= 1 }
-        },
-      name
-    )
+    val thread = new Thread(() => runToEnd(body), name)
     thread.setDaemon(true)
-    change { running += 1 }
+    locked { isGoingOn(thread) = () => true }
     thread.start()
   }
 
   /** Read or change what the threads share. Every waiting thread then checks its condition again. */
-  def change[A](body: => A): A =
+  def locked[A](body: => A): A =
     synchronized {
       try {
         body
@@ -45,32 +41,40 @@ private[mill] final class SteppedThreads {
   /** Wait on one of these threads, at rest, until the condition is true. */
   def waitUntil(condition: => Boolean): Unit =
     synchronized {
-      val isTrue = () => condition
-      awaited += isTrue
-      running -= 1
+      isGoingOn(Thread.currentThread) = () => condition
       notifyAll()
       try {
-        while (!isTrue()) wait()
+        while (!condition) wait()
       } finally {
-        awaited -= isTrue
-        running += 1
+        isGoingOn(Thread.currentThread) = () => true
       }
     }
 
   /**
-   * Wait on the test's thread until every thread is at rest and the condition is true.
+   * Wait on the test's thread until every thread is at rest. Throw the first throwable, if any, that has escaped a thread
+   * since the last call.
    *
-   * @throws java.lang.IllegalStateException if that takes 30 seconds, which only a defect does
+   * @param alsoAwaited name what else the test waits for, or give `None` once that is over
+   * @throws java.lang.IllegalStateException if the wait takes longer than the time limit
    */
-  def awaitRest(condition: => Boolean = true): Unit =
+  def awaitRest(alsoAwaited: => Option[String] = None): Unit =
     synchronized {
-      val deadline = Deadline.now + 30.seconds
-      while (!(allAtRest && condition)) {
-        if (deadline.isOverdue()) throw new IllegalStateException(s"the in-memory build did not come to rest: $running threads are running")
-        wait(deadline.timeLeft.toMillis.max(1))
-      }
+      val deadline = Deadline.now + timeLimit
+      def awaited: Iterable[String] = isGoingOn.collect { case (thread, goesOn) if goesOn() => thread.getName } ++ alsoAwaited
+      while (awaited.nonEmpty && !deadline.isOverdue()) wait(deadline.timeLeft.toMillis.max(1))
+      val failure = escaped.orElse(
+        Option.when(awaited.nonEmpty)(new IllegalStateException(s"the in-memory build did not come to rest: still waiting for ${ awaited.mkString(", ") }"))
+      )
+      escaped = None
+      failure.foreach(throw _)
     }
 
-  // A waiting thread whose condition has become true is about to run.
-  private def allAtRest: Boolean = running == 0 && !awaited.exists(isTrue => isTrue())
+  private def runToEnd(body: => Unit): Unit =
+    try {
+      body
+    } catch {
+      case thrown: Throwable => locked { escaped = escaped.orElse(Some(thrown)) }
+    } finally {
+      locked { isGoingOn -= Thread.currentThread }
+    }
 }

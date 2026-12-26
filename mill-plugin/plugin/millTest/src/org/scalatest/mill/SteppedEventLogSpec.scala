@@ -1,32 +1,70 @@
 package org.scalatest.mill
 
 import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.testresults.state.RunStateBuilder
+import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
-import org.scalatest.mill.eventlog.EventLogReader
-import org.scalatest.wordspec.AnyWordSpec
-import scala.concurrent.duration.DurationInt
+import scala.concurrent.duration.Duration
 
-final class SteppedEventLogSpec extends AnyWordSpec with should.Matchers {
+final class SteppedEventLogSpec extends AnyFreeSpec with should.Matchers {
 
-  "Writing an event to a stepped event log" should {
-    "return once the event is recorded, and all that its recording calls is over" in {
+  /** Read the log until `test`, which writes to it, ends. Give what the reader threw. */
+  private def failureOfReading(eventLog: SteppedEventLog, addRun: () => RunStateBuilder)(test: => Unit): Option[Throwable] = {
+    @volatile var workerHasExited = false
+    val reader = eventLog.reader(addRun, hasExited = () => workerHasExited)
+    reader.start()
+    try {
+      test
+    } finally {
+      workerHasExited = true
+    }
+    reader.awaitEnd().failure
+  }
+
+  "Writing an event to a stepped event log" - {
+    "returns once the event is recorded, and all that its recording calls is over" in {
       val consolidation = SelectedModulesConsolidation.start(Nil)
       val module = consolidation.module(ModuleName("core.test"))
       val suite = new SuiteEventLog("core.LedgerSpec", Seq("balances"))
       val eventLog = new SteppedEventLog(new SteppedThreads)
       @volatile var failureHandled = false
-      @volatile var workerHasExited = false
       consolidation.onFailure(() => failureHandled = true)
-      val reader = new EventLogReader(eventLog, () => module.addRun(None), hasExited = _ => workerHasExited, pollInterval = 1.millis)
-      reader.start()
 
-      eventLog.write(EventLogs.runStarted, suite.structure, suite.suiteStarting(1), suite.testStarting("balances")(2))
-      consolidation.state.modules.flatMap(_.runs).flatMap(_.suites).map(_.failed) shouldBe Seq(false)
-      eventLog.write(suite.testFailed("balances", "out by one")(3))
-      failureHandled shouldBe true
+      failureOfReading(eventLog, () => module.addRun(None)) {
+        eventLog.write(EventLogs.runStarted, suite.structure, suite.suiteStarting(1), suite.testStarting("balances")(2))
+        consolidation.state.modules.flatMap(_.runs).flatMap(_.suites).map(_.failed) shouldBe Seq(false)
+        eventLog.write(suite.testFailed("balances", "out by one")(3))
+        failureHandled shouldBe true
+      } shouldBe None
+    }
 
-      workerHasExited = true
-      reader.awaitEnd()
+    "returns, as each later write does, where the reader ends because" - {
+      "an event cannot be recorded" in {
+        val module = SelectedModulesConsolidation.start(Nil).module(ModuleName("core.test"))
+        val eventLog = new SteppedEventLog(new SteppedThreads)
+
+        failureOfReading(eventLog, () => module.addRun(None)) {
+          eventLog.write(EventLogs.runStarted, EventLogs.undecodableLine)
+          eventLog.write(EventLogs.runEndedCompleted)
+        } should not be empty
+      }
+
+      "the run cannot be added" in {
+        val eventLog = new SteppedEventLog(new SteppedThreads)
+        val thrown = new IllegalStateException("the module has ended")
+
+        failureOfReading(eventLog, () => throw thrown) {
+          eventLog.write(EventLogs.runStarted)
+          eventLog.write(EventLogs.runEndedCompleted)
+        } shouldBe Some(thrown)
+      }
+    }
+
+    "names the log where nothing reads it within the time limit" in {
+      val eventLog = new SteppedEventLog(new SteppedThreads(timeLimit = Duration.Zero))
+
+      the[IllegalStateException] thrownBy eventLog.write(EventLogs.runStarted) should have message
+        s"the in-memory build did not come to rest: still waiting for the reader of ${ eventLog.name }"
     }
   }
 }
