@@ -14,7 +14,7 @@ import scala.util.Try
 /** Where an in-memory test worker gets its test classes. */
 private[mill] trait TestClassSource {
 
-  /** Take what a worker takes before its process starts. Give whether the process starts. */
+  /** Take the test classes that the worker takes before it starts. Give whether it starts. */
   def takeFirst(): Boolean
 
   def takeNext(): Option[TestClassName]

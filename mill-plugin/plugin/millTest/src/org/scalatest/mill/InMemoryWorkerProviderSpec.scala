@@ -87,7 +87,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
       }
     }
 
-    "find no further test class once the module is drained" in {
+    "find no further test class once the queue is drained" in {
       withLaunchedWorkers(queue(jobs = 1), Seq(invoice, ledger)) { (moduleDirectory, workers) =>
         val worker = workers.head
         worker.start()
@@ -99,7 +99,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
       }
     }
 
-    "do not start where every test class is taken, except for the fork group's first worker" in {
+    "do not start where the queue is empty, except for the fork group's first worker" in {
       withLaunchedWorkers(queue(jobs = 2), Seq(invoice, ledger)) { (moduleDirectory, workers) =>
         new TaskDrain().drain(moduleDirectory)
 
@@ -107,7 +107,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
       }
     }
 
-    "are no more than the test classes, and have a folder each" in {
+    "number at most one for each test class, and have a folder each" in {
       withLaunchedWorkers(queue(jobs = 3), Seq(invoice, ledger)) { (moduleDirectory, workers) =>
         workers.map(_.directory) shouldBe Seq(moduleDirectory / "worker-0", moduleDirectory / "worker-1")
       }
@@ -142,12 +142,12 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
     }
   }
 
-  "A worker that is refused its start exits as not started, without taking a test class, where it" - {
-    "takes them from a queue" in {
+  "A worker that is refused its start exits as not started, and takes no test class from" - {
+    "a queue" in {
       aRefusedWorkerShouldTakeNoTestClass(queue(jobs = 1))
     }
 
-    "is given them all at once" in {
+    "a batch" in {
       aRefusedWorkerShouldTakeNoTestClass(batch)
     }
   }

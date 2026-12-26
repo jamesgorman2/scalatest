@@ -83,7 +83,7 @@ final class InMemoryTaskEvaluatorSpec extends AnyFreeSpec with should.Matchers {
       tasks.evaluation.resultOf(tasks.webTests) shouldBe TaskResult.Failed("a test failed")
     }
 
-    "signals a task's failure before it ends, and still holds the other task" in {
+    "signals a task's failure while it still holds another task" in {
       val tasks = new TasksOfTwoModules
       tasks.evaluation.evaluator.run(tasks.webTests)
 

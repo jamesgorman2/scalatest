@@ -50,7 +50,7 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "the workers of each of a module's fork groups take only that group's test classes" in {
+    "each worker takes only the test classes of its own fork group" in {
       val forkGroups = coreTest.forkGroups.flatten.map(Seq(_))
       withLaunchedWorkersOf(coreTest.copy(forkGroups = forkGroups)) { (_, core) =>
         core.testWorkers.foreach(_.start())
@@ -60,7 +60,7 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "`scalatest/test` gives the results of the tests as the test ended them" in {
+    "`scalatest/test` reports a test that a worker fails as failed, and each test left to `finish` as succeeded" in {
       withLaunchedWorkersOf(coreTest) { (build, core) =>
         val worker = core.testWorkers.head
         worker.start()
@@ -77,7 +77,7 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "every thread ends where one throws an error as the build closes, and the error is thrown" in {
+    "an error on one thread as the build closes is thrown, and every thread still ends" in {
       var threads = Option.empty[SteppedThreads]
 
       the[LinkageError] thrownBy InMemoryBuild.within(coreTest, webTest) { build =>
@@ -87,7 +87,7 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
       threads.map(_.haveEnded) shouldBe Some(true)
     }
 
-    "the test's own failure is thrown before a fatal error of closing the build" in {
+    "the test's own failure is thrown, with a fatal error of closing the build as suppressed" in {
       val thrown = the[IllegalStateException] thrownBy InMemoryBuild.within(coreTest, webTest) { build =>
         leaveAnErrorBeforeTheEnd(build)
         throw new IllegalStateException("the test failed")

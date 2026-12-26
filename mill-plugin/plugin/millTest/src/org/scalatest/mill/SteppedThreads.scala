@@ -7,16 +7,18 @@ import scala.concurrent.duration.FiniteDuration
 
 /**
  * The threads of an in-memory build, which a test moves on one step at a time. A thread is at rest once it has ended, or
- * while it waits for a change that no other thread is going to make. The test makes such a change, then waits until every
- * thread is at rest again, so what each step does is over before the next step begins.
+ * while the condition that it waits for is false. The test changes what a thread waits for, then waits until every thread
+ * is at rest again, so what each step does is over before the next step begins.
  *
- * What the threads and the test share is read and changed only inside `locked`.
+ * Read and change what the threads and the test share only inside `locked`. What is passed to `waitUntil` or `awaitRest`
+ * is evaluated under the same lock.
  *
  * @param timeLimit how long the threads may take to come to rest, which only a defect exceeds
  */
 private[mill] final class SteppedThreads(timeLimit: FiniteDuration = 30.seconds) {
 
-  // Whether each thread that has not ended is going on. A waiting thread is about to, once its condition has become true.
+  // For each thread that has not ended, whether it is going on, which is the opposite of at rest. A waiting thread counts
+  // as going on once its condition is true.
   private val isGoingOn = mutable.Map.empty[Thread, () => Boolean]
 
   private var escaped: Vector[Throwable] = Vector.empty
@@ -41,7 +43,7 @@ private[mill] final class SteppedThreads(timeLimit: FiniteDuration = 30.seconds)
       }
     }
 
-  /** Wait on one of these threads, at rest, until the condition is true. */
+  /** Called on one of these threads: wait, at rest, until the condition is true. */
   def waitUntil(condition: => Boolean): Unit =
     synchronized {
       isGoingOn(Thread.currentThread) = () => condition
@@ -54,8 +56,8 @@ private[mill] final class SteppedThreads(timeLimit: FiniteDuration = 30.seconds)
     }
 
   /**
-   * Wait on the test's thread until every thread is at rest. Throw the first throwable, if any, that has escaped a thread
-   * since the last call, with each later one as suppressed.
+   * Called on the test's thread: wait until every thread is at rest. Throw the first throwable, if any, that has escaped a
+   * thread since the last call, with each later one as suppressed.
    *
    * @param alsoAwaited name what else the test waits for, or give `None` once that is over
    * @throws java.lang.IllegalStateException if the wait takes longer than the time limit

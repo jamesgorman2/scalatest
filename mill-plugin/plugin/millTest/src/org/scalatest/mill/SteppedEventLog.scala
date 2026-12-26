@@ -6,7 +6,7 @@ import org.scalatest.mill.eventlog.EventLogInput
 import org.scalatest.mill.eventlog.EventLogReader
 import scala.concurrent.duration.DurationInt
 
-/** The event log file of an in-memory test worker, whose writer can wait until the lines that it wrote are recorded. */
+/** The event log file of an in-memory test worker, whose writer waits until the lines that it wrote are recorded. */
 private[mill] final class SteppedEventLog(threads: SteppedThreads) extends EventLogFile {
 
   private val file: InMemoryEventLogFile = InMemoryEventLogFile()
@@ -31,7 +31,10 @@ private[mill] final class SteppedEventLog(threads: SteppedThreads) extends Event
     threads.awaitRest(alsoAwaited = Option.unless(isRead || hasReaderEnded)(s"the reader of $name"))
   }
 
-  /** Make the log's reader. It tells the log where `addRun` throws, which ends the reader before it opens the log. */
+  /**
+   * Make the log's reader. The log learns that the reader has ended when its input is closed or, where `addRun` throws
+   * before the log is opened, from here.
+   */
   def reader(addRun: () => RunStateBuilder, hasExited: () => Boolean): EventLogReader = {
     def addRunOrEnd(): RunStateBuilder =
       try {

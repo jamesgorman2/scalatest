@@ -52,7 +52,7 @@ private[mill] final class InMemoryTestWorker(
 
   def hasExited: Boolean = exit.isCompleted
 
-  /** Start the worker's process. Give whether it started. Where it did not, the worker has exited. */
+  /** Start the worker. Give whether it started. Where it did not, it has exited. */
   def start(): Boolean = {
     val mayStart = threads.locked(tryStart).getOrElse(throw new IllegalStateException(s"$directory has no launched worker"))
     require(!hasStarted && !hasExited, s"the worker of $directory has already been started")
@@ -64,7 +64,7 @@ private[mill] final class InMemoryTestWorker(
 
   /** Take the next test class and start it. Give whether there was one. */
   def startNextTestClass(): Boolean = {
-    require(hasStarted && !hasExited && running.isEmpty, s"the worker of $directory cannot start a test class now")
+    require(hasStarted && !hasExited && running.isEmpty, s"the worker of $directory has not started, has exited, or is still running a test class")
     val taken = source.takeNext()
     taken.foreach { name =>
       val tests = testsOf(name)
@@ -85,10 +85,10 @@ private[mill] final class InMemoryTestWorker(
     test
   }
 
-  /** End a started test of the running test class, which succeeds. */
+  /** End a started test of the running test class as succeeded. */
   def succeed(test: TestName): Unit = endTest(test)(_.testSucceeded(test.value))
 
-  /** End a started test of the running test class, which fails. */
+  /** End a started test of the running test class as failed. */
   def fail(test: TestName): Unit = endTest(test)(_.testFailed(test.value, s"${ test.value } failed"))
 
   /** Let each test of the running test class that has not ended succeed, then complete the class. */

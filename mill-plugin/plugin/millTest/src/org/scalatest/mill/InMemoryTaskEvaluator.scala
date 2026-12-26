@@ -15,7 +15,8 @@ import scala.util.control.NonFatal
 
 /**
  * Evaluates tasks without Mill. Each task of an evaluation is held until the test runs it or fails it, so the test chooses
- * the order. It keeps going after a task fails, as Mill does with fail-fast off, and still calls `onTaskFailure`.
+ * the order. It keeps going after a task fails, as Mill does with fail-fast off. It also calls `onTaskFailure`, which
+ * `TaskEvaluator` does not require where an evaluation keeps going.
  *
  * @param dest   the `Task.dest` of every task
  * @param nameOf give a task's name, or `None` if it is anonymous
@@ -30,13 +31,16 @@ private[mill] final class InMemoryTaskEvaluator(threads: SteppedThreads, dest: o
     evaluation.awaitEnd()
   }
 
-  /** The tasks given to the latest evaluation that the test has neither run nor failed, in the order given. */
+  /** The tasks of the latest evaluation that are still held, in the order given. */
   def heldTasks: Seq[Task[?]] = threads.locked(latest.toSeq.flatMap(_.held))
 
   /** Run a held task, after each task upstream of it that has not run, until it ends or waits for the test. */
   def run(task: Task[?]): Unit = step(_.run(task))
 
-  /** End a task as failed without running it. It is a held task, or is upstream of one and has not run. */
+  /**
+   * End a task as failed without running it. It is a held task, or is upstream of one and has not run. Each held task
+   * downstream of it fails too, without running.
+   */
   def fail(task: Task[?], error: String): Unit = step(_.fail(task, error))
 
   private def step(take: Evaluation => Unit): Unit = {
@@ -107,7 +111,7 @@ private[mill] final class InMemoryTaskEvaluator(threads: SteppedThreads, dest: o
           case failure: Result.Failure => Some(TaskOutcome.Failed(failure.error))
         }
       } catch {
-        // As Mill does, which fails a task for a `LinkageError`, and throws any other fatal error from the evaluation.
+        // As in Mill, a `LinkageError` fails the task, and any other fatal error is thrown from the evaluation.
         case failure @ (NonFatal(_) | _: LinkageError) => Some(TaskOutcome.Failed(ThrownException.errorOf(failure)))
         case fatal: Throwable =>
           threads.locked { thrown = Some(fatal) }

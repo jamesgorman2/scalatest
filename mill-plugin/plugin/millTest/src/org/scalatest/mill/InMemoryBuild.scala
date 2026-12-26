@@ -70,15 +70,17 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
   /** Run a task that is held, until it ends or waits for a test worker. */
   def run(task: Task[?]): Unit = evaluator.run(task)
 
-  /** End a task that has not run as failed, such as the compile of a module whose tests are held. */
+  /** Fail a task that has not run, such as the compile of a module whose tests are held. */
   def fail(task: Task[?], error: String): Unit = evaluator.fail(task, error)
 
-  /** Run the check of each selected module, in the order in which `scalatest/test` gives them. */
+  /**
+   * Run each check that is held, in the order in which `scalatest/test` gives them. Do not call it once every check has
+   * run: the tasks held then are the modules' tests, and it would run them.
+   */
   def runChecks(): Unit = evaluator.heldTasks.foreach(evaluator.run)
 
   /**
-   * Let everything that is left run: first each task that is held, then each test worker, whose tests that have not ended
-   * succeed.
+   * Let everything that is left run: first each held task, then each test worker. Every test that has not ended succeeds.
    */
   @tailrec
   def finish(): CommandRun =
@@ -92,8 +94,8 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
     }
 
   /**
-   * End `scalatest/test`, so that none of its threads outlives the test. An error does not keep what is left from ending.
-   * Give each error, in order.
+   * End `scalatest/test`, so that none of its threads outlives the test. Go on after an error until nothing is left. Give
+   * each error, in order.
    */
   @tailrec
   private def close(errors: Vector[Throwable] = Vector.empty): Seq[Throwable] =
@@ -126,13 +128,13 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
 private[mill] object InMemoryBuild {
 
   /**
-   * Make a build whose files are deleted, and whose `scalatest/test` has ended, once `test` ends. Throw the first error of
-   * the test and then of ending the build, with each later one as suppressed.
+   * Run `test` on a new build, then close the build and delete its files. Throw the test's own failure or, where it has
+   * none, the first error of closing the build, with each later error as suppressed.
    */
   def within[A](modules: InMemoryTestModule*)(test: InMemoryBuild => A): A =
     TemporaryFolder.within("in-memory-build-") { workspace =>
       val build = new InMemoryBuild(workspace, modules)
-      // `Using.resource` would throw a fatal error of ending the build in place of the test's own failure.
+      // `Using.resource` would throw a fatal error of closing the build in place of the test's own failure.
       val result = resultOf(test(build))
       SteppedThreads.throwFirst(result.left.toSeq ++ build.close())
       result.fold(throw _, identity)

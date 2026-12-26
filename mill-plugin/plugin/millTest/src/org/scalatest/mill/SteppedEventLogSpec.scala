@@ -21,7 +21,7 @@ final class SteppedEventLogSpec extends AnyFreeSpec with should.Matchers {
   }
 
   "Writing an event to a stepped event log" - {
-    "returns once the event is recorded, and all that its recording calls is over" in {
+    "returns once the event is recorded and the function called for a failure has returned" in {
       val consolidation = SelectedModulesConsolidation.start(Nil)
       val module = consolidation.module(ModuleName("core.test"))
       val suite = new SuiteEventLog("core.LedgerSpec", Seq("balances"))
