@@ -173,9 +173,6 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
         TestEventLogDecoder.decode("""{"item":"testClassNotRun","className":"example.QueueSpec"}""") shouldBe
           TestEventLogEvent.TestClassNotRun(TestClassName("example.QueueSpec"))
       }
-      "reject it without the class's name" in {
-        whyUndecodable("""{"item":"testClassNotRun"}""") shouldBe "missing key className"
-      }
     }
 
     "reading the runEnded event" should {
@@ -481,6 +478,7 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
         """{"item":"runStarted","startTime":"1970-01-01T00:00:00Z"}""" -> ("pid", "the runStarted event"),
         """{"item":"runStarted","pid":1}""" -> ("startTime", "the runStarted event"),
         """{"item":"runEnded"}""" -> ("outcome", "the runEnded event"),
+        """{"item":"testClassNotRun"}""" -> ("className", "a testClassNotRun event"),
         """{"item":"structure"}""" -> ("nodes", "a structure event"),
         """{"item":"structure","nodes":[{"kind":"suite","name":"S","suiteId":"s","className":"c"}]}""" -> ("id", "a suite node"),
         """{"item":"structure","nodes":[{"id":[],"kind":"suite","name":"S","suiteId":"s","className":"c"}]}""" -> ("id", "a suite node whose id is empty"),

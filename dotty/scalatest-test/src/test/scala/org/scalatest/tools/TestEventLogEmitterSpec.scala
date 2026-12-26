@@ -91,7 +91,7 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
 
   private final class RunOfOneTestSuite {
     val stopper: Stopper = Stopper.default
-    val eventLog = new RecordingEventLog
+    val eventLog: RecordingEventLog = new RecordingEventLog
     val emitter: TestEventLogEmitter = TestEventLogEmitter.appendingTo(eventLog)
     private val className = classOf[OneTestSuite].getName
     private val reporter = new StartedTopLevelSuite(emitter, new OneTestSuite).structureWrapper
@@ -304,11 +304,12 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
         run.written shouldBe Vector("TestStarting", "TestFailed", "haltedOnFailure", "TestCanceled")
       }
 
-      "not write that the run halted where a suite had already requested a stop" in {
+      "write neither that the run halted nor a test class that it passes over where a suite had already requested a stop" in {
         val run = new RunOfOneTestSuite
         run.haltAtFirstFailure()
         run.stopper.requestStop()
         run.fail()
+        run.passOver("samples.Later")
         run.written shouldBe Vector("TestFailed")
       }
 
@@ -330,13 +331,27 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
         run.written shouldBe Vector("TestFailed", "haltedOnFailure", "testClassNotRun samples.Later", "testClassNotRun samples.Last")
       }
 
-      "write no test class that the run passes over where a suite requested the stop" in {
+      "stop the run before its next test class where a rejected write has ended the event log" in {
+        val stopper = Stopper.default
+        val emitter = TestEventLogEmitter.appendingTo(new RejectsWrites)
+        emitter.haltAtFirstFailure(stopper)
+        emitter.writeRunEvent(runStarting)
+        emitter.stopRunWhereEventLogHasEnded()
+        stopper.stopRequested shouldBe true
+      }
+
+      "not stop the run before its next test class while the event log is open" in {
         val run = new RunOfOneTestSuite
         run.haltAtFirstFailure()
-        run.stopper.requestStop()
-        run.fail()
-        run.passOver("samples.Later")
-        run.written shouldBe Vector("TestFailed")
+        run.emitter.stopRunWhereEventLogHasEnded()
+        run.stopper.stopRequested shouldBe false
+      }
+
+      "not stop the run as the run's own end closes the event log" in {
+        val run = new RunOfOneTestSuite
+        run.haltAtFirstFailure()
+        run.emitter.writeRunEvent(runCompleted)
+        run.stopper.stopRequested shouldBe false
       }
     }
 

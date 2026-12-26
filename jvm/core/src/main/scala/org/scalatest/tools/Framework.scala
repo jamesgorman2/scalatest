@@ -421,6 +421,7 @@ class Framework extends SbtFramework {
     execService: ExecutorService,
     startOfTopLevelSuite: (Suite, Filter, Reporter) => SuiteStart,
     stopper: Stopper,
+    stopRunWhereEventLogHasEnded: () => Unit,
     recordNotRun: () => Unit
   ) extends Task {
 
@@ -480,6 +481,7 @@ class Framework extends SbtFramework {
         execService,
         TestEventLogHandOff.startWithoutEventLog,
         Stopper.default,
+        () => (),
         () => ()
       )
 
@@ -517,6 +519,7 @@ class Framework extends SbtFramework {
       }
 
     def execute(eventHandler: EventHandler, loggers: Array[Logger]) = {
+      stopRunWhereEventLogHasEnded()
       if (stopper.stopRequested) {
         recordNotRun()
         Array.empty[Task]
@@ -882,6 +885,7 @@ class Framework extends SbtFramework {
           execSvc,
           startOfTopLevelSuite,
           runStopper.getOrElse(Stopper.default),
+          () => testEventLogEmitter.foreach(_.stopRunWhereEventLogHasEnded()),
           () => testEventLogEmitter.foreach(_.recordTestClassNotRun(TestClassName(td.fullyQualifiedName)))
         )
 

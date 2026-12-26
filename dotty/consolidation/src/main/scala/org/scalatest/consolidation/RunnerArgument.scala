@@ -4,7 +4,10 @@ import java.nio.file.Path
 import org.scalatest.arguments.TestEventLogFileArgument
 import org.scalatest.arguments.WorkerHaltOnFailureArgument
 
-/** The ScalaTest runner arguments that only this fork's runners accept. */
+/**
+ * Gives the ScalaTest runner arguments with which a build tool makes a run write its test event log, and halt on
+ * failure. Only this fork's runners accept them.
+ */
 object RunnerArgument {
 
   /**

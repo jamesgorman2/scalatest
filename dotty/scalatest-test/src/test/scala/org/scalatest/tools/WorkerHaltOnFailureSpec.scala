@@ -83,9 +83,9 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
       }
 
       Seq(
-        "a test of `core.LedgerSpec` fails" -> classOf[LedgerSpecWhoseTestFails],
-        "a test of `core.LedgerSpec` is canceled" -> classOf[LedgerSpecWhoseTestIsCanceled],
-        "a suite nested in `core.LedgerSpec` aborts" -> classOf[LedgerSpecWhoseNestedSuiteAborts]
+        "a test of `core.LedgerSpec` fails" -> classOf[FailingTestLedgerSpec],
+        "a test of `core.LedgerSpec` is canceled" -> classOf[CanceledTestLedgerSpec],
+        "a suite nested in `core.LedgerSpec` aborts" -> classOf[AbortingNestedSuiteLedgerSpec]
       ).foreach { (failure, ledgerSpec) =>
         Scenario(s"A test class that has failed starts no further tests: $failure") {
           givenTheBackground()
@@ -103,7 +103,7 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
         givenClosesTheLedgerHasNotStarted(Given(_))
 
         When("a test of `core.LedgerSpec` is reported as pending")
-        val run = workerRunOf(classOf[LedgerSpecWhoseTestIsPending])()
+        val run = workerRunOf(classOf[PendingTestLedgerSpec])()
 
         thenClosesTheLedgerShouldStart(run)
       }
@@ -118,7 +118,7 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
           And("`core.StatementSpec` is the next test class of that test worker")
 
           When("a test of `core.LedgerSpec` fails")
-          val run = workerRunOf(classOf[LedgerSpecWhoseTestFails], classOf[StatementSpec])(executeTestClasses = executeTestClasses)
+          val run = workerRunOf(classOf[FailingTestLedgerSpec], classOf[StatementSpec])(executeTestClasses = executeTestClasses)
 
           thenStatementSpecShouldNotStart(run)
         }
@@ -129,7 +129,7 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
         Given("`core.StatementSpec` is the next test class of the test worker that is running `core.LedgerSpec`")
 
         When("`core.LedgerSpec` aborts")
-        val run = workerRunOf(classOf[LedgerSpecThatAborts], classOf[StatementSpec])()
+        val run = workerRunOf(classOf[AbortingLedgerSpec], classOf[StatementSpec])()
 
         thenStatementSpecShouldNotStart(run)
       }
@@ -142,7 +142,7 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
         givenClosesTheLedgerHasNotStarted(And(_))
 
         When("another test of `core.LedgerSpec` fails")
-        val run = workerRunOf(classOf[LedgerSpecWhoseTestFails])(arguments = notHaltingOnFailure)
+        val run = workerRunOf(classOf[FailingTestLedgerSpec])(arguments = notHaltingOnFailure)
 
         thenClosesTheLedgerShouldStart(run)
       }
@@ -167,22 +167,22 @@ private[tools] object WorkerHaltOnFailureSpec {
   }
 
   @DoNotDiscover
-  final class LedgerSpecWhoseTestFails extends LedgerSpec(Assertions.fail("the ledger does not balance"))
+  final class FailingTestLedgerSpec extends LedgerSpec(Assertions.fail("the ledger does not balance"))
 
   @DoNotDiscover
-  final class LedgerSpecWhoseTestIsCanceled extends LedgerSpec(Assertions.cancel("the ledger is not available"))
+  final class CanceledTestLedgerSpec extends LedgerSpec(Assertions.cancel("the ledger is not available"))
 
   @DoNotDiscover
-  final class LedgerSpecWhoseTestIsPending extends LedgerSpec(Assertions.pending)
+  final class PendingTestLedgerSpec extends LedgerSpec(Assertions.pending)
 
   @DoNotDiscover
-  final class LedgerSpecWhoseNestedSuiteAborts extends LedgerSpec(Assertions.succeed) {
+  final class AbortingNestedSuiteLedgerSpec extends LedgerSpec(Assertions.succeed) {
 
     override def nestedSuites: Vector[Suite] = Vector(new LedgerAuditSpec)
   }
 
   @DoNotDiscover
-  final class LedgerSpecThatAborts extends LedgerSpec(Assertions.succeed) with Aborts
+  final class AbortingLedgerSpec extends LedgerSpec(Assertions.succeed) with Aborts
 
   @DoNotDiscover
   final class LedgerAuditSpec extends AnyFunSuite with Aborts
