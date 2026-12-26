@@ -30,7 +30,7 @@ private[mill] final class ModuleRunChecker(taskEvaluator: TaskEvaluator) {
     capturingLogger: ModuleTasks => Logger,
   ): Either[Throwable, Seq[Either[ModuleStartFailure, Either[Seq[NotTestModuleReason], RunnableModule]]]] = {
     val logger = capturingLogger(modules.map(module => module.name -> module.tasks).toMap)
-    taskEvaluator.evaluate(modules.map(_.check), logger).map { evaluated =>
+    taskEvaluator.evaluate(modules.map(_.check), logger, onTaskFailure = () => ()).map { evaluated =>
       modules.map { module =>
         evaluated.typedResultOf(module.check) match {
           case TaskResult.Succeeded(checked) => Right(checked)

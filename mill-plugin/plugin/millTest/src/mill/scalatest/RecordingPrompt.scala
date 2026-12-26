@@ -18,6 +18,8 @@ final class RecordingPrompt(override val debugEnabled: Boolean = false) extends 
 
   @volatile var promptDetails: Vector[PromptDetailCall] = Vector.empty
 
+  @volatile var headers: Vector[String] = Vector.empty
+
   override private[mill] def logPrefixedLine(key: Seq[String], logMsg: ByteArrayOutputStream, logToOut: Boolean): Unit =
     prefixedLines :+= PrefixedLineCall(key, logMsg.toString(StandardCharsets.UTF_8), logToOut)
 
@@ -26,4 +28,7 @@ final class RecordingPrompt(override val debugEnabled: Boolean = false) extends 
 
   override private[mill] def setPromptDetail(key: Seq[String], s: String): Unit =
     promptDetails :+= PromptDetailCall(key, s)
+
+  override private[mill] def setPromptHeaderPrefix(s: String): Unit =
+    headers :+= s
 }

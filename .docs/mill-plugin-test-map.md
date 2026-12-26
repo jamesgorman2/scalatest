@@ -11,7 +11,7 @@ Paths are from `mill-plugin/plugin/src/org/scalatest/mill/`, except that a path 
 | Tags | Files |
 |---|---|
 | `Arguments` | `arguments/`; `modules/ModuleScalaTestArguments` |
-| `Modules` | `modules/`; `arguments/ModuleSelectorArgument`; `evaluation/` |
+| `Modules` | `modules/`; `arguments/ModuleSelectorArgument`; `evaluation/`; `FailureSignallingLogger` in `mill-plugin/plugin/src/mill/scalatest/` |
 | `Workers` | `workers/` |
 | `Capture` | `output/`; `CapturingLogger` in `mill-plugin/plugin/src/mill/scalatest/` |
 | `Json` | `JsonOutput`, `JsonWriter`, `JsonValues` and `AppendableChunkedWriter` in the library |

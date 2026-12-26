@@ -23,7 +23,7 @@ private[mill] final class ModuleRunner(taskEvaluator: TaskEvaluator, consolidati
   def run(modules: Seq[RunnableModule], capturingLogger: ModuleTasks => Logger): Either[Throwable, Unit] = {
     val testRuns = modules.map(module => module -> module.testRun(consolidation))
     val logger = capturingLogger(testRuns.map((module, testRun) => module.name -> (module.tasks :+ testRun)).toMap)
-    taskEvaluator.evaluate(testRuns.map((_, testRun) => testRun), logger).map { evaluated =>
+    taskEvaluator.evaluate(testRuns.map((_, testRun) => testRun), logger, onTaskFailure = () => ()).map { evaluated =>
       testRuns.foreach { (module, testRun) =>
         evaluated.resultOf(testRun) match {
           case TaskResult.Succeeded(_) => ()
