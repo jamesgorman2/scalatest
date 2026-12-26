@@ -100,7 +100,7 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
     suiteNode(suite, index, SuitesAround(aborted = None, topLevelOpenAtHalt = isOpenAtHalt(suite.id, index)))
 
   private def isOpenAtHalt(topLevelSuite: NodeId, index: Option[ExecutionIndex]): Boolean =
-    events.halt.exists(halt => !index.exists(started => halt.endedTopLevelSuites.contains(ExecutionOfNode(topLevelSuite, started))))
+    events.halt.exists(halt => index.forall(executionIndex => !halt.endedTopLevelSuites.contains(ExecutionOfNode(topLevelSuite, executionIndex))))
 
   private def childrenOf(id: NodeId): Vector[StructureNode] = childrenByParent.getOrElse(Some(id), Vector.empty)
 

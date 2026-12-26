@@ -263,7 +263,7 @@ final class RunStateBuilderSpec extends AnyWordSpec with should.Matchers with St
     }
 
     "it halted on a failure" should {
-      "give each test class that it recorded as not run once, in class name order" in {
+      "give once, in class name order, each test class that it recorded as not run" in {
         val consolidation = started()
         runOfCoreGiven(
           consolidation,
