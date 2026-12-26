@@ -4,7 +4,7 @@ Scale: feature.
 
 ## Summary
 
-`scalatest/test` runs the tests of every selected test module, even after one has failed. On a large build, a developer who only needs to know that something is broken waits for every other test. `--halt-on-failure` makes `scalatest/test` start nothing new once it knows of a failure, and show what did not start.
+`scalatest/test` runs the tests of every selected test module, even after one has failed. On a large build, a developer who only needs to know that something is broken waits for every other test. `--halt-on-failure` makes `scalatest/test` start no further module's tests or test class once it knows of a failure, and show what did not start.
 
 ## Plan
 
@@ -21,10 +21,8 @@ Scale: feature.
 These terms are used throughout:
 
 - `scalatest/test` *halts on failure* where it is given `--halt-on-failure`, or where the `ConsolidatedTest` module that runs it sets `.haltOnFailure`.
-- `scalatest/test` *has halted* once it halts on failure and has learned of a failure. It learns of a failed test when the test's run reports the failure, not when the test's module ends.
-- A *failure* is either of these:
-  - anything that makes a node of the consolidated output fail, such as a failed or canceled test, an aborted suite, a test worker that dies, a module that does not compile, or a check that fails;
-  - a check that finds a module that `scalatest/test` cannot run.
+- `scalatest/test` *has halted* once it halts on failure and has learned of a failure. It learns of a failed test when the test's run reports the failure, not when the test's module ends. It learns of a failed check once every selected module has been checked. Where a check finds a module that `scalatest/test` cannot run, `scalatest/test` does not halt. It refuses the module once every selected module has been checked, as it does without `--halt-on-failure`.
+- A *failure* is anything that makes a node of the consolidated output fail, such as a failed or canceled test, an aborted suite, a test worker that dies, a module that does not compile, or a check that fails.
 - A *check* is what `scalatest/test` does for each selected test module before any test starts, to find whether it can run the module. A check *fails* where it ends in an error, such as a dependency that does not resolve.
 - A test class *has failed* once it has reported a failed or canceled test, or once it or a suite nested in it has aborted.
 - A test worker *has stopped recording* where it can record nothing more of its run although the run has not ended. A test worker stops recording in two cases:
@@ -40,10 +38,9 @@ This feature creates or changes:
 
 - **The command line.** `--halt-on-failure` is an argument of `scalatest/test`. It takes no value and goes before the `--` that starts the test arguments.
 - **The argument value of a `ConsolidatedTest` module.** The method `.haltOnFailure` takes no value.
-- **What starts once `scalatest/test` has halted.** `scalatest/test` starts no further check, module's tests, test worker or waiting test class, except as § Requirements states. It waits for whatever is already running, and then ends as it does without `--halt-on-failure`.
+- **What starts once `scalatest/test` has halted.** `scalatest/test` starts no further module's tests, test worker or waiting test class, except as § Requirements states. It waits for whatever is already running, and then ends as it does without `--halt-on-failure`.
 - **A test worker in which a test class has failed.** Where `scalatest/test` halts on failure and the test worker does not stop recording, such a test worker starts no further test or test class, and its run ends as stopped.
 - **A test worker that has stopped recording.** Where `scalatest/test` halts on failure, such a test worker starts no further test class. The consolidated output shows its run as aborted, as it does without `--halt-on-failure`.
-- **The refusal of a module that `scalatest/test` cannot run.** Where `scalatest/test` halts on failure, the refusal names only modules that `scalatest/test` has checked.
 - **The consolidated output.** The human-readable and JSON outputs show what is not run, with the reason.
   - The JSON output shows each module, test class, nested suite, scope and test that is not run.
   - The human-readable output shows each module, test class and test that is not run, except a test below a scope or nested suite that is not run. It shows such a scope or nested suite as one line, with the number of nodes below it that are not run.
@@ -118,7 +115,7 @@ Journey test: no
 * Priya runs `scalatest/test` on all three modules, halting on failure
 * `web.test` has not been checked
 * The check of `api.test` fails
-* `web.test` should not be checked
+* `web.test` should still be checked
 * The tests of `core.test` and `web.test` should not start
 * The consolidated output should show the failure of `api.test`
 * The consolidated output should show `core.test` and `web.test` as not run

@@ -188,7 +188,7 @@ The requirements below use these terms:
 Requirements:
 
 - R-161 A test module's `testArgsDefault` arguments outside `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-s`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W` are suppressed and not passed to ScalaTest.
-- R-162 IF `scalatest/test` checks (§ Running the tests) a selected test module whose `testArgsDefault` has an argument that ScalaTest does not recognise, THEN `scalatest/test` fails before any test starts, naming the argument.
+- R-162 IF the `testArgsDefault` of a selected test module has an argument that ScalaTest does not recognise, THEN `scalatest/test` fails before any test starts, naming the argument.
 - R-179 A test matcher that is attached to a `-s` applies only to the suite that the `-s` matches. An unattached test matcher applies to every suite that runs.
 - R-180 Where several suite matchers match one suite, the suite runs each test that any of them selects. In a suite that it matches, a suite matcher selects the tests that an unattached test matcher, or a test matcher attached to that suite matcher, matches. Where there is neither, it selects every test.
 - R-181 Where the user or a `ConsolidatedTest` module gives `scalatest/test` a suite matcher, `scalatest/test` drops the suite matchers in each selected test module's `testArgsDefault`, and the test matchers attached to them.
@@ -208,8 +208,8 @@ Requirements:
 
 - R-053a Where suite matchers match a test class of a selected test module, `scalatest/test` runs the matching test classes that it starts in the same way as Mill's `testOnly` runs the test classes that its selectors match.
 - R-053b Where neither the arguments of `scalatest/test` nor a selected test module's `testArgsDefault` include a suite matcher, `scalatest/test` runs the module's test classes that it starts in the same way as Mill's `testForked` runs a module's test classes.
-- R-185 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` does not start any further check, module's tests or test worker, and attempts to keep every queued test class from starting.
-- R-190 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` waits for what is running to finish.
+- R-185 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` does not start any further module's tests or test worker, and attempts to keep every queued test class from starting.
+- R-190 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` waits for every selected test module's check, started or not, and for whatever else is running, to finish.
 - R-191 Where `--halt-on-failure` is given, a run that has had a failure (§ Outcomes and durations) does not start any further test class or, where its first failure is a failed or canceled test or an aborted suite, any further test.
 - R-192 Where `--halt-on-failure` is given, a running test worker whose run has not had a failure (§ Outcomes and durations) finishes the test class it is on or, in a module that sets `testBatchFrameworkTasks`, every test class it was given.
 - R-174 `scalatest/test` does not start any process to run the tests of a selected test module that has no test class to run.
@@ -337,9 +337,9 @@ A *test module that `scalatest/test` cannot run* is either of:
 
 Requirements:
 
-- R-167 IF a selected test module that `scalatest/test` checks (§ Running the tests) is a test module that `scalatest/test` cannot run, THEN `scalatest/test` fails before any test starts, naming each such module.
-- R-168 IF a selected test module that `scalatest/test` checks (§ Running the tests) is a test module that `scalatest/test` cannot run, THEN `scalatest/test` does not produce any consolidated output.
-- R-169 IF a selected test module that `scalatest/test` checks (§ Running the tests) is a test module that `scalatest/test` cannot run, THEN each file `scalatest/test` was to write consolidated output to is left deleted or emptied.
+- R-167 IF a selected test module is a test module that `scalatest/test` cannot run, THEN `scalatest/test` fails before any test starts, naming each such module.
+- R-168 IF a selected test module is a test module that `scalatest/test` cannot run, THEN `scalatest/test` does not produce any consolidated output.
+- R-169 IF a selected test module is a test module that `scalatest/test` cannot run, THEN each file `scalatest/test` was to write consolidated output to is left deleted or emptied.
 
 ## Interrupting `scalatest/test`
 

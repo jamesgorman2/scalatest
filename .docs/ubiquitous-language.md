@@ -187,7 +187,7 @@ The test classes one evaluation of `scalatest/test` is to run for one module, ea
 _Avoid_: Test plan, class list, expected tests
 
 **Halt on failure**:
-What `scalatest/test` does under `--halt-on-failure`: once it learns of a failure, it starts no new work and waits for what is running. A run also stops after its own first failure. A run *halted on a failure* where its own first failure, and not a suite's request, stopped it.
+What `scalatest/test` does under `--halt-on-failure`: once it learns of a failure, it starts no further module's tests, test worker or test class, and waits for what is running. It learns of a failed check only once every check has ended. A run also stops after its own first failure. A run *halted on a failure* where its own first failure, and not a suite's request, stopped it.
 _Avoid_: Stop, abort, fail fast; *halt* as a noun
 _Context_: `scalatest/test` and its runs; a suite can also stop its run, without a failure
 

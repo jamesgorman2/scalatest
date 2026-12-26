@@ -26,7 +26,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## `scalatest/test` fails before any test starts where it checks a selected test module that does not test with the release of this fork whose test event logs the Mill plugin reads, or that runs on Scala.js in a JS environment the epic does not cover.
+## `scalatest/test` fails before any test starts where a selected test module does not test with the release of this fork whose test event logs the Mill plugin reads, or runs on Scala.js in a JS environment the epic does not cover.
 
 **Alternatives**
 
@@ -60,7 +60,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## Under `--halt-on-failure`, once any check, module or run reports a failure, `scalatest/test` starts no further check, module's tests, test worker or queued test class, and waits for what is running.
+## Under `--halt-on-failure`, once any check, module or run reports a failure, `scalatest/test` starts no further module's tests, test worker or queued test class, and waits for what is running.
 
 **Alternatives**
 
@@ -68,7 +68,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 - Stopping only further modules once a module's task has failed, as Mill's fail-fast does, lets a long module that fails early run to its end, and stops nothing where the other modules have already started.
 - Stopping every running test class once one has failed ends sooner, but leaves classes in which nothing failed with only part of their results.
 
-**Reasoning** The user trades coverage for speed, so once `scalatest/test` knows of a failure, no work that it has yet to start is worth starting (`../SPECIFICATION.md` R-185). A test class that is already running and has not failed gives its whole result only if it finishes (R-190, R-192).
+**Reasoning** The user trades coverage for speed, so once `scalatest/test` knows of a failure, no module's tests or test class that it has yet to start is worth starting (`../SPECIFICATION.md` R-185). A test class that is already running and has not failed gives its whole result only if it finishes (R-190, R-192).
 
 **Costs** Which modules and test classes report depends on timing again, because modules run unordered and in parallel, and a queued test class or another module's compile may still start just after the failure. In a module that sets `testBatchFrameworkTasks`, a worker that has had no failure still runs every test class it was given.
 
@@ -320,15 +320,15 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## Under `--halt-on-failure`, a check that reports a failure stops the remaining checks, though a module that `scalatest/test` cannot run may then go unreported.
+## Under `--halt-on-failure`, `scalatest/test` finishes every check before it halts for one that failed.
 
-**Alternatives** Finishing every check before `scalatest/test` halts names each selected module that `scalatest/test` cannot run, but starts work after a failure is known.
+**Alternatives** Stopping the remaining checks at the first failure ends `scalatest/test` sooner, but hides each later check that would fail, and each later module that `scalatest/test` cannot run, until the user runs it again.
 
-**Reasoning** A check is work like any other, so none starts once `scalatest/test` has halted (`../SPECIFICATION.md` R-185). Finding a module that `scalatest/test` cannot run is a failure too, and `scalatest/test` is still refused for it, without any consolidated output, even where another module's check failed (R-167, R-168).
+**Reasoning** The checks are fast, so there is no need to look for a failure after each one. No test starts until every check has ended, so the user sees every failed check and every module that `scalatest/test` cannot run at once, before any time is spent on tests (`../SPECIFICATION.md` R-167, R-185, R-190).
 
-**Costs** The refusal may name only the first of several modules that `scalatest/test` cannot run. A module left unchecked is *not run* instead of refused, so the user may fix one failure only to have the next `scalatest/test` refuse another module.
+**Costs** After a check has failed, `scalatest/test` goes on for as long as the remaining checks take, which is longer where a module's dependency metadata has yet to be downloaded.
 
-**Settled by** [Plan: `--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/455).
+**Settled by** per conversation
 
 ---
 

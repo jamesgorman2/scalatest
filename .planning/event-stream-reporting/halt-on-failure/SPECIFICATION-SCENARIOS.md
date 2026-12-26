@@ -166,40 +166,24 @@ Feature: Halting on failure
       When a test of `core.LedgerSpec` fails
       Then the consolidated output should show the run of `core.LedgerSpec` as stopped
 
-  Rule: Halting on failure, `scalatest/test` checks no further module after a failure
+  Rule: Halting on failure, `scalatest/test` checks every selected module
 
     Background:
       Given Priya is running `scalatest/test` on `api.test` and `tool.test`, halting on failure
-      And `tool.test` tests with a release of ScalaTest that `scalatest/test` cannot run
 
-    Scenario: S-011 An unchecked module that `scalatest/test` cannot run is shown as not run
-      Given `tool.test` has not been checked
-      When the check of `api.test` fails
-      Then the consolidated output should show `tool.test` as not run, with the reason halt on failure
-
-    Scenario Outline: S-015 A check that gives a failure stops the remaining checks
-      Given `api.test` has not been checked
-      When the check of `tool.test` <failure>
-      Then `api.test` should not be checked
-
-      Examples: Both ways a check gives a failure
-        | failure                                   |
-        | finds that `scalatest/test` cannot run it |
-        | ends in an error                          |
-
-    Scenario: S-016 A checked module that `scalatest/test` cannot run is refused even where another check has failed
+    Scenario: S-016 A module that `scalatest/test` cannot run is refused even where another check has failed
       Given the check of `tool.test` has found that `scalatest/test` cannot run it
-      And the check of `api.test` is still running
+      And `api.test` has not been checked
       When the check of `api.test` fails
       Then `scalatest/test` should refuse `tool.test`, naming `api.test` as a module that cannot start
       But `scalatest/test` should not produce any consolidated output
 
-    Scenario: S-033 A refusal leaves out an unchecked module that `scalatest/test` cannot run
-      Given Priya has also selected `legacy.test`, which `scalatest/test` cannot run
-      And `legacy.test` has not been checked
-      When the check of `tool.test` finds that `scalatest/test` cannot run it
-      Then `scalatest/test` should refuse `tool.test`
-      But the refusal should not name `legacy.test`
+    Scenario: S-037 Every module whose check fails is shown as failed
+      Given the check of `tool.test` has failed
+      And `api.test` has not been checked
+      When the check of `api.test` fails
+      Then the consolidated output should show `tool.test` as failed
+      And the consolidated output should show `api.test` as failed
 
   Rule: The user chooses whether `scalatest/test` halts on failure
 
@@ -350,11 +334,11 @@ Feature: A test worker in which a test class fails
 | J-002 | `web.test` is shown as not run | S-008 |
 | J-002 | `scalatest/test` should fail, naming only `api.test` | S-010 |
 | J-003 | Priya runs `scalatest/test`, halting on failure | S-012 |
-| J-003 | The check of `api.test` fails | S-001, S-015, S-016, S-033 |
-| J-003 | `web.test` should not be checked | S-011, S-015 |
+| J-003 | The check of `api.test` fails | S-001, S-016, S-037 |
+| J-003 | `web.test` should still be checked | S-016, S-037 |
 | J-003 | The tests of `core.test` and `web.test` should not start | S-001 |
 | J-003 | The failure of `api.test` is shown | existing: `EveryModuleRunsSpec`, "broken.test's tests cannot start: whose mvnDeps holds com.example::absent:0.0.1, which no repository the build uses holds" |
-| J-003 | `core.test` and `web.test` are shown as not run | S-008, S-011 |
+| J-003 | `core.test` and `web.test` are shown as not run | S-008 |
 | J-003 | `scalatest/test` should fail, naming only `api.test` | S-010 |
 | J-004 | Tomasz defines `integrationTests`, which halts on failure | S-013, S-014 |
 | J-004 | Priya runs `integrationTests` | S-013 |
@@ -369,10 +353,10 @@ Feature: A test worker in which a test class fails
 | R-055 | S-012, S-013, S-014 |
 | R-056a | S-017 |
 | R-126 | S-013, S-014, S-036 |
-| R-185 | S-001, S-002, S-004, S-005, S-006, S-011, S-015, S-033, FR-001, FR-002 |
-| R-186 | S-008, S-009, S-010, S-011, S-018, S-019, S-027, S-028, S-029, S-031, S-034, S-035, FR-002, FR-004, FR-007 |
+| R-185 | S-001, S-002, S-004, S-005, S-006, FR-001, FR-002 |
+| R-186 | S-008, S-009, S-010, S-018, S-019, S-027, S-028, S-029, S-031, S-034, S-035, FR-002, FR-004, FR-007 |
 | R-188 | S-009, S-031 |
 | R-189 | S-030 |
-| R-190 | S-003, S-007, S-016, S-022 |
+| R-190 | S-003, S-007, S-016, S-022, S-037 |
 | R-191 | S-020, S-021, S-023, S-025, S-026, S-032, FR-006 |
 | R-192 | S-003, S-007 |

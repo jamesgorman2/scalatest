@@ -49,7 +49,7 @@ Before it starts any of a module's test processes, `scalatest/test` knows the mo
 
 Once its arguments parse, and before it resolves its module selectors, `scalatest/test` deletes each existing file an `-f` names (`SPECIFICATION.md` R-077). Where `scalatest/test` then refuses a module selector or a selected module, each such file therefore stays deleted (R-169). Where a folder is at such a path, a file there cannot be deleted, or a parent folder of the path is a file, `scalatest/test` fails at once, naming the path (R-163).
 
-Before any test starts, `scalatest/test` checks each selected JVM test module, except one that it has not checked when it halts (below). It does so in a first nested evaluation of its own, with fail-fast off unless `--halt-on-failure` is given (below), over one anonymous check task for each such module:
+Before any test starts, `scalatest/test` checks each selected JVM test module. It does so in a first nested evaluation of its own, with fail-fast off whether or not `--halt-on-failure` is given, over one anonymous check task for each such module:
 
 - A module's check task reads the module's `testArgsDefault` and resolves the module's runtime dependencies with the module's own Coursier resolver, fetching metadata only. It does not evaluate a compile, so each module's tests wait on every selected module's dependency resolution, but on no other module's compile (`SPECIFICATION.md` R-056b).
 - A check task is anonymous because the plugin cannot add a named task to a module whose definition need not name the plugin. Mill therefore does not cache a check, and `scalatest/test` resolves every selected module's dependencies again each time it is evaluated. Coursier caches the metadata, so a repeat check downloads nothing.
@@ -58,10 +58,10 @@ Before any test starts, `scalatest/test` checks each selected JVM test module, e
   - is one `scalatest/test` cannot run (`SPECIFICATION.md` R-167); or
   - holds in its `testArgsDefault` an argument that core's argument parser does not recognise (R-162) or rejects (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library).
 
-  The failure names each such module that was checked, and the first argument of it that the parser does not recognise or rejects. `scalatest/test` fails this way even where another module's check task failed.
+  The failure names each such module, and the first argument of it that the parser does not recognise or rejects. `scalatest/test` fails this way even where another module's check task failed, and the failure then names that module too.
 - Otherwise, `scalatest/test` gives each module whose check task failed that failure with `ModuleStateBuilder.failedToStart`, which ends the module, and runs none of that module's tests.
 
-`scalatest/test` then runs the tests in a second nested evaluation of its own, with fail-fast off unless `--halt-on-failure` is given (below), over every selected module except those whose check task failed (`decisions/architecture-running-tests.md` "`scalatest/test` runs every selected module's tests in one nested evaluation of its own…"). On the JVM, each such module's tests run in an anonymous task `scalatest/test` builds for the module, downstream of only that module's inputs (`decisions/architecture-running-tests.md` "Inside the nested evaluation, each selected JVM test module's tests run in an anonymous task…"). On Scala.js and Native, each selected module's tests are to run in the module's own Mill test task (`ROADMAP.md` features 11 to 13). On every runtime, where a task upstream of the task that runs a module's tests fails, the nested evaluation never runs the task that runs the module's tests.
+Unless it has halted (below), `scalatest/test` then runs the tests in a second nested evaluation of its own, with fail-fast off unless `--halt-on-failure` is given (below), over every selected module except those whose check task failed (`decisions/architecture-running-tests.md` "`scalatest/test` runs every selected module's tests in one nested evaluation of its own…"). On the JVM, each such module's tests run in an anonymous task `scalatest/test` builds for the module, downstream of only that module's inputs (`decisions/architecture-running-tests.md` "Inside the nested evaluation, each selected JVM test module's tests run in an anonymous task…"). On Scala.js and Native, each selected module's tests are to run in the module's own Mill test task (`ROADMAP.md` features 11 to 13). On every runtime, where a task upstream of the task that runs a module's tests fails, the nested evaluation never runs the task that runs the module's tests.
 
 Where the task that runs a module's tests itself fails, what `scalatest/test` does depends on the module's state (`SPECIFICATION.md` R-184):
 
@@ -86,8 +86,8 @@ Where the second nested evaluation throws, the other modules' tests still run, e
 `--halt-on-failure` is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)). The plugin's code takes it as a setting, `haltOnFailure`, which `ScalatestCommand` fixes to false. Where the setting is true, `scalatest/test` halts (`SPECIFICATION.md` R-185) at the first of these, and a later one changes nothing:
 
 - The consolidation library records a failure, and calls a function that the plugin gave it (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record). `scalatest/test` therefore halts when a run reports a failed test, not when the module's task ends.
-- A task of either nested evaluation fails, such as a compile upstream of a module's tests. The plugin learns of the failure as the task ends, through Mill's prompt (`ARCHITECTURE-EXTERNAL-SYSTEMS.md`), but does not learn which task failed. It still records the module's own failure from the nested evaluation's results.
-- A check finds a module that `scalatest/test` must refuse (above).
+- Every check task has ended, at least one of them failed, and `scalatest/test` does not refuse any module (above).
+- A task of the second nested evaluation fails, such as a compile upstream of a module's tests. The plugin learns of the failure as the task ends, through Mill's prompt (`ARCHITECTURE-EXTERNAL-SYSTEMS.md`), but does not learn which task failed. It still records the module's own failure from the nested evaluation's results.
 
 `scalatest/test` does not halt for a fatal error in Mill's JVM, although the module whose task threw the error gets a failure. It still halts for an ordinary failure after a fatal error. A fatal error is one that `scala.util.control.NonFatal` does not match, other than a `LinkageError`. Mill treats a `LinkageError` as an ordinary failure of its task, so `scalatest/test` halts for one.
 
@@ -95,7 +95,7 @@ Once `scalatest/test` has halted, it stops work at three levels.
 
 No new module-level work starts:
 
-- The plugin does not start any further check, module's tests or test worker. Where it halted in the first nested evaluation, `scalatest/test` does not run any module's tests. A module left unchecked is not refused, even where `scalatest/test` could not have run it.
+- The plugin does not start any further module's tests or test worker. Where `scalatest/test` halted for a failed check, it does not run the second nested evaluation.
 - Mill can still start another module's compile until the task of the module that failed has ended and Mill's fail-fast takes effect. The tests of the module being compiled do not start.
 
 The queue of each active module is drained:
