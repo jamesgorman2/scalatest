@@ -13,8 +13,9 @@ import org.scalatest.consolidation.testresults.state.NodeOutcome
  *
  * - The messages of an omitted node are omitted with it.
  * - A node an output filter matches is kept as a header, without its messages, where a node beneath it is kept.
- * - A scope that has not failed is omitted where it holds child scopes or tests and the output filters omit them all.
- * - Modules, runs and suites are never omitted.
+ * - A scope is omitted where it holds child scopes or tests and the output filters omit them all, unless it failed or is
+ *   not run.
+ * - Modules, runs and suites are never omitted, nor are test classes that are not run.
  * - Captured output is never omitted.
  * - Each run's summary still counts every test.
  *

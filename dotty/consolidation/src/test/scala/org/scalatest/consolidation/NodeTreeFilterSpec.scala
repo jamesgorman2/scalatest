@@ -61,6 +61,12 @@ final class NodeTreeFilterSpec extends AnyWordSpec with should.Matchers with Con
         new NodeTreeFilter(Set(OutputFilter.SucceededTests)).filtered(aStack).isKept shouldBe true
       }
     }
+    "an output filter omits the only test of a scope that is not run" should {
+      "keep the scope" in {
+        val aHistory = nodeNamedAmong(stateOfCalculatorSuiteHaltedByAdds.topLevelSuites, "A history")
+        new NodeTreeFilter(Set(OutputFilter.IgnoredTests)).filtered(aHistory).isKept shouldBe true
+      }
+    }
     "every output filter filters a run's output holding an info beside captured lines" should {
       "keep only the captured lines" in {
         val connecting = stdout("connecting")

@@ -14,10 +14,12 @@ import org.scalatest.consolidation.testresults.state.ModuleState
 import org.scalatest.consolidation.testresults.state.NodeKind
 import org.scalatest.consolidation.testresults.state.NodeOutcome
 import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
+import org.scalatest.consolidation.testresults.state.NodeOutcome.NotRunReason
 import org.scalatest.consolidation.testresults.state.RunOutput
 import org.scalatest.consolidation.testresults.state.RunState
 import org.scalatest.consolidation.testresults.state.ScopeState
 import org.scalatest.consolidation.testresults.state.SuiteState
+import org.scalatest.consolidation.testresults.state.TestClassNotRun
 import org.scalatest.consolidation.testresults.state.TestState
 import org.scalatest.events.IndentedText
 import org.scalatest.tools.AnsiColor
@@ -53,8 +55,6 @@ private[consolidation] final case class OutputLine(depth: Int, segments: Vector[
 
 private[consolidation] final class HumanReadableOutput(consolidation: ConsolidationState, showsDurations: Boolean, outputFilters: Set[OutputFilter]) {
 
-  private val notRunNote = "*** NOT RUN ***"
-
   private val runStoppedLine = "*** RUN STOPPED ***"
 
   private val rootLine = "Consolidated tests:"
@@ -67,7 +67,7 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
 
   def lines: Seq[OutputLine] = {
     val modules = consolidation.modules.filter(isShown)
-    treeLines(modules) :+ OutputLine(0, SummaryLine.of(modules.flatMap(_.runs)))
+    treeLines(modules) :+ OutputLine(0, SummaryLine.of(modules))
   }
 
   private def isShown(module: ModuleState): Boolean = !module.outcome.contains(NodeOutcome.NoTestsMatched)
@@ -84,13 +84,39 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
     val (shownRuns, hiddenRuns) = module.runs.partition(showsItsLine)
     // A stable sort keeps suites that share a name in order of their runs' numbers, then in the order each run lists them.
     val hiddenRunsSuites = hiddenRuns.flatMap(_.suites).sortBy(_.name)
-    headingLines("[" + module.name.displayName + "]", module.duration.duration, module.failed, depth) ++ hiddenRunsSuites.flatMap(topLevelSuiteLines(_, depth + 1)) ++
-      shownRuns.flatMap(runLines(_, depth + 1)) ++
+    moduleHeadingLines(module, depth) ++ hiddenRunsSuites.flatMap(topLevelSuiteLines(_, depth + 1)) ++
+      shownRuns.flatMap(runLines(_, depth + 1)) ++ module.testClassesNotRun.flatMap(testClassNotRunLines(_, depth + 1)) ++
       outcomeAndAttachmentLines(moduleAbortedLine, module.outcome, module.attachments, depth + 1)
   }
 
-  private def headingLines(text: String, duration: Option[Duration], failed: Boolean, depth: Int): Vector[OutputLine] =
-    inRedWhereFailed(failed, linesOf(withDuration(text, duration), depth, AnsiCyan))
+  private def moduleHeadingLines(module: ModuleState, depth: Int): Vector[OutputLine] = {
+    val name = "[" + module.name.displayName + "]"
+    val (text, colour) = module.outcome match {
+      case Some(NodeOutcome.NotRun(reason)) => (notRunText(name, reason), notRunColour(reason))
+      case _ => (name, AnsiCyan)
+    }
+    headingLines(text, module.duration.duration, module.failed, depth, colour)
+  }
+
+  private def testClassNotRunLines(notRun: TestClassNotRun, depth: Int): Vector[OutputLine] =
+    linesOf(notRunText(notRun.className.value, notRun.reason), depth, notRunColour(notRun.reason))
+
+  private def notRunText(text: String, reason: NotRunReason): String = {
+    val note = reason match {
+      case NotRunReason.HaltOnFailure => "*** NOT RUN *** (halt on failure)"
+      case NotRunReason.Other => "*** NOT RUN ***"
+    }
+    Resources.specTextAndNote(text, note)
+  }
+
+  private def notRunColour(reason: NotRunReason): AnsiColor =
+    reason match {
+      case NotRunReason.HaltOnFailure => AnsiYellow
+      case NotRunReason.Other => AnsiRed
+    }
+
+  private def headingLines(text: String, duration: Option[Duration], failed: Boolean, depth: Int, colour: AnsiColor = AnsiCyan): Vector[OutputLine] =
+    inRedWhereFailed(failed, linesOf(withDuration(text, duration), depth, colour))
 
   private def showsItsLine(run: RunState): Boolean =
     run.output.nonEmpty || run.outcome.nonEmpty || run.ranNoneOfItsAssignedTestClasses
@@ -169,13 +195,19 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
     val duration = node.reportedDuration
     node match {
       case suite: SuiteState =>
-        linesOf(withDuration(suiteNameLine(suite.name), duration), depth, AnsiGreen)
+        linesOf(withDuration(suiteNameLine(suite.name), duration), depth, suiteNameColour(suite))
       case scope: ScopeState =>
         linesOf(withDuration(Vector(scopeLine(scope)), duration), depth)
       case test: TestState =>
         testLines(test, duration, depth)
     }
   }
+
+  private def suiteNameColour(suite: SuiteState): AnsiColor =
+    suite.outcome match {
+      case Some(NodeOutcome.NotRun(reason)) => notRunColour(reason)
+      case _ => AnsiGreen
+    }
 
   private def contentLines(kept: FilteredNode.Kept, depth: Int): Vector[OutputLine] = {
     val messages = kept.shownMessages
@@ -197,9 +229,12 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
     }
 
   private def notRunCountLines(node: ExecutionNode, depth: Int): Vector[OutputLine] = {
-    val notRun = if (node.isCollapsed) node.descendants.filter(_.outcome.exists(_.isInstanceOf[NodeOutcome.NotRun])) else Vector.empty
-    if (notRun.isEmpty) Vector.empty else linesOf(countLine(notRun), depth, AnsiRed)
+    val notRunWithReasons = if (node.isCollapsed) node.descendants.flatMap(below => notRunReasonOf(below).map(below -> _)) else Vector.empty
+    // No suite below a collapsed node started, so none aborted, and every node counted has the same reason.
+    notRunWithReasons.headOption.toVector.flatMap((_, reason) => linesOf(countLine(notRunWithReasons.map(_._1)), depth, notRunColour(reason)))
   }
+
+  private def notRunReasonOf(node: ExecutionNode): Option[NotRunReason] = node.outcome.collect { case NodeOutcome.NotRun(reason) => reason }
 
   private def countLine(notRun: Vector[ExecutionNode]): String = {
     def counted(kind: String, count: Int): Option[String] = if (count == 0) None else Some(s"$count $kind" + (if (count == 1) "" else "s"))
@@ -212,8 +247,8 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
 
   private def suiteEndingLines(suite: SuiteState, depth: Int): Vector[OutputLine] =
     suite.outcome match {
-      case Some(_: NodeOutcome.NotRun) =>
-        linesOf(Resources.specTextAndNote(suite.className.value, notRunNote), depth, AnsiRed)
+      case Some(NodeOutcome.NotRun(reason)) =>
+        linesOf(notRunText(suite.className.value, reason), depth, notRunColour(reason))
       case Some(NodeOutcome.Aborted(AbortCause.Reported(Some(message), throwable))) =>
         failureLines(FailureEnding.SuiteAborted, message, throwable, formatterOf(suite.className.value), Some(suite.name), None, None, depth)
       case Some(_: NodeOutcome.Aborted) =>
@@ -228,8 +263,8 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
         Segment(Resources.specTextAndNote(scope.label, Resources.pendingNote), AnsiYellow)
       case Some(_: NodeOutcome.Aborted) =>
         Segment(scopeText(scope) + " " + Resources.abortedNote, AnsiRed)
-      case Some(_: NodeOutcome.NotRun) =>
-        Segment(scopeText(scope) + " " + notRunNote, AnsiRed)
+      case Some(NodeOutcome.NotRun(reason)) =>
+        Segment(notRunText(scopeText(scope), reason), notRunColour(reason))
       case _ =>
         Segment(scopeText(scope), AnsiGreen)
     }
@@ -257,8 +292,8 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
         Segment(Resources.specTextAndNote(test.label, Resources.pendingNote), AnsiYellow)
       case Some(_: NodeOutcome.Aborted) =>
         Segment(Resources.specTextAndNote(test.label, Resources.abortedNote), AnsiRed)
-      case Some(_: NodeOutcome.NotRun) =>
-        Segment(Resources.specTextAndNote(test.label, notRunNote), AnsiRed)
+      case Some(NodeOutcome.NotRun(reason)) =>
+        Segment(notRunText(test.label, reason), notRunColour(reason))
       case _ =>
         Segment(StringReporter.stringToPrintWhenNoError(Resources.testSucceeded, formatterOf(test.label), "", Some(test.name), None, presentAllDurations = false, presentUnformatted = false).mkString, AnsiGreen)
     }

@@ -333,6 +333,41 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   val sqrtPropSpecRun: BuiltRun = runHolding(suiteNode("SqrtPropSpec")(testNode("sqrt of a square is the root", BuiltExecution.succeeded)))
 
+  /**
+   * The state after a run in which the failure of the test `adds` halted the run, before the scopes, nested suite and
+   * other tests of CalculatorSuite had started.
+   */
+  lazy val stateOfCalculatorSuiteHaltedByAdds: ConsolidationState = {
+    val consolidation = started()
+    consolidation.addRunOf(
+      TestRunPart.Events(
+        runEndingWith(
+          Vector("run: RunStopped", "run ended stopped"),
+          eventLogOfSuite(
+            "CalculatorSuite",
+            """
+            test "adds", label "- adds"
+            scope "A memory", label "A memory"
+              test "stores", label "- stores"
+              scope "when full", label "when full"
+                test "refuses", label "- refuses"
+            scope "A history", label "A history"
+              test "undoes", label "- undoes", ignored
+            suite "RoundingSuite", class "samples.RoundingSuite"
+              test "rounds", label "- rounds"
+            test "divides", label "- divides"
+            """,
+            """test "adds": TestStarting""",
+            """test "adds": TestFailed(message: "2 did not equal 3")""",
+            "run halted on failure"
+          )
+        )
+      )
+    )
+    consolidation.module(module).end()
+    consolidation.endInto()
+  }
+
   val runEndedAborted: BuiltRun = builtRun(ending = Some(RunOutcome.Aborted))
 
   val stateOfCalculatorSuiteWhoseAddsFailedAfter12Millis: ConsolidationState =

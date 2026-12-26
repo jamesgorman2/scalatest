@@ -30,7 +30,7 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
     s"""{"kind":"root","scalaTestVersion":"${ConsolidationState.scalaTestVersion}","buildTool":{"name":"Mill","version":"1.3.1"},"moduleSelectors":[],"failed":false,"startedAt":1000,"endedAt":2000,"duration":1000,"contents":[$moduleNode]}"""
 
   private def jsonOutputWhoseModuleContains(contentNode: String): String =
-    jsonOutputHolding(s"""{"kind":"module","name":"core.test","failed":false,"contents":[$contentNode]}""")
+    jsonOutputHolding(s"""{"kind":"module","name":"core.test","failed":false,"endedAt":1500,"contents":[$contentNode]}""")
 
   private def whenAToolValidatesAgainstTheSchema(jsonOutput: String): Vector[String] = {
     When("a tool validates the JSON output against consolidated.schema.json")
@@ -142,6 +142,40 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
       }
     }
 
+    for (
+      (outcome, detail, fields) <- Vector(
+        ("notRun", "no reason", ""),
+        ("notRun", "failures", """"reason":"haltOnFailure","failures":[{"message":"boom"}],"""),
+        ("aborted", "the reason haltOnFailure", """"reason":"haltOnFailure",""")
+      )
+    ) {
+      Scenario(s"The JSON schema refuses a module's outcome $outcome with $detail") {
+        Given(s"a JSON output whose ended module has the outcome $outcome and $detail")
+        val jsonOutput = jsonOutputHolding(s"""{"kind":"module","name":"core.test","failed":false,"outcome":"$outcome",$fields"endedAt":1500,"contents":[]}""")
+
+        val violations = whenAToolValidatesAgainstTheSchema(jsonOutput)
+
+        thenConsolidatedSchemaShouldRefuseTheJsonOutput(violations)
+      }
+    }
+
+    for (
+      (outcome, detail, reason) <- Vector(
+        ("notRun", "no reason", ""),
+        ("aborted", "the reason haltOnFailure", """"reason":"haltOnFailure",""")
+      )
+    ) {
+      Scenario(s"The JSON schema refuses a test node's outcome $outcome with $detail") {
+        Given(s"a JSON output whose run holds a test node with the outcome $outcome and $detail")
+        val testNode = s"""{"kind":"test","name":"adds","label":"- adds","failed":false,"outcome":"$outcome",$reason"contents":[]}"""
+        val jsonOutput = jsonOutputWhoseModuleContains(s"""{"kind":"run","number":1,"failed":false,"contents":[$testNode]}""")
+
+        val violations = whenAToolValidatesAgainstTheSchema(jsonOutput)
+
+        thenConsolidatedSchemaShouldRefuseTheJsonOutput(violations)
+      }
+    }
+
     Scenario("The JSON schema refuses a run's failures without its outcome") {
       Given("a JSON output whose run holds a failure but no outcome")
       val jsonOutput = jsonOutputHolding(
@@ -188,6 +222,24 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
       val violations = whenAToolValidatesAgainstTheSchema(jsonOutput)
 
       thenConsolidatedSchemaShouldRefuseTheJsonOutput(violations)
+    }
+
+    for (
+      (suite, outcome) <- Vector(
+        ("completed", ""),
+        ("is aborted with the reason notRun", """"outcome":"aborted","reason":"notRun",""")
+      )
+    ) {
+      Scenario(s"The JSON schema refuses a suite node in a module's contents that $suite") {
+        Given(s"a JSON output whose module holds in its contents a suite node that $suite")
+        val jsonOutput = jsonOutputWhoseModuleContains(
+          s"""{"kind":"suite","name":"samples.RowSuite","suiteId":"samples.RowSuite","location":{"className":"samples.RowSuite"},"failed":false,$outcome"contents":[]}"""
+        )
+
+        val violations = whenAToolValidatesAgainstTheSchema(jsonOutput)
+
+        thenConsolidatedSchemaShouldRefuseTheJsonOutput(violations)
+      }
     }
 
     Scenario("The README links JSON.md") {

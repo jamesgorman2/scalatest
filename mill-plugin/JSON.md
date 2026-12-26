@@ -15,7 +15,7 @@ The consolidation as a whole, containing its modules.
 - `buildTool` — [Build tool](#build-tool) object: the build tool that started the runs, which the consolidation library's caller gives.
 - `moduleSelectors` — array of [Module selector](#module-selector) objects, one for each module selector `scalatest/test` was given. Empty where none was given.
 - `filteringCharacters` — array of one or more strings: the filtering characters the output was written with, each once, in the order `c`, `x`, `e`, `o`, `m`, `r`. Absent where no filtering character was applied.
-- `failed` — boolean: `true` where the root failed, else `false`. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending` or `noTestsMatched`. The failures attached to the root are its `failures`.
+- `failed` — boolean: `true` where the root failed, else `false`. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending`, `noTestsMatched` or `notRun`. The failures attached to the root are its `failures`.
 - `outcome` — string, always `aborted`. Present exactly when `failures` is. No outcome is rolled up from the modules.
 - `failures` — array of one or more [Failure](#failure) objects: the root failures that the consolidation library's caller attaches to the root. Under `scalatest/test`, these are an exception that Mill's evaluation of the selected modules' checks or tests throws, and the failure of a module's task after the module's tests ended without a failure, which leaves the module's `outcome` as it was ([README.md](README.md) § Results and failures). Present exactly when `outcome` is; absent where no failure is attached.
 - `startedAt` — integer, epoch milliseconds: the time at which the consolidation started, by the clock that the consolidation library's caller gives.
@@ -56,15 +56,30 @@ A build tool's unit of build, containing the runs its tests produced.
 
 - `kind` — string, always `module`.
 - `name` — string: the module name, such as `core.test` for a Mill module.
-- `failed` — boolean: `true` where the module failed, else `false`. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending` or `noTestsMatched`. The failures attached to a module are its `failures`.
-- `outcome` — string, `aborted` or `noTestsMatched`: `aborted` where a failure is attached to the module, or where `reason` is present; otherwise `noTestsMatched` where the arguments that filter which tests run left the module without a test result. Under `scalatest/test`, these are the `-w`, `-m`, `-s`, `-t`, `-z`, `-n` and `-l` of the command, not those of the module's own `testArgsDefault`. Absent otherwise. No outcome is rolled up from the module's runs.
-- `reason` — string, always `notEnded`: why the module aborted, where the consolidation ended before the module did, whatever failures are attached. Present exactly where `endedAt` is absent.
+- `failed` — boolean: `true` where the module failed, else `false`. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending`, `noTestsMatched` or `notRun`. The failures attached to a module are its `failures`.
+- `outcome` — string, `aborted`, `notRun` or `noTestsMatched`: `aborted` where a failure is attached to the module, or where `reason` is `notEnded`; otherwise `notRun` where the module did not start because `scalatest/test` had halted on a failure; otherwise `noTestsMatched` where the arguments that filter which tests run left the module without a test result. Under `scalatest/test`, these are the `-w`, `-m`, `-s`, `-t`, `-z`, `-n` and `-l` of the command, not those of the module's own `testArgsDefault`. Absent otherwise. No outcome is rolled up from the module's runs.
+- `reason` — string, `notEnded` or `haltOnFailure`: why the module aborted or did not run. Absent otherwise.
+  - `notEnded` where the consolidation ended before the module did, whatever failures are attached. Present exactly where `endedAt` is absent. The `outcome` is `aborted`.
+  - `haltOnFailure` where `scalatest/test` had halted on a failure before the module started. Present exactly where `outcome` is `notRun`.
 - `failures` — array of one or more [Failure](#failure) objects: the failures attached to the module, which belong to none of its runs, in the order they were attached. Under `scalatest/test`, these are the failures that [README.md](README.md) § Test arguments, § How each module runs, § Captured output and § Results and failures list as put on the module's node, such as the module's tests not starting, the module giving no test result, or a worker failing to start. Absent where no failure is attached. Present only where `outcome` is `aborted`.
 - `startedAt` — integer, epoch milliseconds: the time at which the consolidation library's caller last started the module, by the clock the caller gives. Absent where the caller did not start it, as where its tests did not start under `scalatest/test`.
-- `endedAt` — integer, epoch milliseconds: the time at which the caller ended the module, by the same clock. A module that failed to start ended when the caller attached the failure that stopped it starting, so it has `endedAt` and no `startedAt`. Absent where the caller did not end the module before the consolidation ended.
+- `endedAt` — integer, epoch milliseconds: the time at which the caller ended the module, by the same clock. A module that failed to start ended when the caller attached the failure that stopped it starting, and one that is not run ended when the caller recorded that, so each has `endedAt` and no `startedAt`. Absent where the caller did not end the module before the consolidation ended.
 - `duration` — integer, milliseconds: `endedAt` less `startedAt`. Present exactly when both `startedAt` and `endedAt` are.
-- `contents` — array of [Run node](#run-node) objects, one for each of the module's runs. Empty where it has none, as where its tests did not start.
+- `contents` — array of [Run node](#run-node) objects, one for each of the module's runs, then [Test class not run](#test-class-not-run) objects, one for each of its test classes that are not run, in order of class name. The two are told apart by `kind`. Empty where it has neither, as where its tests did not start.
 - `output` — array of one or more [Captured output](#captured-output) items: the output captured against the module rather than against any of its runs, in the order it was written. Under `scalatest/test`, this includes Mill's test discovery output for the module and what a compile that only this module's tests depend on writes before the module ends ([README.md](README.md) § Captured output). Absent where there is none.
+
+## Test class not run
+
+A test class of a module that started, as a suite in the module's `contents`. No test worker started the class, because `scalatest/test` had halted on a failure.
+
+- `kind` — string, always `suite`.
+- `name` — string: the test class's fully qualified class name.
+- `suiteId` — string: the same class name.
+- `location` — [Location](#location) object that has only `className`, the same class name.
+- `failed` — boolean, always `false`.
+- `outcome` — string, always `notRun`.
+- `reason` — string, always `haltOnFailure`.
+- `contents` — array, always empty.
 
 ## Run node
 
@@ -78,7 +93,7 @@ A run's *closing event* is its first `RunCompleted`, `RunStopped` or `RunAborted
 - `testCount` — integer: the expected test count of the run's `RunStarting`. Absent where that count is 0, as it is under Mill, or where the run reported no `RunStarting`.
 - `configMap` — [Config map](#config-map) object: the config map of the run's `RunStarting`. Absent where the run reported no `RunStarting`.
 - `discovery` — [Discovery](#discovery) object: the run's discovery of its suites. Absent where the run reported no `DiscoveryStarting`.
-- `failed` — boolean: `true` where the run failed, else `false`. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending` or `noTestsMatched`. The failures attached to a run are its `failures`.
+- `failed` — boolean: `true` where the run failed, else `false`. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending`, `noTestsMatched` or `notRun`. The failures attached to a run are its `failures`.
 - `outcome` — string, `aborted` or `stopped`: `aborted` where `reason` is present, or where the run's event stream records that it aborted; otherwise `stopped` where the event stream records that it stopped; otherwise `aborted` where a failure is attached to the run. Absent otherwise, as where the run completed with no failure attached.
 - `reason` — string, `notEnded` or `processFailed`: why the run aborted.
   - `notEnded` where its module or the consolidation ended before the run did, whatever its event stream records.
@@ -144,16 +159,19 @@ No node's outcome is rolled up from its children.
 - `label` — string: a scope's or test's label, such as `when b` or `- should c`, without its indentation. Present on every scope and test; absent on a suite.
 - `suiteId` — string: a suite's suite ID. Present on every suite; absent on a scope or test.
 - `location` — [Location](#location) object: for a suite, its class name and the source file its own scopes and tests share; for a scope or test, the location its opening or closing event gives. Present on every suite; absent on a scope or test whose events give none.
-- `failed` — boolean: `true` where the node failed, else `false`. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending` or `noTestsMatched`. No failure is attached to a suite, scope or test.
-- `outcome` — string, in ScalaTest's spelling: `succeeded`, `failed`, `canceled`, `ignored`, `pending` or `aborted`. A test's may be any of these, a scope's `pending` or `aborted`, and a suite's `aborted`.
+- `failed` — boolean: `true` where the node failed, else `false`. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending`, `noTestsMatched` or `notRun`. No failure is attached to a suite, scope or test.
+- `outcome` — string, in ScalaTest's spelling: `succeeded`, `failed`, `canceled`, `ignored`, `pending`, `aborted` or `notRun`. A test's may be any of these, a scope's `pending`, `aborted` or `notRun`, and a suite's `aborted` or `notRun`.
   - This release writes:
-    - on a node that never ran: `aborted`, with `reason`, except on a test declared ignored, which is `ignored`;
+    - on a node that never ran: `notRun` where it did not run because its run had halted on a failure, else `aborted`, each with `reason`, except on a test declared ignored, which is `ignored`;
     - on a test whose closing event is `TestSucceeded`, `TestFailed`, `TestCanceled`, `TestIgnored`, `TestPending` or `SuiteAborted`: `succeeded`, `failed`, `canceled`, `ignored`, `pending` or `aborted` respectively;
     - on a scope whose closing event is `ScopePending`: `pending`;
     - on a suite whose closing event is `SuiteAborted`: `aborted`;
     - on a node that ran and has no closing event, opened or not: `aborted` once its run's event stream has ended, whatever its run's outcome, or once its module or the consolidation has ended before its run did.
   - It writes no outcome on a suite whose closing event is `SuiteCompleted`, or on a scope whose closing event is `ScopeClosed`.
-- `reason` — string, `notRun` or `notEnded`: why the node aborted. `notRun` on a node that never ran. `notEnded` on a node that ran and has no closing event, where its module or the consolidation ended before its run did. Present only where `outcome` is `aborted`; absent otherwise.
+- `reason` — string, `haltOnFailure`, `notRun` or `notEnded`: why the node aborted or did not run. Present only where `outcome` is `notRun` or `aborted`; absent otherwise.
+  - `haltOnFailure` on a node that never ran because its run had halted on a failure. The `outcome` is `notRun`.
+  - `notRun` on a node that never ran for any other reason. The `outcome` is `aborted`.
+  - `notEnded` on a node that ran and has no closing event, where its module or the consolidation ended before its run did. The `outcome` is `aborted`.
 - `message` — string: the message of the node's closing event, where that is a `TestFailed`, `TestCanceled` or `SuiteAborted`. Absent where the node has no such closing event.
 - `throwable` — [Throwable](#throwable) record: the throwable of the node's closing event, where that is a `TestFailed`, `TestCanceled` or `SuiteAborted`. Absent where the node has no such closing event, or where that event carries none. Present only where `message` is.
 - `startedAt` — integer, epoch milliseconds: the time of the node's opening event. Absent where the node has none.

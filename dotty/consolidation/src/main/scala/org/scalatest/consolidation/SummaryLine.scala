@@ -2,8 +2,8 @@ package org.scalatest.consolidation
 
 import org.scalatest.consolidation.ExecutionNodeTree.withDescendants
 import org.scalatest.consolidation.testresults.state.ExecutionNode
+import org.scalatest.consolidation.testresults.state.ModuleState
 import org.scalatest.consolidation.testresults.state.NodeOutcome
-import org.scalatest.consolidation.testresults.state.RunState
 import org.scalatest.consolidation.testresults.state.ScopeState
 import org.scalatest.consolidation.testresults.state.SuiteState
 import org.scalatest.consolidation.testresults.state.TestState
@@ -44,8 +44,11 @@ private[consolidation] object SummaryCounts {
 
   val none: SummaryCounts = SummaryCounts(0, 0, 0, 0, 0, 0, 0, 0, 0, 0)
 
-  def of(runs: Seq[RunState]): SummaryCounts =
-    runs.flatMap(_.suites).flatMap(_.withDescendants).map(countsOf).foldLeft(none)(_.plus(_))
+  def of(modules: Seq[ModuleState]): SummaryCounts = modules.map(countsOf).foldLeft(none)(_.plus(_))
+
+  private def countsOf(module: ModuleState): SummaryCounts =
+    module.runs.flatMap(_.suites).flatMap(_.withDescendants).map(countsOf)
+      .foldLeft(none.copy(suitesExpected = module.testClassesNotRun.size))(_.plus(_))
 
   private def countsOf(node: ExecutionNode): SummaryCounts =
     (node, node.outcome) match {
@@ -66,7 +69,7 @@ private[consolidation] object SummaryCounts {
 
 private[consolidation] object SummaryLine {
 
-  def of(runs: Seq[RunState]): Vector[Segment] = segmentsOf(SummaryCounts.of(runs))
+  def of(modules: Seq[ModuleState]): Vector[Segment] = segmentsOf(SummaryCounts.of(modules))
 
   private def segmentsOf(counts: SummaryCounts): Vector[Segment] = {
     import counts.*
