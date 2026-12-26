@@ -60,15 +60,15 @@ final class ConsolidatedSchemaSpec extends AnyWordSpec with should.Matchers with
     }
 
     for (
-      (ending, outcomeAndReason) <- Vector(
-        ("completed", ""),
-        ("aborted with the reason haltOnFailure", """"outcome":"aborted","reason":"haltOnFailure","""),
-        ("is not run with the reason notRun", """"outcome":"notRun","reason":"notRun","""),
-        ("is not run with no reason", """"outcome":"notRun","""),
-        ("has the reason haltOnFailure with no outcome", """"reason":"haltOnFailure",""")
+      (detail, outcomeAndReason) <- Vector(
+        ("no outcome and no reason", ""),
+        ("the outcome aborted and the reason haltOnFailure", """"outcome":"aborted","reason":"haltOnFailure","""),
+        ("the outcome notRun and the reason notRun", """"outcome":"notRun","reason":"notRun","""),
+        ("the outcome notRun and no reason", """"outcome":"notRun","""),
+        ("the reason haltOnFailure and no outcome", """"reason":"haltOnFailure",""")
       )
     ) {
-      s"refuse, in a module's contents, a suite node that $ending" in {
+      s"refuse a suite node with $detail in a module's contents" in {
         shouldBeRefused(
           jsonOutputWhoseModuleContains(
             s"""{"kind":"suite","name":"samples.RowSuite","suiteId":"samples.RowSuite","location":{"className":"samples.RowSuite"},"failed":false,$outcomeAndReason"contents":[]}"""

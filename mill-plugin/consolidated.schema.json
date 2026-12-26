@@ -139,11 +139,11 @@
           "type": "boolean"
         },
         "outcome": {
-          "description": "The module's outcome: `aborted` where a failure is attached to the module or where the consolidation ended before the module did; otherwise `notRun` where the module did not start because `scalatest/test` had halted on a failure; otherwise `noTestsMatched` where the arguments that filter which tests run, such as suite matchers or a tag, left the module without a test result. Absent otherwise. No outcome is rolled up from the module's runs.",
+          "description": "The module's outcome, the first of these that applies: `aborted` where a failure is attached to the module or where the consolidation ended before the module did; `notRun` where the module did not start because `scalatest/test` had halted on a failure; `noTestsMatched` where the arguments that filter which tests run, such as suite matchers or a tag, left the module without a test result. Absent where none does. No outcome is rolled up from the module's runs.",
           "enum": ["aborted", "noTestsMatched", "notRun"]
         },
         "reason": {
-          "description": "Why the module aborted or did not run. `notEnded` where the consolidation ended before the module did, whatever failures are attached: present exactly where `endedAt` is absent, with the `outcome` `aborted`. `haltOnFailure` where `scalatest/test` had halted on a failure before the module started: present exactly where `outcome` is `notRun`.",
+          "description": "Why the module aborted or did not run. `notEnded` where the consolidation ended before the module did, whatever failures are attached: present exactly where `endedAt` is absent, with the `outcome` `aborted`. `haltOnFailure` where `scalatest/test` had halted on a failure before the module started: present exactly where `outcome` is `notRun`. Absent where neither applies, as where the module aborted only because a failure is attached.",
           "enum": ["notEnded", "haltOnFailure"]
         },
         "failures": {
@@ -157,7 +157,7 @@
           "$ref": "#/$defs/epochMillis"
         },
         "endedAt": {
-          "description": "The time at which the caller ended the module, by the same clock. A module that failed to start ended when the caller attached the failure that stopped it starting, and one that is not run ended when the caller recorded that, so each has `endedAt` and no `startedAt`. Absent where the caller did not end the module before the consolidation ended.",
+          "description": "The time at which the caller ended the module, by the same clock. A module that failed to start ended when the caller attached the failure that stopped it starting. A module that is not run ended when the caller recorded it as not run. Each has `endedAt` and no `startedAt`. Absent where the caller did not end the module before the consolidation ended.",
           "$ref": "#/$defs/epochMillis"
         },
         "duration": {
@@ -226,7 +226,7 @@
       ]
     },
     "testClassNotRun": {
-      "description": "A test class of a module that started, as a suite node in the module's `contents`: no test worker started the class, because `scalatest/test` had halted on a failure.",
+      "description": "A test class that no test worker started, because `scalatest/test` had halted on a failure. It is a suite node in the `contents` of its module, which did start.",
       "type": "object",
       "properties": {
         "kind": {

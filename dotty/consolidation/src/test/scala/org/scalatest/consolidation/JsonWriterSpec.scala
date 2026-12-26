@@ -253,7 +253,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
     }
 
     "not started because of a failure elsewhere" should {
-      "be not run, with the reason haltOnFailure and only its end time" in {
+      "have the outcome notRun, the reason haltOnFailure and its end time, with no start time or duration" in {
         val clock = clockAt(1000L)
         val consolidation = started(clock)
         clock.setTo(2750L)
@@ -271,8 +271,8 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       }
     }
 
-    "given a run and a test class that did not run" should {
-      "hold the test class after the run node, as a suite that is not run, named by its class" in {
+    "given a test class that did not run, and a run" should {
+      "hold the test class after the run node, as a suite named by its class name, with the outcome notRun" in {
         val consolidation = started()
         val halted = consolidation.module(module)
         halted.start()
@@ -641,7 +641,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         json.node(kind, name)
       }
 
-      "be not run, with the reason haltOnFailure, where it is a test" in {
+      "have the outcome notRun and the reason haltOnFailure, where it is a test" in {
         nodeOfHaltedRun(NodeKind.Test, "divides") shouldBe objectOf(
           "kind" -> text("test"),
           "name" -> text("divides"),
@@ -653,14 +653,14 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         )
       }
 
-      "be not run, with the reason haltOnFailure, where it is a scope, and hold what is below it" in {
+      "have the outcome notRun and the reason haltOnFailure, and hold what is below it, where it is a scope" in {
         val scope = nodeOfHaltedRun(NodeKind.Scope, "A memory")
         scope.keys shouldBe Vector("kind", "name", "label", "failed", "outcome", "reason", "contents")
         (scope("failed"), scope("outcome"), scope("reason")) shouldBe ((bool(false), text("notRun"), text("haltOnFailure")))
         scope("contents").items.map(_("name")) shouldBe Vector(text("stores"), text("when full"))
       }
 
-      "be not run, with the reason haltOnFailure, where it is a nested suite, and hold what is below it" in {
+      "have the outcome notRun and the reason haltOnFailure, and hold what is below it, where it is a nested suite" in {
         val suite = nodeOfHaltedRun(NodeKind.Suite, "RoundingSuite")
         suite.keys shouldBe Vector("kind", "name", "suiteId", "location", "failed", "outcome", "reason", "contents")
         (suite("failed"), suite("outcome"), suite("reason")) shouldBe ((bool(false), text("notRun"), text("haltOnFailure")))

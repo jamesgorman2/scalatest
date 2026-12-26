@@ -62,7 +62,7 @@ final class HumanReadableNotRunSpec extends AnyWordSpec with should.Matchers wit
       }
     }
 
-    "the worker of a run halted on a failure died with a scope open, before any of the scope's tests started" should {
+    "a run halted on a failure and its worker died with a scope open, before any of the scope's tests started" should {
       "print the scope, as aborted, in red, and the count of what is below it in yellow" in {
         val haltedRun = runEndingWith(
           Vector.empty,
