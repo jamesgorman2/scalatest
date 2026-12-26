@@ -120,7 +120,7 @@ final class EventLogComparisonSpec extends AnyWordSpec with Matchers {
         Some("event 1 of the log is not 'run: RunStopped': it is a runEnded event")
     }
 
-    "find no mismatch where the log halted on a failure and did not run the class expected" in {
+    "find no mismatch where the log has the haltedOnFailure and testClassNotRun events expected" in {
       val halted = Vector("run halted on failure", """test class "samples.StackSuite" not run""")
       EventLogComparison.mismatchWhenIs(log(halted*), expected(halted*)) shouldBe None
     }

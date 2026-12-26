@@ -70,10 +70,10 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
 
   def haltAtFirstFailure(stopperOfRun: Stopper): Unit = synchronized(halting.set(TestEventLogEmitter.Halting.AtFirstFailure(stopperOfRun)))
 
-  // A run halting on failure stops here because, once its event log has ended early, it has already failed and nothing
-  // more that it runs can be recorded. Called before each test class, rather than as the event log ends: a suite whose
-  // structure cannot be read ends the event log before the suite runs, and a stop requested by then could keep it from
-  // aborting with what the build tool is to be told.
+  // Once its event log has ended early, a run has already failed and can record nothing more, so one halting on failure
+  // stops. Called before each test class, not as the event log ends. A suite whose structure cannot be read ends the
+  // event log before it runs, and a stop requested then could keep the suite from aborting and telling the build tool
+  // why.
   def stopRunIfHaltingOnFailureAndEventLogHasEnded(): Unit = synchronized {
     halting.get match {
       case TestEventLogEmitter.Halting.AtFirstFailure(stopperOfRun) if !isOpen.get => stopperOfRun.requestStop()
@@ -316,7 +316,7 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
     if (written.isLeft) {
       close()
     }
-    // Also where the failure could not be written: the run must stop even though its event log has ended.
+    // The run must stop even where the failure could not be written, which ends its event log.
     val thrownByHalting = if (TestEventLogEmitter.isFailure(event)) haltWhereFirstFailure() else None
     written.left.toOption.orElse(thrownByHalting)
   }

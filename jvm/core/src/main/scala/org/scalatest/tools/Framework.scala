@@ -1335,7 +1335,7 @@ private[scalatest] object Framework {
 
   /**
    * Parses as `argumentParser` does, but accepts each flag that `argumentParser` rejects as not supported from sbt, and
-   * does not recognise `--suite-test` and `--worker-halt-on-failure`, which only a build tool may give.
+   * does not recognise `--suite-test` or `--worker-halt-on-failure`, which only a build tool may give.
    */
   val unrestrictedArgumentParser: ArgumentParser =
     ArgumentParser.default.without("-c", "-p", "-r").overriddenBy(

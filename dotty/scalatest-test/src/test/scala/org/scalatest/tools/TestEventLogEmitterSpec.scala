@@ -295,7 +295,7 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
     }
 
     "told to halt its run at the first failure" should {
-      "write once that the run halted, straight after the first failure" in {
+      "write one haltedOnFailure event, straight after the first failure" in {
         val run = new RunOfOneTestSuite
         run.haltAtFirstFailure()
         run.start()
@@ -304,7 +304,7 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
         run.written shouldBe Vector("TestStarting", "TestFailed", "haltedOnFailure", "TestCanceled")
       }
 
-      "write neither that the run halted nor a test class that it passes over where a suite had already requested a stop" in {
+      "write no haltedOnFailure or testClassNotRun event where a suite had already requested a stop" in {
         val run = new RunOfOneTestSuite
         run.haltAtFirstFailure()
         run.stopper.requestStop()
@@ -322,7 +322,7 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
         run.eventLog.isClosed shouldBe true
       }
 
-      "write each test class that the run passes over once it has halted" in {
+      "write a testClassNotRun event for each test class that the run passes over once it has halted" in {
         val run = new RunOfOneTestSuite
         run.haltAtFirstFailure()
         run.passOver("samples.Earlier")
@@ -347,7 +347,7 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
         run.stopper.stopRequested shouldBe false
       }
 
-      "not stop the run as the run's own end closes the event log" in {
+      "not stop the run when the run's own end closes the event log" in {
         val run = new RunOfOneTestSuite
         run.haltAtFirstFailure()
         run.emitter.writeRunEvent(runCompleted)
@@ -356,7 +356,7 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
     }
 
     "not told to halt its run at the first failure" should {
-      "write neither that the run halted nor a test class that it passes over" in {
+      "write no haltedOnFailure or testClassNotRun event" in {
         val run = new RunOfOneTestSuite
         run.fail()
         run.passOver("samples.Later")

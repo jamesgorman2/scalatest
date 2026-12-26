@@ -44,7 +44,8 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
   private val haltingOnFailure = Seq("--worker-halt-on-failure")
   private val notHaltingOnFailure = Seq.empty[String]
 
-  // Mill calls the runner's `tasks` once for each test class it takes from a queue, and once for a whole list of them.
+  // Mill calls the runner's `tasks` once for each test class where it takes them from a queue, or once for them all where
+  // it was given a list.
   private val takesOneAtATime: (SbtRunner, Seq[String]) => Unit =
     (runner, testClassNames) => testClassNames.foreach(execute(runner, _, new RecordingLogger))
   private val givenAllAtOnce: (SbtRunner, Seq[String]) => Unit = (runner, testClassNames) => executeInOrder(runner, testClassNames)
