@@ -36,7 +36,8 @@ private object ExecutionNode {
       case NodeOutcome.Succeeded | NodeOutcome.Ignored | NodeOutcome.Pending => true
       case _: (NodeOutcome.Failed | NodeOutcome.Canceled)                    => true
       case NodeOutcome.Aborted(_: AbortCause.Reported)                       => true
-      case NodeOutcome.Aborted(_) | NodeOutcome.NotRun | NodeOutcome.Stopped => false
+      case _: (NodeOutcome.Aborted | NodeOutcome.NotRun)                     => false
+      case NodeOutcome.Stopped                                               => false
       case NodeOutcome.NoTestsMatched                                        => false
     }
 }

@@ -125,7 +125,7 @@ private[consolidation] object BuiltExecution {
       case NodeOutcome.Canceled(message, _)                        => endedBy(s"TestCanceled(message: ${BuiltNotation.quoted(message)})")
       case NodeOutcome.Aborted(AbortCause.Reported(message, _))    => endedBy(s"SuiteAborted(message: ${BuiltNotation.quoted(message.getOrElse(""))})")
       case NodeOutcome.Aborted(_)                                  => unclosed
-      case NodeOutcome.NotRun                                      => notRun
+      case _: NodeOutcome.NotRun                                   => notRun
       case NodeOutcome.Stopped                                     => throw new IllegalArgumentException("only a run takes the outcome stopped")
       case NodeOutcome.NoTestsMatched                              => throw new IllegalArgumentException("only a module takes the outcome no tests matched")
     }

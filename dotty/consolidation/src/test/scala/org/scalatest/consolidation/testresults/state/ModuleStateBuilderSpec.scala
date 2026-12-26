@@ -1,10 +1,13 @@
 package org.scalatest.consolidation.testresults.state
 
-import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
+import org.scalatest.consolidation.testresults.state.NodeOutcome.{ AbortCause, NotRunReason }
+import org.scalatest.events.TestClassName
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
 final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with StateBuilders {
+
+  private def classes(names: String*): Vector[TestClassName] = names.toVector.map(TestClassName(_))
 
   "A module" when {
     "first used" should {
@@ -17,6 +20,10 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
         val consolidation = started()
         consolidation.module(core)
         consolidation.state.coreTest.outcome shouldBe None
+      }
+      "refuse test classes that did not run" in {
+        val module = started().module(core)
+        an[IllegalStateException] should be thrownBy module.addTestClassesNotRun(classes("samples.StackSuite"))
       }
     }
 
@@ -53,6 +60,11 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
         an[IllegalStateException] should be thrownBy module.failedToStart("the check on core.test failed")
         val state = consolidation.state.coreTest
         (state.duration, state.attachments.failures) shouldBe ((TimeRange(at(1000L), None), Vector.empty))
+      }
+      "refuse to end as not run" in {
+        val module = started().module(core)
+        module.start()
+        an[IllegalStateException] should be thrownBy module.endAsNotRun()
       }
       "have the outcome no tests matched, and keep its start time, once recorded as having no tests matched" in {
         val clock = clockAt(0L)
@@ -101,6 +113,17 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
         val module = started().module(core)
         module.end()
         an[IllegalStateException] should be thrownBy module.noTestsMatched()
+      }
+      "refuse to end as not run" in {
+        val module = started().module(core)
+        module.end()
+        an[IllegalStateException] should be thrownBy module.endAsNotRun()
+      }
+      "refuse test classes that did not run" in {
+        val module = started().module(core)
+        module.start()
+        module.end()
+        an[IllegalStateException] should be thrownBy module.addTestClassesNotRun(classes("samples.StackSuite"))
       }
       "refuse to be ended by a fatal error" in {
         val module = started().module(core)
@@ -188,6 +211,60 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
       }
     }
 
+    "ended as not run" should {
+      "read its end time from the clock and have no start time" in {
+        val clock = clockAt(0L)
+        val consolidation = started(clock)
+        val module = consolidation.module(core)
+        clock.setTo(1000L)
+        module.endAsNotRun()
+        consolidation.state.coreTest.duration shouldBe TimeRange(None, at(1000L))
+      }
+      "be not run, with the reason halt on failure" in {
+        val consolidation = started()
+        consolidation.module(core).endAsNotRun()
+        consolidation.state.coreTest.outcome shouldBe Some(NodeOutcome.NotRun(NotRunReason.HaltOnFailure))
+      }
+      "not have failed" in {
+        val consolidation = started()
+        consolidation.module(core).endAsNotRun()
+        consolidation.state.coreTest.failed shouldBe false
+      }
+      "refuse to start" in {
+        val module = started().module(core)
+        module.endAsNotRun()
+        an[IllegalStateException] should be thrownBy module.start()
+      }
+    }
+
+    "given test classes that did not run" should {
+      "hold them by class name, each with the reason halt on failure" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.start()
+        module.addTestClassesNotRun(classes("samples.StackSuite", "samples.CalculatorSuite"))
+        module.addTestClassesNotRun(classes("samples.QueueSuite"))
+        consolidation.state.coreTest.testClassesNotRun shouldBe
+          classes("samples.CalculatorSuite", "samples.QueueSuite", "samples.StackSuite").map(TestClassNotRun(_, NotRunReason.HaltOnFailure))
+      }
+      "hold a class once where it is added twice" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.start()
+        module.addTestClassesNotRun(classes("samples.StackSuite"))
+        module.addTestClassesNotRun(classes("samples.StackSuite"))
+        consolidation.state.coreTest.testClassesNotRun.map(_.className) shouldBe classes("samples.StackSuite")
+      }
+      "add no run, not end, not fail and have no outcome" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.start()
+        module.addTestClassesNotRun(classes("samples.StackSuite"))
+        val state = consolidation.state.coreTest
+        (state.runs, state.complete, state.failed, state.outcome) shouldBe ((Vector.empty, false, false, None))
+      }
+    }
+
     "ended by a fatal error" should {
       "attach the failure and end, keeping its start time" in {
         val clock = clockAt(0L)
@@ -253,6 +330,19 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
         consolidation.end()
         an[IllegalStateException] should be thrownBy module.noTestsMatched()
       }
+      "refuse to end as not run" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        consolidation.end()
+        an[IllegalStateException] should be thrownBy module.endAsNotRun()
+      }
+      "refuse test classes that did not run" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.start()
+        consolidation.end()
+        an[IllegalStateException] should be thrownBy module.addTestClassesNotRun(classes("samples.StackSuite"))
+      }
       "refuse to be ended by a fatal error" in {
         val consolidation = started()
         val module = consolidation.module(core)
@@ -282,6 +372,14 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
         consolidation.module(core)
         consolidation.end()
         consolidation.state.coreTest.complete shouldBe false
+      }
+    }
+
+    "a failure is attached to it" should {
+      "refuse to end as not run" in {
+        val module = started().module(core)
+        module.addFailure("the output of core.test could not be read")
+        an[IllegalStateException] should be thrownBy module.endAsNotRun()
       }
     }
 
@@ -331,6 +429,13 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
         consolidation.module(core).noTestsMatched()
         consolidation.end()
         consolidation.state.coreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.NotEnded))
+      }
+      "be not run where it ended as not run and no tests matched" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.noTestsMatched()
+        module.endAsNotRun()
+        consolidation.state.coreTest.outcome shouldBe Some(NodeOutcome.NotRun(NotRunReason.HaltOnFailure))
       }
       "record that the consolidation ended first" in {
         val consolidation = started()

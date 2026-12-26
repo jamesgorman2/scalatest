@@ -2,6 +2,8 @@ package org.scalatest.consolidation.testresults.state
 
 import java.time.Instant
 import org.scalatest.consolidation.{ CapturedIO, ModuleName, Worker }
+import org.scalatest.consolidation.testresults.state.NodeOutcome.NotRunReason
+import org.scalatest.events.TestClassName
 
 /** Records one module of a consolidation. */
 trait ModuleStateBuilder extends AddIO {
@@ -28,6 +30,24 @@ trait ModuleStateBuilder extends AddIO {
    *                                         ended
    */
   def failedToStart(message: String): Unit
+
+  /**
+   * Ends a module that the build tool did not start because of a failure elsewhere. The module's outcome is then not
+   * run, with the reason halt on failure. It records the module's end time and no start time.
+   *
+   * @throws java.lang.IllegalStateException if the module has started, a failure is attached to the module, the module
+   *                                         has ended or the consolidation has ended
+   */
+  def endAsNotRun(): Unit
+
+  /**
+   * Adds test classes of the module that did not run, with the reason halt on failure. A class added more than once is
+   * kept once. Does not end the module or give it an outcome.
+   *
+   * @throws java.lang.IllegalStateException if the module has not started, the module has ended or the consolidation
+   *                                         has ended
+   */
+  private[scalatest] def addTestClassesNotRun(classes: Iterable[TestClassName]): Unit
 
   /**
    * Attaches the message of a fatal error and ends the module, whether or not it has started, without calling the
@@ -80,6 +100,11 @@ object ModuleStateBuilder {
 
     def failedToStart(message: String): Unit = writeThatCanFailANode(_.failedToStart(message, recorder.now()))
 
+    // Ending the module fails any run of it that is still open.
+    def endAsNotRun(): Unit = writeThatCanFailANode(_.endedAsNotRun(recorder.now()))
+
+    private[scalatest] def addTestClassesNotRun(classes: Iterable[TestClassName]): Unit = write(_.withTestClassesNotRun(classes))
+
     // One write, because ending the module also fails its open runs, and those failures must not count as ordinary ones.
     def endedByFatalError(message: String): Unit = write(_.withFailure(message).ended(recorder.now()))
 
@@ -100,11 +125,13 @@ object ModuleStateBuilder {
 
 /** @param runs the module's runs, in the order in which they were added */
 private[state] final case class RecordedModule(
-  name:           ModuleName,
-  duration:       TimeRange,
-  attachments:    Attachments,
-  runs:           Vector[RecordedRun],
-  noTestsMatched: Boolean
+  name:              ModuleName,
+  duration:          TimeRange,
+  attachments:       Attachments,
+  runs:              Vector[RecordedRun],
+  testClassesNotRun: Set[TestClassName],
+  isEndedAsNotRun:   Boolean,
+  noTestsMatched:    Boolean
 ) {
 
   def isEnded: Boolean = duration.endedAt.nonEmpty
@@ -119,11 +146,27 @@ private[state] final case class RecordedModule(
   def ended(at: Instant): RecordedModule = copy(duration = duration.end(at))
 
   def failedToStart(message: String, at: Instant): RecordedModule = {
-    if (duration.startedAt.nonEmpty) {
-      throw new IllegalStateException(s"the module ${name.value} has started")
-    }
+    requireNotStarted()
     withFailure(message).ended(at)
   }
+
+  def endedAsNotRun(at: Instant): RecordedModule = {
+    requireNotStarted()
+    if (attachments.failures.nonEmpty) {
+      throw new IllegalStateException(s"a failure is attached to the module ${name.value}")
+    }
+    copy(isEndedAsNotRun = true).ended(at)
+  }
+
+  def withTestClassesNotRun(classes: Iterable[TestClassName]): RecordedModule = {
+    if (duration.startedAt.isEmpty) {
+      throw new IllegalStateException(s"the module ${name.value} has not started")
+    }
+    copy(testClassesNotRun = testClassesNotRun ++ classes)
+  }
+
+  def testClassesNotRunInNameOrder: Vector[TestClassNotRun] =
+    testClassesNotRun.toVector.sortBy(_.value).map(TestClassNotRun(_, NotRunReason.HaltOnFailure))
 
   def withNoTestsMatched: RecordedModule = copy(noTestsMatched = true)
 
@@ -138,9 +181,23 @@ private[state] final case class RecordedModule(
     run.requireOpen()
     copy(runs = runs.updated(index, change(run)))
   }
+
+  private def requireNotStarted(): Unit =
+    if (duration.startedAt.nonEmpty) {
+      throw new IllegalStateException(s"the module ${name.value} has started")
+    }
 }
 
 private[state] object RecordedModule {
 
-  def added(name: ModuleName): RecordedModule = RecordedModule(name, TimeRange.unmeasured, Attachments.none, Vector.empty, noTestsMatched = false)
+  def added(name: ModuleName): RecordedModule =
+    RecordedModule(
+      name,
+      TimeRange.unmeasured,
+      Attachments.none,
+      runs = Vector.empty,
+      testClassesNotRun = Set.empty,
+      isEndedAsNotRun = false,
+      noTestsMatched = false
+    )
 }

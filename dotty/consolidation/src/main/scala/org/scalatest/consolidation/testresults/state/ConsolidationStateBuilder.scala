@@ -265,6 +265,8 @@ private[state] object DerivedState {
         module.attachments,
         module.name,
         runs.map(_._2.state),
+        module.testClassesNotRunInNameOrder,
+        module.isEndedAsNotRun,
         module.noTestsMatched,
         consolidationEndedFirst = recorded.isEnded && !module.isEnded
       )

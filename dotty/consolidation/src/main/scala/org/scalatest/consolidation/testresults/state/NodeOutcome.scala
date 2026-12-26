@@ -1,6 +1,6 @@
 package org.scalatest.consolidation.testresults.state
 
-import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
+import org.scalatest.consolidation.testresults.state.NodeOutcome.{ AbortCause, NotRunReason }
 import org.scalatest.events.DecodedThrowable
 
 /**
@@ -35,7 +35,8 @@ enum NodeOutcome {
   /** The node aborted. */
   case Aborted(cause: AbortCause)
 
-  case NotRun
+  /** The node did not start. Whether that is a failing outcome depends on the reason. */
+  case NotRun(reason: NotRunReason)
 
   /** The run reported that it stopped. Only a run takes this outcome. */
   case Stopped
@@ -45,18 +46,28 @@ enum NodeOutcome {
 
   def isAbortedOrNotRun: Boolean =
     this match {
-      case _: Aborted | NotRun => true
-      case _                   => false
+      case _: (Aborted | NotRun) => true
+      case _                     => false
     }
 
   def isFailing: Boolean =
     this match {
       case Succeeded | Ignored | Pending | NoTestsMatched => false
+      case NotRun(NotRunReason.HaltOnFailure)             => false
       case _                                              => true
     }
 }
 
 object NodeOutcome {
+
+  enum NotRunReason {
+
+    /** The build tool started no more tests after a failure. This is not a failing outcome. */
+    case HaltOnFailure
+
+    /** Any other reason. Only a suite, scope or test of a run has this reason, and it is a failing outcome. */
+    case Other
+  }
 
   enum AbortCause {
 

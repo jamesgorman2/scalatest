@@ -186,14 +186,14 @@ object JsonOutput {
   private def outcomeValue(outcome: NodeOutcome): JsonValue =
     JsonValue.Text(
       outcome match {
-        case NodeOutcome.Succeeded                       => "succeeded"
-        case _: NodeOutcome.Failed                       => "failed"
-        case NodeOutcome.Ignored                         => "ignored"
-        case NodeOutcome.Pending                         => "pending"
-        case _: NodeOutcome.Canceled                     => "canceled"
-        case _: NodeOutcome.Aborted | NodeOutcome.NotRun => "aborted"
-        case NodeOutcome.Stopped                         => "stopped"
-        case NodeOutcome.NoTestsMatched                  => "noTestsMatched"
+        case NodeOutcome.Succeeded                         => "succeeded"
+        case _: NodeOutcome.Failed                         => "failed"
+        case NodeOutcome.Ignored                           => "ignored"
+        case NodeOutcome.Pending                           => "pending"
+        case _: NodeOutcome.Canceled                       => "canceled"
+        case _: (NodeOutcome.Aborted | NodeOutcome.NotRun) => "aborted"
+        case NodeOutcome.Stopped                           => "stopped"
+        case NodeOutcome.NoTestsMatched                    => "noTestsMatched"
       }
     )
 
@@ -208,8 +208,8 @@ object JsonOutput {
 
   private def nodeAbortReason(outcome: NodeOutcome): Option[JsonValue] =
     outcome match {
-      case NodeOutcome.NotRun => Some(JsonValue.Text("notRun"))
-      case _                  => notEndedReason(outcome)
+      case _: NodeOutcome.NotRun => Some(JsonValue.Text("notRun"))
+      case _                     => notEndedReason(outcome)
     }
 
   private def discoveryValue(discovery: TimeRange): JsonValue =

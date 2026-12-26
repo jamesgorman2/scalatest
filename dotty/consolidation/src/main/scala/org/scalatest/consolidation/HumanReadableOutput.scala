@@ -197,7 +197,7 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
     }
 
   private def notRunCountLines(node: ExecutionNode, depth: Int): Vector[OutputLine] = {
-    val notRun = if (node.isCollapsed) node.descendants.filter(_.outcome.contains(NodeOutcome.NotRun)) else Vector.empty
+    val notRun = if (node.isCollapsed) node.descendants.filter(_.outcome.exists(_.isInstanceOf[NodeOutcome.NotRun])) else Vector.empty
     if (notRun.isEmpty) Vector.empty else linesOf(countLine(notRun), depth, AnsiRed)
   }
 
@@ -212,7 +212,7 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
 
   private def suiteEndingLines(suite: SuiteState, depth: Int): Vector[OutputLine] =
     suite.outcome match {
-      case Some(NodeOutcome.NotRun) =>
+      case Some(_: NodeOutcome.NotRun) =>
         linesOf(Resources.specTextAndNote(suite.className.value, notRunNote), depth, AnsiRed)
       case Some(NodeOutcome.Aborted(AbortCause.Reported(Some(message), throwable))) =>
         failureLines(FailureEnding.SuiteAborted, message, throwable, formatterOf(suite.className.value), Some(suite.name), None, None, depth)
@@ -228,7 +228,7 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
         Segment(Resources.specTextAndNote(scope.label, Resources.pendingNote), AnsiYellow)
       case Some(_: NodeOutcome.Aborted) =>
         Segment(scopeText(scope) + " " + Resources.abortedNote, AnsiRed)
-      case Some(NodeOutcome.NotRun) =>
+      case Some(_: NodeOutcome.NotRun) =>
         Segment(scopeText(scope) + " " + notRunNote, AnsiRed)
       case _ =>
         Segment(scopeText(scope), AnsiGreen)
@@ -257,7 +257,7 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
         Segment(Resources.specTextAndNote(test.label, Resources.pendingNote), AnsiYellow)
       case Some(_: NodeOutcome.Aborted) =>
         Segment(Resources.specTextAndNote(test.label, Resources.abortedNote), AnsiRed)
-      case Some(NodeOutcome.NotRun) =>
+      case Some(_: NodeOutcome.NotRun) =>
         Segment(Resources.specTextAndNote(test.label, notRunNote), AnsiRed)
       case _ =>
         Segment(StringReporter.stringToPrintWhenNoError(Resources.testSucceeded, formatterOf(test.label), "", Some(test.name), None, presentAllDurations = false, presentUnformatted = false).mkString, AnsiGreen)

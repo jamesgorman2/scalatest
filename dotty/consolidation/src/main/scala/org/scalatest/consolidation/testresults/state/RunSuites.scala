@@ -2,7 +2,7 @@ package org.scalatest.consolidation.testresults.state
 
 import java.time.Duration
 import java.time.Instant
-import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
+import org.scalatest.consolidation.testresults.state.NodeOutcome.{ AbortCause, NotRunReason }
 import org.scalatest.events.Location
 import org.scalatest.events.NodeId
 import org.scalatest.events.NodePlace
@@ -269,7 +269,7 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
       case _ =>
         status match {
           case RunStatus.Open     => None
-          case RunStatus.NotEnded => Some(if (started) NodeOutcome.Aborted(AbortCause.NotEnded) else NodeOutcome.NotRun)
+          case RunStatus.NotEnded => Some(if (started) NodeOutcome.Aborted(AbortCause.NotEnded) else NodeOutcome.NotRun(NotRunReason.Other))
           case RunStatus.Ended    => Some(outcomeInEndedRun(node, execution, started, abortedSuiteAround))
         }
     }
@@ -281,9 +281,9 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
     abortedSuiteAround: Option[TestEvent.SuiteAborted]
   ): NodeOutcome =
     (node, execution) match {
-      case (_: StructureNode.Suite, _) if !started => NodeOutcome.NotRun
+      case (_: StructureNode.Suite, _) if !started => NodeOutcome.NotRun(NotRunReason.Other)
       case (_: StructureNode.Suite, _)             => NodeOutcome.Aborted(abortCauseWithoutClosingEvent(node, execution, abortedSuiteAround))
-      case (_, None)                               => NodeOutcome.NotRun
+      case (_, None)                               => NodeOutcome.NotRun(NotRunReason.Other)
       case (_, Some(_))                            => NodeOutcome.Aborted(abortCauseWithoutClosingEvent(node, execution, abortedSuiteAround))
     }
 

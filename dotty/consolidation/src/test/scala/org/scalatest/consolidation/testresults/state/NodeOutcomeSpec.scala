@@ -1,6 +1,6 @@
 package org.scalatest.consolidation.testresults.state
 
-import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
+import org.scalatest.consolidation.testresults.state.NodeOutcome.{ AbortCause, NotRunReason }
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -63,13 +63,13 @@ final class NodeOutcomeSpec extends AnyWordSpec with should.Matchers with StateB
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure)
         consolidation.end()
-        outcomesOf(consolidation.state, "CalculatorSuite", "adds") shouldBe Vector.fill(2)(Some(NodeOutcome.NotRun))
+        outcomesOf(consolidation.state, "CalculatorSuite", "adds") shouldBe Vector.fill(2)(Some(NodeOutcome.NotRun(NotRunReason.Other)))
       }
       "be not run where it has not started, beside a node that started" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, stackAndQueueStructure, """test "pops": TestStarting""")
         consolidation.module(core).end()
-        outcomesOf(consolidation.state, "A Queue", "polls") shouldBe Vector.fill(2)(Some(NodeOutcome.NotRun))
+        outcomesOf(consolidation.state, "A Queue", "polls") shouldBe Vector.fill(2)(Some(NodeOutcome.NotRun(NotRunReason.Other)))
       }
       "keep the outcome its closing event carries" in {
         val consolidation = started()
@@ -148,7 +148,7 @@ final class NodeOutcomeSpec extends AnyWordSpec with should.Matchers with StateB
              |suite "CalculatorSuite": SuiteCompleted""",
           runCompletes
         ).end()
-        consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeOutcome.NotRun)
+        consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeOutcome.NotRun(NotRunReason.Other))
       }
       "stay ignored where its structure marks it ignored" in {
         val consolidation = started()
@@ -158,7 +158,7 @@ final class NodeOutcomeSpec extends AnyWordSpec with should.Matchers with StateB
       "be not run where it has not started" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, runCompletes).end()
-        outcomesOf(consolidation.state, "CalculatorSuite", "adds") shouldBe Vector.fill(2)(Some(NodeOutcome.NotRun))
+        outcomesOf(consolidation.state, "CalculatorSuite", "adds") shouldBe Vector.fill(2)(Some(NodeOutcome.NotRun(NotRunReason.Other)))
       }
       "be failed as its closing event reports" in {
         val consolidation = started()
