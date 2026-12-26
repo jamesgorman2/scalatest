@@ -339,12 +339,14 @@ This repository's full plugin run, `mill.bat --no-daemon plugin.test.testForked 
 
 - `EventLogReaderSpec` "the event log file never opens" and `ScalaTestWorkerSpec` "its event log file never becomes readable" exceed their 5 s limit when the three modules run together. Each makes up to 500 attempts to open a file, with a sleep between them, so its time grows with the load.
 - `MillBspServerSpec` "The server gives core.test's JVM test environment the same with the plugin as without it" can fail when other `plugin.integration` scenarios run alongside it, and passes alone. Mill 1.3.1's BSP server answers `buildTarget/jvmTestEnvironment` with `java.nio.channels.OverlappingFileLockException`.
+- Any `plugin.integration` scenario can fail as its fixture build compiles, with `java.lang.Exception: server launch failed (timeout was 10000ms)` from `mill.client.ServerLauncher`. Mill's daemon or its Zinc worker did not start in 10 s, so `scalatest/test` had not run yet.
 
-For test evidence that every plugin test passes, run the three modules as three commands, one after the other. This does not prevent the `MillBspServerSpec` failure.
+For test evidence that every plugin test passes, run the three modules as three commands, one after the other. This does not prevent the failures of `plugin.integration`.
 
 When a run fails only in these tests, re-run as below before treating the change as broken, and report both runs as test evidence:
 
 - `EventLogReaderSpec` or `ScalaTestWorkerSpec`: the failing module by itself.
+- A server launch that timed out: the whole of `plugin.integration`.
 - `MillBspServerSpec`: that spec alone, not the whole of `plugin.integration`, as `mill.bat --no-daemon plugin.integration.testOnly org.scalatest.mill.MillBspServerSpec`.
 
 Treat any other failure, in these specs or elsewhere, as a real one.
