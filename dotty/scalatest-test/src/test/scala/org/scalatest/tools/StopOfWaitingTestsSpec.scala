@@ -138,9 +138,11 @@ final class StopOfWaitingTestsSpec extends AnyFreeSpec with Matchers {
   private val asynchronousTests: StoppingTests => Suite = tests => new tests.AsynchronousSpec
   private val manyAsynchronousTests: StoppingTests => Suite = tests => new tests.ManyAsynchronousSpec
 
+  private val distributedWork = Seq("test" -> distributedTests, "nested suite" -> distributedNestedSuites)
+
   "With the emitter on, once a test has failed and halted the run" - {
 
-    Seq("test" -> distributedTests, "nested suite" -> distributedNestedSuites).foreach { (distributed, newSuite) =>
+    distributedWork.foreach { (distributed, newSuite) =>
       s"a distributed $distributed that does not start does not keep the run from completing" in {
         runHaltedByAFailedTestOf(newSuite).hasCompleted shouldBe true
       }
@@ -175,7 +177,7 @@ final class StopOfWaitingTestsSpec extends AnyFreeSpec with Matchers {
 
   "With the emitter off, once a test has requested a stop" - {
 
-    Seq("test" -> distributedTests, "nested suite" -> distributedNestedSuites).foreach { (distributed, newSuite) =>
+    distributedWork.foreach { (distributed, newSuite) =>
       s"a distributed $distributed that does not start keeps the run from completing" in {
         runWithoutTheEmitterStoppedByATestOf(newSuite).hasCompleted shouldBe false
       }

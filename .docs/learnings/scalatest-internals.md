@@ -51,7 +51,7 @@ This holds only:
 - with the emitter on, where the thread that runs or distributes the suite or test has no invocation context. These have none:
   - `Runner`'s own thread;
   - a thread that a test or suite starts itself;
-  - a thread that runs a `DiscoverySuite`, which `Runner` makes for `-w` and `-m`. `Runner` clears the context for it, so under `-P` the suites it distributes have none.
+  - a thread that runs a `DiscoverySuite`. `Runner` makes one for each `-w` and `-m`, and one for the whole runpath where the command line selects no suite or test: no `-w`, `-m`, `-s`, `-j`, `-b` or `-A`, and no `-t` or `-z`. `Runner` clears the context for it, so under `-P` the suites it distributes have none.
 
 Otherwise `SuiteRunner.run` completes the status. `ConcurrentDistributor` carries the context of the thread that distributes to the pool's thread, so a test or nested suite that a suite distributes from its own run gets a completed status wherever that run has an invocation context.
 
