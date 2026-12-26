@@ -27,8 +27,6 @@ final class TestsStartedAfterAFailureSpec extends AnyFreeSpec with should.Matche
       test(build)
     }
 
-  private def apiTestNodeIn(build: InMemoryBuild): JsonOutputNode = JsonOutputRoot.read(build.textOf(report)).moduleNode(apiTest.name)
-
   "`scalatest/test`, halting on failure," - {
     "where it has halted before a module compiles" - {
       "does not start that module's tests" in {
@@ -52,7 +50,7 @@ final class TestsStartedAfterAFailureSpec extends AnyFreeSpec with should.Matche
           (worker.testClassesTaken, worker.testClassesStarted) shouldBe ((Set(orders), Nil))
           build.finish()
 
-          apiTestNodeIn(build).suiteNode(orders).hasCompleted shouldBe true
+          build.jsonRoot(report).moduleNode(apiTest.name).suiteNode(orders).hasCompleted shouldBe true
         }
       }
     }
@@ -65,7 +63,7 @@ final class TestsStartedAfterAFailureSpec extends AnyFreeSpec with should.Matche
           build.finish()
 
           (worker.hasStarted, worker.testClassesStarted) shouldBe ((true, Nil))
-          apiTestNodeIn(build).runs.map(_.failed) shouldBe Seq(false)
+          build.jsonRoot(report).moduleNode(apiTest.name).runs.map(_.failed) shouldBe Seq(false)
         }
       }
     }

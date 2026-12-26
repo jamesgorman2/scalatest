@@ -75,8 +75,8 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
 
   def hasWritten(file: os.SubPath): Boolean = os.exists(workspace / file)
 
-  /** The text of a file that `scalatest/test` has written, such as that of an `-f`. */
-  def textOf(file: os.SubPath): String = os.read(workspace / file)
+  /** The root of the JSON output that `scalatest/test` has written to the file of an `-fJ`. */
+  def jsonRoot(file: os.SubPath): JsonOutputRoot = JsonOutputRoot.read(os.read(workspace / file))
 
   /** Run a task that is held, until it ends or waits for a test worker. */
   def run(task: Task[?]): Unit = evaluator.run(task)

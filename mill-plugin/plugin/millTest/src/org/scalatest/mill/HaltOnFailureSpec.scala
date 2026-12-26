@@ -144,6 +144,8 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
             testClassesRunningIn(build, apiTest) shouldBe Set(orders)
 
             whenATestOfTheLedgerFails(build)
+            // `finish` ends the invoice's worker first, and then nothing shows that `core.test` waits for it after the failure.
+            build.selectedModule(coreTest.name).workerRunning(ledger).runToEnd()
 
             theTestClassShouldFinish(build, module, testClass)
           }
@@ -236,7 +238,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
           Then("the consolidated output should show `web.test` as not run, with the reason halt on failure")
           build.finish()
-          val webTestNode = moduleNodeIn(build, webTest)
+          val webTestNode = build.jsonRoot(report).moduleNode(webTest.name)
           (webTestNode.outcome, webTestNode.reason) shouldBe ((Some("notRun"), Some("haltOnFailure")))
 
           But("the consolidated output should not show `web.test` as failed")
@@ -287,10 +289,10 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
           Then("the consolidated output should show `tool.test` as failed")
           build.finish()
-          moduleNodeIn(build, toolTest).failed shouldBe true
+          build.jsonRoot(report).moduleNode(toolTest.name).failed shouldBe true
 
           And("the consolidated output should show `api.test` as failed")
-          moduleNodeIn(build, apiTest).failed shouldBe true
+          build.jsonRoot(report).moduleNode(apiTest.name).failed shouldBe true
         }
       }
     }
@@ -324,9 +326,6 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
     build.fail(build.selectedModule(module.name).check, "Resolution failed")
   }
 
-  private def moduleNodeIn(build: InMemoryBuild, module: InMemoryTestModule): JsonOutputNode =
-    JsonOutputRoot.read(build.textOf(report)).moduleNode(module.name)
-
   private def testClasses(names: TestClassName*): Seq[InMemoryTestClass] = names.map(InMemoryTestClass(_, tests = Seq(TestName("the only test"))))
 
   private def testClassesRunningIn(build: InMemoryBuild, module: InMemoryTestModule): Set[TestClassName] =
@@ -353,7 +352,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
   private def theTestClassShouldFinish(build: InMemoryBuild, module: InMemoryTestModule, testClass: TestClassName): Unit = {
     Then(s"`${ testClass.value }` should finish")
     build.finish()
-    moduleNodeIn(build, module).suiteNode(testClass).hasCompleted shouldBe true
+    build.jsonRoot(report).moduleNode(module.name).suiteNode(testClass).hasCompleted shouldBe true
   }
 
   private def whenATestFails(build: InMemoryBuild, module: InMemoryTestModule): Unit = {

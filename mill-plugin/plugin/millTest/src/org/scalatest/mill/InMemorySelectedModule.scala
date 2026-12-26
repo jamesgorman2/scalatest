@@ -89,7 +89,6 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
 
   def testClassesTaken: Set[TestClassName] = testWorkers.flatMap(_.testClassesTaken).toSet
 
-  /** The test worker that is running the test class. */
   def workerRunning(testClass: TestClassName): InMemoryTestWorker =
     testWorkers.find(_.testClassRunning.contains(testClass)).getOrElse(throw new IllegalStateException(s"no test worker is running ${ testClass.value }"))
 

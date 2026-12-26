@@ -7,6 +7,8 @@ import mill.api.Task
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
 import org.scalatest.consolidation.testresults.state.ModuleStateBuilder
+import org.scalatest.consolidation.testresults.state.NodeOutcome
+import org.scalatest.consolidation.testresults.state.NodeOutcome.NotRunReason
 import org.scalatest.matchers.should
 import org.scalatest.mill.InMemoryJvmTestModule
 import org.scalatest.mill.InMemoryJvmTestModule.Launch
@@ -24,8 +26,11 @@ import org.scalatest.wordspec.AnyWordSpec
 final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
   /** Run the module's tests, halting on failure, without Mill's evaluator. */
-  private def haltingOnFailure(module: RunnableModule, taskDrain: TaskDrain = new TaskDrain()): Unit = {
-    val threads = new SteppedThreads
+  private def runHaltingOnFailure(
+      module: RunnableModule,
+      taskDrain: TaskDrain = new TaskDrain(),
+      threads: SteppedThreads = new SteppedThreads
+  ): Unit = {
     val evaluator = new InMemoryTaskEvaluator(threads, dest = os.pwd, nameOf = _ => None)
     val runner = new ModuleRunner(evaluator, SelectedModulesConsolidation.start(Nil), haltOnFailure = true, taskDrain)
     threads.start("module runner") { runner.run(Seq(module), _ => Logger.DummyLogger).fold(throw _, identity) }
@@ -76,25 +81,38 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
     "another module lays out its queues while a failure is draining the queues" should {
       "start no worker of that module" in {
         TemporaryFolder.within("module-runner") { outputDirectory =>
+          val threads = new SteppedThreads
           var hasHalted: () => Boolean = () => false
-          var otherModule = Option.empty[InMemoryJvmTestModule]
-          val runOtherModule: os.Path => Unit = { _ =>
-            val launches = Seq(Launch.exiting(WorkerExit.WithResult))
-            val module = new InMemoryJvmTestModule(InMemoryJvmTestModule.planOf(1), _ => launches, hasHalted = hasHalted)
-            module.run()
-            otherModule = Some(module)
-          }
+          var isOtherModuleLayingOutQueues = false
+          var isDraining = false
+          var hasOtherModuleEnded = false
+
+          val otherModule = new InMemoryJvmTestModule(
+            InMemoryJvmTestModule.planOf(1),
+            { _ =>
+              threads.locked { isOtherModuleLayingOutQueues = true }
+              threads.waitUntil(isDraining)
+              Seq(Launch.exiting(WorkerExit.WithResult))
+            },
+            hasHalted = () => hasHalted()
+          )
           val failingModule = new StubbedModule(ModuleName("lib.test"), outputDirectory)({ (module, isHalted) =>
             hasHalted = isHalted
+            threads.start("other module", onEnd = { hasOtherModuleEnded = true })(otherModule.run())
+            threads.waitUntil(isOtherModuleLayingOutQueues)
             module.start()
             queueTestClassIn(outputDirectory)
             module.addFailure("a worker died")
             module.end()
             Result.Success(())
           })
-          haltingOnFailure(failingModule, new TaskDrain(deleteFile = runOtherModule))
+          val drainUntilOtherModuleEnds = new TaskDrain(deleteFile = { _ =>
+            threads.locked { isDraining = true }
+            threads.waitUntil(hasOtherModuleEnded)
+          })
+          runHaltingOnFailure(failingModule, drainUntilOtherModuleEnds, threads)
 
-          otherModule.map(_.eventLogFiles) shouldBe Some(Nil)
+          (otherModule.state.outcome, otherModule.eventLogFiles) shouldBe ((Some(NodeOutcome.NotRun(NotRunReason.HaltOnFailure)), Nil))
         }
       }
     }
@@ -110,7 +128,7 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
             module.end()
             Result.Success(())
           })
-          haltingOnFailure(module)
+          runHaltingOnFailure(module)
 
           os.list(outputDirectory / "test-classes").map(_.last) shouldBe Seq("samples.StackSuite")
         }
