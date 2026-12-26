@@ -116,7 +116,11 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 The requirements below use these terms:
 
 - A suite, scope or test *ran* where an event that ScalaTest sends to its reporters reports it or a node below it.
-- A module, or a test class of a module that started, is *not run* where `scalatest/test` did not start it because of `--halt-on-failure`. The outcome *not run* is not the reason *not run* with which a suite, scope or test is aborted.
+- A module, a test class of a module that started, or a suite, scope or test of a test class that started, is *not run* where it did not start because of `--halt-on-failure`. A suite, scope or test of a test class that started is *not run* only where all of these hold:
+  - it never ran and is not attributed;
+  - its run halted on a failure before its test class ended;
+  - no suite above it reported that it aborted.
+- The outcome *not run* is not the reason *not run* with which a suite, scope or test that never ran for any other reason is aborted.
 - A node's *closing event* is the event that reports how that node ended.
 - A suite, scope or test is *opened* where an event that ScalaTest sends to its reporters reports that the node started. A suite whose `run` is called directly, such as a suite that a test runs or a suite nested in a `DocSpec`, is never opened.
 - Within a run whose execution hierarchy does not match its registration hierarchy, a registered test that never ran is *attributed* where a test that ran in the same run has the same ScalaTest test name and belongs to a suite with the same `suiteId`. A registered suite or scope that never ran is *attributed* where it has registered tests below it and all of them are attributed.
@@ -124,18 +128,18 @@ The requirements below use these terms:
 Requirements:
 
 - R-098a Every test has a recorded outcome. 
-- R-098b An execution of a scope has an outcome only when that execution is pending or aborted.
-- R-098c A suite has an outcome only when it is the suite of a test class that is *not run*, or when an execution of the suite is aborted.
+- R-098b An execution of a scope has an outcome only when that execution is pending, aborted or *not run*.
+- R-098c A suite has an outcome only when it is the suite of a test class that is *not run*, or when an execution of the suite is aborted or *not run*.
 - R-098d A run has an outcome only when the run is aborted or stopped. 
 - R-098e The root or a module has an outcome only when:
   - a failure is attached to it;
   - it is a module that has not ended when the consolidation ends;
   - it is a module that is *not run*; or
   - it is a module that has the outcome *no tests matched*, because the module gives no test result (§ Running the tests), a filter argument is given and the module has not failed for another reason.
-- R-095a A suite, scope or test that never ran and is not attributed is reported as aborted with reason *not run* where it is:
+- R-095a A suite, scope or test that never ran, is not attributed and does not have the outcome *not run* is reported as aborted with reason *not run* where it is:
   - the suite of an assigned test class that no run ran; or
   - recorded in its run's test structure.
-- R-186 A module or test class that is *not run* has the outcome *not run* with reason *halt on failure*.
+- R-186 A module, test class, suite, scope or test that is *not run* has the outcome *not run* with reason *halt on failure*.
 - R-095b A suite, scope or test that ran and has no closing event is reported as aborted.
 - R-183 A module that has not ended when the consolidation ends, or a run that has not ended when its module or the consolidation ends, is aborted with reason *not ended*, whatever outcome it reported and whatever failures are attached to it. In such a run, a suite, scope or test that ran and has no closing event is aborted with reason *not ended*.
 - R-103 A node's duration is measured from that node's own start and end, and a node whose start or end was not measured does not have a duration.
@@ -200,7 +204,7 @@ Requirements:
 - R-053a Where suite matchers match a test class of a selected test module, `scalatest/test` runs the matching test classes that it starts in the same way as Mill's `testOnly` runs the test classes that its selectors match.
 - R-053b Where neither the arguments of `scalatest/test` nor a selected test module's `testArgsDefault` include a suite matcher, `scalatest/test` runs the module's test classes that it starts in the same way as Mill's `testForked` runs a module's test classes.
 - R-185 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` does not start any further check, module's tests or test worker, and attempts to keep every queued test class from starting.
-- R-187 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` waits for what is running to finish. A test class that has reported a failed or canceled test, or an aborted nested suite, does not start any further test, and its tests that are already running finish. Every other running test class runs to its end. In a module that sets `testBatchFrameworkTasks`, a running test worker runs every test class that it was given.
+- R-187 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` waits for what is running to finish. A test worker whose run has reported a failed or canceled test, or an aborted suite, does not start any further test or test class, and its tests that are already running finish. Every other running test worker finishes the test class it is on or, in a module that sets `testBatchFrameworkTasks`, every test class it was given.
 - R-174 `scalatest/test` does not start any process to run the tests of a selected test module that has no test class to run.
 - R-056b A selected test module may compile and run without waiting for any other test module whose compilation it does not depend on
 - R-159 `scalatest/test` gives each selected test module a module directory.
@@ -267,7 +271,7 @@ Requirements:
 - R-106c Human-readable output prints every module, suite, scope and test of the node tree, except:
   - where a filtering character removes nodes
   - where a module has the outcome *no tests matched*, neither the module nor any node below it is printed
-  - where a suite or scope is reported as aborted and none of its children ran, no node below it is printed
+  - where a suite or scope is reported as aborted or *not run* and none of its children ran, no node below it is printed
 - R-106d Human-readable output prints the outcome and outcome message of each node that it prints.
 - R-106e Human-readable output prints the output attached to each node that it prints, less what the filtering characters given omit
 - R-106f Human-readable output prints in colour, unless the `w` formatting character is given
@@ -300,6 +304,7 @@ Requirements:
 ### A stopped run
 
 - R-101 Where a run is stopped, no node other than the run has the outcome stopped.
+- R-189 Where `--halt-on-failure` is given, a run that has reported a failed or canceled test, or an aborted suite, is stopped, unless R-102 or R-183 aborts it.
 
 ### An aborted run
 

@@ -45,7 +45,7 @@ Every artifact the fork's sbt build publishes, scalactic and the style artifacts
   - The decoder yields each ScalaTest event as a member of the decoded event family, one class per `org.scalatest.events` class, containing what the event log carries of that event (`decisions/architecture-test-event-log.md` "Core's decoder yields each ScalaTest event as a member of a decoded event family…").
 - **Runner argument definition** — the one definition of the runner argument's spelling and syntax (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin). Core's own argument parsing reads the argument through it.
 - **Suite test argument** — the argument that applies a `-t` or `-z` to one suite of a run (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin). Only the JVM `Framework` accepts it. For the suite it names, `Framework` runs each test that a suite test argument for that suite, or a `-t` or `-z` that applies to every suite, selects.
-- **Argument that stops a failed suite** — the argument with which a run starts no further tests of a top-level suite once that suite has failed (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin). Only the JVM `Framework` accepts it. `Framework` then gives each top-level suite a `Stopper` of its own, over the one that the run's suites share, and the emitter tells that `Stopper` of the suite's failures. It is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)).
+- **Argument that makes a worker halt on failure** — the argument with which a run starts no further test or test class once it has had a failure (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin). Only the JVM `Framework` accepts it. The emitter then requests a stop of the `Stopper` that the run's suites share, and writes the `haltedOnFailure` event. It is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)).
 - **Argument parser** — `ArgumentParser`, in package `org.scalatest.arguments`. Each runner parses its arguments with a parser list built from `ArgumentParser.default`, into one typed record, `Arguments.Parsed`. It runs in Mill's JVM on a module's ScalaTest arguments and on the test arguments of `scalatest/test` (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library).
 
 ## Consolidation library
@@ -82,8 +82,8 @@ Its own components are:
     - the root: `Aborted`, or none.
 
     `Aborted` carries its cause, `AbortCause`. `NotRun` carries its reason, which decides how the node is reported and whether it failed:
-    - Where the outcome of a suite, scope or test in a run is `NotRun`, the node is reported as aborted with reason *not run*, and has failed (R-095a).
-    - Where the outcome of a module, or of the suite of a test class directly under its module, is `NotRun` with reason *halt on failure*, the node is reported as *not run* with that reason, and `NotRun` is not a failing outcome (R-186). The reason that `NotRun` carries is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)).
+    - With the reason *halt on failure*, which any of these nodes can have, the node is reported as *not run* with that reason, and `NotRun` is not a failing outcome (R-186). The reason that `NotRun` carries is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)).
+    - With any other reason, which only a suite, scope or test in a run has, the node is reported as aborted with reason *not run*, and has failed (R-095a).
   - A run takes its outcome from the first of these rules that applies:
     1. The run is still open, and its module or the consolidation has ended: `Aborted` with cause `NotEnded` (`SPECIFICATION.md` R-183), whatever the run reported.
     2. The run reported that it stopped or aborted (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin, "What the library takes"): `Stopped` or `Aborted` (`SPECIFICATION.md` R-098d).
@@ -98,12 +98,12 @@ Its own components are:
     4. The caller recorded that no tests matched in the module: `NoTestsMatched`, which is not a failing outcome.
   - The root is `Aborted`, with cause `FailureAttached`, where a failure is attached to it.
   - A suite, scope or test takes its outcome from its closing event. Where it has none, its outcome depends on its run:
-    - Once the run has ended, `SPECIFICATION.md` R-095a and R-095b apply, whatever the run's outcome.
-    - Where the run is still open and its module or the consolidation has ended, a node that ran is `Aborted` with cause `NotEnded`, and a node that never ran is `NotRun` (`SPECIFICATION.md` R-183).
+    - Once the run has ended, `SPECIFICATION.md` R-186, R-095a and R-095b apply, whatever the run's outcome.
+    - Where the run is still open and its module or the consolidation has ended, a node that ran is `Aborted` with cause `NotEnded`, and a node that never ran is `NotRun` (`SPECIFICATION.md` R-183), with the reason that it would have in a run that had ended.
     - While the run, its module and the consolidation are open, the node has no outcome.
 
     In each case, a test that its structure marks ignored, and that has no event, is `Ignored`.
-  - Adding a suite node for each assigned test class that no run reported (`SPECIFICATION.md` R-095a; § Mill plugin, Test manifest) is not built yet (`ROADMAP.md` feature 8). Such a class is one assigned to a process that died, or one a stopped run never ran, as where a worker whose run was stopped goes on claiming classes from Mill's test queue.
+  - Adding a suite node for each assigned test class that no run reported (`SPECIFICATION.md` R-095a; § Mill plugin, Test manifest) is not built yet (`ROADMAP.md` feature 8). Such a class is one assigned to a process that died, or one a stopped run never ran and that is not *not run* (R-186), as where a worker whose run a suite stopped goes on claiming classes from Mill's test queue.
   - Each node gives whether it failed beside its outcome (`SPECIFICATION.md` R-046c).
 - **Writers** — `HumanReadableWriter` and `JsonWriter`, which write the human-readable and JSON output from a consolidation state (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Write). They take no lock. A writer of progress output is not built yet (`ROADMAP.md` feature 9).
   - They write each node's outcome, and whether the node failed, as the state gives them, and never derive either (`SPECIFICATION.md` R-148, R-149; `decisions/architecture-library-and-modules.md` "The consolidation state gives each node's outcome, and whether the node failed…").

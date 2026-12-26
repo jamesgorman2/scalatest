@@ -26,9 +26,9 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 - Deleting or renaming the queue folder ends workers that have not listed it yet, or fails on Windows while a worker reads it.
 - Opening each file so that no other process can move it excludes workers on Windows, but only through a JDK-specific open option.
 
-**Reasoning** The claim files, read once the workers have ended, already say which classes ran, so it does not matter whether a worker or the plugin reached a file first.
+**Reasoning** The runs' reports and the workers' claim files, read once the workers have ended, say which classes ran, so it does not matter whether a worker or the plugin reached a file first.
 
-**Costs** A class can still start after a failure, most often in the worker whose test class failed, because that worker asks for its next class before the plugin has read the failure. The plugin also depends on the layout of Mill's claim files, which Mill does not document.
+**Costs** A class can very occasionally still start just after a failure, in a worker that has had no failure of its own. The plugin also depends on the layout of Mill's claim files, which Mill does not document.
 
 **Settled by** [Plan: `--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/455).
 
@@ -62,17 +62,33 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 
 ---
 
-## A suite that has failed is stopped inside its worker, by the emitter and a `Stopper` of the suite's own.
+## A worker stops its own run at its first failure, through the run's shared `Stopper`.
 
 **Alternatives**
 
+- Stopping only the suite that failed, with a `Stopper` of its own, lets the worker take and run another test class before the plugin has read the failure.
+- Ending Mill's loop from inside the worker is possible only with an exception, which leaves the worker's result unwritten, so the worker looks dead.
 - A reporter around the suite's reporter, as `StopOnFailureReporter` is, gets the events of parallel tests only after ScalaTest has sorted them, so it can see a failure late.
-- Asking the run's shared `Stopper` to stop also stops the worker's other suites, and ends the run as stopped.
-- A message from the plugin to the worker arrives after further tests have started, and needs a channel that does not exist.
 
-**Reasoning** The emitter takes each event as it is sent, before any sorting, and already knows the top-level suite of each event.
+**Reasoning** The emitter takes each event as it is sent, before any sorting. ScalaTest already reads the shared `Stopper` before each test and each test class, so a stopped run lets Mill's loop end normally without running anything more.
 
-**Costs** The emitter, which otherwise only writes the event log, also affects which tests run. `SuiteRunner` and `AsyncEngine`, which are ScalaTest's own, must change so that a suite stopped between its tests ends.
+**Costs** A run that has had a failure is always reported as stopped, even where nothing was left to run. A batch worker does not run its remaining test classes. The emitter, which otherwise only writes the event log, also affects which tests run.
+
+**Settled by** per conversation
+
+---
+
+## The run records in its event log that it halted on a failure, at the point where it did.
+
+**Alternatives**
+
+- Taking every test that never ran in a stopped run as not run because of `--halt-on-failure` is wrong where a suite itself requested the stop.
+- Recording it only as the run ends cannot tell a test left over from a suite that had already ended, which never ran for another reason, from one that the failure kept from starting.
+- Having the library find the first failure among the run's events repeats the emitter's rule, and needs the library to know that the run was to halt on failure.
+
+**Reasoning** Only the emitter knows why the run stopped. The place of the event among the others says which suites were still running.
+
+**Costs** The event log's format gains a consolidator event that most runs never write.
 
 **Settled by** per conversation
 

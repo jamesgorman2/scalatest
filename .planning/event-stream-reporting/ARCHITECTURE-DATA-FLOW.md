@@ -100,18 +100,20 @@ No new module-level work starts:
 
 The queue of each active module is drained:
 
-- The plugin deletes the unclaimed class files from every fork group's queue. A worker then finishes the test class it is on and ends normally (R-187).
-- The worker of a fork group in a module that sets `testBatchFrameworkTasks` runs its whole class list, because it has no queue (R-187).
-- A queued test class can still start, because a worker claims it before the plugin deletes its file, or because Windows does not let the file be deleted. The worker of the test class that failed is the likeliest to claim one, because it asks for its next class as soon as the failed class ends. Such a class is reported with its real results, not as *not run*.
+- The plugin deletes the unclaimed class files from every fork group's queue. A worker that has had no failure of its own then finishes the test class it is on and ends normally (R-187).
+- The worker of a fork group in a module that sets `testBatchFrameworkTasks` has no queue. Unless it has had a failure of its own, it runs its whole class list (R-187).
+- A queued test class can very occasionally still start, because a worker that has had no failure of its own claims it before the plugin deletes its file, or because Windows does not let the file be deleted. Such a class is reported with its real results, not as *not run*.
 
-A suite that has failed starts no further tests:
+A worker that has had a failure runs nothing more:
 
-- Each test worker does this itself, because `scalatest/test` gave it the argument `--stop-suite-on-failure` (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin). The failed suite's running tests finish, and the worker's other suites run (R-187).
+- Each test worker does this itself, because `scalatest/test` gave it the argument `--worker-halt-on-failure` (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin). The failed suite's running tests finish (R-187), and the run ends as stopped (R-189).
+- The worker goes on claiming classes from its queue, without running them, until the queue is empty. A batch worker goes through the rest of its class list in the same way.
 
 What did not start is recorded:
 
 - Each module whose tests did not start because `scalatest/test` had halted is ended as *not run*, with no start time and no failure (R-186), except where the nested evaluation threw before Mill started the module's task. Mill then gives no results, so the plugin cannot tell a module that did not start for that reason from a module whose own upstream task failed. Such a module gets the failure above that names the root.
-- Once the workers of a module that started have ended, the plugin records as *not run* (R-186) each of the module's test classes that no worker that started had claimed, and each in the class list of a batch worker that never started. The workers' claims decide this, not which files the plugin deleted, because on Windows a delete and a claim of one file can both succeed.
+- Once the workers of a module that started have ended, the plugin records as *not run* (R-186) each of the module's test classes that no run reported, except one that a worker took which had no failure of its own or did not end normally. A batch worker that started took every class in its list. The runs' reports and the workers' claims decide this, not which files the plugin deleted, because on Windows a delete and a claim of one file can both succeed.
+- Each suite, scope and test that a failed test class did not start is *not run* too (R-186). The consolidation library finds these from the run's event stream.
 
 ```mermaid
 flowchart LR
@@ -157,7 +159,7 @@ flowchart LR
   CMD -. "feature 8: test classes each process was assigned, test classes left in a queue" .-> LIB
   LIB -. "halt on failure: that a failure was recorded" .-> CMD
   NT -. "halt on failure: that a task failed, through Mill's prompt" .-> CMD
-  CMD -. "halt on failure: deletes the unclaimed class files; the argument that stops a failed suite" .-> TASK
+  CMD -. "halt on failure: deletes the unclaimed class files; the argument that makes a worker halt" .-> TASK
   CMD -. "halt on failure: modules and test classes not run" .-> LIB
   LIB -- "runner argument; consolidation state; the version the library was built at" --> CMD
   CMD -- "consolidation state, once the consolidation has ended" --> WR

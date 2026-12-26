@@ -74,13 +74,13 @@ _Avoid_: Formatted name, display name
 _Context_: A node of the test structure
 
 **Outcome**:
-How a node ended. Succeeded, failed, canceled and ignored belong to tests alone; pending belongs to tests and scopes; aborted may belong to any node or run record; no tests matched belongs to a module alone, where the module gives no test result and `scalatest/test` was given a filter argument; stopped belongs to a run alone, recorded on its run node or, in consolidated output, its run record; not run belongs to a module or a test class.
+How a node ended. Succeeded, failed, canceled and ignored belong to tests alone; pending belongs to tests and scopes; aborted may belong to any node or run record; no tests matched belongs to a module alone, where the module gives no test result and `scalatest/test` was given a filter argument; stopped belongs to a run alone, recorded on its run node or, in consolidated output, its run record; not run belongs to a module, a test class, or a suite, scope or test.
 _Avoid_: Result, status, verdict
 
 **Not run**:
-The outcome of a module that did not start because `scalatest/test` had halted on a failure, or of a test class that did not start for that reason in a module that did. It always has a reason, *halt on failure*, and is never itself a failure.
+The outcome of what did not start because `scalatest/test` had halted on a failure: a module, a test class of a module that started, or a suite, scope or test of a test class that started. It always has a reason, *halt on failure*, and is never itself a failure.
 _Avoid_: Skipped, withheld, ignored
-_Context_: A module or test class of the consolidated output; not the reason *not run* with which a suite, scope or test of a run is aborted
+_Context_: A module, test class, suite, scope or test of the consolidated output; not the reason *not run* with which a suite, scope or test that never ran for any other reason is aborted
 
 **Ran**:
 A suite, scope or test ran where an event that ScalaTest sends to its reporters reports it or a node below it.
@@ -187,7 +187,7 @@ The test classes one evaluation of `scalatest/test` is to run for one module, ea
 _Avoid_: Test plan, class list, expected tests
 
 **Halt on failure**:
-What `scalatest/test` does under `--halt-on-failure`: once it learns of a failure, it starts no further check, module's tests, test worker or queued test class, and waits for what is running. A test class that has failed starts no further tests.
+What `scalatest/test` does under `--halt-on-failure`: once it learns of a failure, it starts no further check, module's tests, test worker or queued test class, and waits for what is running. A test worker that has had a failure of its own runs nothing more, and its run ends stopped.
 _Avoid_: Stop, abort, fail fast; *halt* as a noun
 _Context_: `scalatest/test`; not a run that is *stopped*
 
