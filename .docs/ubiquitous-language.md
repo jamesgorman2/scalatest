@@ -186,8 +186,12 @@ Said of a run whose event stream ends without recording how the run ended, compl
 The test classes one evaluation of `scalatest/test` is to run for one module, each either claimed (picked up to run) by one or more of the module's test processes or not yet claimed by any. It names classes only, not their nested suites, scopes or tests. Shortened to "manifest" where nothing else could be meant.
 _Avoid_: Test plan, class list, expected tests
 
+**Check**:
+What `scalatest/test` does for each selected test module, before any test starts, to find whether it can run the module's tests. A check *fails* only where it ends in an error without finding whether `scalatest/test` can run the module's tests.
+_Avoid_: Validation, preflight
+
 **Halt on failure**:
-What `scalatest/test` does under `--halt-on-failure`: once it learns of a failure, it starts no further module's tests, test worker or test class, and waits for what is running. It learns of a failed check only once every check has ended. A run also stops after its own first failure. A run *halted on a failure* where its own first failure, and not a suite's request, stopped it.
+What `scalatest/test` does under `--halt-on-failure`: once it learns of a failure, it starts no further module's tests, test worker or test class, and waits for what is running. `scalatest/test` learns of a failed check only once every check has ended. A run also stops after its own first failure. A run *halted on a failure* where its own first failure, and not a suite's request, stopped it.
 _Avoid_: Stop, abort, fail fast; *halt* as a noun
 _Context_: `scalatest/test` and its runs; a suite can also stop its run, without a failure
 

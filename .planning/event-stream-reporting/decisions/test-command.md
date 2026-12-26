@@ -324,7 +324,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Alternatives** Stopping the remaining checks at the first failure ends `scalatest/test` sooner, but hides each later check that would fail, and each later module that `scalatest/test` cannot run, until the user runs it again.
 
-**Reasoning** The checks are fast, so there is no need to look for a failure after each one. No test starts until every check has ended, so the user sees every failed check and every module that `scalatest/test` cannot run at once, before any time is spent on tests (`../SPECIFICATION.md` R-167, R-185, R-190).
+**Reasoning** The checks are fast, so there is no need to look for a failure after each one. No test starts until every check has ended (`../SPECIFICATION.md` R-193), so the user sees every failed check and every module that `scalatest/test` cannot run at once, before any time is spent on tests.
 
 **Costs** After a check has failed, `scalatest/test` goes on for as long as the remaining checks take, which is longer where a module's dependency metadata has yet to be downloaded.
 
@@ -337,7 +337,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 **Alternatives**
 
 - Letting the failed test class run to its end shows all its failures, but a long class that fails early delays the result.
-- Letting a test worker run the rest of its test classes after one has failed starts work after a failure is known.
+- Letting a test worker run the rest of its test classes after one has failed starts tests after a failure is known.
 - Stopping a run at the moment its test event log ends can keep a suite whose structure cannot be read from aborting with the exception that the build tool must be told.
 
 **Reasoning** A test class that has failed has already given the answer the user waits for, so neither its remaining tests nor its worker's remaining test classes are worth starting (`../SPECIFICATION.md` R-191). A run whose test event log has ended before the run is always aborted (R-102), so it has failed too, and no result of a later test class could be shown. Such a run finishes the test class that it is on.

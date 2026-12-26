@@ -188,7 +188,7 @@ The requirements below use these terms:
 Requirements:
 
 - R-161 A test module's `testArgsDefault` arguments outside `-D`, `-n`, `-l`, `-P`, `-m`, `-w`, `-s`, `-F`, `-T`, `-t`, `-z`, `-S` and `-W` are suppressed and not passed to ScalaTest.
-- R-162 IF the `testArgsDefault` of a selected test module has an argument that ScalaTest does not recognise, THEN `scalatest/test` fails before any test starts, naming the argument.
+- R-162 IF the check (§ Running the tests) of a selected test module finds in the module's `testArgsDefault` an argument that ScalaTest does not recognise, THEN `scalatest/test` fails before any test starts, naming the argument.
 - R-179 A test matcher that is attached to a `-s` applies only to the suite that the `-s` matches. An unattached test matcher applies to every suite that runs.
 - R-180 Where several suite matchers match one suite, the suite runs each test that any of them selects. In a suite that it matches, a suite matcher selects the tests that an unattached test matcher, or a test matcher attached to that suite matcher, matches. Where there is neither, it selects every test.
 - R-181 Where the user or a `ConsolidatedTest` module gives `scalatest/test` a suite matcher, `scalatest/test` drops the suite matchers in each selected test module's `testArgsDefault`, and the test matchers attached to them.
@@ -198,7 +198,7 @@ Requirements:
 
 The requirements below use these terms:
 
-- To *check* a selected test module is to find, before any test starts, whether `scalatest/test` can run the module's tests. A check reports a failure where it does not find that `scalatest/test` can run them.
+- To *check* a selected test module is to find whether `scalatest/test` can run the module's tests. A check *fails*, and so reports a failure, only where it ends in an error without finding whether `scalatest/test` can run the module's tests, such as where a dependency of the module does not resolve.
 - A task's *task folder* is the folder Mill gives that task to write its files in.
 - A *filter argument* is a `-w`, `-m`, `-s`, `-t`, `-z`, `-n` or `-l` argument that the user or a `ConsolidatedTest` module gives `scalatest/test`. An argument in a test module's `testArgsDefault` is not a filter argument.
 - A selected test module has *no test class to run* where `scalatest/test` has found the module's test classes, and the module either does not have any, or has none that the suite matchers given to `scalatest/test` or, where none is given, those in the module's own `testArgsDefault` match. A module that does not compile, or whose test discovery fails, is not such a module.
@@ -208,8 +208,9 @@ Requirements:
 
 - R-053a Where suite matchers match a test class of a selected test module, `scalatest/test` runs the matching test classes that it starts in the same way as Mill's `testOnly` runs the test classes that its selectors match.
 - R-053b Where neither the arguments of `scalatest/test` nor a selected test module's `testArgsDefault` include a suite matcher, `scalatest/test` runs the module's test classes that it starts in the same way as Mill's `testForked` runs a module's test classes.
+- R-193 `scalatest/test` checks every selected test module before any test starts.
 - R-185 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` does not start any further module's tests or test worker, and attempts to keep every queued test class from starting.
-- R-190 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` waits for every selected test module's check, started or not, and for whatever else is running, to finish.
+- R-190 Where `--halt-on-failure` is given, once any check, module or run has reported a failure, `scalatest/test` waits for what is running to finish.
 - R-191 Where `--halt-on-failure` is given, a run that has had a failure (§ Outcomes and durations) does not start any further test class or, where its first failure is a failed or canceled test or an aborted suite, any further test.
 - R-192 Where `--halt-on-failure` is given, a running test worker whose run has not had a failure (§ Outcomes and durations) finishes the test class it is on or, in a module that sets `testBatchFrameworkTasks`, every test class it was given.
 - R-174 `scalatest/test` does not start any process to run the tests of a selected test module that has no test class to run.
@@ -330,10 +331,11 @@ Requirements:
 
 ### A test module that `scalatest/test` cannot run
 
-A *test module that `scalatest/test` cannot run* is either of:
+A *test module that `scalatest/test` cannot run* is one that its check (§ Running the tests) finds to be any of:
 
 - a test module that does not test with the release of this fork that the Mill plugin belongs to, such as one that tests with MUnit, uTest, upstream ScalaTest 3.2.20 or another release of this fork;
-- a Scala.js test module whose JS environment is not `NodeJs` or `JsDom`.
+- a Scala.js test module whose JS environment is not `NodeJs` or `JsDom`;
+- a test module whose `testArgsDefault` has an argument that ScalaTest does not recognise.
 
 Requirements:
 

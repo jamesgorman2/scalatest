@@ -4,7 +4,7 @@ Scale: feature.
 
 ## Summary
 
-`scalatest/test` runs the tests of every selected test module, even after one has failed. On a large build, a developer who only needs to know that something is broken waits for every other test. `--halt-on-failure` makes `scalatest/test` start no further module's tests or test class once it knows of a failure, and show what did not start.
+`scalatest/test` runs the tests of every selected test module, even after one has failed. On a large build, a developer who only needs to know that something is broken waits for every other test. `--halt-on-failure` makes `scalatest/test` start no further module's tests or test class once it knows of a failure, start no further test in a test class that has failed, and show what did not start.
 
 ## Plan
 
@@ -21,9 +21,11 @@ Scale: feature.
 These terms are used throughout:
 
 - `scalatest/test` *halts on failure* where it is given `--halt-on-failure`, or where the `ConsolidatedTest` module that runs it sets `.haltOnFailure`.
-- `scalatest/test` *has halted* once it halts on failure and has learned of a failure. It learns of a failed test when the test's run reports the failure, not when the test's module ends. It learns of a failed check once every selected module has been checked. Where a check finds a module that `scalatest/test` cannot run, `scalatest/test` does not halt. It refuses the module once every selected module has been checked, as it does without `--halt-on-failure`.
+- `scalatest/test` *has halted* once it halts on failure and has learned of a failure. `scalatest/test` learns of a failed test when the test's run reports the failure, not when the test's module ends. `scalatest/test` learns of a failed check once every selected module has been checked. Where `scalatest/test` refuses a module, `scalatest/test` does not halt, even where the check of another module has failed.
 - A *failure* is anything that makes a node of the consolidated output fail, such as a failed or canceled test, an aborted suite, a test worker that dies, a module that does not compile, or a check that fails.
-- A *check* is what `scalatest/test` does for each selected test module before any test starts, to find whether it can run the module. A check *fails* where it ends in an error, such as a dependency that does not resolve.
+- A *check* is what `scalatest/test` does for each selected test module before any test starts, to find whether it can run the module's tests. A check *fails* only where it ends in an error without finding whether `scalatest/test` can run the module's tests, such as where a dependency of the module does not resolve.
+- `scalatest/test` *cannot run* a selected test module where the module's check finds one of the reasons that `mill-plugin/README.md` § Module selectors lists, such as an argument in the module's `testArgsDefault` that ScalaTest does not recognise.
+- `scalatest/test` *refuses* each module that it cannot run, once every selected module has been checked, whether or not `scalatest/test` halts on failure. `scalatest/test` then fails before any test starts, names each refused module, and does not produce any consolidated output.
 - A test class *has failed* once it has reported a failed or canceled test, or once it or a suite nested in it has aborted.
 - A test worker *has stopped recording* where it can record nothing more of its run although the run has not ended. A test worker stops recording in two cases:
   - ScalaTest cannot read the structure of a test class that is about to start, which is its nested suites, scopes, tests and tags, as where the class's `nestedSuites` method throws;

@@ -172,9 +172,9 @@ Feature: Halting on failure
       Given Priya is running `scalatest/test` on `api.test` and `tool.test`, halting on failure
 
     Scenario: S-016 A module that `scalatest/test` cannot run is refused even where another check has failed
-      Given the check of `tool.test` has found that `scalatest/test` cannot run it
-      And `api.test` has not been checked
-      When the check of `api.test` fails
+      Given the check of `api.test` has failed
+      And `tool.test` has not been checked
+      When the check of `tool.test` finds that `scalatest/test` cannot run it
       Then `scalatest/test` should refuse `tool.test`, naming `api.test` as a module that cannot start
       But `scalatest/test` should not produce any consolidated output
 
@@ -357,6 +357,7 @@ Feature: A test worker in which a test class fails
 | R-186 | S-008, S-009, S-010, S-018, S-019, S-027, S-028, S-029, S-031, S-034, S-035, FR-002, FR-004, FR-007 |
 | R-188 | S-009, S-031 |
 | R-189 | S-030 |
-| R-190 | S-003, S-007, S-016, S-022, S-037 |
+| R-190 | S-003, S-007, S-022 |
 | R-191 | S-020, S-021, S-023, S-025, S-026, S-032, FR-006 |
 | R-192 | S-003, S-007 |
+| R-193 | S-016, S-037 |
