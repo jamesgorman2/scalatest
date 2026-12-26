@@ -14,6 +14,7 @@ import org.scalatest.consolidation.testresults.state.ConsolidationState
 import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
 import org.scalatest.consolidation.testresults.state.ModuleState
 import org.scalatest.consolidation.testresults.state.ModuleStateBuilder
+import org.scalatest.events.TestClassName
 import org.scalatest.mill.InMemoryJvmTestModule.Launch
 import org.scalatest.mill.arguments.RunArguments
 import org.scalatest.mill.eventlog.EventLogReader
@@ -98,10 +99,10 @@ private[mill] final class InMemoryJvmTestModule(
 
     val directory: os.Path = folder / work.outputDirectory / s"worker-$index"
 
-    def launch(eventLogFile: os.Path, output: RunnerOutputCapture, onStart: () => Unit): Future[WorkerExit] = {
-      if (workerCaptured) onStart()
-      launch(eventLogs(eventLogFile))
-    }
+    def launch(eventLogFile: os.Path, output: RunnerOutputCapture, onStart: () => Boolean): Future[WorkerExit] =
+      if (workerCaptured && !onStart()) Future.successful(WorkerExit.NotStarted) else launch(eventLogs(eventLogFile))
+
+    def testClassesTaken: Set[TestClassName] = work.testClasses.toSet
   }
 }
 

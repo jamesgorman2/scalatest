@@ -62,22 +62,30 @@ private[mill] object ScalaTestWorker {
   /**
    * Launch a worker. A launch that throws gives a worker that has failed.
    *
-   * @param module the worker's module
-   * @param id     the worker's fork group, and its index within that fork group
-   * @param reader the reader of the worker's event log
-   * @param output the capture of the worker's output
-   * @param launch launch the worker, calling the function it is given when the worker's process starts
+   * @param module   the worker's module
+   * @param id       the worker's fork group, and its index within that fork group
+   * @param reader   the reader of the worker's event log
+   * @param output   the capture of the worker's output
+   * @param mayStart whether the worker may start. Read just before its process starts.
+   * @param launch   launch the worker, calling the function it is given just before the worker's process starts. That
+   *                 function gives whether the worker may start.
    */
   def start(
-    module: ModuleStateBuilder,
-    id:     Worker,
-    reader: EventLogReader,
-    output: RunnerOutputCapture,
-  )(launch: (() => Unit) => Future[WorkerExit]): ScalaTestWorker = {
+    module:   ModuleStateBuilder,
+    id:       Worker,
+    reader:   EventLogReader,
+    output:   RunnerOutputCapture,
+    mayStart: () => Boolean,
+  )(launch: (() => Boolean) => Future[WorkerExit]): ScalaTestWorker = {
     // Reading starts with the worker, so a worker that Mill has not yet scheduled does not hold a thread.
+    def startReadingWhereAllowed(): Boolean = {
+      val starts = mayStart()
+      if (starts) reader.start()
+      starts
+    }
     val exit =
       try {
-        launch(() => reader.start())
+        launch(() => startReadingWhereAllowed())
       } catch {
         // `NonFatal` does not match a `LinkageError`, which a launch throws where Mill's methods differ from those compiled against.
         case thrown @ (NonFatal(_) | _: LinkageError) => Future.failed(thrown)

@@ -46,18 +46,23 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
 
     /** Start the worker, whose process starts, then does what `launch` does. */
     def start(launch: => Future[WorkerExit]): ScalaTestWorker =
-      ScalaTestWorker.start(module, workerOf(1), reader, output) { onStart =>
+      ScalaTestWorker.start(module, workerOf(1), reader, output, mayStart = () => true) { onStart =>
         onStart()
         launch
       }
 
     def startWithoutMillStartingItsProcess(launch: => Future[WorkerExit]): ScalaTestWorker =
-      ScalaTestWorker.start(module, workerOf(1), reader, output)(_ => launch)
+      ScalaTestWorker.start(module, workerOf(1), reader, output, mayStart = () => true)(_ => launch)
+
+    def startWhereItMayNot(): ScalaTestWorker =
+      ScalaTestWorker.start(module, workerOf(1), reader, output, mayStart = () => false) { onStart =>
+        Future.successful(if (onStart()) WorkerExit.WithResult else WorkerExit.NotStarted)
+      }
 
     /** Start the worker, and give what Mill calls when it later starts the worker's process. */
-    def startWithMillStartingItsProcessLater(launch: => Future[WorkerExit]): (ScalaTestWorker, () => Unit) = {
-      val millStartsProcess = new AtomicReference[() => Unit](() => ())
-      val worker = ScalaTestWorker.start(module, workerOf(1), reader, output) { onStart =>
+    def startWithMillStartingItsProcessLater(launch: => Future[WorkerExit]): (ScalaTestWorker, () => Boolean) = {
+      val millStartsProcess = new AtomicReference[() => Boolean](() => true)
+      val worker = ScalaTestWorker.start(module, workerOf(1), reader, output, mayStart = () => true) { onStart =>
         millStartsProcess.set(onStart)
         launch
       }
@@ -308,6 +313,15 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
         exit.success(WorkerExit.WithResult)
         fixture.awaitEnd(worker)
         fixture.runsAdded shouldBe 1
+      }
+    }
+
+    "it may not start" should {
+      "start no event log reader, adding neither a run nor a failure" in {
+        val fixture = new WorkerFixture(InMemoryEventLogFile.holding(completedRun))
+        fixture.awaitEnd(fixture.startWhereItMayNot())
+        fixture.runsAdded shouldBe 0
+        fixture.state.failed shouldBe false
       }
     }
 

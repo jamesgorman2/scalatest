@@ -2,6 +2,7 @@ package org.scalatest.mill.workers
 
 import mill.api.{Result, TaskCtx}
 import org.scalatest.consolidation.{RunnerArgument, Worker, WorkerIndex}
+import org.scalatest.events.TestClassName
 import org.scalatest.mill.output.RunnerOutputCapture
 
 import scala.concurrent.{ExecutionContext, Future}
@@ -12,7 +13,7 @@ private[mill] trait WorkerProvider {
   def workersFor(work: ForkGroupWork): Seq[WorkerLauncher]
 }
 
-/** A worker that has not started. */
+/** Launches one worker. */
 private[mill] trait WorkerLauncher {
 
   def worker: Worker
@@ -21,13 +22,17 @@ private[mill] trait WorkerLauncher {
   def directory: os.Path
 
   /**
-   * Start the worker. Where Mill would not fork it, run it to its end before returning.
+   * Start the worker, unless `onStart` refuses. Where Mill would not fork it, run it to its end before returning.
    *
    * @param eventLogFile the file that the worker writes its events to
    * @param output       the capture that takes the output of the worker's process
-   * @param onStart      called on the thread that starts the worker's process, before the process starts
+   * @param onStart      called on the thread that starts the worker's process, before the worker takes a test class and its
+   *                     process starts. Gives whether the worker may start. Where it may not, the exit is `NotStarted`.
    */
-  def launch(eventLogFile: os.Path, output: RunnerOutputCapture, onStart: () => Unit): Future[WorkerExit]
+  def launch(eventLogFile: os.Path, output: RunnerOutputCapture, onStart: () => Boolean): Future[WorkerExit]
+
+  /** The test classes that the worker took, none where it did not start. Complete only once the worker has ended. */
+  def testClassesTaken: Set[TestClassName]
 }
 
 private[mill] object WorkerProvider {
@@ -66,7 +71,7 @@ private[mill] object WorkerProvider {
 
       val directory: os.Path = if (forksWorkers) groupDirectory / s"worker-${PaddedIndex.of(index, count)}" else groupDirectory
 
-      def launch(eventLogFile: os.Path, output: RunnerOutputCapture, onStart: () => Unit): Future[WorkerExit] = {
+      def launch(eventLogFile: os.Path, output: RunnerOutputCapture, onStart: () => Boolean): Future[WorkerExit] = {
         val workerCtx = new WorkerTaskCtx(ctx, output, onStart)
         def joinQueue() =
           inputs
@@ -81,9 +86,13 @@ private[mill] object WorkerProvider {
               work.label.value,
               index,
             )
-        val (_, exit) = if (forksWorkers) joinQueue() else workerCtx.runOnThisThread(joinQueue())
-        exit.map((_, _, processResult) => processResult.fold(WorkerExit.NotStarted)(exitOf))(using ExecutionContext.parasitic)
+        workerCtx.exitUnlessRefused {
+          val (_, exit) = if (forksWorkers) joinQueue() else workerCtx.runOnThisThread(joinQueue())
+          exit.map((_, _, processResult) => processResult.fold(WorkerExit.NotStarted)(exitOf))(using ExecutionContext.parasitic)
+        }
       }
+
+      def testClassesTaken: Set[TestClassName] = new WorkerClaims(directory).testClassesTaken
     }
   }
 
@@ -118,19 +127,27 @@ private[mill] object WorkerProvider {
 
       val worker: Worker = Worker(work.forkGroup, WorkerIndex(0))
 
-      def launch(eventLogFile: os.Path, output: RunnerOutputCapture, onStart: () => Unit): Future[WorkerExit] = {
+      @volatile private var hasStarted: Boolean = false
+
+      def launch(eventLogFile: os.Path, output: RunnerOutputCapture, onStart: () => Boolean): Future[WorkerExit] = {
         val workerCtx = new WorkerTaskCtx(ctx, output, onStart)
-        def runProcess(): WorkerExit =
+        def runProcess(): WorkerExit = {
+          hasStarted = true
           exitOf(
             inputs
               .testModuleUtil(arguments ++ RunnerArgument.forEventLogFile(eventLogFile.toNIO), workerCtx)
               .callTestRunnerSubprocess(directory, resultLog, Left(work.testClasses.map(_.value)), () => ())(using workerCtx)
           )
-        if (forksWorkers)
-          workerCtx.fork.async(directory, work.label.value, "", priority = -1)(_ => runProcess())(using workerCtx)
-        else
-          workerCtx.runOnThisThread(Future.successful(runProcess()))
+        }
+        workerCtx.exitUnlessRefused {
+          if (forksWorkers)
+            workerCtx.fork.async(directory, work.label.value, "", priority = -1)(_ => runProcess())(using workerCtx)
+          else
+            workerCtx.runOnThisThread(Future.successful(runProcess()))
+        }
       }
+
+      def testClassesTaken: Set[TestClassName] = if (hasStarted) work.testClasses.toSet else Set.empty
     }
   }
 
