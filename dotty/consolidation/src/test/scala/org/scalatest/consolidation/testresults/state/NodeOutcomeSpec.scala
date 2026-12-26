@@ -184,18 +184,18 @@ final class NodeOutcomeSpec extends AnyWordSpec with should.Matchers with StateB
     }
 
     "its run halted on a failure" should {
-      "be not run because of the halt where it has not started, though the worker died and nothing recorded how its suite or run ended" in {
+      "be not run, with the reason halt on failure, where it has not started, though its worker died without recording how its suite or run ended" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, addsFailsAndHaltsTheRun).end()
         consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeOutcome.NotRun(NotRunReason.HaltOnFailure))
       }
-      "be not run because of the halt where it has not started, and its module ended before its run" in {
+      "be not run, with the reason halt on failure, where it has not started and its module ended before its run" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, addsFailsAndHaltsTheRun)
         consolidation.module(core).end()
         consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeOutcome.NotRun(NotRunReason.HaltOnFailure))
       }
-      "be not run because of the halt where it has not started, and its top-level suite was running for a second time" in {
+      "be not run, with the reason halt on failure, where it has not started and its top-level suite was running for a second time" in {
         val consolidation = started()
         runOfCoreGiven(
           consolidation,

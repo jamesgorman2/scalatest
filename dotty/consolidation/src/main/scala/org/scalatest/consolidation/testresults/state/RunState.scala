@@ -41,8 +41,8 @@ import java.time.Duration
  * @param ranNoneOfItsAssignedTestClasses true where the run has assigned test classes, and none of them is the class
  *                                        of a suite in the run's event stream
  *
- * @param testClassesNotRun               the test classes that the run recorded as not run by it, because it had halted
- *                                        on a failure, ordered by class name. Another run of the module can have run them.
+ * @param testClassesNotRun               the test classes that the run recorded as not run because it had halted on a
+ *                                        failure, ordered by class name. Another run of the module can have run them.
  *
  * @param complete                        true once the run has ended, with or without a closing event
  */

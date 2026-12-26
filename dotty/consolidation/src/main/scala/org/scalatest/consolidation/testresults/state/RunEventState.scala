@@ -27,7 +27,7 @@ import org.scalatest.events.TestEventLogEvent
  * @param abort                    the run's first `RunAborted` event
  * @param outcome                  the outcome of the run's first `RunEnded` event
  * @param reportedTestResult       true where an event reported a test result
- * @param halt                     the run's halt on its first failure, where it halted on one
+ * @param halt                     what had ended when the run halted on its first failure, where it halted on one
  * @param testClassesNotRun        the test classes that the run passed over once it had halted
  */
 private[state] final case class RunEventState(

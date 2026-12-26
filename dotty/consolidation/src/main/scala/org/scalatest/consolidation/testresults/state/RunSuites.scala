@@ -40,9 +40,9 @@ private final case class OrderedChildren(inDeclaredOrder: Vector[StructureNode],
 private final case class BuiltNode[+A <: ExecutionNode](node: A, index: Option[ExecutionIndex], hasNodeNotClosed: Boolean)
 
 /**
- * What the suites that a node is in decide about the node's outcome.
+ * What the suites above a node decide about its outcome.
  *
- * @param aborted            the `SuiteAborted` of the nearest suite above the node that reported that it aborted
+ * @param aborted            the `SuiteAborted` of the nearest suite above the node to report one
  * @param topLevelOpenAtHalt true where the run halted on a failure before the node's top-level suite had ended
  */
 private final case class SuitesAround(aborted: Option[TestEvent.SuiteAborted], topLevelOpenAtHalt: Boolean) {
