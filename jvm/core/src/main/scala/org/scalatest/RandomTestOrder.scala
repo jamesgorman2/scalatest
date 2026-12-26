@@ -192,7 +192,7 @@ trait RandomTestOrder extends OneInstancePerTest { this: Suite =>
         val status = super.run(testName, newArgs)
         // Random shuffle the deferred suite list, before executing them.
         Random.shuffle(suiteRunQueue.asScala.toList).foreach {
-        case DeferredSuiteRun(_, _, statefulStatus) if registration.keepsWaitingFromStarting(newArgs.stopper) =>
+        case DeferredSuiteRun(_, _, statefulStatus) if registration.startsNothingMore(newArgs.stopper) =>
           statefulStatus.setCompleted()
         case DeferredSuiteRun(suite, testName, statefulStatus) =>
           val status = suite.run(Some(testName), newArgs.copy(runTestInNewInstance = true))

@@ -99,7 +99,10 @@ private[scalatest] abstract class SuiteRegistration {
   }
 
   // With the emitter off, ScalaTest 3.2.20 starts what a suite has already queued or chained, even after a stop.
-  final def keepsWaitingFromStarting(stopper: Stopper): Boolean = (this ne SuiteRegistration.none) && stopper.stopRequested
+  final def startsNothingMore(stopper: Stopper): Boolean = (this ne SuiteRegistration.none) && stopper.stopRequested
+
+  final def startAfter(previous: Status, stopper: Stopper)(start: => Status): Status =
+    previous.thenRunUnless(startsNothingMore(stopper))(start)
 
   final def argsOfTest(testName: String, args: Args): Args = {
     val reporter = reporterOfTest(testName, args.reporter)

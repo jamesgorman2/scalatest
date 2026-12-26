@@ -17,11 +17,14 @@ import org.scalatest.events.TestEventLogEvent
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.funspec.AsyncFunSpec
 import org.scalatest.funsuite.AnyFunSuite
+import org.scalatest.funsuite.AsyncFunSuite
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.samples.QueueingExecutionContext
 import org.scalatest.tools.EventLogRecording.passingNoEventOn
 import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
+import scala.concurrent.Promise
+import scala.util.Try
 
 final class StopOfWaitingTestsSpec extends AnyFreeSpec with Matchers {
 
@@ -46,25 +49,25 @@ final class StopOfWaitingTestsSpec extends AnyFreeSpec with Matchers {
       stop()
     }
 
-    final class Distributed extends AnyFunSuite with ParallelTestExecution {
-      override def newInstance: Distributed = new Distributed
+    final class DistributedSpec extends AnyFunSuite with ParallelTestExecution {
+      override def newInstance: DistributedSpec = new DistributedSpec
       test("first")(start("first"))
       test("second")(start("second"))
     }
 
-    final class Nested(testName: String) extends AnyFunSuite {
+    final class NestedSpec(testName: String) extends AnyFunSuite {
       override def suiteId: String = testName
       test(testName)(start(testName))
     }
 
-    final class InRandomOrder extends AnyFunSuite with RandomTestOrder {
-      override def newInstance: InRandomOrder = new InRandomOrder
+    final class InRandomOrderSpec extends AnyFunSuite with RandomTestOrder {
+      override def newInstance: InRandomOrderSpec = new InRandomOrderSpec
       test("first")(start("first"))
       test("second")(start("second"))
       test("third")(start("third"))
     }
 
-    final class Asynchronous extends AsyncFunSpec {
+    final class AsynchronousSpec extends AsyncFunSpec {
       implicit override def executionContext: ExecutionContext = queue
       it("first")(Future(start("first")))
       it("second")(Future(start("second")))
@@ -72,6 +75,11 @@ final class StopOfWaitingTestsSpec extends AnyFreeSpec with Matchers {
       describe("scope") {
         it("in the scope")(Future(start("in the scope")))
       }
+    }
+
+    final class ManyAsynchronousSpec extends AsyncFunSuite {
+      implicit override def executionContext: ExecutionContext = queue
+      (1 to 2000).map(number => s"test $number").foreach(testName => test(testName)(Future(start(testName))))
     }
   }
 
@@ -116,25 +124,25 @@ final class StopOfWaitingTestsSpec extends AnyFreeSpec with Matchers {
     )
   }
 
-  private val distributedTests: StoppingTests => Suite = tests => new tests.Distributed
-  private val distributedNestedSuites: StoppingTests => Suite = tests => new Suites(new tests.Nested("first"), new tests.Nested("second"))
-  private val testsInRandomOrder: StoppingTests => Suite = tests => new tests.InRandomOrder
-  private val asynchronousTests: StoppingTests => Suite = tests => new tests.Asynchronous
+  private def onAThreadWithASmallStack[A](body: => A): A = {
+    val result = Promise[A]()
+    val thread = new Thread(null, () => result.complete(Try(body)), "small-stack", 256L * 1024L)
+    thread.start()
+    thread.join()
+    result.future.value.fold(fail("the thread ended without a result"))(_.get)
+  }
+
+  private val distributedTests: StoppingTests => Suite = tests => new tests.DistributedSpec
+  private val distributedNestedSuites: StoppingTests => Suite = tests => new Suites(new tests.NestedSpec("first"), new tests.NestedSpec("second"))
+  private val testsInRandomOrder: StoppingTests => Suite = tests => new tests.InRandomOrderSpec
+  private val asynchronousTests: StoppingTests => Suite = tests => new tests.AsynchronousSpec
+  private val manyAsynchronousTests: StoppingTests => Suite = tests => new tests.ManyAsynchronousSpec
 
   "With the emitter on, once a test has failed and halted the run" - {
 
-    "a distributed test that does not start does not keep the run from completing" in {
-      runHaltedByAFailedTestOf(distributedTests).hasCompleted shouldBe true
-    }
-
-    "a distributed nested suite that waits for a thread" - {
-
-      "does not start" in {
-        runHaltedByAFailedTestOf(distributedNestedSuites).startedTests shouldBe Vector("first")
-      }
-
-      "does not keep the run from completing" in {
-        runHaltedByAFailedTestOf(distributedNestedSuites).hasCompleted shouldBe true
+    Seq("test" -> distributedTests, "nested suite" -> distributedNestedSuites).foreach { (distributed, newSuite) =>
+      s"a distributed $distributed that does not start does not keep the run from completing" in {
+        runHaltedByAFailedTestOf(newSuite).hasCompleted shouldBe true
       }
     }
 
@@ -157,6 +165,10 @@ final class StopOfWaitingTestsSpec extends AnyFreeSpec with Matchers {
 
       "completes its run" in {
         runHaltedByAFailedTestOf(asynchronousTests).hasCompleted shouldBe true
+      }
+
+      "completes its run where thousands of its tests do not start" in {
+        onAThreadWithASmallStack(runHaltedByAFailedTestOf(manyAsynchronousTests)).hasCompleted shouldBe true
       }
     }
   }

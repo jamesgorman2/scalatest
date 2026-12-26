@@ -41,18 +41,21 @@ Such a suite marks itself registered before it registers, so only the first call
 </learning>
 
 <learning>
-date: 2026-11-14
+date: 2026-12-26
 ---
 `Runner.run` never returns where a stop is requested while a suite it has not started remains. `SuiteRunner.run` starts nothing once `stopper.stopRequested` is true, and never completes the `ScalaTestStatefulStatus` of the suite that the stop keeps from starting. `Runner` waits on that status: in `status.waitUntilCompleted()` when it runs suites one after another, and on the `CompositeStatus` of all suites under `-P`.
 
 This holds only:
 
 - with the emitter off; or
-- with the emitter on, where the thread that runs or distributes the suite or test has no invocation context. `Runner`'s own thread has none, nor has a thread that a test or suite starts itself.
+- with the emitter on, where the thread that runs or distributes the suite or test has no invocation context. These have none:
+  - `Runner`'s own thread;
+  - a thread that a test or suite starts itself;
+  - a thread that runs a `DiscoverySuite`, which `Runner` makes for `-w` and `-m`. `Runner` clears the context for it, so under `-P` the suites it distributes have none.
 
-Otherwise `SuiteRunner.run` completes the status. `ConcurrentDistributor` carries the context of the thread that distributes to the pool's thread, so a test or nested suite that a suite distributes from its own run always gets a completed status.
+Otherwise `SuiteRunner.run` completes the status. `ConcurrentDistributor` carries the context of the thread that distributes to the pool's thread, so a test or nested suite that a suite distributes from its own run gets a completed status wherever that run has an invocation context.
 
-A run of one suite that requests a stop does return, with `RunStopped`. To test what a suite skipped after a stop does, drive `SuiteRunner` or `ConcurrentDistributor` directly with a `Stopper` already asked to stop.
+A run of one suite that requests a stop does return, with `RunStopped`, unless it distributed a test or nested suite that the stop keeps from starting and whose status never completes. To test what a suite skipped after a stop does, drive `SuiteRunner` or `ConcurrentDistributor` directly with a `Stopper` already asked to stop.
 </learning>
 
 <learning>

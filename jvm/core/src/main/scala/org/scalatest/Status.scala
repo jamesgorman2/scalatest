@@ -17,6 +17,7 @@ package org.scalatest
 
 import scala.collection.GenSet
 import java.io.Serializable
+import scala.collection.mutable.Queue
 import scala.concurrent.{ExecutionException, Future, Promise}
 import scala.util.{Try, Success, Failure}
 
@@ -217,13 +218,17 @@ sealed trait Status { thisStatus =>
    * @param status A <code>Status</code>-producing by-name function to invoke after this <code>Status</code> has completed.
    * @return a <code>Status </code> that represents the status of executing the by-name function passed to this method.
    */
-  final def thenRun(f: => Status): Status = {
+  final def thenRun(f: => Status): Status = thenRunUnless(false)(f)
+
+  private[scalatest] final def thenRunUnless(isSkipped: => Boolean)(f: => Status): Status = {
     val returnedStatus = new ScalaTestStatefulStatus
     // Ignore the completion status of this Status, because regardless of whether it
     // represents a failure, we want to for sure run the next Status. For example, if
     // some test fails, we still want to run the next test.
     whenCompleted { _ =>
-      try {
+      if (isSkipped)
+        Status.completeUnnested(returnedStatus)
+      else try {
         val innerStatus = f
         innerStatus.whenCompleted { tri =>
           tri match {
@@ -417,6 +422,24 @@ private[scalatest] object Status {
         f(result)
     }
   }
+
+  private val waitingToComplete = new ThreadLocal[Option[Queue[ScalaTestStatefulStatus]]] {
+    override def initialValue(): Option[Queue[ScalaTestStatefulStatus]] = None
+  }
+
+  // Completing a status runs its callbacks, and one of them can complete the next status of a chain. Here that next status
+  // waits until those callbacks return, so that a long chain with nothing left to run does not overflow the stack.
+  def completeUnnested(status: ScalaTestStatefulStatus): Unit =
+    waitingToComplete.get match {
+      case Some(statuses) => statuses.enqueue(status)
+      case None =>
+        val statuses = Queue(status)
+        waitingToComplete.set(Some(statuses))
+        try {
+          while (statuses.nonEmpty) statuses.dequeue().setCompleted()
+        }
+        finally waitingToComplete.set(None)
+    }
 }
 
 /**
