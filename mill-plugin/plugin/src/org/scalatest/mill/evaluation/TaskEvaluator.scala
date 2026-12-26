@@ -16,7 +16,6 @@ private[mill] trait TaskEvaluator {
 
 extension (evaluated: EvaluatedTasks[Task[?]]) {
 
-  /** Give a task's result, as `EvaluatedTasks.resultOf` does, with the type of the task's value. */
   // Mill keeps every task's value as `Any`; the task's own type says what that value is.
   private[mill] def typedResultOf[V](task: Task[V]): TaskResult[V] = evaluated.resultOf(task).asInstanceOf[TaskResult[V]]
 }

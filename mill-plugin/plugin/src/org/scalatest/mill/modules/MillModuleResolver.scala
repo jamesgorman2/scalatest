@@ -4,11 +4,7 @@ import mill.api.{Evaluator, Result, SelectMode}
 
 private[mill] object MillModuleResolver {
 
-  /**
-   * Resolve module selectors with Mill's evaluator.
-   *
-   * @param selectedModule give the selected module for a test module that a selector resolves to
-   */
+  /** @param selectedModule give the selected module for a test module that a selector resolves to */
   def from(evaluator: Evaluator, selectedModule: ScalaTestModule => SelectedModule): ModuleResolver =
     selector =>
       evaluator.resolveModulesOrTasks(Seq(selector.toString), SelectMode.Multi) match {
