@@ -25,8 +25,8 @@ import scala.util.control.NonFatal
  * @param workerCharset  the charset of the workers' output
  * @param eventLogReader give the reader of an event log file, which adds a run once the file exists
  * @param awaitExit      call the function it is given, which waits for the next worker to exit and gives that worker
- * @param hasHalted      whether `scalatest/test` has halted. Where it has before the module's workers start, they do not
- *                       start, and the module ends as `RunnableModule.testRun` states.
+ * @param hasHalted      whether `scalatest/test` has halted. `RunnableModule.testRun` states what then happens to the
+ *                       module.
  */
 private[mill] final class JvmTestModuleRunner(
   moduleName:     ModuleName,
@@ -57,7 +57,7 @@ private[mill] final class JvmTestModuleRunner(
     if (haltedFirst && !hasFailed) module.endAsNotRun() else module.end()
   }
 
-  /** Plan the module's work and run its tests. Give whether `scalatest/test` halted first, so that no worker started. */
+  /** Plan the module's work and run its tests. Give whether it started no worker because `scalatest/test` had halted. */
   private def planAndRunTests(): Boolean =
     workPlanner.plan(module) match {
       case Left(failure) =>

@@ -114,7 +114,7 @@ private[mill] final class InMemoryTestWorker(
   /** Let the worker exit without another step, whatever it has left to run. */
   def exitNow(): Unit = exitAs(if (hasStarted) WorkerExit.WithResult else WorkerExit.NotStarted)
 
-  /** Let the process of the worker, which has started, die. */
+  /** Let the worker die. It must have started. */
   def die(): Unit = {
     require(hasStarted, s"the worker of $directory has not started")
     exitAs(WorkerExit.WithoutResult)

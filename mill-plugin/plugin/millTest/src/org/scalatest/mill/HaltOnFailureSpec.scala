@@ -9,7 +9,7 @@ import org.scalatest.matchers.should
 final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers {
 
   /**
-   * What happens to `core.test` before the tests of `web.test` start.
+   * What happens to `core.test` while the tests of `web.test` have not started.
    *
    * @param coreTest      `core.test`, as the example needs it
    * @param testArguments the `--` that the user types after the module selectors, and what follows it

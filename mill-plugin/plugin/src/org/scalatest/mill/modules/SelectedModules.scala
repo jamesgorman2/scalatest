@@ -13,7 +13,7 @@ private[mill] type ModuleTasks = Map[ModuleName, Seq[Task[?]]]
  * @param consolidationBuilder the consolidation that takes the modules' results
  * @param moduleRunChecker     check which modules can run
  * @param moduleRunner         run the tests of the modules that can run
- * @param haltOnFailure        whether any module's failed check stops every module's tests
+ * @param haltOnFailure        whether no module's tests start once any module's check has failed
  * @param modules              the modules, sorted by name
  */
 private[mill] final class SelectedModules(

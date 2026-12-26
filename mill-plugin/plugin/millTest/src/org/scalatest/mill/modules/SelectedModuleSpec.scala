@@ -14,9 +14,9 @@ import org.scalatest.mill.evaluation.MillTaskEvaluator
 final class SelectedModuleSpec extends AnyFreeSpec with should.Matchers {
 
   "The task that runs a selected module's tests" - {
-    "where `scalatest/test` has halted before it starts" - {
+    "where `scalatest/test` has halted before the task starts" - {
       "ends the module as not run" in {
-        // Discovery throws, so a task that missed the halt would fail the module, and would start no process.
+        // Discovery throws, so a task that ignored `hasHalted` would fail the module without starting a process.
         SampleBuild.within(new BuildWhoseLibTestDiscoveryThrows(_)) { build =>
           val consolidation = SelectedModulesConsolidation.start(Nil)
           build.withEvaluator() { evaluator =>

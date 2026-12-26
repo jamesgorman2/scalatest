@@ -101,7 +101,7 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
     }
 
     "where Mill's evaluation of the modules' checks throws" - {
-      "fails the root with what the evaluation threw, and each module as not run, and writes the consolidated output" in {
+      "fails the root with what the evaluation threw, and each module because its tests did not run, and writes the consolidated output" in {
         SampleBuild.within(new BuildWhoseCoreTestsCheckThrows(_, new OutOfMemoryError("Java heap space"))) { build =>
           val run = build.scalatestTest("app.test", "core.test", "-fJ", "report.json")
 

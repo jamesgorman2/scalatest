@@ -24,7 +24,7 @@ final class TestsStartedAfterAFailureSpec extends AnyFreeSpec with should.Matche
     }
 
   "`scalatest/test`, halting on failure," - {
-    "where a module compiles once it has halted" - {
+    "where it has halted before a module compiles" - {
       "does not start that module's tests" in {
         withHeldTestRunsOf(coreTest, webTest) { build =>
           build.failFirstTest(coreTest.name)

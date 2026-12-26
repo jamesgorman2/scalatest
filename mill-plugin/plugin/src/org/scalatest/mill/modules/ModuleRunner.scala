@@ -9,7 +9,7 @@ import org.scalatest.mill.evaluation.{TaskEvaluator, TaskResult}
 /**
  * @param taskEvaluator evaluate the runs. With fail-fast on, it stops dispatching runs once one fails.
  * @param consolidation the consolidation that takes the modules' results
- * @param haltOnFailure whether a failure stops the tests of each module that has not started
+ * @param haltOnFailure whether `scalatest/test` starts no further module's tests once it knows of a failure
  */
 private[mill] final class ModuleRunner(taskEvaluator: TaskEvaluator, consolidation: ConsolidationStateBuilder, haltOnFailure: HaltOnFailure) {
 
@@ -20,7 +20,7 @@ private[mill] final class ModuleRunner(taskEvaluator: TaskEvaluator, consolidati
    * the evaluation throws, give what it threw as a `Left`, and do not attach a reason to the modules that did not run.
    *
    * A failure after a module has ended goes to the root, and leaves the module's outcome as it is. A module whose tests had
-   * not started when `scalatest/test` halted ends as not run, with the exceptions that [[RunnableModule.testRun]] states.
+   * not started when `scalatest/test` halted ends as not run, except as [[RunnableModule.testRun]] states.
    *
    * @param modules         the modules to run
    * @param capturingLogger give the logger that captures the output of each module's tasks
