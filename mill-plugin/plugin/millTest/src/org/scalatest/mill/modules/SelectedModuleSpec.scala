@@ -19,7 +19,7 @@ import org.scalatest.mill.evaluation.MillTaskEvaluator
 final class SelectedModuleSpec extends AnyFreeSpec with should.Matchers {
 
   "The task that runs a selected module's tests" - {
-    "lays out the queues in the module's output directory" in {
+    "lays out the queues in the module directory" in {
       SampleBuild.within(new BuildWithOneSuite(_)) { build =>
         build.withEvaluator() { evaluator =>
           val taskEvaluator = new MillTaskEvaluator(evaluator)

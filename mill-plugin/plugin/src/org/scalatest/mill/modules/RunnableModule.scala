@@ -12,7 +12,7 @@ private[mill] trait RunnableModule {
   /** The module's own tasks, as in [[SelectedModule.tasks]]. */
   def tasks: Seq[Task[?]]
 
-  /** The folder of the files of the module's test workers, which holds the queues of its fork groups. */
+  /** The module directory. It holds the files of the module's test workers and the queues of its fork groups. */
   def outputDirectory: os.Path
 
   /**

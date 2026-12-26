@@ -78,8 +78,8 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "another module lays out its queues while a failure is draining the queues" should {
-      "start no worker of that module" in {
+    "another module lays out its queues while `scalatest/test` drains the queues after a failure" should {
+      "start no worker of the other module" in {
         TemporaryFolder.within("module-runner") { outputDirectory =>
           val threads = new SteppedThreads
           var hasHalted: () => Boolean = () => false

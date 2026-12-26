@@ -144,7 +144,8 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
             testClassesRunningIn(build, apiTest) shouldBe Set(orders)
 
             whenATestOfTheLedgerFails(build)
-            // `finish` ends the invoice's worker first, and then nothing shows that `core.test` waits for it after the failure.
+            // End the ledger's worker first, so that `core.test` has only the invoice's worker to wait for. `finish` would end
+            // the invoice's worker first.
             build.selectedModule(coreTest.name).workerRunning(ledger).runToEnd()
 
             theTestClassShouldFinish(build, module, testClass)
@@ -348,7 +349,10 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
     build.selectedModule(module.name).testClassesStarted should not contain testClass
   }
 
-  /** An in-memory test worker finishes each class that it starts, so only the output shows whether `scalatest/test` let it. */
+  /**
+   * An in-memory test worker finishes each class that it starts, so only the output shows whether `scalatest/test` let the
+   * class finish.
+   */
   private def theTestClassShouldFinish(build: InMemoryBuild, module: InMemoryTestModule, testClass: TestClassName): Unit = {
     Then(s"`${ testClass.value }` should finish")
     build.finish()

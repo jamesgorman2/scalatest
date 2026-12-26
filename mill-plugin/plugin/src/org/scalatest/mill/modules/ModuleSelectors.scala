@@ -11,8 +11,7 @@ private[mill] type ModuleResolver = ModuleSelectorArgument => Either[ModuleSelec
 
 /**
  * @param selectors      the module selectors, in the order given
- * @param haltOnFailure  whether `scalatest/test` starts no further module's tests, test worker or waiting test class once
- *                       it knows of a failure
+ * @param haltOnFailure  whether `scalatest/test` halts on failure
  * @param moduleResolver resolve each module selector
  */
 private[mill] final case class ModuleSelectors(

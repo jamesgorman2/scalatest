@@ -12,8 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * @param taskEvaluator evaluate the runs
  * @param consolidation the consolidation that takes the modules' results
- * @param haltOnFailure whether `scalatest/test` starts no further module's tests, test worker or waiting test class once it
- *                      knows of a failure
+ * @param haltOnFailure whether `scalatest/test` halts on failure
  * @param taskDrain     keep the waiting test classes of each module from starting
  */
 private[mill] final class ModuleRunner(
