@@ -62,7 +62,10 @@ final class ConsolidatedSchemaSpec extends AnyWordSpec with should.Matchers with
     for (
       (ending, outcomeAndReason) <- Vector(
         ("completed", ""),
-        ("aborted with the reason notRun", """"outcome":"aborted","reason":"notRun",""")
+        ("aborted with the reason haltOnFailure", """"outcome":"aborted","reason":"haltOnFailure","""),
+        ("is not run with the reason notRun", """"outcome":"notRun","reason":"notRun","""),
+        ("is not run with no reason", """"outcome":"notRun","""),
+        ("has the reason haltOnFailure with no outcome", """"reason":"haltOnFailure",""")
       )
     ) {
       s"refuse, in a module's contents, a suite node that $ending" in {
