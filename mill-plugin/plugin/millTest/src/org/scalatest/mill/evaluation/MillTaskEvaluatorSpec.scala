@@ -58,16 +58,17 @@ private final class BuildWithATaskHeldUntilAFailureIsSignalled(workspace: os.Pat
 
   val failureSignalled: CountDownLatch = new CountDownLatch(1)
 
-  private val heldIsRunning: CountDownLatch = new CountDownLatch(1)
+  private val heldTaskIsRunning: CountDownLatch = new CountDownLatch(1)
 
   def failureSignalledWhileHeld: T[Boolean] = Task {
-    heldIsRunning.countDown()
+    heldTaskIsRunning.countDown()
     failureSignalled.await(30, TimeUnit.SECONDS)
   }
 
-  // Succeeds where `failureSignalledWhileHeld` does not start, so that it cannot see a failure that came before it ran.
+  // Fails only once `failureSignalledWhileHeld` is running, so that a failure signalled before then cannot pass the
+  // test.
   def failing: T[Boolean] = Task {
-    if (heldIsRunning.await(30, TimeUnit.SECONDS)) Result.Failure("the disk is full") else Result.Success(true)
+    if (heldTaskIsRunning.await(30, TimeUnit.SECONDS)) Result.Failure("the disk is full") else Result.Success(true)
   }
 
   def downstreamOfFailing: T[Boolean] = Task { failing() }
