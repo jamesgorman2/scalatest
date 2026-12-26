@@ -15,16 +15,15 @@ import org.scalatest.mill.modules.ModuleSelectorFailure
 import org.scalatest.mill.modules.SelectedModule
 import org.scalatest.mill.output.OutputCapture
 import scala.annotation.tailrec
-import scala.util.Using
 
 /**
  * A build of several modules in which the real `ScalatestCommand` runs without Mill's evaluator and without a forked JVM.
  * Nothing in it goes on by itself: a test runs or fails each task, and steps each test worker, in the order that it
  * chooses. Every step returns once all that follows from it is over.
  */
-private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Seq[InMemoryTestModule]) extends AutoCloseable {
+private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Seq[InMemoryTestModule]) {
 
-  private val threads: SteppedThreads = new SteppedThreads
+  val threads: SteppedThreads = new SteppedThreads
 
   private val console: MillsConsole = new MillsConsole
 
@@ -89,20 +88,31 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
       case None =>
         evaluator.heldTasks.headOption match {
           case Some(task) => evaluator.run(task)
-          case None => nextTestWorker.runToEnd()
+          case None => testWorkersLeft.headOption.getOrElse(throw nothingLeftToRun).runToEnd()
         }
         finish()
     }
 
-  /** End `scalatest/test`, so that none of its threads outlives the test. */
-  def close(): Unit = if (hasStarted) finish()
+  /**
+   * End `scalatest/test`, so that none of its threads outlives the test. An error does not keep what is left from ending.
+   * Give each error, in order.
+   */
+  @tailrec
+  private def close(errors: Vector[Throwable] = Vector.empty): Seq[Throwable] = {
+    // Each step takes its task or its worker from what is left even where it throws, so this always ends.
+    val nextStep = evaluator.heldTasks.headOption
+      .map(task => () => evaluator.run(task))
+      .orElse(testWorkersLeft.headOption.map(worker => () => worker.exitNow()))
+    nextStep match {
+      case Some(step) => close(errors ++ InMemoryBuild.resultOf(step()).left.toOption)
+      case None => errors ++ Option.unless(threads.haveEnded)(nothingLeftToRun)
+    }
+  }
 
-  private def nextTestWorker: InMemoryTestWorker =
-    threads
-      .locked(selectedModules)
-      .flatMap(_.testWorkers)
-      .find(!_.hasExited)
-      .getOrElse(throw new IllegalStateException("scalatest/test has not ended, and no task or test worker is left to run"))
+  private def testWorkersLeft: Seq[InMemoryTestWorker] = threads.locked(selectedModules).flatMap(_.testWorkers).filterNot(_.hasExited)
+
+  private def nothingLeftToRun: IllegalStateException =
+    new IllegalStateException("scalatest/test has not ended, and no task or test worker is left to run")
 
   private def selectedModulesOf(selector: ModuleSelectorArgument, settings: SelectedModule.Settings): Either[ModuleSelectorFailure, Seq[SelectedModule]] = {
     val selected = modules.filter(_.name.value == selector.toString).map(new InMemorySelectedModule(_, settings, threads))
@@ -116,7 +126,23 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
 
 private[mill] object InMemoryBuild {
 
-  /** Make a build whose files are deleted, and whose `scalatest/test` has ended, once `test` ends. */
+  /**
+   * Make a build whose files are deleted, and whose `scalatest/test` has ended, once `test` ends. Throw the first error of
+   * the test and then of ending the build, with each later one as suppressed.
+   */
   def within[A](modules: InMemoryTestModule*)(test: InMemoryBuild => A): A =
-    TemporaryFolder.within("in-memory-build-")(workspace => Using.resource(new InMemoryBuild(workspace, modules))(test))
+    TemporaryFolder.within("in-memory-build-") { workspace =>
+      val build = new InMemoryBuild(workspace, modules)
+      // `Using.resource` would throw a fatal error of ending the build in place of the test's own failure.
+      val result = resultOf(test(build))
+      SteppedThreads.throwFirst(result.left.toSeq ++ build.close())
+      result.fold(throw _, identity)
+    }
+
+  private def resultOf[A](body: => A): Either[Throwable, A] =
+    try {
+      Right(body)
+    } catch {
+      case thrown: Throwable => Left(thrown)
+    }
 }

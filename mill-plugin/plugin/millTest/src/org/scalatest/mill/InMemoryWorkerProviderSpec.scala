@@ -3,16 +3,19 @@ package org.scalatest.mill
 import java.nio.charset.StandardCharsets
 import org.scalatest.Assertion
 import org.scalatest.consolidation.ForkGroup
+import org.scalatest.consolidation.ModuleName
 import org.scalatest.events.TestClassName
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.output.RunnerOutputCapture
 import org.scalatest.mill.workers.ForkGroupLabel
 import org.scalatest.mill.workers.ForkGroupWork
+import org.scalatest.mill.workers.ScalaTestWorker
 import org.scalatest.mill.workers.TaskDrain
 import org.scalatest.mill.workers.WorkPlan
 import org.scalatest.mill.workers.WorkerExit
 import org.scalatest.mill.workers.WorkerProvider
+import scala.concurrent.Future
 import scala.util.Success
 
 final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers {
@@ -29,28 +32,44 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
 
   private val batch: ProviderOf = (_, moduleDirectory, newWorker) => new InMemoryWorkerProvider.Batch(moduleDirectory, newWorker)
 
-  /** Provide the workers of a module with one fork group. Give the test the module's folder, and each worker with its source. */
-  private def withWorkers[A](providerOf: ProviderOf, testClasses: TestClassName*)(test: (os.Path, Seq[(InMemoryTestWorker, TestClassSource)]) => A): A =
+  private def withLaunchedWorkers[A](providerOf: ProviderOf, forkGroups: Seq[TestClassName]*)(test: (os.Path, Seq[InMemoryTestWorker]) => A): A =
     TemporaryFolder.within("in-memory-worker-provider") { moduleDirectory =>
       val threads = new SteppedThreads
-      var workers = Vector.empty[(InMemoryTestWorker, TestClassSource)]
-      val work = ForkGroupWork(ForkGroup.at(0), ForkGroupLabel.of(0, 1), os.sub, testClasses)
-      providerOf(
-        WorkPlan(Seq(work)),
+      val module = SelectedModulesConsolidation.start(Nil).module(ModuleName("core.test"))
+      var workers = Vector.empty[InMemoryTestWorker]
+      val plan = WorkPlan(forkGroups.zipWithIndex.map { (testClasses, position) =>
+        val folder = if (forkGroups.size == 1) os.sub else os.sub / s"group-$position"
+        ForkGroupWork(ForkGroup.at(position), ForkGroupLabel.of(position, forkGroups.size), folder, testClasses)
+      })
+      val provider = providerOf(
+        plan,
         moduleDirectory,
         (id, directory, source) => {
-          val worker = new InMemoryTestWorker(id, directory, source, testsOf = _ => Nil, threads, onExit = () => ())
-          workers :+= (worker, source)
-          worker
+          workers :+= new InMemoryTestWorker(id, directory, source, testsOf = _ => Nil, threads, onExit = () => ())
+          workers.last
         }
-      ).workersFor(work)
-      test(moduleDirectory, workers)
+      )
+      plan.forkGroups.foreach(provider.workersFor)
+      workers.foreach { worker =>
+        val reader = worker.eventLog.reader(() => module.addRun(Some(worker.worker)), hasExited = () => worker.hasExited)
+        ScalaTestWorker.start(module, worker.worker, reader, newOutput, mayStart = () => true)(launch(worker, _))
+      }
+      try {
+        test(moduleDirectory, workers)
+      } finally {
+        workers.filterNot(_.hasExited).foreach(_.exitNow())
+      }
     }
 
+  private def launch(worker: InMemoryTestWorker, tryStart: () => Boolean): Future[WorkerExit] =
+    worker.launch(worker.directory / "event-log.jsonl", newOutput, tryStart)
+
+  private def newOutput: RunnerOutputCapture = new RunnerOutputCapture(StandardCharsets.UTF_8)
+
   private def aRefusedWorkerShouldTakeNoTestClass(providerOf: ProviderOf): Assertion =
-    withWorkers(providerOf, ledger) { (_, workers) =>
-      val (worker, _) = workers.head
-      val exit = worker.launch(worker.directory / "event-log.jsonl", new RunnerOutputCapture(StandardCharsets.UTF_8), tryStart = () => false)
+    withLaunchedWorkers(providerOf, Seq(ledger)) { (_, workers) =>
+      val worker = workers.head
+      val exit = launch(worker, tryStart = () => false)
 
       worker.start() shouldBe false
       (exit.value, worker.testClassesTaken) shouldBe ((Some(Success(WorkerExit.NotStarted)), Set.empty))
@@ -58,60 +77,68 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
 
   "The workers of a queue" - {
     "each take one test class at a time, leaving the others in the queue" in {
-      withWorkers(queue(jobs = 2), invoice, ledger, statement) { (moduleDirectory, workers) =>
-        val sources = workers.map(_._2)
-        sources.map(_.takeFirst()) shouldBe Seq(true, true)
+      withLaunchedWorkers(queue(jobs = 2), Seq(invoice, ledger, statement)) { (moduleDirectory, workers) =>
+        workers.foreach(_.start())
+        workers.head.startNextTestClass()
 
-        sources.map(_.taken) shouldBe Seq(Set(invoice), Set(ledger))
-        sources.head.takeNext() shouldBe Some(invoice)
+        workers.map(_.testClassesTaken) shouldBe Seq(Set(invoice), Set(ledger))
+        workers.map(_.testClassesStarted) shouldBe Seq(Seq(invoice), Nil)
         os.list(moduleDirectory / "test-classes").map(_.last) shouldBe Seq(statement.value)
       }
     }
 
     "find no further test class once the module is drained" in {
-      withWorkers(queue(jobs = 1), invoice, ledger) { (moduleDirectory, workers) =>
-        val (_, source) = workers.head
-        source.takeFirst()
-        source.takeNext()
-        new TaskDrain().drain(moduleDirectory) shouldBe true
+      withLaunchedWorkers(queue(jobs = 1), Seq(invoice, ledger)) { (moduleDirectory, workers) =>
+        val worker = workers.head
+        worker.start()
+        worker.startNextTestClass()
+        worker.finishTestClass()
+        new TaskDrain().drain(moduleDirectory)
 
-        (source.takeNext(), source.taken) shouldBe ((None, Set(invoice)))
+        (worker.startNextTestClass(), worker.testClassesTaken) shouldBe ((false, Set(invoice)))
       }
     }
 
     "do not start where every test class is taken, except for the fork group's first worker" in {
-      withWorkers(queue(jobs = 2), invoice, ledger) { (moduleDirectory, workers) =>
-        new TaskDrain().drain(moduleDirectory) shouldBe true
+      withLaunchedWorkers(queue(jobs = 2), Seq(invoice, ledger)) { (moduleDirectory, workers) =>
+        new TaskDrain().drain(moduleDirectory)
 
-        workers.map((_, source) => source.takeFirst()) shouldBe Seq(true, false)
+        workers.map(_.start()) shouldBe Seq(true, false)
       }
     }
 
     "are no more than the test classes, and have a folder each" in {
-      withWorkers(queue(jobs = 3), invoice, ledger) { (moduleDirectory, workers) =>
-        workers.map((worker, _) => worker.directory) shouldBe Seq(moduleDirectory / "worker-0", moduleDirectory / "worker-1")
+      withLaunchedWorkers(queue(jobs = 3), Seq(invoice, ledger)) { (moduleDirectory, workers) =>
+        workers.map(_.directory) shouldBe Seq(moduleDirectory / "worker-0", moduleDirectory / "worker-1")
+      }
+    }
+
+    "have a folder inside their fork group's where each of several fork groups has one test class" in {
+      withLaunchedWorkers(queue(jobs = 2), Seq(invoice), Seq(ledger)) { (moduleDirectory, workers) =>
+        workers.map(_.directory) shouldBe Seq(moduleDirectory / "group-0" / "worker-0", moduleDirectory / "group-1" / "worker-0")
       }
     }
 
     "have the fork group's own folder where the module has one test class" in {
-      withWorkers(queue(jobs = 2), ledger) { (moduleDirectory, workers) =>
-        workers.foreach((_, source) => source.takeFirst())
+      withLaunchedWorkers(queue(jobs = 2), Seq(ledger)) { (moduleDirectory, workers) =>
+        workers.foreach(_.start())
 
-        workers.map((worker, _) => worker.directory) shouldBe Seq(moduleDirectory)
+        workers.map(_.directory) shouldBe Seq(moduleDirectory)
         os.list(moduleDirectory / "claim").map(_.last) shouldBe Seq(ledger.value)
       }
     }
   }
 
   "The worker of a batch takes every test class as it starts" in {
-    withWorkers(batch, invoice, ledger) { (moduleDirectory, workers) =>
-      val (_, source) = workers.head
-      source.taken shouldBe empty
-      source.takeFirst() shouldBe true
+    withLaunchedWorkers(batch, Seq(invoice, ledger)) { (moduleDirectory, workers) =>
+      val worker = workers.head
+      worker.testClassesTaken shouldBe empty
+      worker.start()
 
-      source.taken shouldBe Set(invoice, ledger)
-      Seq.fill(3)(source.takeNext()) shouldBe Seq(Some(invoice), Some(ledger), None)
+      worker.testClassesTaken shouldBe Set(invoice, ledger)
       os.exists(moduleDirectory / "test-classes") shouldBe false
+      worker.runToEnd()
+      worker.testClassesStarted shouldBe Seq(invoice, ledger)
     }
   }
 

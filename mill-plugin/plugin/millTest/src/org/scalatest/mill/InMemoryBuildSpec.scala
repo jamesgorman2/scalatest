@@ -20,6 +20,8 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
       forkGroups = Seq(Seq(invoice, ledger, statement).map(InMemoryTestClass(_, Seq("balances", "closes").map(TestName(_)))))
     )
 
+  private val webTest: InMemoryTestModule = coreTest.copy(name = ModuleName("web.test"))
+
   private def withLaunchedWorkersOf[A](module: InMemoryTestModule)(test: (InMemoryBuild, InMemorySelectedModule) => A): A =
     InMemoryBuild.within(module) { build =>
       build.startScalatestTest(module.name.value)
@@ -28,6 +30,16 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
       build.run(selected.testRun)
       test(build, selected)
     }
+
+  /** Leave a test worker running, a task held, and an error for the next step to throw. */
+  private def leaveAnErrorBeforeTheEnd(build: InMemoryBuild): Unit = {
+    build.startScalatestTest(coreTest.name.value, webTest.name.value)
+    build.runChecks()
+    val core = build.selectedModule(coreTest.name)
+    build.run(core.testRun)
+    core.testWorkers.foreach(_.start())
+    build.threads.start("failing thread") { throw new LinkageError("no such method") }
+  }
 
   "In an in-memory build" - {
     "a module that sets testBatchFrameworkTasks has a worker that is given its test classes all at once" in {
@@ -63,6 +75,26 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
         run.stdoutWithoutColourOrIndent.last shouldBe
           "Suites: 3 of 3 completed, 0 aborted. Tests: 6 of 6 run: succeeded 5, failed 1, canceled 0, ignored 0, pending 0"
       }
+    }
+
+    "every thread ends where one throws an error as the build closes, and the error is thrown" in {
+      var threads = Option.empty[SteppedThreads]
+
+      the[LinkageError] thrownBy InMemoryBuild.within(coreTest, webTest) { build =>
+        threads = Some(build.threads)
+        leaveAnErrorBeforeTheEnd(build)
+      } should have message "no such method"
+      threads.map(_.haveEnded) shouldBe Some(true)
+    }
+
+    "the test's own failure is thrown before a fatal error of closing the build" in {
+      val thrown = the[IllegalStateException] thrownBy InMemoryBuild.within(coreTest, webTest) { build =>
+        leaveAnErrorBeforeTheEnd(build)
+        throw new IllegalStateException("the test failed")
+      }
+
+      thrown should have message "the test failed"
+      thrown.getSuppressed.map(_.getMessage) shouldBe Array("no such method")
     }
   }
 }

@@ -11,7 +11,6 @@ import org.scalatest.mill.evaluation.TaskResult
 
 final class InMemoryTaskEvaluatorSpec extends AnyFreeSpec with should.Matchers {
 
-  /** @param onTaskFailure called at each failure that the evaluation signals, once it is counted */
   private final class StartedEvaluation(
       threads: SteppedThreads,
       tasks: Seq[Task[Int]],
@@ -130,7 +129,7 @@ final class InMemoryTaskEvaluatorSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where the function that it signals a failure to throws, throws that to the test and keeps the task's own error" in {
+    "where signalling a task's failure throws, gives the test that error and keeps the task's own failure" in {
       val task: Task[Int] = Task.Anon { Result.Failure("a test failed") }
       val evaluation =
         new StartedEvaluation(new SteppedThreads, Seq(task), onTaskFailure = () => throw new IllegalStateException("could not halt"))

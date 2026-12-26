@@ -82,13 +82,7 @@ private[mill] final class InMemoryTaskEvaluator(threads: SteppedThreads, dest: o
       threads.waitUntil(stepsToStart.nonEmpty || (held.isEmpty && stepsToEnd == 0))
       threads.locked(stepsToStart.removeHeadOption()) match {
         case Some(step) =>
-          threads.start("in-memory task") {
-            try {
-              step()
-            } finally {
-              threads.locked { stepsToEnd -= 1 }
-            }
-          }
+          threads.start("in-memory task", onEnd = stepsToEnd -= 1)(step())
           awaitEnd()
         case None =>
           threads.locked(thrown.toLeft(new EvaluatedTasks[Task[?]](outcomes, _.inputs, nameOf)))

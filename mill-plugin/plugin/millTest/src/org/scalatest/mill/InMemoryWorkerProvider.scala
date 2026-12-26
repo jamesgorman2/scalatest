@@ -32,7 +32,6 @@ private[mill] object InMemoryWorkerProvider {
    * Provide workers that take one test class at a time from their fork group's queue. The queue and the claims are files
    * laid out as Mill 1.3.1 lays them out under test parallelism.
    *
-   * @param plan the work of the module
    * @param jobs the most workers that a fork group has
    */
   final class Queue(plan: WorkPlan, moduleDirectory: os.Path, jobs: Int, newWorker: NewWorker) extends WorkerProvider {

@@ -19,14 +19,17 @@ private[mill] final class SteppedThreads(timeLimit: FiniteDuration = 30.seconds)
   // Whether each thread that has not ended is going on. A waiting thread is about to, once its condition has become true.
   private val isGoingOn = mutable.Map.empty[Thread, () => Boolean]
 
-  private var escaped: Option[Throwable] = None
+  private var escaped: Vector[Throwable] = Vector.empty
 
-  def start(name: String)(body: => Unit): Unit = {
-    val thread = new Thread(() => runToEnd(body), name)
+  /** @param onEnd called inside `locked` once the thread is over, and what escaped it is recorded */
+  def start(name: String, onEnd: => Unit = ())(body: => Unit): Unit = {
+    val thread = new Thread(() => runToEnd(body, onEnd), name)
     thread.setDaemon(true)
     locked { isGoingOn(thread) = () => true }
     thread.start()
   }
+
+  def haveEnded: Boolean = locked(isGoingOn.isEmpty)
 
   /** Read or change what the threads share. Every waiting thread then checks its condition again. */
   def locked[A](body: => A): A =
@@ -52,29 +55,43 @@ private[mill] final class SteppedThreads(timeLimit: FiniteDuration = 30.seconds)
 
   /**
    * Wait on the test's thread until every thread is at rest. Throw the first throwable, if any, that has escaped a thread
-   * since the last call.
+   * since the last call, with each later one as suppressed.
    *
    * @param alsoAwaited name what else the test waits for, or give `None` once that is over
    * @throws java.lang.IllegalStateException if the wait takes longer than the time limit
    */
   def awaitRest(alsoAwaited: => Option[String] = None): Unit =
     synchronized {
+      notifyAll()
       val deadline = Deadline.now + timeLimit
       def awaited: Iterable[String] = isGoingOn.collect { case (thread, goesOn) if goesOn() => thread.getName } ++ alsoAwaited
       while (awaited.nonEmpty && !deadline.isOverdue()) wait(deadline.timeLeft.toMillis.max(1))
-      val failure = escaped.orElse(
+      val thrown = escaped ++
         Option.when(awaited.nonEmpty)(new IllegalStateException(s"the in-memory build did not come to rest: still waiting for ${ awaited.mkString(", ") }"))
-      )
-      escaped = None
-      failure.foreach(throw _)
+      escaped = Vector.empty
+      SteppedThreads.throwFirst(thrown)
     }
 
-  private def runToEnd(body: => Unit): Unit =
+  private def runToEnd(body: => Unit, onEnd: => Unit): Unit =
     try {
       body
     } catch {
-      case thrown: Throwable => locked { escaped = escaped.orElse(Some(thrown)) }
+      case thrown: Throwable => locked { escaped :+= thrown }
     } finally {
-      locked { isGoingOn -= Thread.currentThread }
+      locked {
+        isGoingOn -= Thread.currentThread
+        onEnd
+      }
+    }
+}
+
+private[mill] object SteppedThreads {
+
+  /** Throw the first of these, if any, with each later one as suppressed. */
+  def throwFirst(thrown: Seq[Throwable]): Unit =
+    thrown.headOption.foreach { first =>
+      // A throwable refuses to suppress itself.
+      thrown.filterNot(_ eq first).foreach(first.addSuppressed)
+      throw first
     }
 }

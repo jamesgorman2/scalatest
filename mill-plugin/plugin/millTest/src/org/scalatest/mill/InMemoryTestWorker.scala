@@ -58,7 +58,7 @@ private[mill] final class InMemoryTestWorker(
     require(!hasStarted && !hasExited, s"the worker of $directory has already been started")
     hasStarted = mayStart() && source.takeFirst()
     if (hasStarted) write(EventLogs.runStarted, EventLogs.runStarting(testCount = 0)(nextTime()))
-    else exitWith(WorkerExit.NotStarted)
+    else exitNow()
     hasStarted
   }
 
@@ -105,8 +105,15 @@ private[mill] final class InMemoryTestWorker(
       if (running.nonEmpty) finishTestClass()
       while (startNextTestClass()) finishTestClass()
       write(EventLogs.runCompleted(nextTime()), EventLogs.runEndedCompleted)
-      exitWith(WorkerExit.WithResult)
+      exitNow()
     }
+
+  /** Let the worker exit without another step, whatever it has left to run. */
+  def exitNow(): Unit = {
+    exit.success(if (hasStarted) WorkerExit.WithResult else WorkerExit.NotStarted)
+    onExit()
+    threads.awaitRest()
+  }
 
   private def runningTestClass: RunningTestClass =
     running.getOrElse(throw new IllegalStateException(s"no test class is running in $directory"))
@@ -116,12 +123,6 @@ private[mill] final class InMemoryTestWorker(
     require(testClass.started.contains(test), s"the test ${ test.value } is not running in $directory")
     running = Some(testClass.copy(started = testClass.started.filterNot(_ == test)))
     write(event(testClass.eventLog)(nextTime()))
-  }
-
-  private def exitWith(workerExit: WorkerExit): Unit = {
-    exit.success(workerExit)
-    onExit()
-    threads.awaitRest()
   }
 
   private def write(lines: String*): Unit = eventLog.write(lines*)

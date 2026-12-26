@@ -8,7 +8,6 @@ import scala.concurrent.duration.Duration
 
 final class SteppedEventLogSpec extends AnyFreeSpec with should.Matchers {
 
-  /** Read the log until `test`, which writes to it, ends. Give what the reader threw. */
   private def failureOfReading(eventLog: SteppedEventLog, addRun: () => RunStateBuilder)(test: => Unit): Option[Throwable] = {
     @volatile var workerHasExited = false
     val reader = eventLog.reader(addRun, hasExited = () => workerHasExited)
