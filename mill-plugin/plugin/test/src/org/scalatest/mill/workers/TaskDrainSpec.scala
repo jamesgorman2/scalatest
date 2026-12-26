@@ -16,7 +16,7 @@ final class TaskDrainSpec extends AnyWordSpec with should.Matchers {
     queue
   }
 
-  /** Queue a test class as a folder that holds a file, which neither Windows nor Linux deletes. */
+  /** Queue a test class as a folder that holds a file. Neither Windows nor Linux deletes a folder that is not empty. */
   private def queueUndeletable(directory: os.Path, testClass: String): os.Path = {
     val classFile = directory / "test-classes" / testClass
     os.write(classFile / "held", "", createFolders = true)
@@ -146,7 +146,7 @@ final class TaskDrainSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "class files of two modules can never be deleted" should {
+    "class files of two of three modules can never be deleted" should {
       "leave them after a fixed number of pauses, and drain the other module" in {
         withFolder { folder =>
           val undeletable = Seq(queueUndeletable(folder / "core.test", "samples.A1"), queueUndeletable(folder / "web.test", "samples.B1"))

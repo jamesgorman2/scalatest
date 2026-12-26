@@ -25,8 +25,9 @@ private[mill] trait WorkerLauncher {
    *
    * @param eventLogFile the file that the worker writes its events to
    * @param output       the capture that takes the output of the worker's process
-   * @param tryStart     called on the thread that starts the worker's process, before the worker takes a test class and its
-   *                     process starts. Gives whether the worker may start. Where it may not, the exit is `NotStarted`.
+   * @param tryStart     called on the thread that starts the worker's process, before the process starts and before the
+   *                     worker takes a test class. Gives whether the worker may start. Where it may not, the exit is
+   *                     `NotStarted`.
    */
   def launch(eventLogFile: os.Path, output: RunnerOutputCapture, tryStart: () => Boolean): Future[WorkerExit]
 

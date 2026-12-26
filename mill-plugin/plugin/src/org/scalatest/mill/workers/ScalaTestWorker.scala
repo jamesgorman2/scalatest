@@ -67,8 +67,8 @@ private[mill] object ScalaTestWorker {
    * @param reader   the reader of the worker's event log
    * @param output   the capture of the worker's output
    * @param mayStart whether the worker may start. Read just before its process starts.
-   * @param launch   launch the worker, calling the function it is given just before the worker's process starts. That
-   *                 function gives whether the worker may start.
+   * @param launch   launch the worker. It is given a function, which it calls just before the worker's process starts to
+   *                 learn whether the worker may start.
    */
   def start(
     module:   ModuleStateBuilder,

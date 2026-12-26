@@ -201,7 +201,7 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
   }
 
   "A worker of a module's queue whose start is refused" when {
-    Seq("runs on this thread" -> false, "runs in a forked job" -> true).foreach { case (whereItRuns, testParallelism) =>
+    Seq("would run on this thread" -> false, "would run in a forked job" -> true).foreach { case (whereItRuns, testParallelism) =>
       s"the worker $whereItRuns" should {
         "not start, leaving every class in the queue" in {
           withWorkers(Seq(Seq("samples.A1", "samples.A2")), testParallelism, runsForks = true) { (workers, moduleDirectory) =>
@@ -241,7 +241,7 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
   }
 
   "A module's batch worker whose start is refused" when {
-    Seq("runs on this thread" -> Seq(Seq("samples.A1", "samples.A2")), "runs in a forked job" -> twoForkGroups).foreach { case (whereItRuns, forkGroups) =>
+    Seq("would run on this thread" -> Seq(Seq("samples.A1", "samples.A2")), "would run in a forked job" -> twoForkGroups).foreach { case (whereItRuns, forkGroups) =>
       s"the worker $whereItRuns" should {
         "not start, taking no class" in {
           withWorkers(forkGroups, runsForks = true) { (workers, _) =>

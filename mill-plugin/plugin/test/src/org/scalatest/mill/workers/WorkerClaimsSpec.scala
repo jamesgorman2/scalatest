@@ -16,7 +16,7 @@ final class WorkerClaimsSpec extends AnyWordSpec with should.Matchers {
     }
 
   "The test classes that a worker took" when {
-    "only its claim.log names a class, as where another worker took the class at once" should {
+    "only its claim.log names a class, as where another worker took the class at the same time" should {
       "include that class" in {
         testClassesTaken { workerDirectory =>
           os.write(workerDirectory / "claim.log", "CLAIM samples.A1 1000\nCOMPLETED 2000\nCLAIM samples.B1 3000\n")

@@ -12,8 +12,8 @@ private[mill] final class WorkerClaims(workerDirectory: os.Path) {
   /**
    * The test classes that the worker took. Complete only once the worker has ended.
    *
-   * Neither place is complete alone: `claim.log` can lack the first class of a worker that died, and on Windows the
-   * `claim` folder can lack a class that two workers took at once.
+   * Read from both `claim.log` and the `claim` folder, because each can lack a class: `claim.log` can lack the first class
+   * of a worker that died, and on Windows the `claim` folder can lack a class that two workers took at the same time.
    */
   def testClassesTaken: Set[TestClassName] = (namedInLog ++ namedInFolder).map(TestClassName(_)).toSet
 

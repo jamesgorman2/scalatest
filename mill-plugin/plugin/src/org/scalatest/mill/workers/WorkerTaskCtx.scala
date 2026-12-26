@@ -49,7 +49,10 @@ private[mill] final class WorkerTaskCtx(
       case _: StartRefused => Future.successful(WorkerExit.NotStarted)
     }
 
-  /** Start the worker in `body`, without forking a thread for it. Call it inside `exitUnlessRefused`. */
+  /**
+   * Start the worker in `body`, without forking a thread for it. Call this method inside `exitUnlessRefused`, which handles
+   * a refused start.
+   */
   def runOnThisThread[T](body: => T): T = {
     if (!tryStart()) throw new StartRefused
     os.Inherit.out.withValue(writingTo(output.stdout)) {
@@ -65,7 +68,7 @@ private[mill] final class WorkerTaskCtx(
 
 private[mill] object WorkerTaskCtx {
 
-  // The body that starts a worker gives a result of Mill's, so only an exception can carry the refusal out of it. It is an
-  // ordinary exception because a `Future` boxes a `ControlThrowable`.
+  // The result type of the body that starts a worker is Mill's, so only an exception can carry the refusal out of it. The
+  // exception is not a `ControlThrowable`, because a `Future` would box one.
   private final class StartRefused extends Exception("the worker may not start") with NoStackTrace
 }

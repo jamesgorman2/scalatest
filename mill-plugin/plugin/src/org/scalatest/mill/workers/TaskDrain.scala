@@ -5,8 +5,8 @@ import scala.annotation.tailrec
 import scala.util.{Failure, Success, Try}
 
 /**
- * Delete the class files that no worker has taken from the queues of a module's fork groups, so that the module's workers
- * find no further test class.
+ * Empty the queues of a module's fork groups, so that the module's workers find no further test class. A queue is a folder
+ * that holds one file, called here a class file, for each test class that no worker has taken.
  *
  * @param deleteFile delete a file, throwing a `NoSuchFileException` where it is already gone
  * @param pause      wait before trying again to delete the files that could not be deleted
@@ -22,7 +22,7 @@ private[mill] final class TaskDrain(
    * Drain a module's queues, trying each class file once.
    *
    * @param moduleDirectory the module's output directory
-   * @return whether every class file is gone. `false` where any could not be deleted.
+   * @return whether every class file is gone
    */
   def drain(moduleDirectory: os.Path): Boolean =
     // The caller can be on a thread of another module's task, which Mill's filesystem checker does not let write here.
@@ -73,7 +73,7 @@ private[mill] object TaskDrain {
     (moduleDirectory +: subfolders).map(_ / "test-classes").filter(os.isDir(_))
   }
 
-  /** Call `act` for every path, whichever calls fail. Give whether the paths could be listed and every call succeeded. */
+  /** Call `act` for every path, even after a call fails. Give whether the paths could be listed and every call succeeded. */
   private def succeedsForEach(paths: Try[Seq[os.Path]])(act: os.Path => Boolean): Boolean =
     paths match {
       case Success(listed) => listed.map(act).forall(identity)
