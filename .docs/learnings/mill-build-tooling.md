@@ -333,11 +333,16 @@ A `Task.Input` with no upstream task starts as soon as the build starts evaluati
 </learning>
 
 <learning>
-date: 2026-12-24
+date: 2026-12-26
 ---
-This repository's full plugin run, `mill.bat --no-daemon plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked` in `mill-plugin/`, runs the integration scenarios in parallel. In it, `MillBspServerSpec` "The server gives core.test's JVM test environment the same with the plugin as without it" fails intermittently on changes that do not touch it, and passes when re-run alone. Mill 1.3.1's BSP server answers `buildTarget/jvmTestEnvironment` with `java.nio.channels.OverlappingFileLockException`.
+This repository's full plugin run, `mill.bat --no-daemon plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked` in `mill-plugin/`, runs the three modules' tests at the same time. Under that load it fails intermittently on changes that do not touch the failing tests:
 
-When a full run fails only in this scenario, re-run that spec alone, as `mill.bat --no-daemon plugin.integration.testOnly org.scalatest.mill.MillBspServerSpec`, before treating the change as broken, and report both runs as test evidence. Any other failure, in this spec or elsewhere, is not covered.
+- `EventLogReaderSpec` "the event log file never opens" and `ScalaTestWorkerSpec` "its event log file never becomes readable" exceed their 5 s limit. Each waits for up to 500 attempts to open a file, with a sleep between them, so its time grows with the load.
+- `MillBspServerSpec` "The server gives core.test's JVM test environment the same with the plugin as without it" fails because Mill 1.3.1's BSP server answers `buildTarget/jvmTestEnvironment` with `java.nio.channels.OverlappingFileLockException`.
+
+For test evidence that every plugin test passes, run the three modules as three commands, one after the other. Mill then still runs each module's own tests in parallel, but not beside the other modules'.
+
+When a run fails only in these tests, run the failing module again by itself before treating the change as broken, and report both runs. Any other failure, in these specs or elsewhere, is not covered.
 </learning>
 
 <learning>
