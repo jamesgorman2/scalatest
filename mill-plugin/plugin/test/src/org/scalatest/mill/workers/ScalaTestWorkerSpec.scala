@@ -339,8 +339,8 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
       }
     }
 
-    "it finds its fork group's queue empty and ends at once, and the worker's end is not yet recorded" should {
-      "end its event log reader then, adding neither a run nor a failure" in {
+    "it finds its fork group's queue empty and ends at once" should {
+      "end its event log reader before the worker's end is recorded, adding neither a run nor a failure" in {
         val fixture = new WorkerFixture()
         val exit = Promise[WorkerExit]()
         val worker = fixture.start(exit.future)
@@ -353,8 +353,8 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
       }
     }
 
-    "its process ends before its run starts, and the worker's end is not yet recorded" should {
-      "end its event log reader then" in {
+    "its process ends before its run starts" should {
+      "end its event log reader before the worker's end is recorded" in {
         val fixture = new WorkerFixture()
         val exit = Promise[WorkerExit]()
         fixture.start(exit.future)
@@ -363,8 +363,8 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
       }
     }
 
-    "its process starts, then it throws, as where it runs on the calling thread, and the worker's end is not yet recorded" should {
-      "end its event log reader then" in {
+    "its process starts, then it throws, as where it runs on the calling thread" should {
+      "end its event log reader before the worker's end is recorded" in {
         val fixture = new WorkerFixture()
         fixture.start(throw new IllegalStateException("claim log unreadable"))
         eventually(fixture.readerThreads shouldBe 0)

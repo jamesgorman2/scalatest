@@ -19,7 +19,7 @@ private[mill] final class ScalaTestWorker private (
   output: RunnerOutputCapture,
 ) {
 
-  /** Call `function` when the worker exits, or at once, on the calling thread, where it already has. */
+  /** Call `function` when the worker exits. Where it has already exited, call it at once, on the calling thread. */
   def onExit(function: () => Unit): Unit = exit.onComplete(_ => function())(using ExecutionContext.parasitic)
 
   /**

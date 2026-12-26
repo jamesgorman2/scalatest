@@ -106,7 +106,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
           work => Seq(if (work == forkGroupAt(0)) earlierWorker else _ => laterExit.future),
           beforeWait = () => laterExit.trySuccess(WorkerExit.WithoutResult)
         )
-        // Only the report of the failure ends the earlier worker, so the module's run ends only if that report comes first.
+        // The earlier worker exits only once the failure is reported, so `run` returns only if that report comes first.
         module.onFailure(() => earlierExit.trySuccess(WorkerExit.WithResult))
         failuresOnceRun(module) shouldBe Seq("Worker 0 of fork group 1 ended before its run started")
       }
