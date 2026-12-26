@@ -139,3 +139,11 @@ Scaladoc 3 does not apply `-Werror` or `-old-syntax`: `<project>/doc` logs `Skip
 
 `-Werror` on a project therefore does not keep its API documentation warning-free. Run `<project>/doc` and read its warnings. Name a class outside the file's imports by its full name, such as `@throws java.lang.IllegalStateException`, and a class member from a companion object as `[[Owner#member]]`.
 </learning>
+
+<learning>
+date: 2026-12-26
+---
+A Scala Native test process commits heap in proportion to the machine's physical memory as it starts, and sbt runs several of them at once. On a Windows machine without enough free memory for all of them, some die before any test runs, with `Out of heap space commit memmory` from `Heap_Init`, and the sbt command exits 1. Which test modules fail changes from run to run, so it reads as a fault in the change under test.
+
+Set `GC_MAXIMUM_HEAP_SIZE`, for example to `2G`, in the environment before starting sbt.
+</learning>
