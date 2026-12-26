@@ -163,6 +163,12 @@ Both follow these rules:
 
 Where a suite had already requested a stop, the emitter does neither, because the run is stopping for another reason.
 
+An event log can end before its run does: a suite's structure cannot be read, or an event cannot be encoded or written. The emitter then sees no later failure, so with the argument the run stops at its next test class (`SPECIFICATION.md` FR-005):
+
+- `ScalaTestTask.execute` has the emitter request the stop as each test class is about to start, not as the event log ends. A suite whose structure cannot be read runs after the event log has ended, and a stop requested by then could hide the exception that it aborts with.
+- The test class that is running as the event log ends runs to its end. The exception is where the event that could not be written is the run's first failure, which stops the run at once.
+- The emitter writes neither `haltedOnFailure` nor `testClassNotRun` once the event log has ended.
+
 The emitter acts where it takes the event: at the send site, or at a wrapper for an event that has no origin. It therefore acts before the next test of the same thread can start. A reporter that watches the suite's events, as `StopOnFailureReporter` does, cannot do this, because ScalaTest sorts the events of parallel tests before that reporter gets them.
 
 **What the stop does**, all of it as for a stop that a suite requests today:
@@ -329,10 +335,11 @@ These interleavings must be safe:
 - **Worker ends:** a later worker dies while an earlier one is still running, and `scalatest/test` halts before the earlier one ends.
 - **`TaskDrain`,** against a temporary directory: one module and several; a file already gone; a file that cannot be deleted; a drained queue whose folder remains; and the folder `<module directory>/sandbox/test-classes`, which is left alone.
 - **`WorkerClaims`,** against a temporary directory: a class named only in `claim.log`, and a class named only in a `claim` folder.
-- **Which classes did not run:** a class that a worker took and recorded as not run, and then died; a class that a worker took before it died, and did not record, both after a failure of its own and without one (FR-004); a class that ran under a wrapper suite with another class name; a class that two workers took and one of them ran; and a batch worker that did not start. All run on the in-memory fixture.
+- **Which classes did not run:** a class that a worker took and recorded as not run, and then died; a class that a worker took before it died, and did not record, both after a failure of its own and without one (FR-004); a class that a worker took after its event log had ended (FR-005); a class that ran under a wrapper suite with another class name; a class that two workers took and one of them ran; and a batch worker that did not start. All run on the in-memory fixture.
 - **`haltedOnFailure`:** the emitter writes it once, straight after the first failure's event, and not where a suite had already requested a stop. The codec writes and reads the event.
 - **`testClassNotRun`:** the emitter writes it for each test class that comes after the run's `haltedOnFailure` event, and for none where a suite requested the stop. The codec writes and reads the event.
 - **Why a test did not run:** a test below a nested suite whose abort is the first failure of the run keeps today's outcome; a test left unrun by a worker that died after its run halted on a failure is not run; and an ignored test that the run did not reach stays ignored.
+- **An event log that ends before its run (`SPECIFICATION.md` FR-005):** with the argument, a run starts no test class after one whose structure cannot be read, and the build tool is still told that the class aborted. A run whose event log could not be written stops too, and the normal end of an event log requests no stop.
 - **The runner argument:** the JVM's `Framework` accepts it with an event log file and refuses it without one; every other parser refuses it.
 - **Distributed tests:** with the emitter on, a run returns where a stop keeps a distributed test and a distributed nested suite from starting. With the emitter off, `SuiteRunner` still leaves the `Status` of each incomplete.
 - **`RandomTestOrder`:** with the emitter on, a suite starts no queued test once a test has failed, and its run returns. With the emitter off, a stop that such a suite requests leaves its queued tests to run.
