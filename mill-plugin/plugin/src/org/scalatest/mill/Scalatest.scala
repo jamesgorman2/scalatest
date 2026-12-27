@@ -105,7 +105,8 @@ object Scalatest {
       /**
        * Set `--halt-on-failure`. Once anything fails, such as a test or a compile, start no further module's tests and no
        * further test worker, the JVM process in which Mill runs test classes. Do not run a test class that is still waiting
-       * for a test worker. Wait for what is running.
+       * for a test worker. In a test worker in which a test class has failed, start no further test or test class. Wait for
+       * what is running.
        */
       def haltOnFailure: Arguments = withConsolidationArguments(_.withHaltOnFailure)
 

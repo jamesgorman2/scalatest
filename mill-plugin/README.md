@@ -76,7 +76,7 @@ Give one or more module selectors before the `--`, as separate arguments, in any
 
 Every selected module runs with the same test arguments (§ Test arguments). Without `--halt-on-failure` (§ Halting on failure), it runs even if another module fails, with or without Mill's `--keep-going`. No test worker starts for a module that has no test class to run. A module's tests start once it has compiled and every selected module's dependencies have resolved. They do not wait for other modules to compile.
 
-Before any module's tests start, `scalatest/test` checks whether it can run each selected module. It checks every one, with `--halt-on-failure` too, even if an earlier check fails, such as on a dependency that does not resolve. With `--halt-on-failure`, a failed check then keeps every module's tests from starting. Without it, the tests of every other module still run.
+Before any module's tests start, `scalatest/test` checks whether it can run each selected module. A check fails only if it ends in an error, such as a dependency that does not resolve. A module that its check finds cannot run is refused instead (**Errors**, below). Every module is checked, with `--halt-on-failure` too, even if an earlier check fails. With `--halt-on-failure`, a failed check then keeps every module's tests from starting. Without it, the tests of every other module still run.
 
 **Errors.** If no module selector is given, `scalatest/test` fails before it deletes any file. It checks the module selectors it is given after it deletes each `-f` file (§ Output files), so these errors leave nothing at those paths:
 
@@ -150,16 +150,16 @@ For every filtering character:
 
 With `--halt-on-failure`, `scalatest/test` halts once it learns of a failure: it starts no further module's tests, test worker or test class, and waits for what is running. The argument takes no value and goes anywhere before the `--`, as in `mill scalatest/test __.test --halt-on-failure -- -n samples.Fast`. Repeating it changes nothing.
 
-A failure is anything that makes a node of the consolidated output fail (§ Results and failures), such as a failed or canceled test, a test worker that dies or a module that does not compile. `scalatest/test` learns of a failed test when the test fails, not when its module ends. Once `scalatest/test` has halted:
+A failure is anything that makes a node of the consolidated output fail (§ Results and failures), such as a failed or canceled test, a test worker that dies or a module that does not compile. `scalatest/test` learns of a failed test before the test's module ends, usually as soon as the test fails. Once `scalatest/test` has halted:
 
 - No further module's tests start, even if the module is still compiling, and no further test worker starts.
 - A test class that no test worker has taken does not start. Very occasionally, a test worker still takes and runs one just after the failure.
 - A test worker in which a test class has failed starts no further test or test class. A test class has failed once one of its tests fails or is canceled, or once it or a suite nested in it aborts. Its tests that are already running finish.
-- Any other test worker finishes the test class it is running. In a module that sets `testBatchFrameworkTasks`, a test worker is given all its test classes at once, and runs them all unless one of them fails.
+- Any other test worker finishes the test class it is running. In a module that sets `testBatchFrameworkTasks`, a test worker is given all its test classes at once, so a failure elsewhere does not keep any of them from running.
 
 `scalatest/test` waits for everything that is already running, such as a test class or a compile. It then writes its output, which shows what did not start as *not run* (§ Human-readable output), and fails.
 
-A test worker stops recording its run if ScalaTest cannot read the structure of a test class, such as when the class's `nestedSuites` method throws, or if something that the run reports cannot be written. With `--halt-on-failure`, a test worker that has stopped recording starts no further test class. It still finishes the one it is running, unless that class had failed by then.
+A test worker stops recording its run if ScalaTest cannot read the structure of a test class, such as when the class's `nestedSuites` method throws, or if something that the run reports cannot be written. With `--halt-on-failure`, a test worker that has stopped recording starts no further test class. It still finishes the one it is running, unless that class had failed by then, even if one of its tests fails later.
 
 ### Test arguments
 
@@ -289,9 +289,9 @@ Suites: 1 of 2 completed, 0 aborted. Tests: 1 of 4 run: succeeded 0, failed 1, c
 
 - The run of a failed test class is shown as stopped, because its test worker stops the run at its first failure, even if nothing was left to run.
 - If a test worker has stopped recording (§ Halting on failure), its run is shown as aborted instead, as it is without `--halt-on-failure`. The test classes that the test worker then passed over are left out.
-- A suite, scope or test whose `*** NOT RUN ***` is not followed by `(halt on failure)` did not start for another reason, such as an abort of its suite, and has failed.
+- A suite, scope or test whose `*** NOT RUN ***` is not followed by `(halt on failure)` has failed, such as one whose suite aborted or whose test worker had stopped recording.
 
-A stop request through ScalaTest's `Stopper` stops the test's whole run. The worker starts no further suite, the run ends stopped, and `scalatest/test` fails. Without `--halt-on-failure`, other runs continue. With it, `scalatest/test` halts, as on any other failure (§ Halting on failure). Under Mill's own test tasks, sbt and IDEs, a stop request stops only the test's suite, as in ScalaTest 3.2.20.
+A stop request through ScalaTest's `Stopper` stops the test's whole run. The worker starts no further suite, and the test classes that it passes over are left out of the output. The run ends stopped, and `scalatest/test` fails. Other runs continue. With `--halt-on-failure`, `scalatest/test` halts once the stopped run has ended (§ Halting on failure). Under Mill's own test tasks, sbt and IDEs, a stop request stops only the test's suite, as in ScalaTest 3.2.20.
 
 ### JSON output
 
@@ -411,7 +411,7 @@ Each call names the argument it sets, and takes the argument's values as typed v
 - `.f` takes `H`, `P`, `J`, or `H` with `P`, then a path, such as `.f(J.c, "reports/integration.json")`. A path is a `String`, an `os.Path` or an `os.SubPath`. A relative path resolves against the workspace root.
 - `.f` without a path takes `J`, `H`, or `H` with `P`. It names the file `consolidated.json` for `J`, or `consolidated.txt` otherwise, in the `ConsolidatedTest` module's own folder in Mill's output folder, such as `out/integrationTests/consolidated.json` for the `ConsolidatedTest` module `integrationTests`.
 - `.fileReporter` takes the same values as `.f`, with the path first where it takes one, such as `.fileReporter("reports/integration.json", J.c)` or `.fileReporter(J)`.
-- `.haltOnFailure` makes `scalatest/test` halt on failure (§ Halting on failure), as in `Consolidation.select(core.it).haltOnFailure`. It takes no value, and repeating it changes nothing.
+- `.haltOnFailure` makes `scalatest/test` halt on failure (§ Halting on failure), as in `Consolidation.select(core.it).haltOnFailure`.
 
 A chain fails to compile, with the compiler's own error, where it gives:
 
@@ -440,8 +440,8 @@ A root failure is a failure that `scalatest/test` attaches to the root, which is
 
 Once Mill's evaluation throws:
 
-- no selected module's tests start if the exception came from Mill's evaluation of the checks that `scalatest/test` makes on the selected modules before any test starts. If it came from Mill's evaluation of the modules' tests, the other modules' tests still run, unless `scalatest/test` has halted on a failure, because Mill waits for its other tasks to finish before it throws;
-- each module that has neither started nor ended fails with `the tests did not run, because of a failure attached to the root`. That includes a module whose compile failed, and one that Mill did not start because `scalatest/test` had halted, because Mill gives no results when its evaluation throws;
+- no selected module's tests start if the exception came from Mill's evaluation of the checks that `scalatest/test` makes on the selected modules before any test starts. If it came from Mill's evaluation of the modules' tests, the other modules' tests still run, because Mill waits for its other tasks to finish before it throws. They run with `--halt-on-failure` too, unless another failure has halted `scalatest/test`;
+- each module that has neither started nor ended fails with `the tests did not run, because of a failure attached to the root`. That includes a module whose compile failed, and one that Mill did not start once `scalatest/test` had halted, because Mill gives no results when its evaluation throws;
 - `scalatest/test` writes the consolidated output once Mill's evaluation has thrown. Mill's evaluation waits for every running task before it returns or throws, so by then the tests of each module whose tests started have ended.
 
 If a node of the consolidated output has failed, the failure of `scalatest/test` names what failed: `The root failed`, `The tests of alpha.test and broken.test failed`, or `The root and the tests of alpha.test and broken.test failed`. A line for each output file it could not write follows. If no node has failed, the failure contains only those lines.
