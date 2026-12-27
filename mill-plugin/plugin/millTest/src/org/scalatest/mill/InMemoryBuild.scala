@@ -110,7 +110,7 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
   def runChecks(): Unit = evaluator.heldTasks.foreach(evaluator.run)
 
   /**
-   * Let everything that is left run: first each held task, then each test worker. Every test that has not ended succeeds.
+   * Let everything that is left run: first each held task, then each test worker. Every test that then runs succeeds.
    */
   @tailrec
   def finish(): CommandRun =

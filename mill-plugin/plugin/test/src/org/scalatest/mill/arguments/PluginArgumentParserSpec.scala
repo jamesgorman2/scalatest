@@ -377,7 +377,7 @@ final class PluginArgumentParserSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "given the argument that makes a test worker halt on failure" should {
+    "given --worker-halt-on-failure after the --" should {
       "reject it as a test argument, naming it" in {
         testArgumentRejection("--worker-halt-on-failure") shouldBe ScalatestCommandException.UnexpectedTestArgument("--worker-halt-on-failure")
       }

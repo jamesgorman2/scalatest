@@ -206,7 +206,7 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
     }
 
     "the worker's process starts, and `scalatest/test` halts on failure" should {
-      "give it, after the argument that names its event log, the one that makes it halt" in {
+      "give it the argument that makes it halt, after the one that names its event log" in {
         withWorkers(Seq(Seq("samples.A1")), haltOnFailure = true) { (workers, _) =>
           val launcher = workers.ofQueue.head
           workers.launch(launcher)
@@ -316,7 +316,7 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
     }
 
     "the worker's process starts, and `scalatest/test` halts on failure" should {
-      "give it, after the argument that names its event log, the one that makes it halt" in {
+      "give it the argument that makes it halt, after the one that names its event log" in {
         withWorkers(Seq(Seq("samples.A1")), haltOnFailure = true) { (workers, _) =>
           val launcher = workers.ofBatches.head
           workers.launch(launcher)

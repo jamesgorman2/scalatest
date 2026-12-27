@@ -125,8 +125,8 @@ private[mill] final class InMemoryTestWorker(
   }
 
   /**
-   * Let each test of the running test class that has started succeed, and then, unless the worker has halted, everything
-   * that the class has left to run. Then complete the class.
+   * Let the tests that are running succeed. Unless the worker has halted, then run what the test class has left, which
+   * succeeds too. Then complete the class.
    */
   def finishTestClass(): Unit = {
     runningTestClass.started.foreach(succeed)
@@ -137,7 +137,10 @@ private[mill] final class InMemoryTestWorker(
     completeTestClass()
   }
 
-  /** Start the worker if it has not started, let every test class that it still gets finish, then let it exit. */
+  /**
+   * Start the worker if it has not started, finish its running test class and each one that it still takes, then let it
+   * exit. A worker that has halted reports each one that it takes as not run instead.
+   */
   def runToEnd(): Unit =
     if (hasStarted || start()) {
       if (running.nonEmpty) finishTestClass()

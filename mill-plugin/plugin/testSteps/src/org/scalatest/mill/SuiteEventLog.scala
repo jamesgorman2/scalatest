@@ -88,7 +88,7 @@ private[mill] final class SuiteEventLog(
 
   private def testNameIn(scope: ScopeOfTests, test: String): String = s"${ scope.name } $test"
 
-  // A test's place does not name the scope that holds the test.
+  // A test's id has no place for the scope that holds the test. The scope's name is part of `fullName`.
   private def testId(fullName: String): String = nodeId(places :+ s"""{"test":${ quoted(fullName) }}""")
 
   private def scopeId(scope: ScopeOfTests): String = nodeId(places :+ s"""{"scope":${ quoted(scope.name) },"index":0}""")

@@ -37,7 +37,10 @@ import sbt.testing.TaskDef
 /** Each test runs the same suites in ScalaTest's own runner and in an in-memory test worker, and compares their event logs. */
 final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
 
-  /** An event of an event log, without what changes from one run to the next, such as times. */
+  /**
+   * The parts of an event log's event that the tests compare. They leave out, for example, times, which change from one
+   * run to the next, and locations, which an in-memory test worker does not write.
+   */
   private enum ComparableEvent {
     case RunStarted
     case ScalaTestEvent(execution: Option[NodeExecution], name: String, message: String, throwable: Option[Thrown])
@@ -62,7 +65,10 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
 
   private def nameOf[S <: Suite](using suite: reflect.ClassTag[S]): TestClassName = TestClassName(suite.runtimeClass.getName)
 
-  /** The event log of an in-memory test worker that `run` starts running the test classes, and that then runs to its end. */
+  /**
+   * The event log of an in-memory test worker that starts the first test class, is stepped by `run`, and then runs to its
+   * end.
+   */
   private def logOfInMemoryWorker(haltsOnFailure: Boolean, testClasses: InMemoryTestClass*)(run: InMemoryTestWorker => Unit): Seq[ComparableEvent] =
     TemporaryFolder.within("in-memory-test-worker") { directory =>
       val module = SelectedModulesConsolidation.start(Nil).module(ModuleName("core.test"))
@@ -150,7 +156,7 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
       } shouldBe logOfRealWorker(haltsOnFailure = true, lockedLedger, statement)
     }
 
-    "where a test class ends without running its test, before a test of the next class fails" in {
+    "where a test class ends without running its test, a test of the next class fails, and the worker halts on failure" in {
       logOfInMemoryWorker(haltsOnFailure = true, statement, ledger) { worker =>
         worker.completeTestClass()
         worker.startNextTestClass()
