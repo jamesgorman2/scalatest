@@ -58,7 +58,7 @@ Every artifact the fork's sbt build publishes, scalactic and the style artifacts
 - its JSON encoder;
 - its test class name type.
 
-`RunStateBuilder.addAssigned`, which adds a run's assigned test classes (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record), takes that type, so it is also `private[scalatest]`.
+Two operations take core's test class name type, so they are also `private[scalatest]` (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record): `RunStateBuilder.addAssigned`, which adds a run's assigned test classes, and `ModuleStateBuilder.addTestClassesNotRun`, which adds a module's test classes that are *not run*.
 
 Its own components are:
 
@@ -123,7 +123,6 @@ Its own components are:
 - The plugin's integration tests run under Mill's testkit.
 - **`scalatest/test`** — resolves the module selectors, runs each selected JVM test module's check task before any test starts, runs the selected modules' tests (`ARCHITECTURE-DATA-FLOW.md`), and gives the library each run's event stream and its other inputs. It does not derive a result from any event, but reads the consolidation state (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Read). Compiling each module's test manifest is not built yet (`ROADMAP.md` feature 8).
   - Where the first nested evaluation of `scalatest/test` (`ARCHITECTURE-DATA-FLOW.md`), of the check tasks, throws, `scalatest/test` does not start any module's tests. Where the second throws, the other modules' tests still run, because Mill 1.3.1 waits for every other task to finish before it rethrows.
-  - Under `--halt-on-failure`, `scalatest/test` also does not start tests once it has halted (`ARCHITECTURE-DATA-FLOW.md`).
   - `scalatest/test` does not start any test process of a selected module that has no test class to run (`SPECIFICATION.md` R-174).
   - Where a selected module gives no test result (`SPECIFICATION.md` § Running the tests) and its `ModuleState` has not failed, `scalatest/test` records that no tests matched in the module where it was given a filter argument, and otherwise attaches a failure to the module (R-098e, R-178; `decisions/test-command.md` "A selected module that gives no test result fails, unless…"; `decisions/architecture-library-and-modules.md` "The consolidation library, not Mill's per-worker results, tells `scalatest/test` whether a test result reached a module."). It does so once every test process of the module has ended, or without starting one where the module has no test class to run, and before it ends the module. The module has failed for another reason where:
     - a failure is attached to the module or to any of its runs. Such failures include a fork group failing to lay out, a worker failing to start or run, a worker ending before its run started, a worker running with its output uncaptured, and a run's event log not being readable;

@@ -45,7 +45,7 @@ Where `scalatest/test` does not halt on failure, `ModuleRunner` does not give th
 
 **Fatal errors** (`testresults/state/ModuleStateBuilder`) (`SPECIFICATION.md` § Out of scope). `ModuleStateBuilder` gains a method that attaches the failure of a fatal error and ends the module, without a call of the failure callback. The method makes one write, not two, because ending the module also ends its open runs, whose failures must not count as ordinary ones. A later ordinary failure still calls the callback.
 
-**Evaluation port** (new, `evaluation/`) (`SPECIFICATION.md` J-002; `SPECIFICATION-SCENARIOS.md` S-001, S-037). Today `ModuleRunChecker` and `ModuleRunner` call Mill's evaluator themselves. Both take this port instead.
+**Evaluation port** (`TaskEvaluator`, new, `evaluation/`) (`SPECIFICATION.md` J-002; `SPECIFICATION-SCENARIOS.md` S-001, S-037). `ModuleRunChecker` and `ModuleRunner` evaluate their tasks through this port.
 
 - The caller gives a set of tasks, a logger and, where the evaluation may stop at a failure, a function to call when a task fails.
 - Whether the caller gives the function decides fail-fast, whatever Mill's `--keep-going` says. Where the caller gives the function, the port may leave out each task that has not started when a task fails. Where the caller does not give the function, the port evaluates every task that is not downstream of a failed one.
@@ -56,16 +56,16 @@ Where `scalatest/test` does not halt on failure, `ModuleRunner` does not give th
 - The port does not call the function for a fatal error (`../ARCHITECTURE-DATA-FLOW.md` says which errors are fatal).
 - The function must not wait for a worker or a task, and must not throw, because it runs inside Mill's evaluation.
 
-The Mill implementation evaluates through `MillEvaluatedTasks` over `FailFastEvaluator`, with fail-fast on exactly where the caller gives a function. Where the caller gives a function, the Mill implementation also wraps the capturing logger in a `FailureSignallingLogger`. The Mill implementation holds no fail-fast setting, so one instance serves both evaluations.
+The Mill implementation, `MillTaskEvaluator`, evaluates through `MillEvaluatedTasks` over `FailFastEvaluator`, with fail-fast on exactly where the caller gives a function. Where the caller gives a function, the Mill implementation also wraps the capturing logger in a `FailureSignallingLogger`. The Mill implementation holds no fail-fast setting, so one instance serves both evaluations.
 
-**`FailureSignallingLogger`** (new, `mill/scalatest/`). An adapter from Mill's progress header to the port's function, built on `DelegatingLogger` and `DelegatingPrompt`. It overrides `setPromptHeaderPrefix`, which Mill calls as each task starts and ends. It removes the colour from the header, and calls the function where the header ends in `, <n> failing` with `n` above zero. It then passes the header on unchanged. `../ARCHITECTURE-EXTERNAL-SYSTEMS.md` states what this relies on in Mill, and what is lost if Mill changes it.
+**`FailureSignallingLogger`** (new, `mill/scalatest/`). An adapter from Mill's progress header to the port's function, built on `DelegatingLogger` and `DelegatingPrompt`. The logger's prompt overrides `setPromptHeaderPrefix`, removes the colour from the header, and calls the function where the header ends in `, <n> failing` with `n` above zero. The prompt then passes the header on unchanged. `../ARCHITECTURE-EXTERNAL-SYSTEMS.md` states what this relies on in Mill, and what is lost if Mill changes it.
 
-**Worker ends in the order in which they happen** (`workers/JvmTestModuleRunner`). Today the runner waits for its workers in their starting order, so a worker that dies is not noticed until every earlier worker has ended. It must record each worker's end as that worker ends:
+**Worker ends in the order in which they happen** (`workers/JvmTestModuleRunner`). `JvmTestModuleRunner` records each worker's end as that worker ends, so the death of a worker is noticed while earlier workers still run:
 
 - the end of a worker that runs on the calling thread is recorded before the next worker is launched;
-- the other workers' ends are recorded in the order in which their exits complete. The wait for the next exit is inside Mill's `fork.blocking`, as the wait for a worker is today.
+- the other workers' ends are recorded in the order in which their exits complete. The wait for the next exit is inside Mill's `fork.blocking`.
 
-For an error that `scala.util.control.NonFatal` does not match, `JvmTestModuleRunner` uses the library's method for fatal errors and rethrows, as it rethrows today. Where that error is a `LinkageError`, the evaluation port then calls its function, because Mill fails the task.
+For an error that `scala.util.control.NonFatal` does not match, `JvmTestModuleRunner` uses the library's method for fatal errors and then rethrows the error. Where that error is a `LinkageError`, the evaluation port then calls its function, because Mill fails the task.
 
 ### Level 1: no new module-level work starts
 
@@ -78,23 +78,23 @@ A module's runner and its workers do not hold a flag of their own. They are buil
 
 **From the checks to the tests** (`modules/ModuleRunChecker`, `modules/SelectedModules`) (`SPECIFICATION.md` J-003; `SPECIFICATION-SCENARIOS.md` S-001, S-016, S-037). `ModuleRunCheckResult` puts every selected module in one of three groups: the modules that can run, those that `scalatest/test` cannot run (`SPECIFICATION.md` § Scope), and those whose check failed. The evaluation port evaluates every check, so a check that was skipped although nothing at or upstream of it failed is a defect, and `ModuleRunChecker` throws. `SelectedModules` acts on the result:
 
-- Where there is a module that `scalatest/test` cannot run, `SelectedModules` gives the refusal that it gives today.
+- Where there is a module that `scalatest/test` cannot run, `SelectedModules` gives the refusal, whether or not `scalatest/test` halts on failure.
 - Where nothing is refused, a check failed and `scalatest/test` halts on failure, `SelectedModules` does not evaluate the modules' tests. Each module whose check failed gets its failure, and each module that can run ends as not run.
 
 **Modules' tests** (`modules/ModuleRunner`, `workers/JvmTestModuleRunner`) (`SPECIFICATION-SCENARIOS.md` S-008).
 
-- `ModuleRunner` ends a module as not run where Mill skipped the module's task and nothing at or upstream of that task failed. `ModuleStartFailure.notRun` is deleted.
+- `ModuleRunner` ends a module as not run where Mill skipped the module's task and nothing at or upstream of that task failed.
 - A module that ended as not run inside its own task makes that task succeed.
 - A module that has a failure of its own when it finds the flag set, such as a fork group whose files could not be written, ends as failed and not as not run.
-- Where an evaluation throws, each module that has neither started nor ended gets the failure that it gets today.
+- Where an evaluation throws, each module that has neither started nor ended gets the failure that names the root (`../ARCHITECTURE-DATA-FLOW.md`).
 
-**A worker that may not start** (`workers/ScalaTestWorker`, `workers/WorkerTaskCtx`, the launchers in `workers/WorkerProvider`) (`SPECIFICATION-SCENARIOS.md` S-006). Today the start step that `ScalaTestWorker` passes to the launcher only starts the event log reader. It must read the flag first, and start the reader only where the flag is not set.
+**A worker that may not start** (`workers/ScalaTestWorker`, `workers/WorkerTaskCtx`, the launchers in `workers/WorkerProvider`) (`SPECIFICATION-SCENARIOS.md` S-006). The start step that `ScalaTestWorker` passes to the launcher first reads the flag, and starts the event log reader only where the flag is not set.
 
 - `WorkerTaskCtx` runs the start step inside a body whose result type is Mill's, so it cannot give a refusal as a result. It throws a private exception instead. The exception is an ordinary one, because a `Future` boxes a `ControlThrowable`.
 - Both launchers turn that exception into `WorkerExit.NotStarted`. It arrives as a failed `Future` where Mill forks the worker's job, and as a throw from the launch where the worker runs on the calling thread.
 - Such a worker has no run and no event log, and gives no failure.
 
-**Module selectors** (`modules/ModuleSelectors`, `command/ScalatestCommand`). `ScalatestCommand` and `ModuleSelectors` take Mill's `Evaluator` today, to resolve the module selectors. `ModuleSelectors` takes a function instead, from a module selector to the `SelectedModule`s that the selector resolves to, or to why it resolves to none. `ResolvedSelector.from` is already nearly that function. `ScalatestCommand`'s companion builds the function and the Mill implementation of the evaluation port, so `ScalatestCommand` itself no longer names `Evaluator`.
+**Module selectors** (`modules/ModuleSelectors`, `modules/MillModuleResolver`, `command/ScalatestCommand`). `ModuleSelectors` takes a function from a module selector to the `SelectedModule`s that the selector resolves to, or to why the selector resolves to none. `ScalatestCommand`'s companion builds that function, with `MillModuleResolver`, and the Mill implementation of the evaluation port. The class `ScalatestCommand` therefore does not name Mill's `Evaluator`.
 
 ### Level 2: the queue of each active module is drained
 
@@ -133,7 +133,7 @@ Both follow these rules:
 
 ### Level 3: a worker stops after its first failure
 
-(`SPECIFICATION.md` FR-006; `SPECIFICATION-SCENARIOS.md` S-020 to S-023, S-025, S-026, S-032.) A worker decides this alone, from the failures of its own suites or from the end of its event log. The loop that gives a worker its test classes is Mill's and cannot be ended early: an exception thrown into it leaves the worker's result unwritten, so the worker would look dead. The worker instead stops its run, and Mill's loop goes on to its normal end without running anything.
+(`SPECIFICATION.md` FR-006, FR-008; `SPECIFICATION-SCENARIOS.md` S-020 to S-023, S-025, S-026, S-032.) A worker decides this alone, from the failures of its own suites or from the end of its event log. The loop that gives a worker its test classes is Mill's and cannot be ended early: an exception thrown into it leaves the worker's result unwritten, so the worker would look dead. The worker instead stops its run, and Mill's loop goes on to its normal end without running anything.
 
 **The runner argument** (`WorkerHaltOnFailureArgument`, new, `dotty/core/.../arguments/`; `RunnerArgument` in the library; `workers/WorkerProvider`). `../ARCHITECTURE-APIS.md` § The emitter and the Mill plugin states what the argument `--worker-halt-on-failure` does and which runners accept it.
 
@@ -141,10 +141,10 @@ Both follow these rules:
 - The plugin's parser of test arguments refuses the argument, so a user cannot give it.
 - `Framework` refuses the argument at construction where the run has no event log file, because the emitter is what sees the failures.
 
-**Stopping the run** (`dotty/core/.../tools/TestEventLogEmitter`; `Framework` in jvm/core). With the emitter on, the run's suites already share one `Stopper`, `ScalaTestRunner`'s `runStopper`. With the argument, `Framework` gives the emitter that `Stopper`. At the first `TestFailed`, `TestCanceled` or `SuiteAborted` of any suite of the run, the emitter does two things:
+**Stopping the run** (`dotty/core/.../tools/TestEventLogEmitter`; `Framework` in jvm/core). With the emitter on, the run's suites share one `Stopper`, `ScalaTestRunner`'s `runStopper`. With the argument, `Framework` gives the emitter that `Stopper`. At the first `TestFailed`, `TestCanceled` or `SuiteAborted` of any suite of the run, the emitter does two things:
 
 - It requests a stop of the shared `Stopper`. This needs no other flag in the worker.
-- It writes a new consolidator event, `haltedOnFailure`, straight after the failure's own event. The library needs that event to say why a test did not run (§ Recording and showing what did not start).
+- It writes the consolidator event `haltedOnFailure` straight after the failure's own event. The library needs that event to say why a test did not run (§ Recording and showing what did not start).
 
 Where a suite had already requested a stop, the emitter does neither, because the run is stopping for another reason.
 
@@ -157,50 +157,50 @@ An event log can end before its run does: a suite's structure cannot be read, or
 - Where the event that could not be encoded or written is itself the run's first failure, the emitter requests the stop as it takes that event.
 - Once the event log has ended, the emitter writes neither `haltedOnFailure` nor `testClassNotRun`.
 
-**What the stop does**, all of it as for a stop that a suite requests today:
+**What the stop does**, all of it as for a stop that a suite requests:
 
-- ScalaTest's engines read the `Stopper` as they come to each test, scope and nested suite, so the failed suite starts none that it has yet to come to. The engines have already passed the tests that a suite distributes, chains or defers, for which the table below gives what must change.
+- ScalaTest's engines, except `PathEngine`, read the `Stopper` as they come to each test, scope and nested suite, so the failed suite starts none that it has yet to come to. The table below states what happens to a test that the engine has already passed, because the suite distributes, chains or defers the test, and to a test that `PathEngine` reports, which has already run.
 - `ScalaTestTask.execute` returns at once for every later test class, whether Mill's loop takes it from the queue or from the worker's own list. No suite of the class is constructed.
 - `done` sends `RunStopped`. Where the event log is still open, the run is reported as stopped (`SPECIFICATION-SCENARIOS.md` S-030). Where the event log has ended, the library never gets that event, so the run is shown as aborted.
-- `Suite.run` sends its info message that a stop was requested, which is shown as output of the failed suite.
+- `Suite.run` sends its info message that a stop was requested, which is shown as output of the failed suite. A suite of the path traits sends no such message, because its `run` does not call `Suite.run`.
 
 **Recording the classes that the worker did not run** (`ScalaTestTask` and `TestEventLogEmitter`). Where `ScalaTestTask.execute` returns at once because a stop was requested, it first gives the emitter the name of its test class. The emitter writes the consolidator event `testClassNotRun` for that class only where the run halted on a failure and the event log is open.
 
 A worker runs one top-level suite at a time, so no other test class of the worker is running when one fails. `ScalaTestTask.execute` waits for the suite's `Status`, for an asynchronous suite too, before it returns to Mill's loop.
 
-**Tests that the engine has passed when the suite fails:**
+**Tests that have run, or that the engine has passed, when the suite fails:**
 
-| How the suite runs its tests | What happens to a test once the suite has failed | Must change |
+| How the suite runs its tests | What happens to a test once the suite has failed | Changed in |
 |---|---|---|
 | distributed: `ParallelTestExecution`, asynchronous or not, and the suites nested in such a suite | a test on a thread of the pool finishes; a test or nested suite that waits for a thread does not start | `SuiteRunner` |
 | asynchronous, in parallel, in a suite with no distributor | every test has started, so every test finishes | nothing |
 | asynchronous, one at a time | a later test does not start | `AsyncEngine` |
 | in random order: `RandomTestOrder` | a test that is still queued does not start | `RandomTestOrder` |
-| before it reports the first: the path traits, `PathAnyFunSpec` and `PathAnyFreeSpec` | every test has run, so the run reports the result of every test | `PathEngine` |
+| all of them before the suite reports the first result: a suite of the path traits, `PathAnyFunSpec` and `PathAnyFreeSpec`, that has started | every test has run, so the run reports the result of every test | `PathEngine` |
 
 Each change acts only with the emitter on. With the emitter off, a run behaves as in ScalaTest 3.2.20 (`../SPECIFICATION.md` R-151).
 
-- `SuiteRunner` does nothing for a distributed test or nested suite where a stop is requested, and never completes its `Status`. `ScalaTestTask.execute` waits for that `Status`, so the worker would hang. `SuiteRunner` must complete the `Status` where the thread has an invocation context, which `ConcurrentDistributor` carries to the pool's thread only with the emitter on. A test that a suite distributes from a thread of the user's own has no invocation context, so its `Status` is still never completed.
-- `AsyncEngine` reads the `Stopper` as it chains the tests and scopes. Where a suite has an `ExecutionContext` of its own, all of them are chained before the first test ends. `AsyncEngine` must therefore read the `Stopper` again as each chained test or scope is about to start. Its `SuiteRegistration` tells it whether the emitter is on.
-- `RandomTestOrder` queues every test as the engine comes to it, then shuffles the queue and runs all of it. It must read the `Stopper` before each queued test, and complete the `Status` of each test that it does not start, or the worker would hang. Its `SuiteRegistration` tells it whether the emitter is on.
+- `SuiteRunner` does not start a distributed test or nested suite where a stop is requested. `ScalaTestTask.execute` waits for the `Status` of that test or nested suite, so the worker would hang if the `Status` never completed. `SuiteRunner` therefore completes the `Status` where the thread has an invocation context, which `ConcurrentDistributor` carries to the pool's thread only with the emitter on. A test that a suite distributes from a thread of the user's own has no invocation context, so the `Status` of such a test is never completed.
+- `AsyncEngine` reads the `Stopper` as it chains the tests and scopes. Where a suite has an `ExecutionContext` of its own, all of them are chained before the first test ends. `AsyncEngine` therefore reads the `Stopper` again as each chained test or scope is about to start. The suite's `SuiteRegistration` tells `AsyncEngine` whether the emitter is on.
+- `RandomTestOrder` queues every test as the engine comes to it, then shuffles the queue and runs all of it. `RandomTestOrder` reads the `Stopper` before each queued test, and completes the `Status` of each test that it does not start, because the worker would otherwise hang. The suite's `SuiteRegistration` tells `RandomTestOrder` whether the emitter is on.
 - ScalaTest puts the events of distributed and randomly ordered tests back into declared order before they reach the run's reporters and the build tool. A test that does not start never completes there, so events after it are held until ScalaTest's sorting timeout, and an event still held as the run ends does not reach them. The event log is complete, because the emitter takes each event before it is sorted.
-- `PathEngine` reports the results of a path trait's tests through the loop that reads the `Stopper` before each test. It must report them all without reading the `Stopper`, or a test that ran, and may have failed, would be shown as *not run*. Its `SuiteRegistration` tells it whether the emitter is on.
-- A suite that does not read its `Stopper` runs to its end.
+- `PathEngine` reports the results of a path trait's tests through the same loop as `Engine`, which reads the `Stopper` before each test (`SPECIFICATION.md` FR-008). With the emitter on, `PathEngine` goes through that loop without reading the `Stopper`, because a test that ran, and may have failed, would otherwise be shown as *not run*. The suite's `SuiteRegistration` tells `PathEngine` whether the emitter is on.
+  - This holds only for a suite of the path traits that has started. Where such a suite is nested in another suite and the stop keeps the nested suite from starting, no event reports the nested suite's tests, so they are *not run* (`../SPECIFICATION.md` § Outcomes and durations), although reading the structure of the outer suite ran them.
 
 ### Recording and showing what did not start
 
 **Not run** (`testresults/state/NodeOutcome`) (`SPECIFICATION-SCENARIOS.md` S-008, S-009, S-027). `NotRun` gains a reason:
 
 - *halt on failure*, which is not a failing outcome;
-- one reason for every use that `NotRun` has today, which is a failing outcome. Both writers keep today's output for it.
+- one reason for a suite, scope or test of a run that never ran for any other reason, which is a failing outcome. The JSON output gives such a node the outcome `aborted` with the reason `notRun`, and the human-readable output gives the node the note `*** NOT RUN ***` in red.
 
-**Nested suites, scopes and tests** (`testresults/state/RunEventState`, `RunSuites`, `RunState`) (`SPECIFICATION-SCENARIOS.md` S-027, S-029, S-034). `RunEventState` keeps the `haltedOnFailure` event, and which top-level suites had ended when it arrived. `RunEventState` also keeps the classes of the run's `testClassNotRun` events, which `RunState` gives. Where `RunSuites` gives a node `NotRun` today, it gives the reason *halt on failure* where all of these hold:
+**Nested suites, scopes and tests** (`testresults/state/RunEventState`, `RunSuites`, `RunState`) (`SPECIFICATION-SCENARIOS.md` S-027, S-029, S-034). `RunEventState` keeps the `haltedOnFailure` event, and which top-level suites had ended when it arrived. `RunEventState` also keeps the classes of the run's `testClassNotRun` events, which `RunState` gives. Where `RunSuites` gives a node the outcome `NotRun`, the reason is *halt on failure* where all of these hold:
 
 - the run halted on a failure;
 - the node's top-level suite had not ended by then;
 - no suite above the node reported that it aborted.
 
-In every other case the node keeps today's reason. Where the worker died after the event, the rule is the same, because the node could no longer have started. A test that its suite marks as ignored stays ignored.
+In every other case `RunSuites` gives the node the other reason. Where the worker died after the event, the rule is the same, because the node could no longer have started. A test that its suite marks as ignored stays ignored.
 
 **Recording** (`testresults/state/ModuleStateBuilder`, `ModuleState`) (`SPECIFICATION-SCENARIOS.md` S-008, S-009, S-018). `ModuleStateBuilder` gains the two methods below, each of which records the reason halt on failure. Each throws in the cases that `../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record states for it, and where the module or the consolidation has ended.
 
@@ -209,7 +209,7 @@ In every other case the node keeps today's reason. Where the worker died after t
 
 `ModuleState` holds those test classes apart from its runs, sorted by class name. Each is a class name and a reason, not a suite of a run, because no run constructed it.
 
-**Summary line** (`SummaryLine`, `SummaryCounts`) (`SPECIFICATION-SCENARIOS.md` S-019, S-028, S-035). Today the summary line is computed from the suites in the trees of the shown modules' runs, so it cannot know of a class that no run took. It is instead computed from the shown modules. The suites expected are the suites of their runs, as today, plus one for each test class that the module holds as not run. No other count changes. A module that did not start adds nothing. A nested suite, scope or test in a run is counted as one that never ran is counted today, whatever its reason: a nested suite only in the suites expected, a test only in the tests expected, and a scope not at all.
+**Summary line** (`SummaryLine`, `SummaryCounts`) (`SPECIFICATION-SCENARIOS.md` S-019, S-028, S-035). The summary line is computed from the shown modules, not only from the trees of their runs, because no run's tree contains a class that no run took. The suites expected are the suites of the modules' runs, plus one for each test class that a module holds as not run. No other count includes such a test class. A module that did not start adds nothing. A nested suite, scope or test of a run that never ran is counted in the same way whatever its reason: a nested suite only in the suites expected, a test only in the tests expected, and a scope not at all.
 
 **Writers** (`JsonOutput`, `HumanReadableOutput`, `mill-plugin/consolidated.schema.json`, `mill-plugin/JSON.md`) (`SPECIFICATION-SCENARIOS.md` S-008, S-009, S-027). The JSON writer, the schema and the documentation must agree on these names:
 
@@ -217,25 +217,25 @@ In every other case the node keeps today's reason. Where the worker died after t
 |---|---|---|---|
 | a module that did not start | `notRun` | `haltOnFailure` | `failed` is `false`; `endedAt` is present; `startedAt` is absent; `contents` is empty |
 | a suite in its module's `contents`, after the run nodes | `notRun` | `haltOnFailure` | `kind` is `suite`; `failed` is `false`; `name`, `suiteId` and the class name in `location` are the fully qualified class name; `contents` is empty; every time is absent |
-| a nested suite, scope or test in a run | `notRun` | `haltOnFailure` | `failed` is `false`; every other key as for a node that never ran today |
+| a nested suite, scope or test in a run | `notRun` | `haltOnFailure` | `failed` is `false`; every other key as for a node that never ran for another reason |
 
 The schema changes as follows:
 
 - A module's `contents` also allows suite nodes of the form in the table, which has a definition of its own, and no other suite node.
-- A module's outcome `notRun` requires the reason `haltOnFailure` and forbids `failures`. The outcome `aborted` still allows only the reason `notEnded`.
+- A module's outcome `notRun` requires the reason `haltOnFailure` and forbids `failures`. The outcome `aborted` allows only the reason `notEnded`.
 - The rule that ties a module's `reason` to an absent `endedAt` applies to the reason `notEnded` alone.
-- A test node's outcome `notRun` requires the reason `haltOnFailure`. Its outcome `aborted` allows only the reasons `notRun` and `notEnded`, as today.
+- A test node's outcome `notRun` requires the reason `haltOnFailure`. Its outcome `aborted` allows only the reasons `notRun` and `notEnded`.
 - The descriptions that list the outcomes that are not failing include `notRun`.
 
 The human-readable output writes these lines in yellow, as for an ignored test. No filtering character omits them:
 
 - `[web.test] *** NOT RUN *** (halt on failure)` for a module that did not start;
 - `api.RefundsSpec *** NOT RUN *** (halt on failure)` for a test class, one level below its module and after the module's runs;
-- `- closes the ledger *** NOT RUN *** (halt on failure)` for a test, and the same note where a scope or nested suite has today's `*** NOT RUN ***`. As today, a scope or nested suite that did not start is one line with a count of what is below it, which is in yellow too.
+- `- closes the ledger *** NOT RUN *** (halt on failure)` for a test. A scope has the same note after its text, and a nested suite has the same note after its class name, on the line below the suite's name. What is below a scope or nested suite that did not start is not listed. A line of its own, also in yellow, counts the nodes below such a scope or nested suite that are not run.
 
 ### Arguments
 
-(`arguments/ConsolidationArguments`, a new parser in `arguments/`, `Scalatest.Consolidation.Arguments`) (`SPECIFICATION-SCENARIOS.md` S-012, S-013, S-014, S-017). `ConsolidationArguments` holds the setting, off by default, and `ScalatestCommand` uses it in place of its fixed `false`. The parser matches the whole argument `--halt-on-failure`, not a prefix of it. The parser and `.haltOnFailure` each turn the setting on, so repeating either changes nothing.
+(`arguments/ConsolidationArguments`, a new parser in `arguments/`, `Scalatest.Consolidation.Arguments`) (`SPECIFICATION-SCENARIOS.md` S-012, S-013, S-014, S-017). `ConsolidationArguments` holds the setting, off by default, and `ScalatestCommand` gives the setting to `ModuleSelectors` and to the selected modules. The parser matches the whole argument `--halt-on-failure`, not a prefix of it. The parser and `.haltOnFailure` each turn the setting on, so repeating either changes nothing.
 
 ### Seams
 
@@ -311,7 +311,7 @@ These interleavings must be safe:
 
 **Integration tests**, for each seam that a fixture replaces:
 
-- *Mill's evaluator and module resolution:* `SelectedModulesSpec` in `plugin.millTest` already covers a failed check and a failed compile. Where it expects a failure for a module that did not start because `scalatest/test` had halted, it must expect not run instead. It must also show that, where `scalatest/test` halts on failure, Mill evaluates the checks that come after a failed one (`SPECIFICATION-SCENARIOS.md` S-037).
+- *Mill's evaluator and module resolution:* `SelectedModulesSpec` in `plugin.millTest` covers a failed check and a failed compile, and expects a module that did not start because `scalatest/test` had halted to be not run. `SelectedModulesSpec` also shows that, where `scalatest/test` halts on failure, Mill evaluates the checks that come after a failed one (`SPECIFICATION-SCENARIOS.md` S-037).
 - *Mill's progress header:* a new spec in `plugin.millTest` runs the port's Mill implementation over Mill's own evaluator. A task fails only once another task is running and held, and the held task goes on only once the port has called its function. A change to Mill's header text therefore fails this spec. The spec also shows that neither a success nor a fatal error calls the function.
 - *Mill's launch of a test worker, and the runner argument:* `WorkerProviderSpec` covers a refused start through both real launchers, on a forked job and on the calling thread. It also shows that both launchers give the runner argument where `scalatest/test` halts on failure, and otherwise do not.
 - *Mill's workers, the queue files, ScalaTest core and the command line:* one new test in `plugin.integration`, tagged `Modules` and `Workers`, runs a real `mill scalatest/test … --halt-on-failure` on a module with `testParallelism` on and more slow test classes than workers. One class fails in its first test and has a second test.
@@ -333,18 +333,13 @@ These interleavings must be safe:
 - **Which classes did not run:** a class that a worker took and recorded as not run, and then died; a class that a worker took before it died, and did not record, both after a failure of its own and without one (FR-004); a class that a worker passed over after its event log had ended, for a worker of the queue form and of the batch form (FR-007); a class that ran under a wrapper suite with another class name; a class that two workers took and one of them ran; and a batch worker that did not start. All run on the in-memory fixture.
 - **`haltedOnFailure`:** the emitter writes it once, straight after the first failure's event, and not where a suite had already requested a stop. The codec writes and reads the event.
 - **`testClassNotRun`:** while the event log is open, the emitter writes it for each test class that comes after the run's `haltedOnFailure` event, and for none where a suite requested the stop. The codec writes and reads the event.
-- **Why a test did not run:** a test below a nested suite whose abort is the first failure of the run keeps today's outcome; a test left unrun by a worker that died after its run halted on a failure is not run; and an ignored test that the run did not reach stays ignored.
+- **Why a test did not run:** a test below a nested suite whose abort is the first failure of the run is aborted with the reason *not run*; a test left unrun by a worker that died after its run halted on a failure is not run; and an ignored test that the run did not reach stays ignored.
 - **An event log that ends before its run (`SPECIFICATION.md` FR-006):** with the argument, a run starts no test class after one whose structure cannot be read, and the build tool is still told what that class aborted with. A run whose event log could not be written stops before its next test class, and stops at once where the event that could not be encoded or written is its first failure. The normal end of an event log requests no stop.
 - **The runner argument:** the JVM's `Framework` accepts it with an event log file and refuses it without one; every other parser refuses it.
-- **Path traits:** with the emitter on, a suite of each path trait whose first test fails reports the result of every later test, a failed one and an ignored one included, and the worker starts no later test class. With the emitter off, a stop still keeps the later results from being reported.
+- **Path traits (`SPECIFICATION.md` FR-008):** with the emitter on, a suite of each path trait whose first test fails reports the result of every later test, a failed one and an ignored one included. A nested suite of a path trait that the stop keeps from starting is not run. With the emitter off, a stop still keeps the later results from being reported.
 - **Distributed tests:** with the emitter on, a run returns where a stop keeps a distributed test and a distributed nested suite from starting. With the emitter off, `SuiteRunner` still leaves the `Status` of each incomplete.
 - **`RandomTestOrder`:** with the emitter on, a suite starts no queued test once a test has failed, and its run returns. With the emitter off, a stop that such a suite requests leaves its queued tests to run.
-- **Asynchronous tests:** a suite with an `ExecutionContext` of its own starts no chained test or scope once a test has failed. With the emitter off, a stop that such a suite requests leaves its chained tests to run, as today.
+- **Asynchronous tests:** a suite with an `ExecutionContext` of its own starts no chained test or scope once a test has failed. With the emitter off, a stop that such a suite requests leaves its chained tests to run.
 - **Writers:** the JSON form of each node in § Recording and showing what did not start against the schema, and each human-readable line under the filtering characters.
-
-**Existing tests and documents to change:**
-
-- `PluginArgumentParserSpec` expects `--halt-on-failure` to be refused.
-- `.docs/learnings/scalatest-internals.md` says that `SuiteRunner` never completes the `Status` of a suite that a stop keeps from starting. This will hold only with the emitter off.
 
 **Platforms:** draining a queue while workers claim from it has been tried on Windows only. The new `plugin.integration` test must also pass on Linux before the feature is complete.

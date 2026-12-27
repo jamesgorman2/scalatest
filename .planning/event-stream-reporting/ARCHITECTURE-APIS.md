@@ -108,7 +108,7 @@ The library's API is in package `org.scalatest.consolidation`, and the types of 
 
 `RunnerArgument.forEventLogFile(path)` returns the arguments that make a run write its test event log to the file at that path (§ The emitter and the Mill plugin). It builds them from core's runner argument definition (`ARCHITECTURE-MODULES.md` § ScalaTest core), which the plugin, outside core's package, cannot read. It throws where the path is not absolute. `scalatest/test` calls it for each worker it starts.
 
-`RunnerArgument.forHaltingOnFailure` returns the argument `--worker-halt-on-failure` (§ The emitter and the Mill plugin). Where `--halt-on-failure` is given, `scalatest/test` calls it for each test worker, and not for test discovery.
+`RunnerArgument.forHaltingOnFailure` returns the argument `--worker-halt-on-failure` (§ The emitter and the Mill plugin). `scalatest/test` does not call `RunnerArgument.forHaltingOnFailure` for test discovery.
 
 An argument that carries the framing prefix and the nonce of this evaluation of `scalatest/test`, for `JsDom`, is not built yet (`ROADMAP.md` feature 12).
 
@@ -162,7 +162,7 @@ The caller records a consolidation through three builders, one for each of the r
 - `failedToStart(message)` attaches the failure that stopped the module's tests, and ends the module without a start time (R-098e). It throws where the module has started.
 - `endAsNotRun()` ends as *not run* a module whose tests the caller never started. The module then has no start time and no failure. The library, not the caller, gives the reason, *halt on failure* (R-186). The call throws where the module has started or has a failure.
 - `addTestClassesNotRun(classes)`, which is `private[scalatest]`, adds the test classes of the module that are *not run*, before the caller ends the module. The library, not the caller, gives the reason, *halt on failure* (R-186). The call throws where the module has not started.
-- `endedByFatalError(message)` attaches a fatal error's failure to the module and ends the module, whether or not the module has started. The Mill plugin calls it where running the module's tests throws an error that `scala.util.control.NonFatal` does not match, and then rethrows the error.
+- `endedByFatalError(message)` attaches a fatal error's failure to the module and ends the module, whether or not the module has started. The Mill plugin calls `endedByFatalError` where running the module's tests throws a fatal error (`ARCHITECTURE-DATA-FLOW.md`) or a `LinkageError`, and then rethrows the error.
 - `noTestsMatched()` records that no tests matched in a module that gives no test result where `scalatest/test` was given a filter argument (`.docs/ubiquitous-language.md` **Filter argument**). The module may have started, and may have runs. The call does not end the module.
 - `addRun(worker)` adds a run, and returns its `RunStateBuilder`. The worker is optional: the position of its fork group among the groups the module's `testForkGrouping` gives, and its index within that fork group. The library numbers the module's runs from these two values (`../../mill-plugin/consolidated.schema.json` `$defs/run`, `number`).
   - The Mill plugin takes the position from its own enumeration of the module's `testForkGrouping`. It takes the worker index from the index under which it starts the worker, which Mill's folder name `worker-<i>` carries; a fork group's only worker has index 0.

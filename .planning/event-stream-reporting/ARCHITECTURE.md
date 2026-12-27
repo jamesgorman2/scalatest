@@ -8,7 +8,7 @@ Every run that `scalatest/test` starts must get its events, test structure and c
 
 ## What is not built yet
 
-These documents describe the finished epic. The parts below are not built. `ROADMAP.md`, or the linked issue of a feature that is started, gives the feature that builds each:
+These documents describe the finished epic. The parts below are not built. `ROADMAP.md` gives the feature that builds each:
 
 - the test manifest, and reporting the assigned test classes that no run reported (feature 8);
 - progress output (feature 9);
