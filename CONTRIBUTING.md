@@ -76,8 +76,8 @@ The area tags and `Core` are in `org.scalatest.mill.tags`, in `mill-plugin/plugi
 | Tag | Scenarios it marks |
 |---|---|
 | `Arguments` | Refusing a module's `testArgsDefault` when ScalaTest does not accept it, and what suite matchers, test matchers and other filter arguments run, including filter arguments that match no test. |
-| `Modules` | Resolving module selectors, checking that each selected module can run, and a module's failures: a failed dependency, a failed compile or a failed earlier goal. |
-| `Workers` | Laying out fork groups, starting workers, the environment each worker receives, and what happens when a worker exits. |
+| `Modules` | Resolving module selectors, checking that each selected module can run, and a module's failures: a failed dependency, a failed compile, a failed earlier goal, or a failure that `--halt-on-failure` halts on. |
+| `Workers` | Laying out fork groups, starting workers, the environment each worker receives, and what happens when a worker exits or halts on a failure. |
 | `Capture` | Capturing task and worker output and attaching it to the root of the consolidated output or to a module, and the output left on Mill's console. |
 | `HumanReadable` | The human-readable output on stdout and in `-fH` files. |
 | `Json` | The JSON output in `-fJ` files. |
