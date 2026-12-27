@@ -13,6 +13,8 @@ private[mill] final class SteppedEventLog(threads: SteppedThreads) extends Event
 
   private var isRead: Boolean = true
 
+  private var isHeldBack: Boolean = false
+
   private var hasReaderEnded: Boolean = false
 
   def name: String = file.name
@@ -30,7 +32,21 @@ private[mill] final class SteppedEventLog(threads: SteppedThreads) extends Event
       file.append(lines.map(_ + "\n").mkString)
       isRead = false
     }
-    threads.awaitRest(alsoAwaited = Option.unless(isRead || hasReaderEnded)(s"the reader of $name"))
+    awaitReader()
+  }
+
+  /**
+   * Hold back every line that `writeAhead` writes until it returns, then wait as `write` does. A worker can get this far
+   * ahead of `scalatest/test`, which reads the log only at intervals.
+   */
+  def heldBackDuring(writeAhead: => Unit): Unit = {
+    threads.locked { isHeldBack = true }
+    try {
+      writeAhead
+    } finally {
+      threads.locked { isHeldBack = false }
+    }
+    awaitReader()
   }
 
   /**
@@ -51,6 +67,8 @@ private[mill] final class SteppedEventLog(threads: SteppedThreads) extends Event
 
   def open(): EventLogInput = new Input(file.open())
 
+  private def awaitReader(): Unit = threads.awaitRest(alsoAwaited = Option.unless(isRead || isHeldBack || hasReaderEnded)(s"the reader of $name"))
+
   private def readerEnded(): Unit = threads.locked { hasReaderEnded = true }
 
   private final class Input(input: EventLogInput) extends EventLogInput {
@@ -58,8 +76,8 @@ private[mill] final class SteppedEventLog(threads: SteppedThreads) extends Event
     // The reader asks for more only once it has recorded each line that it has read.
     def readAvailable(): Array[Byte] =
       threads.locked {
-        val bytes = input.readAvailable()
-        if (bytes.isEmpty) isRead = true
+        val bytes = if (isHeldBack) Array.empty[Byte] else input.readAvailable()
+        if (bytes.isEmpty && !isHeldBack) isRead = true
         bytes
       }
 

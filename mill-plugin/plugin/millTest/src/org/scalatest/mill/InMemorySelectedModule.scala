@@ -25,14 +25,17 @@ import org.scalatest.mill.workers.WorkerProvider
 /**
  * A test class, which runs its tests, then its scopes, then its nested suites.
  *
- * @param tests the names of the class's tests outside the scopes, in order. The test that steps a worker decides how each
- *              one ends.
+ * @param tests   the names of the class's tests outside the scopes, in order. The test that steps a worker decides how each
+ *                one ends.
+ * @param wrapper the class name of the wrapper suite that runs the class's tests, where the class has the annotation
+ *                `WrapWith`
  */
 private[mill] final case class InMemoryTestClass(
     name: TestClassName,
     tests: Seq[TestName],
     scopes: Seq[ScopeOfTests] = Nil,
-    nestedSuites: Seq[NestedSuite] = Nil
+    nestedSuites: Seq[NestedSuite] = Nil,
+    wrapper: Option[TestClassName] = None
 )
 
 /**

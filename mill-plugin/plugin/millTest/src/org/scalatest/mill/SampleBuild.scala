@@ -138,4 +138,7 @@ private[mill] object SampleBuild {
 private[mill] final case class CommandRun(result: Either[String, Unit], stdout: String, stderr: String) {
 
   def stdoutWithoutColourOrIndent: Seq[String] = HumanReadableLines.withoutColourOrIndent(stdout.linesIterator.toSeq)
+
+  /** The modules that the command's failure names, of those whose name ends in `.test`. None where the command succeeded. */
+  def testModulesNamedInFailure: Seq[String] = result.left.toSeq.flatMap(raw"\w+\.test\b".r.findAllIn(_))
 }

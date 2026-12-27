@@ -5,7 +5,7 @@ import org.scalatest.events.TestClassName
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 
-final class TestsStartedAfterAFailureSpec extends AnyFreeSpec with should.Matchers {
+final class TestsStartedAfterAFailureSpec extends AnyFreeSpec with should.Matchers with HaltingInMemoryBuild {
 
   private val coreTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("core.test"), TestClassName("core.LedgerSpec"))
 
@@ -15,22 +15,12 @@ final class TestsStartedAfterAFailureSpec extends AnyFreeSpec with should.Matche
 
   private val apiTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("api.test"), orders)
 
-  private val report: os.SubPath = os.sub / "report.json"
-
   private val webTest: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("web.test"), TestClassName("web.PageSpec"))
-
-  /** Check the modules, then hold the task that runs each one's tests. */
-  private def withHeldTestRunsOf[A](modules: InMemoryTestModule*)(test: InMemoryBuild => A): A =
-    InMemoryBuild.within(modules*) { build =>
-      build.startScalatestTest(modules.map(_.name.value) ++ Seq("--halt-on-failure", "-fJ", report.toString)*)
-      build.runChecks()
-      test(build)
-    }
 
   "`scalatest/test`, halting on failure," - {
     "where it has halted before a module compiles" - {
       "does not start that module's tests" in {
-        withHeldTestRunsOf(coreTest, webTest) { build =>
+        withHeldTestRunsOf(Seq(coreTest, webTest)) { build =>
           build.failFirstTest(coreTest.name)
           val web = build.selectedModule(webTest.name)
           web.hasCompiled shouldBe false
@@ -42,35 +32,36 @@ final class TestsStartedAfterAFailureSpec extends AnyFreeSpec with should.Matche
     }
 
     "where a test worker takes a test class just before the queues are drained" - {
-      "shows the class with its results" in {
-        withHeldTestRunsOf(coreTest, apiTest) { build =>
+      "shows the class once, with its results" in {
+        withHeldTestRunsOf(Seq(coreTest, apiTest)) { build =>
           val worker = build.launchTestWorkers(apiTest.name).head
           worker.start()
           build.failFirstTest(coreTest.name)
           (worker.testClassesTaken, worker.testClassesStarted) shouldBe ((Set(orders), Nil))
           build.finish()
 
-          build.jsonRoot(report).moduleNode(apiTest.name).suiteNode(orders).hasCompleted shouldBe true
+          build.jsonRoot(report).moduleNode(apiTest.name).suiteNodes(orders).map(_.hasCompleted) shouldBe Seq(true)
         }
       }
     }
 
     "where the queues are drained after a test worker is allowed to start, and before it takes a test class" - {
-      "runs no test class in the worker, and does not fail its run" in {
-        withHeldTestRunsOf(coreTest, apiTest) { build =>
+      "runs no test class in the worker, shows the class as not run, and does not fail the module" in {
+        withHeldTestRunsOf(Seq(coreTest, apiTest)) { build =>
           val worker = build.launchTestWorkers(apiTest.name).head
           worker.start(beforeFirstTake = () => build.failFirstTest(coreTest.name))
           build.finish()
 
           (worker.hasStarted, worker.testClassesStarted) shouldBe ((true, Nil))
-          build.jsonRoot(report).moduleNode(apiTest.name).runs.map(_.failed) shouldBe Seq(false)
+          val apiTestNode = build.jsonRoot(report).moduleNode(apiTest.name)
+          (apiTestNode.suiteNodes(orders).map(_.outcome), apiTestNode.failed) shouldBe ((Seq(Some("notRun")), false))
         }
       }
     }
 
     "where the task that runs a module's tests throws a fatal error" - {
       "starts the tests of another module" in {
-        withHeldTestRunsOf(coreTestWhoseDiscoveryRunsOutOfMemory, webTest) { build =>
+        withHeldTestRunsOf(Seq(coreTestWhoseDiscoveryRunsOutOfMemory, webTest)) { build =>
           build.run(build.selectedModule(coreTest.name).testRun)
           build.finish()
 
@@ -79,7 +70,7 @@ final class TestsStartedAfterAFailureSpec extends AnyFreeSpec with should.Matche
       }
 
       "does not start the tests of another module once a test has failed" in {
-        withHeldTestRunsOf(coreTestWhoseDiscoveryRunsOutOfMemory, apiTest, webTest) { build =>
+        withHeldTestRunsOf(Seq(coreTestWhoseDiscoveryRunsOutOfMemory, apiTest, webTest)) { build =>
           build.run(build.selectedModule(coreTest.name).testRun)
           build.failFirstTest(apiTest.name)
           build.finish()

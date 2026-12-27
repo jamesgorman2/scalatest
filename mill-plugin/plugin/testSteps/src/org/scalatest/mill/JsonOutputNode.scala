@@ -36,11 +36,14 @@ private[mill] final class JsonOutputNode(fields: Map[String, JsonValue]) {
       .find(node => node.kind == kind && node.name == name)
       .getOrElse(throw new IllegalArgumentException(s"the node does not hold a $kind node named $name"))
 
-  /** The node of a test class, below this one. */
+  /** The first node of a test class, below this one. */
   def suiteNode(testClass: TestClassName): JsonOutputNode =
-    descendants
-      .find(node => node.kind == "suite" && node.classNameOfLocation == testClass)
+    suiteNodes(testClass).headOption
       .getOrElse(throw new IllegalArgumentException(s"the node does not hold a suite node of ${testClass.value}"))
+
+  /** Every node of a test class, below this one. */
+  def suiteNodes(testClass: TestClassName): Seq[JsonOutputNode] =
+    descendants.filter(node => node.kind == "suite" && node.classNameOfLocation == testClass)
 
   /** Whether this suite reported that it completed. */
   def hasCompleted: Boolean = holds("endedAt") && outcome.isEmpty

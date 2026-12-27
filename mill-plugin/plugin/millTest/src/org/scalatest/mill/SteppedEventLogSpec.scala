@@ -2,6 +2,7 @@ package org.scalatest.mill
 
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.testresults.state.RunStateBuilder
+import org.scalatest.events.TestClassName
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import scala.concurrent.duration.Duration
@@ -18,6 +19,22 @@ final class SteppedEventLogSpec extends AnyFreeSpec with should.Matchers {
       workerHasExited = true
     }
     reader.awaitEnd().failure
+  }
+
+  "Lines that are held back can be read, and are recorded, only once the step that writes them is over" in {
+    val consolidation = SelectedModulesConsolidation.start(Nil)
+    val module = consolidation.module(ModuleName("core.test"))
+    val eventLog = new SteppedEventLog(new SteppedThreads)
+    def classesNotRun: Seq[TestClassName] = consolidation.state.modules.flatMap(_.runs).flatMap(_.testClassesNotRun)
+
+    failureOfReading(eventLog, () => module.addRun(None)) {
+      eventLog.write(EventLogs.runStarted)
+      eventLog.heldBackDuring {
+        eventLog.write(EventLogs.testClassNotRun("core.LedgerSpec"))
+        eventLog.open().readAvailable() shouldBe empty
+      }
+      classesNotRun shouldBe Seq(TestClassName("core.LedgerSpec"))
+    } shouldBe None
   }
 
   "Writing an event to a stepped event log" - {

@@ -23,7 +23,9 @@ private[mill] trait RunnableModule {
    *  - where `scalatest/test` halts during the module's test discovery, a module that has no test class to run ends as if
    *    `scalatest/test` had not halted: with the outcome no tests matched, or as failed because no tests returned.
    *
-   * Where `scalatest/test` halts after the tests start, the task starts no further test worker.
+   * Where `scalatest/test` halts after the tests start, the task starts no further test worker, and records as not run each
+   * test class that did not run. A module that has such a class does not fail because no tests returned, and does not have
+   * the outcome no tests matched.
    *
    * @param consolidation the consolidation that takes the module's results
    * @param hasHalted     whether `scalatest/test` has halted

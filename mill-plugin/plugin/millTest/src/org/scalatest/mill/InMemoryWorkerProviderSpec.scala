@@ -87,6 +87,21 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
       }
     }
 
+    "log the claim of their first test class only as they come to it, and of each later one as they take it" in {
+      withLaunchedWorkers(queue(jobs = 1), Seq(invoice, ledger)) { (_, workers) =>
+        val worker = workers.head
+        def claimsLogged: Seq[String] = os.read.lines(worker.directory / "claim.log").map(_.split(' ').take(2).mkString(" "))
+        worker.start()
+        claimsLogged shouldBe empty
+        worker.startNextTestClass()
+        claimsLogged shouldBe Seq("CLAIM core.InvoiceSpec")
+        worker.finishTestClass()
+        worker.takeNextTestClass()
+
+        claimsLogged shouldBe Seq("CLAIM core.InvoiceSpec", "CLAIM core.LedgerSpec")
+      }
+    }
+
     "find no further test class once the queue is drained" in {
       withLaunchedWorkers(queue(jobs = 1), Seq(invoice, ledger)) { (moduleDirectory, workers) =>
         val worker = workers.head

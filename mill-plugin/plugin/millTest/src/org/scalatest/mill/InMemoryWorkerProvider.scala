@@ -61,21 +61,27 @@ private[mill] object InMemoryWorkerProvider {
 
   private final class QueuedTestClasses(queue: os.Path, workerDirectory: os.Path, workerIndex: WorkerIndex) extends TestClassSource {
 
+    private val claimLog: os.Path = workerDirectory / "claim.log"
+
     private var first: Option[TestClassName] = None
 
     // Mill's worker lists its queue once, after its first class.
     private lazy val others: Iterator[TestClassName] = claimEach()
 
-    // Mill starts a fork group's first worker even where its queue is empty.
+    // Mill starts a fork group's first worker even where its queue is empty. Mill claims a worker's first class before the
+    // worker's process starts, and the process logs that claim only as it comes to the class.
     def takeFirst(): Boolean = {
       os.makeDir.all(workerDirectory / "claim")
       first = claimEach().nextOption()
-      first.nonEmpty || workerIndex == WorkerIndex(0)
+      val starts = first.nonEmpty || workerIndex == WorkerIndex(0)
+      if (starts) os.write.over(claimLog, "")
+      starts
     }
 
     def takeNext(): Option[TestClassName] = {
       val next = first.orElse(others.nextOption())
       first = None
+      next.foreach(testClass => os.write.append(claimLog, s"CLAIM ${ testClass.value } ${ System.nanoTime() }\n"))
       next
     }
 
@@ -83,11 +89,8 @@ private[mill] object InMemoryWorkerProvider {
 
     private def claimEach(): Iterator[TestClassName] = os.list(queue).iterator.filter(claim).map(file => TestClassName(file.last))
 
-    private def claim(classFile: os.Path): Boolean = {
-      val isClaimed = os.exists(classFile) && Try(os.move(classFile, workerDirectory / "claim" / classFile.last, atomicMove = true)).isSuccess
-      if (isClaimed) os.write.append(workerDirectory / "claim.log", s"CLAIM ${ classFile.last } ${ System.nanoTime() }\n")
-      isClaimed
-    }
+    private def claim(classFile: os.Path): Boolean =
+      os.exists(classFile) && Try(os.move(classFile, workerDirectory / "claim" / classFile.last, atomicMove = true)).isSuccess
   }
 
   private final class BatchedTestClasses(testClasses: Seq[TestClassName]) extends TestClassSource {

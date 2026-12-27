@@ -8,6 +8,7 @@ import org.scalatest.Status
 import org.scalatest.SucceededStatus
 import org.scalatest.Suite
 import org.scalatest.TestsBeforeNestedSuites
+import org.scalatest.WrapWith
 import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.RunnerArgument
@@ -63,7 +64,12 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
 
   private val statement: InMemoryTestClass = InMemoryTestClass(nameOf[StatementSuite], Seq(TestName("prints a statement")))
 
-  private def nameOf[S <: Suite](using suite: reflect.ClassTag[S]): TestClassName = TestClassName(suite.runtimeClass.getName)
+  private val unreadable: InMemoryTestClass = InMemoryTestClass(nameOf[UnreadableSuite], tests = Nil)
+
+  private val wrappedLedger: InMemoryTestClass =
+    InMemoryTestClass(nameOf[WrappedLedger], Seq(TestName("opens WrappedLedger")), wrapper = Some(nameOf[LedgerWrapper]))
+
+  private def nameOf[C](using testClass: reflect.ClassTag[C]): TestClassName = TestClassName(testClass.runtimeClass.getName)
 
   /**
    * The event log of an in-memory test worker that starts the first test class, is stepped by `run`, and then runs to its
@@ -163,6 +169,17 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
         worker.fail(worker.startNextTest())
       } shouldBe logOfRealWorker(haltsOnFailure = true, statement, ledger)
     }
+
+    "where the structure of a test class cannot be read, so the worker, which halts on failure, stops recording" in {
+      logOfInMemoryWorker(haltsOnFailure = true, statement, unreadable, ledger) { worker =>
+        worker.completeTestClass()
+        worker.stopRecording()
+      } shouldBe logOfRealWorker(haltsOnFailure = true, statement, unreadable, ledger)
+    }
+
+    "where a wrapper suite runs a test class" in {
+      logOfInMemoryWorker(haltsOnFailure = true, wrappedLedger)(_.finishTestClass()) shouldBe logOfRealWorker(haltsOnFailure = true, wrappedLedger)
+    }
   }
 }
 
@@ -208,4 +225,20 @@ private final class StatementSuite extends AnyFunSpec {
   override protected def runTests(testName: Option[String], args: Args): Status = SucceededStatus
 
   it("prints a statement") {}
+}
+
+@DoNotDiscover
+private final class UnreadableSuite extends AnyFunSpec {
+
+  override def tags: Map[String, Set[String]] = throw new IllegalStateException("the tags cannot be read")
+}
+
+@DoNotDiscover
+@WrapWith(classOf[LedgerWrapper])
+private final class WrappedLedger
+
+@DoNotDiscover
+private final class LedgerWrapper(wrapped: Class[?]) extends AnyFunSpec {
+
+  it(s"opens ${ wrapped.getSimpleName }") {}
 }

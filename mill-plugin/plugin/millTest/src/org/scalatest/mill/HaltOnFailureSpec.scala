@@ -253,6 +253,111 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         }
       }
 
+      Scenario("A test class that is waiting when `scalatest/test` halts is shown under its module as not run") {
+        InMemoryBuild.within(coreTest, apiTest.copy(forkGroups = Seq(testClasses(orders, refunds))), webTest) { build =>
+          givenTheBackground(build)
+
+          Given("`api.test` is running the test class `api.OrdersSpec`")
+          build.startFirstTestClass(apiTest.name).testClassRunning shouldBe Some(orders)
+
+          theTestClassIsWaiting(build, apiTest, refunds)
+
+          whenATestFails(build, coreTest)
+
+          Then("the consolidated output should show `api.RefundsSpec` under `api.test` as not run, with the reason halt on failure")
+          build.finish()
+          val refundsNode = build.jsonRoot(report).moduleNode(apiTest.name).suiteNode(refunds)
+          (refundsNode.outcome, refundsNode.reason) shouldBe ((Some("notRun"), Some("haltOnFailure")))
+        }
+      }
+
+      Seq("takes its test classes one at a time" -> false, "was given all its test classes at once" -> true).foreach { (howItGetsThem, isBatch) =>
+        Scenario(s"A later test class of the test worker of a failed test class is shown once as not run: the test worker $howItGetsThem") {
+          val coreTestOfTwoClasses = coreTest.copy(forkGroups = Seq(testClasses(ledger, statement)), testBatchFrameworkTasks = isBatch)
+          InMemoryBuild.within(coreTestOfTwoClasses, apiTest, webTest) { build =>
+            givenTheBackground(build)
+
+            Given(s"the test worker that is running `core.LedgerSpec` $howItGetsThem")
+            val worker = build.startFirstTestClass(coreTest.name)
+            (worker.testClassRunning, worker.testClassesTaken.contains(statement)) shouldBe ((Some(ledger), isBatch))
+
+            And("`core.StatementSpec` is the next test class of that test worker")
+
+            When("a test of `core.LedgerSpec` fails")
+            // The worker comes to its next test class before `scalatest/test` learns of the failure and drains the queue.
+            worker.eventLog.heldBackDuring {
+              worker.fail(worker.startNextTest())
+              worker.finishTestClass()
+              worker.startNextTestClass() shouldBe true
+            }
+
+            Then("the consolidated output should show `core.StatementSpec` once under `core.test` as not run, with the reason halt on failure")
+            build.finish()
+            build.jsonRoot(report).moduleNode(coreTest.name).suiteNodes(statement).map(node => (node.outcome, node.reason)) shouldBe
+              Seq((Some("notRun"), Some("haltOnFailure")))
+          }
+        }
+      }
+
+      Scenario("The failure of `scalatest/test` leaves out the modules that did not fail") {
+        InMemoryBuild.within(coreTest, apiTest.copy(forkGroups = Seq(testClasses(orders, refunds))), webTest) { build =>
+          givenTheBackground(build)
+
+          Given("the test class `api.RefundsSpec` of `api.test` is waiting")
+          build.startFirstTestClass(apiTest.name).testClassesTaken should not contain refunds
+
+          theTestsHaveNotStarted(And, build, webTest)
+
+          whenATestFails(build, coreTest)
+
+          Then("`scalatest/test` should fail, naming only `core.test`")
+          build.finish().testModulesNamedInFailure shouldBe Seq("core.test")
+        }
+      }
+
+      Scenario("A started module whose test classes are all waiting when `scalatest/test` halts is not shown as failed") {
+        InMemoryBuild.within(coreTest, apiTest.copy(forkGroups = Seq(testClasses(orders, refunds))), webTest) { build =>
+          givenTheBackground(build)
+
+          Given("the tests of `api.test` have started")
+          build.launchTestWorkers(apiTest.name) should not be empty
+
+          And("every test class of `api.test` is waiting")
+          build.selectedModule(apiTest.name).testClassesTaken shouldBe empty
+
+          whenATestFails(build, coreTest)
+
+          Then("the consolidated output should show every test class of `api.test` as not run")
+          build.finish()
+          val apiTestNode = build.jsonRoot(report).moduleNode(apiTest.name)
+          Seq(orders, refunds).map(apiTestNode.suiteNode(_).outcome) shouldBe Seq(Some("notRun"), Some("notRun"))
+
+          But("the consolidated output should not show `api.test` as failed")
+          apiTestNode.failed shouldBe false
+        }
+      }
+
+      Scenario("A test class that is not run counts only in the number of suites expected") {
+        val waiting = Seq("api.PaymentsSpec", "api.RefundsSpec", "api.ReturnsSpec").map(TestClassName(_))
+        InMemoryBuild.within(coreTest, apiTest.copy(forkGroups = Seq(testClasses(orders +: waiting*))), webTest) { build =>
+          givenTheBackground(build)
+
+          Given("`core.test` is running its only test class, `core.LedgerSpec`")
+          build.startFirstTestClass(coreTest.name).testClassRunning shouldBe Some(ledger)
+
+          And("`api.test` is running the test class `api.OrdersSpec`")
+          build.startFirstTestClass(apiTest.name).testClassRunning shouldBe Some(orders)
+
+          And("3 more test classes of `api.test` are waiting")
+          build.selectedModule(apiTest.name).testClassesTaken shouldBe Set(orders)
+
+          whenATestOfTheLedgerFails(build)
+
+          Then("the summary line should count 2 of 5 suites as completed")
+          summaryLineOf(build.finish()) should startWith("Suites: 2 of 5 completed,")
+        }
+      }
+
       Scenario("A nested suite that is not run counts only in the number of suites expected") {
         InMemoryBuild.within(coreTestRunning(ledgerClass.copy(nestedSuites = Seq(ledgerAudit))), apiTest, webTest) { build =>
           givenTheBackground(build)

@@ -36,11 +36,15 @@ private[mill] final class InMemoryTestWorker(
 
   private var isStarted: Boolean = false
 
+  private var takenNext: Option[TestClassName] = None
+
   private var running: Option[RunningTestClass] = None
 
   private var started: Vector[TestClassName] = Vector.empty
 
   private var hasHalted: Boolean = false
+
+  private var hasStoppedRecording: Boolean = false
 
   private var time: Long = 0
 
@@ -78,13 +82,29 @@ private[mill] final class InMemoryTestWorker(
     hasStarted
   }
 
-  /** Take the next test class and start it or, once the worker has halted, report it as not run. Give whether there was one. */
-  def startNextTestClass(): Boolean = {
+  /** Take the next test class, but do not start it or pass it over yet. Give whether there was one. */
+  def takeNextTestClass(): Boolean = {
     require(hasStarted && !hasExited && running.isEmpty, s"the worker of $directory has not started, has exited, or is still running a test class")
-    val taken = source.takeNext()
-    taken.foreach(name => if (hasHalted) write(EventLogs.testClassNotRun(name.value)) else startTestClass(testClassNamed(name)))
-    taken.nonEmpty
+    require(takenNext.isEmpty, s"the worker of $directory has already taken its next test class")
+    takenNext = source.takeNext()
+    takenNext.nonEmpty
   }
+
+  /**
+   * Take the next test class, unless it is already taken, and start it. A worker that has halted passes the class over
+   * instead, and reports it as not run. A worker that halts on failure and has stopped recording passes it over without a
+   * report. Give whether there was a class.
+   */
+  def startNextTestClass(): Boolean = {
+    val isTaken = takenNext.nonEmpty || takeNextTestClass()
+    val passesOver = hasHalted || (haltsOnFailure && hasStoppedRecording)
+    takenNext.foreach(name => if (passesOver) write(EventLogs.testClassNotRun(name.value)) else startTestClass(testClassNamed(name)))
+    takenNext = None
+    isTaken
+  }
+
+  /** End the worker's event log before its run, as where an event cannot be written. The running test class runs on. */
+  def stopRecording(): Unit = hasStoppedRecording = true
 
   /** Start the next test of the running test class. Give its name. */
   def startNextTest(): TestName = {
@@ -166,7 +186,7 @@ private[mill] final class InMemoryTestWorker(
   }
 
   private def startTestClass(testClass: InMemoryTestClass): Unit = {
-    val log = new SuiteEventLog(testClass.name.value, testClass.tests.map(_.value), testClass.scopes, testClass.nestedSuites)
+    val log = new SuiteEventLog(testClass.wrapper.getOrElse(testClass.name).value, testClass.tests.map(_.value), testClass.scopes, testClass.nestedSuites)
     running = Some(RunningTestClass(testClass, log, waiting = testClass.tests, started = Nil))
     started :+= testClass.name
     write(log.structure, log.suiteStarting(nextTime()))
@@ -187,7 +207,7 @@ private[mill] final class InMemoryTestWorker(
   }
 
   private def haltOnFailure(): Unit =
-    if (haltsOnFailure && !hasHalted) {
+    if (haltsOnFailure && !hasHalted && !hasStoppedRecording) {
       hasHalted = true
       write(EventLogs.haltedOnFailure)
     }
@@ -207,7 +227,7 @@ private[mill] final class InMemoryTestWorker(
     write(event(testClass.eventLog)(nextTime()))
   }
 
-  private def write(lines: String*): Unit = eventLog.write(lines*)
+  private def write(lines: String*): Unit = if (!hasStoppedRecording) eventLog.write(lines*)
 
   private def nextTime(): Long = {
     time += 1

@@ -2,7 +2,8 @@ package org.scalatest.mill.workers
 
 import mill.api.TaskCtx
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.{ConsolidationStateBuilder, ModuleStateBuilder, RunStateBuilder}
+import org.scalatest.consolidation.testresults.state.{ConsolidationStateBuilder, ModuleState, ModuleStateBuilder, RunStateBuilder}
+import org.scalatest.events.TestClassName
 import org.scalatest.mill.arguments.{HaltOnFailure, RunArguments}
 import org.scalatest.mill.evaluation.ThrownException
 import org.scalatest.mill.eventlog.EventLogReader
@@ -73,6 +74,7 @@ private[mill] final class JvmTestModuleRunner(
         if (!haltedFirst) {
           module.start()
           runToEnd(workers)
+          if (hasHalted()) recordTestClassesNotRun(plan, workers)
           requireTestResult()
         }
         haltedFirst
@@ -118,10 +120,34 @@ private[mill] final class JvmTestModuleRunner(
     }
   }
 
-  private def hasFailed: Boolean = consolidation.state.moduleNamed(moduleName).exists(_.failed)
+  /**
+   * Record each test class that did not run. Every worker must have ended.
+   *
+   * A class that a worker took, and that the worker's run did not record as not run, is left out, even where the
+   * consolidation then shows nothing of it. Such a class ran, or did not run for another reason, such as that its worker
+   * died, which the consolidation shows as a failure of the worker.
+   */
+  private def recordTestClassesNotRun(plan: WorkPlan, workers: Seq[WorkerLauncher]): Unit =
+    Try(workers.flatMap(testClassesTakenAndNotPassedOver)) match {
+      case Success(takenAndNotPassedOver) =>
+        module.addTestClassesNotRun(plan.forkGroups.flatMap(_.testClasses).toSet -- takenAndNotPassedOver)
+      case Failure(thrown) =>
+        module.addFailure(s"Could not read which test classes the module's workers took: $thrown")
+    }
 
+  /** The test classes that a worker took, without those that its run recorded as not run. */
+  private def testClassesTakenAndNotPassedOver(launcher: WorkerLauncher): Set[TestClassName] = {
+    val run = moduleState.flatMap(_.runs.find(_.worker.contains(launcher.worker)))
+    launcher.testClassesTaken -- run.toSeq.flatMap(_.testClassesNotRun)
+  }
+
+  private def moduleState: Option[ModuleState] = consolidation.state.moduleNamed(moduleName)
+
+  private def hasFailed: Boolean = moduleState.exists(_.failed)
+
+  // A test class that is not run could have given a test result.
   private def requireTestResult(): Unit =
-    if (consolidation.state.moduleNamed(moduleName).exists(state => !state.failed && !state.hasTestResult)) {
+    if (moduleState.exists(state => !state.failed && !state.hasTestResult && state.testClassesNotRun.isEmpty)) {
       if (runArguments.mustReturnTests)
         module.addFailure(noTestResultMessage)
       else
