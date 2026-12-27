@@ -63,7 +63,7 @@ The command fails if a test fails (§ Results and failures). To also write the J
 ## Running `scalatest/test`
 
 ```
-mill scalatest/test <module selectors> [-o[<reporter><characters>]] [-f<reporter><characters> <path>]... [-- <test arguments>]
+mill scalatest/test <module selectors> [-o[<reporter><characters>]] [-f<reporter><characters> <path>]... [--halt-on-failure] [-- <test arguments>]
 ```
 
 For example, `mill scalatest/test core.test util.test -fJ reports/tests.json -- -s samples.Alpha -n samples.Fast`.
@@ -72,9 +72,11 @@ Unless an error below says otherwise, each error in this section stops `scalates
 
 ### Module selectors
 
-Give one or more module selectors before the `--`, as separate arguments, in any order with the output arguments. Do not join them with `+`: Mill reads `+` as the start of its next goal. Each selector, such as `__.test`, selects the test modules among the modules it resolves to, so `__` selects every test module. A module selected more than once runs once.
+Give one or more module selectors before the `--`, as separate arguments, in any order with the output arguments and `--halt-on-failure`. Do not join them with `+`: Mill reads `+` as the start of its next goal. Each selector, such as `__.test`, selects the test modules among the modules it resolves to, so `__` selects every test module. A module selected more than once runs once.
 
-Every selected module runs with the same test arguments (§ Test arguments), even if another module fails, with or without Mill's `--keep-going`. No test worker starts for a module that has no test class to run. A module's tests start once it has compiled and every selected module's dependencies have resolved. They do not wait for other modules to compile.
+Every selected module runs with the same test arguments (§ Test arguments). Without `--halt-on-failure` (§ Halting on failure), it runs even if another module fails, with or without Mill's `--keep-going`. No test worker starts for a module that has no test class to run. A module's tests start once it has compiled and every selected module's dependencies have resolved. They do not wait for other modules to compile.
+
+Before any module's tests start, `scalatest/test` checks whether it can run each selected module. It checks every one, with `--halt-on-failure` too, even if an earlier check fails, such as on a dependency that does not resolve. With `--halt-on-failure`, a failed check then keeps every module's tests from starting. Without it, the tests of every other module still run.
 
 **Errors.** If no module selector is given, `scalatest/test` fails before it deletes any file. It checks the module selectors it is given after it deletes each `-f` file (§ Output files), so these errors leave nothing at those paths:
 
@@ -127,7 +129,7 @@ Each `-f` writes its output to the file at its path once every run has ended, wh
 
 The `H` reporter takes the formatting characters. The `J` reporter does not.
 
-- `w` turns off the plugin's colour. Escape codes that tests write are kept. Without `w`, a failed node's line, its exception and stack trace, and the lines showing its outcome, outcome message and failures are red. Its messages, its captured output and the summary line keep their colours.
+- `w` turns off the plugin's colour. Escape codes that tests write are kept. Without `w`, a failed node's line, its exception and stack trace, and the lines showing its outcome, outcome message and failures are red. Its messages, its captured output and the summary line keep their colours. Of the other lines, those of ignored tests, pending tests and scopes, alerts, captured stderr and everything that is not run (§ Results and failures) are yellow.
 - `d` ends the line of each node that has a duration with the duration in parentheses, as ScalaTest's `-oD` does, such as `- pushes (12 milliseconds)`. Each node's `duration` in [JSON.md](JSON.md) says when the node has one.
 
 Both reporters take the filtering characters. Each omits one kind of node or message from the output its argument writes:
@@ -139,16 +141,31 @@ Both reporters take the filtering characters. Each omits one kind of node or mes
 For every filtering character:
 
 - A node that a character omits is kept as a header if a node beneath it is kept, such as a pending scope containing a failed test under `r`, or a succeeded test that runs a suite under `c`.
-- A scope is omitted, at any depth, if all its child scopes and tests are omitted, unless it has failed. An empty scope is kept unless a character omits it.
-- It never omits a module, run or suite.
+- A scope is omitted, at any depth, if all its child scopes and tests are omitted, unless it has failed or is not run. An empty scope is kept unless a character omits it.
+- It never omits a module, run or suite, or a test class, scope or test that is not run (§ Results and failures).
 - The messages of an omitted node, or of a node kept as a header, are omitted. Notes and alerts are omitted only with their node.
 - The human-readable output's summary line still counts every suite and test.
+
+### Halting on failure
+
+With `--halt-on-failure`, `scalatest/test` halts once it learns of a failure: it starts no further module's tests, test worker or test class, and waits for what is running. The argument takes no value and goes anywhere before the `--`, as in `mill scalatest/test __.test --halt-on-failure -- -n samples.Fast`. Repeating it changes nothing.
+
+A failure is anything that makes a node of the consolidated output fail (§ Results and failures), such as a failed or canceled test, a test worker that dies or a module that does not compile. `scalatest/test` learns of a failed test when the test fails, not when its module ends. Once `scalatest/test` has halted:
+
+- No further module's tests start, even if the module is still compiling, and no further test worker starts.
+- A test class that no test worker has taken does not start. Very occasionally, a test worker still takes and runs one just after the failure.
+- A test worker in which a test class has failed starts no further test or test class. A test class has failed once one of its tests fails or is canceled, or once it or a suite nested in it aborts. Its tests that are already running finish.
+- Any other test worker finishes the test class it is running. In a module that sets `testBatchFrameworkTasks`, a test worker is given all its test classes at once, and runs them all unless one of them fails.
+
+`scalatest/test` waits for everything that is already running, such as a test class or a compile. It then writes its output, which shows what did not start as *not run* (§ Human-readable output), and fails.
+
+A test worker stops recording its run if ScalaTest cannot read the structure of a test class, such as when the class's `nestedSuites` method throws, or if something that the run reports cannot be written. With `--halt-on-failure`, a test worker that has stopped recording starts no further test class. It still finishes the one it is running, unless that class had failed by then.
 
 ### Test arguments
 
 The arguments after the `--` are the *test arguments*. They are ScalaTest runner arguments that apply to every selected module. A module can also have ScalaTest arguments of its own, in its `testArgsDefault`. These are not test arguments, but are combined with them (§ The module's own ScalaTest arguments).
 
-Each module runs as `mill <module>.testForked <test arguments>` runs it. The exceptions are the suite matchers, which `scalatest/test` applies itself (ScalaTest refuses `-s` under Mill's own test tasks), the module's own arguments (§ The module's own ScalaTest arguments), and a module that gives no test result (below).
+Each module runs as `mill <module>.testForked <test arguments>` runs it. The exceptions are the suite matchers, which `scalatest/test` applies itself (ScalaTest refuses `-s` under Mill's own test tasks), the module's own arguments (§ The module's own ScalaTest arguments), a module that gives no test result (below), and what does not start with `--halt-on-failure` (§ Halting on failure).
 
 The `-w`, `-m` and `-s` arguments are *suite matchers*: they match suites by package or class name. If any is given, only the test classes that one of them matches run. `-s` matches the class with that fully qualified name, `-m` the classes in a package, and `-w` the classes in a package and its sub-packages. Both `-m` and `-w` compare the start of the class's name, as ScalaTest does, so `-w samples.Al` also matches `samples.Alpha`.
 
@@ -164,7 +181,7 @@ If several arguments select tests of one suite, the suite runs each test that an
 - `-w samples -s samples.Alpha -t pushes` runs every test of `samples.Alpha`, because `-w samples` matches the whole suite.
 - `-z adds -s samples.Alpha -t pushes` runs the tests of `samples.Alpha` whose names contain `adds`, and its test `pushes`.
 
-Each selected module must give a test result: a report of a test as succeeded, failed, ignored, pending or canceled, or of a suite as aborted. What happens to a module that gives none depends on whether `scalatest/test` was given a *filter argument*, on its command line or by a `ConsolidatedTest` module: `-w`, `-m`, `-s`, `-t`, `-z`, `-n` or `-l`. An argument in the module's own `testArgsDefault` does not count as one.
+Each selected module must give a test result: a report of a test as succeeded, failed, ignored, pending or canceled, or of a suite as aborted. The exception is a module that is not run, or that has a test class that is not run (§ Results and failures). What happens to any other module that gives none depends on whether `scalatest/test` was given a *filter argument*, on its command line or by a `ConsolidatedTest` module: `-w`, `-m`, `-s`, `-t`, `-z`, `-n` or `-l`. An argument in the module's own `testArgsDefault` does not count as one.
 
 - With a filter argument, the module does not fail, whether it had no test class to run or its test workers ran and reported no test. The human-readable output leaves the module out, with its runs and captured output. The JSON output gives it the outcome `noTestsMatched` ([JSON.md](JSON.md) § Module), with any runs it had.
 - Without one, the module fails (§ How each module runs). Examples are a module with no test class, and one whose own `testArgsDefault` match none of its tests.
@@ -213,7 +230,7 @@ Each worker gets the environment that a worker of Mill's own `testOnly` or `test
 
 If a test worker dies, its run is aborted, unless it had already aborted or stopped ([JSON.md](JSON.md) § Run node). If the worker had no run, its module fails.
 
-**Errors.** In each case below, the module fails (§ Results and failures), and the other modules' tests still run. The failure given is attached to the module's node, which is aborted ([JSON.md](JSON.md) § Module). If it is the failure of a test worker that had a run, it is attached to that run's node instead ([JSON.md](JSON.md) § Run node).
+**Errors.** In each case below, the module fails (§ Results and failures). Without `--halt-on-failure`, the other modules' tests still run. The failure given is attached to the module's node, which is aborted ([JSON.md](JSON.md) § Module). If it is the failure of a test worker that had a run, it is attached to that run's node instead ([JSON.md](JSON.md) § Run node).
 
 - The module's dependencies fail to resolve, or a task that its tests depend on fails, such as its compile. The module's tests do not start. The failure contains the resolution's error, or names each failed task as Mill writes its name, with that task's error.
 - Mill's test discovery for the module throws. The failure contains the error.
@@ -221,22 +238,24 @@ If a test worker dies, its run is aborted, unless it had already aborted or stop
 - A test worker's process ended before its run started: `Worker 0 of fork group 1 ended before its run started`, followed by what the process wrote.
 - A test worker's test event log cannot be read, or contains a line that cannot be decoded.
 - Two of the module's fork groups would share a `processFolder`, as when each runs only the same test class or, on a case-insensitive filesystem, only classes whose names differ only in case. No test of the module runs.
-- The module gives no test result, and `scalatest/test` was not given a filter argument (§ Test arguments): `no tests returned`, or, where its `testArgsDefault` has filter arguments, a failure that names them, such as `testArgsDefault -w samples.Gone returned no tests`. The module does not get this failure if it has failed for another reason.
+- The module gives no test result, and `scalatest/test` was not given a filter argument (§ Test arguments): `no tests returned`, or, where its `testArgsDefault` has filter arguments, a failure that names them, such as `testArgsDefault -w samples.Gone returned no tests`. The module does not get this failure if it has failed for another reason, or has a test class that is not run (§ Results and failures).
+- `scalatest/test` has halted on a failure (§ Halting on failure), and cannot read which test classes the module's test workers took: `Could not find out which test classes did not run: <error>`. None of the module's test classes is then shown as not run.
 
 ## Output
 
 ### Human-readable output
 
-A module that gives no test result is left out, with its runs and captured output, if a filter argument was given and the module has not failed (§ Test arguments).
+A module that gives no test result is left out, with its runs and captured output, if a filter argument was given, unless the module has failed, is not run or has a test class that is not run (§ Test arguments).
 
 A run's line, `Run <n>:`, is shown only if the run aborted or stopped, as every run with a failure attached has, or has output of its own: its worker's stdout or stderr, or a message sent outside any suite. Under each module's line, such as `[core.test]`:
 
 - The suites of every run whose line is not shown form one list, ordered by name. A suite that ran in several runs appears once for each, in order of the runs' numbers.
 - Each run whose line is shown follows, in order of number, so `Run 10:` follows `Run 2:`. It contains its own suites, then its output, then `*** RUN ABORTED ***` or `*** RUN STOPPED ***` if the run aborted or stopped. Below that, in red and indented one level more, come the message and exception of the run's `RunAborted`, if it reported one, then each line of each failure attached to the run.
-- The module's captured output (§ Captured output) follows its runs. Each line is prefixed with `[stdout] `, or with `[stderr] ` and the whole line in yellow.
+- The module's test classes that are not run follow its runs, in order of name.
+- The module's captured output (§ Captured output) comes next. Each line is prefixed with `[stdout] `, or with `[stderr] ` and the whole line in yellow.
 - If the module has failures, `*** MODULE ABORTED ***` comes last, in red, followed by each line of each failure, in red, indented one level more.
 
-The root's line, `Consolidated tests:`, is shown only if a failure is attached to the root or output is captured against the root. The root's captured output follows its modules. If a failure is attached to the root, `*** CONSOLIDATED TESTS ABORTED ***` comes next, in red, followed by each line of each failure, in red, indented one level more. The output ends with one summary line that counts the suites and tests of every run of the modules shown, in place of ScalaTest's own end-of-run summary.
+The root's line, `Consolidated tests:`, is shown only if a failure is attached to the root or output is captured against the root. The root's captured output follows its modules. If a failure is attached to the root, `*** CONSOLIDATED TESTS ABORTED ***` comes next, in red, followed by each line of each failure, in red, indented one level more. The output ends with one summary line that counts the suites and tests of every run of the modules shown, in place of ScalaTest's own end-of-run summary. A test class or nested suite that is not run counts only in the number of suites expected, such as the 2 of `Suites: 1 of 2 completed`, and a test that is not run only in the number of tests expected. A module or scope that is not run is not counted.
 
 For example, fork group 0 of `core.test` runs `samples.Zeta`, whose test writes `hello` to stdout, and fork group 1 runs `samples.Alpha`. In `mill scalatest/test core.test beta.test -- -s samples.Alpha -s samples.Zeta`, the suite matchers match no test class of `beta.test`, so it is left out. Run 1 has output of its own, so its line is shown; run 2's is not. The output, without its summary line, is:
 
@@ -250,7 +269,29 @@ For example, fork group 0 of `core.test` runs `samples.Zeta`, whose test writes 
     [stdout] hello
 ```
 
-A stop request through ScalaTest's `Stopper` stops the test's whole run. The worker starts no further suite, the run ends stopped, and `scalatest/test` fails. Other runs continue. Under Mill's own test tasks, sbt and IDEs, a stop request stops only the test's suite, as in ScalaTest 3.2.20.
+With `--halt-on-failure`, the line of each module, test class, nested suite, scope and test that is not run (§ Results and failures) ends with `*** NOT RUN *** (halt on failure)`. For a nested suite, that is a line below its name. What is below a nested suite or scope that is not run is not listed: a line counts the suites, scopes and tests there that are not run. For example, the first test of `CalculatorSpec` fails in `mill scalatest/test core.test web.test --halt-on-failure`, before `QueueSpec` and the tests of `web.test` have started:
+
+```
+[core.test]
+  Run 1:
+    CalculatorSpec:
+      - adds *** FAILED ***
+        2 did not equal 3 (Calculator.scala:7)
+      [info] The run method of a Suite is returning because a stop was requested.
+      - divides *** NOT RUN *** (halt on failure)
+      a memory *** NOT RUN *** (halt on failure)
+        (1 scope, 2 tests not run)
+    *** RUN STOPPED ***
+  samples.QueueSpec *** NOT RUN *** (halt on failure)
+[web.test] *** NOT RUN *** (halt on failure)
+Suites: 1 of 2 completed, 0 aborted. Tests: 1 of 4 run: succeeded 0, failed 1, canceled 0, ignored 0, pending 0
+```
+
+- The run of a failed test class is shown as stopped, because its test worker stops the run at its first failure, even if nothing was left to run.
+- If a test worker has stopped recording (§ Halting on failure), its run is shown as aborted instead, as it is without `--halt-on-failure`. The test classes that the test worker then passed over are left out.
+- A suite, scope or test whose `*** NOT RUN ***` is not followed by `(halt on failure)` did not start for another reason, such as an abort of its suite, and has failed.
+
+A stop request through ScalaTest's `Stopper` stops the test's whole run. The worker starts no further suite, the run ends stopped, and `scalatest/test` fails. Without `--halt-on-failure`, other runs continue. With it, `scalatest/test` halts, as on any other failure (§ Halting on failure). Under Mill's own test tasks, sbt and IDEs, a stop request stops only the test's suite, as in ScalaTest 3.2.20.
 
 ### JSON output
 
@@ -334,24 +375,25 @@ The argument value is a chain of calls that starts at `Scalatest.Consolidation.s
 
 Each call names the argument it sets, and takes the argument's values as typed values, not as strings in the syntax of `scalatest/test`. `Scalatest.Consolidation` has the reporters `H`, `P` and `J`. `P` is for progress output, which is not built yet.
 
-| Argument         | Method     | Alias                 | Takes                                                                               | A later call                                                             |
-|------------------|------------|-----------------------|-------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
-| module selectors | `select`   |                       | one or more test modules, or `String`s                                              | adds                                                                     |
-| `-o`             | `.o`       | `.stdoutReporter`     | the reporter `H`, `P` or both, and any characters, or nothing                       | fails                                                                    |
-| `-f`             | `.f`       | `.fileReporter`       | a reporter, or `H` with `P`, any characters, and a path, optional unless `P` alone  | adds                                                                     |
-| `-s`             | `.s`       | `.suite`              | a `String`                                                                          | adds                                                                     |
-| `-D`             | `.D`       | `.config`             | one or more pairs of `String`s, key and value                                       | adds each new key, and replaces the earlier value of a key already given |
-| `-n`             | `.n`       | `.includeTags`        | a `String`                                                                          | adds                                                                     |
-| `-l`             | `.l`       | `.excludeTags`        | a `String`                                                                          | adds                                                                     |
-| `-P`             | `.P`       | `.parallel`           | an `Int`, the thread count. It cannot set `-PC`                                     | replaces the earlier call                                                |
-| `-m`             | `.m`       | `.membersOnly`        | a `String`                                                                          | adds                                                                     |
-| `-w`             | `.w`       | `.wildcard`           | a `String`                                                                          | adds                                                                     |
-| `-t`             | `.t`       | `.testName`           | a `String`                                                                          | adds                                                                     |
-| `-z`             | `.z`       | `.testNameSubstring`  | a `String`                                                                          | adds                                                                     |
-| `-F`             | `.F`       | `.spanScaleFactor`    | a `Double`                                                                          | replaces the earlier call                                                |
-| `-T`             | `.T`       | `.testSortingTimeout` | a `Double`                                                                          | replaces the earlier call                                                |
-| `-S`             | `.S`       | `.seed`               | a `Long`                                                                            | replaces the earlier call                                                |
-| `-W`             | `.W`       | `.slowpokeDetection`  | two `Int`s                                                                          | replaces the earlier call                                                |
+| Argument            | Method           | Alias                 | Takes                                                                              | A later call                                                             |
+|---------------------|------------------|-----------------------|------------------------------------------------------------------------------------|--------------------------------------------------------------------------|
+| module selectors    | `select`         |                       | one or more test modules, or `String`s                                             | adds                                                                     |
+| `-o`                | `.o`             | `.stdoutReporter`     | the reporter `H`, `P` or both, and any characters, or nothing                      | fails                                                                    |
+| `-f`                | `.f`             | `.fileReporter`       | a reporter, or `H` with `P`, any characters, and a path, optional unless `P` alone | adds                                                                     |
+| `--halt-on-failure` | `.haltOnFailure` |                       | nothing                                                                            | changes nothing                                                          |
+| `-s`                | `.s`             | `.suite`              | a `String`                                                                         | adds                                                                     |
+| `-D`                | `.D`             | `.config`             | one or more pairs of `String`s, key and value                                      | adds each new key, and replaces the earlier value of a key already given |
+| `-n`                | `.n`             | `.includeTags`        | a `String`                                                                         | adds                                                                     |
+| `-l`                | `.l`             | `.excludeTags`        | a `String`                                                                         | adds                                                                     |
+| `-P`                | `.P`             | `.parallel`           | an `Int`, the thread count. It cannot set `-PC`                                    | replaces the earlier call                                                |
+| `-m`                | `.m`             | `.membersOnly`        | a `String`                                                                         | adds                                                                     |
+| `-w`                | `.w`             | `.wildcard`           | a `String`                                                                         | adds                                                                     |
+| `-t`                | `.t`             | `.testName`           | a `String`                                                                         | adds                                                                     |
+| `-z`                | `.z`             | `.testNameSubstring`  | a `String`                                                                         | adds                                                                     |
+| `-F`                | `.F`             | `.spanScaleFactor`    | a `Double`                                                                         | replaces the earlier call                                                |
+| `-T`                | `.T`             | `.testSortingTimeout` | a `Double`                                                                         | replaces the earlier call                                                |
+| `-S`                | `.S`             | `.seed`               | a `Long`                                                                           | replaces the earlier call                                                |
+| `-W`                | `.W`             | `.slowpokeDetection`  | two `Int`s                                                                         | replaces the earlier call                                                |
 
 - A method and its alias are one method: a call to `.parallel` replaces an earlier call to `.P`.
 - The order of `.s`, `.t` and `.z` matters. A `.t` or `.z` before any `.s` applies to every suite that runs, and one after a `.s` applies only to the suite of the latest `.s` before it (§ Test arguments). For example, `.s("samples.Alpha").t("pushes").s("samples.Beta")` runs only the test `pushes` of `samples.Alpha`, and every test of `samples.Beta`.
@@ -369,6 +411,7 @@ Each call names the argument it sets, and takes the argument's values as typed v
 - `.f` takes `H`, `P`, `J`, or `H` with `P`, then a path, such as `.f(J.c, "reports/integration.json")`. A path is a `String`, an `os.Path` or an `os.SubPath`. A relative path resolves against the workspace root.
 - `.f` without a path takes `J`, `H`, or `H` with `P`. It names the file `consolidated.json` for `J`, or `consolidated.txt` otherwise, in the `ConsolidatedTest` module's own folder in Mill's output folder, such as `out/integrationTests/consolidated.json` for the `ConsolidatedTest` module `integrationTests`.
 - `.fileReporter` takes the same values as `.f`, with the path first where it takes one, such as `.fileReporter("reports/integration.json", J.c)` or `.fileReporter(J)`.
+- `.haltOnFailure` makes `scalatest/test` halt on failure (§ Halting on failure), as in `Consolidation.select(core.it).haltOnFailure`. It takes no value, and repeating it changes nothing.
 
 A chain fails to compile, with the compiler's own error, where it gives:
 
@@ -380,23 +423,25 @@ A chain fails to compile, with the compiler's own error, where it gives:
 
 `scalatest/test` fails if a node of the consolidated output has failed: the root, a module, a run, or a suite, scope or test ([JSON.md](JSON.md)). A node has failed if:
 
-- its outcome is not succeeded, ignored, pending or no tests matched;
+- its outcome is not succeeded, ignored, pending, no tests matched or not run;
 - a failure is attached to it, which only the root, modules and runs can have;
 - one of its child nodes has failed.
 
 It also fails on each error in § Running `scalatest/test`. It fails before any test starts on the arguments, module selectors and modules it refuses, or on an `-f` path that has a file as a parent folder, or that is a folder or a file it cannot delete. It fails once every selected module has ended on filter arguments that leave all of them without a test result, and once every run has ended on an output file it cannot write.
 
+*Not run* is the outcome of a module, test class, nested suite, scope or test that did not start because `scalatest/test` had halted on a failure (§ Halting on failure). Its reason is *halt on failure*. It is not a failure, so the failure of `scalatest/test` does not name a module only because the module, or something in it, is not run. An ignored test keeps the outcome ignored, even if its test class failed before reaching it.
+
 If a goal before `scalatest/test` on the same `mill` command line fails and Mill's `--keep-going` is not given, `scalatest/test` does not run: it writes no consolidated output and leaves the file at each `-f` path as it was.
 
 A root failure is a failure that `scalatest/test` attaches to the root, which is then aborted ([JSON.md](JSON.md) § Root). There are two kinds:
 
-- a module's task fails after the module's tests ended without a failure. The root failure is `core.test failed after its tests ended: <error>`. The module's outcome stays as it was, and the other modules' tests still run;
+- a module's task fails after the module's tests ended without a failure. The root failure is `core.test failed after its tests ended: <error>`. The module's outcome stays as it was. Without `--halt-on-failure`, the other modules' tests still run;
 - Mill's evaluation of the selected modules' checks or tests throws an exception. The root failure contains the exception's error.
 
 Once Mill's evaluation throws:
 
-- no selected module's tests start if the exception came from Mill's evaluation of the checks that `scalatest/test` makes on the selected modules before any test starts. If it came from Mill's evaluation of the modules' tests, the other modules' tests still run, because Mill waits for its other tasks to finish before it throws;
-- each module that has neither started nor ended fails with `the tests did not run, because of a failure attached to the root`. That includes a module whose compile failed, because Mill gives no results when its evaluation throws;
+- no selected module's tests start if the exception came from Mill's evaluation of the checks that `scalatest/test` makes on the selected modules before any test starts. If it came from Mill's evaluation of the modules' tests, the other modules' tests still run, unless `scalatest/test` has halted on a failure, because Mill waits for its other tasks to finish before it throws;
+- each module that has neither started nor ended fails with `the tests did not run, because of a failure attached to the root`. That includes a module whose compile failed, and one that Mill did not start because `scalatest/test` had halted, because Mill gives no results when its evaluation throws;
 - `scalatest/test` writes the consolidated output once Mill's evaluation has thrown. Mill's evaluation waits for every running task before it returns or throws, so by then the tests of each module whose tests started have ended.
 
 If a node of the consolidated output has failed, the failure of `scalatest/test` names what failed: `The root failed`, `The tests of alpha.test and broken.test failed`, or `The root and the tests of alpha.test and broken.test failed`. A line for each output file it could not write follows. If no node has failed, the failure contains only those lines.

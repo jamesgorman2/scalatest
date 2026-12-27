@@ -59,7 +59,7 @@ A build tool's unit of build, containing the runs its tests produced and its [te
 - `failed` — boolean: `true` where the module failed, else `false`. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending`, `noTestsMatched` or `notRun`. The failures attached to a module are its `failures`.
 - `outcome` — string, `aborted`, `notRun` or `noTestsMatched`: the first of these that applies. Absent where none does. No outcome is rolled up from the module's runs.
   - `aborted` where a failure is attached to the module, or where `reason` is `notEnded`.
-  - `notRun` where the module did not start because `scalatest/test` had halted on a failure.
+  - `notRun` where the module did not start because `scalatest/test` had halted on a failure ([README.md](README.md) § Halting on failure).
   - `noTestsMatched` where the arguments that filter which tests run left the module without a test result. Under `scalatest/test`, these arguments are the `-w`, `-m`, `-s`, `-t`, `-z`, `-n` and `-l` of the command, not those of the module's own `testArgsDefault`.
 - `reason` — string, `notEnded` or `haltOnFailure`: why the module aborted or did not run. Absent where neither applies, as where the module aborted only because a failure is attached.
   - `notEnded` where the consolidation ended before the module did, whatever failures are attached. Present exactly where `endedAt` is absent. The `outcome` is `aborted`.
