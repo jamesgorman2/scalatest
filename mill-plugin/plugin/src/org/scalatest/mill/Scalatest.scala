@@ -103,8 +103,8 @@ object Scalatest {
       def fileReporter(reporter: FileReporterWithDefaultFile): Arguments = f(reporter)
 
       /**
-       * Halt on failure: once anything fails, such as a test or a compile, start no further module's tests, test worker or
-       * test class, and wait for what is running.
+       * Halt on failure: once anything fails, such as a test or a compile, start no further module's tests or test worker, and
+       * no test class that is still waiting for a test worker. Wait for what is running.
        */
       def haltOnFailure: Arguments = withConsolidationArguments(_.withHaltOnFailure)
 

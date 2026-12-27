@@ -10,7 +10,7 @@ import org.scalatest.matchers.should
 import org.scalatest.mill.modules.dependencies.LibraryVersion
 import org.scalatest.mill.modules.dependencies.ResolvedDependency
 
-final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers {
+final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers with InMemoryBuildSteps {
 
   /**
    * What happens to `core.test` while the tests of `web.test` have not started.
@@ -371,17 +371,6 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
     Then(s"`${ testClass.value }` should finish")
     build.finish()
     build.jsonRoot(report).moduleNode(module.name).suiteNode(testClass).hasCompleted shouldBe true
-  }
-
-  private def whenATestFails(build: InMemoryBuild, module: InMemoryTestModule): Unit = {
-    When(s"a test of `${ module.name.value }` fails")
-    build.failFirstTest(module.name)
-  }
-
-  private def theTestsShouldNotStart(keyword: String => Unit, build: InMemoryBuild, module: InMemoryTestModule): Unit = {
-    keyword(s"the tests of `${ module.name.value }` should not start")
-    build.finish()
-    build.selectedModule(module.name).testClassesStarted shouldBe empty
   }
 
   private def theTestsShouldStart(keyword: String => Unit, build: InMemoryBuild, module: InMemoryTestModule): Unit = {

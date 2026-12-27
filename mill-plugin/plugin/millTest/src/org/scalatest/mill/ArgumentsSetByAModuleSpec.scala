@@ -15,7 +15,8 @@ final class ArgumentsSetByAModuleSpec
     with GivenWhenThen
     with GherkinKeywords
     with should.Matchers
-    with ScalatestCommandInvocationSteps {
+    with ScalatestCommandInvocationSteps
+    with InMemoryBuildSteps {
 
   private val integrationTests: ArgumentValueName = ArgumentValueName("integrationTests")
 
@@ -159,9 +160,9 @@ final class ArgumentsSetByAModuleSpec
             haltsOnFailure(And, selectsCoreItAndWebIt(Given, integrationTests))
           }
 
-          whenATestOfCoreItFails(build)
+          whenATestFails(build, inMemoryCoreIt)
 
-          theTestsOfWebItShouldNotStart(Then, build)
+          theTestsShouldNotStart(Then, build, inMemoryWebIt)
         }
       }
 
@@ -176,9 +177,9 @@ final class ArgumentsSetByAModuleSpec
               NamedArgumentValue(integrationTests, add(sharedValue.arguments))
             }
 
-            whenATestOfCoreItFails(build)
+            whenATestFails(build, inMemoryCoreIt)
 
-            theTestsOfWebItShouldNotStart(Then, build)
+            theTestsShouldNotStart(Then, build, inMemoryWebIt)
           }
         }
       }
@@ -189,7 +190,7 @@ final class ArgumentsSetByAModuleSpec
             haltsOnFailure(And, selectsCoreItAndWebIt(Given, integrationTests))
           }
 
-          whenATestOfCoreItFails(build)
+          whenATestFails(build, inMemoryCoreIt)
 
           Then(s"`${integrationTests.value}` should fail")
           build.finish().result.isLeft shouldBe true
@@ -285,17 +286,6 @@ final class ArgumentsSetByAModuleSpec
   private def haltsOnFailure(keyword: String => Unit, argumentValue: NamedArgumentValue): NamedArgumentValue = {
     keyword(s"`${argumentValue.name.value}` halts on failure")
     argumentValue.changed(_.haltOnFailure)
-  }
-
-  private def whenATestOfCoreItFails(build: InMemoryBuild): Unit = {
-    When("a test of `core.it` fails")
-    build.failFirstTest(inMemoryCoreIt.name)
-  }
-
-  private def theTestsOfWebItShouldNotStart(keyword: String => Unit, build: InMemoryBuild): Unit = {
-    keyword("the tests of `web.it` should not start")
-    build.finish()
-    build.selectedModule(inMemoryWebIt.name).testClassesStarted shouldBe empty
   }
 
   private def setsAnOutputArgumentThatWritesJsonOutput(keyword: String => Unit, argumentValue: NamedArgumentValue): NamedArgumentValue =

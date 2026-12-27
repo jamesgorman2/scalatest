@@ -2,7 +2,6 @@ package org.scalatest.mill.arguments
 
 import org.scalatest.arguments.RawArguments
 
-/** The argument that makes `scalatest/test` halt on failure. */
 private[mill] object HaltOnFailureArgument {
 
   val flag: String = "--halt-on-failure"
