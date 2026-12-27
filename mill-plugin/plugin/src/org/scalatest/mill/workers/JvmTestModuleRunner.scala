@@ -121,11 +121,14 @@ private[mill] final class JvmTestModuleRunner(
   }
 
   /**
-   * Record a test class as not run where no worker took it, or where the run of every worker that took it recorded it as
-   * not run. Every worker must have ended.
+   * Record a test class as not run where no worker is known to have taken it, or where the run of every worker known to
+   * have taken it recorded it as not run. Every worker must have ended.
    *
    * Any other class is left out, even where the consolidation then shows nothing of it. Such a class ran, or did not run
    * for another reason, such as the death of its worker. The consolidation shows that death as a failure of the worker.
+   *
+   * A class that a worker took just before it died, and that [[WorkerClaims.testClassesTaken]] lacks, can be recorded as
+   * not run.
    */
   private def recordTestClassesNotRun(plan: WorkPlan, workers: Seq[WorkerLauncher]): Unit =
     Try(workers.flatMap(testClassesTakenAndNotRecordedAsNotRun)) match {

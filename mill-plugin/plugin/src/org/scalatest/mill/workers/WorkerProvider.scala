@@ -32,7 +32,10 @@ private[mill] trait WorkerLauncher {
    */
   def launch(eventLogFile: os.Path, output: RunnerOutputCapture, tryStart: () => Boolean): Future[WorkerExit]
 
-  /** The test classes that the worker took, none where it did not start. Complete only once the worker has ended. */
+  /**
+   * The test classes that the worker is known to have taken, none where it did not start. Complete only once the worker
+   * has ended.
+   */
   def testClassesTaken: Set[TestClassName]
 }
 
