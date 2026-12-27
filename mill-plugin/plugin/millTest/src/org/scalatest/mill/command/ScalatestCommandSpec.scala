@@ -88,13 +88,13 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
     "where a module's tests do not compile" - {
       for (
         (asked, command) <- Seq(
-          "halting on failure because its command line asks for it" -> Seq("scalatest/test", "--halt-on-failure", "app.test", "core.test"),
-          "halting on failure because the `ConsolidatedTest` module that runs it asks for it" -> Seq("integrationTests")
+          "with `--halt-on-failure` on its command line" -> Seq("scalatest/test", "--halt-on-failure", "app.test", "core.test"),
+          "with `.haltOnFailure` in the `ConsolidatedTest` module that runs it" -> Seq("integrationTests")
         )
       ) {
-        s"$asked, does not start the tests of the next module" in {
+        s"does not start the tests of the next module, $asked" in {
           SampleBuild.within(new BuildWhoseAppTestsDoNotCompile(_)) { build =>
-            // Mill's own fail-fast is off, so only the command's can keep the tests of `core.test` from starting.
+            // Mill keeps going after a failure, so only halting on failure can keep the tests of `core.test` from starting.
             build.run(command, keepGoing = true, threads = 1)
 
             if (!build.hasRunAppTestsCompile) fail("app.test.compile did not run")

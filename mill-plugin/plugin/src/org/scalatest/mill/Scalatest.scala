@@ -103,8 +103,9 @@ object Scalatest {
       def fileReporter(reporter: FileReporterWithDefaultFile): Arguments = f(reporter)
 
       /**
-       * Halt on failure: once anything fails, such as a test or a compile, start no further module's tests or test worker, and
-       * no test class that is still waiting for a test worker. Wait for what is running.
+       * Set `--halt-on-failure`. Once anything fails, such as a test or a compile, start no further module's tests and no
+       * further test worker, the JVM process in which Mill runs test classes. Do not run a test class that is still waiting
+       * for a test worker. Wait for what is running.
        */
       def haltOnFailure: Arguments = withConsolidationArguments(_.withHaltOnFailure)
 
