@@ -28,7 +28,7 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 
 **Reasoning** The workers' claim files and the classes that each run recorded as not run, read once the workers have ended, say which classes ran. A class that ran is therefore never shown as not run, whether a worker or the plugin reached its file first.
 
-**Costs** A class can very occasionally still start just after a failure, in a worker that has had no failure of its own, or be shown as not run where its worker died just after taking it. The plugin also depends on the layout of Mill's claim files, which Mill does not document.
+**Costs** A class can very occasionally still start just after a failure, in a worker that has had no failure of its own, or, on Windows, be shown as not run where its file was deleted as a worker took it and the worker died before it logged the class. The plugin also depends on the layout of Mill's claim files, which Mill does not document.
 
 **Settled by** [Plan: `--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/455).
 

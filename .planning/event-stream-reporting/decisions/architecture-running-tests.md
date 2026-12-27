@@ -127,9 +127,9 @@ Decisions behind `../ARCHITECTURE.md` on how `scalatest/test` runs each module's
 - Each run writing the classes it is given into its own test event log records nothing for a process that dies before its runner is constructed.
 - A manifest file `scalatest/test` writes before any test process starts, with an entry per fork group, repeats what the queue already records and cannot say which worker of the group took a class.
 
-**Reasoning** On the JVM `scalatest/test` lays out each fork group's queue before it starts any worker, and each claim a worker makes is a file in the `processFolder` `scalatest/test` started it in. Those files are on disk whatever the worker then does, so a class no run reported is tied to the worker that claimed it, and a class that `scalatest/test` queued and that no claim file names was claimed by no worker. On Scala.js and Native, Mill's test task gives a module one run in one process, so the test classes `scalatest/test` knows are that process's.
+**Reasoning** On the JVM `scalatest/test` lays out each fork group's queue before it starts any worker, and Mill records each worker's claims in files in the `processFolder` in which `scalatest/test` started the worker. Those files stay on disk even where the worker dies, so a class that no run reported is tied to each worker whose claim files name it, and a class that `scalatest/test` queued and that no claim file names counts as claimed by no worker. On Scala.js and Native, Mill's test task gives a module one run in one process, so the test classes `scalatest/test` knows are that process's.
 
-**Costs** The manifest rests on Mill's `@internal` queue and claim layout. On Scala.js and Native `scalatest/test` must learn the module's test classes itself, ahead of Mill's test task, which no prototype has tried.
+**Costs** The manifest rests on Mill's `@internal` queue and claim layout, in which, on Windows, two workers can claim one class, and the claim files can lack a class that a worker took and did not log before it died (`../ARCHITECTURE-MODULES.md` § Mill plugin, Test manifest). On Scala.js and Native `scalatest/test` must learn the module's test classes itself, ahead of Mill's test task, which no prototype has tried.
 
 **Settled by** per conversation
 

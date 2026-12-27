@@ -31,7 +31,7 @@ These terms are used throughout:
   - ScalaTest cannot read the structure of a test class that is about to start, which is its nested suites, scopes, tests and tags, as where the class's `nestedSuites` method throws;
   - something that the run reports cannot be encoded or written.
 - A test class *waits* where its module's tests have started and no test worker has taken the class.
-- *Not run* is the outcome of what did not start because `scalatest/test` had halted: a test module, a test class of a module whose tests started, or a nested suite, scope or test of a test class that started. *Not run* is never a failure. It has a reason, which is *halt on failure*. *Not run* does not cover these:
+- *Not run* is the outcome of what did not start because `scalatest/test` had halted: a test module, a test class of a module whose tests started, or a nested suite, scope or test of a test class that started. *Not run* is never a failure. It has a reason, which is *halt on failure*. The consolidated output can also show as not run a test class that did not start because its test worker died, as § Requirements states. *Not run* does not cover these:
   - a test class that its test worker passed over, that is, did not start when the class's turn came, after the test worker had stopped recording;
   - a nested suite, scope or test left unstarted by a failure that the test worker could not record.
 - An *ignored* test is one that its suite marks as ignored. It is shown as ignored, and never as not run, even where its test class failed before reaching it.
@@ -52,7 +52,7 @@ This feature creates or changes:
 ### Out of scope
 
 - A fatal error in Mill's own JVM, such as an `OutOfMemoryError` in a compile. It ends `scalatest/test` as it does without `--halt-on-failure`.
-- Modules, test classes, nested suites, scopes and tests that did not start for any reason other than that `scalatest/test` had halted, such as those left in a run that a suite had already asked ScalaTest to stop. How the consolidated output shows them does not change.
+- Modules, test classes, nested suites, scopes and tests that did not start for any reason other than that `scalatest/test` had halted, such as those left in a run that a suite had already asked ScalaTest to stop. How the consolidated output shows them does not change, except as § Requirements states.
 - Nodes that started and did not finish. How the consolidated output shows them does not change.
 - A test class that runs its own tests without checking whether ScalaTest has been asked to stop. Such a class runs to its end.
 - Interrupting a test that is already running.
@@ -140,6 +140,8 @@ Journey test: no
 
 - FR-001 Where Mill starts to compile a selected module once `scalatest/test` has halted, as Mill can do until the task that failed has ended, `scalatest/test` must not start that module's tests.
 - FR-002 Where a test worker that has had no failure of its own starts a waiting test class after `scalatest/test` has halted, the consolidated output must show the class with its results and not as not run.
-- FR-004 Where a test worker dies after it takes a test class and before that class starts or is passed over because of an earlier failure, the consolidated output must leave the class out, and must show the failure of the test worker, as without `--halt-on-failure`. Only where `scalatest/test` halts at the moment that the test worker takes the class may the consolidated output show the class as not run, beside that failure.
+- FR-004 Where a test worker dies after it takes a test class, and before it starts the class or passes the class over because of an earlier failure, the consolidated output must show the failure of the test worker, as without `--halt-on-failure`. Where no other test worker starts the class, one of these also applies:
+  - Where, on Windows, `scalatest/test` halted, or another test worker took the class, at the moment that the test worker that died took it, the consolidated output may either leave the class out or show it as not run.
+  - In every other case, the consolidated output must leave the class out, as without `--halt-on-failure`.
 - FR-006 Where `scalatest/test` halts on failure, a test worker that has stopped recording must start no further test class. Where the test class that it is on has failed by then, or where the failure of that class is what could not be recorded, that class must start no further test. Otherwise that class must run to its end, even where one of its tests then fails.
 - FR-007 Where `scalatest/test` halts on failure, the consolidated output must leave out each test class that a test worker passes over after it has stopped recording, whether the test worker takes its test classes one at a time or was given all of them at once.

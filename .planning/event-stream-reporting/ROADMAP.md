@@ -33,7 +33,7 @@ Settles:
 
 Risks:
 
-- `decisions/architecture-running-tests.md` "The test manifest is compiled from Mill's test queue and claim files on the JVM…" (Costs: Mill's `@internal` queue and claim layout; on Windows one class in two workers' `claim.log`, `research/emitter-plugin-spike.md` § 2)
+- `decisions/architecture-running-tests.md` "The test manifest is compiled from Mill's test queue and claim files on the JVM…" (Costs: Mill's `@internal` queue and claim layout; on Windows, one class claimed by two workers, `research/emitter-plugin-spike.md` § 2, and claim files that lack a class that a worker took and did not log before it died)
 - `decisions/run-that-does-not-finish.md` "A suite's scopes and tests come from the run, one suite at a time…" (Costs) and "When a run's process dies, the consolidated output holds everything the run handed to the operating system before it died." (Costs)
 - `research/emitter-plugin-spike.md` § 4 (Mill reports `out.json does not exist` for a dead worker)
 - `research/jvm-file-channel.md` § 8 (a worker killed between tasks or with classes queued, not run)

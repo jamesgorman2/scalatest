@@ -352,7 +352,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Alternatives** Showing such a class as *not run* needs a record that the class did not start, and once the test event log has ended nothing records which of the classes that the test worker took had run.
 
-**Reasoning** A test class that a test worker took before it died, and of which its run recorded nothing, is not shown as *not run* either, for want of the same record.
+**Reasoning** A test class that is named in the claim files or the class list of a test worker that died, and of which the test worker's run recorded nothing, is not shown as *not run* either, for want of the same record.
 
 **Costs** The test worker goes on taking test classes until `scalatest/test` halts or none is left, so many classes can be missing from what is shown as *not run*. Only the aborted run tells the reader so.
 
