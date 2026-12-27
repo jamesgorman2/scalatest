@@ -1,6 +1,6 @@
 ---
 kind: mill-build-tooling
-description: How Mill 1.x, its bootstrap scripts, testkit, test runners, BSP server and plugin API misbehave or constrain a build. Read before running Mill from GitBash on Windows, writing a Mill plugin or its integration tests, tuning a parallel test run or trusting its failures, driving Mill's BSP server, reading a nested evaluation's logger calls, probing Mill internals, or inspecting a meta-build's classpath.
+description: How Mill 1.x, its bootstrap scripts, testkit, test runners, BSP server and plugin API misbehave or constrain a build. Read before running Mill from GitBash on Windows, writing a Mill plugin or its integration tests, tuning a parallel test run or trusting its failures, driving Mill's BSP server, reading a nested evaluation's logger calls, probing Mill internals, inspecting a meta-build's classpath, or fixing a compile error that contradicts the source.
 ---
 
 <learning>
@@ -378,4 +378,17 @@ date: 2026-12-04
 To observe Mill internals, such as which logger calls a nested evaluation makes, from inside a real build rather than from reading Mill's source: add a probe class in package `mill.scalatest` to the plugin, publish the plugin to `~/.ivy2/local` under a throwaway version such as `3.2.20-probeNNN`, and point a scratch build at that version. Under Mill 1.3.1 the class loads through `mill.api.daemon.MillURLClassLoader`, like the rest of the plugin.
 
 Delete the throwaway version's folder from `~/.ivy2/local` afterwards, so no later build resolves it.
+</learning>
+
+<learning>
+date: 2026-12-27
+---
+Mill 1.3.1 passes Zinc a module's `compileClasspath` followed by the module's own `classes` folder (`mill.javalib.zinc.ZincWorker.compileInternal`), and Scala 3 takes the first class it finds of a given name. Where a module declares a class or object with the same fully qualified name as one in a dependency, a reference to it therefore resolves differently by which files are compiled:
+
+- where the declaring file is compiled too, as in a clean build, to the module's own;
+- where an incremental compile takes in the referring file but not the declaring one, to the dependency's.
+
+Correct code can then fail to compile after an unrelated edit, with an error that describes the dependency's class. For example, a reference to a Scala `object` that shares its name with a Java class in a Mill jar failed with `Java defined class <name> is not a value`.
+
+When a compile error contradicts the source it names, check whether a dependency declares the same fully qualified name. If one does, do not change the code to suit the error: run `mill clean <module>.compile`, then compile again. Give a class a dependency's name only where it must take that class's place.
 </learning>
