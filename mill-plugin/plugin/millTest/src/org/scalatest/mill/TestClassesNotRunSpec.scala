@@ -28,13 +28,11 @@ final class TestClassesNotRunSpec extends AnyFreeSpec with should.Matchers with 
 
   private def testClassNamed(name: TestClassName): InMemoryTestClass = InMemoryTestClass(name, tests = Seq(TestName("the only test")))
 
-  /** A module with one fork group. */
   private def moduleOf(name: String, testClasses: InMemoryTestClass*): InMemoryTestModule =
     InMemoryTestModule(ModuleName(name), forkGroups = Seq(testClasses))
 
   private def nodeOf(build: InMemoryBuild, module: InMemoryTestModule): JsonOutputNode = build.jsonRoot(report).moduleNode(module.name)
 
-  /** The outcome of each node that the consolidated output has for the test class. */
   private def outcomesShown(build: InMemoryBuild, module: InMemoryTestModule, testClass: TestClassName): Seq[Option[String]] =
     nodeOf(build, module).suiteNodes(testClass).map(_.outcome)
 

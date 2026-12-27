@@ -158,8 +158,8 @@ private[mill] final class InMemoryTestWorker(
   }
 
   /**
-   * Start the worker if it has not started, finish its running test class and each one that it still takes, then let it
-   * exit. A worker that has halted reports each one that it takes as not run instead.
+   * Start the worker if it has not started, and finish its running test class. Then take each test class that is left, as
+   * `startNextTestClass` does, and finish each one that starts. Then let the worker exit.
    */
   def runToEnd(): Unit =
     if (hasStarted || start()) {

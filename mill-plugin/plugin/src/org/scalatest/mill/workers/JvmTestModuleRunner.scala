@@ -121,22 +121,21 @@ private[mill] final class JvmTestModuleRunner(
   }
 
   /**
-   * Record each test class that did not run. Every worker must have ended.
+   * Record as not run each test class that no worker took, and each that the run of every worker that took it recorded as
+   * not run. Every worker must have ended.
    *
-   * A class that a worker took, and that the worker's run did not record as not run, is left out, even where the
-   * consolidation then shows nothing of it. Such a class ran, or did not run for another reason, such as that its worker
-   * died, which the consolidation shows as a failure of the worker.
+   * Any other class is left out, even where the consolidation then shows nothing of it. Such a class ran, or did not run
+   * for another reason, such as that its worker died, which the consolidation shows as a failure of the worker.
    */
   private def recordTestClassesNotRun(plan: WorkPlan, workers: Seq[WorkerLauncher]): Unit =
-    Try(workers.flatMap(testClassesTakenAndNotPassedOver)) match {
-      case Success(takenAndNotPassedOver) =>
-        module.addTestClassesNotRun(plan.forkGroups.flatMap(_.testClasses).toSet -- takenAndNotPassedOver)
+    Try(workers.flatMap(testClassesTakenAndNotRecordedAsNotRun)) match {
+      case Success(takenAndNotRecordedAsNotRun) =>
+        module.addTestClassesNotRun(plan.forkGroups.flatMap(_.testClasses).toSet -- takenAndNotRecordedAsNotRun)
       case Failure(thrown) =>
         module.addFailure(s"Could not read which test classes the module's workers took: $thrown")
     }
 
-  /** The test classes that a worker took, without those that its run recorded as not run. */
-  private def testClassesTakenAndNotPassedOver(launcher: WorkerLauncher): Set[TestClassName] = {
+  private def testClassesTakenAndNotRecordedAsNotRun(launcher: WorkerLauncher): Set[TestClassName] = {
     val run = moduleState.flatMap(_.runs.find(_.worker.contains(launcher.worker)))
     launcher.testClassesTaken -- run.toSeq.flatMap(_.testClassesNotRun)
   }

@@ -6,7 +6,7 @@ import org.scalatest.events.TestName
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 
-final class HaltOnFailureJourneySpec extends AnyFreeSpec with JourneyKeywords with should.Matchers {
+final class HaltOnFailureJourneySpec extends AnyFreeSpec with JourneyKeywords with should.Matchers with HaltingInMemoryBuild {
 
   private val ledger: TestClassName = TestClassName("core.LedgerSpec")
 
@@ -23,15 +23,12 @@ final class HaltOnFailureJourneySpec extends AnyFreeSpec with JourneyKeywords wi
 
   private val webTest: InMemoryTestModule = moduleOf("web.test", TestClassName("web.PageSpec") -> Seq("shows a page"))
 
-  private val report: os.SubPath = os.sub / "report.json"
-
   private def moduleOf(name: String, testClasses: (TestClassName, Seq[String])*): InMemoryTestModule =
     InMemoryTestModule(ModuleName(name), forkGroups = Seq(testClasses.map((testClass, tests) => InMemoryTestClass(testClass, tests.map(TestName(_))))))
 
   private def priyaRunsScalatestTest(build: InMemoryBuild): Unit = {
     Step("Priya runs `scalatest/test` on all three modules, halting on failure")
-    build.startScalatestTest("core.test", "api.test", "web.test", "--halt-on-failure", "-fJ", report.toString)
-    build.runChecks()
+    startAndHoldTestRuns(build, Seq(coreTest, apiTest, webTest))
   }
 
   private def webTestHasNotStarted(build: InMemoryBuild): Unit = {
