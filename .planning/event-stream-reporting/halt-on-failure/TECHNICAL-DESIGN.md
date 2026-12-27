@@ -56,7 +56,7 @@ Where `scalatest/test` does not halt on failure, `ModuleRunner` does not give th
 - The port does not call the function for a fatal error (`../ARCHITECTURE-DATA-FLOW.md` says which errors are fatal).
 - The function must not wait for a worker or a task, and must not throw, because it runs inside Mill's evaluation.
 
-The Mill implementation, `MillTaskEvaluator`, evaluates through `MillEvaluatedTasks` over `FailFastEvaluator`, with fail-fast on exactly where the caller gives a function. Where the caller gives a function, the Mill implementation also wraps the capturing logger in a `FailureSignallingLogger`. The Mill implementation holds no fail-fast setting, so one instance serves both evaluations.
+The Mill implementation, `MillTaskEvaluator`, evaluates through `FailFastEvaluator`, with fail-fast on exactly where the caller gives a function. Where the caller gives a function, the Mill implementation also wraps the capturing logger in a `FailureSignallingLogger`. The Mill implementation holds no fail-fast setting, so one instance serves both evaluations.
 
 **`FailureSignallingLogger`** (new, `mill/scalatest/`). An adapter from Mill's progress header to the port's function, built on `DelegatingLogger` and `DelegatingPrompt`. The logger's prompt overrides `setPromptHeaderPrefix`, removes the colour from the header, and calls the function where the header ends in `, <n> failing` with `n` above zero. The prompt then passes the header on unchanged. `../ARCHITECTURE-EXTERNAL-SYSTEMS.md` states what this relies on in Mill, and what is lost if Mill changes it.
 
@@ -100,15 +100,15 @@ A module's runner and its workers do not hold a flag of their own. They are buil
 
 (`SPECIFICATION.md` FR-002; `SPECIFICATION-SCENARIOS.md` S-004, S-005, S-018.) A worker takes its next test class from Mill's on-disk queue without asking the plugin, so the plugin's flag cannot stop it. Level 3 stops the worker that saw the failure. The drain stops every other worker.
 
-**`TaskDrain`** (new, `workers/`) deletes the class files that no worker has taken. It has two operations. `ModuleRunner`'s halting method sets the flag and then drains every module.
+**`TestQueueDrain`** (new, `workers/`) deletes the class files that no worker has taken. It has two operations. `ModuleRunner`'s halting method sets the flag and then drains every module.
 
 - Draining one module, given the module's directory, tries each of its class files once, and says whether any could not be deleted.
 - Draining every module of the evaluation drains each module in turn. It then makes a small fixed number of further passes over the modules that still have a file that could not be deleted, for example because Windows reported a sharing violation, with one short pause before each pass. The total pause is therefore bounded, however many modules and files are left. A file that still cannot be deleted stays, and the class of that file may then run.
 
 Both follow these rules:
 
-- A module's queues are its folders `test-classes` and `<fork group>/test-classes`. `TaskDrain` finds them on disk, so nothing registers a queue with it. A module that has not laid out its queues, or that sets `testBatchFrameworkTasks`, has nothing to drain.
-- The child folder `sandbox` of the module's directory is never a fork group. It is the worker's working directory where the module has one fork group and no parallel workers, so the user's tests can write a `test-classes` folder there. `TaskDrain` does not touch a `test-classes` folder there, or anywhere deeper under the module's directory.
+- A module's queues are its folders `test-classes` and `<fork group>/test-classes`. `TestQueueDrain` finds them on disk, so nothing registers a queue with it. A module that has not laid out its queues, or that sets `testBatchFrameworkTasks`, has nothing to drain.
+- The child folder `sandbox` of the module's directory is never a fork group. It is the worker's working directory where the module has one fork group and no parallel workers, so the user's tests can write a `test-classes` folder there. `TestQueueDrain` does not touch a `test-classes` folder there, or anywhere deeper under the module's directory.
 - It deletes each class file, and never the folder. A Mill 1.3.1 worker lists the folder once, after its first class, and dies where the folder is missing.
 - A file that is already gone is a class that a worker has taken.
 - It throws no ordinary exception, and does not read or write the consolidation.
@@ -243,7 +243,7 @@ The human-readable output writes these lines in yellow, as for an ignored test. 
 - **Plugin and Mill's evaluator:** the evaluation port. `FailureSignallingLogger` is the adapter for a failure during an evaluation.
 - **Plugin and Mill's module resolution:** the function that `ModuleSelectors` takes.
 - **Plugin and Mill's launch of a test worker:** `WorkerProvider`, whose launchers and `WorkerTaskCtx` carry the refusal to start.
-- **Plugin and Mill's queue files:** `TaskDrain` deletes them, and `WorkerClaims` reads the claims.
+- **Plugin and Mill's queue files:** `TestQueueDrain` deletes them, and `WorkerClaims` reads the claims.
 - **Plugin and ScalaTest core:** the runner argument `--worker-halt-on-failure`, given through the library's `RunnerArgument` and accepted by `Framework`.
 - **ScalaTest core and the consolidation library:** the test event log, which gains the events `haltedOnFailure` and `testClassNotRun`. Core's codec writes and reads both.
 - **Command line and plugin:** `PluginArgumentParser`, behind Mill's own parsing of the command.
@@ -258,7 +258,7 @@ sequenceDiagram
   participant C as Consolidation
   participant M as Mill's evaluation
   participant R as ModuleRunner
-  participant D as TaskDrain
+  participant D as TestQueueDrain
   participant J as Runner of each started module
   alt a test fails
     Note over W: requests a stop of its run, so runs nothing more
@@ -296,7 +296,7 @@ These interleavings must be safe:
 
 **The in-memory fixture.** The scenarios S-001 to S-010, S-012 to S-014, S-016 to S-019, S-027 to S-031 and S-034 to S-037, and the journey tests of J-001 and J-002, run in `plugin.millTest` over one new shared fixture, without Mill's evaluator and without a forked JVM. It is an in-memory build of several modules, which extends what `InMemoryJvmTestModule` does for one.
 
-- These are real: `ScalatestCommand`, `ModuleSelectors`, `SelectedModules`, `ModuleRunChecker`, `ModuleCheck`, `ModuleRunner`, `JvmTestModuleRunner`, `ScalaTestWorker`, `TaskDrain`, `WorkerClaims` and the consolidation library.
+- These are real: `ScalatestCommand`, `ModuleSelectors`, `SelectedModules`, `ModuleRunChecker`, `ModuleCheck`, `ModuleRunner`, `JvmTestModuleRunner`, `ScalaTestWorker`, `TestQueueDrain`, `WorkerClaims` and the consolidation library.
 - These are doubles:
   - the function that resolves a module selector, which gives in-memory modules. The check task of an in-memory module calls the real `ModuleCheck`, and its test task calls a real `JvmTestModuleRunner`;
   - the evaluation port, which runs the bodies of the tasks in the order that the test gives, and can hold one. It can end a task as failed while another module's task is held, and then calls the port's function, where it was given one, as the Mill implementation does. J-002 depends on this. The in-memory port goes on after a failure whether or not it was given a function, so tests over the in-memory port cannot show that Mill evaluates the remaining checks;
@@ -328,13 +328,13 @@ These interleavings must be safe:
 - **What can still start:** a module whose compile ends once `scalatest/test` has halted starts no tests (`SPECIFICATION.md` FR-001), and a class that a worker takes as its queue is drained is shown with its results (FR-002). Both run on the in-memory fixture.
 - **Fatal errors:** `scalatest/test` does not halt for a fatal error in a module's own task, and halts for an ordinary failure after it.
 - **Worker ends:** a later worker dies while an earlier one is still running, and `scalatest/test` halts before the earlier one ends.
-- **`TaskDrain`,** against a temporary directory: one module and several; a file already gone; a file that cannot be deleted; a drained queue whose folder remains; and the folder `<module directory>/sandbox/test-classes`, which is left alone.
+- **`TestQueueDrain`,** against a temporary directory: one module and several; a file already gone; a file that cannot be deleted; a drained queue whose folder remains; and the folder `<module directory>/sandbox/test-classes`, which is left alone.
 - **`WorkerClaims`,** against a temporary directory: a class named only in `claim.log`, and a class named only in a `claim` folder.
 - **Which classes did not run:** a class that a worker took and recorded as not run, and then died; a class that a worker took before it died, and did not record, both after a failure of its own and without one (FR-004); a class that a worker passed over after its event log had ended, for a worker of the queue form and of the batch form (FR-007); a class that ran under a wrapper suite with another class name; a class that two workers took and one of them ran; and a batch worker that did not start. All run on the in-memory fixture.
 - **`haltedOnFailure`:** the emitter writes it once, straight after the first failure's event, and not where a suite had already requested a stop. The codec writes and reads the event.
 - **`testClassNotRun`:** while the event log is open, the emitter writes it for each test class that comes after the run's `haltedOnFailure` event, and for none where a suite requested the stop. The codec writes and reads the event.
 - **Why a test did not run:** a test below a nested suite whose abort is the first failure of the run is aborted with the reason *not run*; a test left unrun by a worker that died after its run halted on a failure is not run; and an ignored test that the run did not reach stays ignored.
-- **An event log that ends before its run (`SPECIFICATION.md` FR-006):** with the argument, a run starts no test class after one whose structure cannot be read, and the build tool is still told what that class aborted with. A run whose event log could not be written stops before its next test class, and stops at once where the event that could not be encoded or written is its first failure. The normal end of an event log requests no stop.
+- **An event log that ends before its run (`SPECIFICATION.md` FR-006):** with the argument, a run starts no test class after one whose structure cannot be read, and the build tool is still told what that class aborted with. A run whose event log could not be written stops before its next test class, and stops at once where the event that could not be encoded or written is its first failure. A test class that is running when the event log ends runs to its end, even where one of its tests then fails. The normal end of an event log requests no stop.
 - **The runner argument:** the JVM's `Framework` accepts it with an event log file and refuses it without one; every other parser refuses it.
 - **Path traits (`SPECIFICATION.md` FR-008):** with the emitter on, a suite of each path trait whose first test fails reports the result of every later test, a failed one and an ignored one included. A nested suite of a path trait that the stop keeps from starting is not run. With the emitter off, a stop still keeps the later results from being reported.
 - **Distributed tests:** with the emitter on, a run returns where a stop keeps a distributed test and a distributed nested suite from starting. With the emitter off, `SuiteRunner` still leaves the `Status` of each incomplete.
