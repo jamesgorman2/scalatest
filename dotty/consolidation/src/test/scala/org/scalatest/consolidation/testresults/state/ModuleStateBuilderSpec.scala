@@ -237,6 +237,14 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
         consolidation.state.coreTest.testClassesNotRun shouldBe
           classes("samples.CalculatorSuite", "samples.QueueSuite", "samples.StackSuite").map(TestClassNotRun(_, NotRunReason.HaltOnFailure))
       }
+      "give each the outcome not run, which is not a failure" in {
+        val consolidation = started()
+        val module = consolidation.module(core)
+        module.start()
+        module.addTestClassesNotRun(classes("samples.StackSuite"))
+        consolidation.state.coreTest.testClassesNotRun.map(notRun => (notRun.outcome, notRun.failed)) shouldBe
+          Vector((NodeOutcome.NotRun(NotRunReason.HaltOnFailure), false))
+      }
       "hold a class once where it is added twice" in {
         val consolidation = started()
         val module = consolidation.module(core)

@@ -42,12 +42,12 @@ private final case class BuiltNode[+A <: ExecutionNode](node: A, index: Option[E
 /**
  * What the suites above a node decide about its outcome.
  *
- * @param aborted            the `SuiteAborted` of the nearest suite above the node to report one
- * @param topLevelOpenAtHalt true where the run halted on a failure before the node's top-level suite had ended
+ * @param aborted                the `SuiteAborted` of the nearest suite above the node to report one
+ * @param topLevelOpenWhenHalted true where the run halted on a failure before the node's top-level suite had ended
  */
-private final case class SuitesAround(aborted: Option[TestEvent.SuiteAborted], topLevelOpenAtHalt: Boolean) {
+private final case class SuitesAround(aborted: Option[TestEvent.SuiteAborted], topLevelOpenWhenHalted: Boolean) {
 
-  def notRunReason: NotRunReason = if (topLevelOpenAtHalt && aborted.isEmpty) NotRunReason.HaltOnFailure else NotRunReason.Other
+  def notRunReason: NotRunReason = if (topLevelOpenWhenHalted && aborted.isEmpty) NotRunReason.HaltOnFailure else NotRunReason.Other
 }
 
 private final case class ExecutedNode(
@@ -97,10 +97,10 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
   }
 
   private def topLevelSuiteNode(suite: StructureNode.Suite, index: Option[ExecutionIndex]): BuiltNode[SuiteState] =
-    suiteNode(suite, index, SuitesAround(aborted = None, topLevelOpenAtHalt = isOpenAtHalt(suite.id, index)))
+    suiteNode(suite, index, SuitesAround(aborted = None, topLevelOpenWhenHalted = isOpenWhenHalted(suite.id, index)))
 
-  private def isOpenAtHalt(topLevelSuite: NodeId, index: Option[ExecutionIndex]): Boolean =
-    events.halt.exists(halt => index.forall(executionIndex => !halt.endedTopLevelSuites.contains(ExecutionOfNode(topLevelSuite, executionIndex))))
+  private def isOpenWhenHalted(topLevelSuite: NodeId, index: Option[ExecutionIndex]): Boolean =
+    events.haltedOnFailure.exists(halted => index.forall(executionIndex => !halted.endedTopLevelSuites.contains(ExecutionOfNode(topLevelSuite, executionIndex))))
 
   private def childrenOf(id: NodeId): Vector[StructureNode] = childrenByParent.getOrElse(Some(id), Vector.empty)
 

@@ -53,15 +53,14 @@ object JsonOutput {
 
   private def testClassNotRunNode(notRun: TestClassNotRun): JsonValue = {
     val className = JsonValue.Text(notRun.className.value)
-    val outcome = NodeOutcome.NotRun(notRun.reason)
     Vector[Field](
       "kind" -> Some(JsonValue.Text(NodeKind.Suite.word)),
       "name" -> Some(className),
       "suiteId" -> Some(className),
       "location" -> Some(Vector[Field]("className" -> Some(className)).toJson),
-      failedField(outcome.isFailing),
-      "outcome" -> Some(outcomeValue(outcome)),
-      "reason" -> reasonOf(outcome),
+      failedField(notRun.failed),
+      "outcome" -> Some(outcomeValue(notRun.outcome)),
+      "reason" -> reasonOf(notRun.outcome),
       "contents" -> Some(JsonValue.Array(Vector.empty))
     ).toJson
   }

@@ -94,16 +94,26 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
     val eventLog: RecordingEventLog = new RecordingEventLog
     val emitter: TestEventLogEmitter = TestEventLogEmitter.appendingTo(eventLog)
     private val className = classOf[OneTestSuite].getName
-    private val reporter = new StartedTopLevelSuite(emitter, new OneTestSuite).structureWrapper
+    private val suite = new StartedTopLevelSuite(emitter, new OneTestSuite)
+    private val reporter = suite.structureWrapper
 
     def haltAtFirstFailure(): Unit = emitter.haltAtFirstFailure(stopper)
 
     def start(): Unit = reporter(TestStarting(ordinal, className, className, Some(className), "only", "only"))
 
-    def failWith(thrown: Throwable): Unit =
-      reporter(TestFailed(ordinal, "failed", className, className, Some(className), "only", "only", Vector.empty, Vector.empty, Some(thrown)))
+    private def failedWith(thrown: Throwable): Event =
+      TestFailed(ordinal, "failed", className, className, Some(className), "only", "only", Vector.empty, Vector.empty, Some(thrown))
+
+    def failWith(thrown: Throwable): Unit = reporter(failedWith(thrown))
 
     def fail(): Unit = failWith(new IllegalStateException("failed"))
+
+    def handOffFailure(): Unit = suite.registration.startTestExecution("only").handOff(failedWith(new IllegalStateException("failed")))
+
+    def endEventLogEarly(): Unit = {
+      emitter.writeRunEvent(cannotBeEncodedFor(new IllegalStateException("no text")))
+      eventLog.isClosed shouldBe true
+    }
 
     def cancel(): Unit = reporter(TestCanceled(ordinal, "canceled", className, className, Some(className), "only", "only", Vector.empty))
 
@@ -344,6 +354,22 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
         val run = new RunOfOneTestSuite
         run.haltAtFirstFailure()
         run.emitter.stopRunIfHaltingOnFailureAndEventLogHasEnded()
+        run.stopper.stopRequested shouldBe false
+      }
+
+      "not stop the run at a failure that its suite's reporter receives after the event log has ended early" in {
+        val run = new RunOfOneTestSuite
+        run.haltAtFirstFailure()
+        run.endEventLogEarly()
+        run.fail()
+        run.stopper.stopRequested shouldBe false
+      }
+
+      "not stop the run at a failure that its suite hands off after the event log has ended early" in {
+        val run = new RunOfOneTestSuite
+        run.haltAtFirstFailure()
+        run.endEventLogEarly()
+        run.handOffFailure()
         run.stopper.stopRequested shouldBe false
       }
 

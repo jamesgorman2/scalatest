@@ -27,7 +27,7 @@ import org.scalatest.events.TestEventLogEvent
  * @param abort                    the run's first `RunAborted` event
  * @param outcome                  the outcome of the run's first `RunEnded` event
  * @param reportedTestResult       true where an event reported a test result
- * @param halt                     what had ended when the run halted on its first failure, where it halted on one
+ * @param haltedOnFailure          what had ended when the run halted on its first failure, where it halted on one
  * @param testClassesNotRun        the test classes that the run passed over once it had halted
  */
 private[state] final case class RunEventState(
@@ -44,7 +44,7 @@ private[state] final case class RunEventState(
   abort: Option[TestEvent.RunAborted],
   outcome: Option[RunOutcome],
   reportedTestResult: Boolean,
-  halt: Option[RunHalt],
+  haltedOnFailure: Option[HaltedOnFailure],
   testClassesNotRun: Set[TestClassName]
 ) {
 
@@ -67,7 +67,7 @@ private[state] final case class RunEventState(
       case TestEventLogEvent.RunEnded(runOutcome) =>
         copy(outcome = outcome.orElse(Some(runOutcome)))
       case TestEventLogEvent.HaltedOnFailure =>
-        copy(halt = halt.orElse(Some(RunHalt(endedTopLevelSuites))))
+        copy(haltedOnFailure = haltedOnFailure.orElse(Some(HaltedOnFailure(endedTopLevelSuites))))
       case TestEventLogEvent.TestClassNotRun(className) =>
         copy(testClassesNotRun = testClassesNotRun + className)
       case _: TestEventLogEvent.RunStarted =>
@@ -186,7 +186,7 @@ private[state] object RunEventState {
       None,
       None,
       reportedTestResult = false,
-      halt = None,
+      haltedOnFailure = None,
       testClassesNotRun = Set.empty
     )
 
@@ -212,8 +212,8 @@ private[state] object RunEventState {
 
 private[state] final case class ExecutionOfNode(node: NodeId, index: ExecutionIndex)
 
-/** @param endedTopLevelSuites the executions of top-level suites that had ended when the run halted */
-private[state] final case class RunHalt(endedTopLevelSuites: Set[ExecutionOfNode])
+/** @param endedTopLevelSuites the executions of top-level suites that had ended when the run halted on a failure */
+private[state] final case class HaltedOnFailure(endedTopLevelSuites: Set[ExecutionOfNode])
 
 private[state] final case class RecordedExecutions(byNode: Map[NodeId, SortedMap[ExecutionIndex, RecordedExecution]]) {
 

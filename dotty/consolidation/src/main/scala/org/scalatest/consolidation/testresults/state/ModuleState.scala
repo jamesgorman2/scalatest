@@ -5,7 +5,12 @@ import org.scalatest.consolidation.testresults.state.NodeOutcome.{ AbortCause, N
 import org.scalatest.events.TestClassName
 
 /** A test class that no run of its module ran. */
-final case class TestClassNotRun private[consolidation](className: TestClassName, reason: NotRunReason)
+final case class TestClassNotRun private[consolidation](className: TestClassName, reason: NotRunReason) {
+
+  def outcome: NodeOutcome = NodeOutcome.NotRun(reason)
+
+  def failed: Boolean = outcome.isFailing
+}
 
 /**
  * The state of one module at one moment.

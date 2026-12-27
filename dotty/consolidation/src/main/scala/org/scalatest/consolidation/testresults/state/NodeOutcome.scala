@@ -68,7 +68,7 @@ object NodeOutcome {
 
   enum NotRunReason {
 
-    /** The build tool started no more tests after a failure. This is not a failing outcome. */
+    /** Nothing more was started after a failure, by the build tool or by the run itself. This is not a failing outcome. */
     case HaltOnFailure
 
     /** Any other reason. Only a suite, scope or test of a run has this reason, and it is a failing outcome. */
