@@ -45,7 +45,7 @@ This feature creates or changes:
 - **A test worker that has stopped recording.** Where `scalatest/test` halts on failure, such a test worker starts no further test class. The consolidated output shows its run as aborted, as it does without `--halt-on-failure`.
 - **The consolidated output.** The human-readable and JSON outputs show what is not run, with the reason.
   - The JSON output shows each module, test class, nested suite, scope and test that is not run.
-  - The human-readable output shows each module, test class and test that is not run, except a test below a scope or nested suite that is not run. It shows such a scope or nested suite as one line, with the number of nodes below it that are not run.
+  - The human-readable output shows each module, test class and test that is not run, except a test below a scope or nested suite that is not run. It does not list what is below such a scope or nested suite, and gives the number of nodes below it that are not run.
   - The summary line counts what is not run only in the number of suites or tests expected. The test classes of a module that is not run are not counted.
 - **The documentation.** `mill-plugin/README.md` describes `--halt-on-failure`, `.haltOnFailure`, the outcome *not run*, why the run of a failed test class is shown as stopped, and what the consolidated output shows and leaves out where a test worker has stopped recording. It no longer says without qualification that every selected module runs. `mill-plugin/JSON.md` and `mill-plugin/consolidated.schema.json` describe the outcome *not run* and its reason.
 
@@ -54,7 +54,7 @@ This feature creates or changes:
 - A fatal error in Mill's own JVM, such as an `OutOfMemoryError` in a compile. It ends `scalatest/test` as it does without `--halt-on-failure`.
 - Modules, test classes, nested suites, scopes and tests that did not start for any reason other than that `scalatest/test` had halted, such as those left in a run that a suite had already asked ScalaTest to stop. How the consolidated output shows them does not change, except as § Requirements states.
 - Nodes that started and did not finish. How the consolidated output shows them does not change.
-- A test class that runs its own tests without checking whether ScalaTest has been asked to stop. Such a class runs to its end.
+- A test class that runs its own tests without checking whether ScalaTest has been asked to stop, or a class of ScalaTest's path traits, which runs every test before it reports the first. Such a class runs to its end, and the consolidated output shows the result of each of its tests.
 - Interrupting a test that is already running.
 - Adding `--halt-on-failure` to a `mill` command that names a `ConsolidatedTest` module. Such a command takes no further argument.
 

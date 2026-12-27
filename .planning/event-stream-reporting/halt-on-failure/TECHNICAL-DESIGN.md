@@ -58,7 +58,7 @@ Where `scalatest/test` does not halt on failure, `ModuleRunner` does not give th
 
 The Mill implementation evaluates through `MillEvaluatedTasks` over `FailFastEvaluator`, with fail-fast on exactly where the caller gives a function. Where the caller gives a function, the Mill implementation also wraps the capturing logger in a `FailureSignallingLogger`. The Mill implementation holds no fail-fast setting, so one instance serves both evaluations.
 
-**`FailureSignallingLogger`** (new, `mill/scalatest/`). An adapter from Mill's progress header to the port's function, built on `DelegatingLogger` and `DelegatingPrompt`. It overrides `setPromptHeaderPrefix`, which Mill calls as each task ends. It removes the colour from the header, and calls the function where the header ends in `, <n> failing` with `n` above zero. It then passes the header on unchanged. `../ARCHITECTURE-EXTERNAL-SYSTEMS.md` states what this relies on in Mill, and what is lost if Mill changes it.
+**`FailureSignallingLogger`** (new, `mill/scalatest/`). An adapter from Mill's progress header to the port's function, built on `DelegatingLogger` and `DelegatingPrompt`. It overrides `setPromptHeaderPrefix`, which Mill calls as each task starts and ends. It removes the colour from the header, and calls the function where the header ends in `, <n> failing` with `n` above zero. It then passes the header on unchanged. `../ARCHITECTURE-EXTERNAL-SYSTEMS.md` states what this relies on in Mill, and what is lost if Mill changes it.
 
 **Worker ends in the order in which they happen** (`workers/JvmTestModuleRunner`). Today the runner waits for its workers in their starting order, so a worker that dies is not noticed until every earlier worker has ended. It must record each worker's end as that worker ends:
 
@@ -176,6 +176,7 @@ A worker runs one top-level suite at a time, so no other test class of the worke
 | asynchronous, in parallel, in a suite with no distributor | every test has started, so every test finishes | nothing |
 | asynchronous, one at a time | a later test does not start | `AsyncEngine` |
 | in random order: `RandomTestOrder` | a test that is still queued does not start | `RandomTestOrder` |
+| before it reports the first: the path traits, `PathAnyFunSpec` and `PathAnyFreeSpec` | every test has run, so the run reports the result of every test | `PathEngine` |
 
 Each change acts only with the emitter on. With the emitter off, a run behaves as in ScalaTest 3.2.20 (`../SPECIFICATION.md` R-151).
 
@@ -183,7 +184,8 @@ Each change acts only with the emitter on. With the emitter off, a run behaves a
 - `AsyncEngine` reads the `Stopper` as it chains the tests and scopes. Where a suite has an `ExecutionContext` of its own, all of them are chained before the first test ends. `AsyncEngine` must therefore read the `Stopper` again as each chained test or scope is about to start. Its `SuiteRegistration` tells it whether the emitter is on.
 - `RandomTestOrder` queues every test as the engine comes to it, then shuffles the queue and runs all of it. It must read the `Stopper` before each queued test, and complete the `Status` of each test that it does not start, or the worker would hang. Its `SuiteRegistration` tells it whether the emitter is on.
 - ScalaTest puts the events of distributed and randomly ordered tests back into declared order before they reach the run's reporters and the build tool. A test that does not start never completes there, so events after it are held until ScalaTest's sorting timeout, and an event still held as the run ends does not reach them. The event log is complete, because the emitter takes each event before it is sorted.
-- A suite that does not read its `Stopper` runs to its end, such as a suite of the path traits, which runs its tests before it reports the first.
+- `PathEngine` reports the results of a path trait's tests through the loop that reads the `Stopper` before each test. It must report them all without reading the `Stopper`, or a test that ran, and may have failed, would be shown as *not run*. Its `SuiteRegistration` tells it whether the emitter is on.
+- A suite that does not read its `Stopper` runs to its end.
 
 ### Recording and showing what did not start
 
@@ -334,6 +336,7 @@ These interleavings must be safe:
 - **Why a test did not run:** a test below a nested suite whose abort is the first failure of the run keeps today's outcome; a test left unrun by a worker that died after its run halted on a failure is not run; and an ignored test that the run did not reach stays ignored.
 - **An event log that ends before its run (`SPECIFICATION.md` FR-006):** with the argument, a run starts no test class after one whose structure cannot be read, and the build tool is still told what that class aborted with. A run whose event log could not be written stops before its next test class, and stops at once where the event that could not be encoded or written is its first failure. The normal end of an event log requests no stop.
 - **The runner argument:** the JVM's `Framework` accepts it with an event log file and refuses it without one; every other parser refuses it.
+- **Path traits:** with the emitter on, a suite of each path trait whose first test fails reports the result of every later test, a failed one and an ignored one included, and the worker starts no later test class. With the emitter off, a stop still keeps the later results from being reported.
 - **Distributed tests:** with the emitter on, a run returns where a stop keeps a distributed test and a distributed nested suite from starting. With the emitter off, `SuiteRunner` still leaves the `Status` of each incomplete.
 - **`RandomTestOrder`:** with the emitter on, a suite starts no queued test once a test has failed, and its run returns. With the emitter off, a stop that such a suite requests leaves its queued tests to run.
 - **Asynchronous tests:** a suite with an `ExecutionContext` of its own starts no chained test or scope once a test has failed. With the emitter off, a stop that such a suite requests leaves its chained tests to run, as today.

@@ -83,7 +83,7 @@ Where the second nested evaluation throws, the other modules' tests still run, e
 - the module's own failure, such as the failure of a task upstream of the module's tests, where the second nested evaluation returned and its results contain that failure;
 - where either nested evaluation threw, the failure `the tests did not run, because of a failure attached to the root`. Mill does not give any results where its evaluation throws, so a module whose own compile failed gets this failure too.
 
-`--halt-on-failure` is not built yet ([`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454)). The plugin's code takes it as a setting, `haltOnFailure`, which `ScalatestCommand` fixes to false. Where the setting is true, `scalatest/test` halts (`SPECIFICATION.md` R-185) at the first of these, and a later one changes nothing:
+Where `--halt-on-failure` is given, `scalatest/test` halts (`SPECIFICATION.md` R-185) at the first of these, and a later one changes nothing:
 
 - The consolidation library records a failure, and calls a function that the plugin gave it (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record). `scalatest/test` therefore halts when a run reports a failed test, not when the module's task ends.
 - The first nested evaluation has returned, at least one module's check failed, and `scalatest/test` does not refuse any module (above).
@@ -158,10 +158,10 @@ flowchart LR
   OCAP -- "output neither captured nor dropped" --> CON
   CMD -- "module selectors, each run's module and worker, whether each worker wrote its result, failures for each run, output and failures for each module, modules not started, modules in which no tests matched, failures for the root, Mill's name and version, a clock, when each module and the consolidation start and end" --> LIB
   CMD -. "feature 8: test classes each process was assigned, test classes left in a queue" .-> LIB
-  LIB -. "halt on failure: that a failure was recorded" .-> CMD
-  NT -. "halt on failure: that a task of the second nested evaluation failed, through Mill's prompt" .-> CMD
-  CMD -. "halt on failure: deletes the unclaimed class files; the argument that makes a worker halt" .-> TASK
-  CMD -. "halt on failure: modules and test classes not run" .-> LIB
+  LIB -- "halt on failure: that a failure was recorded" --> CMD
+  NT -- "halt on failure: that a task of the second nested evaluation failed, through Mill's prompt" --> CMD
+  CMD -- "halt on failure: deletes the unclaimed class files; the argument that makes a worker halt" --> TASK
+  CMD -- "halt on failure: modules and test classes not run" --> LIB
   LIB -- "runner argument; consolidation state; the version the library was built at" --> CMD
   CMD -- "consolidation state, once the consolidation has ended" --> WR
   WR -- "human-readable" --> LOG --> CON[Console]
@@ -171,7 +171,7 @@ flowchart LR
   PR -. "progress" .-> OUT
 ```
 
-*A run never writes to the console: what it reports reaches the console only through the consolidation library. A dotted line labelled with a feature number is a part that `ROADMAP.md` still plans, and one labelled "halt on failure" is a part of `--halt-on-failure`, which is not built yet.*
+*A run never writes to the console: what it reports reaches the console only through the consolidation library. A dotted line labelled with a feature number is a part that `ROADMAP.md` still plans. A line labelled "halt on failure" applies only where `--halt-on-failure` is given.*
 
 - Human-readable output reaches the console through the Mill logging of `scalatest/test`, which shares the console with Mill's prompt. Progress output is to do so too (`ROADMAP.md` feature 9; `decisions/capture-and-console.md` "Progress output is a summary of the number of suites and tests expected to run…").
 - Failure path: a process that dies.
