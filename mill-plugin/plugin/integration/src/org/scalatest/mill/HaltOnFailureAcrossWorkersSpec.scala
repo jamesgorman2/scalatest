@@ -9,23 +9,24 @@ import org.scalatest.mill.tags.Workers
 @Workers
 final class HaltOnFailureAcrossWorkersSpec extends AnyFreeSpec with should.Matchers with ResultFixture {
 
-  // As many workers as this run at once, so two or more can take classes from one fork group's queue.
+  // This many workers run at once, so two or more can take classes from one fork group's queue.
   private val jobs: Int = 3
 
   private val failingClass: String = "samples.FailingSuite"
 
-  // These come before the failing class in order of name, the order in which a worker takes every class after its first,
+  // After its first class, a worker takes classes in order of name. These come before the failing class in that order,
   // so the worker that takes the failing class has usually run another class before it. On Windows a worker takes its
-  // first class in that order too, so there is one of these for each worker.
+  // first class in that order too, so there is one of these for each worker to take first.
   private val earlySlowClasses: Seq[String] = (1 to jobs).map(number => s"samples.EarlySlowSuite$number")
 
-  // At most five of the six slow classes after the failing class start before the failure, so one is still waiting then:
-  // each of the three workers can start one as its first class, and each of the two that do not then take the failing
-  // class can start one more.
+  // At least one of SlowSuite01 to SlowSuite06 is still waiting at the failure, because at most five have started.
+  // Each of the three workers can start one as its first class. Once a worker takes the failing class, each of the
+  // other two can start one more, which lasts until the queue is empty.
   private val forkGroupOfTheFailingClass: Seq[String] = (earlySlowClasses :+ failingClass) ++ slowClasses(1 to 6)
 
-  // The worker that sees the failure takes no class from this fork group, so only `scalatest/test` can keep one from
-  // running. At most three start before the failure, one in each worker, so one is still waiting then.
+  // The worker that sees the failure takes no class from this fork group, so only `scalatest/test` can keep one of its
+  // classes from running. At most three of the four start before the failure, one in each worker, because each lasts
+  // until the queue is empty. So at least one is still waiting then.
   private val otherForkGroup: Seq[String] = slowClasses(7 to 10)
 
   private def slowClasses(numbers: Range): Seq[String] = numbers.map(number => f"samples.SlowSuite$number%02d")
@@ -86,7 +87,7 @@ final class HaltOnFailureAcrossWorkersSpec extends AnyFreeSpec with should.Match
           }
         }
 
-        withClue("the outcomes of the runs that did not complete: ") {
+        withClue("the outcomes of the runs that neither completed nor stopped: ") {
           runs.flatMap(_.outcome).filter(_ != "stopped") shouldBe empty
         }
       }

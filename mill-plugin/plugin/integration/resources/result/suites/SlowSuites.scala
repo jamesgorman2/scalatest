@@ -11,8 +11,8 @@ import scala.util.Using
 // For a module with test parallelism and several fork groups, one of which holds FailingSuite.
 abstract class SlowSuite extends AnyFunSuite {
 
-  // Mill 1.3.1 starts a worker in <fork group>/worker-<i>/sandbox, and keeps one file for each class that no worker has
-  // taken in <fork group>/test-classes.
+  // Mill 1.3.1 starts a worker in <fork group>/worker-<i>/sandbox. <fork group>/test-classes holds one file for each
+  // class that no worker has taken.
   private val queue: Path = Paths.get("").toAbsolutePath.getParent.getParent.resolve("test-classes")
 
   // Reached only where nothing empties the queue.
@@ -25,8 +25,10 @@ abstract class SlowSuite extends AnyFunSuite {
     }
   }
 
-  // After its first class, a worker takes the waiting classes in order of name, so FailingSuite before any SlowSuite<nn>.
-  // A class must end while FailingSuite waits, or every worker could be in a class that waits for its failure.
+  // A class must end while FailingSuite waits. Otherwise every worker could be running a class that ends only after
+  // FailingSuite has failed, which would leave none to run FailingSuite. Ending then does not use up the SlowSuite<nn>
+  // classes: after its first class, a worker takes the waiting classes in order of name, so FailingSuite comes before
+  // any of them.
   private def mayEnd: Boolean = {
     val waiting = waitingTestClasses
     waiting.isEmpty || waiting.contains(classOf[FailingSuite].getName)
