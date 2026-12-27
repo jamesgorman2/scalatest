@@ -24,8 +24,9 @@ private[mill] final class SteppedEventLog(threads: SteppedThreads) extends Event
   def lines: Seq[String] = file.text.linesIterator.toSeq
 
   /**
-   * Write the lines, then wait until the log's reader has recorded them and every thread is at rest. Where the reader has
-   * ended, such as after a line that it could not record, the lines are never read, and the worker runs on.
+   * Write the lines, then wait until every thread is at rest and, unless the lines are held back, the log's reader has
+   * recorded them. Where the reader has ended, such as after a line that it could not record, the lines are never read,
+   * and the worker runs on.
    */
   def write(lines: String*): Unit = {
     threads.locked {

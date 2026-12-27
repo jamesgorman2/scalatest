@@ -88,7 +88,7 @@ final class TestClassesNotRunSpec extends AnyFreeSpec with should.Matchers with 
         }
       }
 
-      "where the worker took the class after a test had failed in it, and then died before it recorded the class" in {
+      "where the worker had a failure, took the class, and then died before it recorded the class" in {
         withHeldTestRunsOf(Seq(coreTest)) { build =>
           val worker = build.startFirstTestClass(coreTest.name)
           worker.eventLog.heldBackDuring {
@@ -182,13 +182,13 @@ final class TestClassesNotRunSpec extends AnyFreeSpec with should.Matchers with 
         build.failFirstTest(coreTest.name)
         build.finish()
 
-        exactly(1, nodeOf(build, apiTest).failureMessages) should startWith("Could not read which test classes the module's workers took: ")
+        exactly(1, nodeOf(build, apiTest).failureMessages) should startWith("Could not find out which test classes did not run: ")
         Seq(orders, refunds).map(outcomesShown(build, apiTest, _)) shouldBe Seq(completed, leftOut)
       }
     }
   }
 
-  "Not halting on failure, `scalatest/test` does not show as not run a test class that is waiting when its only test worker dies" in {
+  "Without `--halt-on-failure`, a test class that is waiting when its module's only test worker dies is not shown as not run" in {
     InMemoryBuild.within(coreTest) { build =>
       build.startScalatestTest(coreTest.name.value, "-fJ", report.toString)
       build.runChecks()

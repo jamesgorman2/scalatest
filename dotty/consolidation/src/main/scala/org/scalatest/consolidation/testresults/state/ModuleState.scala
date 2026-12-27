@@ -13,7 +13,7 @@ final case class TestClassNotRun private[consolidation](className: TestClassName
  * @param runs                    the module's runs, ordered by fork group, then by worker index. Runs without a worker
  *                                come first, and runs that tie keep the order in which they were added.
  *
- * @param testClassesNotRun       the module's test classes that did not run, ordered by class name
+ * @param testClassesNotRun       the module's test classes recorded as not run, ordered by class name
  * @param endedAsNotRun           true where the module ended without starting, because of a failure elsewhere
  * @param consolidationEndedFirst true where the consolidation ended before the module did
  */

@@ -170,7 +170,7 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
       } shouldBe logOfRealWorker(haltsOnFailure = true, statement, ledger)
     }
 
-    "where the structure of a test class cannot be read, so the worker, which halts on failure, stops recording" in {
+    "where the worker halts on failure, and stops recording because the structure of a test class cannot be read" in {
       logOfInMemoryWorker(haltsOnFailure = true, statement, unreadable, ledger) { worker =>
         worker.completeTestClass()
         worker.stopRecording()

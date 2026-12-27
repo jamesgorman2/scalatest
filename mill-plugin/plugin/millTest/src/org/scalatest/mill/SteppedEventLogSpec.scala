@@ -21,7 +21,7 @@ final class SteppedEventLogSpec extends AnyFreeSpec with should.Matchers {
     reader.awaitEnd().failure
   }
 
-  "Lines that are held back can be read, and are recorded, only once the step that writes them is over" in {
+  "Lines that are held back can be read, and are recorded, only once the function that writes them has returned" in {
     val consolidation = SelectedModulesConsolidation.start(Nil)
     val module = consolidation.module(ModuleName("core.test"))
     val eventLog = new SteppedEventLog(new SteppedThreads)

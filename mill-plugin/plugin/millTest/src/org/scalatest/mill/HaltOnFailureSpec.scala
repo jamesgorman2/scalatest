@@ -284,7 +284,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
             And("`core.StatementSpec` is the next test class of that test worker")
 
             When("a test of `core.LedgerSpec` fails")
-            // The worker comes to its next test class before `scalatest/test` learns of the failure and drains the queue.
+            // The worker comes to its next test class before `scalatest/test` learns of the failure and drains any queue.
             worker.eventLog.heldBackDuring {
               worker.fail(worker.startNextTest())
               worker.finishTestClass()
