@@ -18,15 +18,15 @@ abstract class SlowSuite extends AnyFunSuite {
   // Reached only where nothing empties the queue.
   private val longestWaitSeconds: Long = 60
 
-  test("lasts until no test class waits in its fork group") {
+  test("lasts until its fork group's queue is empty or holds FailingSuite") {
     val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(longestWaitSeconds)
     while (!mayEnd && System.nanoTime() < deadline) {
       Thread.sleep(20)
     }
   }
 
-  // A worker that ends its first class next takes the waiting class whose name sorts first, which is FailingSuite. A
-  // class must therefore end while FailingSuite waits, or every worker could be in a class that waits for its failure.
+  // After its first class, a worker takes the waiting classes in order of name, so FailingSuite before any SlowSuite<nn>.
+  // A class must end while FailingSuite waits, or every worker could be in a class that waits for its failure.
   private def mayEnd: Boolean = {
     val waiting = waitingTestClasses
     waiting.isEmpty || waiting.contains(classOf[FailingSuite].getName)
@@ -35,6 +35,12 @@ abstract class SlowSuite extends AnyFunSuite {
   private def waitingTestClasses: Set[String] =
     Using.resource(Files.list(queue))(_.iterator.asScala.map(_.getFileName.toString).toSet)
 }
+
+final class EarlySlowSuite1 extends SlowSuite
+
+final class EarlySlowSuite2 extends SlowSuite
+
+final class EarlySlowSuite3 extends SlowSuite
 
 final class SlowSuite01 extends SlowSuite
 

@@ -208,7 +208,7 @@ final class EverySelectedModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
           And("the module node gamma.test has no failures, and its outcome is noTestsMatched")
           val gammaTest = moduleNode(json, "gamma.test")
           shouldHaveNoKeys(gammaTest, "failures")
-          gammaTest("outcome").str shouldBe "noTestsMatched"
+          gammaTest.outcome shouldBe Some("noTestsMatched")
         }
 
         And("scalatest/test fails")
