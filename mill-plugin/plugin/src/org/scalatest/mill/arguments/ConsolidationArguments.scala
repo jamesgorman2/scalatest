@@ -24,6 +24,8 @@ private[mill] final case class ConsolidationArguments(
   def withModuleSelectors(selectors: Seq[ModuleSelectorArgument]): ConsolidationArguments =
     copy(moduleSelectorArguments = moduleSelectorArguments ++ selectors)
 
+  def withHaltOnFailure: ConsolidationArguments = copy(haltOnFailure = true)
+
   def validate: Either[ScalatestCommandException, Unit] =
     if (moduleSelectorArguments.isEmpty) Left(ScalatestCommandException.NoModuleSelector)
     else if (noOutput) Left(ScalatestCommandException.NoOutput)

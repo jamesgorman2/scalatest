@@ -41,6 +41,7 @@ private[mill] object PluginArgumentParser {
       new ConsolidationArgumentParser(
         new ConsoleOutputArgument.Parser(),
         new FileOutputArgument.Parser(),
+        new HaltOnFailureArgument.Parser(),
         new ModuleSelectorArgument.Parser()
       ),
       TestArguments.defaultParser,

@@ -37,12 +37,13 @@ private[mill] abstract class SampleBuild(val workspace: os.Path)(using sourcecod
    *
    * @param command   the command and its arguments, as a user types them
    * @param keepGoing whether Mill's `--keep-going` is given
+   * @param threads   how many tasks can run at once, as in `withEvaluator`
    */
-  def run(command: Seq[String], keepGoing: Boolean = false): CommandRun = {
+  def run(command: Seq[String], keepGoing: Boolean = false, threads: Int = 4): CommandRun = {
     SampleBuild.testsRunIn(workspace).clear()
     val stdout = new ByteArrayOutputStream
     val stderr = new ByteArrayOutputStream
-    val result = withEvaluator(failFast = !keepGoing, stdout = stdout, stderr = stderr) { evaluator =>
+    val result = withEvaluator(failFast = !keepGoing, threads = threads, stdout = stdout, stderr = stderr) { evaluator =>
       SampleBuild.resultOf(evaluator.evaluate(command))
     }
     CommandRun(result, stdout.toString(StandardCharsets.UTF_8), stderr.toString(StandardCharsets.UTF_8))

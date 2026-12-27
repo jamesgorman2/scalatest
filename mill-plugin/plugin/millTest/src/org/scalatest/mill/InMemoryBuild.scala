@@ -41,12 +41,6 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
     startScalatestTest(consolidationArguments, testArguments)
   }
 
-  /** Start `scalatest/test`, halting on failure, with the other arguments that a user types after it. */
-  def startScalatestTestHaltingOnFailure(arguments: String*): Unit = {
-    val (consolidationArguments, testArguments) = parsed(arguments)
-    startScalatestTest(consolidationArguments.copy(haltOnFailure = true), testArguments)
-  }
-
   /** Start `scalatest/test`, which then waits for the test to run the check of each selected module. */
   def startScalatestTest(consolidationArguments: ConsolidationArguments, testArguments: Arguments.Parsed): Unit = {
     require(!hasStarted, "scalatest/test has already started")

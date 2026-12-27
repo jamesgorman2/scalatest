@@ -22,7 +22,7 @@ final class TestsStartedAfterAFailureSpec extends AnyFreeSpec with should.Matche
   /** Check the modules, then hold the task that runs each one's tests. */
   private def withHeldTestRunsOf[A](modules: InMemoryTestModule*)(test: InMemoryBuild => A): A =
     InMemoryBuild.within(modules*) { build =>
-      build.startScalatestTestHaltingOnFailure(modules.map(_.name.value) ++ Seq("-fJ", report.toString)*)
+      build.startScalatestTest(modules.map(_.name.value) ++ Seq("--halt-on-failure", "-fJ", report.toString)*)
       build.runChecks()
       test(build)
     }

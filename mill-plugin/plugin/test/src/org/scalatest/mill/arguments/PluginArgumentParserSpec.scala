@@ -242,7 +242,7 @@ final class PluginArgumentParserSpec extends AnyWordSpec with should.Matchers {
 
     "given any other argument beginning with -" should {
       "reject it, naming it" in {
-        for (argument <- Seq("-e", "--halt-on-failure")) {
+        for (argument <- Seq("-e", "--halt-on-failure=true")) {
           rejection("core.test", argument) shouldBe ScalatestCommandException.UnexpectedArgument(argument)
         }
       }
@@ -368,6 +368,12 @@ final class PluginArgumentParserSpec extends AnyWordSpec with should.Matchers {
 
       "reject a -P alone followed by a -P that sorts suites, naming the flag" in {
         flagOfInvalidTestArgument("-P", "-PS") shouldBe "-P"
+      }
+    }
+
+    "given --halt-on-failure after the --" should {
+      "reject it as a test argument, naming it" in {
+        testArgumentRejection("--halt-on-failure") shouldBe ScalatestCommandException.UnexpectedTestArgument("--halt-on-failure")
       }
     }
 

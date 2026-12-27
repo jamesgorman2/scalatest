@@ -88,7 +88,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
       def givenTheBackground(build: InMemoryBuild, testArguments: Seq[String]): Unit = {
         Given("Priya is running `scalatest/test` on `core.test` and `web.test`, halting on failure")
-        build.startScalatestTestHaltingOnFailure(Seq("core.test", "web.test") ++ testArguments*)
+        build.startScalatestTest(Seq("core.test", "web.test", "--halt-on-failure") ++ testArguments*)
 
         theTestsHaveNotStarted(And, build, webTest)
       }
@@ -101,9 +101,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
             When(failure.description)
             failure.happenIn(build)
 
-            Then("the tests of `web.test` should not start")
-            build.finish()
-            build.selectedModule(webTest.name).testClassesStarted shouldBe empty
+            theTestsShouldNotStart(Then, build, webTest)
           }
         }
       }
@@ -126,7 +124,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
       def givenTheBackground(build: InMemoryBuild): Unit = {
         Given("Priya is running `scalatest/test` on `core.test` and `api.test`, halting on failure")
-        build.startScalatestTestHaltingOnFailure("core.test", "api.test", "-fJ", report.toString)
+        build.startScalatestTest("core.test", "api.test", "--halt-on-failure", "-fJ", report.toString)
         build.runChecks()
       }
 
@@ -230,7 +228,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
       Scenario("A module that has not started when `scalatest/test` halts is shown as not run") {
         InMemoryBuild.within(coreTest, apiTest, webTest) { build =>
           Given("Priya is running `scalatest/test` on `core.test`, `api.test` and `web.test`, halting on failure")
-          build.startScalatestTestHaltingOnFailure("core.test", "api.test", "web.test", "-fJ", report.toString)
+          build.startScalatestTest("core.test", "api.test", "web.test", "--halt-on-failure", "-fJ", report.toString)
           build.runChecks()
 
           theTestsHaveNotStarted(Given, build, webTest)
@@ -252,7 +250,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
       def givenTheBackground(build: InMemoryBuild): Unit = {
         Given("Priya is running `scalatest/test` on `api.test` and `tool.test`, halting on failure")
-        build.startScalatestTestHaltingOnFailure("api.test", "tool.test", "-oH", "-fJ", report.toString)
+        build.startScalatestTest("api.test", "tool.test", "--halt-on-failure", "-oH", "-fJ", report.toString)
       }
 
       Scenario("A module that `scalatest/test` cannot run is refused even where another check has failed") {
@@ -299,6 +297,22 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
     }
 
     Rule("The user chooses whether `scalatest/test` halts on failure") {
+
+      Seq("once" -> 1, "twice" -> 2).foreach { (times, count) =>
+        Scenario(s"`scalatest/test` halts on failure however often the user asks for it: $times") {
+          InMemoryBuild.within(coreTest, webTest) { build =>
+            Given(s"Priya is running `scalatest/test` on `core.test` and `web.test`, having asked $times for it to halt on failure")
+            build.startScalatestTest(Seq("core.test", "web.test") ++ Seq.fill(count)("--halt-on-failure")*)
+            build.runChecks()
+
+            theTestsHaveNotStarted(And, build, webTest)
+
+            whenATestFails(build, coreTest)
+
+            theTestsShouldNotStart(Then, build, webTest)
+          }
+        }
+      }
 
       Scenario("Not halting on failure, `scalatest/test` starts another module's tests after a failure") {
         InMemoryBuild.within(coreTest, webTest) { build =>
@@ -362,6 +376,12 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
   private def whenATestFails(build: InMemoryBuild, module: InMemoryTestModule): Unit = {
     When(s"a test of `${ module.name.value }` fails")
     build.failFirstTest(module.name)
+  }
+
+  private def theTestsShouldNotStart(keyword: String => Unit, build: InMemoryBuild, module: InMemoryTestModule): Unit = {
+    keyword(s"the tests of `${ module.name.value }` should not start")
+    build.finish()
+    build.selectedModule(module.name).testClassesStarted shouldBe empty
   }
 
   private def theTestsShouldStart(keyword: String => Unit, build: InMemoryBuild, module: InMemoryTestModule): Unit = {

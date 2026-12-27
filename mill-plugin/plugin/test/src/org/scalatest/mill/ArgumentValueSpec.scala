@@ -239,6 +239,7 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
       "hold them all, whatever the call order" in {
         val argumentValue = Consolidation
           .select("core.test")
+          .haltOnFailure
           .W(60, 30)
           .S(42)
           .T(2.5)
@@ -254,7 +255,8 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
         consolidationArguments(argumentValue) shouldBe ConsolidationArguments(
           consoleOutputArgument = Some(ConsoleOutputArgument(HumanReadable(Set.empty, Set.empty))),
           fileOutputArgument = Some(FileOutputArgument(Seq((Json(Set.empty), os.FilePath("reports/tests.json"))))),
-          moduleSelectorArguments = Seq("core.test", "util.test").map(ModuleSelectorArgument(_))
+          moduleSelectorArguments = Seq("core.test", "util.test").map(ModuleSelectorArgument(_)),
+          haltOnFailure = true
         )
         testArguments(argumentValue) shouldBe Seq(
           "-Dcolour=blue", "-P4", "-S", "42", "-W", "60", "30", "-F", "1.5", "-z", "ledger", "-n", "samples.Fast", "-T", "2.5", "-w",
@@ -272,6 +274,7 @@ final class ArgumentValueSpec extends AnyWordSpec with should.Matchers {
           base.o(P),
           base.f(J),
           base.f(H, "tests.txt"),
+          base.haltOnFailure,
           base.s("samples.Alpha"),
           base.D("colour" -> "blue"),
           base.n("samples.Db"),

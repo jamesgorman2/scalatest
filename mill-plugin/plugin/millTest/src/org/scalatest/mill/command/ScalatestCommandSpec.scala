@@ -15,14 +15,15 @@ import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.testresults.state.BuildTool
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
+import org.scalatest.mill.ConsolidatedTest
 import org.scalatest.mill.JsonOutputRoot
 import org.scalatest.mill.MillsConsole
 import org.scalatest.mill.SampleBuild
 import org.scalatest.mill.SampleModule
 import org.scalatest.mill.SampleSuite
-import org.scalatest.mill.SampleTaskCtx
 import org.scalatest.mill.SampleTest
 import org.scalatest.mill.SampleTestName
+import org.scalatest.mill.Scalatest
 import org.scalatest.mill.arguments.ConsolidationArguments
 import org.scalatest.mill.arguments.ModuleSelectorArgument
 import org.scalatest.mill.evaluation.MillTaskEvaluator
@@ -84,18 +85,21 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where a module's tests do not compile, halting on failure" - {
-      "does not start the tests of the next module" in {
-        SampleBuild.within(new BuildWhoseAppTestsDoNotCompile(_)) { build =>
-          // Mill's own fail-fast is off, so only the command's can keep the tests of `core.test` from starting.
-          build.withEvaluator(failFast = false, threads = 1) { evaluator =>
-            val modules = Seq("app.test", "core.test").map(ModuleSelectorArgument(_))
-            val ctx = new SampleTaskCtx(os.temp.dir(dir = build.workspace, deleteOnExit = false))
-            ScalatestCommand.run(evaluator, ctx)(Right((ConsolidationArguments(moduleSelectorArguments = modules, haltOnFailure = true), Arguments.Parsed())))
-          }
+    "where a module's tests do not compile" - {
+      for (
+        (asked, command) <- Seq(
+          "halting on failure because its command line asks for it" -> Seq("scalatest/test", "--halt-on-failure", "app.test", "core.test"),
+          "halting on failure because the `ConsolidatedTest` module that runs it asks for it" -> Seq("integrationTests")
+        )
+      ) {
+        s"$asked, does not start the tests of the next module" in {
+          SampleBuild.within(new BuildWhoseAppTestsDoNotCompile(_)) { build =>
+            // Mill's own fail-fast is off, so only the command's can keep the tests of `core.test` from starting.
+            build.run(command, keepGoing = true, threads = 1)
 
-          if (!build.hasRunAppTestsCompile) fail("app.test.compile did not run")
-          build.testsRun shouldBe empty
+            if (!build.hasRunAppTestsCompile) fail("app.test.compile did not run")
+            build.testsRun shouldBe empty
+          }
         }
       }
     }
@@ -248,6 +252,10 @@ private final class BuildWhoseAppTestsDoNotCompile(workspace: os.Path) extends S
     object test extends SampleTests {
       override def suites: Seq[SampleSuite] = Seq(stackSuite)
     }
+  }
+
+  object integrationTests extends ConsolidatedTest {
+    def arguments: Scalatest.Consolidation.Arguments = Scalatest.Consolidation.select("app.test", "core.test").haltOnFailure
   }
 
   lazy val millDiscover: Discover = Discover[this.type]
