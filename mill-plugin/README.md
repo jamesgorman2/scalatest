@@ -154,7 +154,7 @@ A failure is anything that makes a node of the consolidated output fail (§ Resu
 
 - No further module's tests start, even if the module is still compiling, and no further test worker starts.
 - A test class that no test worker has taken does not start. Very occasionally, a test worker still takes and runs one just after the failure.
-- A test worker in which a test class has failed starts no further test or test class. A test class has failed once one of its tests fails or is canceled, or once it or a suite nested in it aborts. Its tests that are already running finish.
+- A test worker in which a test class has failed starts no further test or test class. A test class has failed once one of its tests fails or is canceled, or once it or a suite nested in it aborts. Its tests that are already running finish. A class of ScalaTest's path traits, `PathAnyFunSpec` and `PathAnyFreeSpec`, has run all its tests before it reports the first, so all their results are shown.
 - Any other test worker finishes the test class it is running. In a module that sets `testBatchFrameworkTasks`, a test worker is given all its test classes at once, so a failure elsewhere does not keep any of them from running.
 
 `scalatest/test` waits for everything that is already running, such as a test class or a compile. It then writes its output, which shows what did not start as *not run* (§ Human-readable output), and fails.

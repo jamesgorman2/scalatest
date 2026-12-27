@@ -104,6 +104,10 @@ private[scalatest] abstract class SuiteRegistration {
   final def startAfter(previous: Status, stopper: Stopper)(start: => Status): Status =
     previous.thenRunUnless(startsNothingMore(stopper))(start)
 
+  // With the emitter off, a stop keeps later results from being reported, as in ScalaTest 3.2.20.
+  final def argsToReportTestsThatHaveRun(args: Args): Args =
+    if (this eq SuiteRegistration.none) args else args.copy(stopper = Stopper.default)
+
   final def argsOfTest(testName: String, args: Args): Args = {
     val reporter = reporterOfTest(testName, args.reporter)
     if (reporter eq args.reporter) args else args.copy(reporter = reporter)

@@ -1205,7 +1205,8 @@ private[scalatest] class PathEngine(concurrentBundleModMessageFun: => String, si
     atomicDocumenter.set(documenterForThisSuite)
 
     try {
-     runTestsImpl(theSuite, testName, newArgs, info, true, runTest)
+     // Every test of a path trait has run by now, so a stop has nothing left to keep from starting.
+     runTestsImpl(theSuite, testName, registration.argsToReportTestsThatHaveRun(newArgs), info, true, runTest)
     }
     finally {
       val shouldBeInformerForThisSuite = atomicInformer.getAndSet(zombieInformer)
