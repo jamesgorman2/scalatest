@@ -35,7 +35,6 @@ private[mill] object SelectedModule {
    * What every selected module of one `scalatest/test` shares.
    *
    * @param moduleTestOutputRoot the folder that has a subfolder for each module's test workers
-   * @param haltOnFailure        whether `scalatest/test` halts on failure
    */
   final case class Settings(
     testArguments:         Arguments.Parsed,

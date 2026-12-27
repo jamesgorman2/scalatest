@@ -171,12 +171,12 @@ private[mill] final class InMemoryTestWorker(
 
   private def runScopesAndNestedSuites(testClass: RunningTestClass): Unit = {
     val log = testClass.eventLog
-    testClass.testClass.scopes.foreach { scope =>
+    testClass.definition.scopes.foreach { scope =>
       write(log.scopeOpened(scope)(nextTime()))
       scope.tests.foreach(test => write(log.testStarting(test, Some(scope))(nextTime()), log.testSucceeded(test, Some(scope))(nextTime())))
       write(log.scopeClosed(scope)(nextTime()))
     }
-    log.nestedSuites.zip(testClass.testClass.nestedSuites).foreach { (nestedLog, nestedSuite) =>
+    log.nestedSuites.zip(testClass.definition.nestedSuites).foreach { (nestedLog, nestedSuite) =>
       write(nestedLog.suiteStarting(nextTime()))
       nestedSuite.tests.foreach(test => write(nestedLog.testStarting(test)(nextTime()), nestedLog.testSucceeded(test)(nextTime())))
       write(nestedLog.suiteCompleted(nextTime()))
@@ -218,8 +218,8 @@ private[mill] object InMemoryTestWorker {
    * @param waiting the tests outside the scopes that have not started
    * @param started the tests that have started and not ended
    */
-  private final case class RunningTestClass(testClass: InMemoryTestClass, eventLog: SuiteEventLog, waiting: Seq[TestName], started: Seq[TestName]) {
+  private final case class RunningTestClass(definition: InMemoryTestClass, eventLog: SuiteEventLog, waiting: Seq[TestName], started: Seq[TestName]) {
 
-    def name: TestClassName = testClass.name
+    def name: TestClassName = definition.name
   }
 }

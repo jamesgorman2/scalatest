@@ -37,6 +37,15 @@ import sbt.testing.TaskDef
 /** Each test runs the same suites in ScalaTest's own runner and in an in-memory test worker, and compares their event logs. */
 final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
 
+  /** An event of an event log, without what changes from one run to the next, such as times. */
+  private enum ComparableEvent {
+    case RunStarted
+    case ScalaTestEvent(execution: Option[NodeExecution], name: String, message: String, throwable: Option[Thrown])
+    case Whole(event: TestEventLogEvent)
+  }
+
+  private final case class Thrown(className: String, message: Option[String])
+
   private val opens: TestName = TestName("opens the ledger")
 
   private val ledger: InMemoryTestClass =
@@ -53,11 +62,8 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
 
   private def nameOf[S <: Suite](using suite: reflect.ClassTag[S]): TestClassName = TestClassName(suite.runtimeClass.getName)
 
-  /**
-   * The event log of an in-memory test worker that `run` starts running the test classes, and that then runs to its end.
-   * Without what changes from one run to the next, such as times.
-   */
-  private def logOfInMemoryWorker(haltsOnFailure: Boolean, testClasses: InMemoryTestClass*)(run: InMemoryTestWorker => Unit): Seq[Any] =
+  /** The event log of an in-memory test worker that `run` starts running the test classes, and that then runs to its end. */
+  private def logOfInMemoryWorker(haltsOnFailure: Boolean, testClasses: InMemoryTestClass*)(run: InMemoryTestWorker => Unit): Seq[ComparableEvent] =
     TemporaryFolder.within("in-memory-test-worker") { directory =>
       val module = SelectedModulesConsolidation.start(Nil).module(ModuleName("core.test"))
       val work = ForkGroupWork(ForkGroup.at(0), ForkGroupLabel.of(0, 1), os.sub, testClasses.map(_.name))
@@ -88,7 +94,7 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
     }
 
   /** The event log of ScalaTest's own runner, run as a test worker on the test classes. */
-  private def logOfRealWorker(haltsOnFailure: Boolean, testClasses: InMemoryTestClass*): Seq[Any] =
+  private def logOfRealWorker(haltsOnFailure: Boolean, testClasses: InMemoryTestClass*): Seq[ComparableEvent] =
     TemporaryFolder.within("real-test-worker") { directory =>
       val eventLogFile = directory / "event-log.jsonl"
       val framework = new Framework
@@ -105,21 +111,21 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
       os.read.lines(eventLogFile).map(comparable)
     }
 
-  private def comparable(line: String): Any =
+  private def comparable(line: String): ComparableEvent =
     TestEventLogDecoder.decode(line) match {
-      case _: TestEventLogEvent.RunStarted => "RunStarted"
-      case TestEventLogEvent.ScalaTestEvent(execution, event) => comparableEvent(execution, event)
-      case other => other
+      case _: TestEventLogEvent.RunStarted => ComparableEvent.RunStarted
+      case TestEventLogEvent.ScalaTestEvent(execution, event) => comparable(execution, event)
+      case other => ComparableEvent.Whole(other)
     }
 
-  private def comparableEvent(execution: Option[NodeExecution], event: TestEvent): Any = {
+  private def comparable(execution: Option[NodeExecution], event: TestEvent): ComparableEvent = {
     val (message, throwable) = event match {
       case failed: TestEvent.TestFailed => (failed.message, failed.throwable)
       case aborted: TestEvent.SuiteAborted => (aborted.message, aborted.throwable)
       case info: TestEvent.InfoMessage => (info.message, info.throwable)
       case _ => ("", None)
     }
-    (execution, event.productPrefix, message, throwable.map(thrown => (thrown.className, thrown.message)))
+    ComparableEvent.ScalaTestEvent(execution, event.productPrefix, message, throwable.map(thrown => Thrown(thrown.className, thrown.message)))
   }
 
   "An in-memory test worker writes the events that ScalaTest's own runner does" - {
