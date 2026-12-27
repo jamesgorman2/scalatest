@@ -1,6 +1,6 @@
 ---
 kind: jvm-platform
-description: How JDK APIs, Scala source text, checked-out files and files other processes hold open behave differently by operating system, especially on Windows. Read before sharing a file or stream between processes, creating a symbolic link in a test, comparing, searching or editing multi-line text, or reading a run's log files.
+description: How JDK APIs, Scala source text, checked-out files and files other processes hold open behave differently by operating system, especially on Windows. Read before sharing a file or stream between processes, creating a symbolic link in a test, identifying a process by its start time, comparing, searching or editing multi-line text, or reading a run's log files.
 ---
 
 <learning>
@@ -42,4 +42,15 @@ On Windows, `test-all.ps1` cannot write `test-all-logs/summary.txt` while anothe
 
 - Before a run whose result matters, close `test-all-logs/summary.txt` in any editor or IDE.
 - If the write errors appear, take each stage's exit code from the `EXIT` lines the script printed during the run and from the fresh per-stage logs in `test-all-logs/`, not from `summary.txt`.
+</learning>
+
+<learning>
+date: 2026-12-27
+---
+On Linux, `ProcessHandle.info.startInstant` of one process can differ between two JVMs. A JVM adds the process's start, counted from boot, to the boot time in `/proc/stat` (`btime`), and a step of the system clock changes `btime`. A JVM started after the step then gives the same process another start time.
+
+A check that a PID still belongs to the same process, by comparing start times exactly, therefore takes a live process for a dead one. Mill 1.3.1's `PidLock` makes such a check too, and Mill's launcher can wait without limit for a daemon that is alive. Under WSL 2, `btime` can change by a second or two every half minute.
+
+- Allow for a difference of a few seconds when comparing start times that two JVMs read.
+- When tests that watch processes fail on Linux with a process reported dead, read `btime` several times over a minute before looking for a fault in the change. If it changes, run the tests in a mount namespace of their own (`unshare -r -m`) with a copy of `/proc/stat` bound over `/proc/stat`, and say so in the test evidence.
 </learning>
