@@ -22,8 +22,18 @@ import org.scalatest.mill.workers.JvmTestModuleRunner
 import org.scalatest.mill.workers.WorkPlan
 import org.scalatest.mill.workers.WorkerProvider
 
-/** @param tests the names of the class's tests, in order. The test that steps a worker decides how each one ends. */
-private[mill] final case class InMemoryTestClass(name: TestClassName, tests: Seq[TestName])
+/**
+ * A test class, which runs its tests, then its scopes, then its nested suites.
+ *
+ * @param tests the names of the class's tests outside the scopes, in order. The test that steps a worker decides how each
+ *              one ends.
+ */
+private[mill] final case class InMemoryTestClass(
+    name: TestClassName,
+    tests: Seq[TestName],
+    scopes: Seq[ScopeOfTests] = Nil,
+    nestedSuites: Seq[NestedSuite] = Nil
+)
 
 /**
  * A JVM test module of an in-memory build.
@@ -150,7 +160,15 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
     else new InMemoryWorkerProvider.Queue(plan, outputDirectory, module.jobs, newWorker)
 
   private def newWorker(id: Worker, workerDirectory: os.Path, source: TestClassSource): InMemoryTestWorker = {
-    val worker = new InMemoryTestWorker(id, workerDirectory, source, testsOf, threads, onExit = () => threads.locked { exitsToRecord += 1 })
+    val worker = new InMemoryTestWorker(
+      id,
+      workerDirectory,
+      source,
+      testClassNamed,
+      haltsOnFailure = settings.haltOnFailure,
+      threads,
+      onExit = () => threads.locked { exitsToRecord += 1 }
+    )
     threads.locked { workers :+= worker }
     worker
   }
@@ -158,6 +176,6 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
   private def workerIn(workerDirectory: os.Path): InMemoryTestWorker =
     testWorkers.find(_.directory == workerDirectory).getOrElse(throw new IllegalArgumentException(s"$workerDirectory is not a worker's folder"))
 
-  private def testsOf(testClass: TestClassName): Seq[TestName] =
-    module.forkGroups.flatten.find(_.name == testClass).fold(Nil)(_.tests)
+  private def testClassNamed(name: TestClassName): InMemoryTestClass =
+    module.forkGroups.flatten.find(_.name == name).getOrElse(throw new IllegalArgumentException(s"${ name.value } is not a test class of the module"))
 }

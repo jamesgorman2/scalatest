@@ -30,7 +30,7 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
       .plan(SelectedModulesConsolidation.start(Nil).module(ModuleName("core.test")))
       .fold(failure => fail(failure.message), identity)
 
-  private final class WorkersUnderTest(moduleDirectory: os.Path, forkGroups: Seq[Seq[String]], testParallelism: Boolean, jobs: Int, runsForks: Boolean) {
+  private final class WorkersUnderTest(moduleDirectory: os.Path, forkGroups: Seq[Seq[String]], testParallelism: Boolean, jobs: Int, runsForks: Boolean, haltOnFailure: Boolean) {
 
     private val plan: WorkPlan = planOf(forkGroups)
 
@@ -42,9 +42,9 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
 
     private val ctx: SampleTaskCtx = new SampleTaskCtx(moduleDirectory, fork, jobs)
 
-    def ofQueue: Seq[WorkerLauncher] = plan.forkGroups.flatMap(new WorkerProvider.Queue(plan, inputs, arguments, moduleDirectory, ctx).workersFor)
+    def ofQueue: Seq[WorkerLauncher] = plan.forkGroups.flatMap(new WorkerProvider.Queue(plan, inputs, arguments, haltOnFailure, moduleDirectory, ctx).workersFor)
 
-    def ofBatches: Seq[WorkerLauncher] = plan.forkGroups.flatMap(new WorkerProvider.Batch(plan, inputs, arguments, moduleDirectory, ctx).workersFor)
+    def ofBatches: Seq[WorkerLauncher] = plan.forkGroups.flatMap(new WorkerProvider.Batch(plan, inputs, arguments, haltOnFailure, moduleDirectory, ctx).workersFor)
 
     def forkedDirectories: Seq[os.Path] = fork.forkedDirectories
 
@@ -74,9 +74,15 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
     case Fork(directories: Seq[os.Path])
   }
 
-  private def withWorkers[A](forkGroups: Seq[Seq[String]], testParallelism: Boolean = false, jobs: Int = 4, runsForks: Boolean = false)(test: (WorkersUnderTest, os.Path) => A): A =
+  private def withWorkers[A](
+      forkGroups: Seq[Seq[String]],
+      testParallelism: Boolean = false,
+      jobs: Int = 4,
+      runsForks: Boolean = false,
+      haltOnFailure: Boolean = false
+  )(test: (WorkersUnderTest, os.Path) => A): A =
     TemporaryFolder.within("worker-provider") { moduleDirectory =>
-      test(new WorkersUnderTest(moduleDirectory, forkGroups, testParallelism, jobs, runsForks), moduleDirectory)
+      test(new WorkersUnderTest(moduleDirectory, forkGroups, testParallelism, jobs, runsForks, haltOnFailure), moduleDirectory)
     }
 
   private val twoForkGroups: Seq[Seq[String]] = Seq(Seq("samples.B1", "samples.B2"), Seq("samples.A1", "samples.A2"))
@@ -198,6 +204,16 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
         }
       }
     }
+
+    "the worker's process starts, and `scalatest/test` halts on failure" should {
+      "give it, after the argument that names its event log, the one that makes it halt" in {
+        withWorkers(Seq(Seq("samples.A1")), haltOnFailure = true) { (workers, _) =>
+          val launcher = workers.ofQueue.head
+          workers.launch(launcher)
+          testArgsOf(launcher).arguments shouldBe workers.argumentsWithEventLogOf(launcher) ++ RunnerArgument.forHaltingOnFailure
+        }
+      }
+    }
   }
 
   "A worker of a module's queue whose start is refused" when {
@@ -295,6 +311,16 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
           val launcher = workers.ofBatches.head
           workers.launch(launcher)
           testArgsOf(launcher).arguments shouldBe workers.argumentsWithEventLogOf(launcher)
+        }
+      }
+    }
+
+    "the worker's process starts, and `scalatest/test` halts on failure" should {
+      "give it, after the argument that names its event log, the one that makes it halt" in {
+        withWorkers(Seq(Seq("samples.A1")), haltOnFailure = true) { (workers, _) =>
+          val launcher = workers.ofBatches.head
+          workers.launch(launcher)
+          testArgsOf(launcher).arguments shouldBe workers.argumentsWithEventLogOf(launcher) ++ RunnerArgument.forHaltingOnFailure
         }
       }
     }

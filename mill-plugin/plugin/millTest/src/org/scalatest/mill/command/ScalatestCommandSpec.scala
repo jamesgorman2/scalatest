@@ -12,6 +12,7 @@ import mill.javalib.api.CompilationResult
 import mill.util.TokenReaders.*
 import org.scalatest.arguments.Arguments
 import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.RunnerArgument
 import org.scalatest.consolidation.testresults.state.BuildTool
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
@@ -153,7 +154,23 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
         }
       }
     }
+
+    "where one module's test worker takes its classes from a queue, and another's is given them all at once" - {
+      "tells each worker to halt on failure, with `--halt-on-failure`" in {
+        argumentsAfterEventLogOfEachWorker("--halt-on-failure") shouldBe Seq.fill(2)(Seq(RunnerArgument.forHaltingOnFailure))
+      }
+
+      "tells neither worker to halt on failure, without `--halt-on-failure`" in {
+        argumentsAfterEventLogOfEachWorker() shouldBe Seq.fill(2)(Seq(Nil))
+      }
+    }
   }
+
+  private def argumentsAfterEventLogOfEachWorker(arguments: String*): Seq[Seq[Seq[String]]] =
+    SampleBuild.within(new BuildWhoseCoreTestsRunAsABatch(_)) { build =>
+      build.scalatestTest(Seq("app.test", "core.test") ++ arguments*).result shouldBe Right(())
+      Seq("app.test", "core.test").map(build.argumentsAfterEventLogOfWorkers)
+    }
 
   private def reportOf(build: SampleBuild): JsonOutputRoot = JsonOutputRoot.read(os.read(build.workspace / "report.json"))
 }
@@ -267,6 +284,24 @@ private final class BuildWhoseAppTestsLeaveOutSlowTests(workspace: os.Path) exte
     object test extends SampleTests {
       override def suites: Seq[SampleSuite] = Seq(stackSuite)
       override def testArgsDefault: T[Seq[String]] = Task { Seq("-l", "samples.Slow") }
+    }
+  }
+
+  lazy val millDiscover: Discover = Discover[this.type]
+}
+
+private final class BuildWhoseCoreTestsRunAsABatch(workspace: os.Path) extends SampleBuild(workspace) {
+
+  object app extends SampleModule {
+    object test extends SampleTests {
+      override def suites: Seq[SampleSuite] = Seq(stackSuite)
+    }
+  }
+
+  object core extends SampleModule {
+    object test extends SampleTests {
+      override def suites: Seq[SampleSuite] = Seq(stackSuite)
+      override def testBatchFrameworkTasks: T[Boolean] = Task { true }
     }
   }
 

@@ -30,6 +30,12 @@ private[mill] final class JsonOutputNode(fields: Map[String, JsonValue]) {
   /** Every node below this one, each before the nodes below it. */
   def descendants: Seq[JsonOutputNode] = contents.flatMap(node => node +: node.descendants)
 
+  /** The first node of the kind and name, below this one. */
+  def descendantNamed(kind: String, name: String): JsonOutputNode =
+    descendants
+      .find(node => node.kind == kind && node.name == name)
+      .getOrElse(throw new IllegalArgumentException(s"the node does not hold a $kind node named $name"))
+
   /** The node of a test class, below this one. */
   def suiteNode(testClass: TestClassName): JsonOutputNode =
     descendants

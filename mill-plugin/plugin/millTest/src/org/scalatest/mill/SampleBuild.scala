@@ -84,11 +84,18 @@ private[mill] abstract class SampleBuild(val workspace: os.Path)(using sourcecod
       }
     }
 
-  /** The ScalaTest arguments that each test worker of the module received, without the one that names its event log. */
+  /** The arguments that each test worker of the module received before the one that names its event log. */
   def testArgumentsOfWorkers(module: String): Seq[Seq[String]] =
+    argumentsOfWorkers(module).map(_.takeWhile(_ != TestEventLogFileArgument.Parser.flag))
+
+  /** The arguments that each test worker of the module received after the one that names its event log. */
+  def argumentsAfterEventLogOfWorkers(module: String): Seq[Seq[String]] =
+    argumentsOfWorkers(module).map(_.dropWhile(_ != TestEventLogFileArgument.Parser.flag).drop(2))
+
+  private def argumentsOfWorkers(module: String): Seq[Seq[String]] =
     os.walk(workspace / "out")
       .filter(file => file.last == "testargs" && file.segments.contains(module))
-      .map(file => upickle.read[TestArgs](os.read(file)).arguments.takeWhile(_ != TestEventLogFileArgument.Parser.flag))
+      .map(file => upickle.read[TestArgs](os.read(file)).arguments)
 
   /** The tests that the last command ran. */
   def testsRun: Set[SampleTestName] = SampleBuild.testsRunIn(workspace).all

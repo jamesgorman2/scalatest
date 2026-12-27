@@ -13,13 +13,15 @@ import scala.concurrent.Promise
  * A test worker without a process, which a test steps from one event to the next. Each step returns once everything that
  * follows from it is over, such as the recording of the event.
  *
- * @param testsOf give the names of a test class's tests, in order
+ * @param testClassNamed give a test class by its name
+ * @param haltsOnFailure whether the worker was given the argument that makes it halt on failure
  */
 private[mill] final class InMemoryTestWorker(
     val worker: Worker,
     val directory: os.Path,
     source: TestClassSource,
-    testsOf: TestClassName => Seq[TestName],
+    testClassNamed: TestClassName => InMemoryTestClass,
+    haltsOnFailure: Boolean,
     threads: SteppedThreads,
     onExit: () => Unit
 ) extends WorkerLauncher {
@@ -37,6 +39,8 @@ private[mill] final class InMemoryTestWorker(
   private var running: Option[RunningTestClass] = None
 
   private var started: Vector[TestClassName] = Vector.empty
+
+  private var hasHalted: Boolean = false
 
   private var time: Long = 0
 
@@ -74,22 +78,17 @@ private[mill] final class InMemoryTestWorker(
     hasStarted
   }
 
-  /** Take the next test class and start it. Give whether there was one. */
+  /** Take the next test class and start it or, once the worker has halted, report it as not run. Give whether there was one. */
   def startNextTestClass(): Boolean = {
     require(hasStarted && !hasExited && running.isEmpty, s"the worker of $directory has not started, has exited, or is still running a test class")
     val taken = source.takeNext()
-    taken.foreach { name =>
-      val tests = testsOf(name)
-      val log = new SuiteEventLog(name.value, tests.map(_.value))
-      running = Some(RunningTestClass(name, log, waiting = tests, started = Nil))
-      started :+= name
-      write(log.structure, log.suiteStarting(nextTime()))
-    }
+    taken.foreach(name => if (hasHalted) write(EventLogs.testClassNotRun(name.value)) else startTestClass(testClassNamed(name)))
     taken.nonEmpty
   }
 
   /** Start the next test of the running test class. Give its name. */
   def startNextTest(): TestName = {
+    require(!hasHalted, s"the worker of $directory has halted")
     val testClass = runningTestClass
     val test = testClass.waiting.headOption.getOrElse(throw new IllegalStateException(s"no test is waiting in $directory"))
     running = Some(testClass.copy(waiting = testClass.waiting.tail, started = testClass.started :+ test))
@@ -101,25 +100,50 @@ private[mill] final class InMemoryTestWorker(
   def succeed(test: TestName): Unit = endTest(test)(_.testSucceeded(test.value))
 
   /** End a started test of the running test class as failed. */
-  def fail(test: TestName): Unit = endTest(test)(_.testFailed(test.value, s"${ test.value } failed"))
+  def fail(test: TestName): Unit = {
+    endTest(test)(_.testFailed(test.value, s"${ test.value } failed"))
+    haltOnFailure()
+  }
 
   /** End a started test of the running test class as pending. */
   def pend(test: TestName): Unit = endTest(test)(_.testPending(test.value))
 
-  /** Let each test of the running test class that has not ended succeed, then complete the class. */
+  /** Abort the running test class, none of whose tests is running. */
+  def abortTestClass(): Unit = {
+    val testClass = runningTestClassWithoutRunningTest
+    write(testClass.eventLog.suiteAborted(s"${ testClass.name.value } aborted")(nextTime()))
+    running = None
+    haltOnFailure()
+  }
+
+  /** Complete the running test class, none of whose tests is running, without starting what it has left to run. */
+  def completeTestClass(): Unit = {
+    val log = runningTestClassWithoutRunningTest.eventLog
+    if (hasHalted) write(log.suiteStopping(nextTime()))
+    write(log.suiteCompleted(nextTime()))
+    running = None
+  }
+
+  /**
+   * Let each test of the running test class that has started succeed, and then, unless the worker has halted, everything
+   * that the class has left to run. Then complete the class.
+   */
   def finishTestClass(): Unit = {
     runningTestClass.started.foreach(succeed)
-    while (runningTestClass.waiting.nonEmpty) succeed(startNextTest())
-    write(runningTestClass.eventLog.suiteCompleted(nextTime()))
-    running = None
+    if (!hasHalted) {
+      while (runningTestClass.waiting.nonEmpty) succeed(startNextTest())
+      runScopesAndNestedSuites(runningTestClass)
+    }
+    completeTestClass()
   }
 
   /** Start the worker if it has not started, let every test class that it still gets finish, then let it exit. */
   def runToEnd(): Unit =
     if (hasStarted || start()) {
       if (running.nonEmpty) finishTestClass()
-      while (startNextTestClass()) finishTestClass()
-      write(EventLogs.runCompleted(nextTime()), EventLogs.runEndedCompleted)
+      while (startNextTestClass()) if (running.nonEmpty) finishTestClass()
+      if (hasHalted) write(EventLogs.runStopped(nextTime()), EventLogs.runEndedStopped)
+      else write(EventLogs.runCompleted(nextTime()), EventLogs.runEndedCompleted)
       exitNow()
     }
 
@@ -136,6 +160,38 @@ private[mill] final class InMemoryTestWorker(
     exit.success(ended)
     onExit()
     threads.awaitRest()
+  }
+
+  private def startTestClass(testClass: InMemoryTestClass): Unit = {
+    val log = new SuiteEventLog(testClass.name.value, testClass.tests.map(_.value), testClass.scopes, testClass.nestedSuites)
+    running = Some(RunningTestClass(testClass, log, waiting = testClass.tests, started = Nil))
+    started :+= testClass.name
+    write(log.structure, log.suiteStarting(nextTime()))
+  }
+
+  private def runScopesAndNestedSuites(testClass: RunningTestClass): Unit = {
+    val log = testClass.eventLog
+    testClass.testClass.scopes.foreach { scope =>
+      write(log.scopeOpened(scope)(nextTime()))
+      scope.tests.foreach(test => write(log.testStarting(test, Some(scope))(nextTime()), log.testSucceeded(test, Some(scope))(nextTime())))
+      write(log.scopeClosed(scope)(nextTime()))
+    }
+    log.nestedSuites.zip(testClass.testClass.nestedSuites).foreach { (nestedLog, nestedSuite) =>
+      write(nestedLog.suiteStarting(nextTime()))
+      nestedSuite.tests.foreach(test => write(nestedLog.testStarting(test)(nextTime()), nestedLog.testSucceeded(test)(nextTime())))
+      write(nestedLog.suiteCompleted(nextTime()))
+    }
+  }
+
+  private def haltOnFailure(): Unit =
+    if (haltsOnFailure && !hasHalted) {
+      hasHalted = true
+      write(EventLogs.haltedOnFailure)
+    }
+
+  private def runningTestClassWithoutRunningTest: RunningTestClass = {
+    require(runningTestClass.started.isEmpty, s"a test is running in $directory")
+    runningTestClass
   }
 
   private def runningTestClass: RunningTestClass =
@@ -159,8 +215,11 @@ private[mill] final class InMemoryTestWorker(
 private[mill] object InMemoryTestWorker {
 
   /**
-   * @param waiting the tests that have not started
+   * @param waiting the tests outside the scopes that have not started
    * @param started the tests that have started and not ended
    */
-  private final case class RunningTestClass(name: TestClassName, eventLog: SuiteEventLog, waiting: Seq[TestName], started: Seq[TestName])
+  private final case class RunningTestClass(testClass: InMemoryTestClass, eventLog: SuiteEventLog, waiting: Seq[TestName], started: Seq[TestName]) {
+
+    def name: TestClassName = testClass.name
+  }
 }

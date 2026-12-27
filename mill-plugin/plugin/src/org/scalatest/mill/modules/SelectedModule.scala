@@ -8,7 +8,7 @@ import mill.scalanativelib.ScalaNativeModule
 import org.scalatest.arguments.Arguments
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
-import org.scalatest.mill.arguments.RunArguments
+import org.scalatest.mill.arguments.{HaltOnFailure, RunArguments}
 import org.scalatest.mill.modules.dependencies.{ArtifactName, LibraryVersion, Organization, ResolvedDependency}
 import org.scalatest.mill.output.ProgressWriters
 import org.scalatest.mill.workers.{JvmTestModuleInputs, JvmTestModuleRunner}
@@ -35,12 +35,14 @@ private[mill] object SelectedModule {
    * What every selected module of one `scalatest/test` shares.
    *
    * @param moduleTestOutputRoot the folder that has a subfolder for each module's test workers
+   * @param haltOnFailure        whether `scalatest/test` halts on failure
    */
   final case class Settings(
     testArguments:         Arguments.Parsed,
     progressWriters:       ProgressWriters,
     moduleTestOutputRoot:  os.Path,
     filesystemIgnoresCase: Boolean,
+    haltOnFailure:         HaltOnFailure,
   )
 
   final class Impl(module: ScalaTestModule, settings: Settings) extends SelectedModule {
@@ -82,7 +84,19 @@ private[mill] object SelectedModule {
           // Mill's filesystem checker refuses an anonymous task's writes to the module's output directory.
           BuildCtx.withFilesystemCheckerDisabled {
             os.makeDir.all(outputDirectory)
-            JvmTestModuleRunner.from(name, consolidation, moduleInputs, runArguments, outputDirectory, settings.filesystemIgnoresCase, hasHalted, ctx).run()
+            JvmTestModuleRunner
+              .from(
+                moduleName = name,
+                consolidation = consolidation,
+                inputs = moduleInputs,
+                runArguments = runArguments,
+                moduleDirectory = outputDirectory,
+                filesystemIgnoresCase = settings.filesystemIgnoresCase,
+                haltOnFailure = settings.haltOnFailure,
+                hasHalted = hasHalted,
+                taskCtx = ctx,
+              )
+              .run()
             settings.progressWriters.write(consolidation.state)
           }
           if (consolidation.state.moduleNamed(name).exists(_.failed))

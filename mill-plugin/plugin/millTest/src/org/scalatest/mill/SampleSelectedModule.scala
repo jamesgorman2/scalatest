@@ -15,7 +15,7 @@ private[mill] object SampleSelectedModule {
   def of(module: ScalaTestModule, workspace: os.Path): SelectedModule =
     new SelectedModule.Impl(
       module,
-      SelectedModule.Settings(Arguments.Parsed(), ProgressWriters(Nil), workspace / "modules", filesystemIgnoresCase = false)
+      SelectedModule.Settings(Arguments.Parsed(), ProgressWriters(Nil), workspace / "modules", filesystemIgnoresCase = false, haltOnFailure = false)
     )
 
   def readyToRun(module: ScalaTestModule, workspace: os.Path, taskEvaluator: TaskEvaluator): RunnableModule =

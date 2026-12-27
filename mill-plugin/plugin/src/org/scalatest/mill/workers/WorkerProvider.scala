@@ -3,6 +3,7 @@ package org.scalatest.mill.workers
 import mill.api.{Result, TaskCtx}
 import org.scalatest.consolidation.{RunnerArgument, Worker, WorkerIndex}
 import org.scalatest.events.TestClassName
+import org.scalatest.mill.arguments.HaltOnFailure
 import org.scalatest.mill.output.RunnerOutputCapture
 
 import scala.concurrent.{ExecutionContext, Future}
@@ -43,6 +44,7 @@ private[mill] object WorkerProvider {
    * @param plan            the work of the module
    * @param inputs          the module's settings
    * @param arguments       the ScalaTest arguments of the module's runs
+   * @param haltOnFailure   whether `scalatest/test` halts on failure
    * @param moduleDirectory the module's output directory
    * @param ctx             the context of the task that runs the module's tests
    */
@@ -50,6 +52,7 @@ private[mill] object WorkerProvider {
     plan:            WorkPlan,
     inputs:          JvmTestModuleInputs,
     arguments:       Seq[String],
+    haltOnFailure:   HaltOnFailure,
     moduleDirectory: os.Path,
     ctx:             TaskCtx,
   ) extends WorkerProvider {
@@ -75,7 +78,7 @@ private[mill] object WorkerProvider {
         val workerCtx = new WorkerTaskCtx(ctx, output, tryStart)
         def joinQueue() =
           inputs
-            .testModuleUtil(arguments ++ RunnerArgument.forEventLogFile(eventLogFile.toNIO), workerCtx)
+            .testModuleUtil(argumentsOfWorker(arguments, eventLogFile, haltOnFailure), workerCtx)
             .runTestFuture(
               plan.testClassCount,
               plan.forkGroups.size,
@@ -102,6 +105,7 @@ private[mill] object WorkerProvider {
    * @param plan            the work of the module
    * @param inputs          the module's settings
    * @param arguments       the ScalaTest arguments of the module's runs
+   * @param haltOnFailure   whether `scalatest/test` halts on failure
    * @param moduleDirectory the module's output directory
    * @param ctx             the context of the task that runs the module's tests
    */
@@ -109,6 +113,7 @@ private[mill] object WorkerProvider {
     plan:            WorkPlan,
     inputs:          JvmTestModuleInputs,
     arguments:       Seq[String],
+    haltOnFailure:   HaltOnFailure,
     moduleDirectory: os.Path,
     ctx:             TaskCtx,
   ) extends WorkerProvider {
@@ -135,7 +140,7 @@ private[mill] object WorkerProvider {
           hasStarted = true
           exitOf(
             inputs
-              .testModuleUtil(arguments ++ RunnerArgument.forEventLogFile(eventLogFile.toNIO), workerCtx)
+              .testModuleUtil(argumentsOfWorker(arguments, eventLogFile, haltOnFailure), workerCtx)
               .callTestRunnerSubprocess(directory, resultLog, Left(work.testClasses.map(_.value)), () => ())(using workerCtx)
           )
         }
@@ -149,6 +154,11 @@ private[mill] object WorkerProvider {
 
       def testClassesTaken: Set[TestClassName] = if (hasStarted) work.testClasses.toSet else Set.empty
     }
+  }
+
+  private def argumentsOfWorker(argumentsOfModule: Seq[String], eventLogFile: os.Path, haltOnFailure: HaltOnFailure): Seq[String] = {
+    val haltingOnFailure = if (haltOnFailure) RunnerArgument.forHaltingOnFailure else Nil
+    argumentsOfModule ++ RunnerArgument.forEventLogFile(eventLogFile.toNIO) ++ haltingOnFailure
   }
 
   // Mill 1.3.1 gives a failure only for a process that exited without writing its `out.json`. The consolidation, not

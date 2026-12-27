@@ -46,6 +46,7 @@ private[mill] final class ScalatestCommand(
         progressWriters = progressWriters,
         moduleTestOutputRoot = moduleTestOutputRoot,
         filesystemIgnoresCase = FilesystemCase.ignored(testWith = moduleTestOutputRoot),
+        haltOnFailure = consolidationArguments.haltOnFailure,
       )
       moduleSelectors = ModuleSelectors(
         selectors = consolidationArguments.moduleSelectorArguments,

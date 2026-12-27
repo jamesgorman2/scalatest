@@ -3,7 +3,7 @@ package org.scalatest.mill.workers
 import mill.api.TaskCtx
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.testresults.state.{ConsolidationStateBuilder, ModuleStateBuilder, RunStateBuilder}
-import org.scalatest.mill.arguments.RunArguments
+import org.scalatest.mill.arguments.{HaltOnFailure, RunArguments}
 import org.scalatest.mill.evaluation.ThrownException
 import org.scalatest.mill.eventlog.EventLogReader
 import org.scalatest.mill.modules.moduleNamed
@@ -145,6 +145,7 @@ private[mill] object JvmTestModuleRunner {
    * @param runArguments          the ScalaTest arguments of the module's runs
    * @param moduleDirectory       the module's output directory
    * @param filesystemIgnoresCase whether two folder names that differ only in case name one folder
+   * @param haltOnFailure         whether `scalatest/test` halts on failure
    * @param hasHalted             whether `scalatest/test` has halted
    * @param taskCtx               the context of the task that runs the module's tests
    */
@@ -155,6 +156,7 @@ private[mill] object JvmTestModuleRunner {
     runArguments:          RunArguments,
     moduleDirectory:       os.Path,
     filesystemIgnoresCase: Boolean,
+    haltOnFailure:         HaltOnFailure,
     hasHalted:             () => Boolean,
     taskCtx:               TaskCtx,
   ): JvmTestModuleRunner = {
@@ -172,9 +174,9 @@ private[mill] object JvmTestModuleRunner {
       ),
       workerProvider = plan =>
         if (inputs.testBatchFrameworkTasks)
-          new WorkerProvider.Batch(plan, inputs, arguments, moduleDirectory, ctx)
+          new WorkerProvider.Batch(plan, inputs, arguments, haltOnFailure, moduleDirectory, ctx)
         else
-          new WorkerProvider.Queue(plan, inputs, arguments, moduleDirectory, ctx),
+          new WorkerProvider.Queue(plan, inputs, arguments, haltOnFailure, moduleDirectory, ctx),
       runArguments = runArguments,
       workerCharset = RunnerOutputCapture.nativeCharset(sys.props.get),
       eventLogReader = EventLogReader.from,

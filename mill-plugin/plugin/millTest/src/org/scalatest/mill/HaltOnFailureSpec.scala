@@ -43,6 +43,10 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
   private val toolTestOfAnotherRelease: InMemoryTestModule =
     toolTest.copy(scalaTestDependency = ResolvedDependency.pluginScalaTestVersion.copy(version = LibraryVersion("3.2.19")))
 
+  private val ledgerClass: InMemoryTestClass = InMemoryTestClass(ledger, Seq("opens the ledger", "closes the ledger").map(TestName(_)))
+
+  private val ledgerAudit: NestedSuite = NestedSuite("core.LedgerAuditSpec", Seq("audits the ledger"))
+
   private val report: os.SubPath = os.sub / "report.json"
 
   private val failures: Seq[Example] = Seq(
@@ -225,11 +229,15 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
     Rule("What `scalatest/test` reports once it has halted") {
 
+      def givenTheBackground(build: InMemoryBuild): Unit = {
+        Given("Priya is running `scalatest/test` on `core.test`, `api.test` and `web.test`, halting on failure")
+        build.startScalatestTest("core.test", "api.test", "web.test", "--halt-on-failure", "-oH", "-fJ", report.toString)
+        build.runChecks()
+      }
+
       Scenario("A module that has not started when `scalatest/test` halts is shown as not run") {
         InMemoryBuild.within(coreTest, apiTest, webTest) { build =>
-          Given("Priya is running `scalatest/test` on `core.test`, `api.test` and `web.test`, halting on failure")
-          build.startScalatestTest("core.test", "api.test", "web.test", "--halt-on-failure", "-fJ", report.toString)
-          build.runChecks()
+          givenTheBackground(build)
 
           theTestsHaveNotStarted(Given, build, webTest)
 
@@ -242,6 +250,124 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
           But("the consolidated output should not show `web.test` as failed")
           webTestNode.failed shouldBe false
+        }
+      }
+
+      Scenario("A nested suite that is not run counts only in the number of suites expected") {
+        InMemoryBuild.within(coreTestRunning(ledgerClass.copy(nestedSuites = Seq(ledgerAudit))), apiTest, webTest) { build =>
+          givenTheBackground(build)
+
+          Given("`core.test` is running its only test class, `core.LedgerSpec`")
+          build.startFirstTestClass(coreTest.name)
+
+          // An in-memory test worker starts what a class has left only where a step asks it to.
+          And("the only suite nested in `core.LedgerSpec`, `core.LedgerAuditSpec`, has not started")
+
+          theTestsHaveNotStarted(And, build, apiTest, webTest)
+
+          whenATestOfTheLedgerFails(build)
+
+          Then("the summary line should count 1 of 2 suites as completed")
+          summaryLineOf(build.finish()) should startWith("Suites: 1 of 2 completed,")
+        }
+      }
+
+      Seq[(String, InMemoryTestClass, JsonOutputNode => JsonOutputNode)](
+        ("the test `closes the ledger`", ledgerClass, _.descendantNamed("test", "closes the ledger")),
+        (
+          "the scope `at the end of the year`",
+          ledgerClass.copy(scopes = Seq(ScopeOfTests("at the end of the year", Seq("archives the ledger")))),
+          _.descendantNamed("scope", "at the end of the year")
+        ),
+        ("the nested suite `core.LedgerAuditSpec`", ledgerClass.copy(nestedSuites = Seq(ledgerAudit)), _.descendantNamed("suite", "LedgerAuditSpec"))
+      ).foreach { (node, testClass, nodeIn) =>
+        Scenario(s"What a failed test class has not started is shown as not run: $node") {
+          InMemoryBuild.within(coreTestRunning(testClass), apiTest, webTest) { build =>
+            givenTheBackground(build)
+
+            givenTheLedgerIsRunning(build)
+
+            And(s"$node of `core.LedgerSpec` has not started")
+
+            whenATestOfTheLedgerFails(build)
+
+            Then(s"the consolidated output should show $node as not run, with the reason halt on failure")
+            build.finish()
+            val shown = nodeIn(build.jsonRoot(report).moduleNode(coreTest.name))
+            (shown.outcome, shown.reason) shouldBe ((Some("notRun"), Some("haltOnFailure")))
+
+            But(s"the consolidated output should not show $node as failed")
+            shown.failed shouldBe false
+          }
+        }
+      }
+
+      Scenario("A test that is not run counts only in the number of tests expected") {
+        val threeTests = Seq("opens the ledger", "balances the ledger", "closes the ledger").map(TestName(_))
+        InMemoryBuild.within(coreTestRunning(InMemoryTestClass(ledger, threeTests)), apiTest, webTest) { build =>
+          givenTheBackground(build)
+
+          Given("`core.test` is running the first of the 3 tests of its only test class, `core.LedgerSpec`")
+          val worker = build.startFirstTestClass(coreTest.name)
+          val firstTest = worker.startNextTest()
+
+          theTestsHaveNotStarted(And, build, apiTest, webTest)
+
+          When("that test of `core.LedgerSpec` fails")
+          worker.fail(firstTest)
+
+          Then("the summary line should count 1 of 3 tests as run")
+          summaryLineOf(build.finish()) should include("Tests: 1 of 3 run:")
+        }
+      }
+
+      Scenario("A test left unrun in a test class that aborted is shown as aborted") {
+        InMemoryBuild.within(coreTestRunning(ledgerClass), apiTest, webTest) { build =>
+          givenTheBackground(build)
+
+          givenTheLedgerIsRunning(build)
+
+          And("the test `closes the ledger` of `core.LedgerSpec` has not started")
+
+          When("`core.LedgerSpec` aborts")
+          build.selectedModule(coreTest.name).workerRunning(ledger).abortTestClass()
+
+          theTestShouldBeShownAsAborted(build, "closes the ledger")
+        }
+      }
+
+      Scenario("A test left unrun in a test class that ended before the failure is shown as aborted") {
+        val statementClass = InMemoryTestClass(statement, Seq(TestName("prints a statement")))
+        // Given its classes all at once, the test worker runs them in this order.
+        InMemoryBuild.within(coreTestRunning(statementClass, ledgerClass).copy(testBatchFrameworkTasks = true), apiTest, webTest) { build =>
+          givenTheBackground(build)
+
+          Given("the test worker that is running `core.LedgerSpec` has finished `core.StatementSpec`")
+          val worker = build.startFirstTestClass(coreTest.name)
+          worker.completeTestClass()
+          worker.startNextTestClass()
+          (worker.testClassesStarted, worker.testClassRunning) shouldBe ((Seq(statement, ledger), Some(ledger)))
+
+          // `completeTestClass` starts none of the class's tests.
+          And("`core.StatementSpec` ended without running its test `prints a statement`")
+
+          whenATestOfTheLedgerFails(build)
+
+          theTestShouldBeShownAsAborted(build, "prints a statement")
+        }
+      }
+
+      Scenario("The run of a failed test class is shown as stopped") {
+        InMemoryBuild.within(coreTest, apiTest, webTest) { build =>
+          givenTheBackground(build)
+
+          givenTheLedgerIsRunning(build)
+
+          whenATestOfTheLedgerFails(build)
+
+          Then("the consolidated output should show the run of `core.LedgerSpec` as stopped")
+          build.finish()
+          build.jsonRoot(report).moduleNode(coreTest.name).runs.map(_.outcome) shouldBe Seq(Some("stopped"))
         }
       }
     }
@@ -331,10 +457,26 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
   }
 
   /** The build holds the tests of each module until a step runs them. */
-  private def theTestsHaveNotStarted(keyword: String => Unit, build: InMemoryBuild, module: InMemoryTestModule): Unit = {
-    keyword(s"the tests of `${ module.name.value }` have not started")
-    build.selectedModule(module.name).testClassesStarted shouldBe empty
+  private def theTestsHaveNotStarted(keyword: String => Unit, build: InMemoryBuild, modules: InMemoryTestModule*): Unit = {
+    keyword(s"the tests of ${ modules.map(module => s"`${ module.name.value }`").mkString(" and ") } have not started")
+    modules.flatMap(module => build.selectedModule(module.name).testClassesStarted) shouldBe empty
   }
+
+  private def coreTestRunning(testClasses: InMemoryTestClass*): InMemoryTestModule = coreTest.copy(forkGroups = Seq(testClasses))
+
+  private def givenTheLedgerIsRunning(build: InMemoryBuild): Unit = {
+    Given("`core.test` is running the test class `core.LedgerSpec`")
+    build.startFirstTestClass(coreTest.name).testClassRunning shouldBe Some(ledger)
+  }
+
+  private def theTestShouldBeShownAsAborted(build: InMemoryBuild, test: String): Unit = {
+    Then(s"the consolidated output should show `$test` as aborted, with the reason not run")
+    build.finish()
+    val shown = build.jsonRoot(report).testNode(test)
+    (shown.outcome, shown.reason) shouldBe ((Some("aborted"), Some("notRun")))
+  }
+
+  private def summaryLineOf(run: CommandRun): String = run.stdoutWithoutColourOrIndent.last
 
   private def theCheckFails(keyword: String => Unit, build: InMemoryBuild, module: InMemoryTestModule, step: String): Unit = {
     keyword(step)

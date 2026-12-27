@@ -1,6 +1,7 @@
 package org.scalatest.mill.workers
 
 import org.scalatest.arguments.Arguments
+import org.scalatest.arguments.ConfigMapEntryArgument
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.testresults.state.NodeOutcome
 import org.scalatest.consolidation.testresults.state.NodeOutcome.NotRunReason
@@ -49,9 +50,10 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
   "A runner for a module's settings" when {
     val forkGroupPerClass = Seq(Seq("samples.A1"), Seq("samples.B1"))
+    val testArguments = Arguments.Parsed(configMapEntryArgument = Some(ConfigMapEntryArgument(Map("stage" -> "ci"))))
 
-    /** The folders, in the module directory, of the workers that the runner forks under test parallelism. */
-    def foldersOfWorkersForked(testBatchFrameworkTasks: Boolean, discovered: Seq[String]): Seq[os.SubPath] =
+    /** Run a module under test parallelism. Give the folders, in the module directory, of the workers that the runner forks. */
+    def foldersOfWorkersForked(testBatchFrameworkTasks: Boolean, jvmWorker: DiscoveringJvmWorker, haltOnFailure: Boolean = false): Seq[os.SubPath] =
       TemporaryFolder.within("jvm-test-module-runner") { moduleDirectory =>
         val module = ModuleName("core.test")
         val fork = new RecordingFork
@@ -59,10 +61,11 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
           .from(
             moduleName = module,
             consolidation = SelectedModulesConsolidation.start(Seq(module)),
-            inputs = SampleJvmTestModuleInputs.of(forkGroupPerClass, testParallelism = true, testBatchFrameworkTasks, new DiscoveringJvmWorker(getTestTasks = _ => discovered)),
-            runArguments = RunArguments.from(Arguments.Parsed(), Arguments.Parsed()),
+            inputs = SampleJvmTestModuleInputs.of(forkGroupPerClass, testParallelism = true, testBatchFrameworkTasks, jvmWorker),
+            runArguments = RunArguments.from(testArguments, Arguments.Parsed()),
             moduleDirectory = moduleDirectory,
             filesystemIgnoresCase = false,
+            haltOnFailure = haltOnFailure,
             hasHalted = () => false,
             taskCtx = new SampleTaskCtx(moduleDirectory, fork)
           )
@@ -72,14 +75,26 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
     "the module sets testBatchFrameworkTasks" should {
       "launch every worker as a batch, without test discovery" in {
-        foldersOfWorkersForked(testBatchFrameworkTasks = true, discovered = Nil) shouldBe Seq(os.sub / "samples.A1", os.sub / "samples.B1")
+        foldersOfWorkersForked(testBatchFrameworkTasks = true, new DiscoveringJvmWorker) shouldBe Seq(os.sub / "samples.A1", os.sub / "samples.B1")
       }
     }
 
     "the module does not set testBatchFrameworkTasks" should {
       "launch every worker from Mill's test queue" in {
-        foldersOfWorkersForked(testBatchFrameworkTasks = false, discovered = forkGroupPerClass.flatten) shouldBe
+        foldersOfWorkersForked(testBatchFrameworkTasks = false, new DiscoveringJvmWorker(getTestTasks = _ => forkGroupPerClass.flatten)) shouldBe
           Seq(os.sub / "samples.A1" / "worker-0", os.sub / "samples.B1" / "worker-0")
+      }
+    }
+
+    "`scalatest/test` halts on failure" should {
+      "give test discovery only the module's ScalaTest arguments" in {
+        var argumentsOfDiscovery = Vector.empty[Seq[String]]
+        val jvmWorker = new DiscoveringJvmWorker(getTestTasks = { discovery =>
+          argumentsOfDiscovery :+= discovery.args
+          Nil
+        })
+        foldersOfWorkersForked(testBatchFrameworkTasks = false, jvmWorker, haltOnFailure = true)
+        argumentsOfDiscovery shouldBe Seq(testArguments.args)
       }
     }
   }

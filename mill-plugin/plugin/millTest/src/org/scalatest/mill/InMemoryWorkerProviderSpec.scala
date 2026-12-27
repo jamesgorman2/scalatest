@@ -45,7 +45,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
         plan,
         moduleDirectory,
         (id, directory, source) => {
-          workers :+= new InMemoryTestWorker(id, directory, source, testsOf = _ => Nil, threads, onExit = () => ())
+          workers :+= new InMemoryTestWorker(id, directory, source, InMemoryTestClass(_, tests = Nil), haltsOnFailure = false, threads, onExit = () => ())
           workers.last
         }
       )
