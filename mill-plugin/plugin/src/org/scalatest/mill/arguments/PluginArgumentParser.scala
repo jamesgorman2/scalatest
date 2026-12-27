@@ -4,8 +4,6 @@ import org.scalatest.arguments.{ArgumentParser, Arguments}
 import org.scalatest.mill.ScalatestCommandException
 import org.scalatest.mill.arguments.PluginArgumentParser.separator
 
-type HaltOnFailure = Boolean
-
 private[mill] final class PluginArgumentParser(
   consolidationArgumentParser: ConsolidationArgumentParser,
   testArgumentParser:          ArgumentParser,

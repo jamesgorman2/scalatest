@@ -3,7 +3,6 @@ package org.scalatest.mill
 import java.nio.charset.StandardCharsets
 import mill.api.Result
 import mill.api.Task
-import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.Worker
 import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
@@ -15,9 +14,6 @@ import org.scalatest.mill.modules.NotTestModuleReason
 import org.scalatest.mill.modules.RunnableModule
 import org.scalatest.mill.modules.SelectedModule
 import org.scalatest.mill.modules.dependencies.ResolvedDependency
-import org.scalatest.mill.modules.moduleNamed
-import org.scalatest.mill.workers.ForkGroupLabel
-import org.scalatest.mill.workers.ForkGroupWork
 import org.scalatest.mill.workers.JvmTestModuleRunner
 import org.scalatest.mill.workers.WorkPlan
 import org.scalatest.mill.workers.WorkerProvider
@@ -111,12 +107,12 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
 
     def tasks: Seq[Task[?]] = InMemorySelectedModule.this.tasks
 
-    val outputDirectory: os.Path = settings.moduleTestOutputRoot / name.value
+    val moduleDirectory: os.Path = settings.moduleTestOutputRoot / name.value
 
     def testRun(consolidation: ConsolidationStateBuilder, hasHalted: () => Boolean): Task[Unit] = {
       val task: Task[Unit] = Task.Anon {
         compile()
-        runTests(consolidation, runArguments, outputDirectory, hasHalted)
+        runTests(consolidation, runArguments, moduleDirectory, hasHalted)
       }
       threads.locked { latestTestRun = Some(task) }
       task
@@ -126,14 +122,14 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
   private def runTests(
       consolidation: ConsolidationStateBuilder,
       runArguments: RunArguments,
-      outputDirectory: os.Path,
+      moduleDirectory: os.Path,
       hasHalted: () => Boolean
   ): Result[Unit] = {
     new JvmTestModuleRunner(
       moduleName = name,
       consolidation = consolidation,
       workPlanner = _ => module.discoveryError.fold(Right(workPlan))(throw _),
-      workerProvider = workerProviderFor(_, outputDirectory),
+      workerProvider = workerProviderFor(_, moduleDirectory),
       runArguments = runArguments,
       workerCharset = StandardCharsets.UTF_8,
       eventLogReader = (file, addRun) => {
@@ -147,20 +143,14 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
       },
       hasHalted = hasHalted
     ).run()
-    settings.progressWriters.write(consolidation.state)
-    if (consolidation.state.moduleNamed(name).exists(_.failed)) Result.Failure(s"the tests of ${ name.value } failed")
-    else Result.Success(())
+    SelectedModule.finishTestRun(name, consolidation, settings.progressWriters)
   }
 
-  private def workPlan: WorkPlan =
-    WorkPlan(module.forkGroups.zipWithIndex.map { (testClasses, position) =>
-      val folder = if (module.forkGroups.size == 1) os.sub else os.sub / s"group-$position"
-      ForkGroupWork(ForkGroup.at(position), ForkGroupLabel.of(position, module.forkGroups.size), folder, testClasses.map(_.name))
-    })
+  private def workPlan: WorkPlan = InMemoryWorkerProvider.planOf(module.forkGroups.map(_.map(_.name)))
 
-  private def workerProviderFor(plan: WorkPlan, outputDirectory: os.Path): WorkerProvider =
-    if (module.testBatchFrameworkTasks) new InMemoryWorkerProvider.Batch(outputDirectory, newWorker)
-    else new InMemoryWorkerProvider.Queue(plan, outputDirectory, module.jobs, newWorker)
+  private def workerProviderFor(plan: WorkPlan, moduleDirectory: os.Path): WorkerProvider =
+    if (module.testBatchFrameworkTasks) new InMemoryWorkerProvider.Batch(moduleDirectory, newWorker)
+    else new InMemoryWorkerProvider.Queue(plan, moduleDirectory, module.jobs, newWorker)
 
   private def newWorker(id: Worker, workerDirectory: os.Path, source: TestClassSource): InMemoryTestWorker = {
     val worker = new InMemoryTestWorker(

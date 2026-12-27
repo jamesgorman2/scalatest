@@ -29,7 +29,7 @@ final class SelectedModuleSpec extends AnyFreeSpec with should.Matchers {
           val testRun = runnable.testRun(SelectedModulesConsolidation.start(Nil), hasHalted = () => isQueueLaidOut)
           taskEvaluator.evaluate(Seq(testRun), Logger.DummyLogger, onTaskFailure = None)
 
-          os.list(runnable.outputDirectory / "test-classes").map(_.last) shouldBe Seq("samples.StackSuite")
+          os.list(runnable.moduleDirectory / "test-classes").map(_.last) shouldBe Seq("samples.StackSuite")
         }
       }
     }

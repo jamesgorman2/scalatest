@@ -11,17 +11,17 @@ import scala.util.{Failure, Success, Try}
  * @param deleteFile delete a file, throwing a `NoSuchFileException` where it is already gone
  * @param pause      wait before trying again to delete the files that could not be deleted
  */
-private[mill] final class TaskDrain(
+private[mill] final class TestQueueDrain(
   deleteFile: os.Path => Unit = os.remove(_, checkExists = true),
-  pause:      () => Unit = () => Thread.sleep(TaskDrain.pauseMillis),
+  pause:      () => Unit = () => Thread.sleep(TestQueueDrain.pauseMillis),
 ) {
 
-  import TaskDrain.*
+  import TestQueueDrain.*
 
   /**
    * Drain a module's queues, trying each class file once.
    *
-   * @param moduleDirectory the module's output directory
+   * @param moduleDirectory the module directory
    * @return whether every class file is gone
    */
   def drain(moduleDirectory: os.Path): Boolean =
@@ -34,7 +34,7 @@ private[mill] final class TaskDrain(
    * Drain the queues of every module, trying again a few times where a class file could not be deleted. A class file that
    * still cannot be deleted is left.
    *
-   * @param moduleDirectories the modules' output directories
+   * @param moduleDirectories the module directories
    */
   def drainAll(moduleDirectories: Seq[os.Path]): Unit =
     drainAgain(moduleDirectories.filterNot(drain), passesLeft = maxFurtherPasses)
@@ -58,7 +58,7 @@ private[mill] final class TaskDrain(
     }
 }
 
-private[mill] object TaskDrain {
+private[mill] object TestQueueDrain {
 
   val maxFurtherPasses: Int = 5
 

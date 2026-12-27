@@ -171,7 +171,7 @@ private[mill] object JvmTestModuleRunner {
    * @param consolidation         the consolidation that takes the module's results
    * @param inputs                the module's settings
    * @param runArguments          the ScalaTest arguments of the module's runs
-   * @param moduleDirectory       the module's output directory
+   * @param moduleDirectory       the module directory
    * @param filesystemIgnoresCase whether two folder names that differ only in case name one folder
    * @param haltOnFailure         whether `scalatest/test` halts on failure
    * @param hasHalted             whether `scalatest/test` has halted

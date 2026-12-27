@@ -77,7 +77,7 @@ private[mill] final class InMemoryJvmTestModule(
       name,
       consolidation,
       InMemoryWorkPlanner,
-      _ => InMemoryWorkerProvider,
+      _ => ProviderOfLaunches,
       runArguments,
       StandardCharsets.UTF_8,
       (path, addRun) => new EventLogReader(eventLogs.getOrElseUpdate(path, InMemoryEventLogFile()), addRun, _ => true, 1.millis),
@@ -96,7 +96,7 @@ private[mill] final class InMemoryJvmTestModule(
     def plan(module: ModuleStateBuilder): Either[WorkPlanFailure, WorkPlan] = workPlan
   }
 
-  private object InMemoryWorkerProvider extends WorkerProvider {
+  private object ProviderOfLaunches extends WorkerProvider {
     def workersFor(work: ForkGroupWork): Seq[WorkerLauncher] =
       launchesOf(work).zipWithIndex.map((launch, index) => new InMemoryWorkerLauncher(work, index, launch))
   }

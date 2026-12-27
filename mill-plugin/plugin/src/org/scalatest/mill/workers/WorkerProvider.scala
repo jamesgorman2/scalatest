@@ -48,7 +48,7 @@ private[mill] object WorkerProvider {
    * @param inputs          the module's settings
    * @param arguments       the ScalaTest arguments of the module's runs
    * @param haltOnFailure   whether `scalatest/test` halts on failure
-   * @param moduleDirectory the module's output directory
+   * @param moduleDirectory the module directory
    * @param ctx             the context of the task that runs the module's tests
    */
   final class Queue(
@@ -109,7 +109,7 @@ private[mill] object WorkerProvider {
    * @param inputs          the module's settings
    * @param arguments       the ScalaTest arguments of the module's runs
    * @param haltOnFailure   whether `scalatest/test` halts on failure
-   * @param moduleDirectory the module's output directory
+   * @param moduleDirectory the module directory
    * @param ctx             the context of the task that runs the module's tests
    */
   final class Batch(

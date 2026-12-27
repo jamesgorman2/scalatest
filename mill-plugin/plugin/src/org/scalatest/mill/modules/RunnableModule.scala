@@ -13,7 +13,7 @@ private[mill] trait RunnableModule {
   def tasks: Seq[Task[?]]
 
   /** The module directory. It holds the files of the module's test workers and the queues of its fork groups. */
-  def outputDirectory: os.Path
+  def moduleDirectory: os.Path
 
   /**
    * Give a new task that runs the module's tests, and fails where they fail. Where `scalatest/test` has halted before the

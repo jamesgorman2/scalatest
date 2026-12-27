@@ -1,8 +1,10 @@
 package org.scalatest.mill
 
+import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.Worker
 import org.scalatest.consolidation.WorkerIndex
 import org.scalatest.events.TestClassName
+import org.scalatest.mill.workers.ForkGroupLabel
 import org.scalatest.mill.workers.ForkGroupWork
 import org.scalatest.mill.workers.PaddedIndex
 import org.scalatest.mill.workers.WorkPlan
@@ -27,6 +29,16 @@ private[mill] object InMemoryWorkerProvider {
 
   /** Make the worker whose files are in the given folder. */
   type NewWorker = (Worker, os.Path, TestClassSource) => InMemoryTestWorker
+
+  /**
+   * Plan the work of a module whose fork groups have the given test classes. An only fork group works in the module
+   * directory, and each of several in the folder `group-<position>`.
+   */
+  def planOf(forkGroups: Seq[Seq[TestClassName]]): WorkPlan =
+    WorkPlan(forkGroups.zipWithIndex.map { (testClasses, position) =>
+      val folder = if (forkGroups.size == 1) os.sub else os.sub / s"group-$position"
+      ForkGroupWork(ForkGroup.at(position), ForkGroupLabel.of(position, forkGroups.size), folder, testClasses)
+    })
 
   /**
    * Provide workers that take one test class at a time from their fork group's queue. The queue and the claims are files

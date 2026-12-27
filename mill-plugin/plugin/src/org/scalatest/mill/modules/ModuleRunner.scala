@@ -5,21 +5,21 @@ import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
 import org.scalatest.mill.arguments.HaltOnFailure
 import org.scalatest.mill.evaluation.{TaskEvaluator, TaskResult}
-import org.scalatest.mill.workers.TaskDrain
+import org.scalatest.mill.workers.TestQueueDrain
 
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * @param taskEvaluator evaluate the runs
- * @param consolidation the consolidation that takes the modules' results
- * @param haltOnFailure whether `scalatest/test` halts on failure
- * @param taskDrain     keep the waiting test classes of each module from starting
+ * @param taskEvaluator  evaluate the runs
+ * @param consolidation  the consolidation that takes the modules' results
+ * @param haltOnFailure  whether `scalatest/test` halts on failure
+ * @param testQueueDrain keep the waiting test classes of each module from starting
  */
 private[mill] final class ModuleRunner(
-  taskEvaluator: TaskEvaluator,
-  consolidation: ConsolidationStateBuilder,
-  haltOnFailure: HaltOnFailure,
-  taskDrain:     TaskDrain = new TaskDrain(),
+  taskEvaluator:  TaskEvaluator,
+  consolidation:  ConsolidationStateBuilder,
+  haltOnFailure:  HaltOnFailure,
+  testQueueDrain: TestQueueDrain = new TestQueueDrain(),
 ) {
 
   private val hasHalted: AtomicBoolean = new AtomicBoolean(false)
@@ -55,7 +55,7 @@ private[mill] final class ModuleRunner(
   // The flag must be set before the drain. A module reads the flag again once it has laid out its queues, so a module that
   // lays them out too late for the drain to find them starts no worker.
   private def halt(modules: Seq[RunnableModule]): Unit =
-    if (hasHalted.compareAndSet(false, true)) taskDrain.drainAll(modules.map(_.outputDirectory))
+    if (hasHalted.compareAndSet(false, true)) testQueueDrain.drainAll(modules.map(_.moduleDirectory))
 
   private def attachFailure(module: ModuleName, message: String): Unit =
     consolidation.state.moduleNamed(module).filter(_.complete) match {

@@ -104,7 +104,7 @@ private[tools] object PathTraitStopSpec {
     ignore("is ignored") {}
 
     describe("in a scope") {
-      it("fails later")(Assertions.fail("after the halt"))
+      it("fails later")(Assertions.fail("after the run has halted"))
     }
   }
 
@@ -118,7 +118,7 @@ private[tools] object PathTraitStopSpec {
     "is ignored" ignore {}
 
     "in a scope" - {
-      "fails later" in Assertions.fail("after the halt")
+      "fails later" in Assertions.fail("after the run has halted")
     }
   }
 

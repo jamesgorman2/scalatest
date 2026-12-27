@@ -19,7 +19,7 @@ import org.scalatest.mill.SelectedModulesConsolidation
 import org.scalatest.mill.SteppedThreads
 import org.scalatest.mill.TemporaryFolder
 import org.scalatest.mill.evaluation.MillTaskEvaluator
-import org.scalatest.mill.workers.TaskDrain
+import org.scalatest.mill.workers.TestQueueDrain
 import org.scalatest.mill.workers.WorkerExit
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -28,17 +28,17 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
   /** Run the module's tests, halting on failure, without Mill's evaluator. */
   private def runHaltingOnFailure(
       module: RunnableModule,
-      taskDrain: TaskDrain = new TaskDrain(),
+      testQueueDrain: TestQueueDrain = new TestQueueDrain(),
       threads: SteppedThreads = new SteppedThreads
   ): Unit = {
     val evaluator = new InMemoryTaskEvaluator(threads, dest = os.pwd, nameOf = _ => None)
-    val runner = new ModuleRunner(evaluator, SelectedModulesConsolidation.start(Nil), haltOnFailure = true, taskDrain)
+    val runner = new ModuleRunner(evaluator, SelectedModulesConsolidation.start(Nil), haltOnFailure = true, testQueueDrain)
     threads.start("module runner") { runner.run(Seq(module), _ => Logger.DummyLogger).fold(throw _, identity) }
     threads.awaitRest()
     evaluator.heldTasks.foreach(evaluator.run)
   }
 
-  private def queueTestClassIn(outputDirectory: os.Path): Unit = os.write(outputDirectory / "test-classes" / "samples.StackSuite", "", createFolders = true)
+  private def queueTestClassIn(moduleDirectory: os.Path): Unit = os.write(moduleDirectory / "test-classes" / "samples.StackSuite", "", createFolders = true)
 
   "Running a module's tests" when {
     "test discovery throws" should {
@@ -80,7 +80,7 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
     "another module lays out its queues while `scalatest/test` drains the queues after a failure" should {
       "start no worker of the other module" in {
-        TemporaryFolder.within("module-runner") { outputDirectory =>
+        TemporaryFolder.within("module-runner") { moduleDirectory =>
           val threads = new SteppedThreads
           var hasHalted: () => Boolean = () => false
           var isOtherModuleLayingOutQueues = false
@@ -96,17 +96,17 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
             },
             hasHalted = () => hasHalted()
           )
-          val failingModule = new StubbedModule(ModuleName("lib.test"), outputDirectory)({ (module, isHalted) =>
+          val failingModule = new StubbedModule(ModuleName("lib.test"), moduleDirectory)({ (module, isHalted) =>
             hasHalted = isHalted
             threads.start("other module", onEnd = { hasOtherModuleEnded = true })(otherModule.run())
             threads.waitUntil(isOtherModuleLayingOutQueues)
             module.start()
-            queueTestClassIn(outputDirectory)
+            queueTestClassIn(moduleDirectory)
             module.addFailure("a worker died")
             module.end()
             Result.Success(())
           })
-          val drainUntilOtherModuleEnds = new TaskDrain(deleteFile = { _ =>
+          val drainUntilOtherModuleEnds = new TestQueueDrain(deleteFile = { _ =>
             threads.locked { isDraining = true }
             threads.waitUntil(hasOtherModuleEnded)
           })
@@ -119,18 +119,18 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
     "there is a second failure" should {
       "not drain the queues again" in {
-        TemporaryFolder.within("module-runner") { outputDirectory =>
-          val module = new StubbedModule(ModuleName("lib.test"), outputDirectory)({ (module, _) =>
+        TemporaryFolder.within("module-runner") { moduleDirectory =>
+          val module = new StubbedModule(ModuleName("lib.test"), moduleDirectory)({ (module, _) =>
             module.start()
             module.addFailure("a worker died")
-            queueTestClassIn(outputDirectory)
+            queueTestClassIn(moduleDirectory)
             module.addFailure("another worker died")
             module.end()
             Result.Success(())
           })
           runHaltingOnFailure(module)
 
-          os.list(outputDirectory / "test-classes").map(_.last) shouldBe Seq("samples.StackSuite")
+          os.list(moduleDirectory / "test-classes").map(_.last) shouldBe Seq("samples.StackSuite")
         }
       }
     }
@@ -138,7 +138,7 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 }
 
 /** @param runTests what the task of the module's tests does, given the module and whether `scalatest/test` has halted */
-private final class StubbedModule(val name: ModuleName, val outputDirectory: os.Path)(
+private final class StubbedModule(val name: ModuleName, val moduleDirectory: os.Path)(
     runTests: (ModuleStateBuilder, () => Boolean) => Result[Unit]
 ) extends RunnableModule {
 

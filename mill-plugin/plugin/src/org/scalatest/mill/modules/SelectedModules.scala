@@ -45,7 +45,7 @@ private[mill] final class SelectedModules(
 
   private def failRoot(thrown: Throwable): Unit = {
     consolidationBuilder.addFailure(ThrownException.errorOf(thrown))
-    modulesNeitherStartedNorEnded.foreach(ModuleStartFailure.notRunAfterRootFailure(_).attachTo(consolidationBuilder))
+    modulesNeitherStartedNorEnded.foreach(ModuleStartFailure.neverStartedAfterRootFailure(_).attachTo(consolidationBuilder))
   }
 
   private def modulesNeitherStartedNorEnded: Seq[ModuleName] = {

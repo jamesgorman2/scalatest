@@ -74,36 +74,44 @@ private[mill] object SelectedModule {
 
       def tasks: Seq[Task[?]] = Impl.this.tasks
 
-      val outputDirectory: os.Path = settings.moduleTestOutputRoot / os.SubPath(name.value)
+      val moduleDirectory: os.Path = settings.moduleTestOutputRoot / os.SubPath(name.value)
 
       def testRun(consolidation: ConsolidationStateBuilder, hasHalted: () => Boolean): Task[Unit] =
         Task.Anon {
           val moduleInputs = inputs()
           val ctx = Task.ctx()
-          // Mill's filesystem checker refuses an anonymous task's writes to the module's output directory.
+          // Mill's filesystem checker refuses an anonymous task's writes to the module directory.
           BuildCtx.withFilesystemCheckerDisabled {
-            os.makeDir.all(outputDirectory)
+            os.makeDir.all(moduleDirectory)
             JvmTestModuleRunner
               .from(
                 moduleName = name,
                 consolidation = consolidation,
                 inputs = moduleInputs,
                 runArguments = runArguments,
-                moduleDirectory = outputDirectory,
+                moduleDirectory = moduleDirectory,
                 filesystemIgnoresCase = settings.filesystemIgnoresCase,
                 haltOnFailure = settings.haltOnFailure,
                 hasHalted = hasHalted,
                 taskCtx = ctx,
               )
               .run()
-            settings.progressWriters.write(consolidation.state)
+            finishTestRun(name, consolidation, settings.progressWriters)
           }
-          if (consolidation.state.moduleNamed(name).exists(_.failed))
-            Result.Failure(s"the tests of ${name.displayName} failed")
-          else
-            Result.Success(())
         }
     }
+  }
+
+  /**
+   * Finish the task that runs a module's tests, once they have ended: write the progress output, then give the task's
+   * result, which is a failure where the module failed.
+   */
+  def finishTestRun(module: ModuleName, consolidation: ConsolidationStateBuilder, progressWriters: ProgressWriters): Result[Unit] = {
+    progressWriters.write(consolidation.state)
+    if (consolidation.state.moduleNamed(module).exists(_.failed))
+      Result.Failure(s"the tests of ${module.displayName} failed")
+    else
+      Result.Success(())
   }
 
   private def resolvedDependencies(resolution: Resolution): Set[ResolvedDependency] =

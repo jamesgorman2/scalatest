@@ -2,16 +2,13 @@ package org.scalatest.mill
 
 import java.nio.charset.StandardCharsets
 import org.scalatest.Assertion
-import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.events.TestClassName
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.output.RunnerOutputCapture
-import org.scalatest.mill.workers.ForkGroupLabel
-import org.scalatest.mill.workers.ForkGroupWork
 import org.scalatest.mill.workers.ScalaTestWorker
-import org.scalatest.mill.workers.TaskDrain
+import org.scalatest.mill.workers.TestQueueDrain
 import org.scalatest.mill.workers.WorkPlan
 import org.scalatest.mill.workers.WorkerExit
 import org.scalatest.mill.workers.WorkerProvider
@@ -37,10 +34,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
       val threads = new SteppedThreads
       val module = SelectedModulesConsolidation.start(Nil).module(ModuleName("core.test"))
       var workers = Vector.empty[InMemoryTestWorker]
-      val plan = WorkPlan(forkGroups.zipWithIndex.map { (testClasses, position) =>
-        val folder = if (forkGroups.size == 1) os.sub else os.sub / s"group-$position"
-        ForkGroupWork(ForkGroup.at(position), ForkGroupLabel.of(position, forkGroups.size), folder, testClasses)
-      })
+      val plan = InMemoryWorkerProvider.planOf(forkGroups)
       val provider = providerOf(
         plan,
         moduleDirectory,
@@ -108,7 +102,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
         worker.start()
         worker.startNextTestClass()
         worker.finishTestClass()
-        new TaskDrain().drain(moduleDirectory)
+        new TestQueueDrain().drain(moduleDirectory)
 
         (worker.startNextTestClass(), worker.testClassesTaken) shouldBe ((false, Set(invoice)))
       }
@@ -116,7 +110,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
 
     "do not start where the queue is empty, except for the fork group's first worker" in {
       withLaunchedWorkers(queue(jobs = 2), Seq(invoice, ledger)) { (moduleDirectory, workers) =>
-        new TaskDrain().drain(moduleDirectory)
+        new TestQueueDrain().drain(moduleDirectory)
 
         workers.map(_.start()) shouldBe Seq(true, false)
       }
