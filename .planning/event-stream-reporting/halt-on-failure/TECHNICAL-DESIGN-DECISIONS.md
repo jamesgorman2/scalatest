@@ -26,9 +26,9 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 - Deleting or renaming the queue folder ends workers that have not listed it yet, or fails on Windows while a worker reads it.
 - Opening each file so that no other process can move it excludes workers on Windows, but only through a JDK-specific open option.
 
-**Reasoning** The workers' claim files and the classes that each run recorded as not run, read once the workers have ended, say which classes ran, so it does not matter whether a worker or the plugin reached a file first.
+**Reasoning** The workers' claim files and the classes that each run recorded as not run, read once the workers have ended, say which classes ran. A class that ran is therefore never shown as not run, whether a worker or the plugin reached its file first.
 
-**Costs** A class can very occasionally still start just after a failure, in a worker that has had no failure of its own. The plugin also depends on the layout of Mill's claim files, which Mill does not document.
+**Costs** A class can very occasionally still start just after a failure, in a worker that has had no failure of its own, or be shown as not run where its worker died just after taking it. The plugin also depends on the layout of Mill's claim files, which Mill does not document.
 
 **Settled by** [Plan: `--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/455).
 
