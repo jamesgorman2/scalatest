@@ -54,7 +54,7 @@ Part of [ARCHITECTURE.md](ARCHITECTURE.md).
 
   What the library takes:
 
-  - The library takes two facts from the `haltedOnFailure` event: that the run halted on a failure and, from the event's place, what had started and which top-level suites had ended by then. `SPECIFICATION.md` § Outcomes and durations decides from these facts and the run's other events whether a suite, scope or test that never ran is *not run* or aborted. The library takes from each `testClassNotRun` event a test class that the run did not run.
+  - The library takes three facts from the `haltedOnFailure` event: that the run halted on a failure and, from the event's place, what had started by then and which top-level suites had ended by then. `SPECIFICATION.md` § Outcomes and durations decides from these facts and the run's other events whether a suite, scope or test that never ran is *not run* or aborted. The library takes from each `testClassNotRun` event a test class that the run did not run.
   - The library takes how the run ended from the first closing run event assigned to the run: `RunCompleted`, `RunStopped` or `RunAborted`. Where none arrived, it takes it from the first `runEnded` event. A run whose event stream ends with none of these events does not finish (`.docs/ubiquitous-language.md` **Does not finish**), as where its process dies.
   - The library takes the run's own state from whichever run events arrived (`ARCHITECTURE-MODULES.md` § Consolidation library, Consolidated test result state). A stream with the `runEnded` event but no run events is valid. That run has how it ended and none of the state the run events carry.
 
@@ -175,7 +175,7 @@ The caller records a consolidation through three builders, one for each of the r
 
 ### Read
 
-`ConsolidatedTestResultStateBuilder.state` returns the consolidated test result state (`.docs/ubiquitous-language.md` **Consolidated test result state**) as a `ConsolidatedTestResultState`: an immutable snapshot of everything recorded up to then. A caller can read it at any time, before or after the consolidation ends. Reading takes no lock, and does not wait for a write in progress (`decisions/architecture-library-and-modules.md` "The library gives its whole state as an immutable snapshot…").
+`ConsolidatedTestResultStateBuilder.state` returns the consolidated test result state (`.docs/ubiquitous-language.md` **Consolidated test result state**) as a `ConsolidatedTestResultState`: an immutable snapshot of the result of everything recorded up to then. A caller can read it at any time, before or after the consolidation ends. Reading takes no lock, and does not wait for a write in progress (`decisions/architecture-library-and-modules.md` "The library gives its whole state as an immutable snapshot…").
 
 - Every node gives its `outcome`, an optional `NodeResultState`; whether it `failed` (R-046c); its `duration`; and `hasTestResult`, which is whether a test result (`.docs/ubiquitous-language.md` **Test result**) was reported in it or below it.
 - The root, each module and each run give `complete`, which is whether the node has ended. The root's `complete` and `failed` are independent of each other.
