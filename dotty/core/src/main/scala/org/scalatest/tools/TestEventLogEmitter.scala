@@ -311,7 +311,14 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
     }
     messagesHandedOffWhereFirstHandedOff(wrapper, event).foreach { messagesHandedOff =>
       val encoded = TestEventLogEmitter.encodedWithRecorded(event, messagesHandedOff)
-      underLockKeepingThrown(if (isOpen.get) writeEvent(event, encoded, assignFromItsOwnData(wrapper, event)) else encoded.left.toOption)
+      underLockKeepingThrown {
+        // Checked here, not before the event is encoded, because the emitter can record the suite's results in between.
+        if (isOpen.get && !isAlreadyRecorded(wrapper.registration.topLevel, event)) {
+          writeEvent(event, encoded, assignFromItsOwnData(wrapper, event))
+        } else {
+          encoded.left.toOption
+        }
+      }
     }
   }
 
@@ -369,7 +376,7 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
     val awaitingTopLevelWrapper = handedOffAwaitingTopLevelWrapper.get
     if (!isOpen.get || wrapper.registration.table.isEmpty) {
       None
-    } else if (isLastWrapper && (wrapper.registration.tryTakeHandedOffBeforeRemoval(event) || isAlreadyRecorded(wrapper.registration, event))) {
+    } else if (isLastWrapper && wrapper.registration.tryTakeHandedOffBeforeRemoval(event)) {
       None
     } else if (!isLastWrapper && wrapper.registration.topLevel.hasBeenRemoved) {
       // Left for the top-level suite's wrapper to write. If an inner wrapper wrote it, the top-level suite's wrapper

@@ -23,6 +23,7 @@ import org.scalatest.Tracker
 import org.scalatest.events.Event
 import org.scalatest.events.NodeExecution
 import org.scalatest.events.NodePlace
+import org.scalatest.events.Ordinal
 import org.scalatest.events.SuiteAborted
 import org.scalatest.events.SuiteCompleted
 import org.scalatest.events.SuiteId
@@ -63,6 +64,9 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
       val suiteId = SuiteId(suite.suiteId)
       resultsOfTests.collect { case (_ :+ NodePlace.Suite(`suiteId`, _), testName, result) => testName -> result }
     }
+
+    def executionsOf(suites: Suite*): Vector[NodeExecution] =
+      placedEvents.collect { case (execution, _) if execution.node.places == placesOf(suites) => execution }.distinct
 
     private def placesOf(suites: Seq[Suite]): Vector[NodePlace] = suites.map(suite => NodePlace.Suite(SuiteId(suite.suiteId), 0)).toVector
 
@@ -276,7 +280,7 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
       val distributor = new WaitingDistributor
       val lateStart = new LateStart(distributor)
       // The thread has an invocation context only once the emitter's own run of the suite has started.
-      val nested = new PathFunSpecWithNameHook(() => {
+      val nested = new PathFunSpecWithHooks(() => {
         if (lateStart.canStart && InvocationContext.get.isDefined) {
           lateStart.start()
           lateStart.waitUntilBlockedOrEnded()
@@ -293,7 +297,7 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
       val lateStart = new LateStart(distributor)
       val lateSuiteIsReporting = new CountDownLatch(1)
       val hasOuterSuiteEnded = new AtomicBoolean
-      val nested = new PathFunSpecWithNameHook(() => {
+      val nested = new PathFunSpecWithHooks(() => {
         if (lateStart.canStart) {
           lateStart.start()
           lateSuiteIsReporting.await(waitLimitSeconds, TimeUnit.SECONDS)
@@ -316,6 +320,65 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
         case completed: SuiteCompleted => completed.suiteId -> "completed"
         case aborted: SuiteAborted => aborted.suiteId -> "aborted"
       } should contain (nested.suiteId -> "completed")
+    }
+
+    "the event log shows one execution of the suite" in {
+      val distributor = new WaitingDistributor
+      val lateStart = new LateStart(distributor)
+      val hasLateRunStarted = new CountDownLatch(1)
+      // The late run creates its reporter before it registers its start, so it registers its start only after the emitter
+      // has recorded the SuiteStarting event.
+      val nested = new PathFunSpecWithHooks(
+        onSuiteNameRead = () => {
+          if (lateStart.canStart) {
+            lateStart.start()
+            hasLateRunStarted.await(waitLimitSeconds, TimeUnit.SECONDS)
+          }
+        },
+        onReporterCreated = () => {
+          if (!lateStart.isOnRecordingThread) {
+            hasLateRunStarted.countDown()
+            waitUntil(lateStart.isRecordingBlocked)
+          }
+        }
+      )
+      val outer = new AbortingAfterDistributingSuite(nested)
+      runOf(outer, distributor = _ => Some(distributor), afterSuite = () => lateStart.join()).executionsOf(outer, nested) should have size 1
+    }
+
+    "the event log does not record an event that was sent before the emitter recorded the results, but not yet written" in {
+      val isEventBeingEncoded = new CountDownLatch(1)
+      val haveResultsBeenRecorded = new CountDownLatch(1)
+      val slowToEncode = new IllegalStateException {
+        override def getMessage: String = {
+          isEventBeingEncoded.countDown()
+          haveResultsBeenRecorded.await(waitLimitSeconds, TimeUnit.SECONDS)
+          "aborts late"
+        }
+      }
+      val nested = new FailingPathFunSpec
+      val distributor = new WaitingDistributor
+      val sender = new Thread(() => {
+        val aborted = SuiteAborted(new Ordinal(1), "aborts late", nested.suiteName, nested.suiteId, Some(nested.getClass.getName), Some(slowToEncode))
+        distributor.reportersOfWaitingSuites.foreach(_(aborted))
+      })
+      val outer = new AbortingAfterDistributingSuite(
+        nested,
+        beforeAbort = () => {
+          sender.start()
+          isEventBeingEncoded.await(waitLimitSeconds, TimeUnit.SECONDS)
+        }
+      )
+      val run = runOf(
+        outer,
+        distributor = _ => Some(distributor),
+        afterSuite = () => {
+          haveResultsBeenRecorded.countDown()
+          sender.join(TimeUnit.SECONDS.toMillis(waitLimitSeconds))
+        }
+      )
+      run.resultsIn(outer, nested) shouldBe allResults
+      run.eventsAtOrBelow(outer, nested).lastOption.exists(_.isInstanceOf[TestEvent.SuiteCompleted]) shouldBe true
     }
   }
 
@@ -384,26 +447,32 @@ private[tools] object UnstartedPathTraitSuiteSpec {
   }
 
   @DoNotDiscover
-  final class AbortingAfterDistributingSuite(nested: Suite) extends Suites(nested) {
+  final class AbortingAfterDistributingSuite(nested: Suite, beforeAbort: () => Unit = () => ()) extends Suites(nested) {
 
     override protected def runNestedSuites(args: Args): Status = {
       super.runNestedSuites(args)
+      beforeAbort()
       throw new IllegalStateException("aborts")
     }
   }
 
-  // Does not run the distributed suites until `runAll` is called.
+  // Does not run the distributed suites until `runAll` is called. Like `ConcurrentDistributor`, it runs each suite in the
+  // invocation context of the thread that distributed the suite.
   final class WaitingDistributor extends Distributor {
 
-    private var waiting = Vector.empty[SuiteRunner]
+    private var waiting = Vector.empty[Runnable]
+    private var reporters = Vector.empty[Reporter]
 
     def hasWaitingSuite: Boolean = waiting.nonEmpty
+
+    def reportersOfWaitingSuites: Vector[Reporter] = reporters
 
     def runAll(): Unit = waiting.foreach(_.run())
 
     def apply(suite: Suite, args: Args): Status = {
       val status = new ScalaTestStatefulStatus
-      waiting :+= new SuiteRunner(suite, args, status)
+      waiting :+= InvocationContext.carriedTo(new SuiteRunner(suite, args, status))
+      reporters :+= args.reporter
       status
     }
 
@@ -435,9 +504,14 @@ private[tools] object UnstartedPathTraitSuiteSpec {
   }
 
   @DoNotDiscover
-  final class PathFunSpecWithNameHook(onSuiteNameRead: () => Unit) extends PathAnyFunSpec {
+  final class PathFunSpecWithHooks(onSuiteNameRead: () => Unit, onReporterCreated: () => Unit = () => ()) extends PathAnyFunSpec {
 
-    override def newInstance: PathFunSpecWithNameHook = new PathFunSpecWithNameHook(onSuiteNameRead)
+    override def newInstance: PathFunSpecWithHooks = new PathFunSpecWithHooks(onSuiteNameRead, onReporterCreated)
+
+    private[scalatest] override def createCatchReporter(reporter: Reporter): Reporter = {
+      onReporterCreated()
+      super.createCatchReporter(reporter)
+    }
 
     override def suiteName: String = {
       onSuiteNameRead()

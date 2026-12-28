@@ -147,3 +147,13 @@ On Windows, a Scala Native test process commits memory for its own bookkeeping w
 
 Set `GC_MAXIMUM_HEAP_SIZE`, for example to `2G`, in the environment before starting sbt.
 </learning>
+
+<learning>
+date: 2026-12-28
+---
+An IDE that has the project open can run its own sbt server on the same checkout. If it and a command-line sbt compile the same module at the same time, both write the same `target` folder, and some `.class` and `.tasty` files then come from different compiles.
+
+The first sign can be a compile error that names something that exists, such as `Not found: AssertionsMacro`. Later compiles of other modules fail with `is out of sync with its TASTy file`. `publishLocal` still succeeds and publishes the mixed classes, so the consumers of the published jar fail instead.
+
+After either message, make sbt recompile the whole module and publish again before you trust any later result. To prevent it, do not let the IDE build the project while a command-line build runs.
+</learning>

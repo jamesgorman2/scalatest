@@ -272,10 +272,14 @@ private[scalatest] final class RegisteredSuite(
   }
 
   private def newRun(): Execution = {
-    val execution = tableOfNode.get.fold(new Execution(emitter))(_.takeExecutionForStartingRun())
+    val execution = tableOfNode.get.filterNot(isRecordedByEmitter).fold(new Execution(emitter))(_.takeExecutionForStartingRun())
     executionOfLatestRun.set(Some(execution))
     execution
   }
+
+  // If true, the emitter drops this run's events, because it records the results in its own run of the suite. The
+  // execution that is kept in the table then belongs to the emitter's run.
+  private def isRecordedByEmitter(table: SuiteNodeTable): Boolean = hasBeenRemoved && table.isRecordedBeforeStart
 
   def executionOfRun(): Execution =
     suiteItIs.get.fold(executionOfLatestRun.get.getOrElse(runAwaitingItsStart()))(_.executionOfRun())
