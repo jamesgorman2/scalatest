@@ -25,6 +25,11 @@ private[mill] object EventLogs {
 
   def runCompleted(timeStamp: Long): String = event(""""event":"RunCompleted"""", timeStamp)
 
+  def runAborted(message: String)(timeStamp: Long): String = event(s""""event":"RunAborted","message":"$message"""", timeStamp)
+
+  /** The abort of a suite that is not a node of the run. */
+  def suiteOutsideTheRunAborted(message: String)(timeStamp: Long): String = event(s""""event":"SuiteAborted","message":"$message"""", timeStamp)
+
   def runStopped(timeStamp: Long): String = event(""""event":"RunStopped"""", timeStamp)
 
   /** @param fields the JSON fields of the event, without those that every event has */

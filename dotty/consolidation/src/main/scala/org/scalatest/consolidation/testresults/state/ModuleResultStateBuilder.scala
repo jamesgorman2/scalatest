@@ -50,14 +50,6 @@ trait ModuleResultStateBuilder extends AddIO {
   private[scalatest] def addTestClassesNotRun(classes: Iterable[TestClassName]): Unit
 
   /**
-   * Attaches the message of a fatal error and ends the module, whether or not it has started, without calling the
-   * function given to [[ConsolidatedTestResultStateBuilder#onFailure]].
-   *
-   * @throws java.lang.IllegalStateException if the module or the consolidation has ended
-   */
-  def endedByFatalError(message: String): Unit
-
-  /**
    * Does not end the module.
    *
    * @throws java.lang.IllegalStateException if the module or the consolidation has ended
@@ -96,17 +88,13 @@ object ModuleResultStateBuilder {
     // The clock is read under the consolidation's lock, so that a later write never records an earlier time.
     def start(): Unit = write(_.started(recorder.now()))
 
-    def end(): Unit = writeThatCanFailANode(_.ended(recorder.now()))
+    def end(): Unit = write(_.ended(recorder.now()))
 
-    def failedToStart(message: String): Unit = writeThatCanFailANode(_.failedToStart(message, recorder.now()))
+    def failedToStart(message: String): Unit = write(_.failedToStart(message, recorder.now()))
 
-    // Ending the module fails any run of it that is still open.
-    def endAsNotRun(): Unit = writeThatCanFailANode(_.endedAsNotRun(recorder.now()))
+    def endAsNotRun(): Unit = write(_.endedAsNotRun(recorder.now()))
 
     private[scalatest] def addTestClassesNotRun(classes: Iterable[TestClassName]): Unit = write(_.withTestClassesNotRun(classes))
-
-    // One write, because ending the module also fails its open runs, and those failures must not count as ordinary ones.
-    def endedByFatalError(message: String): Unit = write(_.withFailure(message).ended(recorder.now()))
 
     def noTestsMatched(): Unit = write(_.withNoTestsMatched)
 
@@ -114,12 +102,9 @@ object ModuleResultStateBuilder {
 
     def add(line: CapturedIO): Unit = write(_.withOutput(line))
 
-    def addFailure(message: String): Unit = writeThatCanFailANode(_.withFailure(message))
+    def addFailure(message: String): Unit = write(_.withFailure(message))
 
     private def write(change: RecordedModule => RecordedModule): Unit = recorder.update(_.withModuleChanged(name)(change))
-
-    private def writeThatCanFailANode(change: RecordedModule => RecordedModule): Unit =
-      recorder.updateThatCanFailANodeOf(name)(_.withModuleChanged(name)(change))
   }
 }
 

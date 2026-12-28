@@ -1,6 +1,7 @@
 package org.scalatest.mill
 
 import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.RunEvent
 import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
 import org.scalatest.events.TestClassName
 import org.scalatest.freespec.AnyFreeSpec
@@ -9,9 +10,13 @@ import scala.concurrent.duration.Duration
 
 final class SteppedEventLogSpec extends AnyFreeSpec with should.Matchers {
 
-  private def failureOfReading(eventLog: SteppedEventLog, addRun: () => RunResultStateBuilder)(test: => Unit): Option[Throwable] = {
+  private def failureOfReading(
+      eventLog: SteppedEventLog,
+      addRun: () => RunResultStateBuilder,
+      addEvent: (RunResultStateBuilder, RunEvent) => Unit = _.add(_)
+  )(test: => Unit): Option[Throwable] = {
     @volatile var workerHasExited = false
-    val reader = eventLog.reader(addRun, hasExited = () => workerHasExited)
+    val reader = eventLog.reader(addRun, hasExited = () => workerHasExited, addEvent)
     reader.start()
     try {
       test
@@ -38,15 +43,18 @@ final class SteppedEventLogSpec extends AnyFreeSpec with should.Matchers {
   }
 
   "Writing an event to a stepped event log" - {
-    "returns once the event is recorded and the function called for a failure has returned" in {
+    "returns once the event is recorded and what follows from its failure is over" in {
       val consolidation = SelectedModulesConsolidation.start(Nil)
       val module = consolidation.module(ModuleName("core.test"))
       val suite = new SuiteEventLog("core.LedgerSpec", Seq("balances"))
       val eventLog = new SteppedEventLog(new SteppedThreads)
       @volatile var failureHandled = false
-      consolidation.onFailure(() => failureHandled = true)
+      def addEvent(run: RunResultStateBuilder, event: RunEvent): Unit = {
+        run.add(event)
+        if (event.canFailANode) failureHandled = true
+      }
 
-      failureOfReading(eventLog, () => module.addRun(None)) {
+      failureOfReading(eventLog, () => module.addRun(None), addEvent) {
         eventLog.write(EventLogs.runStarted, suite.structure, suite.suiteStarting(1), suite.testStarting("balances")(2))
         consolidation.state.modules.flatMap(_.runs).flatMap(_.suites).map(_.failed) shouldBe Seq(false)
         eventLog.write(suite.testFailed("balances", "out by one")(3))

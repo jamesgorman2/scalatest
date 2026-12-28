@@ -46,26 +46,6 @@ trait ConsolidatedTestResultStateBuilder extends AddIO {
   def addFailure(message: String): Unit
 
   /**
-   * Gives a function to call at each failure recorded from now on. It replaces any function given earlier.
-   *
-   * The function is called after a failure is attached to the root. It is also called after each of these, where the
-   * module has then failed:
-   * - an event reports that a test, suite or run of the module did not complete normally;
-   * - a failure is attached to the module or a run of it;
-   * - the module or a run of it ends.
-   *
-   * So it can be called more than once for one failure. Neither [[ModuleResultStateBuilder#endedByFatalError]] nor the
-   * end of the consolidation calls it, though the end of the consolidation fails each module that is still open.
-   *
-   * Each call is on the thread that records the failure, before that thread's write returns. Several threads can call
-   * the function at once. No lock of the consolidation is held, so the function can read and write the consolidation.
-   *
-   * The function must not throw, and must not wait for a test worker or for a task of the build tool. It must allow for
-   * a nested call: where it makes a change listed above, it is called again before its first call has returned.
-   */
-  def onFailure(function: () => Unit): Unit
-
-  /**
    * Records the consolidation's end time.
    *
    * @throws java.lang.IllegalStateException if the consolidation has already ended
@@ -108,9 +88,7 @@ object ConsolidatedTestResultStateBuilder {
           module(name).add(line)
       }
 
-    def addFailure(message: String): Unit = recorder.updateThatCanFailANode(_.withFailure(message))(_.attachments.failures.nonEmpty)
-
-    def onFailure(function: () => Unit): Unit = recorder.onFailure(function)
+    def addFailure(message: String): Unit = recorder.update(_.withFailure(message))
 
     def end(): Unit = recorder.update(_.ended(recorder.now()))
   }
@@ -128,9 +106,6 @@ private[state] final class Recorder(initial: RecordedConsolidation, val now: () 
 
   @volatile private var current: RecordedConsolidation = initial
 
-  // Guarded by this recorder's lock, so that the function is called for exactly the failures recorded after it was given.
-  private var callAtFailure: Option[() => Unit] = None
-
   // Threads that race may each derive a state, and the last to write may store the state of an older snapshot. Each
   // thread still returns the state of its own snapshot, and derives it again where this holds another snapshot's state.
   @volatile private var derived: Option[DerivedState] = None
@@ -146,8 +121,6 @@ private[state] final class Recorder(initial: RecordedConsolidation, val now: () 
     }.state
   }
 
-  def onFailure(function: () => Unit): Unit = locked { callAtFailure = Some(function) }
-
   /** Applies a change and returns what it gives. A change that throws records nothing. */
   def write[A](change: RecordedConsolidation => (RecordedConsolidation, A)): A =
     synchronized {
@@ -157,23 +130,6 @@ private[state] final class Recorder(initial: RecordedConsolidation, val now: () 
     }
 
   def update(change: RecordedConsolidation => RecordedConsolidation): Unit = write(recorded => (change(recorded), ()))
-
-  /**
-   * Applies a change, then calls the function given to `onFailure`, if any, where `hasFailed` is true of the state that
-   * the change leaves. Never call this with the lock held: the function runs on this thread, so it would run under the
-   * lock.
-   */
-  def updateThatCanFailANode(change: RecordedConsolidation => RecordedConsolidation)(hasFailed: ConsolidatedTestResultState => Boolean): Unit = {
-    val (changed, function) = write { recorded =>
-      val next = change(recorded)
-      (next, (next, callAtFailure))
-    }
-    // Checks the state this change left. The latest state can already hold a fatal error's failure from another thread.
-    function.filter(_ => hasFailed(stateOf(changed))).foreach(call => call())
-  }
-
-  def updateThatCanFailANodeOf(name: ModuleName)(change: RecordedConsolidation => RecordedConsolidation): Unit =
-    updateThatCanFailANode(change)(_.modules.exists(module => module.name == name && module.failed))
 
   def locked[A](body: => A): A = synchronized(body)
 }

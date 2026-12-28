@@ -14,12 +14,14 @@ import scala.util.{Failure, Success, Try}
  *
  * @param eventLogFile the file the worker writes its events to
  * @param addRun       add the worker's run to its module. Called once the event log file exists.
+ * @param addEvent     add the run's next event to the run
  * @param hasExited    whether the process that writes the run's events has exited
  * @param pollInterval pause between attempts to find, open and read the event log file
  */
 private[mill] final class EventLogReader(
   eventLogFile: EventLogFile,
   addRun:       () => RunResultStateBuilder,
+  addEvent:     (RunResultStateBuilder, RunEvent) => Unit,
   hasExited:    RunProcess => Boolean,
   pollInterval: FiniteDuration,
 ) {
@@ -97,7 +99,7 @@ private[mill] final class EventLogReader(
         input = input,
         onLine = line => {
           val event = RunEvent.decode(line)
-          run.add(event)
+          addEvent(run, event)
           process = process.orElse(event.process)
         },
         isClosed = () => process.exists(hasExited),
@@ -127,10 +129,11 @@ private[mill] object EventLogReader {
 
   private val maxFailedAttempts: Int = 500
 
-  def from(eventLogFile: os.Path, addRun: () => RunResultStateBuilder): EventLogReader =
+  def from(eventLogFile: os.Path, addRun: () => RunResultStateBuilder, addEvent: (RunResultStateBuilder, RunEvent) => Unit): EventLogReader =
     new EventLogReader(
       eventLogFile = EventLogFile(eventLogFile),
       addRun = addRun,
+      addEvent = addEvent,
       hasExited = ProcessExit.hasExited(ProcessExit.processHandleLookup),
       pollInterval = 10.millis,
     )

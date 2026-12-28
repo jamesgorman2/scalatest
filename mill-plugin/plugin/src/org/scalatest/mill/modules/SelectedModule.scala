@@ -11,7 +11,7 @@ import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.mill.arguments.{HaltOnFailure, RunArguments}
 import org.scalatest.mill.modules.dependencies.{ArtifactName, LibraryVersion, Organization, ResolvedDependency}
 import org.scalatest.mill.output.ProgressWriters
-import org.scalatest.mill.workers.{JvmTestModuleInputs, JvmTestModuleRunner}
+import org.scalatest.mill.workers.{FirstFailureHalt, JvmTestModuleInputs, JvmTestModuleRunner}
 
 private[mill] type ScalaTestModule = mill.javalib.TestModule & JavaModule
 
@@ -76,7 +76,7 @@ private[mill] object SelectedModule {
 
       val moduleDirectory: os.Path = settings.moduleTestOutputRoot / os.SubPath(name.value)
 
-      def testRun(consolidation: ConsolidatedTestResultStateBuilder, hasHalted: () => Boolean): Task[Unit] =
+      def testRun(consolidation: ConsolidatedTestResultStateBuilder, firstFailureHalt: FirstFailureHalt): Task[Unit] =
         Task.Anon {
           val moduleInputs = inputs()
           val ctx = Task.ctx()
@@ -92,7 +92,7 @@ private[mill] object SelectedModule {
                 moduleDirectory = moduleDirectory,
                 filesystemIgnoresCase = settings.filesystemIgnoresCase,
                 haltOnFailure = settings.haltOnFailure,
-                hasHalted = hasHalted,
+                firstFailureHalt = firstFailureHalt,
                 taskCtx = ctx,
               )
               .run()

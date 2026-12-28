@@ -5,6 +5,7 @@ import mill.api.Logger
 import mill.api.Result
 import mill.api.Task
 import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 import org.scalatest.consolidation.testresults.state.ModuleResultStateBuilder
 import org.scalatest.consolidation.testresults.state.NodeResultState
@@ -14,28 +15,32 @@ import org.scalatest.mill.InMemoryJvmTestModule
 import org.scalatest.mill.InMemoryJvmTestModule.Launch
 import org.scalatest.mill.InMemoryTaskEvaluator
 import org.scalatest.mill.SampleBuild
+import org.scalatest.mill.SampleHalt
 import org.scalatest.mill.SampleSelectedModule
 import org.scalatest.mill.SelectedModulesConsolidation
 import org.scalatest.mill.SteppedThreads
 import org.scalatest.mill.TemporaryFolder
 import org.scalatest.mill.evaluation.MillTaskEvaluator
+import org.scalatest.mill.workers.FirstFailureHalt
 import org.scalatest.mill.workers.TestQueueDrain
 import org.scalatest.mill.workers.WorkerExit
 import org.scalatest.wordspec.AnyWordSpec
 
 final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
-  /** Run the module's tests, halting on failure, without Mill's evaluator. */
+  /** Run the module's tests, halting on failure, without Mill's evaluator. Give the state that they leave. */
   private def runHaltingOnFailure(
       module: RunnableModule,
-      testQueueDrain: TestQueueDrain = new TestQueueDrain(),
+      testQueueDrain: TestQueueDrain,
       threads: SteppedThreads = new SteppedThreads
-  ): Unit = {
+  ): ConsolidatedTestResultState = {
+    val consolidation = SelectedModulesConsolidation.start(Nil)
     val evaluator = new InMemoryTaskEvaluator(threads, dest = os.pwd, nameOf = _ => None)
-    val runner = new ModuleRunner(evaluator, SelectedModulesConsolidation.start(Nil), haltOnFailure = true, testQueueDrain)
+    val runner = new ModuleRunner(evaluator, consolidation, haltOnFailure = true, testQueueDrain)
     threads.start("module runner") { runner.run(Seq(module), _ => Logger.DummyLogger).fold(throw _, identity) }
     threads.awaitRest()
     evaluator.heldTasks.foreach(evaluator.run)
+    consolidation.state
   }
 
   private def queueTestClassIn(moduleDirectory: os.Path): Unit = os.write(moduleDirectory / "test-classes" / "samples.StackSuite", "", createFolders = true)
@@ -78,11 +83,32 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
+    "draining the queues after a failure throws" should {
+      "attach what it threw to the root" in {
+        TemporaryFolder.within("module-runner") { moduleDirectory =>
+          val failingModule = new StubbedModule(ModuleName("lib.test"), moduleDirectory)({ (module, firstFailureHalt) =>
+            module.start()
+            queueTestClassIn(moduleDirectory)
+            firstFailureHalt.halt()
+            module.end()
+            Result.Success(())
+          })
+          val drainThatThrows = new TestQueueDrain(
+            deleteFile = _ => throw new IllegalStateException("the file is in use"),
+            pause = () => throw new IllegalStateException("the pause failed")
+          )
+
+          runHaltingOnFailure(failingModule, drainThatThrows).attachments.failures shouldBe
+            Seq("Could not stop the waiting test classes from starting: java.lang.IllegalStateException: the pause failed")
+        }
+      }
+    }
+
     "another module lays out its queues while `scalatest/test` drains the queues after a failure" should {
       "start no worker of the other module" in {
         TemporaryFolder.within("module-runner") { moduleDirectory =>
           val threads = new SteppedThreads
-          var hasHalted: () => Boolean = () => false
+          var sharedHalt = SampleHalt.never
           var isOtherModuleLayingOutQueues = false
           var isDraining = false
           var hasOtherModuleEnded = false
@@ -94,15 +120,15 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
               threads.waitUntil(isDraining)
               Seq(Launch.exiting(WorkerExit.WithResult))
             },
-            hasHalted = () => hasHalted()
+            firstFailureHalt = sharedHalt
           )
-          val failingModule = new StubbedModule(ModuleName("lib.test"), moduleDirectory)({ (module, isHalted) =>
-            hasHalted = isHalted
+          val failingModule = new StubbedModule(ModuleName("lib.test"), moduleDirectory)({ (module, firstFailureHalt) =>
+            sharedHalt = firstFailureHalt
             threads.start("other module", onEnd = { hasOtherModuleEnded = true })(otherModule.run())
             threads.waitUntil(isOtherModuleLayingOutQueues)
             module.start()
             queueTestClassIn(moduleDirectory)
-            module.addFailure("a worker died")
+            firstFailureHalt.halt()
             module.end()
             Result.Success(())
           })
@@ -116,36 +142,18 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
         }
       }
     }
-
-    "there is a second failure" should {
-      "not drain the queues again" in {
-        TemporaryFolder.within("module-runner") { moduleDirectory =>
-          val module = new StubbedModule(ModuleName("lib.test"), moduleDirectory)({ (module, _) =>
-            module.start()
-            module.addFailure("a worker died")
-            queueTestClassIn(moduleDirectory)
-            module.addFailure("another worker died")
-            module.end()
-            Result.Success(())
-          })
-          runHaltingOnFailure(module)
-
-          os.list(moduleDirectory / "test-classes").map(_.last) shouldBe Seq("samples.StackSuite")
-        }
-      }
-    }
   }
 }
 
-/** @param runTests what the task of the module's tests does, given the module and whether `scalatest/test` has halted */
+/** @param runTests what the task of the module's tests does, given the module and what halts `scalatest/test` */
 private final class StubbedModule(val name: ModuleName, val moduleDirectory: os.Path)(
-    runTests: (ModuleResultStateBuilder, () => Boolean) => Result[Unit]
+    runTests: (ModuleResultStateBuilder, FirstFailureHalt) => Result[Unit]
 ) extends RunnableModule {
 
   def tasks: Seq[Task[?]] = Seq.empty
 
-  def testRun(consolidation: ConsolidatedTestResultStateBuilder, hasHalted: () => Boolean): Task[Unit] =
-    Task.Anon { runTests(consolidation.module(name), hasHalted) }
+  def testRun(consolidation: ConsolidatedTestResultStateBuilder, firstFailureHalt: FirstFailureHalt): Task[Unit] =
+    Task.Anon { runTests(consolidation.module(name), firstFailureHalt) }
 }
 
 private final class BuildWithoutModules(workspace: os.Path) extends SampleBuild(workspace) {

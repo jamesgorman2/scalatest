@@ -1,7 +1,7 @@
 package org.scalatest.mill.workers
 
 import mill.api.TaskCtx
-import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.{ModuleName, RunEvent}
 import org.scalatest.consolidation.testresults.state.{ConsolidatedTestResultStateBuilder, ModuleResultState, ModuleResultStateBuilder, RunResultStateBuilder}
 import org.scalatest.events.TestClassName
 import org.scalatest.mill.arguments.{HaltOnFailure, RunArguments}
@@ -18,27 +18,28 @@ import scala.util.control.NonFatal
 /**
  * Run one test module's tests in forked JVMs.
  *
- * @param moduleName     the module's name
- * @param consolidation  the consolidation that takes the module's results
- * @param workPlanner    plan the module's work
- * @param workerProvider give the provider of the workers for a plan
- * @param runArguments   the ScalaTest arguments of the module's runs
- * @param workerCharset  the charset of the workers' output
- * @param eventLogReader give the reader of an event log file, which adds a run once the file exists
- * @param awaitExit      call the function it is given, which waits for the next worker to exit and gives that worker
- * @param hasHalted      whether `scalatest/test` has halted. `RunnableModule.testRun` states what then happens to the
- *                       module and to its workers.
+ * @param moduleName       the module's name
+ * @param consolidation    the consolidation that takes the module's results
+ * @param workPlanner      plan the module's work
+ * @param workerProvider   give the provider of the workers for a plan
+ * @param runArguments     the ScalaTest arguments of the module's runs
+ * @param workerCharset    the charset of the workers' output
+ * @param eventLogReader   give the reader of an event log file. The reader calls the first function to add a run once the
+ *                         file exists, and the second to add each event to that run.
+ * @param awaitExit        call the function it is given, which waits for the next worker to exit and gives that worker
+ * @param firstFailureHalt halts `scalatest/test` at a failure of the module. `RunnableModule.testRun` states what happens
+ *                         to the module and to its workers once `scalatest/test` has halted.
  */
 private[mill] final class JvmTestModuleRunner(
-  moduleName:     ModuleName,
-  consolidation:  ConsolidatedTestResultStateBuilder,
-  workPlanner:    WorkPlanner,
-  workerProvider: WorkPlan => WorkerProvider,
-  runArguments:   RunArguments,
-  workerCharset:  Charset,
-  eventLogReader: (os.Path, () => RunResultStateBuilder) => EventLogReader,
-  awaitExit:      (() => ScalaTestWorker) => ScalaTestWorker,
-  hasHalted:      () => Boolean,
+  moduleName:       ModuleName,
+  consolidation:    ConsolidatedTestResultStateBuilder,
+  workPlanner:      WorkPlanner,
+  workerProvider:   WorkPlan => WorkerProvider,
+  runArguments:     RunArguments,
+  workerCharset:    Charset,
+  eventLogReader:   (os.Path, () => RunResultStateBuilder, (RunResultStateBuilder, RunEvent) => Unit) => EventLogReader,
+  awaitExit:        (() => ScalaTestWorker) => ScalaTestWorker,
+  firstFailureHalt: FirstFailureHalt,
 ) {
 
   private val module: ModuleResultStateBuilder = consolidation.module(moduleName)
@@ -46,17 +47,25 @@ private[mill] final class JvmTestModuleRunner(
   def run(): Unit = {
     val haltedFirst =
       try {
-        hasHalted() || planAndRunTests()
+        firstFailureHalt.hasHalted || planAndRunTests()
       } catch {
         case NonFatal(thrown) =>
           module.addFailure(ThrownException.errorOf(thrown))
           false
         case fatal: Throwable =>
-          module.endedByFatalError(ThrownException.errorOf(fatal))
+          endWithFatalError(ThrownException.errorOf(fatal))
           throw fatal
       }
     if (haltedFirst && !hasFailed) module.endAsNotRun() else module.end()
+    haltIfFailed()
   }
+
+  // A fatal error does not halt `scalatest/test`. The lock keeps `addEvent` from taking it for the failure of an event.
+  private def endWithFatalError(message: String): Unit =
+    synchronized {
+      module.addFailure(message)
+      module.end()
+    }
 
   /** Plan the module's work and run its tests. Give whether it started no worker because `scalatest/test` had halted. */
   private def planAndRunTests(): Boolean =
@@ -70,11 +79,11 @@ private[mill] final class JvmTestModuleRunner(
       case Right(plan) =>
         val provider = workerProvider(plan)
         val workers = plan.forkGroups.flatMap(workersFor(provider, _))
-        val haltedFirst = hasHalted()
+        val haltedFirst = firstFailureHalt.hasHalted
         if (!haltedFirst) {
           module.start()
           runToEnd(workers)
-          if (hasHalted()) recordTestClassesNotRun(plan, workers)
+          if (firstFailureHalt.hasHalted) recordTestClassesNotRun(plan, workers)
           requireTestResult()
         }
         haltedFirst
@@ -88,14 +97,19 @@ private[mill] final class JvmTestModuleRunner(
       worker.onExit(() => exited.add(worker))
       // A worker that ran on this thread has already exited, and its failure must be known before the next one starts.
       while (!exited.isEmpty) {
-        exited.poll().recordEnd()
+        recordEndOf(exited.poll())
         endsToRecord -= 1
       }
     }
     while (endsToRecord > 0) {
-      awaitExit(() => exited.take()).recordEnd()
+      recordEndOf(awaitExit(() => exited.take()))
       endsToRecord -= 1
     }
+  }
+
+  private def recordEndOf(worker: ScalaTestWorker): Unit = {
+    worker.recordEnd()
+    haltIfFailed()
   }
 
   private def workersFor(provider: WorkerProvider, work: ForkGroupWork): Seq[WorkerLauncher] =
@@ -104,6 +118,8 @@ private[mill] final class JvmTestModuleRunner(
         workers
       case Failure(thrown) =>
         module.addFailure(s"Could not write the files of ${work.forkGroup.description}: $thrown")
+        // Halt now, not as the module ends, so that the workers of the other fork groups do not start.
+        firstFailureHalt.halt()
         Nil
     }
 
@@ -115,10 +131,25 @@ private[mill] final class JvmTestModuleRunner(
       output.addTo(run)
       run
     }
-    ScalaTestWorker.start(module, launcher.worker, eventLogReader(eventLogFile, addRun), output, mayStart = () => !hasHalted()) { tryStart =>
+    val reader = eventLogReader(eventLogFile, addRun, addEvent)
+    ScalaTestWorker.start(module, launcher.worker, reader, output, mayStart = () => !firstFailureHalt.hasHalted) { tryStart =>
       launcher.launch(eventLogFile, output, tryStart)
     }
   }
+
+  /** Add an event to its run, and halt if the event failed the module. Called on the thread of the event log reader. */
+  private def addEvent(run: RunResultStateBuilder, event: RunEvent): Unit = {
+    val mustHalt = synchronized {
+      run.add(event)
+      event.canFailANode && hasFirstFailure
+    }
+    if (mustHalt) firstFailureHalt.halt()
+  }
+
+  private def haltIfFailed(): Unit = if (hasFirstFailure) firstFailureHalt.halt()
+
+  // Reading the module's state is slow, so it is read only where a failure would halt `scalatest/test`.
+  private def hasFirstFailure: Boolean = firstFailureHalt.haltsAtNextFailure && hasFailed
 
   /**
    * Record a test class as not run where no worker is known to have taken it, or where the run of every worker known to
@@ -174,7 +205,7 @@ private[mill] object JvmTestModuleRunner {
    * @param moduleDirectory       the module directory
    * @param filesystemIgnoresCase whether two folder names that differ only in case name one folder
    * @param haltOnFailure         whether `scalatest/test` halts on failure
-   * @param hasHalted             whether `scalatest/test` has halted
+   * @param firstFailureHalt      halts `scalatest/test` at a failure of the module
    * @param taskCtx               the context of the task that runs the module's tests
    */
   def from(
@@ -185,7 +216,7 @@ private[mill] object JvmTestModuleRunner {
     moduleDirectory:       os.Path,
     filesystemIgnoresCase: Boolean,
     haltOnFailure:         HaltOnFailure,
-    hasHalted:             () => Boolean,
+    firstFailureHalt:      FirstFailureHalt,
     taskCtx:               TaskCtx,
   ): JvmTestModuleRunner = {
     val ctx = new ModuleDirectoryTaskCtx(taskCtx, moduleDirectory)
@@ -209,7 +240,7 @@ private[mill] object JvmTestModuleRunner {
       workerCharset = RunnerOutputCapture.nativeCharset(sys.props.get),
       eventLogReader = EventLogReader.from,
       awaitExit = nextToExit => ctx.fork.blocking(nextToExit()),
-      hasHalted = hasHalted,
+      firstFailureHalt = firstFailureHalt,
     )
   }
 }

@@ -190,13 +190,6 @@ private[state] object RunEventState {
       testClassesNotRun = Set.empty
     )
 
-  def canFailANode(event: TestEventLogEvent): Boolean =
-    event match {
-      case TestEventLogEvent.ScalaTestEvent(_, _: (TestEvent.NodeFailure | TestEvent.RunStopped | TestEvent.RunAborted)) => true
-      case TestEventLogEvent.RunEnded(outcome)                                                                           => outcome.isAbnormal
-      case _                                                                                                             => false
-    }
-
   private def reportsTestResult(event: TestEventLogEvent): Boolean =
     event match {
       case TestEventLogEvent.ScalaTestEvent(_, _: (TestEvent.NodeFailure | TestEvent.TestSucceeded | TestEvent.TestIgnored | TestEvent.TestPending)) => true

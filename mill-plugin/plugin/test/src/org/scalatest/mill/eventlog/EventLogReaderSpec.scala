@@ -39,7 +39,7 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers with Tim
     val processesWatched: mutable.Set[RunProcess] = mutable.Set.empty[RunProcess]
     private val firstWatch: CountDownLatch = new CountDownLatch(1)
 
-    val reader: EventLogReader = new EventLogReader(eventLogFile, () => module.addRun(None), watch, 1.millis)
+    val reader: EventLogReader = new EventLogReader(eventLogFile, () => module.addRun(None), addEvent = _.add(_), watch, 1.millis)
 
     private def watch(process: RunProcess): Boolean = {
       processesWatched.synchronized(processesWatched += process)

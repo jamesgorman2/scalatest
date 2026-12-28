@@ -14,6 +14,7 @@ import org.scalatest.mill.modules.NotTestModuleReason
 import org.scalatest.mill.modules.RunnableModule
 import org.scalatest.mill.modules.SelectedModule
 import org.scalatest.mill.modules.dependencies.ResolvedDependency
+import org.scalatest.mill.workers.FirstFailureHalt
 import org.scalatest.mill.workers.JvmTestModuleRunner
 import org.scalatest.mill.workers.WorkPlan
 import org.scalatest.mill.workers.WorkerProvider
@@ -109,10 +110,10 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
 
     val moduleDirectory: os.Path = settings.moduleTestOutputRoot / name.value
 
-    def testRun(consolidation: ConsolidatedTestResultStateBuilder, hasHalted: () => Boolean): Task[Unit] = {
+    def testRun(consolidation: ConsolidatedTestResultStateBuilder, firstFailureHalt: FirstFailureHalt): Task[Unit] = {
       val task: Task[Unit] = Task.Anon {
         compile()
-        runTests(consolidation, runArguments, moduleDirectory, hasHalted)
+        runTests(consolidation, runArguments, moduleDirectory, firstFailureHalt)
       }
       threads.locked { latestTestRun = Some(task) }
       task
@@ -123,7 +124,7 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
       consolidation: ConsolidatedTestResultStateBuilder,
       runArguments: RunArguments,
       moduleDirectory: os.Path,
-      hasHalted: () => Boolean
+      firstFailureHalt: FirstFailureHalt
   ): Result[Unit] = {
     new JvmTestModuleRunner(
       moduleName = name,
@@ -132,16 +133,16 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
       workerProvider = workerProviderFor(_, moduleDirectory),
       runArguments = runArguments,
       workerCharset = StandardCharsets.UTF_8,
-      eventLogReader = (file, addRun) => {
+      eventLogReader = (file, addRun, addEvent) => {
         val worker = workerIn(file / os.up)
-        worker.eventLog.reader(addRun, hasExited = () => worker.hasExited)
+        worker.eventLog.reader(addRun, hasExited = () => worker.hasExited, addEvent)
       },
       awaitExit = nextToExit => {
         threads.waitUntil(exitsToRecord > 0)
         threads.locked { exitsToRecord -= 1 }
         nextToExit()
       },
-      hasHalted = hasHalted
+      firstFailureHalt = firstFailureHalt
     ).run()
     SelectedModule.finishTestRun(name, consolidation, settings.progressWriters)
   }

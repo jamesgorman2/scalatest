@@ -59,28 +59,19 @@ object RunResultStateBuilder {
 
   final class Impl private[state] (recorder: Recorder, module: ModuleName, index: Int) extends RunResultStateBuilder {
 
-    def add(event: RunEvent): Unit = {
-      val change: RecordedRun => RecordedRun = _.withEvent(event.decoded)
-      if (RunEventState.canFailANode(event.decoded))
-        writeThatCanFailANode(change)
-      else
-        write(change)
-    }
+    def add(event: RunEvent): Unit = write(_.withEvent(event.decoded))
 
     def add(line: CapturedIO): Unit = write(_.withLine(line))
 
-    def addFailure(message: String): Unit = writeThatCanFailANode(_.withFailure(message))
+    def addFailure(message: String): Unit = write(_.withFailure(message))
 
-    def end(): Unit = writeThatCanFailANode(_.ended)
+    def end(): Unit = write(_.ended)
 
     def workerEnded(wroteResult: Boolean): Unit = write(_.withWorkerEnd(WorkerEnd.from(wroteResult)))
 
     private[scalatest] def addAssigned(classes: Iterable[TestClassName]): Unit = write(_.withAssigned(classes))
 
     private def write(change: RecordedRun => RecordedRun): Unit = recorder.update(_.withRunChanged(module, index)(change))
-
-    private def writeThatCanFailANode(change: RecordedRun => RecordedRun): Unit =
-      recorder.updateThatCanFailANodeOf(module)(_.withRunChanged(module, index)(change))
   }
 }
 

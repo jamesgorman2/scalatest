@@ -5,9 +5,7 @@ import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 import org.scalatest.mill.arguments.HaltOnFailure
 import org.scalatest.mill.evaluation.{TaskEvaluator, TaskResult}
-import org.scalatest.mill.workers.TestQueueDrain
-
-import java.util.concurrent.atomic.AtomicBoolean
+import org.scalatest.mill.workers.{FirstFailureHalt, TestQueueDrain}
 
 /**
  * @param taskEvaluator  evaluate the runs
@@ -22,8 +20,6 @@ private[mill] final class ModuleRunner(
   testQueueDrain: TestQueueDrain = new TestQueueDrain(),
 ) {
 
-  private val hasHalted: AtomicBoolean = new AtomicBoolean(false)
-
   /**
    * Run the modules' tests. Each module's results, or the reason its tests did not run, go to the consolidation. Where
    * the evaluation throws, give what it threw as a `Left`, and do not attach a reason to the modules that did not run.
@@ -35,11 +31,15 @@ private[mill] final class ModuleRunner(
    * @param capturingLogger give the logger that captures the output of each module's tasks
    */
   def run(modules: Seq[RunnableModule], capturingLogger: ModuleTasks => Logger): Either[Throwable, Unit] = {
-    val onFailure = Option.when(haltOnFailure)(() => halt(modules))
-    onFailure.foreach(consolidation.onFailure)
-    val testRuns = modules.map(module => module -> module.testRun(consolidation, hasHalted = () => hasHalted.get))
+    val firstFailureHalt = new FirstFailureHalt(
+      haltOnFailure,
+      drainQueues = () => testQueueDrain.drainAll(modules.map(_.moduleDirectory)),
+      onDrainError = thrown => consolidation.addFailure(s"Could not stop the waiting test classes from starting: $thrown"),
+    )
+    val testRuns = modules.map(module => module -> module.testRun(consolidation, firstFailureHalt))
     val logger = capturingLogger(testRuns.map((module, testRun) => module.name -> (module.tasks :+ testRun)).toMap)
-    taskEvaluator.evaluate(testRuns.map((_, testRun) => testRun), logger, onTaskFailure = onFailure).map { evaluated =>
+    val onTaskFailure = Option.when(haltOnFailure)(() => firstFailureHalt.halt())
+    taskEvaluator.evaluate(testRuns.map((_, testRun) => testRun), logger, onTaskFailure).map { evaluated =>
       testRuns.foreach { (module, testRun) =>
         evaluated.resultOf(testRun) match {
           case TaskResult.Succeeded(_) => ()
@@ -49,13 +49,6 @@ private[mill] final class ModuleRunner(
       }
     }
   }
-
-  // Called on Mill's threads and on those of the event log readers, and by several at once.
-  //
-  // The flag must be set before the drain. A module reads the flag again once it has laid out its queues, so a module that
-  // lays them out too late for the drain to find them starts no worker.
-  private def halt(modules: Seq[RunnableModule]): Unit =
-    if (hasHalted.compareAndSet(false, true)) testQueueDrain.drainAll(modules.map(_.moduleDirectory))
 
   private def attachFailure(module: ModuleName, message: String): Unit =
     consolidation.state.moduleNamed(module).filter(_.complete) match {

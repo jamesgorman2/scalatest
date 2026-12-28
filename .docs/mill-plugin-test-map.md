@@ -23,6 +23,7 @@ Paths are from `mill-plugin/plugin/src/org/scalatest/mill/`, except that a path 
 | `Capture`, `Modules` | `modules/ModuleRunChecker`, `modules/ModuleRunner`, `modules/SelectedModules`; `evaluation/UpstreamTasks` |
 | `Capture`, `Workers` | `eventlog/`; `workers/JvmTestModuleInputs`, `workers/ModuleDirectoryTaskCtx`, `workers/ScalaTestWorker`, `workers/TestDiscovery`, `workers/WorkerProvider`, `workers/WorkerTaskCtx`; `TickerDroppingLogger`, `DelegatingLogger` and `DelegatingPrompt` in `mill-plugin/plugin/src/mill/scalatest/` |
 | `HumanReadable`, `Json` | `arguments/ReporterKind`, `arguments/ReporterParser`; `output/ProgressWriters`, `output/ResultWriters`; `ConsolidatedWriter`, `OutputFilter` and `NodeTreeFilter` in the library |
+| `Modules`, `Workers` | `workers/FirstFailureHalt` |
 | `Arguments`, `Capture`, `Workers` | `workers/JvmTestModuleRunner` |
 | `Capture`, `MillCoexistence`, `Modules` | `ConsolidatedScalatestModule`, other than the `test` command's name and parameters |
 | `Capture`, `Modules`, `Workers` | `modules/SelectedModule`, `modules/RunnableModule` |

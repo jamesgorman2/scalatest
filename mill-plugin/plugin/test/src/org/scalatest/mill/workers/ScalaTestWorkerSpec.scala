@@ -41,7 +41,8 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
     private val module = consolidationUnderTest.module(ModuleName("core.test"))
     val output: RunnerOutputCapture = new RunnerOutputCapture(StandardCharsets.UTF_8)
     @volatile var processHasExited: () => Boolean = () => true
-    val reader: EventLogReader = new EventLogReader(eventLogFile, () => addCapturedRun(), _ => processHasExited(), pollInterval = 1.millis)
+    val reader: EventLogReader =
+      new EventLogReader(eventLogFile, () => addCapturedRun(), addEvent = _.add(_), _ => processHasExited(), pollInterval = 1.millis)
 
     /** Start the worker, whose process starts, then does what `launch` does. */
     def start(launch: => Future[WorkerExit]): ScalaTestWorker =

@@ -3,6 +3,7 @@ package org.scalatest.mill.modules
 import mill.api.Task
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
+import org.scalatest.mill.workers.FirstFailureHalt
 
 /** A selected module whose check found that its tests can run. */
 private[mill] trait RunnableModule {
@@ -29,8 +30,9 @@ private[mill] trait RunnableModule {
    * module that has a test class recorded as not run neither fails for returning no tests nor has the outcome no tests
    * matched.
    *
-   * @param consolidation the consolidation that takes the module's results
-   * @param hasHalted     whether `scalatest/test` has halted
+   * @param consolidation    the consolidation that takes the module's results
+   * @param firstFailureHalt halts `scalatest/test` at a failure of the module, and tells the module if `scalatest/test`
+   *                         has already halted
    */
-  def testRun(consolidation: ConsolidatedTestResultStateBuilder, hasHalted: () => Boolean): Task[Unit]
+  def testRun(consolidation: ConsolidatedTestResultStateBuilder, firstFailureHalt: FirstFailureHalt): Task[Unit]
 }

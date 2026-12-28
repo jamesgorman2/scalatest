@@ -73,8 +73,6 @@ final class OutputCaptureSpec extends AnyFreeSpec with should.Matchers {
 
     override def addFailure(message: String): Unit = underlying.addFailure(message)
 
-    override def onFailure(function: () => Unit): Unit = underlying.onFailure(function)
-
     override def end(): Unit = underlying.end()
   }
 
