@@ -154,7 +154,7 @@ final class ArgumentsSetByAModuleSpec
         build.selectedModule(inMemoryWebIt.name).testClassesStarted shouldBe empty
       }
 
-      Scenario("A `ConsolidatedTest` module that halts on failure keeps another module's tests from starting") {
+      Scenario("A `ConsolidatedTest` module that halts on failure stops another module's tests from starting") {
         InMemoryBuild.within(inMemoryCoreIt, inMemoryWebIt) { build =>
           givenTheBackground(build) {
             haltsOnFailure(And, selectsCoreItAndWebIt(Given, integrationTests))
@@ -167,7 +167,7 @@ final class ArgumentsSetByAModuleSpec
       }
 
       Seq[(String, Arguments => Arguments)]("nothing" -> identity, "halting on failure" -> (_.haltOnFailure)).foreach { (addition, add) =>
-        Scenario(s"A `ConsolidatedTest` module halts on failure where the argument value it starts from does: adding $addition") {
+        Scenario(s"A `ConsolidatedTest` module halts on failure if the argument value that it starts from does: adding $addition") {
           InMemoryBuild.within(inMemoryCoreIt, inMemoryWebIt) { build =>
             givenTheBackground(build) {
               Given("the argument value `shared` selects `core.it` and `web.it`")
@@ -183,7 +183,7 @@ final class ArgumentsSetByAModuleSpec
         }
       }
 
-      Scenario("A failed test fails a `ConsolidatedTest` module that halts on failure") {
+      Scenario("A `ConsolidatedTest` module that halts on failure fails if a test fails") {
         InMemoryBuild.within(inMemoryCoreIt, inMemoryWebIt) { build =>
           givenTheBackground(build) {
             haltsOnFailure(And, selectsCoreItAndWebIt(Given, integrationTests))

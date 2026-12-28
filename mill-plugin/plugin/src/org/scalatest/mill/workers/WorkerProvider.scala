@@ -157,7 +157,7 @@ private[mill] object WorkerProvider {
   }
 
   private def workerArguments(moduleArguments: Seq[String], eventLogFile: os.Path, haltOnFailure: HaltOnFailure): Seq[String] = {
-    val haltArguments = if (haltOnFailure) RunnerArgument.forHaltingOnFailure else Nil
+    val haltArguments = if (haltOnFailure) RunnerArgument.forHaltOnFailure else Nil
     moduleArguments ++ RunnerArgument.forEventLogFile(eventLogFile.toNIO) ++ haltArguments
   }
 

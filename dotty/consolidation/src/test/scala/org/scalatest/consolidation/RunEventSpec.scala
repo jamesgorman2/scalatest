@@ -65,7 +65,7 @@ final class RunEventSpec extends AnyWordSpec with should.Matchers with StateBuil
       )
     ) {
       s"be able to fail a node if it reports that $event" in {
-        runEventsOf(calculatorStructure, addsStarts, notation).last.canFailANode shouldBe true
+        runEventsOf(calculatorStructure, addsStarts, notation).last.canFailNode shouldBe true
       }
     }
 
@@ -79,7 +79,7 @@ final class RunEventSpec extends AnyWordSpec with should.Matchers with StateBuil
       )
     ) {
       s"not be able to fail a node if it reports that $event" in {
-        runEventsOf(calculatorStructure, addsStarts, notation).last.canFailANode shouldBe false
+        runEventsOf(calculatorStructure, addsStarts, notation).last.canFailNode shouldBe false
       }
     }
   }

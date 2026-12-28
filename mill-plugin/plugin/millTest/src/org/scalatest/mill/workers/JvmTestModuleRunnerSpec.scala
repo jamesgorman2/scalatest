@@ -366,7 +366,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
           },
           haltOnFirstFailure = haltOnFirstFailure,
           afterEventAdded = { event =>
-            if (event.canFailANode) {
+            if (event.canFailNode) {
               eventAdded.countDown()
               // Wait until the module's thread has recorded the fatal error, or is blocked by the lock that this thread holds.
               while (!module.state.failed && moduleThread.getState != Thread.State.BLOCKED) Thread.onSpinWait()

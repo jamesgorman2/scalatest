@@ -29,5 +29,5 @@ object RunnerArgument {
    * Use them only together with the arguments of [[forEventLogFile]], and only for a run that starts through
    * ScalaTest's `sbt.testing.Framework` on the JVM. `Runner`, Scala.js and Scala Native do not accept them.
    */
-  def forHaltingOnFailure: Seq[String] = WorkerHaltOnFailureArgument().args
+  def forHaltOnFailure: Seq[String] = WorkerHaltOnFailureArgument().args
 }

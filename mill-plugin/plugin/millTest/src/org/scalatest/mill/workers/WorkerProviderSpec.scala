@@ -210,7 +210,7 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
         withWorkers(Seq(Seq("samples.A1")), haltOnFailure = true) { (workers, _) =>
           val launcher = workers.ofQueue.head
           workers.launch(launcher)
-          testArgsOf(launcher).arguments shouldBe workers.argumentsWithEventLogOf(launcher) ++ RunnerArgument.forHaltingOnFailure
+          testArgsOf(launcher).arguments shouldBe workers.argumentsWithEventLogOf(launcher) ++ RunnerArgument.forHaltOnFailure
         }
       }
     }
@@ -320,7 +320,7 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
         withWorkers(Seq(Seq("samples.A1")), haltOnFailure = true) { (workers, _) =>
           val launcher = workers.ofBatches.head
           workers.launch(launcher)
-          testArgsOf(launcher).arguments shouldBe workers.argumentsWithEventLogOf(launcher) ++ RunnerArgument.forHaltingOnFailure
+          testArgsOf(launcher).arguments shouldBe workers.argumentsWithEventLogOf(launcher) ++ RunnerArgument.forHaltOnFailure
         }
       }
     }

@@ -20,7 +20,7 @@ final class RunEvent private (private[consolidation] val decoded: TestEventLogEv
    * True if a node of the consolidation can fail when this event is added to its run. The event does not always fail a
    * node. For example, a `RunAborted` event after a `RunCompleted` event has no effect.
    */
-  private[scalatest] def canFailANode: Boolean =
+  private[scalatest] def canFailNode: Boolean =
     decoded match {
       case TestEventLogEvent.ScalaTestEvent(_, _: (TestEvent.NodeFailure | TestEvent.RunStopped | TestEvent.RunAborted)) => true
       case TestEventLogEvent.RunEnded(outcome)                                                                           => outcome.isAbnormal

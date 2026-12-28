@@ -157,7 +157,7 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
 
     "if one module's test worker takes its classes from a queue, and another's receives them all at once" - {
       "tells both workers to halt on failure, with `--halt-on-failure`" in {
-        argumentsOfEachWorkerAfterEventLog("--halt-on-failure") shouldBe Seq.fill(2)(Seq(RunnerArgument.forHaltingOnFailure))
+        argumentsOfEachWorkerAfterEventLog("--halt-on-failure") shouldBe Seq.fill(2)(Seq(RunnerArgument.forHaltOnFailure))
       }
 
       "does not tell either worker to halt on failure, without `--halt-on-failure`" in {

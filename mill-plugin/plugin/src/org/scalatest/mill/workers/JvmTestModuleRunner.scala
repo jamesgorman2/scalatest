@@ -140,7 +140,7 @@ private[mill] final class JvmTestModuleRunner(
   private def addEvent(run: RunResultStateBuilder, event: RunEvent): Unit = {
     val isFirstFailure = synchronized {
       run.add(event)
-      event.canFailANode && shouldHalt
+      event.canFailNode && shouldHalt
     }
     if (isFirstFailure) haltOnFirstFailure.halt()
   }

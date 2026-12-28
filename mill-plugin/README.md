@@ -287,8 +287,8 @@ The root's line, `Consolidated tests:`, is shown only if a failure is attached t
 
 The output ends with one summary line, in place of ScalaTest's own end-of-run summary. It counts the suites and tests of every run of the modules shown. If something is not run:
 
-- A test class or nested suite counts only in the number of suites expected, such as the 2 in `Suites: 1 of 2 completed`.
-- A test counts only in the number of tests expected.
+- A test class or nested suite counts only towards the expected number of suites, such as the 2 in `Suites: 1 of 2 completed`.
+- A test counts only towards the expected number of tests.
 - A module or scope is not counted.
 
 For example, fork group 0 of `core.test` runs `samples.Zeta`, whose test writes `hello` to stdout, and fork group 1 runs `samples.Alpha`. In `mill scalatest/test core.test beta.test -- -s samples.Alpha -s samples.Zeta`, the suite matchers match no test class of `beta.test`, so it is left out. Run 1 has output of its own, so its line is shown; run 2's is not. The output, without its summary line, is:

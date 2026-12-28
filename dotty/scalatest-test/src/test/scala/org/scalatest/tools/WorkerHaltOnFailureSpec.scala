@@ -99,7 +99,7 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
 
   Feature("A test worker in which a test class fails") {
 
-    Rule("Halting on failure, a test worker in which a test class has failed starts nothing more") {
+    Rule("When `scalatest/test` halts on failure, a test worker does not start anything else after one of its test classes fails") {
 
       def givenTheBackground(): Unit = {
         Given("Priya is running `scalatest/test` on `core.test`, halting on failure")
@@ -111,7 +111,7 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
         "a test of `core.LedgerSpec` is canceled" -> classOf[CanceledTestLedgerSpec],
         "a suite nested in `core.LedgerSpec` aborts" -> classOf[AbortingNestedSuiteLedgerSpec]
       ).foreach { (failure, ledgerSpec) =>
-        Scenario(s"A test class that has failed starts no further tests: $failure") {
+        Scenario(s"A test class does not start any more tests after it fails: $failure") {
           givenTheBackground()
           givenClosesTheLedgerHasNotStarted(Given(_))
 
@@ -122,7 +122,7 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
         }
       }
 
-      Scenario("A pending test lets its test class start further tests") {
+      Scenario("A test class starts its remaining tests after a pending test") {
         givenTheBackground()
         givenClosesTheLedgerHasNotStarted(Given(_))
 
@@ -136,7 +136,7 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
         "its tests" -> classOf[ParallelTestsLedgerSpec],
         "asynchronous tests" -> classOf[ParallelAsynchronousTestsLedgerSpec]
       ).foreach { (tests, ledgerSpec) =>
-        Scenario(s"A test that is running when its test class fails finishes: it runs $tests in parallel") {
+        Scenario(s"A running test finishes even if its test class fails: it runs $tests in parallel") {
           givenTheBackground()
           Given(s"`core.LedgerSpec` runs $tests in parallel")
           And("the test `reads the ledger` of `core.LedgerSpec` is running")
@@ -149,7 +149,7 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
         }
       }
 
-      Scenario("A test that is waiting for a thread when its test class fails does not start") {
+      Scenario("A test that is waiting for a thread does not start after its test class fails") {
         givenTheBackground()
         Given("`core.LedgerSpec` runs its tests in parallel")
         And("the test `closes the ledger` of `core.LedgerSpec` is waiting for a thread")
@@ -162,9 +162,9 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
 
       Seq(
         "takes its test classes one at a time" -> receivesOneClassAtATime,
-        "was given all its test classes at once" -> receivesAllClassesAtOnce
+        "received all its test classes at once" -> receivesAllClassesAtOnce
       ).foreach { (howItGetsItsTestClasses, executeTestClasses) =>
-        Scenario(s"A test worker in which a test class has failed starts no other test class: it $howItGetsItsTestClasses") {
+        Scenario(s"A test worker does not start another test class after one fails: it $howItGetsItsTestClasses") {
           givenTheBackground()
           Given(s"the test worker that is running `core.LedgerSpec` $howItGetsItsTestClasses")
           And("`core.StatementSpec` is the next test class of that test worker")
@@ -176,7 +176,7 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
         }
       }
 
-      Scenario("A test worker in which a test class has aborted starts no other test class") {
+      Scenario("A test worker does not start another test class after one aborts") {
         givenTheBackground()
         Given("`core.StatementSpec` is the next test class of the test worker that is running `core.LedgerSpec`")
 
@@ -187,9 +187,9 @@ final class WorkerHaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen wi
       }
     }
 
-    Rule("Not halting on failure, a test class that has failed runs its remaining tests") {
+    Rule("When `scalatest/test` does not halt on failure, a failed test class continues") {
 
-      Scenario("Not halting on failure, a failed test lets its test class start further tests") {
+      Scenario("When `scalatest/test` does not halt on failure, a test class starts its remaining tests after a test fails") {
         Given("Priya is running `scalatest/test` on `core.test` without halting on failure")
         givenClosesTheLedgerHasNotStarted(And(_))
 

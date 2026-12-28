@@ -107,7 +107,7 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
     TemporaryFolder.within("real-test-worker") { directory =>
       val eventLogFile = directory / "event-log.jsonl"
       val framework = new Framework
-      val arguments = RunnerArgument.forEventLogFile(eventLogFile.toNIO) ++ (if (haltOnFailure) RunnerArgument.forHaltingOnFailure else Nil)
+      val arguments = RunnerArgument.forEventLogFile(eventLogFile.toNIO) ++ (if (haltOnFailure) RunnerArgument.forHaltOnFailure else Nil)
       val runner = framework.runner(arguments.toArray, Array.empty, getClass.getClassLoader)
       val fingerprint = framework.fingerprints.collectFirst { case suite: SubclassFingerprint => suite }.get
       testClasses.foreach { testClass =>

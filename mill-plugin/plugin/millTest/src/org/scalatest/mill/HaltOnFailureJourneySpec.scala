@@ -46,7 +46,7 @@ final class HaltOnFailureJourneySpec extends AnyFreeSpec with JourneyKeywords wi
     output.moduleNode(webTest.name).outcome shouldBe Some("notRun")
   }
 
-  "A failed test halts the rest of `scalatest/test`" in {
+  "`scalatest/test` halts after a test fails" in {
     Goal("Priya, a developer, learns of a failure without waiting for the tests that have not started.")
 
     Step("Priya's build has the test modules `core.test`, `api.test` and `web.test`")
@@ -66,7 +66,7 @@ final class HaltOnFailureJourneySpec extends AnyFreeSpec with JourneyKeywords wi
       Step("A test in the running test class of `core.test` fails")
       coreWorker.fail(coreWorker.startNextTest())
 
-      Step("The running test class of `core.test` should start no further tests")
+      Step("The running test class of `core.test` should not start any more tests")
       val run = build.finish()
       val output = build.jsonRoot(jsonReport)
       output.testNode("closes the ledger").holds("startedAt") shouldBe false
@@ -96,7 +96,7 @@ final class HaltOnFailureJourneySpec extends AnyFreeSpec with JourneyKeywords wi
     }
   }
 
-  "A module that does not compile halts the rest of `scalatest/test`" in {
+  "`scalatest/test` halts after a module fails to compile" in {
     Goal("Priya, a developer, learns that a module does not compile without waiting for the tests that have not started.")
 
     Step("Priya's build has the test modules `core.test`, `api.test` and `web.test`")

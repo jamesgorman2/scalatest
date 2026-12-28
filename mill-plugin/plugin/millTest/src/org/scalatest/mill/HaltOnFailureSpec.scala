@@ -83,7 +83,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
   Feature("Halting on failure") {
 
-    Rule("`scalatest/test` halts once it learns of a failure") {
+    Rule("`scalatest/test` halts after it learns of a failure") {
 
       def givenTheBackground(build: InMemoryBuild, testArguments: Seq[String]): Unit = {
         Given("Priya is running `scalatest/test` on `core.test` and `web.test`, halting on failure")
@@ -93,7 +93,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
       }
 
       failures.foreach { failure =>
-        Scenario(s"A failure of any kind keeps another module's tests from starting: ${ failure.description }") {
+        Scenario(s"A failure of any kind stops another module's tests from starting: ${ failure.description }") {
           InMemoryBuild.within(failure.coreTest, webTest) { build =>
             givenTheBackground(build, failure.testArguments)
 
@@ -119,7 +119,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
       }
     }
 
-    Rule("Once `scalatest/test` has halted, what is waiting does not start and what has not failed finishes") {
+    Rule("After `scalatest/test` halts, waiting test classes do not start, and running test classes finish unless they have failed") {
 
       def givenTheBackground(build: InMemoryBuild): Unit = {
         Given("Priya is running `scalatest/test` on `core.test` and `api.test`, halting on failure")
@@ -128,7 +128,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
       }
 
       Seq((coreTest, invoice), (apiTest, orders)).foreach { (module, testClass) =>
-        Scenario(s"A running test class that has not failed finishes: `${ testClass.value }`") {
+        Scenario(s"A running test class finishes even if another test class fails: `${ testClass.value }`") {
           InMemoryBuild.within(coreTest.copy(forkGroups = Seq(testClasses(invoice, ledger)), jobs = 2), apiTest) { build =>
             givenTheBackground(build)
 
@@ -196,19 +196,19 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
           whenATestFails(build, coreTest)
 
-          Then("no test worker of the second fork group should start")
+          Then("the test workers of the second fork group should not start")
           build.finish()
           workersOf(1).map(_.hasStarted) shouldBe Seq(false)
         }
       }
 
-      Scenario("A running test worker that was given all its test classes at once runs them all") {
+      Scenario("A running test worker that received all its test classes at once runs them all") {
         InMemoryBuild.within(coreTest, apiTest.copy(forkGroups = Seq(testClasses(orders, refunds)), testBatchFrameworkTasks = true)) { build =>
           givenTheBackground(build)
 
           Given("`api.test` sets `testBatchFrameworkTasks`")
 
-          And("the test worker of `api.test` was given the test classes `api.OrdersSpec` and `api.RefundsSpec`")
+          And("the test worker of `api.test` received the test classes `api.OrdersSpec` and `api.RefundsSpec`")
           build.startTestClassInEachWorker(apiTest.name)
           build.selectedModule(apiTest.name).testClassesTaken shouldBe Set(orders, refunds)
 
@@ -222,7 +222,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
       }
     }
 
-    Rule("What `scalatest/test` reports once it has halted") {
+    Rule("What `scalatest/test` reports after it halts") {
 
       def givenTheBackground(build: InMemoryBuild): Unit = {
         Given("Priya is running `scalatest/test` on `core.test`, `api.test` and `web.test`, halting on failure")
@@ -266,8 +266,8 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         }
       }
 
-      Seq("takes its test classes one at a time" -> false, "was given all its test classes at once" -> true).foreach { (howItGetsClasses, isBatch) =>
-        Scenario(s"A later test class of the test worker of a failed test class is shown once as not run: the test worker $howItGetsClasses") {
+      Seq("takes its test classes one at a time" -> false, "received all its test classes at once" -> true).foreach { (howItGetsClasses, isBatch) =>
+        Scenario(s"After a test class fails, the next test class of its test worker is shown once as not run: the test worker $howItGetsClasses") {
           val coreTestWithTwoClasses = coreTest.copy(forkGroups = Seq(testClasses(ledger, statement)), testBatchFrameworkTasks = isBatch)
           InMemoryBuild.within(coreTestWithTwoClasses, apiTest, webTest) { build =>
             givenTheBackground(build)
@@ -294,7 +294,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         }
       }
 
-      Scenario("The failure of `scalatest/test` leaves out the modules that did not fail") {
+      Scenario("The failure of `scalatest/test` names only the modules that failed") {
         InMemoryBuild.within(coreTest, apiTest.copy(forkGroups = Seq(testClasses(orders, refunds))), webTest) { build =>
           givenTheBackground(build)
 
@@ -310,7 +310,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         }
       }
 
-      Scenario("A started module whose test classes are all waiting when `scalatest/test` halts is not shown as failed") {
+      Scenario("A started module is not shown as failed even if all its test classes are waiting when `scalatest/test` halts") {
         InMemoryBuild.within(coreTest, apiTest.copy(forkGroups = Seq(testClasses(orders, refunds))), webTest) { build =>
           givenTheBackground(build)
 
@@ -332,7 +332,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         }
       }
 
-      Scenario("A test class that is not run counts only in the number of suites expected") {
+      Scenario("A test class that is not run counts only towards the expected number of suites") {
         val waiting = Seq("api.PaymentsSpec", "api.RefundsSpec", "api.ReturnsSpec").map(TestClassName(_))
         InMemoryBuild.within(coreTest, apiTest.copy(forkGroups = Seq(testClasses(orders +: waiting*))), webTest) { build =>
           givenTheBackground(build)
@@ -353,7 +353,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         }
       }
 
-      Scenario("A nested suite that is not run counts only in the number of suites expected") {
+      Scenario("A nested suite that is not run counts only towards the expected number of suites") {
         InMemoryBuild.within(coreTestRunning(ledgerClass.copy(nestedSuites = Seq(ledgerAudit))), apiTest, webTest) { build =>
           givenTheBackground(build)
 
@@ -381,7 +381,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         ),
         ("the nested suite `core.LedgerAuditSpec`", ledgerClass.copy(nestedSuites = Seq(ledgerAudit)), _.descendantNamed("suite", "LedgerAuditSpec"))
       ).foreach { (node, testClass, findNode) =>
-        Scenario(s"What a failed test class has not started is shown as not run: $node") {
+        Scenario(s"In a failed test class, a part that did not start is shown as not run: $node") {
           InMemoryBuild.within(coreTestRunning(testClass), apiTest, webTest) { build =>
             givenTheBackground(build)
 
@@ -402,7 +402,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         }
       }
 
-      Scenario("A test that is not run counts only in the number of tests expected") {
+      Scenario("A test that is not run counts only towards the expected number of tests") {
         val threeTests = Seq("opens the ledger", "balances the ledger", "closes the ledger").map(TestName(_))
         InMemoryBuild.within(coreTestRunning(InMemoryTestClass(ledger, threeTests)), apiTest, webTest) { build =>
           givenTheBackground(build)
@@ -421,7 +421,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         }
       }
 
-      Scenario("A test left unrun in a test class that aborted is shown as aborted") {
+      Scenario("In a test class that aborted, a test that did not run is shown as aborted") {
         InMemoryBuild.within(coreTestRunning(ledgerClass), apiTest, webTest) { build =>
           givenTheBackground(build)
 
@@ -436,7 +436,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         }
       }
 
-      Scenario("A test left unrun in a test class that ended before the failure is shown as aborted") {
+      Scenario("In a test class that ended before the failure, a test that did not run is shown as aborted") {
         val statementClass = InMemoryTestClass(statement, Seq(TestName("prints a statement")))
         // A test worker that receives all its classes at once runs them in this order.
         InMemoryBuild.within(coreTestRunning(statementClass, ledgerClass).copy(testBatchFrameworkTasks = true), apiTest, webTest) { build =>
@@ -472,14 +472,14 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
       }
     }
 
-    Rule("Halting on failure, `scalatest/test` checks every selected module") {
+    Rule("When `scalatest/test` halts on failure, it checks every selected module") {
 
       def givenTheBackground(build: InMemoryBuild): Unit = {
         Given("Priya is running `scalatest/test` on `api.test` and `tool.test`, halting on failure")
         build.startScalatestTest("api.test", "tool.test", "--halt-on-failure", "-oH", "-fJ", jsonReport.toString)
       }
 
-      Scenario("A module that `scalatest/test` cannot run is refused even where another check has failed") {
+      Scenario("A module that `scalatest/test` cannot run is refused even if another check has failed") {
         InMemoryBuild.within(apiTest, toolTestWithAnotherScalaTestVersion) { build =>
           givenTheBackground(build)
 
@@ -491,7 +491,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
           When("the check of `tool.test` finds that `scalatest/test` cannot run it")
           build.run(build.selectedModule(toolTest.name).check)
 
-          Then("`scalatest/test` should refuse `tool.test`, naming `api.test` as a module that cannot start")
+          Then("`scalatest/test` should refuse `tool.test`, also naming `api.test` as a module whose check failed")
           val run = build.finish()
           val (refused, cannotStart) = run.result.left.getOrElse("").linesIterator.toSeq.span(!_.endsWith("selected test modules cannot start:"))
           refused.mkString("\n") should include("tool.test depends on")
@@ -525,7 +525,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
     Rule("The user chooses whether `scalatest/test` halts on failure") {
 
       Seq("once" -> 1, "twice" -> 2).foreach { (times, count) =>
-        Scenario(s"`scalatest/test` halts on failure however often the user asks for it: $times") {
+        Scenario(s"`scalatest/test` halts on failure no matter how many times the user asks for it: $times") {
           InMemoryBuild.within(coreTest, webTest) { build =>
             Given(s"Priya is running `scalatest/test` on `core.test` and `web.test`, having asked $times for it to halt on failure")
             build.startScalatestTest(Seq("core.test", "web.test") ++ Seq.fill(count)("--halt-on-failure")*)
@@ -540,7 +540,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         }
       }
 
-      Scenario("Not halting on failure, `scalatest/test` starts another module's tests after a failure") {
+      Scenario("When `scalatest/test` does not halt on failure, it starts another module's tests after a failure") {
         InMemoryBuild.within(coreTest, webTest) { build =>
           Given("Priya is running `scalatest/test` on `core.test` and `web.test` without halting on failure")
           build.startScalatestTest("core.test", "web.test")

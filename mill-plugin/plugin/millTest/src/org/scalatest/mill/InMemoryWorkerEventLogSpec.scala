@@ -51,7 +51,7 @@ final class InMemoryWorkerEventLogSpec extends AnyFreeSpec with should.Matchers 
       @volatile var isFailureHandled = false
       def addEvent(run: RunResultStateBuilder, event: RunEvent): Unit = {
         run.add(event)
-        if (event.canFailANode) isFailureHandled = true
+        if (event.canFailNode) isFailureHandled = true
       }
 
       readerFailureAfter(eventLog, () => module.addRun(None), addEvent) {
