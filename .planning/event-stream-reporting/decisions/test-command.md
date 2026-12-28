@@ -302,7 +302,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## What does not start because of `--halt-on-failure`, from a module to a single test, is *not run*, and is not a failure.
+## What does not run because of `--halt-on-failure`, from a module to a single test, is *not run*, and is not a failure.
 
 **Alternatives**
 

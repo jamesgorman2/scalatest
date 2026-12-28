@@ -36,9 +36,10 @@ Part of [ARCHITECTURE.md](ARCHITECTURE.md).
      - each assigned to its place by its node path, and written after a `structure` event that contains that node path;
      - each written as it reaches the emitter: at its send site where it has an origin, else at the wrapper that hands it off. The event log can therefore be ahead of the run's reporters, as where a user's reporter drops an event or a sorter still withholds one when the process dies;
      - each one assigned to a suite, scope or test with its *execution path*: the number of the execution that the event ran in at each place, from the top-level suite down to the event's own place. Those places are the places of the event's node path, plus, for each test among them, the scopes between the test's suite and the test. The latest `structure` that contains that test gives those scopes. A scope can run more than once in one execution of its suite. A helper suite's events name the execution of the test that ran the helper suite;
+     - a nested suite of ScalaTest's path traits runs its tests as its structure is read. Where such a suite never starts, as after a stop, the run writes the suite's events as the top-level suite around it ends, before the event that closes the top-level suite. No reporter other than the emitter receives them, and neither does the build tool;
      - events and messages attached to the run rather than to a suite, assigned to the run. Among them are the run events (`RunStarting`, `RunCompleted`, `RunStopped`, `RunAborted`, `DiscoveryStarting` and `DiscoveryCompleted`), which carry the run's own state: its expected test count, config map, discovery, times and summary and, where the run aborted, its message and throwable (`decisions/architecture-test-event-log.md` "The run's own state travels in the test event log as run events among the ScalaTest events.");
   4. under `--worker-halt-on-failure`, these events:
-     - the `haltedOnFailure` event, written once, straight after the ScalaTest event that reports the run's first failure. The run does not write this event where a suite had already requested a stop, or where the ScalaTest event could not be written. Further `structure` and ScalaTest events can follow it, as from tests that were running;
+     - the `haltedOnFailure` event, written once, straight after the ScalaTest event that reports the run's first failure. The run does not write this event where a suite had already requested a stop, or where the ScalaTest event could not be written. Further `structure` and ScalaTest events can follow it, as from tests that were running, or from a nested suite that never started (item 3);
      - a `testClassNotRun` event, with the class's name, for each test class that Mill gives the run after its `haltedOnFailure` event and before the event log ends. The run does not start that class;
   5. the `runEnded` event, written once on every runtime, recording how the run ended (`SPECIFICATION.md` R-074a). The emitter derives it:
      - where the runner sends a closing run event, from that event alone, and writes it after that event: `RunCompleted` as completed, `RunStopped` as stopped and `RunAborted` as aborted. On the JVM, with the emitter on, the run's suites share one `Stopper`: `Framework`'s `done` sends `RunStopped` where a stop was requested through it, and `RunCompleted` otherwise (`decisions/architecture-test-event-log.md` "On the JVM, with the emitter on, a run's suites share one `Stopper`…"). With the emitter off, each suite has its own `Stopper` and `done` always sends `RunCompleted`, as in ScalaTest 3.2.20;
@@ -53,9 +54,9 @@ Part of [ARCHITECTURE.md](ARCHITECTURE.md).
 
   What the library takes:
 
-  - The library takes two facts from the `haltedOnFailure` event: that the run halted on a failure and, from the event's place, which top-level suites had ended by then. `SPECIFICATION.md` § Outcomes and durations decides from these facts and the run's other events whether a suite, scope or test that never ran is *not run* or aborted. The library takes from each `testClassNotRun` event a test class that the run did not run.
+  - The library takes two facts from the `haltedOnFailure` event: that the run halted on a failure and, from the event's place, what had started and which top-level suites had ended by then. `SPECIFICATION.md` § Outcomes and durations decides from these facts and the run's other events whether a suite, scope or test that never ran is *not run* or aborted. The library takes from each `testClassNotRun` event a test class that the run did not run.
   - The library takes how the run ended from the first closing run event assigned to the run: `RunCompleted`, `RunStopped` or `RunAborted`. Where none arrived, it takes it from the first `runEnded` event. A run whose event stream ends with none of these events does not finish (`.docs/ubiquitous-language.md` **Does not finish**), as where its process dies.
-  - The library takes the run's own state from whichever run events arrived (`ARCHITECTURE-MODULES.md` § Consolidation library, Consolidation state). A stream with the `runEnded` event but no run events is valid. That run has how it ended and none of the state the run events carry.
+  - The library takes the run's own state from whichever run events arrived (`ARCHITECTURE-MODULES.md` § Consolidation library, Consolidated test result state). A stream with the `runEnded` event but no run events is valid. That run has how it ended and none of the state the run events carry.
 
   How the event log carries events:
 
@@ -77,7 +78,7 @@ Part of [ARCHITECTURE.md](ARCHITECTURE.md).
         - Where a worker other than its fork group's first finds the group's queue empty, Mill's test queue starts no process for it. Such a worker is not a run.
         - Where `scalatest/test` has halted before a worker starts (`ARCHITECTURE-DATA-FLOW.md`), the worker has no process and no event log file. Such a worker is not a run, and does not give a failure.
         - Where a worker's future fails or its start throws, `scalatest/test` does both of these once the plugin stops capturing (above):
-          - attaches a failure that names the worker and holds its captured output to the worker's module, with `ModuleStateBuilder.addFailure` (§ The Mill plugin and the consolidation library);
+          - attaches a failure that names the worker and holds its captured output to the worker's module, with `ModuleResultStateBuilder.addFailure` (§ The Mill plugin and the consolidation library);
           - gives the library the worker's assigned test classes, which is not built yet (`ROADMAP.md` feature 8).
   - **Under `JsDom`,** the event log is framed lines in the launcher's stdout file (`decisions/architecture-test-event-log.md` "Under `JsDom`, a run's test event log is framed lines…"). The run writes each event as one line with the window's `console.log`, which jsdom forwards to Node's stdout.
     - A line is an event only if it begins with the frame: the framing prefix and the nonce of this evaluation of `scalatest/test`, both given by the runner argument, and the run's ID from the `runStarted` event. The event follows the frame. Every other line is ordinary output of the process (below).
@@ -116,8 +117,10 @@ An argument that carries the framing prefix and the nonce of this evaluation of 
 
 `RunEvent.decode(line)` takes one whole line of a run's test event log without its line end, and returns the event the line encodes. It uses core's decoder (`ARCHITECTURE-MODULES.md` § ScalaTest core, Codec), which the plugin, outside core's package, cannot call. Where the line cannot be decoded, it throws an exception naming the line and why.
 
-- A caller can read only `process` from a `RunEvent`: the PID and start time that a `runStarted` event gives, by which the plugin watches the run's process (§ The emitter and the Mill plugin, "The end of a run's event stream"). Every other event has none.
-- Event log reading decodes each line, then adds the event to the run with `RunStateBuilder.add`.
+- A caller can read two facts from a `RunEvent`:
+  - `process`: the PID and start time that a `runStarted` event gives, by which the plugin watches the run's process (§ The emitter and the Mill plugin, "The end of a run's event stream"). Every other event has none.
+  - `canFailANode`: true where the event reports that a test, suite or run did not complete normally. Such an event can still fail nothing, so a caller reads what has failed from the state (Read, below).
+- Event log reading decodes each line, then adds the event to the run with `RunResultStateBuilder.add`.
 
 ### Record
 
@@ -129,51 +132,39 @@ The caller records a consolidation through three builders, one for each of the r
   - The caller adds a stream's unterminated last line once that stream ends, so a process that dies keeps its last line (`SPECIFICATION.md` R-097a).
 - A failure is given as its message. A node keeps its failures, and its output, in the order in which they were added.
 
-**`ConsolidationStateBuilder`** records the root:
+**`ConsolidatedTestResultStateBuilder`** records the root:
 
-- `ConsolidationStateBuilder.start(buildTool, now)` starts a consolidation.
+- `ConsolidatedTestResultStateBuilder.start(buildTool, now)` starts a consolidation.
   - `buildTool` is the name and version of the build tool that started the runs. Whether that version is supported, and the warning to show where it is not, are not built yet (`ROADMAP.md` feature 6).
   - `now` is the caller's clock. The library reads it for the start and end times of the root and of each module. No test event log holds those times.
 - `add(selector)` adds a module selector, with the test modules it resolved to.
-- `module(name)` returns the module's `ModuleStateBuilder`, adding the module where it does not exist yet.
+- `module(name)` returns the module's `ModuleResultStateBuilder`, adding the module where it does not exist yet.
 - `add(line)` and `addFailure(message)` attach output or a failure to the root (R-156, R-098e).
   - `scalatest/test` attaches to the root each root failure (`.docs/ubiquitous-language.md` **Root failure**). One is either nested evaluation (`ARCHITECTURE-DATA-FLOW.md`) throwing. Another is a module's task failing after the module ended without failing (R-184).
   - `scalatest/test` attaches an exception that a nested evaluation throws only where `scala.util.control.NonFatal` matches the exception. Any other exception escapes `scalatest/test`.
-- `onFailure(function)` gives the library a function to call at each failure recorded in the consolidation from then on. A function given to `onFailure` replaces any function given earlier.
-  - The library calls the function after a failure is attached to the root. It also calls the function after each of these changes to a module, where the change leaves the module failed:
-    - a failure is attached to the module or to a run of it;
-    - an event reports that a test, suite or run of the module did not complete normally;
-    - the module or a run of it ends.
-  - The library can call the function more than once for one failure.
-  - Neither `ModuleStateBuilder.endedByFatalError` nor `ConsolidationStateBuilder.end()` calls the function, although each can fail a module.
-  - The call is on the thread that made the change, so several threads can call the function at once.
-  - The call holds no lock of the consolidation, so the function can read and write the consolidation.
-  - The function must allow for a nested call: where the function itself makes a change listed above, the library calls it again before the first call has returned.
-  - The function must not throw, and must not wait for a test worker or a Mill task.
-  - Under `--halt-on-failure`, `scalatest/test` halts when this function is called (`ARCHITECTURE-DATA-FLOW.md`; R-185).
 - `addToModuleOrRoot(name, line)` attaches a line of output to the module, adding the module where it does not exist yet, or to the root where the module has ended (R-173). Checking whether the module has ended and attaching the line are one step, so the module cannot end between them.
 - `end()` records the root's end time. It throws where the consolidation has already ended. It does not wait for a module or run, end one or write any output. A module or run that is still open is then aborted with reason *not ended* (R-183).
   - `scalatest/test` ends the consolidation once its nested evaluations have returned or thrown and its output capture has stopped, and writes its human-readable and JSON output after that (R-027).
 
-**`ModuleStateBuilder`** records one module. A module that has been added appears in every output, even where it has no run, except that the human-readable output leaves out a module whose outcome is `NoTestsMatched`.
+**`ModuleResultStateBuilder`** records one module. A module that has been added appears in every output, even where it has no run, except that the human-readable output leaves out a module whose outcome is `NoTestsMatched`.
 
 - `start()` and `end()` record the module's start and end times, which the human-readable output's durations (`d`) and the JSON output (`../../mill-plugin/consolidated.schema.json` `$defs/module`, `startedAt` and `endedAt`) show. A run that is still open when its module ends is aborted with reason *not ended* (R-183).
   - `scalatest/test` starts a module just before it starts the module's test processes, and ends the module once the last of those processes has ended. It ends a module that has no test class to run without starting it, so that module has no start time.
 - `failedToStart(message)` attaches the failure that stopped the module's tests, and ends the module without a start time (R-098e). It throws where the module has started.
 - `endAsNotRun()` ends as *not run* a module whose tests the caller never started. The module then has no start time and no failure. The library, not the caller, gives the reason, *halt on failure* (R-186). The call throws where the module has started or has a failure.
 - `addTestClassesNotRun(classes)`, which is `private[scalatest]`, adds the test classes of the module that are *not run*, before the caller ends the module. The library, not the caller, gives the reason, *halt on failure* (R-186). The call throws where the module has not started.
-- `endedByFatalError(message)` attaches a fatal error's failure to the module and ends the module, whether or not the module has started. The Mill plugin calls `endedByFatalError` where running the module's tests throws a fatal error (`ARCHITECTURE-DATA-FLOW.md`) or a `LinkageError`, and then rethrows the error.
 - `noTestsMatched()` records that no tests matched in a module that gives no test result where `scalatest/test` was given a filter argument (`.docs/ubiquitous-language.md` **Filter argument**). The module may have started, and may have runs. The call does not end the module.
-- `addRun(worker)` adds a run, and returns its `RunStateBuilder`. The worker is optional: the position of its fork group among the groups the module's `testForkGrouping` gives, and its index within that fork group. The library numbers the module's runs from these two values (`../../mill-plugin/consolidated.schema.json` `$defs/run`, `number`).
+- `addRun(worker)` adds a run, and returns its `RunResultStateBuilder`. The worker is optional: the position of its fork group among the groups the module's `testForkGrouping` gives, and its index within that fork group. The library numbers the module's runs from these two values (`../../mill-plugin/consolidated.schema.json` `$defs/run`, `number`).
   - The Mill plugin takes the position from its own enumeration of the module's `testForkGrouping`. It takes the worker index from the index under which it starts the worker, which Mill's folder name `worker-<i>` carries; a fork group's only worker has index 0.
   - The Mill plugin adds a worker's run once the worker's event log file exists.
 - `add(line)` attaches output to the module (R-097b). The caller attaches this way the output of a runner that is not a run, such as Mill's discovery runner. Such a runner does not add a node (R-072a).
 - `addFailure(message)` attaches a failure to the module (R-155). The caller attaches this way each failure that it can attribute to the module but not to a run:
   - a fork group failing to lay out, or the failure of a runner that is not a run;
   - a worker's start throwing or its future failing, where no run existed in the worker;
-  - a process that ended before any run existed in it. The failure names the process's worker, says that it ended before its run started and holds the output captured from its stdout and stderr (R-097b). Several workers' output would otherwise be mixed on the module's node.
+  - a process that ended before any run existed in it. The failure names the process's worker, says that it ended before its run started and holds the output captured from its stdout and stderr (R-097b). Several workers' output would otherwise be mixed on the module's node;
+  - a fatal error (`ARCHITECTURE-DATA-FLOW.md`) or a `LinkageError` that running the module's tests throws. The Mill plugin then ends the module and rethrows the error.
 
-**`RunStateBuilder`** records one run:
+**`RunResultStateBuilder`** records one run:
 
 - `add(event)` adds the next event of the run's event stream, as the test event log is decoded.
 - `add(line)` adds the next line captured from the stdout and stderr of the run's processes, in the order the caller read them (R-097a).
@@ -184,9 +175,9 @@ The caller records a consolidation through three builders, one for each of the r
 
 ### Read
 
-`ConsolidationStateBuilder.state` returns the consolidation state (`.docs/ubiquitous-language.md` **Consolidation state**) as a `ConsolidationState`: an immutable snapshot of everything recorded up to then. A caller can read it at any time, before or after the consolidation ends. Reading takes no lock, and does not wait for a write in progress (`decisions/architecture-library-and-modules.md` "The library gives its whole state as an immutable snapshot…").
+`ConsolidatedTestResultStateBuilder.state` returns the consolidated test result state (`.docs/ubiquitous-language.md` **Consolidated test result state**) as a `ConsolidatedTestResultState`: an immutable snapshot of everything recorded up to then. A caller can read it at any time, before or after the consolidation ends. Reading takes no lock, and does not wait for a write in progress (`decisions/architecture-library-and-modules.md` "The library gives its whole state as an immutable snapshot…").
 
-- Every node gives its `outcome`, an optional `NodeOutcome`; whether it `failed` (R-046c); its `duration`; and `hasTestResult`, which is whether a test result (`.docs/ubiquitous-language.md` **Test result**) was reported in it or below it.
+- Every node gives its `outcome`, an optional `NodeResultState`; whether it `failed` (R-046c); its `duration`; and `hasTestResult`, which is whether a test result (`.docs/ubiquitous-language.md` **Test result**) was reported in it or below it.
 - The root, each module and each run give `complete`, which is whether the node has ended. The root's `complete` and `failed` are independent of each other.
 - The root and each module give `attachments`, the failures and output attached to that node. A run gives its `failures` and `output`.
 - The root gives its `modules`, ordered by name, and each module gives its `runs`, in number order.
@@ -194,6 +185,7 @@ The caller records a consolidation through three builders, one for each of the r
 
 `scalatest/test` reads the state:
 
+- under `--halt-on-failure`, until it has halted, for whether a module `failed`: after each event that can fail a node, after each test worker's end and after the module's end (`ARCHITECTURE-DATA-FLOW.md`; R-185);
 - once a module's workers have ended, or where the module has no test class to run, for whether the module `failed` and whether it `hasTestResult` (`ARCHITECTURE-MODULES.md` § Mill plugin, `scalatest/test`);
 - once a module's workers have ended and `scalatest/test` has halted, for the test classes that each of the module's runs did not run (`ARCHITECTURE-DATA-FLOW.md`);
 - as a module's task ends, for whether the module `failed`, in which case the task fails;
@@ -207,7 +199,7 @@ What Mill's test-runner subprocess call returns affects whether `scalatest/test`
 
 ### Write
 
-A `ConsolidatedWriter` is a function that takes a `ConsolidationState` and writes it. It takes any state, whether or not the consolidation has ended, and takes no lock of the consolidation's. The library has two:
+A `ConsolidatedWriter` is a function that takes a `ConsolidatedTestResultState` and writes it. It takes any state, whether or not the consolidation has ended, and takes no lock of the consolidation's. The library has two:
 
 - `HumanReadableWriter`, given the formatting and filtering characters of the `-o` or `-f` that names its output (R-138, R-139). It hands its `Writer` one line per call, without a line terminator;
 - `JsonWriter`, given the filtering characters of the `-fJ` that names its output. It takes no formatting characters. It hands its `Writer` the text in pieces of bounded length, so the whole text is never in memory. A piece can end anywhere in a line, but never inside a surrogate pair.
@@ -219,4 +211,4 @@ The caller implements the trait `Writer`, which takes the text and puts it on st
 
 ### Version
 
-`ConsolidationState.scalaTestVersion` is the version of `com.edc:scalatest-core_3` the library was built at, which the JSON output writes as `scalaTestVersion` (`../../mill-plugin/consolidated.schema.json` `$defs/root`). `scalatest/test` compares it with the version of `com.edc:scalatest-core_3` each selected module resolves (`ARCHITECTURE-DATA-FLOW.md`).
+`ConsolidatedTestResultState.scalaTestVersion` is the version of `com.edc:scalatest-core_3` the library was built at, which the JSON output writes as `scalaTestVersion` (`../../mill-plugin/consolidated.schema.json` `$defs/root`). `scalatest/test` compares it with the version of `com.edc:scalatest-core_3` each selected module resolves (`ARCHITECTURE-DATA-FLOW.md`).

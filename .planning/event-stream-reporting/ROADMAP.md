@@ -21,11 +21,11 @@ Builds on features 2 and 3, and on [Failed nodes](https://github.com/jamesgorman
 Enables:
 
 - `SPECIFICATION.md` R-102 (a run that loses one of its processes), R-095a (suites, scopes and tests of a run that does not finish; test classes no run reported; test classes a stopped run never ran), R-130c and R-105 (test classes no run reported), R-106c (on a run that does not finish), R-073, R-097b (a process that ended before any run existed in it), R-144 (a run whose worker died)
-- `ARCHITECTURE-MODULES.md` § Consolidation library (Consolidation state: a run that loses one of its processes; R-095a's test classes that no run reported), `ARCHITECTURE-MODULES.md` § Mill plugin (`scalatest/test`: compiles each module's test manifest; Test manifest, on the JVM), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (a `processFolder` without an event log file is a worker in which no run existed), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Record: `RunStateBuilder.addAssigned`, for the test classes a run's process was assigned; the test classes assigned to a process that ended before any run existed in it, and those left in a fork group's queue where `scalatest/test` has not halted), `ARCHITECTURE-DATA-FLOW.md` (the module's test classes, on the JVM; failure path)
+- `ARCHITECTURE-MODULES.md` § Consolidation library (Consolidated test result state: a run that loses one of its processes; R-095a's test classes that no run reported), `ARCHITECTURE-MODULES.md` § Mill plugin (`scalatest/test`: compiles each module's test manifest; Test manifest, on the JVM), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (a `processFolder` without an event log file is a worker in which no run existed), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Record: `RunResultStateBuilder.addAssigned`, for the test classes a run's process was assigned; the test classes assigned to a process that ended before any run existed in it, and those left in a fork group's queue where `scalatest/test` has not halted), `ARCHITECTURE-DATA-FLOW.md` (the module's test classes, on the JVM; failure path)
 
 Settles:
 
-- Whether a suite that has no events, and that a run was to execute, is written inside that run's node or as a child of its module (R-095a). A test class that no worker took is a child of its module (`ARCHITECTURE-MODULES.md` § Consolidation library, Consolidation state).
+- Whether a suite that has no events, and that a run was to execute, is written inside that run's node or as a child of its module (R-095a). A test class that no worker took is a child of its module (`ARCHITECTURE-MODULES.md` § Consolidation library, Consolidated test result state).
 - How *incomplete* is reported, and which of today's aborted nodes it covers.
 - Whether an assigned test class that a ScalaTest argument such as `-m` or `-w` keeps from running counts as scheduled to be run, and so is shown as not run (R-095a).
 - How a module records the output captured from the stdout and stderr of a process that ended before any run existed in it (R-097b).
@@ -46,7 +46,7 @@ Progress output is written while the runs execute, as new data reaches it. It re
 - on stdout, with no `-o` or with `P` on `-o`: through the Mill logging of `scalatest/test`, redrawn in place where it can be;
 - in the file `-fP <path>` names.
 
-The plugin has `P` in its arguments and in the `Scalatest` builder, but its parser and writers are stubs until this feature is built. The plugin's `ProgressWriters`, which `scalatest/test` gives the consolidation state after each module's tests, is the seam for this feature's writers.
+The plugin has `P` in its arguments and in the `Scalatest` builder, but its parser and writers are stubs until this feature is built. The plugin's `ProgressWriters`, which `scalatest/test` gives the consolidated test result state after each module's tests, is the seam for this feature's writers.
 
 Builds on features 5, 8 and 16.
 
@@ -213,7 +213,7 @@ Enables:
 
 - `SPECIFICATION.md` R-157, R-158, § Scope (supported Mill releases)
 - `../../mill-plugin/consolidated.schema.json` `$defs/root` (a key recording whether the running Mill release is supported, which the schema does not yet carry)
-- `ARCHITECTURE-MODULES.md` § Mill plugin (integration tests under Mill's testkit), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Record, `ConsolidationStateBuilder.start`: support status and warning)
+- `ARCHITECTURE-MODULES.md` § Mill plugin (integration tests under Mill's testkit), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Record, `ConsolidatedTestResultStateBuilder.start`: support status and warning)
 
 Settles:
 

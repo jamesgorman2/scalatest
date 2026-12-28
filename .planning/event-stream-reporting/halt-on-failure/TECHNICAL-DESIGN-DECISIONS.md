@@ -2,20 +2,20 @@
 
 The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 
-## The consolidation library calls a function of the plugin at each failure recorded in it.
+## The plugin signals each failure itself, after its own write to the consolidation.
 
 **Alternatives**
 
-- Polling the consolidation's state on a timer learns of a failure late, and derives the whole state on every poll.
-- Having the plugin watch each run's events for failures repeats the library's rule of what fails, and misses failures that no event reports.
-- A library that calls the function only once must also handle a function given late, and must judge the whole consolidation at each write to know which failure is the first.
-- A class in the plugin that owns whether `scalatest/test` has halted, and that other classes register with, adds a step between each failure and the class that acts on it.
+- A function that the library calls at each failure puts a halting policy, a separate write for fatal errors and the handling of the plugin's own exceptions into the library, all for its one caller.
+- Wrapping the library's builders, so that every write signals, hides the signal inside a write and must forward every other operation.
+- Polling the state on a timer learns of a failure late.
+- Judging each run's events alone repeats the library's rule of what fails, and misses failures that no event reports.
 
-**Reasoning** The library already owns the rule of what fails a node, and every failure of a run or a test worker is recorded in it as the failure happens. The class that starts the modules' tests ignores every call after the first, so the library does not have to count them.
+**Reasoning** The plugin makes every write that can fail a node, so it already knows when to look for a failure. The library still decides what has failed, because the plugin reads that from the state.
 
-**Costs** The library's public builder gains a callback, which runs plugin code on whichever thread recorded the failure.
+**Costs** New plugin code that records a failure can omit the signal. The read as the module ends, or the failure of the module's Mill task, then halts `scalatest/test` late.
 
-**Settled by** per conversation
+**Settled by** [`--halt-on-failure` - Halt from the plugin, not from the library's callback](https://github.com/jamesgorman2/scalatest/issues/484).
 
 ---
 
@@ -103,5 +103,21 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 **Costs** The event log's format gains a second consolidator event that most runs never write.
 
 **Settled by** [`--halt-on-failure`](https://github.com/jamesgorman2/scalatest/issues/454).
+
+---
+
+## The results of a nested path-trait suite that never started are recorded as its top-level suite ends.
+
+**Alternatives**
+
+- Starting such suites in spite of the stop misses each one that a user's `runNestedSuites` override runs, and can run the tests of new instances after the failure.
+- Recording the results as the structure is read lets a failed one halt the run before the top-level suite has started.
+- Recording the results as the run halts races with the tests that are still running on other threads.
+
+**Reasoning** ScalaTest has run these tests before the top-level suite starts, so their results are part of what happened, whatever keeps the suite from starting. Only as the top-level suite ends is it known which nested suites never started.
+
+**Costs** The results are lost where the worker dies, or the event log ends, before the top-level suite ends. They come from the instance whose structure was read, which for a suite that takes a config map is one built with an empty config map.
+
+**Settled by** [`--halt-on-failure` - Record the tests that ran in a nested path-trait suite](https://github.com/jamesgorman2/scalatest/issues/486).
 
 ---

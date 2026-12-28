@@ -115,7 +115,7 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 
 The requirements below use these terms:
 
-- A suite, scope or test *ran* where an event that ScalaTest sends to its reporters reports it or a node below it.
+- A suite, scope or test *ran* where an event that ScalaTest sends to its reporters, the emitter included, reports it or a node below it. Where a suite did not start because its run had halted on a failure, the suite ran only where one of its own tests ran. A test of a suite nested in it does not count. ScalaTest can run a suite's tests before the suite starts, as it does for its path traits.
 - A run *has had a failure* once it has reported a failed or canceled test, or an aborted suite, or once its test event log has ended although the run has not.
 - A run *halts on a failure* where `--halt-on-failure` is given and the run's test event log records that the run stopped at its first failure. A run that a suite had stopped before then does not halt on a failure.
 - A test is *ignored* where its suite marks it as ignored, whether or not the run reaches the test. An ignored test has the outcome ignored.
@@ -279,7 +279,7 @@ Requirements:
 - R-106c Human-readable output prints every module, suite, scope and test of the node tree, except:
   - where a filtering character removes nodes
   - where a module has the outcome *no tests matched*, neither the module nor any node below it is printed
-  - where a suite or scope is reported as aborted or *not run* and none of its children ran, no node below it is printed
+  - where a suite or scope is reported as aborted or *not run* and no node below it ran, no node below it is printed
 - R-106d Human-readable output prints the outcome and outcome message of each node that it prints.
 - R-106e Human-readable output prints the output attached to each node that it prints, less what the filtering characters given omit
 - R-106f Human-readable output prints in colour, unless the `w` formatting character is given

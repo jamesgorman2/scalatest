@@ -18,8 +18,8 @@ On the JVM, the suite matchers that remain, and the test matchers attached to th
 
 Where a module has no test class to run, `scalatest/test` does not start any test process of the module on any runtime (`SPECIFICATION.md` R-174). Where a module gives no test result (`SPECIFICATION.md` § Running the tests) and has not failed for another reason, `scalatest/test`:
 
-- records this with `ModuleStateBuilder.noTestsMatched` (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record), where it was given a filter argument (`.docs/ubiquitous-language.md` **Filter argument**; R-098e);
-- otherwise attaches a failure to the module with `ModuleStateBuilder.addFailure` (R-178).
+- records this with `ModuleResultStateBuilder.noTestsMatched` (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record), where it was given a filter argument (`.docs/ubiquitous-language.md` **Filter argument**; R-098e);
+- otherwise attaches a failure to the module with `ModuleResultStateBuilder.addFailure` (R-178).
 
 `scalatest/test` then ends the module. It decides this for each module on its own, once it knows that the module has no test class to run or once the module's last test process has ended, so no module waits for another (R-056b).
 
@@ -59,13 +59,13 @@ Before any test starts, `scalatest/test` checks each selected JVM test module. I
   - A `testArgsDefault` argument that core's argument parser rejects counts as one that ScalaTest does not recognise (R-162; `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library).
   - The failure names each refused module, and the first argument in the module's `testArgsDefault` that the parser does not recognise or rejects.
   - `scalatest/test` refuses a module even where another module's check failed, and the failure then names that other module too.
-- Otherwise, `scalatest/test` gives each module whose check failed that failure with `ModuleStateBuilder.failedToStart`, which ends the module, and runs none of that module's tests.
+- Otherwise, `scalatest/test` gives each module whose check failed that failure with `ModuleResultStateBuilder.failedToStart`, which ends the module, and runs none of that module's tests.
 
 Unless it has halted (below), `scalatest/test` then runs the tests in a second nested evaluation of its own, with fail-fast off unless `--halt-on-failure` is given (below), over every selected module except those whose check failed (`decisions/architecture-running-tests.md` "`scalatest/test` runs every selected module's tests in one nested evaluation of its own…"). On the JVM, each such module's tests run in an anonymous task `scalatest/test` builds for the module, downstream of only that module's inputs (`decisions/architecture-running-tests.md` "Inside the nested evaluation, each selected JVM test module's tests run in an anonymous task…"). On Scala.js and Native, each selected module's tests are to run in the module's own Mill test task (`ROADMAP.md` features 11 to 13). On every runtime, where a task upstream of the task that runs a module's tests fails, the nested evaluation never runs the task that runs the module's tests.
 
 Where the task that runs a module's tests itself fails, what `scalatest/test` does depends on the module's state (`SPECIFICATION.md` R-184):
 
-- where the module has not ended, it gives the module the failure with `ModuleStateBuilder.failedToStart`;
+- where the module has not ended, it gives the module the failure with `ModuleResultStateBuilder.failedToStart`;
 - where the module has ended without failing, it attaches the failure to the root, naming the module, and the module keeps its outcome;
 - where the module has ended and has failed, it attaches nothing, because the task fails wherever its module has failed.
 
@@ -78,14 +78,14 @@ A module's tests did not start where:
 
 Where the second nested evaluation throws, the other modules' tests still run, except those that have not started when `scalatest/test` halts (below): `mill.exec.Execution` in Mill 1.3.1 waits for every other task to finish, and only then rethrows.
 
-`scalatest/test` calls `ModuleStateBuilder.failedToStart` (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record) to end each module that it has neither started nor ended, except where a nested evaluation returned and the module's tests did not start because `scalatest/test` had halted (below). It gives the call:
+`scalatest/test` calls `ModuleResultStateBuilder.failedToStart` (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record) to end each module that it has neither started nor ended, except where a nested evaluation returned and the module's tests did not start because `scalatest/test` had halted (below). It gives the call:
 
 - the module's own failure, such as the failure of a task upstream of the module's tests, where the second nested evaluation returned and its results contain that failure;
 - where either nested evaluation threw, the failure `the tests did not run, because of a failure attached to the root`. Mill does not give any results where its evaluation throws, so a module whose own compile failed gets this failure too.
 
 Where `--halt-on-failure` is given, `scalatest/test` halts (`SPECIFICATION.md` R-185) at the first of these, and a later one changes nothing:
 
-- The consolidation library records a failure, and calls a function that the plugin gave it (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record). `scalatest/test` therefore halts when a run reports a failed test, not when the module's task ends.
+- The plugin records something that fails a module, such as an event that reports a failed test, or the end of a test worker that died. The plugin reads from the consolidation library that the module has failed (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Read). `scalatest/test` therefore halts when a run reports a failed test, not when the module's task ends.
 - The first nested evaluation has returned, at least one module's check failed, and `scalatest/test` does not refuse any module (above).
 - A task of the second nested evaluation fails, such as a compile upstream of a module's tests. The plugin learns of the failure as the task ends, through Mill's prompt (`ARCHITECTURE-EXTERNAL-SYSTEMS.md`), but does not learn which task failed. It still records the module's own failure from the nested evaluation's results.
 
@@ -114,7 +114,7 @@ What did not start is recorded:
 
 - Each module whose tests did not start because `scalatest/test` had halted is ended as *not run*, with no start time and no failure (R-186), except where the nested evaluation threw before Mill started the module's task. Mill then gives no results, so the plugin cannot tell a module that did not start for that reason from a module whose own upstream task failed. Such a module gets the failure above that names the root.
 - Once the workers of a module that started have ended, the plugin records as *not run* (R-186) each of the module's test classes that did not run. A test class did not run where the run of every started worker that took it recorded the class as not run. A class that no started worker took meets this condition. In this rule, a worker took each class that its claim files name (`ARCHITECTURE-MODULES.md` § Mill plugin, Test manifest) or, for a batch worker, each class in its list. The files that the plugin deleted do not decide this, because on Windows a worker's claim files can name a class whose file the plugin deleted.
-- Each suite, scope and test that a failed test class did not start is *not run* too, where the run recorded that it halted on that failure (R-186). The consolidation library finds these suites, scopes and tests from the run's event stream.
+- Each suite, scope and test of a failed test class that neither started nor ran is *not run* too, where the run recorded that it halted on that failure (R-186). The consolidation library finds these suites, scopes and tests from the run's event stream. A nested suite whose tests ran before the suite could start is shown with their results (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin, item 3).
 
 ```mermaid
 flowchart LR
@@ -158,15 +158,15 @@ flowchart LR
   OCAP -- "output neither captured nor dropped" --> CON
   CMD -- "module selectors, each run's module and worker, whether each worker wrote its result, failures for each run, output and failures for each module, modules not started, modules in which no tests matched, failures for the root, Mill's name and version, a clock, when each module and the consolidation start and end" --> LIB
   CMD -. "feature 8: test classes each process was assigned, test classes left in a queue" .-> LIB
-  LIB -- "halt on failure: that a failure was recorded" --> CMD
+  LIB -- "halt on failure: which events can fail a node, and that a module has failed" --> CMD
   NT -- "halt on failure: that a task of the second nested evaluation failed, through Mill's prompt" --> CMD
   CMD -- "halt on failure: deletes the unclaimed class files; the argument that makes a worker halt" --> TASK
   CMD -- "halt on failure: modules and test classes not run" --> LIB
-  LIB -- "runner argument; consolidation state; the version the library was built at" --> CMD
-  CMD -- "consolidation state, once the consolidation has ended" --> WR
+  LIB -- "runner argument; consolidated test result state; the version the library was built at" --> CMD
+  CMD -- "consolidated test result state, once the consolidation has ended" --> WR
   WR -- "human-readable" --> LOG --> CON[Console]
   WR -- "human-readable and JSON" --> OUT["Files the arguments of scalatest/test name"]
-  CMD -. "feature 9: consolidation state, while the runs execute" .-> PR["The plugin's progress writers"]
+  CMD -. "feature 9: consolidated test result state, while the runs execute" .-> PR["The plugin's progress writers"]
   PR -. "progress summary, redrawn in place" .-> LOG
   PR -. "progress" .-> OUT
 ```
