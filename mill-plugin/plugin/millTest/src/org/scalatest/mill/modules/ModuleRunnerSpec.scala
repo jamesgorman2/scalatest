@@ -5,10 +5,10 @@ import mill.api.Logger
 import mill.api.Result
 import mill.api.Task
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
-import org.scalatest.consolidation.testresults.state.ModuleStateBuilder
-import org.scalatest.consolidation.testresults.state.NodeOutcome
-import org.scalatest.consolidation.testresults.state.NodeOutcome.NotRunReason
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
+import org.scalatest.consolidation.testresults.state.ModuleResultStateBuilder
+import org.scalatest.consolidation.testresults.state.NodeResultState
+import org.scalatest.consolidation.testresults.state.NodeResultState.NotRunReason
 import org.scalatest.matchers.should
 import org.scalatest.mill.InMemoryJvmTestModule
 import org.scalatest.mill.InMemoryJvmTestModule.Launch
@@ -112,7 +112,7 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
           })
           runHaltingOnFailure(failingModule, drainUntilOtherModuleEnds, threads)
 
-          (otherModule.state.outcome, otherModule.eventLogFiles) shouldBe ((Some(NodeOutcome.NotRun(NotRunReason.HaltOnFailure)), Nil))
+          (otherModule.state.outcome, otherModule.eventLogFiles) shouldBe ((Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure)), Nil))
         }
       }
     }
@@ -139,12 +139,12 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
 /** @param runTests what the task of the module's tests does, given the module and whether `scalatest/test` has halted */
 private final class StubbedModule(val name: ModuleName, val moduleDirectory: os.Path)(
-    runTests: (ModuleStateBuilder, () => Boolean) => Result[Unit]
+    runTests: (ModuleResultStateBuilder, () => Boolean) => Result[Unit]
 ) extends RunnableModule {
 
   def tasks: Seq[Task[?]] = Seq.empty
 
-  def testRun(consolidation: ConsolidationStateBuilder, hasHalted: () => Boolean): Task[Unit] =
+  def testRun(consolidation: ConsolidatedTestResultStateBuilder, hasHalted: () => Boolean): Task[Unit] =
     Task.Anon { runTests(consolidation.module(name), hasHalted) }
 }
 

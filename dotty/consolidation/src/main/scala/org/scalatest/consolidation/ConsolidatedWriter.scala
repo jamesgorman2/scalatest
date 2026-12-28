@@ -1,8 +1,8 @@
 package org.scalatest.consolidation
 
-import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 
-type ConsolidatedWriter = ConsolidationState => Unit
+type ConsolidatedWriter = ConsolidatedTestResultState => Unit
 
 trait Writer {
   def print(flush: Boolean)(s: String): Unit

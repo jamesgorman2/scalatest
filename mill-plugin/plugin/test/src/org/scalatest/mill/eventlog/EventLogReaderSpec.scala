@@ -9,7 +9,7 @@ import org.scalatest.concurrent.ThreadSignaler
 import org.scalatest.concurrent.TimeLimits
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.RunProcess
-import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.events.MalformedTestEventLogException
 import org.scalatest.matchers.should
 import org.scalatest.mill.ConsolidationUnderTest
@@ -57,7 +57,7 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers with Tim
     def awaitEnd(): EventLogReader.Reading = failAfter(5.seconds)(reader.awaitEnd())
 
     /** The state once the worker and the reader have ended, and the run, if any, and the consolidation have been ended. */
-    def stateAfterEnd(): ConsolidationState = {
+    def stateAfterEnd(): ConsolidatedTestResultState = {
       reader.workerEnded()
       val reading = awaitEnd()
       reading.run.foreach(_.end())
@@ -65,7 +65,7 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers with Tim
       endConsolidation()
     }
 
-    def endConsolidation(): ConsolidationState = consolidationUnderTest.end()
+    def endConsolidation(): ConsolidatedTestResultState = consolidationUnderTest.end()
   }
 
   "An event log reader" when {

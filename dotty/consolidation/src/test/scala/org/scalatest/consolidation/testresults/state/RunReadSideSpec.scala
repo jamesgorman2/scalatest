@@ -23,13 +23,13 @@ final class RunReadSideSpec extends AnyWordSpec with should.Matchers with StateB
   private val addsSendsOnlyAMessage: Vector[String] =
     Vector(adderStructure, adderSuiteStarts, """test "adds": InfoProvided(message: "adding")""", adderSuiteCompletes, runCompletes)
 
-  private def stateAfterEndedRunOf(notations: String*): ConsolidationState = {
+  private def stateAfterEndedRunOf(notations: String*): ConsolidatedTestResultState = {
     val consolidation = started()
     runOfCoreGiven(consolidation, notations*).end()
     consolidation.state
   }
 
-  private def stateWhileAddingRunOf(notations: String*): ConsolidationState = {
+  private def stateWhileAddingRunOf(notations: String*): ConsolidatedTestResultState = {
     val consolidation = started()
     runOfCoreGiven(consolidation, notations*)
     consolidation.state
@@ -102,14 +102,14 @@ final class RunReadSideSpec extends AnyWordSpec with should.Matchers with StateB
   "A run that reported that it stopped" should {
     "stay stopped where a test it opened has no closing event" in {
       stateAfterEndedRunOf(adderStructure, adderSuiteStarts, """test "adds": TestStarting""", "run ended stopped").onlyRunOfCoreTest.outcome shouldBe
-        Some(NodeOutcome.Stopped)
+        Some(NodeResultState.Stopped)
     }
     "stay stopped where its worker then ended without writing its result" in {
       val consolidation = started()
       val run = runOfCoreGiven(consolidation, adderStructure, addsSucceeds, "run: RunStopped", "run ended stopped")
       run.workerEnded(wroteResult = false)
       run.end()
-      consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Stopped)
+      consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Stopped)
     }
   }
 

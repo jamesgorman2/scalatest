@@ -5,7 +5,7 @@ import org.scalatest.consolidation.testresults.state.ExecutionNode
 import org.scalatest.consolidation.testresults.state.Message
 import org.scalatest.consolidation.testresults.state.MessageKind
 import org.scalatest.consolidation.testresults.state.NodeKind
-import org.scalatest.consolidation.testresults.state.NodeOutcome
+import org.scalatest.consolidation.testresults.state.NodeResultState
 
 /**
  * An output filter, which omits one kind of node or message from the output of a [[HumanReadableWriter]] or a
@@ -49,10 +49,10 @@ enum OutputFilter(val character: Char) {
 
   private def nodeKindAndOutcome: Option[OutputFilter.NodeKindAndOutcome] =
     this match {
-      case SucceededTests => Some(OutputFilter.NodeKindAndOutcome(NodeKind.Test, NodeOutcome.Succeeded))
-      case IgnoredTests => Some(OutputFilter.NodeKindAndOutcome(NodeKind.Test, NodeOutcome.Ignored))
-      case PendingTests => Some(OutputFilter.NodeKindAndOutcome(NodeKind.Test, NodeOutcome.Pending))
-      case PendingScopes => Some(OutputFilter.NodeKindAndOutcome(NodeKind.Scope, NodeOutcome.Pending))
+      case SucceededTests => Some(OutputFilter.NodeKindAndOutcome(NodeKind.Test, NodeResultState.Succeeded))
+      case IgnoredTests => Some(OutputFilter.NodeKindAndOutcome(NodeKind.Test, NodeResultState.Ignored))
+      case PendingTests => Some(OutputFilter.NodeKindAndOutcome(NodeKind.Test, NodeResultState.Pending))
+      case PendingScopes => Some(OutputFilter.NodeKindAndOutcome(NodeKind.Scope, NodeResultState.Pending))
       case InfoMessages | MarkupMessages => None
     }
 
@@ -66,7 +66,7 @@ enum OutputFilter(val character: Char) {
 
 object OutputFilter {
 
-  private final case class NodeKindAndOutcome(kind: NodeKind, outcome: NodeOutcome) {
+  private final case class NodeKindAndOutcome(kind: NodeKind, outcome: NodeResultState) {
 
     def matches(node: ExecutionNode): Boolean = node.kind == kind && node.outcome.contains(outcome)
   }

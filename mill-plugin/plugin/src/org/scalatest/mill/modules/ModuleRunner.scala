@@ -2,7 +2,7 @@ package org.scalatest.mill.modules
 
 import mill.api.Logger
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 import org.scalatest.mill.arguments.HaltOnFailure
 import org.scalatest.mill.evaluation.{TaskEvaluator, TaskResult}
 import org.scalatest.mill.workers.TestQueueDrain
@@ -17,7 +17,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 private[mill] final class ModuleRunner(
   taskEvaluator:  TaskEvaluator,
-  consolidation:  ConsolidationStateBuilder,
+  consolidation:  ConsolidatedTestResultStateBuilder,
   haltOnFailure:  HaltOnFailure,
   testQueueDrain: TestQueueDrain = new TestQueueDrain(),
 ) {

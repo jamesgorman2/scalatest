@@ -2,11 +2,11 @@ package org.scalatest.consolidation.testresults.state
 
 import java.time.Instant
 import org.scalatest.consolidation.{ CapturedIO, ModuleName, RunEvent, Worker }
-import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
+import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 import org.scalatest.events.{ RunOutcome, TestClassName, TestEvent, TestEventLogEvent }
 
 /** Records one run of a module. */
-trait RunStateBuilder extends AddIO {
+trait RunResultStateBuilder extends AddIO {
 
   /**
    * Adds the run's next event, in the order in which the run wrote its events.
@@ -52,12 +52,12 @@ trait RunStateBuilder extends AddIO {
   private[scalatest] def addAssigned(classes: Iterable[TestClassName]): Unit
 }
 
-object RunStateBuilder {
+object RunResultStateBuilder {
 
   /** @param index the run's position among its module's runs, in the order in which they were added */
-  private[state] def from(recorder: Recorder, module: ModuleName, index: Int): RunStateBuilder = new Impl(recorder, module, index)
+  private[state] def from(recorder: Recorder, module: ModuleName, index: Int): RunResultStateBuilder = new Impl(recorder, module, index)
 
-  final class Impl private[state] (recorder: Recorder, module: ModuleName, index: Int) extends RunStateBuilder {
+  final class Impl private[state] (recorder: Recorder, module: ModuleName, index: Int) extends RunResultStateBuilder {
 
     def add(event: RunEvent): Unit = {
       val change: RecordedRun => RecordedRun = _.withEvent(event.decoded)
@@ -134,10 +134,10 @@ private[state] final case class RecordedRun(
     else
       RunStatus.Open
 
-  def state(number: RunNumber, status: RunStatus): RunState = {
+  def state(number: RunNumber, status: RunStatus): RunResultState = {
     val runSuites = RunSuites.of(events, status)
     val closing = events.closing
-    RunState(
+    RunResultState(
       TimeRange(events.startedAt, closing.map(_.at)),
       outcomeOf(status, runSuites),
       number,
@@ -167,26 +167,26 @@ private[state] final case class RecordedRun(
       !assigned.exists(suiteClasses.contains)
     }
 
-  private def outcomeOf(status: RunStatus, runSuites: RunSuites): Option[NodeOutcome] =
+  private def outcomeOf(status: RunStatus, runSuites: RunSuites): Option[NodeResultState] =
     outcomeWithoutFailures(status, runSuites)
-      .orElse(Option.when(failures.nonEmpty)(NodeOutcome.Aborted(AbortCause.FailureAttached)))
+      .orElse(Option.when(failures.nonEmpty)(NodeResultState.Aborted(AbortCause.FailureAttached)))
 
-  private def outcomeWithoutFailures(status: RunStatus, runSuites: RunSuites): Option[NodeOutcome] =
+  private def outcomeWithoutFailures(status: RunStatus, runSuites: RunSuites): Option[NodeResultState] =
     status match {
-      case RunStatus.NotEnded => Some(NodeOutcome.Aborted(AbortCause.NotEnded))
+      case RunStatus.NotEnded => Some(NodeResultState.Aborted(AbortCause.NotEnded))
       case RunStatus.Open     => abnormalEndingReported
-      case RunStatus.Ended    => abnormalEndingReported.orElse(abortCauseOnceEnded(runSuites).map(NodeOutcome.Aborted(_)))
+      case RunStatus.Ended    => abnormalEndingReported.orElse(abortCauseOnceEnded(runSuites).map(NodeResultState.Aborted(_)))
     }
 
   // A hand-written event stream can record how the run ended in a `RunEnded` with no `RunCompleted`, `RunStopped` or
   // `RunAborted` before it. A real one writes each `RunEnded` straight after one of those.
   private def ending: Option[RunOutcome] = reportedEnding.orElse(events.outcome)
 
-  private def abnormalEndingReported: Option[NodeOutcome] =
+  private def abnormalEndingReported: Option[NodeResultState] =
     ending.flatMap {
       case RunOutcome.Completed => None
-      case RunOutcome.Stopped   => Some(NodeOutcome.Stopped)
-      case RunOutcome.Aborted   => Some(NodeOutcome.Aborted(abortReported))
+      case RunOutcome.Stopped   => Some(NodeResultState.Stopped)
+      case RunOutcome.Aborted   => Some(NodeResultState.Aborted(abortReported))
     }
 
   private def abortReported: AbortCause =

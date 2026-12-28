@@ -6,11 +6,11 @@ import scala.concurrent.{ Await, ExecutionContext, Future }
 import scala.concurrent.duration.DurationInt
 import scala.util.{ Success, Try }
 import org.scalatest.consolidation.{ CapturedIO, ModuleName, ModuleSelector }
-import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
+import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
-final class ConsolidationStateBuilderSpec extends AnyWordSpec with should.Matchers with StateBuilders {
+final class ConsolidatedTestResultStateBuilderSpec extends AnyWordSpec with should.Matchers with StateBuilders {
 
   /** A clock that, once armed, tells `ending` that it is being read, then waits for `mayEnd` before it gives the time. */
   private final class ClockHoldingAnEnd extends (() => Instant) {
@@ -38,7 +38,7 @@ final class ConsolidationStateBuilderSpec extends AnyWordSpec with should.Matche
   }
 
   /** The lines attached to `core`, then those attached to the root. */
-  private def linesOf(consolidation: ConsolidationStateBuilder): (Vector[CapturedIO], Vector[CapturedIO]) = {
+  private def linesOf(consolidation: ConsolidatedTestResultStateBuilder): (Vector[CapturedIO], Vector[CapturedIO]) = {
     val state = consolidation.state
     (state.modules.filter(_.name == core).flatMap(_.attachments.output), state.attachments.output)
   }
@@ -73,7 +73,7 @@ final class ConsolidationStateBuilderSpec extends AnyWordSpec with should.Matche
       "be aborted with cause failure attached once a failure is attached" in {
         val consolidation = started()
         consolidation.addFailure("core.test did not compile")
-        consolidation.state.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.FailureAttached))
+        consolidation.state.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.FailureAttached))
       }
     }
 

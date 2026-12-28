@@ -8,10 +8,10 @@ import org.scalatest.concurrent.Signaler
 import org.scalatest.concurrent.ThreadSignaler
 import org.scalatest.concurrent.TimeLimits
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.ConsolidationState
-import org.scalatest.consolidation.testresults.state.NodeOutcome
-import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
-import org.scalatest.consolidation.testresults.state.RunStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
+import org.scalatest.consolidation.testresults.state.NodeResultState
+import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
+import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
 import org.scalatest.matchers.should
 import org.scalatest.mill.CapturedWorkerOutput.underRunOne
 import org.scalatest.mill.ConsolidationUnderTest
@@ -89,15 +89,15 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
 
     def readerThreads: Int = EventLogReaderThreads.countOf(eventLogFile)
 
-    def state: ConsolidationState = consolidationUnderTest.consolidation.state
+    def state: ConsolidatedTestResultState = consolidationUnderTest.consolidation.state
 
     def runsAdded: Int = state.modules.map(_.runs.size).sum
 
-    def runOutcomes: Seq[Option[NodeOutcome]] = state.modules.flatMap(_.runs).map(_.outcome)
+    def runOutcomes: Seq[Option[NodeResultState]] = state.modules.flatMap(_.runs).map(_.outcome)
 
     def outputWithoutSummaryLine: Seq[String] = consolidationUnderTest.outputWithoutSummaryLine
 
-    private def addCapturedRun(): RunStateBuilder = {
+    private def addCapturedRun(): RunResultStateBuilder = {
       val run = module.addRun(None)
       output.addTo(run)
       run
@@ -241,7 +241,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
       "tell the run so, aborting it" in {
         val fixture = new WorkerFixture(InMemoryEventLogFile.holding(completedRunThenUndecodableLine))
         fixture.runToEnd(Future.successful(WorkerExit.WithoutResult))
-        fixture.runOutcomes shouldBe Seq(Some(NodeOutcome.Aborted(AbortCause.NoWorkerResult)))
+        fixture.runOutcomes shouldBe Seq(Some(NodeResultState.Aborted(AbortCause.NoWorkerResult)))
       }
     }
 
@@ -255,7 +255,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
           "    *** RUN ABORTED ***",
           "      Could not run worker 0 of fork group 1: java.lang.IllegalStateException: claim log unreadable"
         )
-        fixture.runOutcomes shouldBe Seq(Some(NodeOutcome.Aborted(AbortCause.FailureAttached)))
+        fixture.runOutcomes shouldBe Seq(Some(NodeResultState.Aborted(AbortCause.FailureAttached)))
       }
     }
 

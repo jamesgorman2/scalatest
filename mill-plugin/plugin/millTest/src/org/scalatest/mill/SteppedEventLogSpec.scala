@@ -1,7 +1,7 @@
 package org.scalatest.mill
 
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.RunStateBuilder
+import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
 import org.scalatest.events.TestClassName
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
@@ -9,7 +9,7 @@ import scala.concurrent.duration.Duration
 
 final class SteppedEventLogSpec extends AnyFreeSpec with should.Matchers {
 
-  private def failureOfReading(eventLog: SteppedEventLog, addRun: () => RunStateBuilder)(test: => Unit): Option[Throwable] = {
+  private def failureOfReading(eventLog: SteppedEventLog, addRun: () => RunResultStateBuilder)(test: => Unit): Option[Throwable] = {
     @volatile var workerHasExited = false
     val reader = eventLog.reader(addRun, hasExited = () => workerHasExited)
     reader.start()

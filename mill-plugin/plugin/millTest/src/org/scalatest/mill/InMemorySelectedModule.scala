@@ -5,7 +5,7 @@ import mill.api.Result
 import mill.api.Task
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.Worker
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 import org.scalatest.events.TestClassName
 import org.scalatest.events.TestName
 import org.scalatest.mill.arguments.RunArguments
@@ -109,7 +109,7 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
 
     val moduleDirectory: os.Path = settings.moduleTestOutputRoot / name.value
 
-    def testRun(consolidation: ConsolidationStateBuilder, hasHalted: () => Boolean): Task[Unit] = {
+    def testRun(consolidation: ConsolidatedTestResultStateBuilder, hasHalted: () => Boolean): Task[Unit] = {
       val task: Task[Unit] = Task.Anon {
         compile()
         runTests(consolidation, runArguments, moduleDirectory, hasHalted)
@@ -120,7 +120,7 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
   }
 
   private def runTests(
-      consolidation: ConsolidationStateBuilder,
+      consolidation: ConsolidatedTestResultStateBuilder,
       runArguments: RunArguments,
       moduleDirectory: os.Path,
       hasHalted: () => Boolean

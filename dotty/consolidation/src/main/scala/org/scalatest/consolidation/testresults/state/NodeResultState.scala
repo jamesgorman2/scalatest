@@ -1,6 +1,6 @@
 package org.scalatest.consolidation.testresults.state
 
-import org.scalatest.consolidation.testresults.state.NodeOutcome.{ AbortCause, NotRunReason }
+import org.scalatest.consolidation.testresults.state.NodeResultState.{ AbortCause, NotRunReason }
 import org.scalatest.events.DecodedThrowable
 
 /**
@@ -8,7 +8,7 @@ import org.scalatest.events.DecodedThrowable
  *
  * Compare outcomes by pattern: an outcome that holds a `DecodedThrowable` is equal only to itself.
  */
-enum NodeOutcome {
+enum NodeResultState {
   case Succeeded
 
   /**
@@ -64,7 +64,7 @@ enum NodeOutcome {
     }
 }
 
-object NodeOutcome {
+object NodeResultState {
 
   enum NotRunReason {
 

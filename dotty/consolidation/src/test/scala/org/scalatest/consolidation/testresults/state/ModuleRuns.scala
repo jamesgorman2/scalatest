@@ -9,7 +9,7 @@ private[state] trait ModuleRuns { this: StateBuilders =>
        |  suite "CalculatorSuite", class "samples.CalculatorSuite"
        |    test "adds", label "- adds""""
 
-  def runOfModuleGiven(consolidation: ConsolidationStateBuilder, name: ModuleName, notations: String*): RunStateBuilder = {
+  def runOfModuleGiven(consolidation: ConsolidatedTestResultStateBuilder, name: ModuleName, notations: String*): RunResultStateBuilder = {
     val run = consolidation.module(name).addRun(None)
     runEventsOf(notations*).foreach(run.add)
     run
@@ -25,8 +25,8 @@ private[state] trait ModuleRuns { this: StateBuilders =>
       runCompletes
     )
 
-  def endedRunOfModuleWhereAddsEndedWith(consolidation: ConsolidationStateBuilder, name: ModuleName, closingEvent: String): Unit =
+  def endedRunOfModuleWhereAddsEndedWith(consolidation: ConsolidatedTestResultStateBuilder, name: ModuleName, closingEvent: String): Unit =
     runOfModuleGiven(consolidation, name, completedRunWhereAddsEndedWith(closingEvent)*).end()
 
-  def failedModuleNames(state: ConsolidationState): Vector[ModuleName] = state.modules.filter(_.failed).map(_.name)
+  def failedModuleNames(state: ConsolidatedTestResultState): Vector[ModuleName] = state.modules.filter(_.failed).map(_.name)
 }

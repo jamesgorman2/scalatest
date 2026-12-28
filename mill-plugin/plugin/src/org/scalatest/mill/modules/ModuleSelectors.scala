@@ -1,7 +1,7 @@
 package org.scalatest.mill.modules
 
 import org.scalatest.consolidation.ModuleSelector
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 import org.scalatest.mill.ScalatestCommandException
 import org.scalatest.mill.arguments.{HaltOnFailure, ModuleSelectorArgument}
 import org.scalatest.mill.evaluation.TaskEvaluator
@@ -27,7 +27,7 @@ private[mill] final case class ModuleSelectors(
    */
   def apply(
     taskEvaluator:        TaskEvaluator,
-    consolidationBuilder: ConsolidationStateBuilder,
+    consolidationBuilder: ConsolidatedTestResultStateBuilder,
   ): Either[ScalatestCommandException, SelectedModules] =
     resolve.map { resolvedSelectors =>
       resolvedSelectors.foreach(resolved => consolidationBuilder.add(resolved.toModuleSelector))

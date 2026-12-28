@@ -4,18 +4,18 @@ import org.scalatest.consolidation.HumanReadableWriter
 import org.scalatest.consolidation.JsonWriter
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.OutputFormatting
-import org.scalatest.consolidation.testresults.state.ConsolidationState
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
-import org.scalatest.consolidation.testresults.state.ModuleStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
+import org.scalatest.consolidation.testresults.state.ModuleResultStateBuilder
 
 private[mill] final class ConsolidationUnderTest {
 
-  val consolidation: ConsolidationStateBuilder = SelectedModulesConsolidation.start(Nil)
+  val consolidation: ConsolidatedTestResultStateBuilder = SelectedModulesConsolidation.start(Nil)
 
-  def module(name: ModuleName): ModuleStateBuilder = consolidation.module(name)
+  def module(name: ModuleName): ModuleResultStateBuilder = consolidation.module(name)
 
   /** Ends each module still open, as the module's own run does, then ends the consolidation. */
-  def end(): ConsolidationState = {
+  def end(): ConsolidatedTestResultState = {
     consolidation.state.modules.filterNot(_.complete).foreach(module => consolidation.module(module.name).end())
     consolidation.end()
     consolidation.state
@@ -42,7 +42,7 @@ private[mill] final class ConsolidationUnderTest {
     writer.lines
   }
 
-  private def endedState: ConsolidationState = {
+  private def endedState: ConsolidatedTestResultState = {
     val state = consolidation.state
     if (!state.complete) {
       throw new IllegalStateException("the consolidation has not ended")

@@ -2,7 +2,7 @@ package org.scalatest.mill.modules
 
 import org.scalatest.arguments.Arguments
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.matchers.should
 import org.scalatest.mill.ParsedScalaTestArguments
 import org.scalatest.mill.arguments.{SuiteMatcher, SuiteMatchers}
@@ -13,7 +13,7 @@ final class ModuleCheckSpec extends AnyWordSpec with should.Matchers {
 
   private val module = ModuleName("core.test")
 
-  private val pluginScalaTest = ResolvedDependency(Organization("com.edc"), ArtifactName("scalatest-core_3"), LibraryVersion(ConsolidationState.scalaTestVersion))
+  private val pluginScalaTest = ResolvedDependency(Organization("com.edc"), ArtifactName("scalatest-core_3"), LibraryVersion(ConsolidatedTestResultState.scalaTestVersion))
 
   private val scalaLibrary = ResolvedDependency(Organization("org.scala-lang"), ArtifactName("scala3-library_3"), LibraryVersion("3.3.8"))
 
@@ -31,7 +31,7 @@ final class ModuleCheckSpec extends AnyWordSpec with should.Matchers {
 
     "its runtime dependencies hold this fork's core at another version" should {
       "say the module does not test with this release, giving the core it holds" in {
-        val otherVersion = pluginScalaTest.copy(version = LibraryVersion(s"${ConsolidationState.scalaTestVersion}-other"))
+        val otherVersion = pluginScalaTest.copy(version = LibraryVersion(s"${ConsolidatedTestResultState.scalaTestVersion}-other"))
         runArguments(Nil, scalaLibrary, otherVersion) shouldBe
           Left(Seq(NotTestModuleReason.InvalidScalaTestVersion(module, Some(otherVersion))))
       }

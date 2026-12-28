@@ -1,12 +1,12 @@
 package org.scalatest.mill.modules
 
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 
 private[mill] final case class ModuleStartFailure(module: ModuleName, message: String) {
 
   /** End the module in the consolidation with this failure. */
-  def attachTo(consolidation: ConsolidationStateBuilder): Unit = consolidation.module(module).failedToStart(message)
+  def attachTo(consolidation: ConsolidatedTestResultStateBuilder): Unit = consolidation.module(module).failedToStart(message)
 
   def lines: Seq[String] = s"${module.displayName}:" +: message.linesIterator.map("  " + _).toSeq
 }

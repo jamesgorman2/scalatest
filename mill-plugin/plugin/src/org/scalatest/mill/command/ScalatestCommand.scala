@@ -2,7 +2,7 @@ package org.scalatest.mill.command
 
 import mill.api.*
 import org.scalatest.arguments.Arguments
-import org.scalatest.consolidation.testresults.state.{BuildTool, ConsolidationState, ConsolidationStateBuilder, NodeOutcome}
+import org.scalatest.consolidation.testresults.state.{BuildTool, ConsolidatedTestResultState, ConsolidatedTestResultStateBuilder, NodeResultState}
 import org.scalatest.mill.ScalatestCommandException
 import org.scalatest.mill.arguments.{ConsolidationArguments, TestArguments}
 import org.scalatest.mill.arguments.TestArguments.testAndSuiteFilterArgs
@@ -69,8 +69,8 @@ private[mill] final class ScalatestCommand(
       ()
     }
 
-  private def runTests(moduleSelectors: ModuleSelectors, testAndSuiteFilterArgs: Seq[String]): Either[ScalatestCommandException, ConsolidationState] = {
-    val consolidation = ConsolidationStateBuilder.start(buildTool, now)
+  private def runTests(moduleSelectors: ModuleSelectors, testAndSuiteFilterArgs: Seq[String]): Either[ScalatestCommandException, ConsolidatedTestResultState] = {
+    val consolidation = ConsolidatedTestResultStateBuilder.start(buildTool, now)
     val testsRun = outputCapture.root(consolidation) { capturingLogger =>
       moduleSelectors(taskEvaluator, consolidation).flatMap(_.runTests(capturingLogger))
     }
@@ -85,8 +85,8 @@ private[mill] final class ScalatestCommand(
     result
   }
 
-  private def requireMatchedTests(result: ConsolidationState, testAndSuiteFilterArgs: Seq[String]): Either[ScalatestCommandException, Unit] = {
-    val noTestsMatched = result.modules.nonEmpty && result.modules.forall(_.outcome.contains(NodeOutcome.NoTestsMatched))
+  private def requireMatchedTests(result: ConsolidatedTestResultState, testAndSuiteFilterArgs: Seq[String]): Either[ScalatestCommandException, Unit] = {
+    val noTestsMatched = result.modules.nonEmpty && result.modules.forall(_.outcome.contains(NodeResultState.NoTestsMatched))
     Either.cond(
       !noTestsMatched || result.attachments.failures.nonEmpty,
       (),
@@ -94,7 +94,7 @@ private[mill] final class ScalatestCommand(
     )
   }
 
-  private def failureOf(result: ConsolidationState, unwrittenFiles: Seq[OutputFileFailure]): Option[ScalatestCommandException] =
+  private def failureOf(result: ConsolidatedTestResultState, unwrittenFiles: Seq[OutputFileFailure]): Option[ScalatestCommandException] =
     Option.when(result.failed || unwrittenFiles.nonEmpty)(
       ScalatestCommandException.ConsolidationFailed(
         rootFailed = result.attachments.failures.nonEmpty,

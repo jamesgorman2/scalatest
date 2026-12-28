@@ -1,6 +1,6 @@
 package org.scalatest.mill
 
-import org.scalatest.consolidation.testresults.state.RunStateBuilder
+import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
 import org.scalatest.mill.eventlog.EventLogFile
 import org.scalatest.mill.eventlog.EventLogInput
 import org.scalatest.mill.eventlog.EventLogReader
@@ -54,8 +54,8 @@ private[mill] final class SteppedEventLog(threads: SteppedThreads) extends Event
    * Make the log's reader. The log learns that the reader has ended when its input is closed or, where `addRun` throws
    * before the log is opened, from here.
    */
-  def reader(addRun: () => RunStateBuilder, hasExited: () => Boolean): EventLogReader = {
-    def addRunOrEnd(): RunStateBuilder =
+  def reader(addRun: () => RunResultStateBuilder, hasExited: () => Boolean): EventLogReader = {
+    def addRunOrEnd(): RunResultStateBuilder =
       try {
         addRun()
       } catch {

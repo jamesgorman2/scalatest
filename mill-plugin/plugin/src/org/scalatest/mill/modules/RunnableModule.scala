@@ -2,7 +2,7 @@ package org.scalatest.mill.modules
 
 import mill.api.Task
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 
 /** A selected module whose check found that its tests can run. */
 private[mill] trait RunnableModule {
@@ -32,5 +32,5 @@ private[mill] trait RunnableModule {
    * @param consolidation the consolidation that takes the module's results
    * @param hasHalted     whether `scalatest/test` has halted
    */
-  def testRun(consolidation: ConsolidationStateBuilder, hasHalted: () => Boolean): Task[Unit]
+  def testRun(consolidation: ConsolidatedTestResultStateBuilder, hasHalted: () => Boolean): Task[Unit]
 }

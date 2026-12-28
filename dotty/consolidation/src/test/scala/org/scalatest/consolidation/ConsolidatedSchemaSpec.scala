@@ -1,7 +1,7 @@
 package org.scalatest.consolidation
 
 import org.scalatest.compatible.Assertion
-import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.consolidation.testresults.state.NodeKind
 import org.scalatest.events.TestRunPart
 import org.scalatest.matchers.should
@@ -10,7 +10,7 @@ import org.scalatest.wordspec.AnyWordSpec
 final class ConsolidatedSchemaSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns with JsonOutputs {
 
   private def jsonOutputHolding(moduleNode: String): String =
-    s"""{"kind":"root","scalaTestVersion":"${ConsolidationState.scalaTestVersion}","buildTool":{"name":"Mill","version":"1.3.1"},"moduleSelectors":[],"failed":false,"startedAt":1000,"endedAt":2000,"duration":1000,"contents":[$moduleNode]}"""
+    s"""{"kind":"root","scalaTestVersion":"${ConsolidatedTestResultState.scalaTestVersion}","buildTool":{"name":"Mill","version":"1.3.1"},"moduleSelectors":[],"failed":false,"startedAt":1000,"endedAt":2000,"duration":1000,"contents":[$moduleNode]}"""
 
   private def jsonOutputWhoseModuleContains(contentNode: String): String =
     jsonOutputHolding(s"""{"kind":"module","name":"core.test","failed":false,"endedAt":1500,"contents":[$contentNode]}""")

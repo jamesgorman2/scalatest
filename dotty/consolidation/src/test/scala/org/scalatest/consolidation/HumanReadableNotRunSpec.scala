@@ -1,6 +1,6 @@
 package org.scalatest.consolidation
 
-import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.events.RunOutcome
 import org.scalatest.events.TestClassName
 import org.scalatest.events.TestRunPart
@@ -9,7 +9,7 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class HumanReadableNotRunSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns {
 
-  private def linesUnderEveryFilteringCharacter(state: ConsolidationState): Vector[String] =
+  private def linesUnderEveryFilteringCharacter(state: ConsolidatedTestResultState): Vector[String] =
     humanReadableOutputWith(OutputFilter.values.toSeq*)(state).treeLines
 
   "The human-readable output in colour, under every filtering character" when {

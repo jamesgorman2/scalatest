@@ -2,7 +2,7 @@ package org.scalatest.mill.workers
 
 import mill.api.TaskCtx
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.{ConsolidationStateBuilder, ModuleState, ModuleStateBuilder, RunStateBuilder}
+import org.scalatest.consolidation.testresults.state.{ConsolidatedTestResultStateBuilder, ModuleResultState, ModuleResultStateBuilder, RunResultStateBuilder}
 import org.scalatest.events.TestClassName
 import org.scalatest.mill.arguments.{HaltOnFailure, RunArguments}
 import org.scalatest.mill.evaluation.ThrownException
@@ -31,17 +31,17 @@ import scala.util.control.NonFatal
  */
 private[mill] final class JvmTestModuleRunner(
   moduleName:     ModuleName,
-  consolidation:  ConsolidationStateBuilder,
+  consolidation:  ConsolidatedTestResultStateBuilder,
   workPlanner:    WorkPlanner,
   workerProvider: WorkPlan => WorkerProvider,
   runArguments:   RunArguments,
   workerCharset:  Charset,
-  eventLogReader: (os.Path, () => RunStateBuilder) => EventLogReader,
+  eventLogReader: (os.Path, () => RunResultStateBuilder) => EventLogReader,
   awaitExit:      (() => ScalaTestWorker) => ScalaTestWorker,
   hasHalted:      () => Boolean,
 ) {
 
-  private val module: ModuleStateBuilder = consolidation.module(moduleName)
+  private val module: ModuleResultStateBuilder = consolidation.module(moduleName)
 
   def run(): Unit = {
     val haltedFirst =
@@ -110,7 +110,7 @@ private[mill] final class JvmTestModuleRunner(
   private def start(launcher: WorkerLauncher): ScalaTestWorker = {
     val eventLogFile = launcher.directory / JvmTestModuleRunner.eventLogFileName
     val output = new RunnerOutputCapture(workerCharset)
-    def addRun(): RunStateBuilder = {
+    def addRun(): RunResultStateBuilder = {
       val run = module.addRun(Some(launcher.worker))
       output.addTo(run)
       run
@@ -139,17 +139,17 @@ private[mill] final class JvmTestModuleRunner(
     }
 
   private def testClassesTakenAndNotRecordedAsNotRun(launcher: WorkerLauncher): Set[TestClassName] = {
-    val run = moduleState.flatMap(_.runs.find(_.worker.contains(launcher.worker)))
+    val run = moduleResultState.flatMap(_.runs.find(_.worker.contains(launcher.worker)))
     launcher.testClassesTaken -- run.toSeq.flatMap(_.testClassesNotRun)
   }
 
-  private def moduleState: Option[ModuleState] = consolidation.state.moduleNamed(moduleName)
+  private def moduleResultState: Option[ModuleResultState] = consolidation.state.moduleNamed(moduleName)
 
-  private def hasFailed: Boolean = moduleState.exists(_.failed)
+  private def hasFailed: Boolean = moduleResultState.exists(_.failed)
 
   // A test class that is not run could have given a test result.
   private def requireTestResult(): Unit =
-    if (moduleState.exists(state => !state.failed && !state.hasTestResult && state.testClassesNotRun.isEmpty)) {
+    if (moduleResultState.exists(state => !state.failed && !state.hasTestResult && state.testClassesNotRun.isEmpty)) {
       if (runArguments.mustReturnTests)
         module.addFailure(noTestResultMessage)
       else
@@ -179,7 +179,7 @@ private[mill] object JvmTestModuleRunner {
    */
   def from(
     moduleName:            ModuleName,
-    consolidation:         ConsolidationStateBuilder,
+    consolidation:         ConsolidatedTestResultStateBuilder,
     inputs:                JvmTestModuleInputs,
     runArguments:          RunArguments,
     moduleDirectory:       os.Path,

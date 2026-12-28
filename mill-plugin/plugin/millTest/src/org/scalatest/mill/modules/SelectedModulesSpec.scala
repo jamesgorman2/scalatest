@@ -10,9 +10,9 @@ import mill.javalib.api.CompilationResult
 import mill.util.TokenReaders.*
 import org.scalatest.consolidation.CapturedIO
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.ModuleState
-import org.scalatest.consolidation.testresults.state.NodeOutcome
-import org.scalatest.consolidation.testresults.state.NodeOutcome.NotRunReason
+import org.scalatest.consolidation.testresults.state.ModuleResultState
+import org.scalatest.consolidation.testresults.state.NodeResultState
+import org.scalatest.consolidation.testresults.state.NodeResultState.NotRunReason
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.JsonOutputRoot
@@ -36,17 +36,17 @@ final class SelectedModulesSpec extends AnyFreeSpec with should.Matchers {
 
   private val notRunBecauseOfARootFailure: Seq[String] = Seq("the tests did not run, because of a failure attached to the root")
 
-  private def failuresOf(modules: Seq[ModuleState]): Seq[(ModuleName, Seq[String])] = modules.map(module => module.name -> module.attachments.failures)
+  private def failuresOf(modules: Seq[ModuleResultState]): Seq[(ModuleName, Seq[String])] = modules.map(module => module.name -> module.attachments.failures)
 
-  private def notRun(modules: Seq[ModuleState]): Seq[ModuleName] =
-    modules.filter(_.outcome.contains(NodeOutcome.NotRun(NotRunReason.HaltOnFailure))).map(_.name)
+  private def notRun(modules: Seq[ModuleResultState]): Seq[ModuleName] =
+    modules.filter(_.outcome.contains(NodeResultState.NotRun(NotRunReason.HaltOnFailure))).map(_.name)
 
   /** Run the tests of the selected modules one after another, and give the result and each module's state. */
   private def run(
       build: os.Path => SampleBuild,
       selectors: Seq[String],
       haltOnFailure: Boolean
-  ): (Either[ScalatestCommandException, Unit], Seq[ModuleState]) =
+  ): (Either[ScalatestCommandException, Unit], Seq[ModuleResultState]) =
     SampleBuild.within(build) { sampleBuild =>
       sampleBuild.withEvaluator(failFast = false, threads = 1) { evaluator =>
         val consolidation = SelectedModulesConsolidation.start(Nil)

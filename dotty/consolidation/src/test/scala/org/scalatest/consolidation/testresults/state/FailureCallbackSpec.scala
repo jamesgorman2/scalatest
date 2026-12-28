@@ -11,7 +11,7 @@ final class FailureCallbackSpec extends AnyWordSpec with should.Matchers with St
     """|suite "CalculatorSuite": SuiteStarting
        |test "adds": TestStarting"""
 
-  private def callsDuring(consolidation: ConsolidationStateBuilder)(write: => Unit): Int = {
+  private def callsDuring(consolidation: ConsolidatedTestResultStateBuilder)(write: => Unit): Int = {
     val calls = new AtomicInteger
     consolidation.onFailure(() => calls.incrementAndGet())
     write

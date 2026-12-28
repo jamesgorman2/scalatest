@@ -154,9 +154,9 @@ How captured output relates to a process's stdout or stderr: output is captured 
 Bringing things together into a single place.
 _Avoid_: Aggregation, merging, report generation
 
-**Consolidation state**:
-What is true of a consolidation at one moment: its root, its modules, their runs and the nodes beneath them, whether it is *complete*, which it is once it has ended and nothing more can be added to it, and whether it has *failed*, which it has once anything has failed the evaluation of `scalatest/test` it belongs to.
-_Avoid_: Result, status, running, snapshot
+**Consolidated test result state**:
+What is true of a consolidation's test result at one moment: its root, its modules, their runs and the nodes beneath them, whether it is *complete*, which it is once it has ended and nothing more can be added to it, and whether it has *failed*, which it has once anything has failed the evaluation of `scalatest/test` it belongs to.
+_Avoid_: Consolidation state, result, status, running, snapshot
 
 **Root**:
 The top node of a consolidated output, which stands for the consolidation as a whole and contains its modules. Under `scalatest/test`, it stands for an evaluation of `scalatest/test`.

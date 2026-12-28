@@ -2,11 +2,11 @@ package org.scalatest.consolidation.testresults.state
 
 import java.time.Instant
 import org.scalatest.consolidation.{ CapturedIO, ModuleName, Worker }
-import org.scalatest.consolidation.testresults.state.NodeOutcome.NotRunReason
+import org.scalatest.consolidation.testresults.state.NodeResultState.NotRunReason
 import org.scalatest.events.TestClassName
 
 /** Records one module of a consolidation. */
-trait ModuleStateBuilder extends AddIO {
+trait ModuleResultStateBuilder extends AddIO {
 
   /**
    * Records the module's start time. A module started again takes the later start time.
@@ -51,7 +51,7 @@ trait ModuleStateBuilder extends AddIO {
 
   /**
    * Attaches the message of a fatal error and ends the module, whether or not it has started, without calling the
-   * function given to [[ConsolidationStateBuilder#onFailure]].
+   * function given to [[ConsolidatedTestResultStateBuilder#onFailure]].
    *
    * @throws java.lang.IllegalStateException if the module or the consolidation has ended
    */
@@ -70,7 +70,7 @@ trait ModuleStateBuilder extends AddIO {
    * @param worker the worker the run ran in
    * @throws java.lang.IllegalStateException if the module or the consolidation has ended
    */
-  def addRun(worker: Option[Worker]): RunStateBuilder
+  def addRun(worker: Option[Worker]): RunResultStateBuilder
 
   /**
    * Attaches a line captured from a runner that is not a run, such as a build tool's discovery runner.
@@ -87,11 +87,11 @@ trait ModuleStateBuilder extends AddIO {
   def addFailure(message: String): Unit
 }
 
-object ModuleStateBuilder {
+object ModuleResultStateBuilder {
 
-  private[state] def from(recorder: Recorder, name: ModuleName): ModuleStateBuilder = new Impl(recorder, name)
+  private[state] def from(recorder: Recorder, name: ModuleName): ModuleResultStateBuilder = new Impl(recorder, name)
 
-  final class Impl private[state] (recorder: Recorder, name: ModuleName) extends ModuleStateBuilder {
+  final class Impl private[state] (recorder: Recorder, name: ModuleName) extends ModuleResultStateBuilder {
 
     // The clock is read under the consolidation's lock, so that a later write never records an earlier time.
     def start(): Unit = write(_.started(recorder.now()))
@@ -110,7 +110,7 @@ object ModuleStateBuilder {
 
     def noTestsMatched(): Unit = write(_.withNoTestsMatched)
 
-    def addRun(worker: Option[Worker]): RunStateBuilder = RunStateBuilder.from(recorder, name, recorder.write(_.withRunAdded(name, worker)))
+    def addRun(worker: Option[Worker]): RunResultStateBuilder = RunResultStateBuilder.from(recorder, name, recorder.write(_.withRunAdded(name, worker)))
 
     def add(line: CapturedIO): Unit = write(_.withOutput(line))
 

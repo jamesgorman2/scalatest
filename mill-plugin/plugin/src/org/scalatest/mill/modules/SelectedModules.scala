@@ -2,7 +2,7 @@ package org.scalatest.mill.modules
 
 import mill.api.{Logger, Task}
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 import org.scalatest.mill.ScalatestCommandException
 import org.scalatest.mill.arguments.HaltOnFailure
 import org.scalatest.mill.evaluation.ThrownException
@@ -17,7 +17,7 @@ private[mill] type ModuleTasks = Map[ModuleName, Seq[Task[?]]]
  * @param modules              the modules, sorted by name
  */
 private[mill] final class SelectedModules(
-  consolidationBuilder: ConsolidationStateBuilder,
+  consolidationBuilder: ConsolidatedTestResultStateBuilder,
   moduleRunChecker:     ModuleRunChecker,
   moduleRunner:         ModuleRunner,
   haltOnFailure:        HaltOnFailure,

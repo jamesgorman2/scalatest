@@ -1,7 +1,7 @@
 package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
-import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.events.RunOutcome
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
@@ -14,7 +14,7 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
 
   private val stackSpecCompleted: BuiltExecution = BuiltExecution()
 
-  private def stateOfStackSpec(execution: BuiltExecution): ConsolidationState = stateOfRunHolding(suiteNode("StackSpec", execution)(pushesSucceeded))
+  private def stateOfStackSpec(execution: BuiltExecution): ConsolidatedTestResultState = stateOfRunHolding(suiteNode("StackSpec", execution)(pushesSucceeded))
 
   private def colouredTreeLinesOfStackSpec(execution: BuiltExecution): Vector[String] = humanReadableOutputOf(stateOfStackSpec(execution)).treeLines
 
@@ -24,17 +24,17 @@ final class FailedNodesInTheHumanReadableOutputSpec extends AnyFeatureSpec with 
   private def stackSpecHoldingAStack(suite: BuiltExecution, aStack: BuiltExecution): BuiltNode.Suite =
     suiteNode("StackSpec", suite)(scopeNode("A Stack", aStack)(pushesSucceeded, testNode("pops", BuiltExecution.succeeded)))
 
-  private val stateWhereAStackAbortedWithItsRun: ConsolidationState =
+  private val stateWhereAStackAbortedWithItsRun: ConsolidatedTestResultState =
     stateOfRuns(runEndedAs(RunOutcome.Aborted)(stackSpecHoldingAStack(BuiltExecution.unclosed, BuiltExecution.unclosed)))
 
-  private val stateWhereAStackClosed: ConsolidationState = stateOfRunHolding(stackSpecHoldingAStack(BuiltExecution(), BuiltExecution()))
+  private val stateWhereAStackClosed: ConsolidatedTestResultState = stateOfRunHolding(stackSpecHoldingAStack(BuiltExecution(), BuiltExecution()))
 
   private def lineReading(output: ColourMarkedOutput, text: String): String = {
     val lines = output.unindentedTreeLines.zip(output.plainTreeLines).collect { case (marked, plain) if plain.trim == text => marked }
     lines.headOption.getOrElse(fail(s"no line of the human-readable output reads `$text`"))
   }
 
-  private def linesOfScopeAStack(state: ConsolidationState): Vector[String] =
+  private def linesOfScopeAStack(state: ConsolidatedTestResultState): Vector[String] =
     plainLinesWith(OutputFilter.SucceededTests)(state).filter(_.startsWith("A Stack"))
 
   Feature("Failed nodes in the human-readable output") {

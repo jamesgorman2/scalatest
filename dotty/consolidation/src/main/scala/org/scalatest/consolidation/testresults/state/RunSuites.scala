@@ -2,7 +2,7 @@ package org.scalatest.consolidation.testresults.state
 
 import java.time.Duration
 import java.time.Instant
-import org.scalatest.consolidation.testresults.state.NodeOutcome.{ AbortCause, NotRunReason }
+import org.scalatest.consolidation.testresults.state.NodeResultState.{ AbortCause, NotRunReason }
 import org.scalatest.events.Location
 import org.scalatest.events.NodeId
 import org.scalatest.events.NodePlace
@@ -52,7 +52,7 @@ private final case class SuitesAround(aborted: Option[TestEvent.SuiteAborted], t
 
 private final case class ExecutedNode(
   execution: Option[RecordedExecution],
-  outcome: Option[NodeOutcome],
+  outcome: Option[NodeResultState],
   abortedAt: Option[Instant],
   children: Vector[BuiltNode[ExecutionNode]]
 ) {
@@ -72,8 +72,8 @@ private final case class ExecutedNode(
 
   private def isNotClosed: Boolean =
     outcome match {
-      case Some(NodeOutcome.Aborted(AbortCause.NoClosingEvent)) => true
-      case _                                                    => false
+      case Some(NodeResultState.Aborted(AbortCause.NoClosingEvent)) => true
+      case _                                                        => false
     }
 
   private def childrenBefore(received: ReceivedMessage): Int =
@@ -269,8 +269,8 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
       case None          => outcomeWithoutClosingEvent(node, execution, started, suitesAround)
     }
     val abortedAt = outcome match {
-      case Some(NodeOutcome.Aborted(cause)) if cause.hasNoClosingEvent => abortTime(suitesAround)
-      case _                                                           => None
+      case Some(NodeResultState.Aborted(cause)) if cause.hasNoClosingEvent => abortTime(suitesAround)
+      case _                                                               => None
     }
     ExecutedNode(execution, outcome, abortedAt, children)
   }
@@ -280,13 +280,13 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
     execution: Option[RecordedExecution],
     started: Boolean,
     suitesAround: SuitesAround
-  ): Option[NodeOutcome] =
+  ): Option[NodeResultState] =
     node match {
-      case test: StructureNode.Test if test.ignored && execution.isEmpty => Some(NodeOutcome.Ignored)
+      case test: StructureNode.Test if test.ignored && execution.isEmpty => Some(NodeResultState.Ignored)
       case _ =>
         status match {
           case RunStatus.Open     => None
-          case RunStatus.NotEnded => Some(if (started) NodeOutcome.Aborted(AbortCause.NotEnded) else NodeOutcome.NotRun(suitesAround.notRunReason))
+          case RunStatus.NotEnded => Some(if (started) NodeResultState.Aborted(AbortCause.NotEnded) else NodeResultState.NotRun(suitesAround.notRunReason))
           case RunStatus.Ended    => Some(outcomeInEndedRun(node, execution, started, suitesAround))
         }
     }
@@ -296,12 +296,12 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
     execution: Option[RecordedExecution],
     started: Boolean,
     suitesAround: SuitesAround
-  ): NodeOutcome =
+  ): NodeResultState =
     (node, execution) match {
-      case (_: StructureNode.Suite, _) if !started => NodeOutcome.NotRun(suitesAround.notRunReason)
-      case (_: StructureNode.Suite, _)             => NodeOutcome.Aborted(abortCauseWithoutClosingEvent(node, execution, suitesAround))
-      case (_, None)                               => NodeOutcome.NotRun(suitesAround.notRunReason)
-      case (_, Some(_))                            => NodeOutcome.Aborted(abortCauseWithoutClosingEvent(node, execution, suitesAround))
+      case (_: StructureNode.Suite, _) if !started => NodeResultState.NotRun(suitesAround.notRunReason)
+      case (_: StructureNode.Suite, _)             => NodeResultState.Aborted(abortCauseWithoutClosingEvent(node, execution, suitesAround))
+      case (_, None)                               => NodeResultState.NotRun(suitesAround.notRunReason)
+      case (_, Some(_))                            => NodeResultState.Aborted(abortCauseWithoutClosingEvent(node, execution, suitesAround))
     }
 
   private def abortCauseWithoutClosingEvent(
@@ -340,14 +340,14 @@ private object RunSuitesBuilder {
   def locationOf(events: Vector[NodeEvent]): Option[Location] =
     events.flatMap(_.location).find(_ != SeeStackDepthException)
 
-  def outcomeCarriedBy(closing: TestEvent.NodeClosing): Option[NodeOutcome] =
+  def outcomeCarriedBy(closing: TestEvent.NodeClosing): Option[NodeResultState] =
     closing match {
-      case _: TestEvent.TestSucceeded                            => Some(NodeOutcome.Succeeded)
-      case failed: TestEvent.TestFailed                          => Some(NodeOutcome.Failed(failed.message, failed.throwable, failed.analysis))
-      case _: TestEvent.TestIgnored                              => Some(NodeOutcome.Ignored)
-      case _: (TestEvent.TestPending | TestEvent.ScopePending)   => Some(NodeOutcome.Pending)
-      case canceled: TestEvent.TestCanceled                      => Some(NodeOutcome.Canceled(canceled.message, canceled.throwable))
-      case aborted: TestEvent.SuiteAborted                       => Some(NodeOutcome.Aborted(AbortCause.Reported(Some(aborted.message), aborted.throwable)))
+      case _: TestEvent.TestSucceeded                            => Some(NodeResultState.Succeeded)
+      case failed: TestEvent.TestFailed                          => Some(NodeResultState.Failed(failed.message, failed.throwable, failed.analysis))
+      case _: TestEvent.TestIgnored                              => Some(NodeResultState.Ignored)
+      case _: (TestEvent.TestPending | TestEvent.ScopePending)   => Some(NodeResultState.Pending)
+      case canceled: TestEvent.TestCanceled                      => Some(NodeResultState.Canceled(canceled.message, canceled.throwable))
+      case aborted: TestEvent.SuiteAborted                       => Some(NodeResultState.Aborted(AbortCause.Reported(Some(aborted.message), aborted.throwable)))
       case _: (TestEvent.SuiteCompleted | TestEvent.ScopeClosed) => None
     }
 }

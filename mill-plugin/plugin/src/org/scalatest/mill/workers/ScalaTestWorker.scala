@@ -1,7 +1,7 @@
 package org.scalatest.mill.workers
 
 import org.scalatest.consolidation.Worker
-import org.scalatest.consolidation.testresults.state.ModuleStateBuilder
+import org.scalatest.consolidation.testresults.state.ModuleResultStateBuilder
 import org.scalatest.mill.eventlog.EventLogReader
 import org.scalatest.mill.output.RunnerOutputCapture
 
@@ -12,7 +12,7 @@ import scala.util.control.NonFatal
 
 /** A test worker that has been launched, with the reader of its event log and the capture of its output. */
 private[mill] final class ScalaTestWorker private (
-  module: ModuleStateBuilder,
+  module: ModuleResultStateBuilder,
   id:     Worker,
   exit:   Future[WorkerExit],
   reader: EventLogReader,
@@ -74,7 +74,7 @@ private[mill] object ScalaTestWorker {
    *                 learn whether the worker may start.
    */
   def start(
-    module:   ModuleStateBuilder,
+    module:   ModuleResultStateBuilder,
     id:       Worker,
     reader:   EventLogReader,
     output:   RunnerOutputCapture,

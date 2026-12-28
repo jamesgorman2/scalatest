@@ -1,7 +1,7 @@
 package org.scalatest.mill.output.tasks
 
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.{AddIO, ConsolidationStateBuilder}
+import org.scalatest.consolidation.testresults.state.{AddIO, ConsolidatedTestResultStateBuilder}
 import org.scalatest.mill.evaluation.UpstreamTasks
 
 final class TaskOutputNodes private(
@@ -25,7 +25,7 @@ private[mill] object TaskOutputNodes {
    * @param inputs        the tasks that a task depends on
    */
   def from[T](
-    consolidation: ConsolidationStateBuilder,
+    consolidation: ConsolidatedTestResultStateBuilder,
     tasks: Map[ModuleName, Seq[T]],
     inputs: T => Seq[T],
   ): TaskOutputNodes = {

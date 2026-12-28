@@ -2,7 +2,7 @@ package org.scalatest.consolidation
 
 import org.scalactic.source.Position
 import org.scalatest.consolidation.testresults.state.Attachments
-import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.consolidation.testresults.state.NodeKind
 import org.scalatest.events.TestEvent
 import org.scalatest.events.DecodedStackDepth
@@ -325,7 +325,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
   "The ScalaTest version the library gives" should {
     "be the one the JSON output's root writes as its scalaTestVersion" in {
-      jsonOutputOfEndedState(builtModule()).schemaValidRoot("scalaTestVersion") shouldBe text(ConsolidationState.scalaTestVersion)
+      jsonOutputOfEndedState(builtModule()).schemaValidRoot("scalaTestVersion") shouldBe text(ConsolidatedTestResultState.scalaTestVersion)
     }
   }
 

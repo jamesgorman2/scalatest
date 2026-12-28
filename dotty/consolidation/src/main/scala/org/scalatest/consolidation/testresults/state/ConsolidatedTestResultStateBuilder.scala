@@ -9,10 +9,10 @@ trait AddIO {
 }
 
 /** Records one consolidation. Threads can share it, and the module and run builders it gives, without synchronizing. */
-trait ConsolidationStateBuilder extends AddIO {
+trait ConsolidatedTestResultStateBuilder extends AddIO {
 
   /** The current state, without waiting for writes in flight. */
-  def state: ConsolidationState
+  def state: ConsolidatedTestResultState
 
   /** @throws java.lang.IllegalStateException if the consolidation has ended */
   def add(selector: ModuleSelector): Unit
@@ -22,7 +22,7 @@ trait ConsolidationStateBuilder extends AddIO {
    *
    * @throws java.lang.IllegalStateException if the module does not exist yet and the consolidation has ended
    */
-  def module(name: ModuleName): ModuleStateBuilder
+  def module(name: ModuleName): ModuleResultStateBuilder
 
   /**
    * Attaches IO to the root.
@@ -54,8 +54,8 @@ trait ConsolidationStateBuilder extends AddIO {
    * - a failure is attached to the module or a run of it;
    * - the module or a run of it ends.
    *
-   * So it can be called more than once for one failure. Neither [[ModuleStateBuilder#endedByFatalError]] nor the end of
-   * the consolidation calls it, though the end of the consolidation fails each module that is still open.
+   * So it can be called more than once for one failure. Neither [[ModuleResultStateBuilder#endedByFatalError]] nor the
+   * end of the consolidation calls it, though the end of the consolidation fails each module that is still open.
    *
    * Each call is on the thread that records the failure, before that thread's write returns. Several threads can call
    * the function at once. No lock of the consolidation is held, so the function can read and write the consolidation.
@@ -73,26 +73,26 @@ trait ConsolidationStateBuilder extends AddIO {
   def end(): Unit
 }
 
-object ConsolidationStateBuilder {
+object ConsolidatedTestResultStateBuilder {
 
   /** @param now the clock from which the consolidation reads every time it records */
-  def start(buildTool: BuildTool, now: () => Instant): ConsolidationStateBuilder =
+  def start(buildTool: BuildTool, now: () => Instant): ConsolidatedTestResultStateBuilder =
     new Impl(new Recorder(RecordedConsolidation.started(buildTool, now()), now))
 
-  final class Impl private[state] (recorder: Recorder) extends ConsolidationStateBuilder {
+  final class Impl private[state] (recorder: Recorder) extends ConsolidatedTestResultStateBuilder {
 
     // Guarded by the recorder's lock, so that a module's builder exists exactly when the module is recorded.
-    private var moduleBuilders: Map[ModuleName, ModuleStateBuilder] = Map.empty
+    private var moduleBuilders: Map[ModuleName, ModuleResultStateBuilder] = Map.empty
 
-    def state: ConsolidationState = recorder.stateOf(recorder.recorded)
+    def state: ConsolidatedTestResultState = recorder.stateOf(recorder.recorded)
 
     def add(selector: ModuleSelector): Unit = recorder.update(_.withSelector(selector))
 
-    def module(name: ModuleName): ModuleStateBuilder =
+    def module(name: ModuleName): ModuleResultStateBuilder =
       recorder.locked {
         moduleBuilders.getOrElse(name, {
           recorder.update(_.withModuleAdded(name))
-          val added = ModuleStateBuilder.from(recorder, name)
+          val added = ModuleResultStateBuilder.from(recorder, name)
           moduleBuilders = moduleBuilders.updated(name, added)
           added
         })
@@ -137,7 +137,7 @@ private[state] final class Recorder(initial: RecordedConsolidation, val now: () 
 
   def recorded: RecordedConsolidation = current
 
-  def stateOf(recorded: RecordedConsolidation): ConsolidationState = {
+  def stateOf(recorded: RecordedConsolidation): ConsolidatedTestResultState = {
     val earlier = derived
     earlier.filter(_.recorded eq recorded).getOrElse {
       val next = DerivedState.of(recorded, earlier.fold(Map.empty[RunKey, DerivedRun])(_.runs))
@@ -163,7 +163,7 @@ private[state] final class Recorder(initial: RecordedConsolidation, val now: () 
    * the change leaves. Never call this with the lock held: the function runs on this thread, so it would run under the
    * lock.
    */
-  def updateThatCanFailANode(change: RecordedConsolidation => RecordedConsolidation)(hasFailed: ConsolidationState => Boolean): Unit = {
+  def updateThatCanFailANode(change: RecordedConsolidation => RecordedConsolidation)(hasFailed: ConsolidatedTestResultState => Boolean): Unit = {
     val (changed, function) = write { recorded =>
       val next = change(recorded)
       (next, (next, callAtFailure))
@@ -243,7 +243,7 @@ private[state] object RecordedConsolidation {
 
 private[state] final case class RunKey(module: ModuleName, index: Int)
 
-private[state] final case class DerivedRun(recorded: RecordedRun, status: RunStatus, state: RunState)
+private[state] final case class DerivedRun(recorded: RecordedRun, status: RunStatus, state: RunResultState)
 
 /**
  * The state derived from one snapshot.
@@ -251,7 +251,7 @@ private[state] final case class DerivedRun(recorded: RecordedRun, status: RunSta
  * @param runs the state of each run, kept so that a later snapshot that holds the same run, with the same status,
  *             reuses its state rather than building the run's suites again
  */
-private[state] final case class DerivedState(recorded: RecordedConsolidation, state: ConsolidationState, runs: Map[RunKey, DerivedRun])
+private[state] final case class DerivedState(recorded: RecordedConsolidation, state: ConsolidatedTestResultState, runs: Map[RunKey, DerivedRun])
 
 private[state] object DerivedState {
 
@@ -259,8 +259,8 @@ private[state] object DerivedState {
     val modules = recorded.modules.values.toVector.sortBy(_.name.value).map { module =>
       module -> derivedRunsOf(module, recorded.isEnded, earlierRuns)
     }
-    val moduleStates = modules.map { (module, runs) =>
-      ModuleState(
+    val moduleResultStates = modules.map { (module, runs) =>
+      ModuleResultState(
         module.duration,
         module.attachments,
         module.name,
@@ -273,7 +273,7 @@ private[state] object DerivedState {
     }
     DerivedState(
       recorded,
-      ConsolidationState(recorded.duration, recorded.attachments, recorded.buildTool, recorded.selectors, moduleStates),
+      ConsolidatedTestResultState(recorded.duration, recorded.attachments, recorded.buildTool, recorded.selectors, moduleResultStates),
       modules.flatMap(_._2).toMap
     )
   }

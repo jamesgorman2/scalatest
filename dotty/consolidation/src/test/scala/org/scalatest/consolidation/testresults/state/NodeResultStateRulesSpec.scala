@@ -1,11 +1,11 @@
 package org.scalatest.consolidation.testresults.state
 
-import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
+import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 import org.scalatest.events.DecodedThrowable
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
-final class NodeOutcomeRulesSpec extends AnyWordSpec with should.Matchers with StateBuilders {
+final class NodeResultStateRulesSpec extends AnyWordSpec with should.Matchers with StateBuilders {
 
   private val stackStructure: String =
     """|structure
@@ -39,25 +39,25 @@ final class NodeOutcomeRulesSpec extends AnyWordSpec with should.Matchers with S
        |    suite "InnerSuite", class "samples.InnerSuite"
        |      test "inner", label "- inner""""
 
-  private def stateAfterEndedRunOf(notations: String*): ConsolidationState = {
+  private def stateAfterEndedRunOf(notations: String*): ConsolidatedTestResultState = {
     val consolidation = started()
     runOfCoreGiven(consolidation, notations*).end()
     consolidation.state
   }
 
-  private def stateAfterEndedStackSpecRunOf(events: String*): ConsolidationState = stateAfterEndedRunOf((stackStructure +: events)*)
+  private def stateAfterEndedStackSpecRunOf(events: String*): ConsolidatedTestResultState = stateAfterEndedRunOf((stackStructure +: events)*)
 
-  private def outcomeOfOnlyRunAfter(notations: String*): Option[NodeOutcome] = stateAfterEndedRunOf(notations*).onlyRunOfCoreTest.outcome
+  private def outcomeOfOnlyRunAfter(notations: String*): Option[NodeResultState] = stateAfterEndedRunOf(notations*).onlyRunOfCoreTest.outcome
 
   private def classAndMessageOf(throwable: Option[DecodedThrowable]): Option[(String, Option[String])] = throwable.map(thrown => (thrown.className, thrown.message))
 
-  private def outcomeOfPushesAfter(closingEvent: String): Option[NodeOutcome] = {
+  private def outcomeOfPushesAfter(closingEvent: String): Option[NodeResultState] = {
     val consolidation = started()
     runOfCoreGiven(consolidation, stackStructure, stackSpecStarts, """test "pushes": TestStarting""", s"""test "pushes": $closingEvent""")
     consolidation.state.nodeNamed("pushes").outcome
   }
 
-  private val abortedWithNoClosingEvent: Option[NodeOutcome] = Some(NodeOutcome.Aborted(AbortCause.NoClosingEvent))
+  private val abortedWithNoClosingEvent: Option[NodeResultState] = Some(NodeResultState.Aborted(AbortCause.NoClosingEvent))
 
   "A suite, scope or test with no closing event" when {
     "its run ended without recording how" should {
@@ -104,10 +104,10 @@ final class NodeOutcomeRulesSpec extends AnyWordSpec with should.Matchers with S
   "A run that reported that it completed" should {
     "be aborted with cause node not closed where a test sent only a message" in {
       outcomeOfOnlyRunAfter(stackStructure, stackSpecStarts, pushesSendsOnlyAMessage, stackSpecCompletes, runCompletes) shouldBe
-        Some(NodeOutcome.Aborted(AbortCause.NodeNotClosed))
+        Some(NodeResultState.Aborted(AbortCause.NodeNotClosed))
     }
     "be aborted with cause node not closed where a suite opened and has no closing event" in {
-      outcomeOfOnlyRunAfter(stackStructure, stackSpecStarts, runCompletes) shouldBe Some(NodeOutcome.Aborted(AbortCause.NodeNotClosed))
+      outcomeOfOnlyRunAfter(stackStructure, stackSpecStarts, runCompletes) shouldBe Some(NodeResultState.Aborted(AbortCause.NodeNotClosed))
     }
     "be aborted with cause node not closed where a test opened below a suite that was never opened" in {
       outcomeOfOnlyRunAfter(
@@ -116,7 +116,7 @@ final class NodeOutcomeRulesSpec extends AnyWordSpec with should.Matchers with S
            |test "runs the helper": TestSucceeded
            |suite "OuterSpec": SuiteCompleted""",
         runCompletes
-      ) shouldBe Some(NodeOutcome.Aborted(AbortCause.NodeNotClosed))
+      ) shouldBe Some(NodeResultState.Aborted(AbortCause.NodeNotClosed))
     }
   }
 
@@ -131,7 +131,7 @@ final class NodeOutcomeRulesSpec extends AnyWordSpec with should.Matchers with S
     )
     "both be aborted with cause suite aborted around" in {
       val state = stateAfterEndedRunOf(outerSuitesAbortAroundInnerSuite*)
-      Vector("InnerSuite", "inner").map(state.nodeNamed(_).outcome) shouldBe Vector.fill(2)(Some(NodeOutcome.Aborted(AbortCause.SuiteAbortedAround)))
+      Vector("InnerSuite", "inner").map(state.nodeNamed(_).outcome) shouldBe Vector.fill(2)(Some(NodeResultState.Aborted(AbortCause.SuiteAbortedAround)))
     }
     "not abort the run that completed" in {
       outcomeOfOnlyRunAfter(outerSuitesAbortAroundInnerSuite*) shouldBe None
@@ -141,14 +141,14 @@ final class NodeOutcomeRulesSpec extends AnyWordSpec with should.Matchers with S
   "A closing event that reports a failure" should {
     "make a test canceled, with its message and throwable" in {
       outcomeOfPushesAfter("""TestCanceled(message: "no database", throwable: java.lang.IllegalStateException "connection refused")""") match {
-        case Some(NodeOutcome.Canceled(message, throwable)) =>
+        case Some(NodeResultState.Canceled(message, throwable)) =>
           (message, classAndMessageOf(throwable)) shouldBe (("no database", Some(("java.lang.IllegalStateException", Some("connection refused")))))
         case other => fail(s"expected the test to be canceled, but its outcome is $other")
       }
     }
     "make a test failed, with its message, throwable and analysis" in {
       outcomeOfPushesAfter("""TestFailed(message: "1 did not equal 2", analysis: ["expected 2"], throwable: java.lang.IllegalStateException "boom")""") match {
-        case Some(NodeOutcome.Failed(message, throwable, analysis)) =>
+        case Some(NodeResultState.Failed(message, throwable, analysis)) =>
           (message, classAndMessageOf(throwable), analysis) shouldBe
             (("1 did not equal 2", Some(("java.lang.IllegalStateException", Some("boom"))), Vector("expected 2")))
         case other => fail(s"expected the test to have failed, but its outcome is $other")
@@ -163,7 +163,7 @@ final class NodeOutcomeRulesSpec extends AnyWordSpec with should.Matchers with S
         """suite "StackSpec": SuiteAborted(message: "database unreachable", throwable: java.lang.IllegalStateException "no connection")"""
       )
       consolidation.state.nodeNamed("StackSpec").outcome match {
-        case Some(NodeOutcome.Aborted(AbortCause.Reported(message, throwable))) =>
+        case Some(NodeResultState.Aborted(AbortCause.Reported(message, throwable))) =>
           (message, classAndMessageOf(throwable)) shouldBe ((Some("database unreachable"), Some(("java.lang.IllegalStateException", Some("no connection")))))
         case other => fail(s"expected the suite to be aborted as reported, but its outcome is $other")
       }

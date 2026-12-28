@@ -5,7 +5,7 @@ import mill.util.TokenReaders.*
 import org.scalatest.Inside
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.ModuleSelector
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 import org.scalatest.matchers.should
 import org.scalatest.mill.SampleBuild
 import org.scalatest.mill.SampleModule
@@ -18,7 +18,7 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class ModuleSelectorsSpec extends AnyWordSpec with should.Matchers with Inside {
 
-  private def select(selectors: String*): (Either[ScalatestCommandException, SelectedModules], ConsolidationStateBuilder) =
+  private def select(selectors: String*): (Either[ScalatestCommandException, SelectedModules], ConsolidatedTestResultStateBuilder) =
     SampleBuild.within(new BuildWithAModuleThatHoldsNoTests(_)) { build =>
       build.withEvaluator() { evaluator =>
         val consolidation = SelectedModulesConsolidation.start(Nil)

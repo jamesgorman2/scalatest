@@ -3,8 +3,8 @@ package org.scalatest.mill.workers
 import org.scalatest.arguments.Arguments
 import org.scalatest.arguments.ConfigMapEntryArgument
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.NodeOutcome
-import org.scalatest.consolidation.testresults.state.NodeOutcome.NotRunReason
+import org.scalatest.consolidation.testresults.state.NodeResultState
+import org.scalatest.consolidation.testresults.state.NodeResultState.NotRunReason
 import org.scalatest.matchers.should
 import org.scalatest.mill.DiscoveringJvmWorker
 import org.scalatest.mill.EventLogs
@@ -165,7 +165,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
       "attach only the error to the module, naming the worker, and fail the consolidation" in {
         val module = withWorkerPerForkGroup(_ => throw new NoSuchMethodError("runTestFuture"))
         failuresOnceRun(module) shouldBe Seq("Could not run worker 0 of fork group 0: java.lang.NoSuchMethodError: runTestFuture")
-        module.consolidationState.failed shouldBe true
+        module.consolidatedTestResultState.failed shouldBe true
       }
     }
 
@@ -197,7 +197,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
   }
 
   "A module" when {
-    val notRun = NodeOutcome.NotRun(NotRunReason.HaltOnFailure)
+    val notRun = NodeResultState.NotRun(NotRunReason.HaltOnFailure)
 
     "`scalatest/test` has halted before its work is planned" should {
       "end as not run, without planning its work" in {
@@ -243,7 +243,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
       "have the outcome no tests matched" in {
         val module = moduleWhoseWorkersReportNoTest(InMemoryJvmTestModule.filteredByCommand)
         module.run()
-        module.state.outcome shouldBe Some(NodeOutcome.NoTestsMatched)
+        module.state.outcome shouldBe Some(NodeResultState.NoTestsMatched)
         module.state.failed shouldBe false
       }
     }
@@ -321,7 +321,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
       "attach what it threw to the module, naming the first fork group, and fail the consolidation" in {
         val module = moduleWhoseFirstForkGroupsFilesCannotBeWritten()
         failuresOnceRun(module) shouldBe Seq("Could not write the files of fork group 0: java.lang.IllegalStateException: disk full")
-        module.consolidationState.failed shouldBe true
+        module.consolidatedTestResultState.failed shouldBe true
       }
 
       "run only the second fork group's worker" in {

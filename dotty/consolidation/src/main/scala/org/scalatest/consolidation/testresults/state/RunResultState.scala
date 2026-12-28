@@ -6,7 +6,7 @@ import org.scalatest.events.{ Summary, TestClassName }
 import java.time.Duration
 
 /**
- * The state of one run at one moment.
+ * The state of one run's result at one moment.
  *
  * @param duration                        when the run started, as its `RunStarting` gives, and when it ended, as its
  *                                        first closing event gives
@@ -15,7 +15,7 @@ import java.time.Duration
  *                                        attached
  *
  * @param number                          the run's number in its module, counted from 1 in the module's run order (see
- *                                        [[ModuleState#runs]])
+ *                                        [[ModuleResultState#runs]])
  *
  * @param start                           how the run reported that it started, as its first `RunStarting` gives
  * @param discovery                       when the run's discovery started, as its first `DiscoveryStarting` gives, and
@@ -46,9 +46,9 @@ import java.time.Duration
  *
  * @param complete                        true once the run has ended, with or without a closing event
  */
-final case class RunState private[consolidation](
+final case class RunResultState private[consolidation](
   duration:                        TimeRange,
-  outcome:                         Option[NodeOutcome],
+  outcome:                         Option[NodeResultState],
   number:                          RunNumber,
   worker:                          Option[Worker],
   start:                           Option[RunStart],

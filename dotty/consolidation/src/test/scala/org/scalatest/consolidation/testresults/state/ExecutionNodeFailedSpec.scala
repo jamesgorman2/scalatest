@@ -16,7 +16,7 @@ final class ExecutionNodeFailedSpec extends AnyWordSpec with should.Matchers wit
        |  suite "StackSpec", class "samples.StackSpec"
        |    test "pops", label "- pops""""
 
-  private def stateAfterCompletedStackSpecRunOf(structure: String, events: String*): ConsolidationState = {
+  private def stateAfterCompletedStackSpecRunOf(structure: String, events: String*): ConsolidatedTestResultState = {
     val consolidation = started()
     val suiteEvents = ("""suite "StackSpec": SuiteStarting""" +: events) :+ """suite "StackSpec": SuiteCompleted"""
     runOfCoreGiven(consolidation, (structure +: suiteEvents :+ runCompletes)*).end()

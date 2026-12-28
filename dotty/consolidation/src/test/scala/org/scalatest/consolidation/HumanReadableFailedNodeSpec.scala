@@ -1,7 +1,7 @@
 package org.scalatest.consolidation
 
 import org.scalatest.consolidation.testresults.state.Attachments
-import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -11,14 +11,14 @@ final class HumanReadableFailedNodeSpec extends AnyWordSpec with should.Matchers
 
   private val calculatorSuiteWhoseAddsFailed: BuiltNode.Suite = suiteNode("CalculatorSuite")(addsFailed)
 
-  private val stateOfModuleWhoseAddsFailed: ConsolidationState = stateOfRunHolding(calculatorSuiteWhoseAddsFailed)
+  private val stateOfModuleWhoseAddsFailed: ConsolidatedTestResultState = stateOfRunHolding(calculatorSuiteWhoseAddsFailed)
 
   private val failureAndOutput: Attachments =
     Attachments(Vector("compile failed"), Vector(CapturedIO.Stdout("compiling"), CapturedIO.Stderr("deprecated API")))
 
-  private def unindentedLines(state: ConsolidationState): Vector[String] = humanReadableOutputOf(state).unindentedTreeLines
+  private def unindentedLines(state: ConsolidatedTestResultState): Vector[String] = humanReadableOutputOf(state).unindentedTreeLines
 
-  private def stateOfCalculatorSpecHolding(node: BuiltNode): ConsolidationState = stateOfRunHolding(suiteNode("CalculatorSpec")(node))
+  private def stateOfCalculatorSpecHolding(node: BuiltNode): ConsolidatedTestResultState = stateOfRunHolding(suiteNode("CalculatorSpec")(node))
 
   "The human-readable output in colour" when {
 

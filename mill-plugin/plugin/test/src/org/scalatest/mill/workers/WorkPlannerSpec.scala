@@ -3,7 +3,7 @@ package org.scalatest.mill.workers
 import java.io.File
 import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.ModuleStateBuilder
+import org.scalatest.consolidation.testresults.state.ModuleResultStateBuilder
 import org.scalatest.events.TestClassName
 import org.scalatest.matchers.should
 import org.scalatest.mill.SelectedModulesConsolidation
@@ -16,7 +16,7 @@ import org.scalatest.wordspec.AnyWordSpec
 final class WorkPlannerSpec extends AnyWordSpec with should.Matchers {
 
   private final class DiscoveryFinding(testClasses: Set[TestClassName]) extends TestDiscovery {
-    def discover(module: ModuleStateBuilder): Set[TestClassName] = testClasses
+    def discover(module: ModuleResultStateBuilder): Set[TestClassName] = testClasses
   }
 
   private def classes(names: String*): Seq[TestClassName] = names.map(TestClassName(_))

@@ -51,7 +51,7 @@ Run every test (`plugin.test.testForked + plugin.millTest.testForked + plugin.in
 - the constructor parameters, or the signature of a public member, of `ScalatestCommand`, `SelectedModules`, `SelectedModule` or `RunnableModule`, because every evaluation of `scalatest/test` passes through them;
 - the name or parameters of the `test` command in `ConsolidatedScalatestModule`, because scenarios of every area except `ConsolidatedTest` run it;
 - a file whose row in § Source files says so;
-- any library file that the § Source files table does not name, such as `ConsolidationStateBuilder` or `RunSuites` in `dotty/consolidation/src/main/scala/org/scalatest/consolidation/testresults/state/`;
+- any library file that the § Source files table does not name, such as `ConsolidatedTestResultStateBuilder` or `RunSuites` in `dotty/consolidation/src/main/scala/org/scalatest/consolidation/testresults/state/`;
 - the event-log format: `dotty/core/src/main/scala/org/scalatest/tools/TestEventLogEmitter.scala` and `dotty/core/src/main/scala/org/scalatest/events/TestEventLog*.scala`;
 - `jvm/core/src/main/scala/org/scalatest/tools/Framework.scala`, because every test worker enters ScalaTest through it;
 - the argument parser in `dotty/core/src/main/scala/org/scalatest/arguments/`, and `dotty/core/src/main/scala/org/scalatest/tools/RunArguments.scala`, which calls it, because every test worker parses its arguments with them, and the plugin parses its test arguments and each module's `testArgsDefault` with the parser;

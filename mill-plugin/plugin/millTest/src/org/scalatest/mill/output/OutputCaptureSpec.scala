@@ -13,9 +13,9 @@ import mill.scalatest.NestedTaskLogger
 import org.scalatest.consolidation.CapturedIO
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.ModuleSelector
-import org.scalatest.consolidation.testresults.state.ConsolidationState
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
-import org.scalatest.consolidation.testresults.state.ModuleStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
+import org.scalatest.consolidation.testresults.state.ModuleResultStateBuilder
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.MillsConsole
@@ -49,7 +49,7 @@ final class OutputCaptureSpec extends AnyFreeSpec with should.Matchers {
   }
 
   /** A consolidation that, on the root's first line, tells `addStarted`, then waits for `addMayEnd` before it takes the line. */
-  private final class ConsolidationHoldingItsFirstLine(underlying: ConsolidationStateBuilder) extends ConsolidationStateBuilder {
+  private final class ConsolidationHoldingItsFirstLine(underlying: ConsolidatedTestResultStateBuilder) extends ConsolidatedTestResultStateBuilder {
 
     val addStarted: CountDownLatch = new CountDownLatch(1)
 
@@ -63,11 +63,11 @@ final class OutputCaptureSpec extends AnyFreeSpec with should.Matchers {
       underlying.add(line)
     }
 
-    override def state: ConsolidationState = underlying.state
+    override def state: ConsolidatedTestResultState = underlying.state
 
     override def add(selector: ModuleSelector): Unit = underlying.add(selector)
 
-    override def module(name: ModuleName): ModuleStateBuilder = underlying.module(name)
+    override def module(name: ModuleName): ModuleResultStateBuilder = underlying.module(name)
 
     override def addToModuleOrRoot(name: ModuleName, line: CapturedIO): Unit = underlying.addToModuleOrRoot(name, line)
 

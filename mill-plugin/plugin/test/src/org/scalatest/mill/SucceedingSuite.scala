@@ -1,7 +1,7 @@
 package org.scalatest.mill
 
 import org.scalatest.consolidation.RunEvent
-import org.scalatest.consolidation.testresults.state.RunStateBuilder
+import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
 
 /**
  * A suite whose every test succeeds.
@@ -12,7 +12,7 @@ import org.scalatest.consolidation.testresults.state.RunStateBuilder
 private[mill] final class SucceedingSuite(className: String, tests: Seq[String]) {
 
   /** Add the events of a run of this suite alone, timed 1, 2, 3 and on, in milliseconds. */
-  def addTo(run: RunStateBuilder): Unit = {
+  def addTo(run: RunResultStateBuilder): Unit = {
     val suite = new SuiteEventLog(className, tests)
     val testEvents = tests.flatMap(test => Seq[Long => String](suite.testStarting(test), suite.testSucceeded(test)))
     val events =

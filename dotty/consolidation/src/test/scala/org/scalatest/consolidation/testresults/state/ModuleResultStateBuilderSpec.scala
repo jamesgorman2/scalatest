@@ -1,11 +1,11 @@
 package org.scalatest.consolidation.testresults.state
 
-import org.scalatest.consolidation.testresults.state.NodeOutcome.{ AbortCause, NotRunReason }
+import org.scalatest.consolidation.testresults.state.NodeResultState.{ AbortCause, NotRunReason }
 import org.scalatest.events.TestClassName
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
-final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with StateBuilders {
+final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matchers with StateBuilders {
 
   private def classes(names: String*): Vector[TestClassName] = names.toVector.map(TestClassName(_))
 
@@ -74,7 +74,7 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
         module.start()
         module.noTestsMatched()
         val state = consolidation.state.coreTest
-        (state.outcome, state.duration) shouldBe ((Some(NodeOutcome.NoTestsMatched), TimeRange(at(1000L), None)))
+        (state.outcome, state.duration) shouldBe ((Some(NodeResultState.NoTestsMatched), TimeRange(at(1000L), None)))
       }
     }
 
@@ -170,14 +170,14 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
       "be aborted with cause failure attached" in {
         val consolidation = started()
         consolidation.module(core).failedToStart("the check on core.test failed")
-        consolidation.state.coreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.FailureAttached))
+        consolidation.state.coreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.FailureAttached))
       }
       "stay aborted with cause failure attached once the consolidation has ended" in {
         val consolidation = started()
         consolidation.module(core).failedToStart("the check on core.test failed")
         consolidation.end()
         val module = consolidation.state.coreTest
-        (module.consolidationEndedFirst, module.outcome) shouldBe ((false, Some(NodeOutcome.Aborted(AbortCause.FailureAttached))))
+        (module.consolidationEndedFirst, module.outcome) shouldBe ((false, Some(NodeResultState.Aborted(AbortCause.FailureAttached))))
       }
       "refuse to start" in {
         val module = started().module(core)
@@ -223,7 +223,7 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
       "be not run, with the reason halt on failure" in {
         val consolidation = started()
         consolidation.module(core).endAsNotRun()
-        consolidation.state.coreTest.outcome shouldBe Some(NodeOutcome.NotRun(NotRunReason.HaltOnFailure))
+        consolidation.state.coreTest.outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure))
       }
     }
 
@@ -243,7 +243,7 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
         module.start()
         module.addTestClassesNotRun(classes("samples.StackSuite"))
         consolidation.state.coreTest.testClassesNotRun.map(notRun => (notRun.outcome, notRun.failed)) shouldBe
-          Vector((NodeOutcome.NotRun(NotRunReason.HaltOnFailure), false))
+          Vector((NodeResultState.NotRun(NotRunReason.HaltOnFailure), false))
       }
       "hold a class once where it is added twice" in {
         val consolidation = started()
@@ -289,7 +289,7 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
       "have the outcome no tests matched" in {
         val consolidation = started()
         consolidation.module(core).noTestsMatched()
-        consolidation.state.coreTest.outcome shouldBe Some(NodeOutcome.NoTestsMatched)
+        consolidation.state.coreTest.outcome shouldBe Some(NodeResultState.NoTestsMatched)
       }
       "not end until its caller ends it" in {
         val clock = clockAt(0L)
@@ -396,7 +396,7 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
       "be aborted with cause failure attached where a failure is attached" in {
         val consolidation = started()
         consolidation.module(core).addFailure("the tests of core.test did not start")
-        consolidation.state.coreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.FailureAttached))
+        consolidation.state.coreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.FailureAttached))
       }
       "have failed where a failure is attached" in {
         val consolidation = started()
@@ -407,33 +407,33 @@ final class ModuleStateBuilderSpec extends AnyWordSpec with should.Matchers with
         val consolidation = started()
         consolidation.module(core)
         consolidation.end()
-        consolidation.state.coreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.NotEnded))
+        consolidation.state.coreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NotEnded))
       }
       "be aborted with cause not ended where the consolidation ended before it, whatever failure is attached" in {
         val consolidation = started()
         consolidation.module(core).addFailure("the tests of core.test did not start")
         consolidation.end()
-        consolidation.state.coreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.NotEnded))
+        consolidation.state.coreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NotEnded))
       }
       "be aborted with cause failure attached where a failure is attached and no tests matched" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.noTestsMatched()
         module.addFailure("the output of core.test could not be read")
-        consolidation.state.coreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.FailureAttached))
+        consolidation.state.coreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.FailureAttached))
       }
       "be aborted with cause not ended where the consolidation ended before it and no tests matched" in {
         val consolidation = started()
         consolidation.module(core).noTestsMatched()
         consolidation.end()
-        consolidation.state.coreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.NotEnded))
+        consolidation.state.coreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NotEnded))
       }
       "be not run where it ended as not run and no tests matched" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.noTestsMatched()
         module.endAsNotRun()
-        consolidation.state.coreTest.outcome shouldBe Some(NodeOutcome.NotRun(NotRunReason.HaltOnFailure))
+        consolidation.state.coreTest.outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure))
       }
       "record that the consolidation ended first" in {
         val consolidation = started()

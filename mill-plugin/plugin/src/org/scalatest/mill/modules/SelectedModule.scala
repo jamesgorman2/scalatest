@@ -7,7 +7,7 @@ import mill.scalajslib.ScalaJSModule
 import mill.scalanativelib.ScalaNativeModule
 import org.scalatest.arguments.Arguments
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 import org.scalatest.mill.arguments.{HaltOnFailure, RunArguments}
 import org.scalatest.mill.modules.dependencies.{ArtifactName, LibraryVersion, Organization, ResolvedDependency}
 import org.scalatest.mill.output.ProgressWriters
@@ -76,7 +76,7 @@ private[mill] object SelectedModule {
 
       val moduleDirectory: os.Path = settings.moduleTestOutputRoot / os.SubPath(name.value)
 
-      def testRun(consolidation: ConsolidationStateBuilder, hasHalted: () => Boolean): Task[Unit] =
+      def testRun(consolidation: ConsolidatedTestResultStateBuilder, hasHalted: () => Boolean): Task[Unit] =
         Task.Anon {
           val moduleInputs = inputs()
           val ctx = Task.ctx()
@@ -106,7 +106,7 @@ private[mill] object SelectedModule {
    * Finish the task that runs a module's tests, once they have ended: write the progress output, then give the task's
    * result, which is a failure where the module failed.
    */
-  def finishTestRun(module: ModuleName, consolidation: ConsolidationStateBuilder, progressWriters: ProgressWriters): Result[Unit] = {
+  def finishTestRun(module: ModuleName, consolidation: ConsolidatedTestResultStateBuilder, progressWriters: ProgressWriters): Result[Unit] = {
     progressWriters.write(consolidation.state)
     if (consolidation.state.moduleNamed(module).exists(_.failed))
       Result.Failure(s"the tests of ${module.displayName} failed")

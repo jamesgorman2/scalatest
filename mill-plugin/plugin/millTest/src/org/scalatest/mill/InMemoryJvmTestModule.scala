@@ -10,10 +10,10 @@ import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.Worker
 import org.scalatest.consolidation.WorkerIndex
-import org.scalatest.consolidation.testresults.state.ConsolidationState
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
-import org.scalatest.consolidation.testresults.state.ModuleState
-import org.scalatest.consolidation.testresults.state.ModuleStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
+import org.scalatest.consolidation.testresults.state.ModuleResultState
+import org.scalatest.consolidation.testresults.state.ModuleResultStateBuilder
 import org.scalatest.events.TestClassName
 import org.scalatest.mill.InMemoryJvmTestModule.Launch
 import org.scalatest.mill.arguments.RunArguments
@@ -54,7 +54,7 @@ private[mill] final class InMemoryJvmTestModule(
 
   private val name: ModuleName = ModuleName("core.test")
 
-  private val consolidation: ConsolidationStateBuilder = SelectedModulesConsolidation.start(Seq(name))
+  private val consolidation: ConsolidatedTestResultStateBuilder = SelectedModulesConsolidation.start(Seq(name))
 
   val folder: os.Path = os.pwd / "out" / "modules" / name.value
 
@@ -63,9 +63,9 @@ private[mill] final class InMemoryJvmTestModule(
   /** The event log file given to each worker, in the order the workers were launched. */
   def eventLogFiles: Seq[os.Path] = eventLogs.keys.toSeq
 
-  def consolidationState: ConsolidationState = consolidation.state
+  def consolidatedTestResultState: ConsolidatedTestResultState = consolidation.state
 
-  def state: ModuleState = consolidationState.modules.find(_.name == name).getOrElse(throw new IllegalStateException(s"${name.value} has not run"))
+  def state: ModuleResultState = consolidatedTestResultState.modules.find(_.name == name).getOrElse(throw new IllegalStateException(s"${name.value} has not run"))
 
   def failures: Seq[String] = state.attachments.failures
 
@@ -93,7 +93,7 @@ private[mill] final class InMemoryJvmTestModule(
   }
 
   private object InMemoryWorkPlanner extends WorkPlanner {
-    def plan(module: ModuleStateBuilder): Either[WorkPlanFailure, WorkPlan] = workPlan
+    def plan(module: ModuleResultStateBuilder): Either[WorkPlanFailure, WorkPlan] = workPlan
   }
 
   private object ProviderOfLaunches extends WorkerProvider {

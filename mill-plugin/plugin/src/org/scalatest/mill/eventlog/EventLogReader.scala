@@ -1,7 +1,7 @@
 package org.scalatest.mill.eventlog
 
 import org.scalatest.consolidation.{RunEvent, RunProcess}
-import org.scalatest.consolidation.testresults.state.RunStateBuilder
+import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
 
 import java.io.FileNotFoundException
 import java.util.concurrent.{ExecutionException, FutureTask}
@@ -19,7 +19,7 @@ import scala.util.{Failure, Success, Try}
  */
 private[mill] final class EventLogReader(
   eventLogFile: EventLogFile,
-  addRun:       () => RunStateBuilder,
+  addRun:       () => RunResultStateBuilder,
   hasExited:    RunProcess => Boolean,
   pollInterval: FiniteDuration,
 ) {
@@ -89,7 +89,7 @@ private[mill] final class EventLogReader(
     }
   }
 
-  private def readInto(run: RunStateBuilder): Unit = {
+  private def readInto(run: RunResultStateBuilder): Unit = {
     val input = open(failedAttempts = 0)
     try {
       var process = Option.empty[RunProcess]
@@ -127,7 +127,7 @@ private[mill] object EventLogReader {
 
   private val maxFailedAttempts: Int = 500
 
-  def from(eventLogFile: os.Path, addRun: () => RunStateBuilder): EventLogReader =
+  def from(eventLogFile: os.Path, addRun: () => RunResultStateBuilder): EventLogReader =
     new EventLogReader(
       eventLogFile = EventLogFile(eventLogFile),
       addRun = addRun,
@@ -142,7 +142,7 @@ private[mill] object EventLogReader {
    *                reading
    * @param failure what adding or reading the run threw
    */
-  final case class Reading(run: Option[RunStateBuilder], failure: Option[Throwable])
+  final case class Reading(run: Option[RunResultStateBuilder], failure: Option[Throwable])
 
   object Reading {
     val nothing: Reading = Reading(run = None, failure = None)

@@ -4,8 +4,8 @@ import mill.api.Discover
 import mill.api.Logger
 import mill.util.TokenReaders.*
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.NodeOutcome
-import org.scalatest.consolidation.testresults.state.NodeOutcome.NotRunReason
+import org.scalatest.consolidation.testresults.state.NodeResultState
+import org.scalatest.consolidation.testresults.state.NodeResultState.NotRunReason
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.SampleBuild
@@ -46,7 +46,7 @@ final class SelectedModuleSpec extends AnyFreeSpec with should.Matchers {
           }
 
           consolidation.state.modules.map(module => module.name -> module.outcome) shouldBe
-            Seq(ModuleName("lib.test") -> Some(NodeOutcome.NotRun(NotRunReason.HaltOnFailure)))
+            Seq(ModuleName("lib.test") -> Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure)))
         }
       }
     }
