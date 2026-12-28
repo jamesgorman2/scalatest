@@ -60,12 +60,12 @@ final class FrameworkStopSpec extends AnyFreeSpec with Matchers with TestEventLo
 
   private def finishedRunWithTheEmitterOf(suiteClassNames: String*): FinishedRun = finishedRunOf(withEventLog = true, suiteClassNames)
 
-  private val haltingOnFailure = Seq("--worker-halt-on-failure")
+  private val haltOnFailureArguments = Seq("--worker-halt-on-failure")
 
-  private def toldToTheBuildToolHaltingOnFailureBy(suiteClassNames: String*): Vector[BuildToolEvent] = {
-    val told = Vector.newBuilder[BuildToolEvent]
-    eventLogOfFrameworkRun(haltingOnFailure)(runner => suiteClassNames.foreach(execute(runner, _, told += _, new RecordingLogger)))
-    told.result()
+  private def eventsReportedToBuildTool(suiteClassNames: String*): Vector[BuildToolEvent] = {
+    val reportedEvents = Vector.newBuilder[BuildToolEvent]
+    eventLogOfFrameworkRun(haltOnFailureArguments)(runner => suiteClassNames.foreach(execute(runner, _, reportedEvents += _, new RecordingLogger)))
+    reportedEvents.result()
   }
 
   "A build tool's run with the emitter off" - {
@@ -135,10 +135,10 @@ final class FrameworkStopSpec extends AnyFreeSpec with Matchers with TestEventLo
 
   "A build tool's run that halts on failure" - {
 
-    "where a test of its first suite fails" - {
+    "if a test of its first suite fails" - {
 
-      "records in its event log the class of each later suite as not run" in {
-        val eventLog = eventLogOfFrameworkRun(haltingOnFailure)(executeInOrder(_, Seq(classOf[samples.FailSuite].getName, laterSuite, otherSuite)))
+      "records in its event log that each later test class did not run" in {
+        val eventLog = eventLogOfFrameworkRun(haltOnFailureArguments)(executeInOrder(_, Seq(classOf[samples.FailSuite].getName, laterSuite, otherSuite)))
         eventLog.collect { case notRun: TestEventLogEvent.TestClassNotRun => notRun } shouldBe Vector(
           TestEventLogEvent.TestClassNotRun(TestClassName(laterSuite)),
           TestEventLogEvent.TestClassNotRun(TestClassName(otherSuite))
@@ -146,15 +146,15 @@ final class FrameworkStopSpec extends AnyFreeSpec with Matchers with TestEventLo
       }
     }
 
-    "where the structure of its first suite cannot be read, which ends its event log" - {
+    "if the structure of its first suite cannot be read, which closes its event log" - {
 
-      "starts no later suite" in {
-        toldToTheBuildToolHaltingOnFailureBy(unreadableSuite, laterSuite).map(_.fullyQualifiedName) should not contain laterSuite
+      "does not start the next suite" in {
+        eventsReportedToBuildTool(unreadableSuite, laterSuite).map(_.fullyQualifiedName) should not contain laterSuite
       }
 
-      "still tells the build tool what that suite aborted with" in {
-        toldToTheBuildToolHaltingOnFailureBy(unreadableSuite, laterSuite)
-          .collect { case aborted if aborted.status == BuildToolStatus.Error => aborted.throwable.get.getMessage } shouldBe Vector(whyTagsCannotBeRead)
+      "still reports to the build tool why that suite aborted" in {
+        eventsReportedToBuildTool(unreadableSuite, laterSuite)
+          .collect { case aborted if aborted.status == BuildToolStatus.Error => aborted.throwable.get.getMessage } shouldBe Vector(unreadableTagsMessage)
       }
     }
   }
@@ -162,13 +162,13 @@ final class FrameworkStopSpec extends AnyFreeSpec with Matchers with TestEventLo
 
 private[tools] object FrameworkStopSpec {
 
-  val whyTagsCannotBeRead: String = "the tags cannot be read"
+  val unreadableTagsMessage: String = "the tags cannot be read"
 
-  // The suite's run reads its tags only as it comes to a test, so a stop requested before then would keep it from aborting.
+  // The suite's run reads its tags only when it reaches a test, so a stop before then would prevent the suite from aborting.
   @DoNotDiscover
   final class UnreadableTagsSpec extends AnyFunSuite {
 
-    override def tags: Map[String, Set[String]] = throw new IllegalStateException(whyTagsCannotBeRead)
+    override def tags: Map[String, Set[String]] = throw new IllegalStateException(unreadableTagsMessage)
 
     test("is never started")(succeed)
   }

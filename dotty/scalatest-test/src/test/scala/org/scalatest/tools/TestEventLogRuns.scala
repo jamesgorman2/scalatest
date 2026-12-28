@@ -439,7 +439,7 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
         concurrentConfig = ConcurrentConfig(0, false),
         testSortingReporterTimeout = testSortingReporterTimeout,
         testEventLogEmitter = emitter,
-        haltsOnFailure = false
+        shouldHaltOnFailure = false
       ))
     }
   }

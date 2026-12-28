@@ -969,16 +969,16 @@ private[scalatest] class PathEngine(concurrentBundleModMessageFun: => String, si
     }
   }
 
-  // Only the emitter reads the registration tree, so this is set only with the emitter on. Read by the thread that runs
-  // the suite, which can be another thread than the one that sets it.
-  @volatile private var emitterHasReadTree = false
+  // True only if the emitter is on, because only the emitter reads the registration tree. Volatile, because the thread
+  // that runs the suite can be different from the thread that reads the tree.
+  @volatile private var hasEmitterReadTree = false
 
   def registeredNodesForEmitter: List[RegisteredNode] = {
-    emitterHasReadTree = true
+    hasEmitterReadTree = true
     registeredNodes(true)
   }
 
-  def hasUnreportedTestResults: Boolean = emitterHasReadTree && !atomic.get.registrationClosed
+  def hasUnreportedTestResults: Boolean = hasEmitterReadTree && !atomic.get.registrationClosed
 
 /*
  * (theSuite, report, tracker, testName, theTest, includeIcon) => MessageRecordingInformer2
@@ -1217,10 +1217,10 @@ private[scalatest] class PathEngine(concurrentBundleModMessageFun: => String, si
     atomicDocumenter.set(documenterForThisSuite)
 
     try {
-     // Every test of a path trait has run by now, so with the emitter on a stop does not keep a result from being
-     // reported. With the emitter off it does, as in ScalaTest 3.2.20.
-     val argsToReportResults = if (emitterHasReadTree) newArgs.copy(stopper = Stopper.default) else newArgs
-     runTestsImpl(theSuite, testName, argsToReportResults, info, true, runTest)
+     // The tests of a path trait have already run, so if the emitter is on, report all their results even after a stop.
+     // If the emitter is off, a stop prevents the remaining reports, as in ScalaTest 3.2.20.
+     val reportingArgs = if (hasEmitterReadTree) newArgs.copy(stopper = Stopper.default) else newArgs
+     runTestsImpl(theSuite, testName, reportingArgs, info, true, runTest)
     }
     finally {
       val shouldBeInformerForThisSuite = atomicInformer.getAndSet(zombieInformer)

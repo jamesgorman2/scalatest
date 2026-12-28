@@ -133,7 +133,7 @@ private[scalatest] final class RegisteredSuite(
 
   def tryTakeClosingEventWithMessagesHandedOff(event: Event): Boolean = topLevel.closingEventsWithMessagesHandedOff.get.remove(event)
 
-  def fixAt(table: SuiteNodeTable): Unit = {
+  def fixNodeFrom(table: SuiteNodeTable): Unit = {
     nodePath.set(Some(table.node))
     tableOfNode.set(Some(table))
     suiteIdOfNode.set(Some(table.suiteId))
@@ -352,8 +352,7 @@ private[scalatest] final class RegisteredSuite(
     }
   }
 
-  // `onceEnded` is called before the event that closes the suite is sent.
-  def startAsTopLevelSuite(reporter: Reporter, onceEnded: () => Unit): SuiteStart = {
+  def startAsTopLevelSuite(reporter: Reporter, beforeClosingEvent: () => Unit): SuiteStart = {
     val wrapper = new StructureWrapper(reporter, WrapperNode.TopLevelSuite(this), emitter.writeEventFrom)
     new SuiteStart {
       def reporter: Reporter = wrapper
@@ -363,27 +362,27 @@ private[scalatest] final class RegisteredSuite(
           try runningInItsContext(run)
           catch {
             case thrown: Throwable =>
-              remove(onceEnded)
+              remove(beforeClosingEvent)
               throw thrown
           }
-        removedWhenCompleted(status, onceEnded)
+        removedWhenCompleted(status, beforeClosingEvent)
         status
       }
     }
   }
 
-  private def remove(onceEnded: () => Unit): Unit = {
+  private def remove(beforeClosingEvent: () => Unit): Unit = {
     emitter.forget(this)
-    onceEnded()
+    beforeClosingEvent()
   }
 
-  private def removedWhenCompleted(status: Status, onceEnded: () => Unit): Unit = {
-    try status.whenCompleted(_ => remove(onceEnded))
+  private def removedWhenCompleted(status: Status, beforeClosingEvent: () => Unit): Unit = {
+    try status.whenCompleted(_ => remove(beforeClosingEvent))
     catch {
       case thrown: Throwable =>
         // The suite's own `run` may have built `status`. If its `whenCompleted` throws, the callback may never run, so
         // the suite is forgotten here.
-        remove(onceEnded)
+        remove(beforeClosingEvent)
         TestEventLogEmitter.keptFromCaller(throw thrown)
     }
   }

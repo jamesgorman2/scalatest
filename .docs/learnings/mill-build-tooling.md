@@ -335,19 +335,19 @@ A `Task.Input` with no upstream task starts as soon as the build starts evaluati
 <learning>
 date: 2026-12-26
 ---
-This repository's full plugin run, `mill.bat --no-daemon plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked` in `mill-plugin/`, runs the three modules at the same time, and each module's own tests in parallel. These failures are then intermittent, and occur on changes that do not touch the tests that fail:
+This repository's full plugin run, `mill.bat --no-daemon plugin.test.testForked + plugin.millTest.testForked + plugin.integration.testForked` in `mill-plugin/`, runs the three modules at the same time, and each module's own tests in parallel. The following failures are then intermittent, and occur even if the change does not affect the tests that fail:
 
-- `EventLogReaderSpec` "the event log file never opens" and `ScalaTestWorkerSpec` "its event log file never becomes readable" exceed their 5 s limit when the three modules run together. Each makes up to 500 attempts to open a file, with a sleep between them, so its time grows with the load.
-- `MillBspServerSpec` "The server gives core.test's JVM test environment the same with the plugin as without it" can fail when other `plugin.integration` scenarios run alongside it, and passes alone. Mill 1.3.1's BSP server answers `buildTarget/jvmTestEnvironment` with `java.nio.channels.OverlappingFileLockException`.
-- Any `plugin.integration` scenario can fail as its fixture build compiles, with `java.lang.Exception: server launch failed (timeout was 10000ms)` from `mill.client.ServerLauncher`. Mill's daemon or its Zinc worker did not start in 10 s, so `scalatest/test` had not run yet.
+- `EventLogReaderSpec` "the event log file never opens" and `ScalaTestWorkerSpec` "its event log file never becomes readable" exceed their 5 s limit when the three modules run together. Each test makes up to 500 attempts to open a file, with a sleep between attempts, so it takes longer as the load increases.
+- `MillBspServerSpec` "The server gives core.test's JVM test environment the same with the plugin as without it" can fail when other `plugin.integration` scenarios run at the same time. It passes when it runs alone. Mill 1.3.1's BSP server answers `buildTarget/jvmTestEnvironment` with `java.nio.channels.OverlappingFileLockException`.
+- Any `plugin.integration` scenario can fail while its fixture build compiles, with `java.lang.Exception: server launch failed (timeout was 10000ms)` from `mill.client.ServerLauncher`. Mill's daemon or its Zinc worker did not start within 10 s, so `scalatest/test` had not run yet.
 
 For test evidence that every plugin test passes, run the three modules as three commands, one after the other. This does not prevent the `MillBspServerSpec` failure or the server launch failure.
 
-When a run has only these failures, re-run as below before treating the change as broken, and report both runs as test evidence:
+If a run has only these failures, run the following again before you treat the change as broken, and report both runs as test evidence:
 
-- `EventLogReaderSpec` or `ScalaTestWorkerSpec`: the failing module by itself.
+- `EventLogReaderSpec` or `ScalaTestWorkerSpec`: only the module that failed.
 - A server launch that timed out: the whole of `plugin.integration`.
-- `MillBspServerSpec`: that spec alone, not the whole of `plugin.integration`, as `mill.bat --no-daemon plugin.integration.testOnly org.scalatest.mill.MillBspServerSpec`.
+- `MillBspServerSpec`: only that spec, not the whole of `plugin.integration`, as `mill.bat --no-daemon plugin.integration.testOnly org.scalatest.mill.MillBspServerSpec`.
 
 Treat any other failure, in these specs or elsewhere, as a real one.
 </learning>
@@ -383,12 +383,12 @@ Delete the throwaway version's folder from `~/.ivy2/local` afterwards, so no lat
 <learning>
 date: 2026-12-27
 ---
-Mill 1.3.1 passes Zinc a module's `compileClasspath` followed by the module's own `classes` folder (`mill.javalib.zinc.ZincWorker.compileInternal`), and Scala 3 takes the first class it finds of a given name. Where a module declares a class or object with the same fully qualified name as one in a dependency, a reference to it therefore resolves differently by which files are compiled:
+Mill 1.3.1 passes Zinc a module's `compileClasspath` followed by the module's own `classes` folder (`mill.javalib.zinc.ZincWorker.compileInternal`), and Scala 3 uses the first class that it finds with a given name. If a module declares a class or object with the same fully qualified name as one in a dependency, the class that a reference resolves to therefore depends on which files are compiled:
 
-- where the declaring file is compiled too, as in a clean build, to the module's own;
-- where an incremental compile takes in the referring file but not the declaring one, to the dependency's.
+- If the file that declares the class is compiled too, as in a clean build, the reference resolves to the module's own class.
+- If an incremental compile includes the file that contains the reference but not the file that declares the class, the reference resolves to the dependency's class.
 
 Correct code can then fail to compile after an unrelated edit, with an error that describes the dependency's class. For example, a reference to a Scala `object` that shares its name with a Java class in a Mill jar failed with `Java defined class <name> is not a value`.
 
-When a compile error contradicts the source it names, check whether a dependency declares the same fully qualified name. If one does, do not change the code to suit the error: run `mill clean <module>.compile`, then compile again. Give a class a dependency's name only where it must take that class's place.
+If a compile error contradicts the source that it names, check if a dependency declares the same fully qualified name. If one does, do not change the code to fix the error. Run `mill clean <module>.compile`, then compile again. Do not give a class the same name as a dependency's class unless it must replace that class.
 </learning>

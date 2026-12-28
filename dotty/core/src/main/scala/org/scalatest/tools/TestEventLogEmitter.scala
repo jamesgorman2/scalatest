@@ -58,7 +58,7 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
   // `TestSortingReporter`, may pass one on to the outer wrappers after a nested suite's run has completed.
   private val handedOffAwaitingTopLevelWrapper = new GuardedByEmitter(this, new util.IdentityHashMap[Event, RegisteredSuite])
 
-  private val halting = new GuardedByEmitter[TestEventLogEmitter.Halting](this, TestEventLogEmitter.Halting.Never)
+  private val haltOnFailure = new GuardedByEmitter[TestEventLogEmitter.HaltOnFailure](this, TestEventLogEmitter.HaltOnFailure.Disabled)
 
   def assertLockHeld(): Unit = assert(Thread.holdsLock(this), "The test event log emitter's lock is not held")
 
@@ -70,22 +70,21 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
     append(encoded, RunOutcome.reportedBy(event).map(TestEventLogEncoder.runEnded))
   }
 
-  def haltAtFirstFailure(stopperOfRun: Stopper): Unit = synchronized(halting.set(TestEventLogEmitter.Halting.AtFirstFailure(stopperOfRun)))
+  def enableHaltOnFailure(stopper: Stopper): Unit = synchronized(haltOnFailure.set(TestEventLogEmitter.HaltOnFailure.Enabled(stopper)))
 
-  // Once its event log has ended early, a run has already failed and can record nothing more, so one halting on failure
-  // stops. Called before each test class, not as the event log ends. A suite whose structure cannot be read ends the
-  // event log before it runs, and a stop requested then could keep the suite from aborting and telling the build tool
-  // why.
-  def stopRunIfHaltingOnFailureAndEventLogHasEnded(): Unit = synchronized {
-    halting.get match {
-      case TestEventLogEmitter.Halting.AtFirstFailure(stopperOfRun) if !isOpen.get => stopperOfRun.requestStop()
+  // An event log that closes early means that the run has failed and cannot record anything more.
+  // Call this before each test class, not when the event log closes. A suite whose structure cannot be read closes the
+  // event log before it runs. Stopping the run then could prevent the suite from reporting why it aborted.
+  def stopRunIfEventLogHasClosed(): Unit = synchronized {
+    haltOnFailure.get match {
+      case TestEventLogEmitter.HaltOnFailure.Enabled(stopper) if !isOpen.get => stopper.requestStop()
       case _ => ()
     }
   }
 
   def recordTestClassNotRun(className: TestClassName): Unit = {
     underLockKeepingThrown {
-      if (isOpen.get && halting.get == TestEventLogEmitter.Halting.Halted) {
+      if (isOpen.get && haltOnFailure.get == TestEventLogEmitter.HaltOnFailure.Halted) {
         writeOrClose(TestEventLogEncoder.testClassNotRun(className))
       } else {
         None
@@ -98,7 +97,7 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
       case Right(structure) =>
         val registration = new RegisteredSuite(this, suite, None)
         val table = addTopLevelSuite(structure)
-        synchronized(registration.fixAt(table))
+        synchronized(registration.fixNodeFrom(table))
         val pathTraitSuites = PathTraitSuite.nestedIn(structure, table)
         registration.startAsTopLevelSuite(reporter, () => pathTraitSuites.foreach(recordResultsIfNotStarted(_, filter)))
       case Left(thrown) =>
@@ -109,12 +108,12 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
   }
 
   private def recordResultsIfNotStarted(suite: PathTraitSuite, filter: Filter): Unit = {
-    // An instance that is nested twice reports its results once.
-    if (suite.instance.hasUnreportedTestResults && synchronized(suite.table.tryMarkResultsRecordedByEmitter())) {
+    // The same instance can be nested twice, but its results are recorded only once.
+    if (suite.instance.hasUnreportedTestResults && synchronized(suite.table.tryMarkRecordedBeforeStart())) {
       val registration = new RegisteredSuite(this, suite.instance, None)
-      synchronized(registration.fixAt(suite.table))
-      val args = Args(TestEventLogEmitter.passingNoEventOn, Stopper.default, filter)
-      // Started as a top-level suite is, because the suites around it have not started or have already ended.
+      synchronized(registration.fixNodeFrom(suite.table))
+      val args = Args(TestEventLogEmitter.noOpReporter, Stopper.default, filter)
+      // Start it as a top-level suite, because its outer suites have not started or have already ended.
       val start = (_: Suite, _: Filter, reporter: Reporter) => registration.startAsTopLevelSuite(reporter, () => ())
       TestEventLogEmitter.keptFromCaller {
         new SuiteRunner(suite.instance, args, new ScalaTestStatefulStatus, TestEventLogHandOff.none, start).run()
@@ -330,20 +329,20 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
         events.foreach(one => write(TestEventLogEncoder.line(one, Some(assignment.execution))))
       }
     }.left.toOption
-    
+
     testWriteError.foreach(_ => close())
-    
+
     // Halt the run on any failure, regardless of whether the event was written
-    val haltError = if (TestEventLogEmitter.isFailure(event)) haltWhereFirstFailure() else None
+    val haltError = if (TestEventLogEmitter.isFailure(event)) haltOnFirstFailure() else None
     testWriteError.orElse(haltError)
   }
 
-  private def haltWhereFirstFailure(): Option[Throwable] = {
+  private def haltOnFirstFailure(): Option[Throwable] = {
     assertLockHeld()
-    halting.get match {
-      case TestEventLogEmitter.Halting.AtFirstFailure(stopperOfRun) if !stopperOfRun.stopRequested =>
-        stopperOfRun.requestStop()
-        halting.set(TestEventLogEmitter.Halting.Halted)
+    haltOnFailure.get match {
+      case TestEventLogEmitter.HaltOnFailure.Enabled(stopper) if !stopper.stopRequested =>
+        stopper.requestStop()
+        haltOnFailure.set(TestEventLogEmitter.HaltOnFailure.Halted)
         if (isOpen.get) writeOrClose(TestEventLogEncoder.haltedOnFailure) else None
       case _ => None
     }
@@ -370,7 +369,7 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
     val awaitingTopLevelWrapper = handedOffAwaitingTopLevelWrapper.get
     if (!isOpen.get || wrapper.registration.table.isEmpty) {
       None
-    } else if (isLastWrapper && (wrapper.registration.tryTakeHandedOffBeforeRemoval(event) || repeatsResultsRecordedByEmitter(wrapper.registration, event))) {
+    } else if (isLastWrapper && (wrapper.registration.tryTakeHandedOffBeforeRemoval(event) || isAlreadyRecorded(wrapper.registration, event))) {
       None
     } else if (!isLastWrapper && wrapper.registration.topLevel.hasBeenRemoved) {
       // Left for the top-level suite's wrapper to write. If an inner wrapper wrote it, the top-level suite's wrapper
@@ -390,18 +389,18 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
     }
   }
 
-  // A nested suite can start after its top-level suite has ended, such as when the top-level suite throws while the
-  // nested suite waits for a thread. The emitter can then have recorded the nested suite's results already.
-  private def repeatsResultsRecordedByEmitter(topLevel: RegisteredSuite, event: Event): Boolean = {
+  // A nested suite can start after its top-level suite has ended, for example if the top-level suite throws while the
+  // nested suite waits for a thread. The emitter may already have recorded the nested suite's results by then.
+  private def isAlreadyRecorded(topLevel: RegisteredSuite, event: Event): Boolean = {
     assertLockHeld()
     topLevel.hasBeenRemoved && {
       val named = for {
-        // The emitter records a suite's results by running it as a top-level suite, so that suite's own events are kept.
-        table <- topLevel.table if !table.emitterRecordsResults
+        // To record a suite that has not started, the emitter runs it as a top-level suite. Those events must be written.
+        table <- topLevel.table if !table.isRecordedBeforeStart
         names <- TestEventLogEmitter.namesIn(event)
         suite <- TestEventLogEmitter.tableNamed(table, None, names.suiteId)
       } yield suite
-      named.exists(_.emitterRecordsResults)
+      named.exists(_.isRecordedBeforeStart)
     }
   }
 
@@ -516,13 +515,13 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
 
 private[scalatest] object TestEventLogEmitter {
 
-  private val passingNoEventOn: Reporter = new Reporter {
+  private val noOpReporter: Reporter = new Reporter {
     def apply(event: Event): Unit = ()
   }
 
-  private enum Halting {
-    case Never
-    case AtFirstFailure(stopperOfRun: Stopper)
+  private enum HaltOnFailure {
+    case Disabled
+    case Enabled(stopper: Stopper)
     case Halted
   }
 

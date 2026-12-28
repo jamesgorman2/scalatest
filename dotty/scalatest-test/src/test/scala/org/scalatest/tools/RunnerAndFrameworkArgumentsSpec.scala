@@ -6,7 +6,7 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class RunnerAndFrameworkArgumentsSpec extends AnyWordSpec with Matchers {
 
-  private val haltingOnFailureNeedsATestEventLog =
+  private val haltOnFailureNotSupported =
     "--worker-halt-on-failure is supported only in a run that writes a test event log (--test-event-log)."
 
   private def olderFrameworkRejection(arguments: String*): String =
@@ -45,7 +45,7 @@ final class RunnerAndFrameworkArgumentsSpec extends AnyWordSpec with Matchers {
       }
     }
 
-    "told to halt on failure" should {
+    "given the flag to halt on failure" should {
       "reject the argument as unrecognised" in {
         olderFrameworkRejection("--worker-halt-on-failure") shouldBe
           "Argument unrecognized by ScalaTest's Runner: --worker-halt-on-failure"
@@ -74,21 +74,21 @@ final class RunnerAndFrameworkArgumentsSpec extends AnyWordSpec with Matchers {
       }
     }
 
-    "told to halt on failure without a test event log" should {
-      "reject the argument, naming what it needs" in {
-        frameworkRejection("--worker-halt-on-failure") shouldBe haltingOnFailureNeedsATestEventLog
+    "given the flag to halt on failure without a test event log" should {
+      "reject the flag and say that it needs a test event log" in {
+        frameworkRejection("--worker-halt-on-failure") shouldBe haltOnFailureNotSupported
       }
     }
 
-    "told to halt on failure in a sub-process, which leaves the test event log to the main runner" should {
-      "reject the argument, naming what it needs" in {
+    "given the flag to halt on failure in a sub-process, which does not write the test event log" should {
+      "reject the flag and say that it needs a test event log" in {
         the[IllegalArgumentException].thrownBy(
           new Framework().runner(
             Array("--test-event-log", "events.log", "--worker-halt-on-failure"),
             Array("localhost", "5005"),
             getClass.getClassLoader
           )
-        ).getMessage shouldBe haltingOnFailureNeedsATestEventLog
+        ).getMessage shouldBe haltOnFailureNotSupported
       }
     }
 

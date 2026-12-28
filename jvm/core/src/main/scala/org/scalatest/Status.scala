@@ -220,14 +220,14 @@ sealed trait Status { thisStatus =>
    */
   final def thenRun(f: => Status): Status = thenRunUnless(false)(f)
 
-  private[scalatest] final def thenRunUnless(isSkipped: => Boolean)(f: => Status): Status = {
+  private[scalatest] final def thenRunUnless(shouldSkip: => Boolean)(f: => Status): Status = {
     val returnedStatus = new ScalaTestStatefulStatus
     // Ignore the completion status of this Status, because regardless of whether it
     // represents a failure, we want to for sure run the next Status. For example, if
     // some test fails, we still want to run the next test.
     whenCompleted { _ =>
-      if (isSkipped)
-        Status.completeUnnested(returnedStatus)
+      if (shouldSkip)
+        Status.completeWithoutRecursion(returnedStatus)
       else try {
         val innerStatus = f
         innerStatus.whenCompleted { tri =>
@@ -423,24 +423,24 @@ private[scalatest] object Status {
     }
   }
 
-  private val waitingToComplete = new ThreadLocal[Option[Queue[ScalaTestStatefulStatus]]] {
+  private val statusesToComplete = new ThreadLocal[Option[Queue[ScalaTestStatefulStatus]]] {
     override def initialValue(): Option[Queue[ScalaTestStatefulStatus]] = None
   }
 
-  // Completing a status runs its callbacks, and one of them can complete the next status of a chain. Here that next status
-  // waits until those callbacks return, so that a long chain with nothing left to run does not overflow the stack.
-  // A callback that throws leaves the waiting statuses incomplete, so only a chain's last status may have a callback that
-  // runs user code.
-  def completeUnnested(status: ScalaTestStatefulStatus): Unit =
-    waitingToComplete.get match {
+  // Completing a status runs its callbacks, and a callback can complete the next status in a chain. This method queues
+  // the next status until the callbacks return, so that a long chain of skipped work does not overflow the stack.
+  // If a callback throws, the queued statuses never complete. Only the last status in a chain may therefore have a
+  // callback that runs user code.
+  def completeWithoutRecursion(status: ScalaTestStatefulStatus): Unit =
+    statusesToComplete.get match {
       case Some(statuses) => statuses.enqueue(status)
       case None =>
         val statuses = Queue(status)
-        waitingToComplete.set(Some(statuses))
+        statusesToComplete.set(Some(statuses))
         try {
           while (statuses.nonEmpty) statuses.dequeue().setCompleted()
         }
-        finally waitingToComplete.set(None)
+        finally statusesToComplete.set(None)
     }
 }
 

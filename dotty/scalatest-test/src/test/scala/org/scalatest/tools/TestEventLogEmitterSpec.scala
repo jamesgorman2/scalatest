@@ -97,33 +97,34 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
     private val suite = new StartedTopLevelSuite(emitter, new OneTestSuite)
     private val reporter = suite.structureWrapper
 
-    def haltAtFirstFailure(): Unit = emitter.haltAtFirstFailure(stopper)
+    def enableHaltOnFailure(): Unit = emitter.enableHaltOnFailure(stopper)
 
     def start(): Unit = reporter(TestStarting(ordinal, className, className, Some(className), "only", "only"))
 
-    private def failedWith(thrown: Throwable): Event =
+    private def testFailed(thrown: Throwable): Event =
       TestFailed(ordinal, "failed", className, className, Some(className), "only", "only", Vector.empty, Vector.empty, Some(thrown))
 
-    def failWith(thrown: Throwable): Unit = reporter(failedWith(thrown))
+    def failWith(thrown: Throwable): Unit = reporter(testFailed(thrown))
 
     def fail(): Unit = failWith(new IllegalStateException("failed"))
 
-    def handOffFailure(): Unit = suite.registration.startTestExecution("only").handOff(failedWith(new IllegalStateException("failed")))
+    def handOffFailure(): Unit = suite.registration.startTestExecution("only").handOff(testFailed(new IllegalStateException("failed")))
 
-    def endEventLogEarly(): Unit = {
+    def closeEventLogEarly(): Unit = {
       emitter.writeRunEvent(cannotBeEncodedFor(new IllegalStateException("no text")))
       eventLog.isClosed shouldBe true
     }
 
     def cancel(): Unit = reporter(TestCanceled(ordinal, "canceled", className, className, Some(className), "only", "only", Vector.empty))
 
-    def passOver(classNames: String*): Unit = classNames.foreach(passedOver => emitter.recordTestClassNotRun(TestClassName(passedOver)))
+    def recordTestClassesNotRun(names: String*): Unit =
+      names.foreach(name => emitter.recordTestClassNotRun(TestClassName(name)))
 
-    def written: Vector[String] =
+    def writtenEvents: Vector[String] =
       eventLog.writes.map(line => TestEventLogDecoder.decode(line.stripSuffix("\n"))).collect {
         case TestEventLogEvent.ScalaTestEvent(_, event) => event.productPrefix
         case TestEventLogEvent.HaltedOnFailure => "haltedOnFailure"
-        case TestEventLogEvent.TestClassNotRun(passedOver) => s"testClassNotRun ${passedOver.value}"
+        case TestEventLogEvent.TestClassNotRun(name) => s"testClassNotRun ${name.value}"
       }
   }
 
@@ -304,89 +305,89 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
       }
     }
 
-    "told to halt its run at the first failure" should {
-      "write one haltedOnFailure event, straight after the first failure" in {
+    "set to halt its run on the first failure" should {
+      "write one haltedOnFailure event, immediately after the first failure" in {
         val run = new RunOfOneTestSuite
-        run.haltAtFirstFailure()
+        run.enableHaltOnFailure()
         run.start()
         run.fail()
         run.cancel()
-        run.written shouldBe Vector("TestStarting", "TestFailed", "haltedOnFailure", "TestCanceled")
+        run.writtenEvents shouldBe Vector("TestStarting", "TestFailed", "haltedOnFailure", "TestCanceled")
       }
 
-      "write no haltedOnFailure or testClassNotRun event where a suite had already requested a stop" in {
+      "not write a haltedOnFailure or testClassNotRun event if a suite has already requested a stop" in {
         val run = new RunOfOneTestSuite
-        run.haltAtFirstFailure()
+        run.enableHaltOnFailure()
         run.stopper.requestStop()
         run.fail()
-        run.passOver("samples.Later")
-        run.written shouldBe Vector("TestFailed")
+        run.recordTestClassesNotRun("samples.Later")
+        run.writtenEvents shouldBe Vector("TestFailed")
       }
 
-      "request the run's stop even where it cannot write the failure, which ends the event log" in {
+      "stop the run even if it cannot write the failure, which closes the event log" in {
         val run = new RunOfOneTestSuite
-        run.haltAtFirstFailure()
+        run.enableHaltOnFailure()
         run.failWith(new RuntimeException { override def getMessage: String = throw new IllegalStateException("no text") })
         run.stopper.stopRequested shouldBe true
-        run.written shouldBe Vector.empty
+        run.writtenEvents shouldBe Vector.empty
         run.eventLog.isClosed shouldBe true
       }
 
-      "write a testClassNotRun event for each test class that the run passes over once it has halted" in {
+      "write a testClassNotRun event for each test class that does not start after the run has halted" in {
         val run = new RunOfOneTestSuite
-        run.haltAtFirstFailure()
-        run.passOver("samples.Earlier")
+        run.enableHaltOnFailure()
+        run.recordTestClassesNotRun("samples.Earlier")
         run.fail()
-        run.passOver("samples.Later", "samples.Last")
-        run.written shouldBe Vector("TestFailed", "haltedOnFailure", "testClassNotRun samples.Later", "testClassNotRun samples.Last")
+        run.recordTestClassesNotRun("samples.Later", "samples.Last")
+        run.writtenEvents shouldBe Vector("TestFailed", "haltedOnFailure", "testClassNotRun samples.Later", "testClassNotRun samples.Last")
       }
 
-      "stop the run before its next test class where a rejected write has ended the event log" in {
+      "stop the run before its next test class if a failed write has closed the event log" in {
         val stopper = Stopper.default
         val emitter = TestEventLogEmitter.appendingTo(new RejectsWrites)
-        emitter.haltAtFirstFailure(stopper)
+        emitter.enableHaltOnFailure(stopper)
         emitter.writeRunEvent(runStarting)
-        emitter.stopRunIfHaltingOnFailureAndEventLogHasEnded()
+        emitter.stopRunIfEventLogHasClosed()
         stopper.stopRequested shouldBe true
       }
 
       "not stop the run before its next test class while the event log is open" in {
         val run = new RunOfOneTestSuite
-        run.haltAtFirstFailure()
-        run.emitter.stopRunIfHaltingOnFailureAndEventLogHasEnded()
+        run.enableHaltOnFailure()
+        run.emitter.stopRunIfEventLogHasClosed()
         run.stopper.stopRequested shouldBe false
       }
 
-      "not stop the run at a failure that its suite's reporter receives after the event log has ended early" in {
+      "not stop the run on a failure that a suite reports after the event log has closed early" in {
         val run = new RunOfOneTestSuite
-        run.haltAtFirstFailure()
-        run.endEventLogEarly()
+        run.enableHaltOnFailure()
+        run.closeEventLogEarly()
         run.fail()
         run.stopper.stopRequested shouldBe false
       }
 
-      "not stop the run at a failure that its suite hands off after the event log has ended early" in {
+      "not stop the run on a failure that a suite hands off after the event log has closed early" in {
         val run = new RunOfOneTestSuite
-        run.haltAtFirstFailure()
-        run.endEventLogEarly()
+        run.enableHaltOnFailure()
+        run.closeEventLogEarly()
         run.handOffFailure()
         run.stopper.stopRequested shouldBe false
       }
 
-      "not stop the run when the run's own end closes the event log" in {
+      "not stop the run when the event log closes because the run has completed" in {
         val run = new RunOfOneTestSuite
-        run.haltAtFirstFailure()
+        run.enableHaltOnFailure()
         run.emitter.writeRunEvent(runCompleted)
         run.stopper.stopRequested shouldBe false
       }
     }
 
-    "not told to halt its run at the first failure" should {
-      "write no haltedOnFailure or testClassNotRun event" in {
+    "not set to halt its run on the first failure" should {
+      "not write a haltedOnFailure or testClassNotRun event" in {
         val run = new RunOfOneTestSuite
         run.fail()
-        run.passOver("samples.Later")
-        run.written shouldBe Vector("TestFailed")
+        run.recordTestClassesNotRun("samples.Later")
+        run.writtenEvents shouldBe Vector("TestFailed")
       }
     }
 

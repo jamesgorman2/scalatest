@@ -147,13 +147,13 @@ final class TestRunBuilderSpec extends AnyWordSpec with Matchers {
       }
     }
 
-    "given a test class that was not run" should {
-      "build the testClassNotRun event of that class" in {
+    "given a test class that did not run" should {
+      "build the testClassNotRun event for that class" in {
         eventsOf("""test class "samples.StackSuite" not run""") shouldBe
           Vector(TestEventLogEvent.TestClassNotRun(TestClassName("samples.StackSuite")))
       }
 
-      "reject text after it" in {
+      "reject any text after `not run`" in {
         rejection("""test class "samples.StackSuite" not run yet""") shouldBe
           """unexpected text at column 40 of 'test class "samples.StackSuite" not run yet'"""
       }

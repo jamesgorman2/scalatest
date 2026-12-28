@@ -421,8 +421,8 @@ class Framework extends SbtFramework {
     execService: ExecutorService,
     startOfTopLevelSuite: (Suite, Filter, Reporter) => SuiteStart,
     stopper: Stopper,
-    stopRunIfHaltingOnFailureAndEventLogHasEnded: () => Unit,
-    recordNotRun: () => Unit
+    stopRunIfEventLogHasClosed: () => Unit,
+    recordAsNotRun: () => Unit
   ) extends Task {
 
     def this(
@@ -519,9 +519,9 @@ class Framework extends SbtFramework {
       }
 
     def execute(eventHandler: EventHandler, loggers: Array[Logger]) = {
-      stopRunIfHaltingOnFailureAndEventLogHasEnded()
+      stopRunIfEventLogHasClosed()
       if (stopper.stopRequested) {
-        recordNotRun()
+        recordAsNotRun()
         Array.empty[Task]
       }
       else if (accessible || runnable) {
@@ -791,7 +791,7 @@ class Framework extends SbtFramework {
     concurrentConfig: ConcurrentConfig,
     testSortingReporterTimeout: Span,
     testEventLogEmitter: Option[TestEventLogEmitter],
-    haltsOnFailure: Boolean
+    shouldHaltOnFailure: Boolean
   ) extends sbt.testing.Runner {
     private val handOffToTestEventLog = TestEventLogEmitter.handOffTo(testEventLogEmitter)
     private val startOfTopLevelSuite = TestEventLogEmitter.startOfTopLevelSuiteFor(testEventLogEmitter)
@@ -805,8 +805,8 @@ class Framework extends SbtFramework {
     // started, as under Runner. With it off, each suite has its own Stopper, as in ScalaTest 3.2.20.
     private val runStopper: Option[Stopper] = testEventLogEmitter.map(_ => Stopper.default)
 
-    if (haltsOnFailure)
-      for (emitter <- testEventLogEmitter; stopper <- runStopper) emitter.haltAtFirstFailure(stopper)
+    if (shouldHaltOnFailure)
+      for (emitter <- testEventLogEmitter; stopper <- runStopper) emitter.enableHaltOnFailure(stopper)
 
     val dispatchReporter = ReporterFactory.getDispatchReporter(repConfig, None, None, loader, Some(resultHolder), detectSlowpokes, slowpokeDetectionDelay, slowpokeDetectionPeriod)
 
@@ -885,7 +885,7 @@ class Framework extends SbtFramework {
           execSvc,
           startOfTopLevelSuite,
           runStopper.getOrElse(Stopper.default),
-          () => testEventLogEmitter.foreach(_.stopRunIfHaltingOnFailureAndEventLogHasEnded()),
+          () => testEventLogEmitter.foreach(_.stopRunIfEventLogHasClosed()),
           () => testEventLogEmitter.foreach(_.recordTestClassNotRun(TestClassName(td.fullyQualifiedName)))
         )
 
@@ -1113,8 +1113,8 @@ class Framework extends SbtFramework {
 
     val testEventLogFile = Framework.testEventLogFileOfRunner(arguments.testEventLogFile, remoteArgs)
 
-    if (arguments.haltsOnFailure && testEventLogFile.isEmpty)
-      throw new IllegalArgumentException(Framework.haltOnFailureNeedsTestEventLog)
+    if (arguments.shouldHaltOnFailure && testEventLogFile.isEmpty)
+      throw new IllegalArgumentException(Framework.haltOnFailureNotSupported)
 
     val testSortingReporterTimeout = arguments.testSortingReporterTimeout
 
@@ -1253,7 +1253,7 @@ class Framework extends SbtFramework {
         concurrentConfig,
         testSortingReporterTimeout,
         testEventLogEmitter,
-        arguments.haltsOnFailure
+        arguments.shouldHaltOnFailure
       )
     }
   }
@@ -1330,12 +1330,12 @@ private[scalatest] object Framework {
   private val suffixesNotSupported: String =
     "Discovery suffixes (-q) is not supported when running ScalaTest from sbt; Please use sbt's test-only or test filter instead."
 
-  private val haltOnFailureNeedsTestEventLog: String =
+  private val haltOnFailureNotSupported: String =
     s"${WorkerHaltOnFailureArgument.Parser.flag} is supported only in a run that writes a test event log (${TestEventLogFileArgument.Parser.flag})."
 
   /**
    * Parses as `argumentParser` does, but accepts each flag that `argumentParser` rejects as not supported from sbt, and
-   * does not recognise `--suite-test` or `--worker-halt-on-failure`, which only a build tool may give.
+   * does not recognise `--suite-test` or `--worker-halt-on-failure`, which only a build tool may pass.
    */
   val unrestrictedArgumentParser: ArgumentParser =
     ArgumentParser.default.without("-c", "-p", "-r").overriddenBy(

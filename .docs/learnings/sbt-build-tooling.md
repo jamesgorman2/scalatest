@@ -143,7 +143,7 @@ Scaladoc 3 does not apply `-Werror` or `-old-syntax`: `<project>/doc` logs `Skip
 <learning>
 date: 2026-12-26
 ---
-On Windows, a Scala Native test process starts by committing bookkeeping memory in proportion to its maximum heap, which defaults to the machine's physical memory. sbt runs several of these processes at once. Where the machine does not have enough free memory for all of them, some die before any test runs, with `Out of heap space commit memmory` from `Heap_Init`, and the sbt command exits 1. Which test modules fail changes from run to run, so it reads as a fault in the change under test.
+On Windows, a Scala Native test process commits memory for its own bookkeeping when it starts. The amount is in proportion to its maximum heap, which defaults to the machine's physical memory. sbt runs several of these processes at once. If the machine does not have enough free memory for all of them, some die before any test runs, with `Out of heap space commit memmory` from `Heap_Init`, and the sbt command exits 1. Different test modules fail in each run, so the failure looks like a fault in the change under test.
 
 Set `GC_MAXIMUM_HEAP_SIZE`, for example to `2G`, in the environment before starting sbt.
 </learning>

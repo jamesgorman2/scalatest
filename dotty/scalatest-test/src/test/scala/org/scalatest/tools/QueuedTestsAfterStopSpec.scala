@@ -26,9 +26,9 @@ import scala.concurrent.Future
 import scala.concurrent.Promise
 import scala.util.Try
 
-final class StopOfWaitingTestsSpec extends AnyFreeSpec with Matchers {
+final class QueuedTestsAfterStopSpec extends AnyFreeSpec with Matchers {
 
-  // A pool whose threads are all busy until `runQueued` is called, so everything that a suite distributes waits.
+  // Acts as a pool whose threads are all busy until `runQueued` is called, so all distributed tests and suites wait.
   private final class QueueingExecutorService(queue: QueueingExecutionContext) extends AbstractExecutorService {
     def execute(task: Runnable): Unit = queue.execute(task)
     def shutdown(): Unit = ()
@@ -38,7 +38,7 @@ final class StopOfWaitingTestsSpec extends AnyFreeSpec with Matchers {
     def awaitTermination(timeout: Long, unit: TimeUnit): Boolean = true
   }
 
-  private final class StoppingTests(queue: QueueingExecutionContext, stop: () => Assertion) {
+  private final class StoppingTests(queue: QueueingExecutionContext, stopRun: () => Assertion) {
 
     private var startedInOrder = Vector.empty[String]
 
@@ -46,7 +46,7 @@ final class StopOfWaitingTestsSpec extends AnyFreeSpec with Matchers {
 
     private def start(testName: String): Assertion = {
       startedInOrder :+= testName
-      stop()
+      stopRun()
     }
 
     final class DistributedSpec extends AnyFunSuite with ParallelTestExecution {
@@ -92,9 +92,9 @@ final class StopOfWaitingTestsSpec extends AnyFreeSpec with Matchers {
       }
   }
 
-  private def runOf(newSuite: StoppingTests => Suite, stopper: Stopper, eventLog: Option[InMemoryEventLog], stop: () => Assertion): StoppedRun = {
+  private def runOf(newSuite: StoppingTests => Suite, stopper: Stopper, eventLog: Option[InMemoryEventLog], stopRun: () => Assertion): StoppedRun = {
     val queue = new QueueingExecutionContext
-    val tests = new StoppingTests(queue, stop)
+    val tests = new StoppingTests(queue, stopRun)
     val status = new ScalaTestStatefulStatus
     val args = Args(passingNoEventOn, stopper)
     val distributor = new ConcurrentDistributor(args, new QueueingExecutorService(queue))
@@ -104,14 +104,14 @@ final class StopOfWaitingTestsSpec extends AnyFreeSpec with Matchers {
     StoppedRun(tests.started, status.isCompleted(), eventLog.fold(Vector.empty)(_.lines.map(TestEventLogDecoder.decode)))
   }
 
-  private def runHaltedByAFailedTestOf(newSuite: StoppingTests => Suite): StoppedRun = {
+  private def runAndHaltOnFailure(newSuite: StoppingTests => Suite): StoppedRun = {
     val stopper = Stopper.default
     val eventLog = new InMemoryEventLog
-    eventLog.emitter.haltAtFirstFailure(stopper)
+    eventLog.emitter.enableHaltOnFailure(stopper)
     runOf(newSuite, stopper, Some(eventLog), () => fail("halts the run"))
   }
 
-  private def runWithoutTheEmitterStoppedByATestOf(newSuite: StoppingTests => Suite): StoppedRun = {
+  private def runWithoutEmitterAndStop(newSuite: StoppingTests => Suite): StoppedRun = {
     val stopper = Stopper.default
     runOf(
       newSuite,
@@ -124,7 +124,7 @@ final class StopOfWaitingTestsSpec extends AnyFreeSpec with Matchers {
     )
   }
 
-  private def onAThreadWithASmallStack[A](body: => A): A = {
+  private def runWithSmallStack[A](body: => A): A = {
     val result = Promise[A]()
     val thread = new Thread(null, () => result.complete(Try(body)), "small-stack", 256L * 1024L)
     thread.start()
@@ -140,57 +140,57 @@ final class StopOfWaitingTestsSpec extends AnyFreeSpec with Matchers {
 
   private val distributedWork = Seq("test" -> distributedTests, "nested suite" -> distributedNestedSuites)
 
-  "With the emitter on, once a test has failed and halted the run" - {
+  "With the emitter on, after a failed test halts the run" - {
 
     distributedWork.foreach { (distributed, newSuite) =>
-      s"a distributed $distributed that does not start lets the run complete" in {
-        runHaltedByAFailedTestOf(newSuite).hasCompleted shouldBe true
+      s"the run completes even if a distributed $distributed does not start" in {
+        runAndHaltOnFailure(newSuite).hasCompleted shouldBe true
       }
     }
 
     "a suite that runs its tests in random order" - {
 
-      "starts no queued test" in {
-        runHaltedByAFailedTestOf(testsInRandomOrder).startedTests should have size 1
+      "does not start any more tests" in {
+        runAndHaltOnFailure(testsInRandomOrder).startedTests should have size 1
       }
 
-      "completes its run" in {
-        runHaltedByAFailedTestOf(testsInRandomOrder).hasCompleted shouldBe true
+      "completes" in {
+        runAndHaltOnFailure(testsInRandomOrder).hasCompleted shouldBe true
       }
     }
 
-    "a suite of asynchronous tests with an ExecutionContext of its own" - {
+    "a suite of asynchronous tests with its own ExecutionContext" - {
 
-      "starts no chained test or scope, and reports no chained ignored test" in {
-        runHaltedByAFailedTestOf(asynchronousTests).eventsOfTestsAndScopes shouldBe Vector("TestStarting", "TestFailed")
+      "does not start any more tests or scopes, and does not report any more ignored tests" in {
+        runAndHaltOnFailure(asynchronousTests).eventsOfTestsAndScopes shouldBe Vector("TestStarting", "TestFailed")
       }
 
-      "completes its run" in {
-        runHaltedByAFailedTestOf(asynchronousTests).hasCompleted shouldBe true
+      "completes" in {
+        runAndHaltOnFailure(asynchronousTests).hasCompleted shouldBe true
       }
 
-      "completes its run where thousands of its tests do not start" in {
-        onAThreadWithASmallStack(runHaltedByAFailedTestOf(manyAsynchronousTests)).hasCompleted shouldBe true
+      "completes even if thousands of its tests do not start" in {
+        runWithSmallStack(runAndHaltOnFailure(manyAsynchronousTests)).hasCompleted shouldBe true
       }
     }
   }
 
-  "With the emitter off, once a test has requested a stop" - {
+  "With the emitter off, after a test requests a stop" - {
 
     distributedWork.foreach { (distributed, newSuite) =>
-      s"a distributed $distributed that does not start keeps the run from completing" in {
-        runWithoutTheEmitterStoppedByATestOf(newSuite).hasCompleted shouldBe false
+      s"the run does not complete if a distributed $distributed does not start" in {
+        runWithoutEmitterAndStop(newSuite).hasCompleted shouldBe false
       }
     }
 
-    "a suite that runs its tests in random order still starts each queued test" in {
-      runWithoutTheEmitterStoppedByATestOf(testsInRandomOrder).startedTests should contain theSameElementsAs Vector("first", "second", "third")
+    "a suite that runs its tests in random order still starts all its tests" in {
+      runWithoutEmitterAndStop(testsInRandomOrder).startedTests should contain theSameElementsAs Vector("first", "second", "third")
     }
 
-    "a suite of asynchronous tests with an ExecutionContext of its own still starts each chained test" in {
-      // The test in the scope is not yet chained when the stop is requested: ScalaTest chains a scope's tests only as the
-      // scope starts.
-      runWithoutTheEmitterStoppedByATestOf(asynchronousTests).startedTests shouldBe Vector("first", "second")
+    "a suite of asynchronous tests with its own ExecutionContext still starts the tests that it has already queued" in {
+      // The test in the scope is not queued when the stop is requested, because ScalaTest queues a scope's tests only when
+      // the scope starts.
+      runWithoutEmitterAndStop(asynchronousTests).startedTests shouldBe Vector("first", "second")
     }
   }
 }

@@ -38,7 +38,7 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
 
   private final case class Run(reported: Vector[Event], eventLog: Vector[TestEventLogEvent]) {
 
-    def suitesToldToReporters: Vector[String] =
+    def reportedSuites: Vector[String] =
       reported.collect {
         case starting: SuiteStarting => starting.suiteId
         case failed: TestFailed => failed.suiteId
@@ -50,34 +50,34 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
     def resultsIn(suites: Suite*): Vector[(String, String)] =
       resultsOfTests.collect { case (places, testName, result) if places == placesOf(suites) => testName -> result }
 
-    def resultsAnywhereOf(suite: Suite): Vector[(String, String)] = {
+    def allResultsOf(suite: Suite): Vector[(String, String)] = {
       val suiteId = SuiteId(suite.suiteId)
       resultsOfTests.collect { case (_ :+ NodePlace.Suite(`suiteId`, _), testName, result) => testName -> result }
     }
 
     private def placesOf(suites: Seq[Suite]): Vector[NodePlace] = suites.map(suite => NodePlace.Suite(SuiteId(suite.suiteId), 0)).toVector
 
-    def lastEventOfATestClass: Option[TestEvent] = placedEvents.lastOption.map((_, event) => event)
+    def lastTestClassEvent: Option[TestEvent] = placedEvents.lastOption.map((_, event) => event)
 
     private def placedEvents: Vector[(NodeExecution, TestEvent)] =
       eventLog.collect { case TestEventLogEvent.ScalaTestEvent(Some(execution), event) => (execution, event) }
 
     private def resultsOfTests: Vector[(Vector[NodePlace], String, String)] =
       placedEvents.flatMap { (execution, event) =>
-        val result = event match {
+        val testResult = event match {
           case _: TestEvent.TestSucceeded => Some("succeeded")
           case _: TestEvent.TestFailed => Some("failed")
           case _: TestEvent.TestIgnored => Some("ignored")
           case _ => None
         }
-        (execution.node.places, result) match {
-          case (places :+ NodePlace.Test(testName), Some(ofTest)) => Some((places, testName.value, ofTest))
+        (execution.node.places, testResult) match {
+          case (places :+ NodePlace.Test(testName), Some(result)) => Some((places, testName.value, result))
           case _ => None
         }
       }
   }
 
-  private val everyResult = Vector(
+  private val allResults = Vector(
     "fails first" -> "failed",
     "succeeds" -> "succeeded",
     "is ignored" -> "ignored",
@@ -87,19 +87,19 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
   private def runOf(
     suite: Suite,
     stopper: Stopper = Stopper.default,
-    haltsOnFailure: Boolean = false,
+    shouldHaltOnFailure: Boolean = false,
     filter: Filter = Filter.default,
     distributor: Args => Option[Distributor] = _ => None,
-    onceTheSuiteHasEnded: () => Unit = () => ()
+    afterSuite: () => Unit = () => ()
   ): Run = {
     val eventLog = new InMemoryEventLog
-    if (haltsOnFailure) {
-      eventLog.emitter.haltAtFirstFailure(stopper)
+    if (shouldHaltOnFailure) {
+      eventLog.emitter.enableHaltOnFailure(stopper)
     }
     val reporter = new RecordingReporter
     val args = Args(reporter, stopper, filter)
     run(suite, args.copy(distributor = distributor(args)), Some(eventLog.emitter))
-    onceTheSuiteHasEnded()
+    afterSuite()
     Run(reporter.events, eventLog.lines.map(TestEventLogDecoder.decode))
   }
 
@@ -109,7 +109,7 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
     status.waitUntilCompleted()
   }
 
-  private def haltedRunOf(suite: Suite, filter: Filter = Filter.default): Run = runOf(suite, haltsOnFailure = true, filter = filter)
+  private def runAndHaltOnFailure(suite: Suite, filter: Filter = Filter.default): Run = runOf(suite, shouldHaltOnFailure = true, filter = filter)
 
   private def withOneThread[A](use: ExecutorService => A): A = {
     val thread = Executors.newSingleThreadExecutor()
@@ -122,123 +122,123 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
   )
 
   pathTraits.foreach { (pathTrait, newSuite) =>
-    s"The event log records every result of a nested suite of $pathTrait once" - {
+    s"The event log records each result of a nested $pathTrait suite once" - {
 
       "if the run halts before the suite starts" in {
         val nested = newSuite()
         val outer = new Suites(new FailingSuite, nested)
-        haltedRunOf(outer).resultsIn(outer, nested) shouldBe everyResult
+        runAndHaltOnFailure(outer).resultsIn(outer, nested) shouldBe allResults
       }
 
-      "below a suite that does not start either" in {
+      "if its outer suite does not start either" in {
         val nested = newSuite()
-        val between = new Suites(nested)
-        val outer = new Suites(new FailingSuite, between)
-        haltedRunOf(outer).resultsIn(outer, between, nested) shouldBe everyResult
+        val middle = new Suites(nested)
+        val outer = new Suites(new FailingSuite, middle)
+        runAndHaltOnFailure(outer).resultsIn(outer, middle, nested) shouldBe allResults
       }
 
       "if the suite is distributed" in {
         val nested = newSuite()
         val outer = new Suites(new FailingSuite, nested)
-        val run = withOneThread(thread => runOf(outer, haltsOnFailure = true, distributor = args => Some(new ConcurrentDistributor(args, thread))))
-        run.resultsIn(outer, nested) shouldBe everyResult
+        val run = withOneThread(thread => runOf(outer, shouldHaltOnFailure = true, distributor = args => Some(new ConcurrentDistributor(args, thread))))
+        run.resultsIn(outer, nested) shouldBe allResults
       }
 
       "if another suite requests a stop before the suite starts" in {
         val stopper = Stopper.default
         val nested = newSuite()
         val outer = new Suites(new StoppingSuite(stopper), nested)
-        runOf(outer, stopper).resultsIn(outer, nested) shouldBe everyResult
+        runOf(outer, stopper).resultsIn(outer, nested) shouldBe allResults
       }
 
-      "if the suite around it aborts before the suite starts" in {
+      "if its outer suite aborts before the suite starts" in {
         val nested = newSuite()
         val outer = new AbortingSuite(nested)
-        runOf(outer).resultsIn(outer, nested) shouldBe everyResult
+        runOf(outer).resultsIn(outer, nested) shouldBe allResults
       }
 
       "if the suite starts" in {
         val nested = newSuite()
         val outer = new Suites(nested, new FailingSuite)
-        haltedRunOf(outer).resultsIn(outer, nested) shouldBe everyResult
+        runAndHaltOnFailure(outer).resultsIn(outer, nested) shouldBe allResults
       }
     }
   }
 
   "The results of a nested path-trait suite that does not start" - {
 
-    "are recorded between an event that opens the suite and one that closes it" in {
+    "are recorded between the SuiteStarting and SuiteCompleted events of the suite" in {
       val nested = new FailingPathFunSpec
       val outer = new Suites(new FailingSuite, nested)
-      val events = haltedRunOf(outer).eventsAtOrBelow(outer, nested)
+      val events = runAndHaltOnFailure(outer).eventsAtOrBelow(outer, nested)
       events.headOption.exists(_.isInstanceOf[TestEvent.SuiteStarting]) shouldBe true
       events.lastOption.exists(_.isInstanceOf[TestEvent.SuiteCompleted]) shouldBe true
     }
 
-    "are recorded before the event that closes the top-level suite" in {
-      haltedRunOf(new Suites(new FailingSuite, new FailingPathFunSpec)).lastEventOfATestClass.exists(_.isInstanceOf[TestEvent.SuiteCompleted]) shouldBe true
+    "are recorded before the SuiteCompleted event of the top-level suite" in {
+      runAndHaltOnFailure(new Suites(new FailingSuite, new FailingPathFunSpec)).lastTestClassEvent.exists(_.isInstanceOf[TestEvent.SuiteCompleted]) shouldBe true
     }
 
     "do not halt the run again" in {
-      haltedRunOf(new Suites(new FailingSuite, new FailingPathFunSpec)).eventLog.count(_ == TestEventLogEvent.HaltedOnFailure) shouldBe 1
+      runAndHaltOnFailure(new Suites(new FailingSuite, new FailingPathFunSpec)).eventLog.count(_ == TestEventLogEvent.HaltedOnFailure) shouldBe 1
     }
 
-    "do not reach the run's reporters" in {
+    "are not sent to the run's reporters" in {
       val outer = new Suites(new FailingSuite, new FailingPathFunSpec)
-      haltedRunOf(outer).suitesToldToReporters shouldBe Vector(outer.suiteId, classOf[FailingSuite].getName, classOf[FailingSuite].getName)
+      runAndHaltOnFailure(outer).reportedSuites shouldBe Vector(outer.suiteId, classOf[FailingSuite].getName, classOf[FailingSuite].getName)
     }
 
-    "are reported to nobody with the emitter off" in {
+    "are not reported if the emitter is off" in {
       val stopper = Stopper.default
       val reporter = new RecordingReporter
       val outer = new Suites(new StoppingSuite(stopper), new FailingPathFunSpec)
       run(outer, Args(reporter, stopper), None)
-      Run(reporter.events, Vector.empty).suitesToldToReporters shouldBe Vector(outer.suiteId, classOf[StoppingSuite].getName)
+      Run(reporter.events, Vector.empty).reportedSuites shouldBe Vector(outer.suiteId, classOf[StoppingSuite].getName)
     }
 
-    "leave out a test that the filter leaves out" in {
+    "do not include a test that the filter excludes" in {
       val nested = new FastAndSlowPathFunSpec
       val outer = new Suites(new FailingSuite, nested)
-      haltedRunOf(outer, Filter(None, Set(Slow.name))).resultsIn(outer, nested) shouldBe Vector("is fast" -> "succeeded")
+      runAndHaltOnFailure(outer, Filter(None, Set(Slow.name))).resultsIn(outer, nested) shouldBe Vector("is fast" -> "succeeded")
     }
 
-    "are recorded once if one instance is nested twice" in {
+    "are recorded once if the same instance is nested twice" in {
       val nested = new FailingPathFunSpec
-      haltedRunOf(new Suites(new FailingSuite, nested, nested)).resultsAnywhereOf(nested) shouldBe everyResult
+      runAndHaltOnFailure(new Suites(new FailingSuite, nested, nested)).allResultsOf(nested) shouldBe allResults
     }
 
-    "are those of the instance with an empty config map if the suite takes a config map" in {
+    "come from an instance with an empty config map if the suite accepts a config map" in {
       val nested = new ConfigMapWrapperSuite(classOf[ConfiguredPathFunSpec])
       val outer = new Suites(new FailingSuite, nested)
-      haltedRunOf(outer).resultsIn(outer, nested) shouldBe Vector("has 0 settings" -> "succeeded")
+      runAndHaltOnFailure(outer).resultsIn(outer, nested) shouldBe Vector("has 0 settings" -> "succeeded")
     }
 
     "are not recorded again if the suite starts after the top-level suite has aborted" in {
-      val waiting = new WaitingDistributor
+      val distributor = new WaitingDistributor
       val nested = new FailingPathFunSpec
-      val outer = new AbortingOnceItHasDistributed(nested)
-      runOf(outer, distributor = _ => Some(waiting), onceTheSuiteHasEnded = () => waiting.runAll()).resultsIn(outer, nested) shouldBe everyResult
+      val outer = new AbortingAfterDistributingSuite(nested)
+      runOf(outer, distributor = _ => Some(distributor), afterSuite = () => distributor.runAll()).resultsIn(outer, nested) shouldBe allResults
     }
   }
 
   "A nested path-trait suite that does not start" - {
 
-    "has no event if the filter leaves out all its tests" in {
+    "has no events if the filter excludes all its tests" in {
       val nested = new SlowPathFunSpec
       val outer = new Suites(new FailingSuite, nested)
-      haltedRunOf(outer, Filter(None, Set(Slow.name))).eventsAtOrBelow(outer, nested) shouldBe Vector.empty
+      runAndHaltOnFailure(outer, Filter(None, Set(Slow.name))).eventsAtOrBelow(outer, nested) shouldBe Vector.empty
     }
 
-    "runs no test again if the suite around it makes a new instance each time it is asked for its nested suites" in {
+    "does not run its tests again if its outer suite creates a new instance on each call to `nestedSuites`" in {
       val testsRun = new AtomicInteger
-      val testsRunAtTheStop = new AtomicInteger
+      val testsRunBeforeStop = new AtomicInteger
       val stopper = Stopper.default
       val outer = new Suite {
         override def nestedSuites: Vector[Suite] =
-          Vector(new StoppingSuite(stopper, () => testsRunAtTheStop.set(testsRun.get)), new CountingPathFunSpec(testsRun))
+          Vector(new StoppingSuite(stopper, () => testsRunBeforeStop.set(testsRun.get)), new CountingPathFunSpec(testsRun))
       }
       runOf(outer, stopper)
-      testsRun.get shouldBe testsRunAtTheStop.get
+      testsRun.get shouldBe testsRunBeforeStop.get
     }
   }
 }
@@ -246,10 +246,10 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
 private[tools] object UnstartedPathTraitSuiteSpec {
 
   @DoNotDiscover
-  final class StoppingSuite(stopper: Stopper, asItStops: () => Unit = () => ()) extends AnyFunSuite {
+  final class StoppingSuite(stopper: Stopper, beforeStop: () => Unit = () => ()) extends AnyFunSuite {
 
     test("requests a stop") {
-      asItStops()
+      beforeStop()
       stopper.requestStop()
     }
   }
@@ -261,7 +261,7 @@ private[tools] object UnstartedPathTraitSuiteSpec {
   }
 
   @DoNotDiscover
-  final class AbortingOnceItHasDistributed(nested: Suite) extends Suites(nested) {
+  final class AbortingAfterDistributingSuite(nested: Suite) extends Suites(nested) {
 
     override protected def runNestedSuites(args: Args): Status = {
       super.runNestedSuites(args)
@@ -269,7 +269,7 @@ private[tools] object UnstartedPathTraitSuiteSpec {
     }
   }
 
-  // Runs what it was given only once it is told to.
+  // Does not run the distributed suites until `runAll` is called.
   final class WaitingDistributor extends Distributor {
 
     private var waiting = Vector.empty[SuiteRunner]

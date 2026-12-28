@@ -117,7 +117,7 @@ final class FrameworkArgumentParserSpec extends AnyWordSpec with Matchers {
       }
     }
 
-    "told that the run halts on failure" should {
+    "given the flag to halt on failure" should {
       "return the flag as unrecognised" in {
         Framework.unrestrictedArgumentParser.split(Seq("--worker-halt-on-failure")) shouldBe Arguments.Unrecognised("--worker-halt-on-failure")
       }

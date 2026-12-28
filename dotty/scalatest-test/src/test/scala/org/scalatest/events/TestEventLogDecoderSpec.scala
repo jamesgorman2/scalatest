@@ -163,13 +163,13 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
     }
 
     "reading the haltedOnFailure event" should {
-      "yield that the run halted on a failure" in {
+      "return a HaltedOnFailure event" in {
         TestEventLogDecoder.decode("""{"item":"haltedOnFailure"}""") shouldBe TestEventLogEvent.HaltedOnFailure
       }
     }
 
     "reading a testClassNotRun event" should {
-      "yield the class's name" in {
+      "return a TestClassNotRun event with the class name" in {
         TestEventLogDecoder.decode("""{"item":"testClassNotRun","className":"example.QueueSpec"}""") shouldBe
           TestEventLogEvent.TestClassNotRun(TestClassName("example.QueueSpec"))
       }

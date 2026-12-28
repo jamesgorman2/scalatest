@@ -92,7 +92,7 @@ private[scalatest] final class SuiteNodeTable(
   private val filteredTests = new GuardedByEmitter(emitter, firstFilteredTests)
   private val nestedSuitesAdded = new GuardedByEmitter(emitter, Vector.empty[SuiteNodeTable])
   private val hasEndedOnce = new GuardedByEmitter(emitter, false)
-  private val resultsAreRecordedByEmitter = new GuardedByEmitter(emitter, false)
+  private val recordedBeforeStart = new GuardedByEmitter(emitter, false)
 
   def nestedSuites: Vector[SuiteNodeTable] = heldNestedSuites
 
@@ -108,13 +108,13 @@ private[scalatest] final class SuiteNodeTable(
 
   def markEnded(): Unit = hasEndedOnce.set(true)
 
-  def emitterRecordsResults: Boolean = resultsAreRecordedByEmitter.get
+  def isRecordedBeforeStart: Boolean = recordedBeforeStart.get
 
-  // Gives false, and marks nothing, if an event has already reported the suite.
-  def tryMarkResultsRecordedByEmitter(): Boolean = {
+  // Returns false if an event has already reported the suite.
+  def tryMarkRecordedBeforeStart(): Boolean = {
     val hasNoEvent = executionsOf(node).lastIndexed.isEmpty
     if (hasNoEvent) {
-      resultsAreRecordedByEmitter.set(true)
+      recordedBeforeStart.set(true)
     }
     hasNoEvent
   }

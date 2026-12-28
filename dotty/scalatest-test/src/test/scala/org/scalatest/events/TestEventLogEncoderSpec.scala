@@ -126,13 +126,13 @@ final class TestEventLogEncoderSpec extends AnyWordSpec with Matchers {
     }
 
     "writing the haltedOnFailure event" should {
-      "write the item alone" in {
+      "write only the item" in {
         TestEventLogEncoder.haltedOnFailure shouldBe """{"item":"haltedOnFailure"}""" + "\n"
       }
     }
 
     "writing a testClassNotRun event" should {
-      "write the item and the class's name" in {
+      "write the item and the class name" in {
         TestEventLogEncoder.testClassNotRun(TestClassName("example.QueueSpec")) shouldBe
           """{"item":"testClassNotRun","className":"example.QueueSpec"}""" + "\n"
       }

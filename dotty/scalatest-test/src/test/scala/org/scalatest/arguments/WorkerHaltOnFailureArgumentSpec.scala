@@ -7,25 +7,25 @@ final class WorkerHaltOnFailureArgumentSpec extends AnyWordSpec with Matchers {
 
   private val parser = ArgumentParser.default.overriddenBy(new WorkerHaltOnFailureArgument.Parser())
 
-  private val haltingOnFailure = Arguments.Parsed(workerHaltOnFailureArgument = Some(WorkerHaltOnFailureArgument()))
+  private val parsedArgument = Arguments.Parsed(workerHaltOnFailureArgument = Some(WorkerHaltOnFailureArgument()))
 
   "The argument to halt on failure" when {
 
     "followed by another argument" should {
-      "take no value from it" in {
-        parser.split(Seq("--worker-halt-on-failure", "-S", "1")) shouldBe haltingOnFailure.copy(seedArgument = Some(SeedArgument(1)))
+      "not use that argument as its value" in {
+        parser.split(Seq("--worker-halt-on-failure", "-S", "1")) shouldBe parsedArgument.copy(seedArgument = Some(SeedArgument(1)))
       }
     }
 
     "repeated" should {
-      "change nothing" in {
-        parser.split(Seq("--worker-halt-on-failure", "--worker-halt-on-failure")) shouldBe haltingOnFailure
+      "have the same effect as when it is given once" in {
+        parser.split(Seq("--worker-halt-on-failure", "--worker-halt-on-failure")) shouldBe parsedArgument
       }
     }
 
-    "rendered" should {
-      "parse back to the same record" in {
-        parser.split(haltingOnFailure.args) shouldBe haltingOnFailure
+    "converted to runner arguments" should {
+      "be parsed back to the same value" in {
+        parser.split(parsedArgument.args) shouldBe parsedArgument
       }
     }
   }

@@ -47,19 +47,19 @@ final class PathTraitStopSpec extends AnyFreeSpec with Matchers {
       }
   }
 
-  private def runHaltedByAFailedTestOf(suite: Suite): StoppedRun = {
+  private def runAndHaltOnFailure(suite: Suite): StoppedRun = {
     val stopper = Stopper.default
     val eventLog = new InMemoryEventLog
-    eventLog.emitter.haltAtFirstFailure(stopper)
+    eventLog.emitter.enableHaltOnFailure(stopper)
     val reporter = new RecordingReporter
     run(suite, Args(reporter, stopper), Some(eventLog.emitter))
     StoppedRun(reporter.events)
   }
 
-  private def runWithoutTheEmitterStoppedAtTheFirstFailureOf(suite: Suite): StoppedRun = {
+  private def runWithoutEmitterAndStopOnFailure(suite: Suite): StoppedRun = {
     val stopper = Stopper.default
     val recording = new RecordingReporter
-    val stoppingAtAFailure = new Reporter {
+    val stoppingReporter = new Reporter {
       def apply(event: Event): Unit = {
         recording(event)
         event match {
@@ -68,7 +68,7 @@ final class PathTraitStopSpec extends AnyFreeSpec with Matchers {
         }
       }
     }
-    run(suite, Args(stoppingAtAFailure, stopper), None)
+    run(suite, Args(stoppingReporter, stopper), None)
     StoppedRun(recording.events)
   }
 
@@ -83,8 +83,8 @@ final class PathTraitStopSpec extends AnyFreeSpec with Matchers {
   pathTraits.foreach { (pathTrait, newSuite) =>
     s"A suite of $pathTrait" - {
 
-      "with the emitter on, reports the result of every test after one that halts the run" in {
-        runHaltedByAFailedTestOf(newSuite()).results shouldBe Vector(
+      "with the emitter on, reports the results of all its tests even if one of them halts the run" in {
+        runAndHaltOnFailure(newSuite()).results shouldBe Vector(
           "fails first" -> "failed",
           "succeeds" -> "succeeded",
           "is ignored" -> "ignored",
@@ -92,14 +92,14 @@ final class PathTraitStopSpec extends AnyFreeSpec with Matchers {
         )
       }
 
-      "with the emitter on, does not start where an earlier suite of its outer suite has halted the run" in {
+      "with the emitter on, does not start if an earlier suite in the same outer suite has halted the run" in {
         val outerSuite = new Suites(new FailingSuite, newSuite())
-        runHaltedByAFailedTestOf(outerSuite).startedSuites shouldBe Vector(outerSuite.suiteId, classOf[FailingSuite].getName)
+        runAndHaltOnFailure(outerSuite).startedSuites shouldBe Vector(outerSuite.suiteId, classOf[FailingSuite].getName)
       }
 
-      "with the emitter on, reports the result of every test if its outer suite runs it on a thread of its own after a stop" in {
+      "with the emitter on, reports the results of all its tests if its outer suite runs it on a new thread after a stop" in {
         val nested = newSuite()
-        runHaltedByAFailedTestOf(new RunningOnAThreadOfItsOwn(new FailingSuite, nested)).resultsOf(nested) shouldBe Vector(
+        runAndHaltOnFailure(new SuitesOnNewThreads(new FailingSuite, nested)).resultsOf(nested) shouldBe Vector(
           "fails first" -> "failed",
           "succeeds" -> "succeeded",
           "is ignored" -> "ignored",
@@ -107,8 +107,8 @@ final class PathTraitStopSpec extends AnyFreeSpec with Matchers {
         )
       }
 
-      "with the emitter off, reports no result after a stop" in {
-        runWithoutTheEmitterStoppedAtTheFirstFailureOf(newSuite()).results shouldBe Vector("fails first" -> "failed")
+      "with the emitter off, does not report any more results after a stop" in {
+        runWithoutEmitterAndStopOnFailure(newSuite()).results shouldBe Vector("fails first" -> "failed")
       }
     }
   }
@@ -145,7 +145,7 @@ private[tools] object PathTraitStopSpec {
   }
 
   @DoNotDiscover
-  final class RunningOnAThreadOfItsOwn(suites: Suite*) extends Suites(suites*) {
+  final class SuitesOnNewThreads(suites: Suite*) extends Suites(suites*) {
 
     override protected def runNestedSuites(args: Args): Status = {
       suites.foreach { suite =>

@@ -102,7 +102,7 @@ private[tools] final class RunArguments(parsed: Arguments.Parsed) {
 
   def testEventLogFile: Option[String] = parsed.testEventLogFileArgument.map(_.fileName)
 
-  def haltsOnFailure: Boolean = parsed.workerHaltOnFailureArgument.isDefined
+  def shouldHaltOnFailure: Boolean = parsed.workerHaltOnFailureArgument.isDefined
 
   def standaloneTests: List[TestSelector] = parsed.suiteAndTestSelectionArgument.toList.flatMap(_.tests)
 
