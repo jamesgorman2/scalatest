@@ -27,8 +27,8 @@ import org.scalatest.events.TestEventLogEvent
  * @param abort                    the run's first `RunAborted` event
  * @param outcome                  the outcome of the run's first `RunEnded` event
  * @param reportedTestResult       true where an event reported a test result
- * @param haltedOnFailure          what had started and ended when the run halted on its first failure, if it halted on one
- * @param testClassesNotRun        the test classes that the run passed over once it had halted
+ * @param progressWhenHalted       the run's progress when it halted on a failure, if it did
+ * @param testClassesNotRun        the test classes that the run did not start because it had halted
  */
 private[state] final case class RunEventState(
   structure: VectorMap[NodeId, StructureNode],
@@ -44,7 +44,7 @@ private[state] final case class RunEventState(
   abort: Option[TestEvent.RunAborted],
   outcome: Option[RunOutcome],
   reportedTestResult: Boolean,
-  haltedOnFailure: Option[HaltedOnFailure],
+  progressWhenHalted: Option[ProgressWhenHalted],
   testClassesNotRun: Set[TestClassName]
 ) {
 
@@ -67,7 +67,7 @@ private[state] final case class RunEventState(
       case TestEventLogEvent.RunEnded(runOutcome) =>
         copy(outcome = outcome.orElse(Some(runOutcome)))
       case TestEventLogEvent.HaltedOnFailure =>
-        copy(haltedOnFailure = haltedOnFailure.orElse(Some(HaltedOnFailure(endedTopLevelSuites, nextStartOrder))))
+        copy(progressWhenHalted = progressWhenHalted.orElse(Some(ProgressWhenHalted(endedTopLevelSuites, nextStartOrder))))
       case TestEventLogEvent.TestClassNotRun(className) =>
         copy(testClassesNotRun = testClassesNotRun + className)
       case _: TestEventLogEvent.RunStarted =>
@@ -186,7 +186,7 @@ private[state] object RunEventState {
       None,
       None,
       reportedTestResult = false,
-      haltedOnFailure = None,
+      progressWhenHalted = None,
       testClassesNotRun = Set.empty
     )
 
@@ -206,10 +206,10 @@ private[state] object RunEventState {
 private[state] final case class ExecutionOfNode(node: NodeId, index: ExecutionIndex)
 
 /**
- * @param endedTopLevelSuites the executions of top-level suites that had ended when the run halted on a failure
- * @param nextStartOrder      the start order of the first execution to start after that
+ * @param endedTopLevelSuites the executions of top-level suites that had ended when the run halted
+ * @param nextStartOrder      the start order of the first execution to start after the run halted
  */
-private[state] final case class HaltedOnFailure(endedTopLevelSuites: Set[ExecutionOfNode], nextStartOrder: StartOrder) {
+private[state] final case class ProgressWhenHalted(endedTopLevelSuites: Set[ExecutionOfNode], nextStartOrder: StartOrder) {
 
   def isBefore(execution: RecordedExecution): Boolean = StartOrder.ordering.gteq(execution.startOrder, nextStartOrder)
 }

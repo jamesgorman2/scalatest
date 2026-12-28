@@ -5,25 +5,25 @@ import org.scalatest.consolidation.{ CapturedIO, RunEvent, Worker }
 import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 import org.scalatest.events.{ RunOutcome, TestClassName, TestEvent, TestEventLogEvent }
 
-/** Records one run of a module. */
+/** Records the result of one run of a module. */
 trait RunResultStateBuilder extends AddIO {
 
   /**
-   * Adds the run's next event, in the order in which the run wrote its events.
+   * Adds the run's next event. Add the events in the order in which the run wrote them.
    *
    * @throws java.lang.IllegalStateException if the run, its module or the consolidation has ended
    */
   def add(event: RunEvent): Unit
 
   /**
-   * Adds the next line captured from the run's processes.
+   * Adds the next line of output captured from the run's processes.
    *
    * @throws java.lang.IllegalStateException if the run, its module or the consolidation has ended
    */
   def add(line: CapturedIO): Unit
 
   /**
-   * Attaches the message of a failure that belongs to the run, such as its event log not being readable.
+   * Attaches the message of a failure that belongs to the run, such as an event log that cannot be read.
    *
    * @throws java.lang.IllegalStateException if the run, its module or the consolidation has ended
    */
@@ -37,15 +37,16 @@ trait RunResultStateBuilder extends AddIO {
   def end(): Unit
 
   /**
-   * Records whether the run's test worker wrote its result.
+   * Records that the run's test worker has ended.
    *
-   * @throws java.lang.IllegalStateException if the run, its module or the consolidation has ended, or if it was already
-   *                                         called with the other value
+   * @param wroteResult true if the worker wrote its result before it ended
+   * @throws java.lang.IllegalStateException if the run, its module or the consolidation has ended, or if an earlier
+   *                                         call had the other value
    */
   def workerEnded(wroteResult: Boolean): Unit
 
   /**
-   * Adds test classes assigned to the run.
+   * Adds test classes that are assigned to the run.
    *
    * @throws java.lang.IllegalStateException if the run, its module or the consolidation has ended
    */
@@ -54,7 +55,10 @@ trait RunResultStateBuilder extends AddIO {
 
 object RunResultStateBuilder {
 
-  /** @param writeToModule makes a change under the consolidation's lock, or throws if the module or the consolidation has ended */
+  /**
+   * @param writeToModule makes a change while it holds the consolidation's lock. Throws if the module or the
+   *                      consolidation has ended.
+   */
   final class Impl private[state] (private[state] val worker: Option[Worker], writeToModule: (=> Unit) => Unit) extends RunResultStateBuilder {
 
     private var number = RunNumber(1)
@@ -64,13 +68,13 @@ object RunResultStateBuilder {
     private var assigned = Vector.empty[TestClassName]
     private var closed = false
 
-    // Dropped once the run can take no more. The run's last state is then its final one.
+    // Emptied when the run closes, to free memory. `lastState` then contains the run's final state.
     private var events = RunEventState.empty
 
-    // Empty where an event was added after they were built.
+    // Empty if an event was added after the suites were last built.
     private var suitesOfOpenRun = Option.empty[RunSuites]
 
-    // Empty where the run changed after it was built.
+    // Empty if the run changed after its state was last built.
     private var lastState = Option.empty[RunResultState]
 
     private[state] def state: RunResultState = {
@@ -171,25 +175,25 @@ object RunResultStateBuilder {
     private def outcomeWithoutFailures(status: RunStatus, suites: RunSuites): Option[NodeResultState] =
       status match {
         case RunStatus.NotEnded => Some(NodeResultState.Aborted(AbortCause.NotEnded))
-        case RunStatus.Open     => abnormalEndingReported
-        case RunStatus.Ended    => abnormalEndingReported.orElse(abortCauseOnceEnded(suites).map(NodeResultState.Aborted(_)))
+        case RunStatus.Open     => reportedAbnormalOutcome
+        case RunStatus.Ended    => reportedAbnormalOutcome.orElse(abortCauseOfEndedRun(suites).map(NodeResultState.Aborted(_)))
       }
 
-    // A hand-written event stream can record how the run ended in a `RunEnded` with no `RunCompleted`, `RunStopped` or
-    // `RunAborted` before it. A real one writes each `RunEnded` straight after one of those.
+    // A run writes a `RunEnded` event directly after its `RunCompleted`, `RunStopped` or `RunAborted` event. A
+    // hand-written event stream can contain only the `RunEnded` event.
     private def ending: Option[RunOutcome] = events.closing.map(_.outcome).orElse(events.outcome)
 
-    private def abnormalEndingReported: Option[NodeResultState] =
+    private def reportedAbnormalOutcome: Option[NodeResultState] =
       ending.flatMap {
         case RunOutcome.Completed => None
         case RunOutcome.Stopped   => Some(NodeResultState.Stopped)
-        case RunOutcome.Aborted   => Some(NodeResultState.Aborted(abortReported))
+        case RunOutcome.Aborted   => Some(NodeResultState.Aborted(reportedAbort))
       }
 
-    private def abortReported: AbortCause =
+    private def reportedAbort: AbortCause =
       events.abort.fold(AbortCause.Reported(None, None))(aborted => AbortCause.Reported(Some(aborted.message), aborted.throwable))
 
-    private def abortCauseOnceEnded(suites: RunSuites): Option[AbortCause] =
+    private def abortCauseOfEndedRun(suites: RunSuites): Option[AbortCause] =
       ending match {
         case None                                                                      => Some(AbortCause.RunNotEnded)
         case Some(RunOutcome.Completed) if workerEnd.contains(WorkerEnd.WithoutResult) => Some(AbortCause.NoWorkerResult)
@@ -198,7 +202,10 @@ object RunResultStateBuilder {
       }
   }
 
-  /** Closes runs whose module or consolidation is ending. Builds every final state first, so that a throw closes none. */
+  /**
+   * Closes the open runs of a module or consolidation that is ending. Builds every final state before it closes a run,
+   * so that an error cannot leave only some of the runs closed.
+   */
   private[state] def closeAsNotEnded(openRuns: Vector[Impl]): Unit =
     openRuns.map(run => run -> run.finalState(RunStatus.NotEnded)).foreach((run, finalState) => run.close(finalState))
 

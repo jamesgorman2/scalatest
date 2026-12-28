@@ -22,7 +22,7 @@ final class RunnerArgumentSpec extends AnyWordSpec with should.Matchers {
     }
 
     "built for a run that halts on failure" should {
-      "be ScalaTest's flag" in {
+      "be --worker-halt-on-failure" in {
         RunnerArgument.forHaltingOnFailure shouldBe Seq("--worker-halt-on-failure")
       }
     }

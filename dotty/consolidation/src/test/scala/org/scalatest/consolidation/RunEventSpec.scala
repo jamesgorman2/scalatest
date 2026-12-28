@@ -64,7 +64,7 @@ final class RunEventSpec extends AnyWordSpec with should.Matchers with StateBuil
         ("the run ended as aborted", "run ended aborted")
       )
     ) {
-      s"be able to fail a node where it reports that $event" in {
+      s"be able to fail a node if it reports that $event" in {
         runEventsOf(calculatorStructure, addsStarts, notation).last.canFailANode shouldBe true
       }
     }
@@ -78,7 +78,7 @@ final class RunEventSpec extends AnyWordSpec with should.Matchers with StateBuil
         ("the run ended as completed", "run ended completed")
       )
     ) {
-      s"not be able to fail a node where it reports that $event" in {
+      s"not be able to fail a node if it reports that $event" in {
         runEventsOf(calculatorStructure, addsStarts, notation).last.canFailANode shouldBe false
       }
     }

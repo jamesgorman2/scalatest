@@ -5,10 +5,13 @@ import org.scalatest.consolidation.ModuleSelector
 import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 
 /**
- * The current state of the test result of a consolidated test command.
+ * The result of a consolidated test command at one moment.
  *
- * @param selectors the module selectors, in the order in which they were added
- * @param modules   the modules, ordered by name
+ * @param duration    when the consolidation started, and when it ended
+ * @param attachments the captured output and the failures that do not belong to a module
+ * @param buildTool   the build tool that started the runs
+ * @param selectors   the module selectors, in the order in which they were added
+ * @param modules     the modules, ordered by name
  */
 final case class ConsolidatedTestResultState private[consolidation](
   duration:    TimeRange,
@@ -24,11 +27,15 @@ final case class ConsolidatedTestResultState private[consolidation](
 
   lazy val outcome: Option[NodeResultState] = Option.when(attachments.failures.nonEmpty)(NodeResultState.Aborted(AbortCause.FailureAttached))
 
+  /** True after the consolidation has ended. Nothing more can be added to it. */
   lazy val complete: Boolean = duration.endedAt.nonEmpty
 }
 
 object ConsolidatedTestResultState {
 
-  /** The version of `com.edc:scalatest-core_3` that this library was built with. The JSON output writes it as `scalaTestVersion`. */
+  /**
+   * The version of `com.edc:scalatest-core_3` that this library was built with. The JSON output writes it as
+   * `scalaTestVersion`.
+   */
   val scalaTestVersion: String = ScalaTestVersions.ScalaTestVersion
 }

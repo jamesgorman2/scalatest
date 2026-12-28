@@ -5,52 +5,51 @@ import org.scalatest.consolidation.{ CapturedIO, ModuleName, Worker }
 import org.scalatest.consolidation.testresults.state.NodeResultState.NotRunReason
 import org.scalatest.events.TestClassName
 
-/** Records one module of a consolidation. */
+/** Records the result of one module of a consolidation. */
 trait ModuleResultStateBuilder extends AddIO {
 
   /**
-   * Records the module's start time. A module started again takes the later start time.
+   * Records the module's start time. If the module has already started, the new start time replaces the earlier one.
    *
    * @throws java.lang.IllegalStateException if the module or the consolidation has ended
    */
   def start(): Unit
 
   /**
-   * Records the module's end time.
+   * Ends the module and records its end time. Each run that has not ended is then aborted.
    *
    * @throws java.lang.IllegalStateException if the module or the consolidation has ended
    */
   def end(): Unit
 
   /**
-   * Attaches the message of the failure that stopped the module starting, such as a check on it failing before anything
-   * ran, and ends the module. It records the module's end time and no start time.
+   * Ends a module that could not start, such as a module whose check failed, and attaches the failure message. Records
+   * an end time but not a start time.
    *
-   * @throws java.lang.IllegalStateException if the module has started, the module has ended or the consolidation has
-   *                                         ended
+   * @throws java.lang.IllegalStateException if the module has started, or if the module or the consolidation has ended
    */
   def failedToStart(message: String): Unit
 
   /**
-   * Ends a module that the build tool did not start because of a failure elsewhere, with the outcome `NotRun` and the
-   * reason `HaltOnFailure`. Records the module's end time and no start time.
+   * Ends a module that the build tool did not start because of a failure elsewhere. Its outcome is `NotRun`, with the
+   * reason `HaltOnFailure`. Records an end time but not a start time.
    *
-   * @throws java.lang.IllegalStateException if the module has started, a failure is attached to the module, the module
-   *                                         has ended or the consolidation has ended
+   * @throws java.lang.IllegalStateException if the module has started or has a failure attached, or if the module or
+   *                                         the consolidation has ended
    */
   def endAsNotRun(): Unit
 
   /**
-   * Adds the module's test classes that did not run, each with the reason `HaltOnFailure`. A class added more than once
-   * is kept once. Does not end the module or give it an outcome.
+   * Adds test classes of the module that did not run, each with the reason `HaltOnFailure`. A class that is added more
+   * than once is recorded once. This does not end the module or set its outcome.
    *
-   * @throws java.lang.IllegalStateException if the module has not started, the module has ended or the consolidation
-   *                                         has ended
+   * @throws java.lang.IllegalStateException if the module has not started, or if the module or the consolidation has
+   *                                         ended
    */
   private[scalatest] def addTestClassesNotRun(classes: Iterable[TestClassName]): Unit
 
   /**
-   * Does not end the module.
+   * Records that the filter arguments left the module without a test result. This does not end the module.
    *
    * @throws java.lang.IllegalStateException if the module or the consolidation has ended
    */
@@ -59,20 +58,21 @@ trait ModuleResultStateBuilder extends AddIO {
   /**
    * Adds a run and returns its builder.
    *
-   * @param worker the worker the run ran in
+   * @param worker the test worker of the run, if it has one
    * @throws java.lang.IllegalStateException if the module or the consolidation has ended
    */
   def addRun(worker: Option[Worker]): RunResultStateBuilder
 
   /**
-   * Attaches a line captured from a runner that is not a run, such as a build tool's discovery runner.
+   * Attaches a line of captured output that does not belong to a run, such as output from the build tool's test
+   * discovery.
    *
    * @throws java.lang.IllegalStateException if the module or the consolidation has ended
    */
   def add(line: CapturedIO): Unit
 
   /**
-   * Attaches the message of a failure that belongs to none of the module's runs, such as its tests not starting.
+   * Attaches the message of a failure that does not belong to a run, such as the module's tests failing to start.
    *
    * @throws java.lang.IllegalStateException if the module or the consolidation has ended
    */
@@ -81,7 +81,10 @@ trait ModuleResultStateBuilder extends AddIO {
 
 object ModuleResultStateBuilder {
 
-  /** @param writeToConsolidation makes a change under the consolidation's lock, or throws if the consolidation has ended */
+  /**
+   * @param writeToConsolidation makes a change while it holds the consolidation's lock. Throws if the consolidation has
+   *                             ended.
+   */
   final class Impl private[state] (private[state] val name: ModuleName, now: () => Instant, writeToConsolidation: (=> Unit) => Unit)
     extends ModuleResultStateBuilder {
 
@@ -96,7 +99,7 @@ object ModuleResultStateBuilder {
         noTestsMatched = false,
         consolidationEndedFirst = false
       )
-    // In number order.
+    // Ordered by run number.
     private var runs = Vector.empty[RunResultStateBuilder.Impl]
 
     private[state] def state: ModuleResultState = module.copy(runs = runs.map(_.state))
@@ -105,17 +108,17 @@ object ModuleResultStateBuilder {
 
     private[state] def isEnded: Boolean = module.complete
 
-    private[state] def consolidationEnded(): Unit = module = module.copy(consolidationEndedFirst = !isEnded)
+    private[state] def markConsolidationEnded(): Unit = module = module.copy(consolidationEndedFirst = !isEnded)
 
-    // The clock is read under the consolidation's lock, so that a later write never records an earlier time.
+    // `now` must be called while the consolidation's lock is held, so that a later write cannot record an earlier time.
     def start(): Unit = write { module = module.copy(duration = TimeRange.startingAt(now())) }
 
-    def end(): Unit = write(endAs(module))
+    def end(): Unit = write(endWith(module))
 
     def failedToStart(message: String): Unit =
       write {
         requireNotStarted()
-        endAs(module.copy(attachments = module.attachments.withFailure(message)))
+        endWith(module.copy(attachments = module.attachments.withFailure(message)))
       }
 
     def endAsNotRun(): Unit =
@@ -124,7 +127,7 @@ object ModuleResultStateBuilder {
         if (module.attachments.failures.nonEmpty) {
           throw new IllegalStateException(s"a failure is attached to the module ${name.value}")
         }
-        endAs(module.copy(endedAsNotRun = true))
+        endWith(module.copy(endedAsNotRun = true))
       }
 
     private[scalatest] def addTestClassesNotRun(classes: Iterable[TestClassName]): Unit =
@@ -151,8 +154,8 @@ object ModuleResultStateBuilder {
 
     def addFailure(message: String): Unit = write { module = module.copy(attachments = module.attachments.withFailure(message)) }
 
-    private def endAs(last: ModuleResultState): Unit = {
-      val ended = last.copy(duration = last.duration.end(now()))
+    private def endWith(finalState: ModuleResultState): Unit = {
+      val ended = finalState.copy(duration = finalState.duration.end(now()))
       RunResultStateBuilder.closeAsNotEnded(openRuns)
       module = ended
     }
@@ -171,7 +174,6 @@ object ModuleResultStateBuilder {
       }
   }
 
-  /** By fork group, then by worker index. Runs without a worker come first. */
   private val runOrder: Ordering[Option[Worker]] =
     Ordering.Option(Ordering.by[Worker, (Int, Int)](worker => (worker.forkGroup.position, worker.index.value)))
 }

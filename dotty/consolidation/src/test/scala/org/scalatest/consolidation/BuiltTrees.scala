@@ -126,8 +126,8 @@ private[consolidation] object BuiltExecution {
       case NodeResultState.Aborted(AbortCause.Reported(message, _)) => endedBy(s"SuiteAborted(message: ${BuiltNotation.quoted(message.getOrElse(""))})")
       case NodeResultState.Aborted(_)                               => unclosed
       case _: NodeResultState.NotRun                                => notRun
-      case NodeResultState.Stopped                                  => throw new IllegalArgumentException("only a run takes the outcome stopped")
-      case NodeResultState.NoTestsMatched                           => throw new IllegalArgumentException("only a module takes the outcome no tests matched")
+      case NodeResultState.Stopped                                  => throw new IllegalArgumentException("only a run can have the outcome stopped")
+      case NodeResultState.NoTestsMatched                           => throw new IllegalArgumentException("only a module can have the outcome no tests matched")
     }
 
   val notRun: BuiltExecution = BuiltExecution(started = false)

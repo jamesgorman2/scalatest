@@ -333,7 +333,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   val sqrtPropSpecRun: BuiltRun = runHolding(suiteNode("SqrtPropSpec")(testNode("sqrt of a square is the root", BuiltExecution.succeeded)))
 
-  lazy val stateOfCalculatorSuiteHaltedByAdds: ConsolidatedTestResultState = {
+  lazy val stateOfHaltedCalculatorSuite: ConsolidatedTestResultState = {
     val consolidation = started()
     consolidation.addRunOf(
       TestRunPart.Events(
@@ -364,7 +364,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     consolidation.endInto()
   }
 
-  lazy val stateOfSuiteNotRunAroundAFailedPathSpec: ConsolidatedTestResultState = {
+  lazy val stateOfNotRunSuiteWithFailedPathSpec: ConsolidatedTestResultState = {
     val consolidation = started()
     consolidation.addRunOf(
       TestRunPart.Events(

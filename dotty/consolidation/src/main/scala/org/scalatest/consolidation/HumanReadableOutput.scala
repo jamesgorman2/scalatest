@@ -230,7 +230,8 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
 
   private def notRunCountLines(node: ExecutionNode, depth: Int): Vector[OutputLine] = {
     val notRun = if (node.isCollapsed) node.descendants.filter(notRunReasonOf(_).nonEmpty) else Vector.empty
-    // No suite below a collapsed node started, so none aborted, and every node counted has the same reason.
+    // No suite below a collapsed node started, so none of them aborted. All the nodes counted therefore have the same
+    // reason.
     notRun.headOption.flatMap(notRunReasonOf) match {
       case Some(reason) => linesOf(countLine(notRun), depth, notRunColour(reason))
       case None => Vector.empty

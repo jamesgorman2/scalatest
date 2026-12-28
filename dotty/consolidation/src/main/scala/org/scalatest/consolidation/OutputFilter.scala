@@ -12,10 +12,10 @@ import org.scalatest.consolidation.testresults.state.NodeResultState
  * [[JsonWriter]] it is given to, as its case states below. An output argument gives an output filter by its `character`.
  *
  * - The messages of an omitted node are omitted with it.
- * - A node an output filter matches is kept as a header, without its messages, where a node beneath it is kept.
- * - A scope is omitted where it holds child scopes or tests and the output filters omit them all, unless it failed or is
- *   not run.
- * - Modules, runs and suites are never omitted, nor are test classes that are not run.
+ * - A node that an output filter matches is kept as a header, without its messages, if a node beneath it is kept.
+ * - A scope that contains scopes or tests is omitted if the output filters omit all of them, unless the scope has
+ *   failed or is not run.
+ * - Modules, runs and suites are never omitted. Test classes that are not run are also never omitted.
  * - Captured output is never omitted.
  * - Each run's summary still counts every test.
  *

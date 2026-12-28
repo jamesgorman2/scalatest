@@ -4,19 +4,20 @@ import org.scalatest.consolidation.testresults.state.NodeResultState.{ AbortCaus
 import org.scalatest.events.DecodedThrowable
 
 /**
- * The outcome of a suite, scope, test, run, module or the root.
+ * The outcome of the root, a module, a run, a suite, a scope or a test.
  *
- * Compare outcomes by pattern: an outcome that holds a `DecodedThrowable` is equal only to itself.
+ * Compare outcomes with pattern matching, not with `==`. A `DecodedThrowable` is equal only to itself, and so is an
+ * outcome that contains one.
  */
 enum NodeResultState {
   case Succeeded
 
   /**
-   * A test reported as failed.
+   * The test failed.
    *
-   * @param message   the message of the test's `TestFailed`
-   * @param throwable what the test threw, where its `TestFailed` carries it
-   * @param analysis  the lines of the `TestFailed`'s analysis
+   * @param message   the message of the `TestFailed` event
+   * @param throwable the error that the test threw, if the `TestFailed` event contains it
+   * @param analysis  the lines of the analysis in the `TestFailed` event
    */
   case Failed(message: String, throwable: Option[DecodedThrowable], analysis: IndexedSeq[String])
 
@@ -25,23 +26,23 @@ enum NodeResultState {
   case Pending
 
   /**
-   * A test reported as canceled.
+   * The test was canceled.
    *
-   * @param message   the message of the test's `TestCanceled`
-   * @param throwable what the test threw, where its `TestCanceled` carries it
+   * @param message   the message of the `TestCanceled` event
+   * @param throwable the error that the test threw, if the `TestCanceled` event contains it
    */
   case Canceled(message: String, throwable: Option[DecodedThrowable])
 
-  /** The node aborted. */
+  /** The node did not end normally, or has a failure attached. */
   case Aborted(cause: AbortCause)
 
-  /** The node did not start. Whether that is a failing outcome depends on the reason. */
+  /** The node did not start. This is a failing outcome unless the reason is `HaltOnFailure`. */
   case NotRun(reason: NotRunReason)
 
-  /** The run reported that it stopped. Only a run takes this outcome. */
+  /** The run reported that it stopped. Only a run has this outcome. */
   case Stopped
 
-  /** Only a module takes this outcome. */
+  /** The filter arguments left the module without a test result. Only a module has this outcome. */
   case NoTestsMatched
 
   def isAbortedOrNotRun: Boolean =
@@ -68,60 +69,74 @@ object NodeResultState {
 
   enum NotRunReason {
 
-    /** Nothing more was started after a failure, by the build tool or by the run itself. This is not a failing outcome. */
+    /** The build tool or the run halted on a failure before the node started. This is not a failing outcome. */
     case HaltOnFailure
 
-    /** Any other reason. Only a suite, scope or test of a run has this reason, and it is a failing outcome. */
+    /**
+     * The node did not start for any other reason. Only a suite, scope or test has this reason. It is a failing
+     * outcome.
+     */
     case Other
   }
 
   enum AbortCause {
 
     /**
-     * An event reported the abort: a suite's own `SuiteAborted`, the `SuiteAborted` of the suite that ran a test, or a
-     * run's `RunAborted`, or, with no `RunAborted` before it, a run's `RunEnded` that records that the run aborted.
+     * An event reported the abort:
      *
-     * @param message   the event's message, kept even where there is a throwable, because output can show both; absent
-     *                  where a `RunEnded` reported the abort, because it carries no message
-     * @param throwable what the event carries, where it carries one
+     *  - for a suite, its `SuiteAborted` event;
+     *  - for a test, the `SuiteAborted` event of the suite that ran it;
+     *  - for a run, its `RunAborted` event, or its `RunEnded` event if that is the only event to report the abort.
+     *
+     * @param message   the event's message. Present even if there is a throwable, because output can show both. Empty
+     *                  for a `RunEnded` event, which does not have a message.
+     * @param throwable the error in the event, if the event contains one
      */
     case Reported(message: Option[String], throwable: Option[DecodedThrowable])
 
     /**
-     * In a run that ended, a suite, scope or test that started has no closing event, and no suite above it reported that
-     * it aborted.
+     * The run ended, but a suite, scope or test that started has no closing event. None of its outer suites reported
+     * that it aborted.
      */
     case NoClosingEvent
 
     /**
-     * In a run that ended, a nested suite, scope or test has no closing event, and a suite above it reported that it
+     * The run ended, but a nested suite, scope or test has no closing event. One of its outer suites reported that it
      * aborted.
      */
     case SuiteAbortedAround
 
-    /** In a run that ended, a suite has no opening or closing event, because its `run` was called directly. */
+    /** The run ended, but a suite has no opening or closing event, because its `run` method was called directly. */
     case NeverOpened
 
-    /** The run ended without its event stream recording how, as when its process dies. */
+    /** The run's event stream does not record how the run ended, such as when the run's process dies. */
     case RunNotEnded
 
     /**
-     * Its parent ended before it did: a run whose module or the consolidation ended first, a module whose consolidation
-     * ended first, or a suite, scope or test that started, and has no outcome, in a run that never ended. A suite, scope or
-     * test in such a run that did not start is `NotRun`.
+     * The node's parent ended before the node did. The node is one of:
+     *
+     *  - a run whose module or consolidation ended first;
+     *  - a module whose consolidation ended first;
+     *  - a suite, scope or test that started but has no closing event, in a run that did not end. If it did not start,
+     *    its outcome is `NotRun` instead.
      */
     case NotEnded
 
-    /** The run reported that it completed, and its test worker then ended without writing its result. */
+    /** The run reported that it completed, but its test worker ended without writing its result. */
     case NoWorkerResult
 
-    /** The run reported that it completed while a suite, scope or test in it is aborted with cause `NoClosingEvent`. */
+    /**
+     * The run reported that it completed, but one of its suites, scopes or tests is aborted with the cause
+     * `NoClosingEvent`.
+     */
     case NodeNotClosed
 
-    /** A failure is attached to the root, to the module, or to a run that has no other cause to be aborted or stopped. */
+    /**
+     * A failure is attached to the root, to the module, or to a run that has no other reason to be aborted or stopped.
+     */
     case FailureAttached
 
-    /** True for the causes that abort a suite, scope or test for having no closing event. */
+    /** True if the cause aborts a suite, scope or test because it has no closing event. */
     def hasNoClosingEvent: Boolean =
       this match {
         case NoClosingEvent | SuiteAbortedAround | NeverOpened => true

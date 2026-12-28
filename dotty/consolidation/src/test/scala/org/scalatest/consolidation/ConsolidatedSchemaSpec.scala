@@ -9,15 +9,15 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class ConsolidatedSchemaSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns with JsonOutputs {
 
-  private def jsonOutputHolding(moduleNode: String): String =
+  private def jsonOutputWithModule(moduleNode: String): String =
     s"""{"kind":"root","scalaTestVersion":"${ConsolidatedTestResultState.scalaTestVersion}","buildTool":{"name":"Mill","version":"1.3.1"},"moduleSelectors":[],"failed":false,"startedAt":1000,"endedAt":2000,"duration":1000,"contents":[$moduleNode]}"""
 
-  private def jsonOutputWhoseModuleContains(contentNode: String): String =
-    jsonOutputHolding(s"""{"kind":"module","name":"core.test","failed":false,"endedAt":1500,"contents":[$contentNode]}""")
+  private def jsonOutputWithModuleContaining(contentNode: String): String =
+    jsonOutputWithModule(s"""{"kind":"module","name":"core.test","failed":false,"endedAt":1500,"contents":[$contentNode]}""")
 
-  private def shouldBeRefused(jsonOutput: String): Assertion = MillPluginDocuments.schemaViolationsOf(jsonOutput) should not be empty
+  private def shouldBeInvalid(jsonOutput: String): Assertion = MillPluginDocuments.schemaViolationsOf(jsonOutput) should not be empty
 
-  "consolidated.schema.json" should {
+  "JSON output validated against consolidated.schema.json" should {
 
     for (
       (outcome, detail, fields) <- Vector(
@@ -32,8 +32,8 @@ final class ConsolidatedSchemaSpec extends AnyWordSpec with should.Matchers with
         ("notRun", "no end time", """"reason":"haltOnFailure"""")
       )
     ) {
-      s"refuse a module whose outcome is $outcome, with $detail" in {
-        shouldBeRefused(jsonOutputHolding(s"""{"kind":"module","name":"core.test","failed":${outcome == "aborted"},"outcome":"$outcome",$fields,"contents":[]}"""))
+      s"be invalid if a module has the outcome $outcome with $detail" in {
+        shouldBeInvalid(jsonOutputWithModule(s"""{"kind":"module","name":"core.test","failed":${outcome == "aborted"},"outcome":"$outcome",$fields,"contents":[]}"""))
       }
     }
 
@@ -45,18 +45,18 @@ final class ConsolidatedSchemaSpec extends AnyWordSpec with should.Matchers with
         ("succeeded", "the reason haltOnFailure", """"reason":"haltOnFailure",""")
       )
     ) {
-      s"refuse a test node whose outcome is $outcome, with $detail" in {
+      s"be invalid if a test has the outcome $outcome with $detail" in {
         val testNode = s"""{"kind":"test","name":"adds","label":"- adds","failed":${outcome == "aborted"},"outcome":"$outcome",$reason"contents":[]}"""
-        shouldBeRefused(jsonOutputWhoseModuleContains(s"""{"kind":"run","number":1,"failed":false,"contents":[$testNode]}"""))
+        shouldBeInvalid(jsonOutputWithModuleContaining(s"""{"kind":"run","number":1,"failed":false,"contents":[$testNode]}"""))
       }
     }
 
-    "refuse a run that has failures but no outcome" in {
-      shouldBeRefused(jsonOutputWhoseModuleContains("""{"kind":"run","number":1,"failed":true,"failures":[{"message":"boom"}],"contents":[]}"""))
+    "be invalid if a run has failures but no outcome" in {
+      shouldBeInvalid(jsonOutputWithModuleContaining("""{"kind":"run","number":1,"failed":true,"failures":[{"message":"boom"}],"contents":[]}"""))
     }
 
-    "refuse a test node in a module's contents" in {
-      shouldBeRefused(jsonOutputWhoseModuleContains("""{"kind":"test","name":"adds","label":"- adds","failed":false,"outcome":"succeeded","contents":[]}"""))
+    "be invalid if a module directly contains a test" in {
+      shouldBeInvalid(jsonOutputWithModuleContaining("""{"kind":"test","name":"adds","label":"- adds","failed":false,"outcome":"succeeded","contents":[]}"""))
     }
 
     for (
@@ -68,16 +68,16 @@ final class ConsolidatedSchemaSpec extends AnyWordSpec with should.Matchers with
         ("the reason haltOnFailure and no outcome", """"reason":"haltOnFailure",""")
       )
     ) {
-      s"refuse a suite node with $detail in a module's contents" in {
-        shouldBeRefused(
-          jsonOutputWhoseModuleContains(
+      s"be invalid if a module directly contains a suite with $detail" in {
+        shouldBeInvalid(
+          jsonOutputWithModuleContaining(
             s"""{"kind":"suite","name":"samples.RowSuite","suiteId":"samples.RowSuite","location":{"className":"samples.RowSuite"},"failed":false,$outcomeAndReason"contents":[]}"""
           )
         )
       }
     }
 
-    "accept the JSON output of a run that the consolidation ended before" in {
+    "be valid if the consolidation ended while a test was running" in {
       val json = new RecordingJsonWriter
       val consolidation = startedWithModuleSelected()
       consolidation.module(module).start()

@@ -5,8 +5,8 @@ import org.scalatest.arguments.TestEventLogFileArgument
 import org.scalatest.arguments.WorkerHaltOnFailureArgument
 
 /**
- * The ScalaTest runner arguments that make a run write its test event log or halt on failure. Only this fork accepts
- * them, and only on the JVM.
+ * The ScalaTest runner arguments that make a run write its test event log or halt on failure. Only this fork of
+ * ScalaTest accepts them, and only on the JVM.
  */
 object RunnerArgument {
 
@@ -23,9 +23,11 @@ object RunnerArgument {
   }
 
   /**
-   * Returns the arguments to add to a run's ScalaTest arguments so that the run starts no further test or test class
-   * once one of its suites has had a failure. Only a run started through ScalaTest's `sbt.testing.Framework` on the JVM
-   * accepts them, and only together with those of [[forEventLogFile]]. `Runner`, Scala.js and Scala Native refuse them.
+   * Returns the ScalaTest arguments that make a run halt on failure. After a failure, the run does not start any more
+   * tests or test classes.
+   *
+   * Use them only together with the arguments of [[forEventLogFile]], and only for a run that starts through
+   * ScalaTest's `sbt.testing.Framework` on the JVM. `Runner`, Scala.js and Scala Native do not accept them.
    */
   def forHaltingOnFailure: Seq[String] = WorkerHaltOnFailureArgument().args
 }

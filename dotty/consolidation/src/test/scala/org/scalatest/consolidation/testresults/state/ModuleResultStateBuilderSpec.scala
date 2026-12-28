@@ -21,7 +21,7 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         consolidation.module(core)
         consolidation.state.coreTest.outcome shouldBe None
       }
-      "refuse test classes that did not run" in {
+      "throw an exception if test classes that did not run are added" in {
         val module = started().module(core)
         an[IllegalStateException] should be thrownBy module.addTestClassesNotRun(classes("samples.StackSuite"))
       }
@@ -45,12 +45,12 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         module.start()
         consolidation.state.coreTest.duration shouldBe TimeRange(at(1500L), None)
       }
-      "refuse to fail to start" in {
+      "throw an exception if it is recorded as failed to start" in {
         val module = started().module(core)
         module.start()
         an[IllegalStateException] should be thrownBy module.failedToStart("the check on core.test failed")
       }
-      "record neither a failure nor an end time where it is refused failing to start" in {
+      "not add a failure or an end time if it is recorded as failed to start" in {
         val clock = clockAt(0L)
         val consolidation = started(clock)
         val module = consolidation.module(core)
@@ -61,7 +61,7 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         val state = consolidation.state.coreTest
         (state.duration, state.attachments.failures) shouldBe ((TimeRange(at(1000L), None), Vector.empty))
       }
-      "refuse to end as not run" in {
+      "throw an exception if it is ended as not run" in {
         val module = started().module(core)
         module.start()
         an[IllegalStateException] should be thrownBy module.endAsNotRun()
@@ -94,48 +94,48 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         consolidation.module(core).end()
         consolidation.state.coreTest.complete shouldBe true
       }
-      "refuse to start again" in {
+      "throw an exception if it is started again" in {
         val module = started().module(core)
         module.end()
         an[IllegalStateException] should be thrownBy module.start()
       }
-      "refuse to end again" in {
+      "throw an exception if it is ended again" in {
         val module = started().module(core)
         module.end()
         an[IllegalStateException] should be thrownBy module.end()
       }
-      "refuse to fail to start" in {
+      "throw an exception if it is recorded as failed to start" in {
         val module = started().module(core)
         module.end()
         an[IllegalStateException] should be thrownBy module.failedToStart("the check on core.test failed")
       }
-      "refuse to be recorded as having no tests matched" in {
+      "throw an exception if it is recorded as having no tests matched" in {
         val module = started().module(core)
         module.end()
         an[IllegalStateException] should be thrownBy module.noTestsMatched()
       }
-      "refuse to end as not run" in {
+      "throw an exception if it is ended as not run" in {
         val module = started().module(core)
         module.end()
         an[IllegalStateException] should be thrownBy module.endAsNotRun()
       }
-      "refuse test classes that did not run" in {
+      "throw an exception if test classes that did not run are added" in {
         val module = started().module(core)
         module.start()
         module.end()
         an[IllegalStateException] should be thrownBy module.addTestClassesNotRun(classes("samples.StackSuite"))
       }
-      "refuse a run" in {
+      "throw an exception if a run is added" in {
         val module = started().module(core)
         module.end()
         an[IllegalStateException] should be thrownBy module.addRun(None)
       }
-      "refuse a line" in {
+      "throw an exception if a line is added" in {
         val module = started().module(core)
         module.end()
         an[IllegalStateException] should be thrownBy module.add(stdout("late"))
       }
-      "refuse a failure" in {
+      "throw an exception if a failure is added" in {
         val module = started().module(core)
         module.end()
         an[IllegalStateException] should be thrownBy module.addFailure("late")
@@ -174,32 +174,32 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         val module = consolidation.state.coreTest
         (module.consolidationEndedFirst, module.outcome) shouldBe ((false, Some(NodeResultState.Aborted(AbortCause.FailureAttached))))
       }
-      "refuse to start" in {
+      "throw an exception if it is started" in {
         val module = started().module(core)
         module.failedToStart("the check on core.test failed")
         an[IllegalStateException] should be thrownBy module.start()
       }
-      "refuse to end" in {
+      "throw an exception if it is ended" in {
         val module = started().module(core)
         module.failedToStart("the check on core.test failed")
         an[IllegalStateException] should be thrownBy module.end()
       }
-      "refuse to fail to start again" in {
+      "throw an exception if it is recorded as failed to start again" in {
         val module = started().module(core)
         module.failedToStart("the check on core.test failed")
         an[IllegalStateException] should be thrownBy module.failedToStart("late")
       }
-      "refuse a run" in {
+      "throw an exception if a run is added" in {
         val module = started().module(core)
         module.failedToStart("the check on core.test failed")
         an[IllegalStateException] should be thrownBy module.addRun(None)
       }
-      "refuse a line" in {
+      "throw an exception if a line is added" in {
         val module = started().module(core)
         module.failedToStart("the check on core.test failed")
         an[IllegalStateException] should be thrownBy module.add(stdout("late"))
       }
-      "refuse a failure" in {
+      "throw an exception if a failure is added" in {
         val module = started().module(core)
         module.failedToStart("the check on core.test failed")
         an[IllegalStateException] should be thrownBy module.addFailure("late")
@@ -223,7 +223,7 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
     }
 
     "given test classes that did not run" should {
-      "hold them in class name order, each with the reason halt on failure" in {
+      "list them in order of class name, each with the reason halt on failure" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.start()
@@ -232,7 +232,7 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         consolidation.state.coreTest.testClassesNotRun shouldBe
           classes("samples.CalculatorSuite", "samples.QueueSuite", "samples.StackSuite").map(TestClassNotRun(_, NotRunReason.HaltOnFailure))
       }
-      "give each the outcome not run, which is not a failure" in {
+      "list each with the outcome not run, which is not a failure" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.start()
@@ -240,7 +240,7 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         consolidation.state.coreTest.testClassesNotRun.map(notRun => (notRun.outcome, notRun.failed)) shouldBe
           Vector((NodeResultState.NotRun(NotRunReason.HaltOnFailure), false))
       }
-      "hold a class once where it is added twice" in {
+      "list a class once if it is added twice" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.start()
@@ -248,7 +248,7 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         module.addTestClassesNotRun(classes("samples.StackSuite"))
         consolidation.state.coreTest.testClassesNotRun.map(_.className) shouldBe classes("samples.StackSuite")
       }
-      "stay open, with no run and no outcome" in {
+      "not end, and have no run and no outcome" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.start()
@@ -277,56 +277,56 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
     }
 
     "its consolidation has ended" should {
-      "refuse to start" in {
+      "throw an exception if it is started" in {
         val consolidation = started()
         val module = consolidation.module(core)
         consolidation.end()
         an[IllegalStateException] should be thrownBy module.start()
       }
-      "refuse to end" in {
+      "throw an exception if it is ended" in {
         val consolidation = started()
         val module = consolidation.module(core)
         consolidation.end()
         an[IllegalStateException] should be thrownBy module.end()
       }
-      "refuse to fail to start" in {
+      "throw an exception if it is recorded as failed to start" in {
         val consolidation = started()
         val module = consolidation.module(core)
         consolidation.end()
         an[IllegalStateException] should be thrownBy module.failedToStart("the check on core.test failed")
       }
-      "refuse to be recorded as having no tests matched" in {
+      "throw an exception if it is recorded as having no tests matched" in {
         val consolidation = started()
         val module = consolidation.module(core)
         consolidation.end()
         an[IllegalStateException] should be thrownBy module.noTestsMatched()
       }
-      "refuse to end as not run" in {
+      "throw an exception if it is ended as not run" in {
         val consolidation = started()
         val module = consolidation.module(core)
         consolidation.end()
         an[IllegalStateException] should be thrownBy module.endAsNotRun()
       }
-      "refuse test classes that did not run" in {
+      "throw an exception if test classes that did not run are added" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.start()
         consolidation.end()
         an[IllegalStateException] should be thrownBy module.addTestClassesNotRun(classes("samples.StackSuite"))
       }
-      "refuse a run" in {
+      "throw an exception if a run is added" in {
         val consolidation = started()
         val module = consolidation.module(core)
         consolidation.end()
         an[IllegalStateException] should be thrownBy module.addRun(None)
       }
-      "refuse a line" in {
+      "throw an exception if a line is added" in {
         val consolidation = started()
         val module = consolidation.module(core)
         consolidation.end()
         an[IllegalStateException] should be thrownBy module.add(stdout("late"))
       }
-      "refuse a failure" in {
+      "throw an exception if a failure is added" in {
         val consolidation = started()
         val module = consolidation.module(core)
         consolidation.end()
@@ -341,7 +341,7 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
     }
 
     "a failure is attached to it" should {
-      "refuse to end as not run" in {
+      "throw an exception if it is ended as not run" in {
         val module = started().module(core)
         module.addFailure("the output of core.test could not be read")
         an[IllegalStateException] should be thrownBy module.endAsNotRun()
@@ -360,42 +360,42 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
     }
 
     "its outcome is decided" should {
-      "be aborted with cause failure attached where a failure is attached" in {
+      "be aborted with cause failure attached if a failure is attached" in {
         val consolidation = started()
         consolidation.module(core).addFailure("the tests of core.test did not start")
         consolidation.state.coreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.FailureAttached))
       }
-      "have failed where a failure is attached" in {
+      "have failed if a failure is attached" in {
         val consolidation = started()
         consolidation.module(core).addFailure("the tests of core.test did not start")
         consolidation.state.coreTest.failed shouldBe true
       }
-      "be aborted with cause not ended where the consolidation ended before it" in {
+      "be aborted with cause not ended if the consolidation ended before it" in {
         val consolidation = started()
         consolidation.module(core)
         consolidation.end()
         consolidation.state.coreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NotEnded))
       }
-      "be aborted with cause not ended where the consolidation ended before it, whatever failure is attached" in {
+      "be aborted with cause not ended if the consolidation ended before it, whatever failure is attached" in {
         val consolidation = started()
         consolidation.module(core).addFailure("the tests of core.test did not start")
         consolidation.end()
         consolidation.state.coreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NotEnded))
       }
-      "be aborted with cause failure attached where a failure is attached and no tests matched" in {
+      "be aborted with cause failure attached if a failure is attached and no tests matched" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.noTestsMatched()
         module.addFailure("the output of core.test could not be read")
         consolidation.state.coreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.FailureAttached))
       }
-      "be aborted with cause not ended where the consolidation ended before it and no tests matched" in {
+      "be aborted with cause not ended if the consolidation ended before it and no tests matched" in {
         val consolidation = started()
         consolidation.module(core).noTestsMatched()
         consolidation.end()
         consolidation.state.coreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NotEnded))
       }
-      "be not run where it ended as not run and no tests matched" in {
+      "be not run if it ended as not run and no tests matched" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.noTestsMatched()
@@ -408,7 +408,7 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         consolidation.end()
         consolidation.state.coreTest.consolidationEndedFirst shouldBe true
       }
-      "have no outcome where it ended before the consolidation with no failure attached" in {
+      "have no outcome if it ended before the consolidation with no failure attached" in {
         val consolidation = started()
         consolidation.module(core).end()
         consolidation.end()
@@ -442,7 +442,7 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         consolidation.state.coreTest.runs.map(_.output) shouldBe
           Vector(Vector(RunOutput.Captured(stdout("first"))), Vector(RunOutput.Captured(stdout("second"))))
       }
-      "renumber an earlier run where a run added later comes before it" in {
+      "renumber an earlier run if a run added later comes before it" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.addRun(Some(workerAt(0, 1))).add(stdout("added first"))

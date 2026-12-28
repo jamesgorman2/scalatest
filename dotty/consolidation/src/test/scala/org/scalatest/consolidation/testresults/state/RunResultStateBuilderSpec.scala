@@ -28,7 +28,7 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
     runOfCoreGiven(consolidation, "run: RunStarting")
   }
 
-  private def eventAddedTo(run: RunResultStateBuilder): WeakReference[TestEvent] = {
+  private def addEventTo(run: RunResultStateBuilder): WeakReference[TestEvent] = {
     val runEvent = runEventsOf("run: RunStarting").head
     run.add(runEvent)
     runEvent.decoded match {
@@ -37,26 +37,26 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
     }
   }
 
-  /** True where nothing refers to an event of a run once `end` has ended it, while its builder and its states are in use. */
-  private def dropsItsEvents(end: (ConsolidatedTestResultStateBuilder, RunResultStateBuilder) => Unit): Boolean = {
+  /** True if the events of a run can be garbage-collected after `end`, even though its builder and states are still in use. */
+  private def releasesEvents(end: (ConsolidatedTestResultStateBuilder, RunResultStateBuilder) => Unit): Boolean = {
     val consolidation = started()
     val run = consolidation.module(core).addRun(None)
-    val event = eventAddedTo(run)
+    val event = addEventTo(run)
     val whileOpen = consolidation.state
     end(consolidation, run)
     val afterwards = consolidation.state
-    val dropped = (1 to 20).exists { _ =>
+    val isReleased = (1 to 20).exists { _ =>
       System.gc()
       event.refersTo(null) || { Thread.sleep(10); false }
     }
     Seq(consolidation, run, whileOpen, afterwards).foreach(Reference.reachabilityFence)
-    dropped
+    isReleased
   }
 
   "A run" when {
     "ended" should {
-      "drop its events" in {
-        dropsItsEvents((_, run) => run.end()) shouldBe true
+      "release its events" in {
+        releasesEvents((_, run) => run.end()) shouldBe true
       }
       "be complete" in {
         val consolidation = started()
@@ -96,8 +96,8 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
     }
 
     "its module has ended" should {
-      "drop its events" in {
-        dropsItsEvents((consolidation, _) => consolidation.module(core).end()) shouldBe true
+      "release its events" in {
+        releasesEvents((consolidation, _) => consolidation.module(core).end()) shouldBe true
       }
       "refuse an event" in {
         val consolidation = started()
@@ -144,8 +144,8 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
     }
 
     "its consolidation has ended" should {
-      "drop its events" in {
-        dropsItsEvents((consolidation, _) => consolidation.end()) shouldBe true
+      "release its events" in {
+        releasesEvents((consolidation, _) => consolidation.end()) shouldBe true
       }
       "refuse an event" in {
         val consolidation = started()
@@ -210,7 +210,7 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
     }
 
     "given events and lines" should {
-      "keep its suites when a line is added" in {
+      "reuse its suites after a line is added" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, calculatorStructure)
         val earlier = consolidation.state.onlyRunOfCoreTest.suites
@@ -305,7 +305,7 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
     }
 
     "it halted on a failure" should {
-      "give once, in class name order, each test class that it recorded as not run" in {
+      "list the test classes that it recorded as not run, in order of class name and without duplicates" in {
         val consolidation = started()
         runOfCoreGiven(
           consolidation,
@@ -318,8 +318,8 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
       }
     }
 
-    "it recorded no test class as not run" should {
-      "give none, though it has a suite that never started" in {
+    "it did not record a test class as not run" should {
+      "not list any test class as not run, even if one of its suites did not start" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, runCompletes).end()
         consolidation.state.onlyRunOfCoreTest.testClassesNotRun shouldBe empty

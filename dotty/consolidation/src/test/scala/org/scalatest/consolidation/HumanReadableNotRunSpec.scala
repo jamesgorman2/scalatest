@@ -9,27 +9,27 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class HumanReadableNotRunSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns {
 
-  private def linesUnderEveryFilteringCharacter(state: ConsolidatedTestResultState): Vector[String] =
+  private def linesWithEveryOutputFilter(state: ConsolidatedTestResultState): Vector[String] =
     humanReadableOutputWith(OutputFilter.values.toSeq*)(state).treeLines
 
-  "The human-readable output in colour, under every filtering character" when {
+  "The coloured human-readable output with every output filter" when {
 
     "a module did not start because of a failure elsewhere" should {
-      "print the module's line, as not run, in yellow" in {
+      "show the module in yellow as not run" in {
         val consolidation = started()
         consolidation.module(api).endAsNotRun()
-        linesUnderEveryFilteringCharacter(consolidation.state) shouldBe Vector("{yellow}[api.test] *** NOT RUN *** (halt on failure){reset}")
+        linesWithEveryOutputFilter(consolidation.state) shouldBe Vector("{yellow}[api.test] *** NOT RUN *** (halt on failure){reset}")
       }
     }
 
-    "a test class of a module did not run" should {
-      "print the class name, as not run, in yellow, one level below the module and after its runs" in {
+    "a test class did not run" should {
+      "show the class name in yellow as not run, below the module and after its runs" in {
         val consolidation = started()
         val module = consolidation.module(core)
         module.start()
         module.addTestClassesNotRun(Vector(TestClassName("samples.QueueSuite")))
         runEndedAs(RunOutcome.Stopped)(suiteNode("StackSuite")()).addedTo(module)
-        linesUnderEveryFilteringCharacter(consolidation.state) shouldBe Vector(
+        linesWithEveryOutputFilter(consolidation.state) shouldBe Vector(
           "{red}[core.test]{reset}",
           "  {red}Run 1:{reset}",
           "    {green}StackSuite:{reset}",
@@ -40,20 +40,20 @@ final class HumanReadableNotRunSpec extends AnyWordSpec with should.Matchers wit
     }
 
     "a run halted on a failure" should {
-      val lines = linesUnderEveryFilteringCharacter(stateOfCalculatorSuiteHaltedByAdds)
+      val lines = linesWithEveryOutputFilter(stateOfHaltedCalculatorSuite)
 
-      "print a test that had not started, as not run, in yellow" in {
+      "show a test that did not start in yellow as not run" in {
         lines should contain("      {yellow}- divides *** NOT RUN *** (halt on failure){reset}")
       }
 
-      "print a scope that had not started, as not run, with a count of what is below it, in yellow" in {
+      "show a scope that did not start in yellow as not run, with a count of the scopes and tests in it" in {
         lines should contain inOrder (
           "      {yellow}A memory *** NOT RUN *** (halt on failure){reset}",
           "        {yellow}(1 scope, 2 tests not run){reset}"
         )
       }
 
-      "print a nested suite that had not started, as not run, with a count of what is below it, in yellow" in {
+      "show a nested suite that did not start in yellow as not run, with a count of the tests in it" in {
         lines should contain inOrder (
           "      {yellow}RoundingSuite:{reset}",
           "        {yellow}samples.RoundingSuite *** NOT RUN *** (halt on failure){reset}",
@@ -62,9 +62,9 @@ final class HumanReadableNotRunSpec extends AnyWordSpec with should.Matchers wit
       }
     }
 
-    "a run halted on a failure before a suite started, and a suite nested in it had run its tests" should {
-      "print the name of the suite in red and that it was not run in yellow, and list what is below it with no count" in {
-        linesUnderEveryFilteringCharacter(stateOfSuiteNotRunAroundAFailedPathSpec) should contain inOrder (
+    "a run halted on a failure before a suite started, but a suite nested in it ran and failed" should {
+      "show the outer suite in red, list its contents without a count, and show in yellow that it did not run" in {
+        linesWithEveryOutputFilter(stateOfNotRunSuiteWithFailedPathSpec) should contain inOrder (
           "      {red}AuditSuites:{reset}",
           "        {yellow}- opens *** NOT RUN *** (halt on failure){reset}",
           "        {red}AuditPathSpec:{reset}",
@@ -74,8 +74,8 @@ final class HumanReadableNotRunSpec extends AnyWordSpec with should.Matchers wit
       }
     }
 
-    "a run halted on a failure and its worker died with a scope open, before any of the scope's tests started" should {
-      "print the scope, as aborted, in red, and the count of what is below it in yellow" in {
+    "a run halted on a failure, and its worker died before an open scope started its tests" should {
+      "show the scope in red as aborted, and the count of the tests in it in yellow" in {
         val haltedRun = runEndingWith(
           Vector.empty,
           eventLogOfStartedSuite(
@@ -91,7 +91,7 @@ final class HumanReadableNotRunSpec extends AnyWordSpec with should.Matchers wit
             "run halted on failure"
           )
         )
-        linesUnderEveryFilteringCharacter(stateOfRunFrom(TestRunPart.Events(haltedRun))) should contain inOrder (
+        linesWithEveryOutputFilter(stateOfRunFrom(TestRunPart.Events(haltedRun))) should contain inOrder (
           "      {red}A memory *** ABORTED ***{reset}",
           "        {yellow}(1 test not run){reset}"
         )

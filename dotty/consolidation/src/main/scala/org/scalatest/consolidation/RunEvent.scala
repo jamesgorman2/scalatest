@@ -9,16 +9,16 @@ import org.scalatest.events.TestEventLogEncoder
 import org.scalatest.events.TestEventLogEvent
 
 /**
- * One event of a run's test event log, as [[RunEvent.decode]] returns it. A caller can read the run's
- * process from it, and learn if it can fail a node.
+ * One event of a run's test event log, as returned by [[RunEvent.decode]]. Only the run's process can be read from it.
+ * The other content of the event is internal.
  *
  * @param process the run's process, if this is its `runStarted` event
  */
 final class RunEvent private (private[consolidation] val decoded: TestEventLogEvent, val process: Option[RunProcess]) {
 
   /**
-   * If false, adding the event to its run does not fail a node of the consolidation. If true, it can, but does not always:
-   * a `RunAborted` that comes after a `RunCompleted` fails nothing.
+   * True if a node of the consolidation can fail when this event is added to its run. The event does not always fail a
+   * node. For example, a `RunAborted` event after a `RunCompleted` event has no effect.
    */
   private[scalatest] def canFailANode: Boolean =
     decoded match {

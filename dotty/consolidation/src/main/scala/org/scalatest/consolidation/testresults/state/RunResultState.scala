@@ -6,45 +6,37 @@ import org.scalatest.events.{ Summary, TestClassName }
 import java.time.Duration
 
 /**
- * The state of one run's result at one moment.
+ * The result of one run at one moment. The run's closing event is its first `RunCompleted`, `RunStopped` or
+ * `RunAborted` event.
  *
- * @param duration                        when the run started, as its `RunStarting` gives, and when it ended, as its
- *                                        first closing event gives
- *
- * @param outcome                         `Aborted` or `Stopped` where the run did not complete normally, or has a failure
- *                                        attached
- *
- * @param number                          the run's number in its module, counted from 1 in the module's run order (see
- *                                        [[ModuleResultState#runs]])
- *
- * @param start                           how the run reported that it started, as its first `RunStarting` gives
- * @param discovery                       when the run's discovery started, as its first `DiscoveryStarting` gives, and
- *                                        when it ended, as its first `DiscoveryCompleted` gives. Present from the first
- *                                        `DiscoveryStarting`, with `endedAt` empty until the first
- *                                        `DiscoveryCompleted`. Absent where the run reported no `DiscoveryStarting`,
- *                                        even if it reported a `DiscoveryCompleted`.
- * @param reportedDuration                the duration that the run's first closing event reported. Unlike the
- *                                        duration measured from `duration`, never computed from times
- *
- * @param summary                         the summary that the run's first closing event reported
- * @param suites                          the run's top-level suites, in name and start order
+ * @param duration                        when the run started, from its first `RunStarting` event, and when it ended,
+ *                                        from its closing event
+ * @param outcome                         `Aborted` or `Stopped` if the run did not complete normally or has a failure
+ *                                        attached. Otherwise empty.
+ * @param number                          the run's number in its module. The numbers start at 1, in the order of
+ *                                        [[ModuleResultState#runs]].
+ * @param worker                          the test worker of the run, if it has one
+ * @param start                           what the run reported when it started, from its first `RunStarting` event
+ * @param discovery                       when the run's test discovery started, from its first `DiscoveryStarting`
+ *                                        event, and when it ended, from its first `DiscoveryCompleted` event. Empty if
+ *                                        the run did not report a `DiscoveryStarting` event.
+ * @param reportedDuration                the duration in the run's closing event. It can differ from the time between
+ *                                        the start and end times in `duration`.
+ * @param summary                         the summary in the run's closing event
+ * @param suites                          the run's top-level suites, ordered by name and then by start order
  * @param failures                        the failures attached to the run, in the order in which they were attached
- * @param output                          the run's messages that belong to no node, and the lines captured from its
- *                                        processes, in the order in which they arrived
- *
- * @param hasTestResult                   true where the run's event stream reported a test as succeeded, failed,
- *                                        ignored, pending or canceled, or a suite as aborted. This includes a suite
- *                                        that is no node of the run, such as a `DiscoverySuite` that reported that it
- *                                        aborted. A suite or test aborted with any cause other than `Reported` is not a
- *                                        test result, nor is a test its structure marks ignored, with no event.
- *
- * @param ranNoneOfItsAssignedTestClasses true where the run has assigned test classes, and none of them is the class
- *                                        of a suite in the run's event stream
- *
- * @param testClassesNotRun               the test classes that the run recorded as not run because it had halted on a
+ * @param output                          the captured output of the run's processes, and the run's messages that do not
+ *                                        belong to a suite, scope or test, in the order in which they arrived
+ * @param hasTestResult                   true if an event reported a test as succeeded, failed, ignored, pending or
+ *                                        canceled, or a suite as aborted. The suite does not need to be in the run's
+ *                                        tree. An example is a `DiscoverySuite` that aborted. A test or suite does not
+ *                                        count if no event reported its outcome, such as an ignored test that is only
+ *                                        in the run's structure.
+ * @param ranNoneOfItsAssignedTestClasses true if the run has assigned test classes, but its event stream does not
+ *                                        contain a suite of any of them
+ * @param testClassesNotRun               the test classes that the run did not start because it had halted on a
  *                                        failure, ordered by class name. Another run of the module can have run them.
- *
- * @param complete                        true once the run has ended, with or without a closing event
+ * @param complete                        true after the run has ended, even if it has no closing event
  */
 final case class RunResultState private[consolidation](
   duration:                        TimeRange,

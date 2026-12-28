@@ -63,7 +63,7 @@ final class NodeTreeFilterSpec extends AnyWordSpec with should.Matchers with Con
     }
     "an output filter omits the only test of a scope that is not run" should {
       "keep the scope" in {
-        val aHistory = nodeNamedAmong(stateOfCalculatorSuiteHaltedByAdds.topLevelSuites, "A history")
+        val aHistory = nodeNamedAmong(stateOfHaltedCalculatorSuite.topLevelSuites, "A history")
         new NodeTreeFilter(Set(OutputFilter.IgnoredTests)).filtered(aHistory).isKept shouldBe true
       }
     }
