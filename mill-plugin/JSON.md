@@ -148,7 +148,7 @@ A suite, scope or test: one execution of it, so a node that ran more than once i
 
 This section uses these terms:
 
-- *ran* — an event that ScalaTest sends reports the node or a node below it.
+- *ran* — an event that ScalaTest sends reports the node or a node below it. A suite that did not start because its run had halted on a failure ran only if one of its own tests ran. A test of a suite nested in it does not count. ScalaTest runs the tests of a suite of its path traits, `PathAnyFunSpec` and `PathAnyFreeSpec`, before the suite starts, so such a suite can run without starting.
 - *opening event* — the first `SuiteStarting`, `ScopeOpened` or `TestStarting` that reports the node. A node is *opened* where it has one.
 - *closing event* — the event that reports how the node ended:
   - for a suite, `SuiteCompleted` or `SuiteAborted`;
@@ -173,7 +173,7 @@ No node's outcome is rolled up from its children.
     - on a node that ran and has no closing event, opened or not: `aborted` once its run's event stream has ended, whatever its run's outcome, or once its module or the consolidation has ended before its run did.
   - It writes no outcome on a suite whose closing event is `SuiteCompleted`, or on a scope whose closing event is `ScopeClosed`.
 - `reason` — string, `haltOnFailure`, `notRun` or `notEnded`: why the node aborted or did not run. Present only where `outcome` is `notRun` or `aborted`; absent otherwise.
-  - `haltOnFailure` on a node that never ran because its run had halted on a failure. The `outcome` is `notRun`.
+  - `haltOnFailure` on a node that never ran because its run had halted on a failure. The `outcome` is `notRun`. A suite with this reason can contain a nested suite that ran.
   - `notRun` on a node that never ran for any other reason. The `outcome` is `aborted`.
   - `notEnded` on a node that ran and has no closing event, where its module or the consolidation ended before its run did. The `outcome` is `aborted`.
 - `message` — string: the message of the node's closing event, where that is a `TestFailed`, `TestCanceled` or `SuiteAborted`. Absent where the node has no such closing event.

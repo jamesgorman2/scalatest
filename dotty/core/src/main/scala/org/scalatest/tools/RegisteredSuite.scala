@@ -133,7 +133,7 @@ private[scalatest] final class RegisteredSuite(
 
   def tryTakeClosingEventWithMessagesHandedOff(event: Event): Boolean = topLevel.closingEventsWithMessagesHandedOff.get.remove(event)
 
-  def fixAsTopLevelSuite(table: SuiteNodeTable): Unit = {
+  def fixAt(table: SuiteNodeTable): Unit = {
     nodePath.set(Some(table.node))
     tableOfNode.set(Some(table))
     suiteIdOfNode.set(Some(table.suiteId))
@@ -352,7 +352,8 @@ private[scalatest] final class RegisteredSuite(
     }
   }
 
-  def startAsTopLevelSuite(reporter: Reporter): SuiteStart = {
+  // `onceEnded` is called before the event that closes the suite is sent.
+  def startAsTopLevelSuite(reporter: Reporter, onceEnded: () => Unit): SuiteStart = {
     val wrapper = new StructureWrapper(reporter, WrapperNode.TopLevelSuite(this), emitter.writeEventFrom)
     new SuiteStart {
       def reporter: Reporter = wrapper
@@ -362,22 +363,27 @@ private[scalatest] final class RegisteredSuite(
           try runningInItsContext(run)
           catch {
             case thrown: Throwable =>
-              emitter.forget(RegisteredSuite.this)
+              remove(onceEnded)
               throw thrown
           }
-        removedWhenCompleted(status)
+        removedWhenCompleted(status, onceEnded)
         status
       }
     }
   }
 
-  private def removedWhenCompleted(status: Status): Unit = {
-    try status.whenCompleted(_ => emitter.forget(this))
+  private def remove(onceEnded: () => Unit): Unit = {
+    emitter.forget(this)
+    onceEnded()
+  }
+
+  private def removedWhenCompleted(status: Status, onceEnded: () => Unit): Unit = {
+    try status.whenCompleted(_ => remove(onceEnded))
     catch {
       case thrown: Throwable =>
         // The suite's own `run` may have built `status`. If its `whenCompleted` throws, the callback may never run, so
         // the suite is forgotten here.
-        emitter.forget(this)
+        remove(onceEnded)
         TestEventLogEmitter.keptFromCaller(throw thrown)
     }
   }

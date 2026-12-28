@@ -62,6 +62,18 @@ final class HumanReadableNotRunSpec extends AnyWordSpec with should.Matchers wit
       }
     }
 
+    "a run halted on a failure before a suite started, and a suite nested in it had run its tests" should {
+      "print the name of the suite in red and that it was not run in yellow, and list what is below it with no count" in {
+        linesUnderEveryFilteringCharacter(stateOfSuiteNotRunAroundAFailedPathSpec) should contain inOrder (
+          "      {red}AuditSuites:{reset}",
+          "        {yellow}- opens *** NOT RUN *** (halt on failure){reset}",
+          "        {red}AuditPathSpec:{reset}",
+          "          {red}- audits *** FAILED ***{reset}",
+          "        {yellow}samples.AuditSuites *** NOT RUN *** (halt on failure){reset}"
+        )
+      }
+    }
+
     "a run halted on a failure and its worker died with a scope open, before any of the scope's tests started" should {
       "print the scope, as aborted, in red, and the count of what is below it in yellow" in {
         val haltedRun = runEndingWith(

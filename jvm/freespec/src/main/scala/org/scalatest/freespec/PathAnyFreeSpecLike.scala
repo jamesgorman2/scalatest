@@ -54,8 +54,10 @@ trait PathAnyFreeSpecLike extends org.scalatest.Suite with OneInstancePerTest wi
 
   private[scalatest] override def scopesAndTestsOfRegistrationTree: Option[List[org.scalatest.RegisteredNode]] = {
     registerAheadOfFirstUse(ensureTestResultsRegistered(thisSuite))
-    Some(engine.registeredNodes(true))
+    Some(engine.registeredNodesForEmitter)
   }
+
+  private[scalatest] override def hasUnreportedTestResults: Boolean = engine.hasUnreportedTestResults
 
   // SKIP-SCALATESTJS,NATIVE-START
   override def newInstance: org.scalatest.freespec.PathAnyFreeSpecLike = this.getClass.newInstance.asInstanceOf[PathAnyFreeSpecLike]

@@ -364,6 +364,36 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     consolidation.endInto()
   }
 
+  lazy val stateOfSuiteNotRunAroundAFailedPathSpec: ConsolidatedTestResultState = {
+    val consolidation = started()
+    consolidation.addRunOf(
+      TestRunPart.Events(
+        runEndingWith(
+          Vector("run: RunStopped", "run ended stopped"),
+          eventLogOfSuite(
+            "LedgerSuites",
+            """
+            test "posts", label "- posts"
+            suite "AuditSuites", class "samples.AuditSuites"
+              test "opens", label "- opens"
+              suite "AuditPathSpec", class "samples.AuditPathSpec"
+                test "audits", label "- audits"
+            """,
+            """test "posts": TestStarting""",
+            """test "posts": TestFailed(message: "2 did not equal 3")""",
+            "run halted on failure",
+            """suite "AuditPathSpec": SuiteStarting""",
+            """test "audits": TestStarting""",
+            """test "audits": TestFailed(message: "the ledger does not balance")""",
+            """suite "AuditPathSpec": SuiteCompleted"""
+          )
+        )
+      )
+    )
+    consolidation.module(module).end()
+    consolidation.endInto()
+  }
+
   val runEndedAborted: BuiltRun = builtRun(ending = Some(RunOutcome.Aborted))
 
   val stateOfCalculatorSuiteWhoseAddsFailedAfter12Millis: ConsolidatedTestResultState =

@@ -162,7 +162,7 @@ A failure is anything that makes a node of the consolidated output fail (§ Resu
 These run to their end:
 
 - a task that is running, such as a compile;
-- in a test worker in which a test class has failed, the tests that are already running. A class of ScalaTest's path traits, `PathAnyFunSpec` and `PathAnyFreeSpec`, has run all its tests before it reports the first, so all their results are shown;
+- in a test worker in which a test class has failed, the tests that are already running. ScalaTest runs all the tests of a suite of its path traits, `PathAnyFunSpec` and `PathAnyFreeSpec`, before the test class that contains the suite starts. All their results are therefore shown, even if the suite is nested and did not start;
 - in any other test worker, the test class that it is running. In a module that sets `testBatchFrameworkTasks`, a test worker is given all its test classes at once, so a failure elsewhere does not keep any of them from running.
 
 `scalatest/test` then writes its output, which shows what did not start as *not run* (§ Human-readable output), and fails.
@@ -284,7 +284,7 @@ For example, fork group 0 of `core.test` runs `samples.Zeta`, whose test writes 
     [stdout] hello
 ```
 
-With `--halt-on-failure`, the line of each module, test class, nested suite, scope and test that is not run (§ Results and failures) ends with `*** NOT RUN *** (halt on failure)`. For a nested suite, that is a line below its name. The contents of a nested suite or scope that is not run are not listed. Instead, a line below it counts the suites, scopes and tests in it that are not run.
+With `--halt-on-failure`, the line of each module, test class, nested suite, scope and test that is not run (§ Results and failures) ends with `*** NOT RUN *** (halt on failure)`. For a nested suite, that is a line below its name. The contents of a nested suite or scope that is not run are not listed. Instead, a line below it counts the suites, scopes and tests in it that are not run. If a suite nested in it ran its tests, as a suite of ScalaTest's path traits does (§ Halting on failure), the contents of the suite that is not run are listed, without that count.
 
 For example, the first test of `CalculatorSpec` fails in `mill scalatest/test core.test web.test --halt-on-failure`, before `QueueSpec` and the tests of `web.test` have started:
 

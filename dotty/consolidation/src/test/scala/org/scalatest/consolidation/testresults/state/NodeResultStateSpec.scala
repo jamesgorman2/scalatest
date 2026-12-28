@@ -27,6 +27,28 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
        |      test "audits", label "- audits"
        |    test "posts", label "- posts""""
 
+  private val pathSpecInTwoSuitesStructure: String =
+    """|structure
+       |  suite "LedgerSuites", class "samples.LedgerSuites"
+       |    test "posts", label "- posts"
+       |    suite "BranchSuites", class "samples.BranchSuites"
+       |      test "opens", label "- opens"
+       |      suite "AuditSuites", class "samples.AuditSuites"
+       |        suite "AuditPathSpec", class "samples.AuditPathSpec"
+       |          test "audits", label "- audits""""
+
+  private val postsFailsAndHaltsTheRun: String =
+    """|suite "LedgerSuites": SuiteStarting
+       |test "posts": TestStarting
+       |test "posts": TestFailed
+       |run halted on failure"""
+
+  private val auditPathSpecRuns: String =
+    """|suite "AuditPathSpec": SuiteStarting
+       |test "audits": TestStarting
+       |test "audits": TestFailed
+       |suite "AuditPathSpec": SuiteCompleted"""
+
   private val addsFailsAndHaltsTheRun: String =
     """|suite "CalculatorSuite": SuiteStarting
        |test "adds": TestStarting
@@ -240,6 +262,66 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
           "run ended stopped"
         ).end()
         consolidation.state.nodeNamed("audits").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.Other))
+      }
+      "be not run, with the reason halt on failure, if it is a suite and only suites nested in it, at any depth, were recorded after the failure" in {
+        val consolidation = started()
+        runOfCoreGiven(
+          consolidation,
+          pathSpecInTwoSuitesStructure,
+          postsFailsAndHaltsTheRun,
+          auditPathSpecRuns,
+          """suite "LedgerSuites": SuiteCompleted""",
+          "run ended stopped"
+        ).end()
+        outcomesOf(consolidation.state, "BranchSuites", "AuditSuites", "AuditPathSpec") shouldBe
+          Vector(Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure)), Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure)), None)
+      }
+      "be not run, with the reason halt on failure, if it is such a suite and its module ended before its run" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, pathSpecInTwoSuitesStructure, postsFailsAndHaltsTheRun, auditPathSpecRuns)
+        consolidation.module(core).end()
+        consolidation.state.nodeNamed("AuditSuites").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure))
+      }
+      "be aborted with cause never opened if it is a suite and a suite nested in it started before the failure" in {
+        val consolidation = started()
+        runOfCoreGiven(
+          consolidation,
+          pathSpecInTwoSuitesStructure,
+          """|suite "LedgerSuites": SuiteStarting
+             |suite "AuditPathSpec": SuiteStarting
+             |test "audits": TestStarting
+             |test "audits": TestFailed
+             |run halted on failure
+             |suite "AuditPathSpec": SuiteCompleted
+             |suite "LedgerSuites": SuiteCompleted""",
+          "run ended stopped"
+        ).end()
+        consolidation.state.nodeNamed("AuditSuites").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NeverOpened))
+      }
+      "be aborted with cause never opened if it is a suite and its own test started after the failure" in {
+        val consolidation = started()
+        runOfCoreGiven(
+          consolidation,
+          pathSpecInTwoSuitesStructure,
+          postsFailsAndHaltsTheRun,
+          """|test "opens": TestStarting
+             |test "opens": TestSucceeded""",
+          """suite "LedgerSuites": SuiteCompleted""",
+          "run ended stopped"
+        ).end()
+        consolidation.state.nodeNamed("BranchSuites").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NeverOpened))
+      }
+      "be aborted with cause never opened if it is a suite and it sent a message after the failure" in {
+        val consolidation = started()
+        runOfCoreGiven(
+          consolidation,
+          pathSpecInTwoSuitesStructure,
+          postsFailsAndHaltsTheRun,
+          """suite "BranchSuites": InfoProvided(message: "opening the branch")""",
+          """suite "LedgerSuites": SuiteCompleted""",
+          "run ended stopped"
+        ).end()
+        consolidation.state.nodeNamed("BranchSuites").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NeverOpened))
       }
       "stay ignored where its structure marks it ignored" in {
         val consolidation = started()

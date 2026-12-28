@@ -54,8 +54,10 @@ trait PathAnyFunSpecLike extends org.scalatest.Suite with OneInstancePerTest wit
 
   private[scalatest] override def scopesAndTestsOfRegistrationTree: Option[List[org.scalatest.RegisteredNode]] = {
     registerAheadOfFirstUse(ensureTestResultsRegistered(thisSuite))
-    Some(engine.registeredNodes(true))
+    Some(engine.registeredNodesForEmitter)
   }
+
+  private[scalatest] override def hasUnreportedTestResults: Boolean = engine.hasUnreportedTestResults
 
   // SKIP-SCALATESTJS,NATIVE-START
   override def newInstance: org.scalatest.funspec.PathAnyFunSpecLike = this.getClass.newInstance.asInstanceOf[PathAnyFunSpecLike]

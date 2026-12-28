@@ -27,7 +27,7 @@ import org.scalatest.events.TestEventLogEvent
  * @param abort                    the run's first `RunAborted` event
  * @param outcome                  the outcome of the run's first `RunEnded` event
  * @param reportedTestResult       true where an event reported a test result
- * @param haltedOnFailure          what had ended when the run halted on its first failure, where it halted on one
+ * @param haltedOnFailure          what had started and ended when the run halted on its first failure, if it halted on one
  * @param testClassesNotRun        the test classes that the run passed over once it had halted
  */
 private[state] final case class RunEventState(
@@ -67,7 +67,7 @@ private[state] final case class RunEventState(
       case TestEventLogEvent.RunEnded(runOutcome) =>
         copy(outcome = outcome.orElse(Some(runOutcome)))
       case TestEventLogEvent.HaltedOnFailure =>
-        copy(haltedOnFailure = haltedOnFailure.orElse(Some(HaltedOnFailure(endedTopLevelSuites))))
+        copy(haltedOnFailure = haltedOnFailure.orElse(Some(HaltedOnFailure(endedTopLevelSuites, nextStartOrder))))
       case TestEventLogEvent.TestClassNotRun(className) =>
         copy(testClassesNotRun = testClassesNotRun + className)
       case _: TestEventLogEvent.RunStarted =>
@@ -205,8 +205,14 @@ private[state] object RunEventState {
 
 private[state] final case class ExecutionOfNode(node: NodeId, index: ExecutionIndex)
 
-/** @param endedTopLevelSuites the executions of top-level suites that had ended when the run halted on a failure */
-private[state] final case class HaltedOnFailure(endedTopLevelSuites: Set[ExecutionOfNode])
+/**
+ * @param endedTopLevelSuites the executions of top-level suites that had ended when the run halted on a failure
+ * @param nextStartOrder      the start order of the first execution to start after that
+ */
+private[state] final case class HaltedOnFailure(endedTopLevelSuites: Set[ExecutionOfNode], nextStartOrder: StartOrder) {
+
+  def isBefore(execution: RecordedExecution): Boolean = StartOrder.ordering.gteq(execution.startOrder, nextStartOrder)
+}
 
 private[state] final case class RecordedExecutions(byNode: Map[NodeId, SortedMap[ExecutionIndex, RecordedExecution]]) {
 

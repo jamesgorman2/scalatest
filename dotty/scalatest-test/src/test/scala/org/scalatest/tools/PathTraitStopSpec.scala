@@ -5,7 +5,9 @@ import org.scalatest.Assertions
 import org.scalatest.DoNotDiscover
 import org.scalatest.Reporter
 import org.scalatest.ScalaTestStatefulStatus
+import org.scalatest.Status
 import org.scalatest.Stopper
+import org.scalatest.SucceededStatus
 import org.scalatest.Suite
 import org.scalatest.Suites
 import org.scalatest.events.Event
@@ -27,8 +29,18 @@ final class PathTraitStopSpec extends AnyFreeSpec with Matchers {
 
     def startedSuites: Vector[String] = reported.collect { case starting: SuiteStarting => starting.suiteId }
 
-    def results: Vector[(String, String)] =
-      reported.collect {
+    def results: Vector[(String, String)] = resultsIn(reported)
+
+    def resultsOf(suite: Suite): Vector[(String, String)] =
+      resultsIn(reported.filter {
+        case succeeded: TestSucceeded => succeeded.suiteId == suite.suiteId
+        case failed: TestFailed => failed.suiteId == suite.suiteId
+        case ignored: TestIgnored => ignored.suiteId == suite.suiteId
+        case _ => false
+      })
+
+    private def resultsIn(events: Vector[Event]): Vector[(String, String)] =
+      events.collect {
         case succeeded: TestSucceeded => succeeded.testName -> "succeeded"
         case failed: TestFailed => failed.testName -> "failed"
         case ignored: TestIgnored => ignored.testName -> "ignored"
@@ -85,6 +97,16 @@ final class PathTraitStopSpec extends AnyFreeSpec with Matchers {
         runHaltedByAFailedTestOf(outerSuite).startedSuites shouldBe Vector(outerSuite.suiteId, classOf[FailingSuite].getName)
       }
 
+      "with the emitter on, reports the result of every test if its outer suite runs it on a thread of its own after a stop" in {
+        val nested = newSuite()
+        runHaltedByAFailedTestOf(new RunningOnAThreadOfItsOwn(new FailingSuite, nested)).resultsOf(nested) shouldBe Vector(
+          "fails first" -> "failed",
+          "succeeds" -> "succeeded",
+          "is ignored" -> "ignored",
+          "in a scope fails later" -> "failed"
+        )
+      }
+
       "with the emitter off, reports no result after a stop" in {
         runWithoutTheEmitterStoppedAtTheFirstFailureOf(newSuite()).results shouldBe Vector("fails first" -> "failed")
       }
@@ -119,6 +141,19 @@ private[tools] object PathTraitStopSpec {
 
     "in a scope" - {
       "fails later" in Assertions.fail("after the run has halted")
+    }
+  }
+
+  @DoNotDiscover
+  final class RunningOnAThreadOfItsOwn(suites: Suite*) extends Suites(suites*) {
+
+    override protected def runNestedSuites(args: Args): Status = {
+      suites.foreach { suite =>
+        val thread = new Thread(() => { suite.run(None, args); () })
+        thread.start()
+        thread.join()
+      }
+      SucceededStatus
     }
   }
 

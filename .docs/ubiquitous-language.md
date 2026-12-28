@@ -83,7 +83,7 @@ _Avoid_: Skipped, withheld, ignored
 _Context_: A module, test class, suite, scope or test of the consolidated output; not the reason *not run* with which a suite, scope or test that never ran for a reason other than `--halt-on-failure` is aborted; not an ignored test, which stays ignored where the run did not reach it
 
 **Ran**:
-A suite, scope or test ran where an event that ScalaTest sends to its reporters reports it or a node below it.
+A suite, scope or test ran where an event that ScalaTest sends to its reporters, the emitter included, reports it or a node below it. If a suite did not start because its run had halted on a failure, the suite ran only if one of its own tests ran; a test of a suite nested in it does not count. ScalaTest can run a suite's tests before the suite starts, as it does for its path traits.
 _Avoid_: Executed, reported
 _Context_: A node of the test structure; not a run that *ran* an assigned test class
 

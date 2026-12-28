@@ -666,6 +666,13 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         (suite("failed"), suite("outcome"), suite("reason")) shouldBe ((bool(false), text("notRun"), text("haltOnFailure")))
         suite("contents").only("name") shouldBe text("rounds")
       }
+
+      "have the outcome notRun and the reason haltOnFailure, and be failed, if it is a suite and a test of a suite nested in it failed" in {
+        val json = jsonOutputOf(stateOfSuiteNotRunAroundAFailedPathSpec)
+        json.schemaValidRoot
+        val suite = json.node(NodeKind.Suite, "AuditSuites")
+        (suite("failed"), suite("outcome"), suite("reason")) shouldBe ((bool(true), text("notRun"), text("haltOnFailure")))
+      }
     }
   }
 

@@ -263,7 +263,7 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
     def built(children: Vector[StructureNode]): Vector[BuiltNode[ExecutionNode]] =
       children.flatMap(nodesUnder(_, id, index, latest, suitesAroundChildren))
     val children = built(shownChildren.inDeclaredOrder) ++ inNameAndStartOrder(built(shownChildren.unplacedSuites))
-    val started = index.nonEmpty || children.exists(_.node.started)
+    val started = (index.nonEmpty || children.exists(_.node.started)) && !isSuiteTheHaltKeptFromStarting(node, execution, children)
     val outcome = execution.flatMap(_.closingEvent) match {
       case Some(closing) => RunSuitesBuilder.outcomeCarriedBy(closing)
       case None          => outcomeWithoutClosingEvent(node, execution, started, suitesAround)
@@ -274,6 +274,19 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
     }
     ExecutedNode(execution, outcome, abortedAt, children)
   }
+
+  /**
+   * After the halt, the run can still record the results of a nested suite that never started, because ScalaTest had
+   * already run its tests. Those results give each suite around it an execution, although that suite did not start.
+   */
+  private def isSuiteTheHaltKeptFromStarting(
+    node: StructureNode,
+    execution: Option[RecordedExecution],
+    children: Vector[BuiltNode[ExecutionNode]]
+  ): Boolean =
+    node.isInstanceOf[StructureNode.Suite] &&
+      execution.exists(recorded => events.haltedOnFailure.exists(_.isBefore(recorded)) && recorded.events.isEmpty && recorded.messages.isEmpty) &&
+      !children.map(_.node).exists(child => NodeKind.of(child).isScopeOrTest && child.started)
 
   private def outcomeWithoutClosingEvent(
     node: StructureNode,

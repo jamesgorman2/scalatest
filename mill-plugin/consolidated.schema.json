@@ -481,7 +481,7 @@
           "enum": ["succeeded", "failed", "canceled", "ignored", "pending", "aborted", "notRun"]
         },
         "reason": {
-          "description": "Why the node aborted or did not run. `haltOnFailure` on a node that never ran because its run had halted on a failure; its `outcome` is `notRun`. `notRun` on a node that never ran for any other reason; its `outcome` is `aborted`. `notEnded` on a node that ran and has no closing event, where its module or the consolidation ended before its run did; its `outcome` is `aborted`. A node never ran where no event reports it or any node below it.",
+          "description": "Why the node aborted or did not run. `haltOnFailure` on a node that never ran because its run had halted on a failure; its `outcome` is `notRun`. `notRun` on a node that never ran for any other reason; its `outcome` is `aborted`. `notEnded` on a node that ran and has no closing event, where its module or the consolidation ended before its run did; its `outcome` is `aborted`. A node never ran where no event reports it or any node below it. A suite that did not start because its run had halted on a failure also never ran if the only tests below it that ran are those of suites nested in it.",
           "enum": ["haltOnFailure", "notRun", "notEnded"]
         },
         "message": {
