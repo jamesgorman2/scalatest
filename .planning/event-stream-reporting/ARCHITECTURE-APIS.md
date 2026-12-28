@@ -175,7 +175,7 @@ The caller records a consolidation through three builders, one for each of the r
 
 ### Read
 
-`ConsolidatedTestResultStateBuilder.state` returns the consolidated test result state (`.docs/ubiquitous-language.md` **Consolidated test result state**) as a `ConsolidatedTestResultState`: an immutable snapshot of the result of everything recorded up to then. A caller can read it at any time, before or after the consolidation ends. Reading takes no lock, and does not wait for a write in progress (`decisions/architecture-library-and-modules.md` "The library gives its whole state as an immutable snapshot…").
+`ConsolidatedTestResultStateBuilder.state` returns the consolidated test result state (`.docs/ubiquitous-language.md` **Consolidated test result state**) as a `ConsolidatedTestResultState`: an immutable snapshot of the result of everything recorded up to then. A caller can read it at any time, before or after the consolidation ends. A read takes the consolidation's lock. It waits for a write in progress, and a write waits while the read builds the suites of the runs that have changed (`decisions/architecture-library-and-modules.md` "The library gives its whole state as an immutable snapshot…").
 
 - Every node gives its `outcome`, an optional `NodeResultState`; whether it `failed` (R-046c); its `duration`; and `hasTestResult`, which is whether a test result (`.docs/ubiquitous-language.md` **Test result**) was reported in it or below it.
 - The root, each module and each run give `complete`, which is whether the node has ended. The root's `complete` and `failed` are independent of each other.

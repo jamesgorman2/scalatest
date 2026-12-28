@@ -138,14 +138,15 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 ---
 
-## The library gives its whole state as an immutable snapshot, which a caller can read at any time without waiting for writes.
+## The library gives its whole state as an immutable snapshot, which a caller can read at any time.
 
 **Alternatives**
 
 - Giving the state only once the consolidation has ended leaves `scalatest/test` unable to learn, while other modules' tests are still running, whether a module has failed or has a test result (`../SPECIFICATION.md` R-178, R-184).
 - One Boolean for the result reads as passed before the consolidation ends, where false means only that nothing has failed yet.
 - A separate read for each fact, such as a module's outcome, states the outcome rule and the rule by which a node fails a second time, so what a caller reads could differ from what is written.
-- Reads that take the consolidation's lock wait for writes in progress, and a writer that takes it stops every run from being recorded while it writes.
+- A writer that takes the consolidation's lock stops every run from being recorded while it writes.
+- A read that takes no lock needs a second copy of everything recorded, in types that match the state's own.
 - Reading the JSON output proves the JSON writer, which library tests already prove, not the consolidation's state that `../SPECIFICATION.md` R-098e and R-046c govern.
 
 **Reasoning** Every output is written from the same `ConsolidatedTestResultState` that a caller reads, and each node in it gives its outcome and whether it failed, so what a caller reads is what the outputs show. Whether the consolidation has ended and whether anything has failed are independent facts, so the state gives each on its own. A snapshot does not change, so every fact that a caller reads from one agrees with the others, whatever is recorded meanwhile.
@@ -154,12 +155,13 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 - `ConsolidatedTestResultState`, every node's state type and `NodeResultState` are in the library's public API. That API then fixes every node's outcome values, `NodeResultState.NotRun` and `NodeResultState.Stopped` included, and not only those of the root and a module.
 - A snapshot can be out of date as soon as it is read, so a caller that must check and write in one step needs an operation of the library's own, as `ConsolidatedTestResultStateBuilder.addToModuleOrRoot` is.
-- A read can build again the suites of a run that has changed since the last read. The suites of every other run are reused.
+- A read can build again the suites of a run that has changed since the last read. The suites of every other run are reused. Recording waits while the read builds them.
 
 **Settled by**
 
 - [Which acceptance criteria that existing tests already prove does the spec keep?](https://github.com/jamesgorman2/scalatest/issues/356).
 - [When does a node fail?](https://github.com/jamesgorman2/scalatest/issues/358).
+- [`--halt-on-failure` - Record in the state builders, without a second model](https://github.com/jamesgorman2/scalatest/issues/485).
 - per conversation
 
 ---
