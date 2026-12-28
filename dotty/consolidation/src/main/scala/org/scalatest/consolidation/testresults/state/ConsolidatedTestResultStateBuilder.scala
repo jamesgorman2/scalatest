@@ -1,6 +1,6 @@
 package org.scalatest.consolidation.testresults.state
 
-import org.scalatest.consolidation.{ CapturedIO, ModuleName, ModuleSelector, Worker }
+import org.scalatest.consolidation.{ CapturedIO, ModuleName, ModuleSelector }
 
 import java.time.Instant
 
@@ -11,7 +11,10 @@ trait AddIO {
 /** Records one consolidation. Threads can share it, and the module and run builders it gives, without synchronizing. */
 trait ConsolidatedTestResultStateBuilder extends AddIO {
 
-  /** The current state, without waiting for writes in flight. */
+  /**
+   * The current state. Builds the suites of each open run to which an event was added since the last read. A write on
+   * another thread waits for a read, and a read waits for a write.
+   */
   def state: ConsolidatedTestResultState
 
   /** @throws java.lang.IllegalStateException if the consolidation has ended */
@@ -56,197 +59,58 @@ trait ConsolidatedTestResultStateBuilder extends AddIO {
 object ConsolidatedTestResultStateBuilder {
 
   /** @param now the clock from which the consolidation reads every time it records */
-  def start(buildTool: BuildTool, now: () => Instant): ConsolidatedTestResultStateBuilder =
-    new Impl(new Recorder(RecordedConsolidation.started(buildTool, now()), now))
+  def start(buildTool: BuildTool, now: () => Instant): ConsolidatedTestResultStateBuilder = new Impl(buildTool, now)
 
-  final class Impl private[state] (recorder: Recorder) extends ConsolidatedTestResultStateBuilder {
+  final class Impl private[state] (buildTool: BuildTool, now: () => Instant) extends ConsolidatedTestResultStateBuilder {
 
-    // Guarded by the recorder's lock, so that a module's builder exists exactly when the module is recorded.
-    private var moduleBuilders: Map[ModuleName, ModuleResultStateBuilder] = Map.empty
+    // This object's lock guards the fields of this builder and of every module and run builder below it.
+    private var root = ConsolidatedTestResultState(TimeRange.startingAt(now()), Attachments.none, buildTool, Vector.empty, modules = Vector.empty)
+    private var modules = Map.empty[ModuleName, ModuleResultStateBuilder.Impl]
+    private var lastState = Option.empty[ConsolidatedTestResultState]
 
-    def state: ConsolidatedTestResultState = recorder.stateOf(recorder.recorded)
-
-    def add(selector: ModuleSelector): Unit = recorder.update(_.withSelector(selector))
-
-    def module(name: ModuleName): ModuleResultStateBuilder =
-      recorder.locked {
-        moduleBuilders.getOrElse(name, {
-          recorder.update(_.withModuleAdded(name))
-          val added = ModuleResultStateBuilder.from(recorder, name)
-          moduleBuilders = moduleBuilders.updated(name, added)
-          added
-        })
+    def state: ConsolidatedTestResultState =
+      synchronized {
+        val current = lastState.getOrElse(root.copy(modules = modules.values.toVector.sortBy(_.name.value).map(_.state)))
+        lastState = Some(current)
+        current
       }
 
-    def add(line: CapturedIO): Unit = recorder.update(_.withOutput(line))
+    def add(selector: ModuleSelector): Unit = write { root = root.copy(selectors = root.selectors :+ selector) }
+
+    def module(name: ModuleName): ModuleResultStateBuilder =
+      synchronized {
+        if (!modules.contains(name)) write { modules = modules.updated(name, new ModuleResultStateBuilder.Impl(name, now, write)) }
+        modules(name)
+      }
+
+    def add(line: CapturedIO): Unit = write { root = root.copy(attachments = root.attachments.withOutput(line)) }
 
     def addToModuleOrRoot(name: ModuleName, line: CapturedIO): Unit =
-      recorder.locked {
-        if (recorder.recorded.modules.get(name).exists(_.isEnded))
+      synchronized {
+        if (modules.get(name).exists(_.isEnded))
           add(line)
         else
           module(name).add(line)
       }
 
-    def addFailure(message: String): Unit = recorder.update(_.withFailure(message))
+    def addFailure(message: String): Unit = write { root = root.copy(attachments = root.attachments.withFailure(message)) }
 
-    def end(): Unit = recorder.update(_.ended(recorder.now()))
+    def end(): Unit =
+      write {
+        val ended = root.copy(duration = root.duration.end(now()))
+        RunResultStateBuilder.closeAsNotEnded(modules.values.toVector.flatMap(_.openRuns))
+        modules.values.foreach(_.consolidationEnded())
+        root = ended
+      }
+
+    /** A change that throws must not have assigned anything. */
+    private def write(change: => Unit): Unit =
+      synchronized {
+        if (root.complete) {
+          throw new IllegalStateException("the consolidation has ended")
+        }
+        change
+        lastState = None
+      }
   }
-}
-
-/**
- * Holds what has been recorded of one consolidation.
- *
- * Writes are serialized on this recorder's lock, and each publishes a new immutable snapshot, so that a reader takes
- * one consistent snapshot without the lock and without waiting for writes in flight.
- *
- * @param now the clock from which every builder of the consolidation reads the times it records
- */
-private[state] final class Recorder(initial: RecordedConsolidation, val now: () => Instant) {
-
-  @volatile private var current: RecordedConsolidation = initial
-
-  // Threads that race may each derive a state, and the last to write may store the state of an older snapshot. Each
-  // thread still returns the state of its own snapshot, and derives it again where this holds another snapshot's state.
-  @volatile private var derived: Option[DerivedState] = None
-
-  def recorded: RecordedConsolidation = current
-
-  def stateOf(recorded: RecordedConsolidation): ConsolidatedTestResultState = {
-    val earlier = derived
-    earlier.filter(_.recorded eq recorded).getOrElse {
-      val next = DerivedState.of(recorded, earlier.fold(Map.empty[RunKey, DerivedRun])(_.runs))
-      derived = Some(next)
-      next
-    }.state
-  }
-
-  /** Applies a change and returns what it gives. A change that throws records nothing. */
-  def write[A](change: RecordedConsolidation => (RecordedConsolidation, A)): A =
-    synchronized {
-      val (next, result) = change(current)
-      current = next
-      result
-    }
-
-  def update(change: RecordedConsolidation => RecordedConsolidation): Unit = write(recorded => (change(recorded), ()))
-
-  def locked[A](body: => A): A = synchronized(body)
-}
-
-private[state] final case class RecordedConsolidation(
-  duration:    TimeRange,
-  attachments: Attachments,
-  buildTool:   BuildTool,
-  selectors:   Vector[ModuleSelector],
-  modules:     Map[ModuleName, RecordedModule]
-) {
-
-  def isEnded: Boolean = duration.endedAt.nonEmpty
-
-  def withSelector(selector: ModuleSelector): RecordedConsolidation = {
-    requireOpen()
-    copy(selectors = selectors :+ selector)
-  }
-
-  def withOutput(line: CapturedIO): RecordedConsolidation = {
-    requireOpen()
-    copy(attachments = attachments.withOutput(line))
-  }
-
-  def withFailure(message: String): RecordedConsolidation = {
-    requireOpen()
-    copy(attachments = attachments.withFailure(message))
-  }
-
-  def ended(at: Instant): RecordedConsolidation = {
-    requireOpen()
-    copy(duration = duration.end(at))
-  }
-
-  def withModuleAdded(name: ModuleName): RecordedConsolidation = {
-    requireOpen()
-    copy(modules = modules.updated(name, RecordedModule.added(name)))
-  }
-
-  def withModuleChanged(name: ModuleName)(change: RecordedModule => RecordedModule): RecordedConsolidation = {
-    requireOpen()
-    val module = modules(name)
-    module.requireOpen()
-    copy(modules = modules.updated(name, change(module)))
-  }
-
-  /** Returns the run's position among the module's runs, in the order in which they were added. */
-  def withRunAdded(name: ModuleName, worker: Option[Worker]): (RecordedConsolidation, Int) = {
-    val index = modules(name).runs.size
-    (withModuleChanged(name)(_.withRun(worker)), index)
-  }
-
-  def withRunChanged(name: ModuleName, index: Int)(change: RecordedRun => RecordedRun): RecordedConsolidation =
-    withModuleChanged(name)(_.withRunChanged(index)(change))
-
-  private def requireOpen(): Unit =
-    if (isEnded) {
-      throw new IllegalStateException("the consolidation has ended")
-    }
-}
-
-private[state] object RecordedConsolidation {
-
-  def started(buildTool: BuildTool, at: Instant): RecordedConsolidation =
-    RecordedConsolidation(TimeRange.startingAt(at), Attachments.none, buildTool, Vector.empty, Map.empty)
-}
-
-private[state] final case class RunKey(module: ModuleName, index: Int)
-
-private[state] final case class DerivedRun(recorded: RecordedRun, status: RunStatus, state: RunResultState)
-
-/**
- * The state derived from one snapshot.
- *
- * @param runs the state of each run, kept so that a later snapshot that holds the same run, with the same status,
- *             reuses its state rather than building the run's suites again
- */
-private[state] final case class DerivedState(recorded: RecordedConsolidation, state: ConsolidatedTestResultState, runs: Map[RunKey, DerivedRun])
-
-private[state] object DerivedState {
-
-  def of(recorded: RecordedConsolidation, earlierRuns: Map[RunKey, DerivedRun]): DerivedState = {
-    val modules = recorded.modules.values.toVector.sortBy(_.name.value).map { module =>
-      module -> derivedRunsOf(module, recorded.isEnded, earlierRuns)
-    }
-    val moduleResultStates = modules.map { (module, runs) =>
-      ModuleResultState(
-        module.duration,
-        module.attachments,
-        module.name,
-        runs.map(_._2.state),
-        module.testClassesNotRunInNameOrder,
-        module.isEndedAsNotRun,
-        module.noTestsMatched,
-        consolidationEndedFirst = recorded.isEnded && !module.isEnded
-      )
-    }
-    DerivedState(
-      recorded,
-      ConsolidatedTestResultState(recorded.duration, recorded.attachments, recorded.buildTool, recorded.selectors, moduleResultStates),
-      modules.flatMap(_._2).toMap
-    )
-  }
-
-  private def derivedRunsOf(module: RecordedModule, consolidationEnded: Boolean, earlierRuns: Map[RunKey, DerivedRun]): Vector[(RunKey, DerivedRun)] = {
-    val parentEnded = consolidationEnded || module.isEnded
-    val inNumberingOrder = module.runs.zipWithIndex.sortBy(_._1)(RecordedRun.numberingOrder)
-    inNumberingOrder.zipWithIndex.map { case ((run, index), position) =>
-      val key = RunKey(module.name, index)
-      key -> derivedRun(run, run.status(parentEnded), RunNumber(position + 1), earlierRuns.get(key))
-    }
-  }
-
-  private def derivedRun(run: RecordedRun, status: RunStatus, number: RunNumber, earlier: Option[DerivedRun]): DerivedRun =
-    earlier.filter(derived => (derived.recorded eq run) && derived.status == status) match {
-      case Some(reused) if reused.state.number == number => reused
-      case Some(reused)                                  => reused.copy(state = reused.state.copy(number = number))
-      case None                                          => DerivedRun(run, status, run.state(number, status))
-    }
 }

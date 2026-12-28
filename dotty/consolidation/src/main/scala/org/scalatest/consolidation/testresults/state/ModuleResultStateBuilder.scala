@@ -81,108 +81,97 @@ trait ModuleResultStateBuilder extends AddIO {
 
 object ModuleResultStateBuilder {
 
-  private[state] def from(recorder: Recorder, name: ModuleName): ModuleResultStateBuilder = new Impl(recorder, name)
+  /** @param writeToConsolidation makes a change under the consolidation's lock, or throws if the consolidation has ended */
+  final class Impl private[state] (private[state] val name: ModuleName, now: () => Instant, writeToConsolidation: (=> Unit) => Unit)
+    extends ModuleResultStateBuilder {
 
-  final class Impl private[state] (recorder: Recorder, name: ModuleName) extends ModuleResultStateBuilder {
+    private var module =
+      ModuleResultState(
+        TimeRange.unmeasured,
+        Attachments.none,
+        name,
+        runs = Vector.empty,
+        testClassesNotRun = Vector.empty,
+        endedAsNotRun = false,
+        noTestsMatched = false,
+        consolidationEndedFirst = false
+      )
+    // In number order.
+    private var runs = Vector.empty[RunResultStateBuilder.Impl]
+
+    private[state] def state: ModuleResultState = module.copy(runs = runs.map(_.state))
+
+    private[state] def openRuns: Vector[RunResultStateBuilder.Impl] = runs.filter(_.isOpen)
+
+    private[state] def isEnded: Boolean = module.complete
+
+    private[state] def consolidationEnded(): Unit = module = module.copy(consolidationEndedFirst = !isEnded)
 
     // The clock is read under the consolidation's lock, so that a later write never records an earlier time.
-    def start(): Unit = write(_.started(recorder.now()))
+    def start(): Unit = write { module = module.copy(duration = TimeRange.startingAt(now())) }
 
-    def end(): Unit = write(_.ended(recorder.now()))
+    def end(): Unit = write(endAs(module))
 
-    def failedToStart(message: String): Unit = write(_.failedToStart(message, recorder.now()))
+    def failedToStart(message: String): Unit =
+      write {
+        requireNotStarted()
+        endAs(module.copy(attachments = module.attachments.withFailure(message)))
+      }
 
-    def endAsNotRun(): Unit = write(_.endedAsNotRun(recorder.now()))
+    def endAsNotRun(): Unit =
+      write {
+        requireNotStarted()
+        if (module.attachments.failures.nonEmpty) {
+          throw new IllegalStateException(s"a failure is attached to the module ${name.value}")
+        }
+        endAs(module.copy(endedAsNotRun = true))
+      }
 
-    private[scalatest] def addTestClassesNotRun(classes: Iterable[TestClassName]): Unit = write(_.withTestClassesNotRun(classes))
+    private[scalatest] def addTestClassesNotRun(classes: Iterable[TestClassName]): Unit =
+      write {
+        if (module.duration.startedAt.isEmpty) {
+          throw new IllegalStateException(s"the module ${name.value} has not started")
+        }
+        val added = classes.map(TestClassNotRun(_, NotRunReason.HaltOnFailure))
+        module = module.copy(testClassesNotRun = (module.testClassesNotRun ++ added).distinct.sortBy(_.className.value))
+      }
 
-    def noTestsMatched(): Unit = write(_.withNoTestsMatched)
+    def noTestsMatched(): Unit = write { module = module.copy(noTestsMatched = true) }
 
-    def addRun(worker: Option[Worker]): RunResultStateBuilder = RunResultStateBuilder.from(recorder, name, recorder.write(_.withRunAdded(name, worker)))
-
-    def add(line: CapturedIO): Unit = write(_.withOutput(line))
-
-    def addFailure(message: String): Unit = write(_.withFailure(message))
-
-    private def write(change: RecordedModule => RecordedModule): Unit = recorder.update(_.withModuleChanged(name)(change))
-  }
-}
-
-/** @param runs the module's runs, in the order in which they were added */
-private[state] final case class RecordedModule(
-  name:              ModuleName,
-  duration:          TimeRange,
-  attachments:       Attachments,
-  runs:              Vector[RecordedRun],
-  testClassesNotRun: Set[TestClassName],
-  isEndedAsNotRun:   Boolean,
-  noTestsMatched:    Boolean
-) {
-
-  def isEnded: Boolean = duration.endedAt.nonEmpty
-
-  def requireOpen(): Unit =
-    if (isEnded) {
-      throw new IllegalStateException(s"the module ${name.value} has ended")
+    def addRun(worker: Option[Worker]): RunResultStateBuilder = {
+      val run = new RunResultStateBuilder.Impl(worker, write)
+      write {
+        runs = (runs :+ run).sortBy(_.worker)(ModuleResultStateBuilder.runOrder)
+        runs.zipWithIndex.foreach((numbered, index) => numbered.renumber(RunNumber(index + 1)))
+      }
+      run
     }
 
-  def started(at: Instant): RecordedModule = copy(duration = TimeRange.startingAt(at))
+    def add(line: CapturedIO): Unit = write { module = module.copy(attachments = module.attachments.withOutput(line)) }
 
-  def ended(at: Instant): RecordedModule = copy(duration = duration.end(at))
+    def addFailure(message: String): Unit = write { module = module.copy(attachments = module.attachments.withFailure(message)) }
 
-  def failedToStart(message: String, at: Instant): RecordedModule = {
-    requireNotStarted()
-    withFailure(message).ended(at)
-  }
-
-  def endedAsNotRun(at: Instant): RecordedModule = {
-    requireNotStarted()
-    if (attachments.failures.nonEmpty) {
-      throw new IllegalStateException(s"a failure is attached to the module ${name.value}")
+    private def endAs(last: ModuleResultState): Unit = {
+      val ended = last.copy(duration = last.duration.end(now()))
+      RunResultStateBuilder.closeAsNotEnded(openRuns)
+      module = ended
     }
-    copy(isEndedAsNotRun = true).ended(at)
+
+    private def write(change: => Unit): Unit =
+      writeToConsolidation {
+        if (isEnded) {
+          throw new IllegalStateException(s"the module ${name.value} has ended")
+        }
+        change
+      }
+
+    private def requireNotStarted(): Unit =
+      if (module.duration.startedAt.nonEmpty) {
+        throw new IllegalStateException(s"the module ${name.value} has started")
+      }
   }
 
-  def withTestClassesNotRun(classes: Iterable[TestClassName]): RecordedModule = {
-    if (duration.startedAt.isEmpty) {
-      throw new IllegalStateException(s"the module ${name.value} has not started")
-    }
-    copy(testClassesNotRun = testClassesNotRun ++ classes)
-  }
-
-  def testClassesNotRunInNameOrder: Vector[TestClassNotRun] =
-    testClassesNotRun.toVector.sortBy(_.value).map(TestClassNotRun(_, NotRunReason.HaltOnFailure))
-
-  def withNoTestsMatched: RecordedModule = copy(noTestsMatched = true)
-
-  def withRun(worker: Option[Worker]): RecordedModule = copy(runs = runs :+ RecordedRun.added(worker))
-
-  def withOutput(line: CapturedIO): RecordedModule = copy(attachments = attachments.withOutput(line))
-
-  def withFailure(message: String): RecordedModule = copy(attachments = attachments.withFailure(message))
-
-  def withRunChanged(index: Int)(change: RecordedRun => RecordedRun): RecordedModule = {
-    val run = runs(index)
-    run.requireOpen()
-    copy(runs = runs.updated(index, change(run)))
-  }
-
-  private def requireNotStarted(): Unit =
-    if (duration.startedAt.nonEmpty) {
-      throw new IllegalStateException(s"the module ${name.value} has started")
-    }
-}
-
-private[state] object RecordedModule {
-
-  def added(name: ModuleName): RecordedModule =
-    RecordedModule(
-      name,
-      TimeRange.unmeasured,
-      Attachments.none,
-      runs = Vector.empty,
-      testClassesNotRun = Set.empty,
-      isEndedAsNotRun = false,
-      noTestsMatched = false
-    )
+  /** By fork group, then by worker index. Runs without a worker come first. */
+  private val runOrder: Ordering[Option[Worker]] =
+    Ordering.Option(Ordering.by[Worker, (Int, Int)](worker => (worker.forkGroup.position, worker.index.value)))
 }

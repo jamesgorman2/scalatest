@@ -1,9 +1,10 @@
 package org.scalatest.consolidation.testresults.state
 
+import java.lang.ref.{ Reference, WeakReference }
 import java.time.Duration
 import java.time.Instant
 import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
-import org.scalatest.events.TestClassName
+import org.scalatest.events.{ TestClassName, TestEvent, TestEventLogEvent }
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -27,8 +28,36 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
     runOfCoreGiven(consolidation, "run: RunStarting")
   }
 
+  private def eventAddedTo(run: RunResultStateBuilder): WeakReference[TestEvent] = {
+    val runEvent = runEventsOf("run: RunStarting").head
+    run.add(runEvent)
+    runEvent.decoded match {
+      case TestEventLogEvent.ScalaTestEvent(_, event) => new WeakReference(event)
+      case other                                      => fail(s"expected a ScalaTest event, but it is $other")
+    }
+  }
+
+  /** True where nothing refers to an event of a run once `end` has ended it, while its builder and its states are in use. */
+  private def dropsItsEvents(end: (ConsolidatedTestResultStateBuilder, RunResultStateBuilder) => Unit): Boolean = {
+    val consolidation = started()
+    val run = consolidation.module(core).addRun(None)
+    val event = eventAddedTo(run)
+    val whileOpen = consolidation.state
+    end(consolidation, run)
+    val afterwards = consolidation.state
+    val dropped = (1 to 20).exists { _ =>
+      System.gc()
+      event.refersTo(null) || { Thread.sleep(10); false }
+    }
+    Seq(consolidation, run, whileOpen, afterwards).foreach(Reference.reachabilityFence)
+    dropped
+  }
+
   "A run" when {
     "ended" should {
+      "drop its events" in {
+        dropsItsEvents((_, run) => run.end()) shouldBe true
+      }
       "be complete" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, "run: RunStarting").end()
@@ -67,6 +96,9 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
     }
 
     "its module has ended" should {
+      "drop its events" in {
+        dropsItsEvents((consolidation, _) => consolidation.module(core).end()) shouldBe true
+      }
       "refuse an event" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
@@ -112,6 +144,9 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
     }
 
     "its consolidation has ended" should {
+      "drop its events" in {
+        dropsItsEvents((consolidation, _) => consolidation.end()) shouldBe true
+      }
       "refuse an event" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
@@ -175,6 +210,13 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
     }
 
     "given events and lines" should {
+      "keep its suites when a line is added" in {
+        val consolidation = started()
+        val run = runOfCoreGiven(consolidation, calculatorStructure)
+        val earlier = consolidation.state.onlyRunOfCoreTest.suites
+        run.add(stdout("captured"))
+        consolidation.state.onlyRunOfCoreTest.suites should be theSameInstanceAs earlier
+      }
       "take its times from its first RunStarting and its first closing event" in {
         val consolidation = started(clockAt(5000L))
         runOfCoreGiven(
