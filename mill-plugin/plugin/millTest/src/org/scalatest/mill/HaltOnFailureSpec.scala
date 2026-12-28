@@ -381,7 +381,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         ("the test `closes the ledger`", ledgerClass, _.descendantNamed("test", "closes the ledger")),
         (
           "the scope `at the end of the year`",
-          ledgerClass.copy(scopes = Seq(ScopeOfTests("at the end of the year", Seq("archives the ledger")))),
+          ledgerClass.copy(scopes = Seq(TestScope("at the end of the year", Seq("archives the ledger")))),
           _.descendantNamed("scope", "at the end of the year")
         ),
         ("the nested suite `core.LedgerAuditSpec`", ledgerClass.copy(nestedSuites = Seq(ledgerAudit)), _.descendantNamed("suite", "LedgerAuditSpec"))

@@ -14,7 +14,7 @@ import org.scalatest.mill.modules.NotTestModuleReason
 import org.scalatest.mill.modules.RunnableModule
 import org.scalatest.mill.modules.SelectedModule
 import org.scalatest.mill.modules.dependencies.ResolvedDependency
-import org.scalatest.mill.workers.FirstFailureHalt
+import org.scalatest.mill.workers.HaltOnFirstFailure
 import org.scalatest.mill.workers.JvmTestModuleRunner
 import org.scalatest.mill.workers.WorkPlan
 import org.scalatest.mill.workers.WorkerProvider
@@ -30,7 +30,7 @@ import org.scalatest.mill.workers.WorkerProvider
 private[mill] final case class InMemoryTestClass(
     name: TestClassName,
     tests: Seq[TestName],
-    scopes: Seq[ScopeOfTests] = Nil,
+    scopes: Seq[TestScope] = Nil,
     nestedSuites: Seq[NestedSuite] = Nil,
     wrapper: Option[TestClassName] = None
 )
@@ -110,10 +110,10 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
 
     val moduleDirectory: os.Path = settings.moduleTestOutputRoot / name.value
 
-    def testRun(consolidation: ConsolidatedTestResultStateBuilder, firstFailureHalt: FirstFailureHalt): Task[Unit] = {
+    def testRun(consolidation: ConsolidatedTestResultStateBuilder, haltOnFirstFailure: HaltOnFirstFailure): Task[Unit] = {
       val task: Task[Unit] = Task.Anon {
         compile()
-        runTests(consolidation, runArguments, moduleDirectory, firstFailureHalt)
+        runTests(consolidation, runArguments, moduleDirectory, haltOnFirstFailure)
       }
       threads.locked { latestTestRun = Some(task) }
       task
@@ -124,7 +124,7 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
       consolidation: ConsolidatedTestResultStateBuilder,
       runArguments: RunArguments,
       moduleDirectory: os.Path,
-      firstFailureHalt: FirstFailureHalt
+      haltOnFirstFailure: HaltOnFirstFailure
   ): Result[Unit] = {
     new JvmTestModuleRunner(
       moduleName = name,
@@ -142,7 +142,7 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
         threads.locked { exitsToRecord -= 1 }
         nextToExit()
       },
-      firstFailureHalt = firstFailureHalt
+      haltOnFirstFailure = haltOnFirstFailure
     ).run()
     SelectedModule.finishTestRun(name, consolidation, settings.progressWriters)
   }

@@ -21,7 +21,7 @@ import org.scalatest.mill.SelectedModulesConsolidation
 import org.scalatest.mill.SteppedThreads
 import org.scalatest.mill.TemporaryFolder
 import org.scalatest.mill.evaluation.MillTaskEvaluator
-import org.scalatest.mill.workers.FirstFailureHalt
+import org.scalatest.mill.workers.HaltOnFirstFailure
 import org.scalatest.mill.workers.TestQueueDrain
 import org.scalatest.mill.workers.WorkerExit
 import org.scalatest.wordspec.AnyWordSpec
@@ -86,10 +86,10 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
     "draining the queues after a failure throws" should {
       "attach what it threw to the root" in {
         TemporaryFolder.within("module-runner") { moduleDirectory =>
-          val failingModule = new StubbedModule(ModuleName("lib.test"), moduleDirectory)({ (module, firstFailureHalt) =>
+          val failingModule = new StubbedModule(ModuleName("lib.test"), moduleDirectory)({ (module, haltOnFirstFailure) =>
             module.start()
             queueTestClassIn(moduleDirectory)
-            firstFailureHalt.halt()
+            haltOnFirstFailure.halt()
             module.end()
             Result.Success(())
           })
@@ -120,15 +120,15 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
               threads.waitUntil(isDraining)
               Seq(Launch.exiting(WorkerExit.WithResult))
             },
-            firstFailureHalt = sharedHalt
+            haltOnFirstFailure = sharedHalt
           )
-          val failingModule = new StubbedModule(ModuleName("lib.test"), moduleDirectory)({ (module, firstFailureHalt) =>
-            sharedHalt = firstFailureHalt
+          val failingModule = new StubbedModule(ModuleName("lib.test"), moduleDirectory)({ (module, haltOnFirstFailure) =>
+            sharedHalt = haltOnFirstFailure
             threads.start("other module", onEnd = { hasOtherModuleEnded = true })(otherModule.run())
             threads.waitUntil(isOtherModuleLayingOutQueues)
             module.start()
             queueTestClassIn(moduleDirectory)
-            firstFailureHalt.halt()
+            haltOnFirstFailure.halt()
             module.end()
             Result.Success(())
           })
@@ -147,13 +147,13 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
 /** @param runTests what the task of the module's tests does, given the module and what halts `scalatest/test` */
 private final class StubbedModule(val name: ModuleName, val moduleDirectory: os.Path)(
-    runTests: (ModuleResultStateBuilder, FirstFailureHalt) => Result[Unit]
+    runTests: (ModuleResultStateBuilder, HaltOnFirstFailure) => Result[Unit]
 ) extends RunnableModule {
 
   def tasks: Seq[Task[?]] = Seq.empty
 
-  def testRun(consolidation: ConsolidatedTestResultStateBuilder, firstFailureHalt: FirstFailureHalt): Task[Unit] =
-    Task.Anon { runTests(consolidation.module(name), firstFailureHalt) }
+  def testRun(consolidation: ConsolidatedTestResultStateBuilder, haltOnFirstFailure: HaltOnFirstFailure): Task[Unit] =
+    Task.Anon { runTests(consolidation.module(name), haltOnFirstFailure) }
 }
 
 private final class BuildWithoutModules(workspace: os.Path) extends SampleBuild(workspace) {

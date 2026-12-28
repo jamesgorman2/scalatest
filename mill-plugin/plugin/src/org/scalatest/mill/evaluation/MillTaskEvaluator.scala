@@ -10,10 +10,8 @@ import mill.scalatest.FailureSignallingLogger
 import scala.util.Try
 
 /**
- * Evaluates tasks with Mill. Where `onTaskFailure` is given, Mill stops dispatching tasks once one fails. Where it is
- * not, Mill goes on. Mill's `--keep-going` changes neither.
- *
- * @param evaluator the evaluator of the command
+ * Evaluates tasks with Mill. If `onTaskFailure` is defined, Mill does not start any more tasks after one fails. Otherwise,
+ * Mill continues with the tasks that do not depend on the failed task. Mill's `--keep-going` has no effect on either case.
  */
 private[mill] final class MillTaskEvaluator(evaluator: Evaluator) extends TaskEvaluator {
 
@@ -25,7 +23,7 @@ private[mill] final class MillTaskEvaluator(evaluator: Evaluator) extends TaskEv
 
 private[mill] object MillTaskEvaluator {
 
-  /** Evaluate the tasks as [[TaskEvaluator.evaluate]] does, except that `evaluator`'s own setting decides fail-fast. */
+  /** Evaluates the tasks like [[TaskEvaluator.evaluate]], but with the fail-fast setting that `evaluator` already has. */
   def evaluate[T](evaluator: Evaluator, tasks: Seq[Task[T]], logger: Logger): Either[Throwable, EvaluatedTasks[Task[?]]] =
     Try(evaluator.execute(tasks, logger = logger)).toEither.map(evaluatedTasksOf)
 
@@ -43,7 +41,7 @@ private[mill] object MillTaskEvaluator {
 
   private def nameOf(task: Task[?]): Option[TaskName] =
     task match {
-      // A named task's segments are `private[mill]`; its `toString` renders them, as Mill writes the task's name.
+      // A named task's segments are `private[mill]`, but its `toString` returns the task's name as Mill writes it.
       case named: Task.Named[?] => Some(TaskName(named.toString))
       case _ => None
     }

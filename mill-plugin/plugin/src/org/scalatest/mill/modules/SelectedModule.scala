@@ -11,7 +11,7 @@ import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.mill.arguments.{HaltOnFailure, RunArguments}
 import org.scalatest.mill.modules.dependencies.{ArtifactName, LibraryVersion, Organization, ResolvedDependency}
 import org.scalatest.mill.output.ProgressWriters
-import org.scalatest.mill.workers.{FirstFailureHalt, JvmTestModuleInputs, JvmTestModuleRunner}
+import org.scalatest.mill.workers.{HaltOnFirstFailure, JvmTestModuleInputs, JvmTestModuleRunner}
 
 private[mill] type ScalaTestModule = mill.javalib.TestModule & JavaModule
 
@@ -32,9 +32,9 @@ private[mill] trait SelectedModule {
 private[mill] object SelectedModule {
 
   /**
-   * What every selected module of one `scalatest/test` shares.
+   * The settings that all the selected modules of one `scalatest/test` share.
    *
-   * @param moduleTestOutputRoot the folder that has a subfolder for each module's test workers
+   * @param moduleTestOutputRoot the folder that contains a subfolder for each module's test workers
    */
   final case class Settings(
     testArguments:         Arguments.Parsed,
@@ -76,11 +76,11 @@ private[mill] object SelectedModule {
 
       val moduleDirectory: os.Path = settings.moduleTestOutputRoot / os.SubPath(name.value)
 
-      def testRun(consolidation: ConsolidatedTestResultStateBuilder, firstFailureHalt: FirstFailureHalt): Task[Unit] =
+      def testRun(consolidation: ConsolidatedTestResultStateBuilder, haltOnFirstFailure: HaltOnFirstFailure): Task[Unit] =
         Task.Anon {
           val moduleInputs = inputs()
           val ctx = Task.ctx()
-          // Mill's filesystem checker refuses an anonymous task's writes to the module directory.
+          // Mill's filesystem checker does not let an anonymous task write to the module directory.
           BuildCtx.withFilesystemCheckerDisabled {
             os.makeDir.all(moduleDirectory)
             JvmTestModuleRunner
@@ -92,7 +92,7 @@ private[mill] object SelectedModule {
                 moduleDirectory = moduleDirectory,
                 filesystemIgnoresCase = settings.filesystemIgnoresCase,
                 haltOnFailure = settings.haltOnFailure,
-                firstFailureHalt = firstFailureHalt,
+                haltOnFirstFailure = haltOnFirstFailure,
                 taskCtx = ctx,
               )
               .run()
@@ -103,8 +103,8 @@ private[mill] object SelectedModule {
   }
 
   /**
-   * Finish the task that runs a module's tests, once they have ended: write the progress output, then give the task's
-   * result, which is a failure where the module failed.
+   * Writes the progress output, then returns the result of the task that runs the module's tests, which is a failure if
+   * the module failed. Call this after the module has ended.
    */
   def finishTestRun(module: ModuleName, consolidation: ConsolidatedTestResultStateBuilder, progressWriters: ProgressWriters): Result[Unit] = {
     progressWriters.write(consolidation.state)

@@ -47,7 +47,7 @@ final class ModuleRunCheckerSpec extends AnyWordSpec with should.Matchers {
           val modules = Seq(SampleSelectedModule.of(build.lib.test, build.workspace))
 
           the[IllegalStateException] thrownBy checker.check(modules, _ => Logger.DummyLogger) should have message
-            "the check of lib.test was skipped, although nothing at or upstream of it failed"
+            "the check of lib.test did not run, although no task that it depends on failed"
         }
       }
     }

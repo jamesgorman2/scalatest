@@ -31,12 +31,12 @@ final class SelectedModuleSpec extends AnyFreeSpec with should.Matchers {
     "lays out the queues in the module directory" in {
       // Halting after the first check for a halt, and before the queue is laid out, leaves the class in the queue and starts
       // no process.
-      val firstFailureHalt = SampleHalt.atFirstFailure()
-      SampleBuild.within(new BuildWithOneSuite(_, onDiscovery = () => firstFailureHalt.halt())) { build =>
+      val haltOnFirstFailure = SampleHalt.atFirstFailure()
+      SampleBuild.within(new BuildWithOneSuite(_, onDiscovery = () => haltOnFirstFailure.halt())) { build =>
         build.withEvaluator() { evaluator =>
           val taskEvaluator = new MillTaskEvaluator(evaluator)
           val runnable = SampleSelectedModule.readyToRun(build.lib.test, build.workspace, taskEvaluator)
-          val testRun = runnable.testRun(SelectedModulesConsolidation.start(Nil), firstFailureHalt)
+          val testRun = runnable.testRun(SelectedModulesConsolidation.start(Nil), haltOnFirstFailure)
           taskEvaluator.evaluate(Seq(testRun), Logger.DummyLogger, onTaskFailure = None)
 
           os.list(runnable.moduleDirectory / "test-classes").map(_.last) shouldBe Seq("samples.StackSuite")

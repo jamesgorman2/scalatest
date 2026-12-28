@@ -32,7 +32,7 @@ private[mill] final class InMemoryTestWorker(
 
   private val exit: Promise[WorkerExit] = Promise()
 
-  private var tryStart: Option[() => Boolean] = None
+  private var requestStart: Option[() => Boolean] = None
 
   private var isStarted: Boolean = false
 
@@ -49,8 +49,8 @@ private[mill] final class InMemoryTestWorker(
   private var time: Long = 0
 
   /** Launch the worker. It starts only once the test starts it, as a worker does once Mill gives it a job. */
-  def launch(eventLogFile: os.Path, output: RunnerOutputCapture, tryStart: () => Boolean): Future[WorkerExit] = {
-    threads.locked { this.tryStart = Some(tryStart) }
+  def launch(eventLogFile: os.Path, output: RunnerOutputCapture, requestStart: () => Boolean): Future[WorkerExit] = {
+    threads.locked { this.requestStart = Some(requestStart) }
     exit.future
   }
 
@@ -71,7 +71,7 @@ private[mill] final class InMemoryTestWorker(
    * @param beforeFirstTake called once the worker may start, and before it takes its first test class
    */
   def start(beforeFirstTake: () => Unit = () => ()): Boolean = {
-    val mayStart = threads.locked(tryStart).getOrElse(throw new IllegalStateException(s"$directory has no launched worker"))
+    val mayStart = threads.locked(requestStart).getOrElse(throw new IllegalStateException(s"$directory has no launched worker"))
     require(!hasStarted && !hasExited, s"the worker of $directory has already been started")
     isStarted = mayStart() && {
       beforeFirstTake()

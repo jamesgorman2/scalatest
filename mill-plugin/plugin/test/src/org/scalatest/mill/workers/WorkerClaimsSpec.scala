@@ -16,7 +16,7 @@ final class WorkerClaimsSpec extends AnyWordSpec with should.Matchers {
     }
 
   "The test classes that a worker took" when {
-    "only its claim.log names a class, as where another worker took the class at the same time" should {
+    "only its claim.log names a class, because another worker took the class at the same time" should {
       "include that class" in {
         testClassesTaken { workerDirectory =>
           os.write(workerDirectory / "claim.log", "CLAIM samples.A1 1000\nCOMPLETED 2000\nCLAIM samples.B1 3000\n")
@@ -25,7 +25,7 @@ final class WorkerClaimsSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "only its claim folder names a class, as where the worker died before it wrote its claim.log" should {
+    "only its claim folder names a class, because the worker died before it wrote its claim.log" should {
       "include that class" in {
         testClassesTaken { workerDirectory =>
           os.write(workerDirectory / "claim.log", "")
@@ -43,8 +43,8 @@ final class WorkerClaimsSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "it has neither a claim.log nor a claim folder, as where it did not start" should {
-      "be none" in {
+    "it has no claim.log and no claim folder, because it did not start" should {
+      "be empty" in {
         testClassesTaken(_ => ()) shouldBe empty
       }
     }

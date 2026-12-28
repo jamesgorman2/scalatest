@@ -49,7 +49,7 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
     os.makeDir.all(outputRoot)
     val command = new ScalatestCommand(
       buildTool = BuildTool("Mill", "1.3.1"),
-      moduleResolverFrom = settings => selectedModulesOf(_, settings),
+      createModuleResolver = settings => selectedModulesOf(_, settings),
       taskEvaluator = evaluator,
       now = () => Instant.EPOCH,
       outputCapture = new OutputCapture(console.log, StandardCharsets.UTF_8),

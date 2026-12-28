@@ -10,10 +10,8 @@ import org.scalatest.mill.evaluation.ThrownException
 private[mill] type ModuleTasks = Map[ModuleName, Seq[Task[?]]]
 
 /**
- * @param consolidationBuilder the consolidation that takes the modules' results
- * @param moduleRunChecker     check which modules can run
- * @param moduleRunner         run the tests of the modules that can run
- * @param haltOnFailure        whether no module's tests start once any module's check has failed
+ * @param consolidationBuilder receives the modules' results
+ * @param haltOnFailure        if true, no module's tests start after the check of any module fails
  * @param modules              the modules, sorted by name
  */
 private[mill] final class SelectedModules(
@@ -45,7 +43,7 @@ private[mill] final class SelectedModules(
 
   private def failRoot(thrown: Throwable): Unit = {
     consolidationBuilder.addFailure(ThrownException.errorOf(thrown))
-    modulesNeitherStartedNorEnded.foreach(ModuleStartFailure.neverStartedAfterRootFailure(_).attachTo(consolidationBuilder))
+    modulesNeitherStartedNorEnded.foreach(ModuleStartFailure.causedByRootFailure(_).attachTo(consolidationBuilder))
   }
 
   private def modulesNeitherStartedNorEnded: Seq[ModuleName] = {

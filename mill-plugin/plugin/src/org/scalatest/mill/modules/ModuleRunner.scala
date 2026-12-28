@@ -5,13 +5,11 @@ import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 import org.scalatest.mill.arguments.HaltOnFailure
 import org.scalatest.mill.evaluation.{TaskEvaluator, TaskResult}
-import org.scalatest.mill.workers.{FirstFailureHalt, TestQueueDrain}
+import org.scalatest.mill.workers.{HaltOnFirstFailure, TestQueueDrain}
 
 /**
- * @param taskEvaluator  evaluate the runs
- * @param consolidation  the consolidation that takes the modules' results
- * @param haltOnFailure  whether `scalatest/test` halts on failure
- * @param testQueueDrain keep the waiting test classes of each module from starting
+ * @param consolidation  receives the modules' results
+ * @param testQueueDrain stops the waiting test classes of each module from starting
  */
 private[mill] final class ModuleRunner(
   taskEvaluator:  TaskEvaluator,
@@ -21,24 +19,25 @@ private[mill] final class ModuleRunner(
 ) {
 
   /**
-   * Run the modules' tests. Each module's results, or the reason its tests did not run, go to the consolidation. Where
-   * the evaluation throws, give what it threw as a `Left`, and do not attach a reason to the modules that did not run.
+   * Runs the modules' tests. The consolidation receives each module's results, or the reason that its tests did not run.
    *
-   * A failure after a module has ended goes to the root, and leaves the module's outcome as it is. A module whose tests had
-   * not started when `scalatest/test` halted ends as not run, except as [[RunnableModule.testRun]] states.
+   *  - If the evaluation throws, returns the error as a `Left`. The consolidation then does not receive a reason for the
+   *    modules that did not run.
+   *  - If a module fails after it has ended, the failure is attached to the root. The module's outcome does not change.
+   *  - If `scalatest/test` halts before a module's tests start, the module ends as not run. [[RunnableModule.testRun]]
+   *    describes the exceptions.
    *
-   * @param modules         the modules to run
-   * @param capturingLogger give the logger that captures the output of each module's tasks
+   * @param capturingLogger returns the logger that captures the output of each module's tasks
    */
   def run(modules: Seq[RunnableModule], capturingLogger: ModuleTasks => Logger): Either[Throwable, Unit] = {
-    val firstFailureHalt = new FirstFailureHalt(
+    val haltOnFirstFailure = new HaltOnFirstFailure(
       haltOnFailure,
       drainQueues = () => testQueueDrain.drainAll(modules.map(_.moduleDirectory)),
       onDrainError = thrown => consolidation.addFailure(s"Could not stop the waiting test classes from starting: $thrown"),
     )
-    val testRuns = modules.map(module => module -> module.testRun(consolidation, firstFailureHalt))
+    val testRuns = modules.map(module => module -> module.testRun(consolidation, haltOnFirstFailure))
     val logger = capturingLogger(testRuns.map((module, testRun) => module.name -> (module.tasks :+ testRun)).toMap)
-    val onTaskFailure = Option.when(haltOnFailure)(() => firstFailureHalt.halt())
+    val onTaskFailure = Option.when(haltOnFailure)(() => haltOnFirstFailure.halt())
     taskEvaluator.evaluate(testRuns.map((_, testRun) => testRun), logger, onTaskFailure).map { evaluated =>
       testRuns.foreach { (module, testRun) =>
         evaluated.resultOf(testRun) match {

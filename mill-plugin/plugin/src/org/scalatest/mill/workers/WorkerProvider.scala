@@ -22,19 +22,20 @@ private[mill] trait WorkerLauncher {
   def directory: os.Path
 
   /**
-   * Start the worker, unless `tryStart` refuses. Where Mill would not fork it, run it to its end before returning.
+   * Starts the worker, unless `requestStart` returns false. If Mill would not fork the worker, runs it to its end before
+   * returning.
    *
    * @param eventLogFile the file that the worker writes its events to
-   * @param output       the capture that takes the output of the worker's process
-   * @param tryStart     called on the thread that starts the worker's process, before the process starts and before the
-   *                     worker takes a test class. Gives whether the worker may start. Where it may not, the exit is
-   *                     `NotStarted`.
+   * @param output       captures the output of the worker's process
+   * @param requestStart returns true if the worker is allowed to start. If it returns false, the exit is `NotStarted`. It is
+   *                     called on the thread that starts the worker's process, before the process starts and before the
+   *                     worker takes a test class.
    */
-  def launch(eventLogFile: os.Path, output: RunnerOutputCapture, tryStart: () => Boolean): Future[WorkerExit]
+  def launch(eventLogFile: os.Path, output: RunnerOutputCapture, requestStart: () => Boolean): Future[WorkerExit]
 
   /**
-   * The test classes that the worker is known to have taken, none where it did not start. Complete only once the worker
-   * has ended.
+   * The test classes that the worker is known to have taken. The set is empty if the worker did not start, and is complete
+   * only after the worker has ended.
    */
   def testClassesTaken: Set[TestClassName]
 }
@@ -47,8 +48,6 @@ private[mill] object WorkerProvider {
    * @param plan            the work of the module
    * @param inputs          the module's settings
    * @param arguments       the ScalaTest arguments of the module's runs
-   * @param haltOnFailure   whether `scalatest/test` halts on failure
-   * @param moduleDirectory the module directory
    * @param ctx             the context of the task that runs the module's tests
    */
   final class Queue(
@@ -77,11 +76,11 @@ private[mill] object WorkerProvider {
 
       val directory: os.Path = if (forksWorkers) groupDirectory / s"worker-${PaddedIndex.of(index, count)}" else groupDirectory
 
-      def launch(eventLogFile: os.Path, output: RunnerOutputCapture, tryStart: () => Boolean): Future[WorkerExit] = {
-        val workerCtx = new WorkerTaskCtx(ctx, output, tryStart)
+      def launch(eventLogFile: os.Path, output: RunnerOutputCapture, requestStart: () => Boolean): Future[WorkerExit] = {
+        val workerCtx = new WorkerTaskCtx(ctx, output, requestStart)
         def joinQueue() =
           inputs
-            .testModuleUtil(argumentsOfWorker(arguments, eventLogFile, haltOnFailure), workerCtx)
+            .testModuleUtil(workerArguments(arguments, eventLogFile, haltOnFailure), workerCtx)
             .runTestFuture(
               plan.testClassCount,
               plan.forkGroups.size,
@@ -92,7 +91,7 @@ private[mill] object WorkerProvider {
               work.label.value,
               index,
             )
-        workerCtx.exitUnlessRefused {
+        workerCtx.exitOrNotStarted {
           val (_, exit) = if (forksWorkers) joinQueue() else workerCtx.runOnThisThread(joinQueue())
           exit.map((_, _, processResult) => processResult.fold(WorkerExit.NotStarted)(exitOf))(using ExecutionContext.parasitic)
         }
@@ -108,8 +107,6 @@ private[mill] object WorkerProvider {
    * @param plan            the work of the module
    * @param inputs          the module's settings
    * @param arguments       the ScalaTest arguments of the module's runs
-   * @param haltOnFailure   whether `scalatest/test` halts on failure
-   * @param moduleDirectory the module directory
    * @param ctx             the context of the task that runs the module's tests
    */
   final class Batch(
@@ -137,17 +134,17 @@ private[mill] object WorkerProvider {
 
       @volatile private var hasStarted: Boolean = false
 
-      def launch(eventLogFile: os.Path, output: RunnerOutputCapture, tryStart: () => Boolean): Future[WorkerExit] = {
-        val workerCtx = new WorkerTaskCtx(ctx, output, tryStart)
+      def launch(eventLogFile: os.Path, output: RunnerOutputCapture, requestStart: () => Boolean): Future[WorkerExit] = {
+        val workerCtx = new WorkerTaskCtx(ctx, output, requestStart)
         def runProcess(): WorkerExit = {
           hasStarted = true
           exitOf(
             inputs
-              .testModuleUtil(argumentsOfWorker(arguments, eventLogFile, haltOnFailure), workerCtx)
+              .testModuleUtil(workerArguments(arguments, eventLogFile, haltOnFailure), workerCtx)
               .callTestRunnerSubprocess(directory, resultLog, Left(work.testClasses.map(_.value)), () => ())(using workerCtx)
           )
         }
-        workerCtx.exitUnlessRefused {
+        workerCtx.exitOrNotStarted {
           if (forksWorkers)
             workerCtx.fork.async(directory, work.label.value, "", priority = -1)(_ => runProcess())(using workerCtx)
           else
@@ -159,9 +156,9 @@ private[mill] object WorkerProvider {
     }
   }
 
-  private def argumentsOfWorker(argumentsOfModule: Seq[String], eventLogFile: os.Path, haltOnFailure: HaltOnFailure): Seq[String] = {
-    val haltingOnFailure = if (haltOnFailure) RunnerArgument.forHaltingOnFailure else Nil
-    argumentsOfModule ++ RunnerArgument.forEventLogFile(eventLogFile.toNIO) ++ haltingOnFailure
+  private def workerArguments(moduleArguments: Seq[String], eventLogFile: os.Path, haltOnFailure: HaltOnFailure): Seq[String] = {
+    val haltArguments = if (haltOnFailure) RunnerArgument.forHaltingOnFailure else Nil
+    moduleArguments ++ RunnerArgument.forEventLogFile(eventLogFile.toNIO) ++ haltArguments
   }
 
   // Mill 1.3.1 gives a failure only for a process that exited without writing its `out.json`. The consolidation, not

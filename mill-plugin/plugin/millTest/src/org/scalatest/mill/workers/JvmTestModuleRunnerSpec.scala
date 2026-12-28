@@ -43,11 +43,11 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
     module.failures
   }
 
-  private def moduleWhoseFirstForkGroupsFilesCannotBeWritten(firstFailureHalt: FirstFailureHalt = SampleHalt.never): InMemoryJvmTestModule =
+  private def moduleWhoseFirstForkGroupsFilesCannotBeWritten(haltOnFirstFailure: HaltOnFirstFailure = SampleHalt.never): InMemoryJvmTestModule =
     new InMemoryJvmTestModule(
       planOf(2),
       work => if (work == forkGroupAt(0)) throw new IllegalStateException("disk full") else Seq(completedRunWithNoSuite),
-      firstFailureHalt = firstFailureHalt
+      haltOnFirstFailure = haltOnFirstFailure
     )
 
   "A runner for a module's settings" when {
@@ -68,7 +68,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
             moduleDirectory = moduleDirectory,
             filesystemIgnoresCase = false,
             haltOnFailure = haltOnFailure,
-            firstFailureHalt = SampleHalt.never,
+            haltOnFirstFailure = SampleHalt.never,
             taskCtx = new SampleTaskCtx(moduleDirectory, fork)
           )
           .run()
@@ -126,7 +126,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
           work => Seq(if (work == forkGroupAt(0)) earlierWorker else _ => laterExit.future),
           beforeWait = () => laterExit.trySuccess(WorkerExit.WithoutResult),
           // The earlier worker exits only at the halt, so `run` returns only if the halt comes first.
-          firstFailureHalt = SampleHalt.atFirstFailure(onHalt = () => earlierExit.trySuccess(WorkerExit.WithResult))
+          haltOnFirstFailure = SampleHalt.atFirstFailure(onHalt = () => earlierExit.trySuccess(WorkerExit.WithResult))
         )
         failuresOnceRun(module) shouldBe Seq("Worker 0 of fork group 1 ended before its run started")
       }
@@ -204,7 +204,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
     "`scalatest/test` has halted before its work is planned" should {
       "end as not run, without planning its work" in {
         def workPlan = throw new IllegalStateException("the work was planned")
-        val module = new InMemoryJvmTestModule(workPlan, _ => Nil, firstFailureHalt = SampleHalt.alreadyHalted)
+        val module = new InMemoryJvmTestModule(workPlan, _ => Nil, haltOnFirstFailure = SampleHalt.alreadyHalted)
         module.run()
         module.state.outcome shouldBe Some(notRun)
       }
@@ -212,14 +212,14 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
     "`scalatest/test` halts as the files of its fork group are written" should {
       "end as not run, without starting a worker" in {
-        val firstFailureHalt = SampleHalt.atFirstFailure()
+        val haltOnFirstFailure = SampleHalt.atFirstFailure()
         val module = new InMemoryJvmTestModule(
           planOf(1),
           { _ =>
-            firstFailureHalt.halt()
+            haltOnFirstFailure.halt()
             Seq(completedRunWithNoSuite)
           },
-          firstFailureHalt = firstFailureHalt
+          haltOnFirstFailure = haltOnFirstFailure
         )
         module.run()
         (module.state.outcome, module.eventLogFiles) shouldBe ((Some(notRun), Nil))
@@ -319,42 +319,42 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
   "`scalatest/test`, halting on failure," when {
     "a module fails only as it ends, because it gives no test result" should {
       "halt" in {
-        val firstFailureHalt = SampleHalt.atFirstFailure()
-        val module = new InMemoryJvmTestModule(planOf(1), _ => Seq(completedRunWithNoSuite), firstFailureHalt = firstFailureHalt)
+        val haltOnFirstFailure = SampleHalt.atFirstFailure()
+        val module = new InMemoryJvmTestModule(planOf(1), _ => Seq(completedRunWithNoSuite), haltOnFirstFailure = haltOnFirstFailure)
         module.run()
-        (module.state.failed, firstFailureHalt.hasHalted) shouldBe ((true, true))
+        (module.state.failed, haltOnFirstFailure.hasHalted) shouldBe ((true, true))
       }
     }
 
     for (
       (event, lines) <- Seq(
-        "a suite that is not a node of the run aborted" -> Seq(EventLogs.suiteOutsideTheRunAborted("beforeAll failed")(1)),
+        "a suite that is not a node of the run aborted" -> Seq(EventLogs.suiteAbortedWithoutNode("beforeAll failed")(1)),
         "the run aborted, after the run completed" -> Seq(EventLogs.runCompleted(1), EventLogs.runAborted("the reporter failed")(2))
       )
     ) {
       s"a worker reports that $event, which fails nothing" should {
         "not halt" in {
-          val firstFailureHalt = SampleHalt.atFirstFailure()
+          val haltOnFirstFailure = SampleHalt.atFirstFailure()
           val eventLog = (EventLogs.runStarted +: lines :+ EventLogs.runEndedCompleted).map(_ + "\n").mkString
           val module = new InMemoryJvmTestModule(
             planOf(1),
             _ => Seq(Launch.writing(eventLog, WorkerExit.WithResult)),
             runArguments = InMemoryJvmTestModule.filteredByCommand,
-            firstFailureHalt = firstFailureHalt
+            haltOnFirstFailure = haltOnFirstFailure
           )
           module.run()
-          (module.state.failed, firstFailureHalt.hasHalted) shouldBe ((false, false))
+          (module.state.failed, haltOnFirstFailure.hasHalted) shouldBe ((false, false))
         }
       }
     }
 
     "a fatal error ends a module just after a worker reports an event that could have failed the module, but did not" should {
       "not halt" in {
-        val firstFailureHalt = SampleHalt.atFirstFailure()
+        val haltOnFirstFailure = SampleHalt.atFirstFailure()
         val moduleThread = Thread.currentThread
         val eventAdded = new CountDownLatch(1)
         val workerThatRunsOn: Launch = { file =>
-          file.append(s"${EventLogs.runStarted}\n${EventLogs.suiteOutsideTheRunAborted("beforeAll failed")(1)}\n")
+          file.append(s"${EventLogs.runStarted}\n${EventLogs.suiteAbortedWithoutNode("beforeAll failed")(1)}\n")
           Promise[WorkerExit]().future
         }
         lazy val module: InMemoryJvmTestModule = new InMemoryJvmTestModule(
@@ -364,7 +364,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
             eventAdded.await()
             throw new StackOverflowError("stack exhausted")
           },
-          firstFailureHalt = firstFailureHalt,
+          haltOnFirstFailure = haltOnFirstFailure,
           afterEventAdded = { event =>
             if (event.canFailANode) {
               eventAdded.countDown()
@@ -375,7 +375,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
         )
         a[StackOverflowError] should be thrownBy module.run()
         module.awaitEventLogReaders()
-        (module.state.failed, firstFailureHalt.hasHalted) shouldBe ((true, false))
+        (module.state.failed, haltOnFirstFailure.hasHalted) shouldBe ((true, false))
       }
     }
   }

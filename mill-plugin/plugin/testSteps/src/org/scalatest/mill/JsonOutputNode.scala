@@ -30,22 +30,22 @@ private[mill] final class JsonOutputNode(fields: Map[String, JsonValue]) {
   /** Every node below this one, each before the nodes below it. */
   def descendants: Seq[JsonOutputNode] = contents.flatMap(node => node +: node.descendants)
 
-  /** The first node of the kind and name, below this one. */
+  /** The first node with the kind and name, below this one. */
   def descendantNamed(kind: String, name: String): JsonOutputNode =
     descendants
       .find(node => node.kind == kind && node.name == name)
-      .getOrElse(throw new IllegalArgumentException(s"the node does not hold a $kind node named $name"))
+      .getOrElse(throw new IllegalArgumentException(s"the node does not contain a $kind node named $name"))
 
-  /** The first node of a test class, below this one. */
+  /** The first suite node of the test class, below this one. */
   def suiteNode(testClass: TestClassName): JsonOutputNode =
     suiteNodes(testClass).headOption
-      .getOrElse(throw new IllegalArgumentException(s"the node does not hold a suite node of ${testClass.value}"))
+      .getOrElse(throw new IllegalArgumentException(s"the node does not contain a suite node of ${testClass.value}"))
 
-  /** Every node of a test class, below this one. */
+  /** Every suite node of the test class, below this one. */
   def suiteNodes(testClass: TestClassName): Seq[JsonOutputNode] =
     descendants.filter(node => node.kind == "suite" && node.classNameOfLocation == testClass)
 
-  /** Whether this suite reported that it completed. */
+  /** True if this suite reported that it completed. */
   def hasCompleted: Boolean = holds("endedAt") && outcome.isEmpty
 
   def forkGroup: Option[ForkGroup] = fields.get("forkGroup").map(position => ForkGroup.at(integerOf(position).toInt))

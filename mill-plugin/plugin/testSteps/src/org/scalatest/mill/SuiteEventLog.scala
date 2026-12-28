@@ -3,8 +3,8 @@ package org.scalatest.mill
 import org.scalatest.events.JsonValue
 import org.scalatest.events.JsonWriter
 
-/** @param tests the name of each test, without the scope's */
-private[mill] final case class ScopeOfTests(name: String, tests: Seq[String])
+/** @param tests the name of each test, without the name of the scope */
+private[mill] final case class TestScope(name: String, tests: Seq[String])
 
 private[mill] final case class NestedSuite(className: String, tests: Seq[String])
 
@@ -12,7 +12,7 @@ private[mill] final case class NestedSuite(className: String, tests: Seq[String]
  * The lines of an event log that describe one suite. The line of an event takes the event's time, in milliseconds.
  *
  * @param className the suite's class name, such as `samples.StackSuite`
- * @param tests     the name of each test outside the scopes
+ * @param tests     the name of each test that is not in a scope
  * @param scopes    the scopes, declared after `tests`
  * @param nested    the nested suites, which run after everything else in the suite
  * @param outer     the suite that this one is nested in, if any
@@ -20,7 +20,7 @@ private[mill] final case class NestedSuite(className: String, tests: Seq[String]
 private[mill] final class SuiteEventLog(
     className: String,
     tests: Seq[String],
-    scopes: Seq[ScopeOfTests] = Nil,
+    scopes: Seq[TestScope] = Nil,
     nested: Seq[NestedSuite] = Nil,
     outer: Option[SuiteEventLog] = None
 ) {
@@ -44,20 +44,20 @@ private[mill] final class SuiteEventLog(
     suiteEvent(s""""event":"SuiteAborted","message":${ quoted(message) },"throwable":$thrown""", timeStamp)
   }
 
-  /** What a suite says as it returns once its worker has been asked to stop. */
+  /** The message that a suite sends when it returns early because its run was asked to stop. */
   def suiteStopping(timeStamp: Long): String =
     suiteEvent(""""event":"InfoProvided","message":"The run method of a Suite is returning because a stop was requested."""", timeStamp)
 
-  def scopeOpened(scope: ScopeOfTests)(timeStamp: Long): String = scopeEvent(scope, "ScopeOpened", timeStamp)
+  def scopeOpened(scope: TestScope)(timeStamp: Long): String = scopeEvent(scope, "ScopeOpened", timeStamp)
 
-  def scopeClosed(scope: ScopeOfTests)(timeStamp: Long): String = scopeEvent(scope, "ScopeClosed", timeStamp)
+  def scopeClosed(scope: TestScope)(timeStamp: Long): String = scopeEvent(scope, "ScopeClosed", timeStamp)
 
-  /** @param scope the scope that holds the test, if any */
-  def testStarting(test: String, scope: Option[ScopeOfTests] = None)(timeStamp: Long): String =
+  /** @param scope the scope that contains the test, if any */
+  def testStarting(test: String, scope: Option[TestScope] = None)(timeStamp: Long): String =
     testEvent(test, """"event":"TestStarting"""", timeStamp, scope)
 
-  /** @param scope the scope that holds the test, if any */
-  def testSucceeded(test: String, scope: Option[ScopeOfTests] = None)(timeStamp: Long): String =
+  /** @param scope the scope that contains the test, if any */
+  def testSucceeded(test: String, scope: Option[TestScope] = None)(timeStamp: Long): String =
     testEvent(test, """"event":"TestSucceeded"""", timeStamp, scope)
 
   def testPending(test: String)(timeStamp: Long): String = testEvent(test, """"event":"TestPending"""", timeStamp)
@@ -86,24 +86,24 @@ private[mill] final class SuiteEventLog(
   private def testNode(test: String, fullName: String, parent: String, position: Int): String =
     s"""{"id":${ testId(fullName) },"kind":"test","parent":$parent,"position":$position,"name":${ quoted(test) },"label":${ quoted(s"- $test") }}"""
 
-  private def testNameIn(scope: ScopeOfTests, test: String): String = s"${ scope.name } $test"
+  private def testNameIn(scope: TestScope, test: String): String = s"${ scope.name } $test"
 
-  // A test's id has no place for the scope that holds the test. The scope's name is part of `fullName`.
+  // A test's id does not contain a place for the test's scope, because `fullName` already contains the scope's name.
   private def testId(fullName: String): String = nodeId(places :+ s"""{"test":${ quoted(fullName) }}""")
 
-  private def scopeId(scope: ScopeOfTests): String = nodeId(places :+ s"""{"scope":${ quoted(scope.name) },"index":0}""")
+  private def scopeId(scope: TestScope): String = nodeId(places :+ s"""{"scope":${ quoted(scope.name) },"index":0}""")
 
   private def nodeId(places: Seq[String]): String = places.mkString("[", ",", "]")
 
   private def suiteEvent(fields: String, timeStamp: Long): String = eventOf(id, depth = places.size, fields, timeStamp)
 
-  private def scopeEvent(scope: ScopeOfTests, event: String, timeStamp: Long): String =
+  private def scopeEvent(scope: TestScope, event: String, timeStamp: Long): String =
     eventOf(scopeId(scope), depth = places.size + 1, s""""event":"$event"""", timeStamp)
 
-  private def testEvent(test: String, fields: String, timeStamp: Long, scope: Option[ScopeOfTests] = None): String =
+  private def testEvent(test: String, fields: String, timeStamp: Long, scope: Option[TestScope] = None): String =
     eventOf(testId(scope.fold(test)(testNameIn(_, test))), depth = places.size + scope.size + 1, fields, timeStamp)
 
-  /** @param depth how many suites, scopes and tests there are from the top-level suite down to the node */
+  /** @param depth the number of nodes from the top-level suite down to this node, including both */
   private def eventOf(node: String, depth: Int, fields: String, timeStamp: Long): String =
     EventLogs.event(s""""node":$node,"executions":${ Seq.fill(depth)(1).mkString("[", ",", "]") },$fields""", timeStamp)
 

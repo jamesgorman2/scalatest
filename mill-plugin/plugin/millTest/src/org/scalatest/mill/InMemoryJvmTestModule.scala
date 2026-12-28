@@ -22,7 +22,7 @@ import org.scalatest.mill.InMemoryJvmTestModule.Launch
 import org.scalatest.mill.arguments.RunArguments
 import org.scalatest.mill.eventlog.EventLogReader
 import org.scalatest.mill.output.RunnerOutputCapture
-import org.scalatest.mill.workers.FirstFailureHalt
+import org.scalatest.mill.workers.HaltOnFirstFailure
 import org.scalatest.mill.workers.ForkGroupLabel
 import org.scalatest.mill.workers.ForkGroupWork
 import org.scalatest.mill.workers.JvmTestModuleRunner
@@ -39,15 +39,15 @@ import scala.concurrent.duration.DurationInt
 /**
  * The module `core.test`, run by a `JvmTestModuleRunner` over a work plan, workers and event logs in memory.
  *
- * @param workPlan         the module's work plan, or why it does not have one. Evaluated as the runner plans the work.
- * @param launchesOf       give the launch of each worker of a fork group. Where it throws, the fork group's files cannot
- *                         be written.
- * @param runArguments     the ScalaTest arguments of the module's runs
- * @param workerCaptured   if true, each worker runs inside the capture of its output
- * @param beforeWait       called each time the runner is about to wait for a worker to exit
- * @param firstFailureHalt halts `scalatest/test` at a failure of the module. Evaluated as the module runs.
- * @param afterEventAdded  called on the thread of the event log reader, just after an event is added to its run and before
- *                         the runner looks for a failure
+ * @param workPlan           the module's work plan, or why it does not have one. Evaluated as the runner plans the work.
+ * @param launchesOf         give the launch of each worker of a fork group. Where it throws, the fork group's files cannot
+ *                           be written.
+ * @param runArguments       the ScalaTest arguments of the module's runs
+ * @param workerCaptured     if true, each worker runs inside the capture of its output
+ * @param beforeWait         called each time the runner is about to wait for a worker to exit
+ * @param haltOnFirstFailure halts `scalatest/test` at a failure of the module. Evaluated as the module runs.
+ * @param afterEventAdded    called on the thread of the event log reader, just after an event is added to its run and before
+ *                           the runner looks for a failure
  */
 private[mill] final class InMemoryJvmTestModule(
     workPlan: => Either[WorkPlanFailure, WorkPlan],
@@ -55,7 +55,7 @@ private[mill] final class InMemoryJvmTestModule(
     runArguments: RunArguments = InMemoryJvmTestModule.unfiltered,
     workerCaptured: Boolean = true,
     beforeWait: () => Unit = () => (),
-    firstFailureHalt: => FirstFailureHalt = SampleHalt.never,
+    haltOnFirstFailure: => HaltOnFirstFailure = SampleHalt.never,
     afterEventAdded: RunEvent => Unit = _ => ()
 ) {
 
@@ -94,7 +94,7 @@ private[mill] final class InMemoryJvmTestModule(
         beforeWait()
         nextToExit()
       },
-      firstFailureHalt
+      haltOnFirstFailure
     )
     given signaler: Signaler = ThreadSignaler
     failAfter(5.seconds)(runner.run())
@@ -142,8 +142,8 @@ private[mill] final class InMemoryJvmTestModule(
 
     @volatile private var hasStarted: Boolean = false
 
-    def launch(eventLogFile: os.Path, output: RunnerOutputCapture, tryStart: () => Boolean): Future[WorkerExit] = {
-      hasStarted = !workerCaptured || tryStart()
+    def launch(eventLogFile: os.Path, output: RunnerOutputCapture, requestStart: () => Boolean): Future[WorkerExit] = {
+      hasStarted = !workerCaptured || requestStart()
       if (hasStarted) launch(eventLogs(eventLogFile)) else Future.successful(WorkerExit.NotStarted)
     }
 

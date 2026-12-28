@@ -5,7 +5,6 @@ import org.scalatest.mill.ScalatestCommandException
 import org.scalatest.mill.output.*
 import org.scalatest.mill.output.files.{FileHandles, FileResultWriter, FileWriter}
 
-/** @param haltOnFailure whether `scalatest/test` halts on failure */
 private[mill] final case class ConsolidationArguments(
   consoleOutputArgument:   Option[ConsoleOutputArgument] = None,
   fileOutputArgument:      Option[FileOutputArgument] = None,

@@ -5,11 +5,11 @@ import scala.annotation.tailrec
 import scala.util.{Failure, Success, Try}
 
 /**
- * Empty the queues of a module's fork groups, so that the module's workers find no further test class. A queue is a folder
- * that holds one file, called here a class file, for each test class that no worker has taken.
+ * Empties the queues of a module's fork groups, so that the module's workers do not find any more test classes. A queue is
+ * a folder that contains one file for each test class that no worker has taken. The code here calls it a class file.
  *
- * @param deleteFile delete a file, throwing a `NoSuchFileException` where it is already gone
- * @param pause      wait before trying again to delete the files that could not be deleted
+ * @param deleteFile deletes a file. It throws a `NoSuchFileException` if the file does not exist.
+ * @param pause      waits before the next attempt to delete the files that could not be deleted
  */
 private[mill] final class TestQueueDrain(
   deleteFile: os.Path => Unit = os.remove(_, checkExists = true),
@@ -19,40 +19,37 @@ private[mill] final class TestQueueDrain(
   import TestQueueDrain.*
 
   /**
-   * Drain a module's queues, trying each class file once.
+   * Empties the queues of a module. It tries to delete each class file only once.
    *
-   * @param moduleDirectory the module directory
-   * @return whether every class file is gone
+   * @return true if no class file is left
    */
   def drain(moduleDirectory: os.Path): Boolean =
-    // The caller can be on a thread of another module's task, which Mill's filesystem checker does not let write here.
+    // The calling thread can belong to another module's task. Mill's filesystem checker does not let that task write here.
     os.checker.withValue(os.Checker.Nop) {
-      succeedsForEach(Try(queuesOf(moduleDirectory)))(drainQueue)
+      applyToEach(Try(queuesIn(moduleDirectory)))(drainQueue)
     }
 
   /**
-   * Drain the queues of every module, trying again a few times where a class file could not be deleted. A class file that
-   * still cannot be deleted is left.
-   *
-   * @param moduleDirectories the module directories
+   * Empties the queues of every module. If a class file cannot be deleted, it tries again up to [[maxRetries]] times, and
+   * then leaves the file.
    */
   def drainAll(moduleDirectories: Seq[os.Path]): Unit =
-    drainAgain(moduleDirectories.filterNot(drain), passesLeft = maxFurtherPasses)
+    retryDrain(moduleDirectories.filterNot(drain), retriesLeft = maxRetries)
 
   @tailrec
-  private def drainAgain(undrained: Seq[os.Path], passesLeft: Int): Unit =
-    if (undrained.nonEmpty && passesLeft > 0) {
+  private def retryDrain(undrained: Seq[os.Path], retriesLeft: Int): Unit =
+    if (undrained.nonEmpty && retriesLeft > 0) {
       pause()
-      drainAgain(undrained.filterNot(drain), passesLeft - 1)
+      retryDrain(undrained.filterNot(drain), retriesLeft - 1)
     }
 
-  // A worker lists its queue's folder after its first class, and dies where the folder is missing, so the folder stays.
-  private def drainQueue(queue: os.Path): Boolean = succeedsForEach(Try(os.list(queue)))(delete)
+  // Do not delete the folder. A worker lists the folder after its first test class, and dies if it does not exist.
+  private def drainQueue(queue: os.Path): Boolean = applyToEach(Try(os.list(queue)))(delete)
 
   private def delete(classFile: os.Path): Boolean =
     Try(deleteFile(classFile)) match {
       case Success(_) => true
-      // A worker has taken the class.
+      // A worker has already taken the test class.
       case Failure(_: NoSuchFileException) => true
       case Failure(_) => false
     }
@@ -60,23 +57,23 @@ private[mill] final class TestQueueDrain(
 
 private[mill] object TestQueueDrain {
 
-  val maxFurtherPasses: Int = 5
+  val maxRetries: Int = 5
 
   private val pauseMillis: Long = 20
 
-  // Where a module has one fork group and no parallel workers, its worker runs in this folder of the module's directory, so
-  // a `test-classes` folder there is the user's.
+  // If a module has one fork group and no parallel workers, its worker runs in this subfolder of the module directory. A
+  // `test-classes` folder in it was written by the user's tests, so it is not a queue.
   private val workingDirectoryName: String = "sandbox"
 
-  private def queuesOf(moduleDirectory: os.Path): Seq[os.Path] = {
+  private def queuesIn(moduleDirectory: os.Path): Seq[os.Path] = {
     val subfolders = if (os.isDir(moduleDirectory)) os.list(moduleDirectory).filter(_.last != workingDirectoryName) else Nil
     (moduleDirectory +: subfolders).map(_ / "test-classes").filter(os.isDir(_))
   }
 
-  /** Call `act` for every path, even after a call fails. Give whether the paths could be listed and every call succeeded. */
-  private def succeedsForEach(paths: Try[Seq[os.Path]])(act: os.Path => Boolean): Boolean =
+  /** Calls `action` for every path, even if a call fails. Returns true if the paths were listed and every call returned true. */
+  private def applyToEach(paths: Try[Seq[os.Path]])(action: os.Path => Boolean): Boolean =
     paths match {
-      case Success(listed) => listed.map(act).forall(identity)
+      case Success(listed) => listed.map(action).forall(identity)
       case Failure(_) => false
     }
 }

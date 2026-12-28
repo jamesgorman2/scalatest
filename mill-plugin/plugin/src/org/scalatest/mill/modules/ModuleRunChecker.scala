@@ -7,18 +7,18 @@ import org.scalatest.mill.evaluation.{TaskEvaluator, TaskResult, typedResultOf}
 private[mill] final class ModuleRunChecker(taskEvaluator: TaskEvaluator) {
 
   /**
-   * Check which modules can run. A failed check does not keep another module from being checked. Give what the
-   * evaluation of the checks throws as a `Left`.
+   * Checks which modules can run. Every module is checked, even if the check of another module fails. If the evaluation
+   * of the checks throws, returns the error as a `Left`.
    *
    * @param modules         the modules, sorted by name
-   * @param capturingLogger give the logger that captures the output of each module's tasks
+   * @param capturingLogger returns the logger that captures the output of each module's tasks
    */
   def check(modules: Seq[SelectedModule], capturingLogger: ModuleTasks => Logger): Either[Throwable, ModuleRunCheckResult] = {
     val (jvmModules, otherModules) = modules.partition(_.isJvm)
     evaluate(jvmModules, capturingLogger).map { checks =>
       checks.foreach { (module, result) =>
         if (result == TaskResult.NotRun)
-          throw new IllegalStateException(s"the check of ${module.displayName} was skipped, although nothing at or upstream of it failed")
+          throw new IllegalStateException(s"the check of ${module.displayName} did not run, although no task that it depends on failed")
       }
       val notTestModuleReasons = checks.collect { case (_, TaskResult.Succeeded(Left(reasons))) => reasons }.flatten
       ModuleRunCheckResult(

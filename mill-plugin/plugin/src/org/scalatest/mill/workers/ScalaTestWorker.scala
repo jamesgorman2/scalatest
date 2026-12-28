@@ -19,11 +19,11 @@ private[mill] final class ScalaTestWorker private (
   output: RunnerOutputCapture,
 ) {
 
-  /** Call `function` when the worker exits. Where it has already exited, call it at once, on the calling thread. */
-  def onExit(function: () => Unit): Unit = exit.onComplete(_ => function())(using ExecutionContext.parasitic)
+  /** Calls `callback` when the worker exits. If it has already exited, calls it immediately on the calling thread. */
+  def onExit(callback: () => Unit): Unit = exit.onComplete(_ => callback())(using ExecutionContext.parasitic)
 
   /**
-   * Record how the worker ended, and end its run.
+   * Records how the worker ended, and ends its run.
    *
    * @throws java.lang.IllegalStateException if the worker has not exited
    */
@@ -63,32 +63,31 @@ private[mill] final class ScalaTestWorker private (
 private[mill] object ScalaTestWorker {
 
   /**
-   * Launch a worker. A launch that throws gives a worker that has failed.
+   * Launches a worker. If the launch throws, returns a worker that has failed.
    *
-   * @param module   the worker's module
    * @param id       the worker's fork group, and its index within that fork group
-   * @param reader   the reader of the worker's event log
-   * @param output   the capture of the worker's output
-   * @param mayStart whether the worker may start. Read just before its process starts.
-   * @param launch   launch the worker. It is given a function, which it calls just before the worker's process starts to
-   *                 learn whether the worker may start.
+   * @param reader   reads the worker's event log
+   * @param output   captures the worker's output
+   * @param canStart returns true if the worker is allowed to start. Called just before the worker's process starts.
+   * @param launch   launches the worker. It must call the function that it receives just before the worker's process
+   *                 starts. If that function returns false, it must not start the process.
    */
   def start(
     module:   ModuleResultStateBuilder,
     id:       Worker,
     reader:   EventLogReader,
     output:   RunnerOutputCapture,
-    mayStart: () => Boolean,
+    canStart: () => Boolean,
   )(launch: (() => Boolean) => Future[WorkerExit]): ScalaTestWorker = {
     // Reading starts with the worker, so a worker that Mill has not yet scheduled does not hold a thread.
-    def startReadingWhereAllowed(): Boolean = {
-      val starts = mayStart()
-      if (starts) reader.start()
-      starts
+    def startReaderIfAllowed(): Boolean = {
+      val isAllowed = canStart()
+      if (isAllowed) reader.start()
+      isAllowed
     }
     val exit =
       try {
-        launch(() => startReadingWhereAllowed())
+        launch(() => startReaderIfAllowed())
       } catch {
         // `NonFatal` does not match a `LinkageError`, which a launch throws where Mill's methods differ from those compiled against.
         case thrown @ (NonFatal(_) | _: LinkageError) => Future.failed(thrown)

@@ -27,8 +27,8 @@ private[mill] object EventLogs {
 
   def runAborted(message: String)(timeStamp: Long): String = event(s""""event":"RunAborted","message":"$message"""", timeStamp)
 
-  /** The abort of a suite that is not a node of the run. */
-  def suiteOutsideTheRunAborted(message: String)(timeStamp: Long): String = event(s""""event":"SuiteAborted","message":"$message"""", timeStamp)
+  /** The event has no node, because the suite is not in the run's test structure. */
+  def suiteAbortedWithoutNode(message: String)(timeStamp: Long): String = event(s""""event":"SuiteAborted","message":"$message"""", timeStamp)
 
   def runStopped(timeStamp: Long): String = event(""""event":"RunStopped"""", timeStamp)
 

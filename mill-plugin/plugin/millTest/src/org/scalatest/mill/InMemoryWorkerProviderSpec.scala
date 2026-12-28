@@ -46,7 +46,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
       plan.forkGroups.foreach(provider.workersFor)
       workers.foreach { worker =>
         val reader = worker.eventLog.reader(() => module.addRun(Some(worker.worker)), hasExited = () => worker.hasExited)
-        ScalaTestWorker.start(module, worker.worker, reader, newOutput, mayStart = () => true)(launch(worker, _))
+        ScalaTestWorker.start(module, worker.worker, reader, newOutput, canStart = () => true)(launch(worker, _))
       }
       try {
         test(moduleDirectory, workers)
@@ -55,15 +55,15 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
       }
     }
 
-  private def launch(worker: InMemoryTestWorker, tryStart: () => Boolean): Future[WorkerExit] =
-    worker.launch(worker.directory / "event-log.jsonl", newOutput, tryStart)
+  private def launch(worker: InMemoryTestWorker, requestStart: () => Boolean): Future[WorkerExit] =
+    worker.launch(worker.directory / "event-log.jsonl", newOutput, requestStart)
 
   private def newOutput: RunnerOutputCapture = new RunnerOutputCapture(StandardCharsets.UTF_8)
 
   private def aRefusedWorkerShouldTakeNoTestClass(providerOf: ProviderOf): Assertion =
     withLaunchedWorkers(providerOf, Seq(ledger)) { (_, workers) =>
       val worker = workers.head
-      val exit = launch(worker, tryStart = () => false)
+      val exit = launch(worker, requestStart = () => false)
 
       worker.start() shouldBe false
       (exit.value, worker.testClassesTaken) shouldBe ((Some(Success(WorkerExit.NotStarted)), Set.empty))

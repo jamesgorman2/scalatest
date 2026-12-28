@@ -56,7 +56,7 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
     InMemoryTestClass(
       nameOf[LedgerSuite],
       tests = Seq(opens, TestName("closes the ledger")),
-      scopes = Seq(ScopeOfTests("at the end of the year", Seq("archives the ledger"))),
+      scopes = Seq(TestScope("at the end of the year", Seq("archives the ledger"))),
       nestedSuites = Seq(NestedSuite(nameOf[LedgerAuditSuite].value, Seq("audits the ledger")))
     )
 
@@ -91,8 +91,8 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
       val worker = workers.head
       val output = new RunnerOutputCapture(StandardCharsets.UTF_8)
       val reader = worker.eventLog.reader(() => module.addRun(Some(Worker(ForkGroup.at(0), WorkerIndex(0)))), hasExited = () => worker.hasExited)
-      ScalaTestWorker.start(module, worker.worker, reader, output, mayStart = () => true)(tryStart =>
-        worker.launch(directory / "event-log.jsonl", output, tryStart)
+      ScalaTestWorker.start(module, worker.worker, reader, output, canStart = () => true)(requestStart =>
+        worker.launch(directory / "event-log.jsonl", output, requestStart)
       )
       try {
         worker.start()

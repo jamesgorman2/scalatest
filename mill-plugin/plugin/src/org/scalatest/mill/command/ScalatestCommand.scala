@@ -18,17 +18,16 @@ import scala.util.Using
 
 /**
  * @param buildTool            the build tool that the consolidation names
- * @param moduleResolverFrom   give the module resolver whose selected modules have the given settings
- * @param taskEvaluator        evaluate the modules' tasks
- * @param now                  give the current time
- * @param outputCapture        capture the output of the command and its tasks
+ * @param createModuleResolver creates a module resolver. The modules that it resolves have the given settings.
+ * @param now                  returns the current time
+ * @param outputCapture        captures the output of the command and its tasks
  * @param workspaceRoot        the root of the user's build. A relative `-f` path resolves against it.
  * @param moduleTestOutputRoot the command's own `Task.dest`, which Mill empties before each run. The files of each
  *                             module's test workers go in a subfolder of it.
  */
 private[mill] final class ScalatestCommand(
   buildTool:            BuildTool,
-  moduleResolverFrom:   SelectedModule.Settings => ModuleResolver,
+  createModuleResolver: SelectedModule.Settings => ModuleResolver,
   taskEvaluator:        TaskEvaluator,
   now:                  () => Instant,
   outputCapture:        OutputCapture,
@@ -51,7 +50,7 @@ private[mill] final class ScalatestCommand(
       moduleSelectors = ModuleSelectors(
         selectors = consolidationArguments.moduleSelectorArguments,
         haltOnFailure = consolidationArguments.haltOnFailure,
-        moduleResolver = moduleResolverFrom(settings),
+        moduleResolver = createModuleResolver(settings),
       )
       _ <- BuildCtx.withFilesystemCheckerDisabled(
         Using.resource(fileHandles)(_ =>
@@ -113,7 +112,7 @@ private[mill] object ScalatestCommand {
       .flatMap { (consolidationArguments, testArguments) =>
         new ScalatestCommand(
           buildTool = BuildTool("Mill", BuildInfo.millVersion),
-          moduleResolverFrom = settings => MillModuleResolver.from(evaluator, new SelectedModule.Impl(_, settings)),
+          createModuleResolver = settings => MillModuleResolver.from(evaluator, new SelectedModule.Impl(_, settings)),
           taskEvaluator = new MillTaskEvaluator(evaluator),
           now = () => Instant.now(),
           outputCapture = new OutputCapture(ctx.log, Charset.defaultCharset()),
