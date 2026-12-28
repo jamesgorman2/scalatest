@@ -109,7 +109,7 @@ The library's API is in package `org.scalatest.consolidation`, and the types of 
 
 `RunnerArgument.forEventLogFile(path)` returns the arguments that make a run write its test event log to the file at that path (§ The emitter and the Mill plugin). It builds them from core's runner argument definition (`ARCHITECTURE-MODULES.md` § ScalaTest core), which the plugin, outside core's package, cannot read. It throws where the path is not absolute. `scalatest/test` calls it for each worker it starts.
 
-`RunnerArgument.forHaltingOnFailure` returns the argument `--worker-halt-on-failure` (§ The emitter and the Mill plugin). `scalatest/test` does not call `RunnerArgument.forHaltingOnFailure` for test discovery.
+`RunnerArgument.forHaltOnFailure` returns the argument `--worker-halt-on-failure` (§ The emitter and the Mill plugin). `scalatest/test` does not call `RunnerArgument.forHaltingOnFailure` for test discovery.
 
 An argument that carries the framing prefix and the nonce of this evaluation of `scalatest/test`, for `JsDom`, is not built yet (`ROADMAP.md` feature 12).
 
@@ -119,7 +119,7 @@ An argument that carries the framing prefix and the nonce of this evaluation of 
 
 - A caller can read two facts from a `RunEvent`:
   - `process`: the PID and start time that a `runStarted` event gives, by which the plugin watches the run's process (§ The emitter and the Mill plugin, "The end of a run's event stream"). Every other event has none.
-  - `canFailANode`, which only code in `org.scalatest` can read: true where the event reports that a test, suite or run did not complete normally. Such an event can still fail nothing, so a caller reads what has failed from the state (Read, below).
+  - `canFailNode`, which only code in `org.scalatest` can read: true where the event reports that a test, suite or run did not complete normally. Such an event can still fail nothing, so a caller reads what has failed from the state (Read, below).
 - Event log reading decodes each line, then adds the event to the run with `RunResultStateBuilder.add`.
 
 ### Record

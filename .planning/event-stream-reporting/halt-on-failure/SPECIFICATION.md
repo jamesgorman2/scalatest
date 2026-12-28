@@ -61,7 +61,7 @@ This feature creates or changes:
 
 ## Journeys
 
-### J-001 A failed test halts the rest of `scalatest/test`
+### J-001 `scalatest/test` halts after a test fails
 
 Goal: Priya, a developer, learns of a failure without waiting for the tests that have not started.
 
@@ -75,7 +75,7 @@ Test location: create mill-plugin/plugin/millTest/src/org/scalatest/mill/HaltOnF
 * `core.test` and `api.test` each have another test class waiting
 * `web.test` has not started
 * A test in the running test class of `core.test` fails
-* The running test class of `core.test` should start no further tests
+* The running test class of `core.test` should not start any more tests
 * The running test class of `api.test` should finish
 * The waiting test classes should not start
 * The tests of `web.test` should not start
@@ -85,7 +85,7 @@ Test location: create mill-plugin/plugin/millTest/src/org/scalatest/mill/HaltOnF
 * The consolidated output should show `web.test` as not run
 * `scalatest/test` should fail, naming only `core.test`
 
-### J-002 A module that does not compile halts the rest of `scalatest/test`
+### J-002 `scalatest/test` halts after a module fails to compile
 
 Goal: Priya, a developer, learns that a module does not compile without waiting for the tests that have not started.
 
