@@ -14,16 +14,16 @@ import org.scalatest.mill.SampleBuild
 
 final class MillTaskEvaluatorSpec extends AnyFreeSpec with should.Matchers {
 
-  private def signalsAFailure(taskOf: BuildWithATaskPerOutcome => Task[Int]): Boolean =
+  private def signalsFailure(selectTask: BuildWithATaskPerOutcome => Task[Int]): Boolean =
     SampleBuild.within(new BuildWithATaskPerOutcome(_)) { build =>
       build.withEvaluator() { evaluator =>
-        val signalled = new AtomicBoolean(false)
-        new MillTaskEvaluator(evaluator).evaluate(Seq(taskOf(build)), Logger.DummyLogger, Some(() => signalled.set(true)))
-        signalled.get
+        val isSignalled = new AtomicBoolean(false)
+        new MillTaskEvaluator(evaluator).evaluate(Seq(selectTask(build)), Logger.DummyLogger, Some(() => isSignalled.set(true)))
+        isSignalled.get
       }
     }
 
-  private def resultOfTheTaskAfterTheFailedOne(millFailsFast: Boolean, onTaskFailure: Option[() => Unit]): TaskResult[Int] =
+  private def resultOfTaskAfterFailure(millFailsFast: Boolean, onTaskFailure: Option[() => Unit]): TaskResult[Int] =
     SampleBuild.within(new BuildWithATaskPerOutcome(_)) { build =>
       build.withEvaluator(failFast = millFailsFast, threads = 1) { evaluator =>
         new MillTaskEvaluator(evaluator)
@@ -36,57 +36,56 @@ final class MillTaskEvaluatorSpec extends AnyFreeSpec with should.Matchers {
 
   "Mill's evaluation of tasks" - {
     "given a function to call when a task fails" - {
-      "signals a failure upstream of its tasks while another task is still running" in {
-        SampleBuild.within(new BuildWithATaskHeldUntilAFailureIsSignalled(_)) { build =>
+      "signals the failure of a task that its tasks depend on while another task is still running" in {
+        SampleBuild.within(new BuildWithATaskThatWaitsForAFailureSignal(_)) { build =>
           build.withEvaluator() { evaluator =>
             new MillTaskEvaluator(evaluator)
-              .evaluate(Seq(build.failureSignalledWhileHeld, build.downstreamOfFailing), Logger.DummyLogger, Some(() => build.failureSignalled.countDown()))
+              .evaluate(Seq(build.receivesFailureSignal, build.dependsOnFailing), Logger.DummyLogger, Some(() => build.failureSignalled.countDown()))
               .toTry
               .get
-              .typedResultOf(build.failureSignalledWhileHeld) shouldBe TaskResult.Succeeded(true)
+              .typedResultOf(build.receivesFailureSignal) shouldBe TaskResult.Succeeded(true)
           }
         }
       }
 
-      "does not signal a failure where a task succeeds" in {
-        signalsAFailure(_.succeeding) shouldBe false
+      "does not signal a failure if a task succeeds" in {
+        signalsFailure(_.succeeding) shouldBe false
       }
 
-      "does not signal a failure where a task throws a fatal error" in {
-        signalsAFailure(_.throwingAFatalError) shouldBe false
+      "does not signal a failure if a task throws a fatal error" in {
+        signalsFailure(_.throwingAFatalError) shouldBe false
       }
 
       "does not run a task that comes after a failed one, even with Mill's `--keep-going`" in {
-        resultOfTheTaskAfterTheFailedOne(millFailsFast = false, onTaskFailure = Some(() => ())) shouldBe TaskResult.NotRun
+        resultOfTaskAfterFailure(millFailsFast = false, onTaskFailure = Some(() => ())) shouldBe TaskResult.NotRun
       }
     }
 
-    "given no function" - {
+    "without that function" - {
       "runs a task that comes after a failed one, even without Mill's `--keep-going`" in {
-        resultOfTheTaskAfterTheFailedOne(millFailsFast = true, onTaskFailure = None) shouldBe TaskResult.Succeeded(1)
+        resultOfTaskAfterFailure(millFailsFast = true, onTaskFailure = None) shouldBe TaskResult.Succeeded(1)
       }
     }
   }
 }
 
-private final class BuildWithATaskHeldUntilAFailureIsSignalled(workspace: os.Path) extends SampleBuild(workspace) {
+private final class BuildWithATaskThatWaitsForAFailureSignal(workspace: os.Path) extends SampleBuild(workspace) {
 
   val failureSignalled: CountDownLatch = new CountDownLatch(1)
 
-  private val heldTaskIsRunning: CountDownLatch = new CountDownLatch(1)
+  private val waitStarted: CountDownLatch = new CountDownLatch(1)
 
-  def failureSignalledWhileHeld: T[Boolean] = Task {
-    heldTaskIsRunning.countDown()
+  def receivesFailureSignal: T[Boolean] = Task {
+    waitStarted.countDown()
     failureSignalled.await(30, TimeUnit.SECONDS)
   }
 
-  // Fails only once `failureSignalledWhileHeld` is running, so that a failure signalled before then cannot pass the
-  // test.
+  // Fails only after `receivesFailureSignal` starts, so the test cannot pass because of an earlier signal.
   def failing: T[Boolean] = Task {
-    if (heldTaskIsRunning.await(30, TimeUnit.SECONDS)) Result.Failure("the disk is full") else Result.Success(true)
+    if (waitStarted.await(30, TimeUnit.SECONDS)) Result.Failure("the disk is full") else Result.Success(true)
   }
 
-  def downstreamOfFailing: T[Boolean] = Task { failing() }
+  def dependsOnFailing: T[Boolean] = Task { failing() }
 
   lazy val millDiscover: Discover = Discover[this.type]
 }

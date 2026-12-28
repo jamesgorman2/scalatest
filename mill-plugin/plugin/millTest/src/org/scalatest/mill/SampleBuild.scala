@@ -37,7 +37,7 @@ private[mill] abstract class SampleBuild(val workspace: os.Path)(using sourcecod
    *
    * @param command   the command and its arguments, as a user types them
    * @param keepGoing whether Mill's `--keep-going` is given
-   * @param threads   how many tasks can run at once, as in `withEvaluator`
+   * @param threads   the maximum number of tasks that run at once, as in `withEvaluator`
    */
   def run(command: Seq[String], keepGoing: Boolean = false, threads: Int = 4): CommandRun = {
     SampleBuild.testsRunIn(workspace).clear()
@@ -89,7 +89,7 @@ private[mill] abstract class SampleBuild(val workspace: os.Path)(using sourcecod
     argumentsOfWorkers(module).map(_.takeWhile(_ != TestEventLogFileArgument.Parser.flag))
 
   /** The arguments that each test worker of the module received after the one that names its event log. */
-  def argumentsAfterEventLogOfWorkers(module: String): Seq[Seq[String]] =
+  def argumentsOfWorkersAfterEventLog(module: String): Seq[Seq[String]] =
     argumentsOfWorkers(module).map(_.dropWhile(_ != TestEventLogFileArgument.Parser.flag).drop(2))
 
   private def argumentsOfWorkers(module: String): Seq[Seq[String]] =
@@ -139,6 +139,6 @@ private[mill] final case class CommandRun(result: Either[String, Unit], stdout: 
 
   def stdoutWithoutColourOrIndent: Seq[String] = HumanReadableLines.withoutColourOrIndent(stdout.linesIterator.toSeq)
 
-  /** The modules that the command's failure names, of those whose name ends in `.test`. None where the command succeeded. */
+  /** The modules in the command's failure message whose names end in `.test`. Empty if the command succeeded. */
   def testModulesNamedInFailure: Seq[String] = result.left.toSeq.flatMap(raw"\w+\.test\b".r.findAllIn(_))
 }

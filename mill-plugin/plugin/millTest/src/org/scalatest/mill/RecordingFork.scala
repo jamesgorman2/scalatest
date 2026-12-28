@@ -8,11 +8,11 @@ import scala.concurrent.Future
 import scala.concurrent.duration.Duration
 
 /**
- * Record the directory of each forked body.
+ * Records the directory of each forked body.
  *
- * @param runsBodies whether to run each body, on another thread. Where not, each gives a failed future.
+ * @param shouldRunBodies if true, runs each body on another thread. Otherwise, returns a failed future for each body.
  */
-private[mill] final class RecordingFork(runsBodies: Boolean = false) extends TaskCtx.Fork.Api {
+private[mill] final class RecordingFork(shouldRunBodies: Boolean = false) extends TaskCtx.Fork.Api {
 
   @volatile var forkedDirectories: Vector[os.Path] = Vector.empty
 
@@ -24,7 +24,7 @@ private[mill] final class RecordingFork(runsBodies: Boolean = false) extends Tas
 
   def async[T](dest: os.Path, key: String, message: String, priority: Int)(t: Logger => T)(using ctx: TaskCtx): Future[T] = {
     forkedDirectories :+= dest
-    if (runsBodies)
+    if (shouldRunBodies)
       Future(t(ctx.log))(using ExecutionContext.global)
     else
       Future.failed(new IllegalStateException(s"the body forked in $dest does not run"))

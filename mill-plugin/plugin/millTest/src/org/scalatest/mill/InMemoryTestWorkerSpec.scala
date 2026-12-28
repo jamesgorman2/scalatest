@@ -39,13 +39,13 @@ import sbt.testing.TaskDef
 final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
 
   /**
-   * The parts of an event log's event that the tests compare. They leave out, for example, times, which change from one
-   * run to the next, and locations, which an in-memory test worker does not write.
+   * The parts of an event that the tests compare. They do not include times, which change with each run, or locations, which
+   * an in-memory test worker does not write.
    */
   private enum ComparableEvent {
     case RunStarted
     case ScalaTestEvent(execution: Option[NodeExecution], name: String, message: String, throwable: Option[Thrown])
-    case Whole(event: TestEventLogEvent)
+    case EntireEvent(event: TestEventLogEvent)
   }
 
   private final case class Thrown(className: String, message: Option[String])
@@ -71,11 +71,8 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
 
   private def nameOf[C](using testClass: reflect.ClassTag[C]): TestClassName = TestClassName(testClass.runtimeClass.getName)
 
-  /**
-   * The event log of an in-memory test worker that starts the first test class, is stepped by `run`, and then runs to its
-   * end.
-   */
-  private def logOfInMemoryWorker(haltsOnFailure: Boolean, testClasses: InMemoryTestClass*)(run: InMemoryTestWorker => Unit): Seq[ComparableEvent] =
+  /** The event log of an in-memory test worker that starts the first test class, does `steps`, and then runs to its end. */
+  private def inMemoryWorkerLog(haltOnFailure: Boolean, testClasses: InMemoryTestClass*)(steps: InMemoryTestWorker => Unit): Seq[ComparableEvent] =
     TemporaryFolder.within("in-memory-test-worker") { directory =>
       val module = SelectedModulesConsolidation.start(Nil).module(ModuleName("core.test"))
       val work = ForkGroupWork(ForkGroup.at(0), ForkGroupLabel.of(0, 1), os.sub, testClasses.map(_.name))
@@ -84,20 +81,20 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
         directory,
         (id, workerDirectory, source) => {
           val testClassNamed = testClasses.map(testClass => testClass.name -> testClass).toMap
-          workers :+= new InMemoryTestWorker(id, workerDirectory, source, testClassNamed, haltsOnFailure, new SteppedThreads, onExit = () => ())
+          workers :+= new InMemoryTestWorker(id, workerDirectory, source, testClassNamed, haltOnFailure, new InMemoryBuildThreads, onExit = () => ())
           workers.last
         }
       ).workersFor(work)
       val worker = workers.head
       val output = new RunnerOutputCapture(StandardCharsets.UTF_8)
-      val reader = worker.eventLog.reader(() => module.addRun(Some(Worker(ForkGroup.at(0), WorkerIndex(0)))), hasExited = () => worker.hasExited)
+      val reader = worker.eventLog.newReader(() => module.addRun(Some(Worker(ForkGroup.at(0), WorkerIndex(0)))), hasExited = () => worker.hasExited)
       ScalaTestWorker.start(module, worker.worker, reader, output, canStart = () => true)(requestStart =>
         worker.launch(directory / "event-log.jsonl", output, requestStart)
       )
       try {
         worker.start()
         worker.startNextTestClass()
-        run(worker)
+        steps(worker)
         worker.runToEnd()
         worker.eventLog.lines.map(comparable)
       } finally {
@@ -105,17 +102,18 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-  /** The event log of ScalaTest's own runner, run as a test worker on the test classes. */
-  private def logOfRealWorker(haltsOnFailure: Boolean, testClasses: InMemoryTestClass*): Seq[ComparableEvent] =
+  /** The event log of ScalaTest's own runner, which runs the test classes as a test worker does. */
+  private def realWorkerLog(haltOnFailure: Boolean, testClasses: InMemoryTestClass*): Seq[ComparableEvent] =
     TemporaryFolder.within("real-test-worker") { directory =>
       val eventLogFile = directory / "event-log.jsonl"
       val framework = new Framework
-      val arguments = RunnerArgument.forEventLogFile(eventLogFile.toNIO) ++ (if (haltsOnFailure) RunnerArgument.forHaltingOnFailure else Nil)
+      val arguments = RunnerArgument.forEventLogFile(eventLogFile.toNIO) ++ (if (haltOnFailure) RunnerArgument.forHaltingOnFailure else Nil)
       val runner = framework.runner(arguments.toArray, Array.empty, getClass.getClassLoader)
       val fingerprint = framework.fingerprints.collectFirst { case suite: SubclassFingerprint => suite }.get
       testClasses.foreach { testClass =>
         val selectors = new SuiteSelector +: testClass.nestedSuites.map(suite => new NestedSuiteSelector(suite.className))
-        // `@DoNotDiscover` keeps these suites out of the tests of this build. Only a suite that is given explicitly runs despite it.
+        // `@DoNotDiscover` stops this build from running these suites as its own tests. A suite that has it runs only if it is
+        // explicitly specified.
         val task = new TaskDef(testClass.name.value, fingerprint, /* explicitlySpecified = */ true, selectors.toArray[Selector])
         runner.tasks(Array(task)).foreach(_.execute(_ => (), Array.empty[Logger]))
       }
@@ -127,7 +125,7 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
     TestEventLogDecoder.decode(line) match {
       case _: TestEventLogEvent.RunStarted => ComparableEvent.RunStarted
       case TestEventLogEvent.ScalaTestEvent(execution, event) => comparable(execution, event)
-      case other => ComparableEvent.Whole(other)
+      case other => ComparableEvent.EntireEvent(other)
     }
 
   private def comparable(execution: Option[NodeExecution], event: TestEvent): ComparableEvent = {
@@ -140,45 +138,45 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
     ComparableEvent.ScalaTestEvent(execution, event.productPrefix, message, throwable.map(thrown => Thrown(thrown.className, thrown.message)))
   }
 
-  "An in-memory test worker writes the events that ScalaTest's own runner does" - {
-    "where a test fails, and the worker halts on failure" in {
-      logOfInMemoryWorker(haltsOnFailure = true, ledger, statement)(worker => worker.fail(worker.startNextTest())) shouldBe
-        logOfRealWorker(haltsOnFailure = true, ledger, statement)
+  "An in-memory test worker writes the same events as ScalaTest's own runner" - {
+    "if a test fails and the worker halts on failure" in {
+      inMemoryWorkerLog(haltOnFailure = true, ledger, statement)(worker => worker.fail(worker.startNextTest())) shouldBe
+        realWorkerLog(haltOnFailure = true, ledger, statement)
     }
 
-    "where a test fails, and the worker does not halt on failure" in {
-      logOfInMemoryWorker(haltsOnFailure = false, ledger, statement) { worker =>
+    "if a test fails and the worker does not halt on failure" in {
+      inMemoryWorkerLog(haltOnFailure = false, ledger, statement) { worker =>
         worker.fail(worker.startNextTest())
         worker.finishTestClass()
         worker.startNextTestClass()
         worker.completeTestClass()
-      } shouldBe logOfRealWorker(haltsOnFailure = false, ledger, statement)
+      } shouldBe realWorkerLog(haltOnFailure = false, ledger, statement)
     }
 
-    "where a test class aborts, and the worker halts on failure" in {
-      logOfInMemoryWorker(haltsOnFailure = true, lockedLedger, statement) { worker =>
+    "if a test class aborts and the worker halts on failure" in {
+      inMemoryWorkerLog(haltOnFailure = true, lockedLedger, statement) { worker =>
         worker.succeed(worker.startNextTest())
         worker.abortTestClass()
-      } shouldBe logOfRealWorker(haltsOnFailure = true, lockedLedger, statement)
+      } shouldBe realWorkerLog(haltOnFailure = true, lockedLedger, statement)
     }
 
-    "where a test class ends without running its test, a test of the next class fails, and the worker halts on failure" in {
-      logOfInMemoryWorker(haltsOnFailure = true, statement, ledger) { worker =>
+    "if a test class ends without running its test, a test of the next class fails, and the worker halts on failure" in {
+      inMemoryWorkerLog(haltOnFailure = true, statement, ledger) { worker =>
         worker.completeTestClass()
         worker.startNextTestClass()
         worker.fail(worker.startNextTest())
-      } shouldBe logOfRealWorker(haltsOnFailure = true, statement, ledger)
+      } shouldBe realWorkerLog(haltOnFailure = true, statement, ledger)
     }
 
-    "where the worker halts on failure, and stops recording because the structure of a test class cannot be read" in {
-      logOfInMemoryWorker(haltsOnFailure = true, statement, unreadable, ledger) { worker =>
+    "if the worker halts on failure, and stops recording because it cannot read the structure of a test class" in {
+      inMemoryWorkerLog(haltOnFailure = true, statement, unreadable, ledger) { worker =>
         worker.completeTestClass()
         worker.stopRecording()
-      } shouldBe logOfRealWorker(haltsOnFailure = true, statement, unreadable, ledger)
+      } shouldBe realWorkerLog(haltOnFailure = true, statement, unreadable, ledger)
     }
 
-    "where a wrapper suite runs a test class" in {
-      logOfInMemoryWorker(haltsOnFailure = true, wrappedLedger)(_.finishTestClass()) shouldBe logOfRealWorker(haltsOnFailure = true, wrappedLedger)
+    "if a wrapper suite runs a test class" in {
+      inMemoryWorkerLog(haltOnFailure = true, wrappedLedger)(_.finishTestClass()) shouldBe realWorkerLog(haltOnFailure = true, wrappedLedger)
     }
   }
 }

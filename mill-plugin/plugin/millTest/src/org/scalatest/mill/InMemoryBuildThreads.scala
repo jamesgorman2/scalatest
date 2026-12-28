@@ -6,34 +6,34 @@ import scala.concurrent.duration.DurationInt
 import scala.concurrent.duration.FiniteDuration
 
 /**
- * The threads of an in-memory build, which a test moves on one step at a time. A thread is at rest once it has ended, or
- * while the condition that it waits for is false. The test changes what a thread waits for, then waits until every thread
- * is at rest again, so what each step does is over before the next step begins.
+ * The threads of an in-memory build, which the test controls one step at a time. A thread is idle after it has ended, or
+ * while it waits for a condition that is false. In each step, the test makes a condition true, then waits until every
+ * thread is idle again. All the effects of a step have therefore finished before the next step.
  *
- * Read and change what the threads and the test share only inside `locked`. What is passed to `waitUntil` or `awaitRest`
- * is evaluated under the same lock.
+ * Read and change the state that the threads and the test share only inside `locked`. The arguments of `waitUntil` and
+ * `awaitIdle` are evaluated under the same lock.
  *
- * @param timeLimit how long the threads may take to come to rest, which only a defect exceeds
+ * @param timeLimit the maximum time to wait for the threads to become idle. Only a defect can exceed it.
  */
-private[mill] final class SteppedThreads(timeLimit: FiniteDuration = 30.seconds) {
+private[mill] final class InMemoryBuildThreads(timeLimit: FiniteDuration = 30.seconds) {
 
-  // For each thread that has not ended, whether it is going on, which is the opposite of at rest. A waiting thread counts
-  // as going on once its condition is true.
-  private val isGoingOn = mutable.Map.empty[Thread, () => Boolean]
+  // Contains each thread that has not ended. The function returns false while the thread is idle. A waiting thread becomes
+  // active when its condition becomes true, even if the thread has not woken up yet.
+  private val isActive = mutable.Map.empty[Thread, () => Boolean]
 
-  private var escaped: Vector[Throwable] = Vector.empty
+  private var uncaughtErrors: Vector[Throwable] = Vector.empty
 
-  /** @param onEnd called inside `locked` once the thread is over, and what escaped it is recorded */
+  /** @param onEnd called inside `locked` after the thread has ended and its uncaught error, if any, is recorded */
   def start(name: String, onEnd: => Unit = ())(body: => Unit): Unit = {
     val thread = new Thread(() => runToEnd(body, onEnd), name)
     thread.setDaemon(true)
-    locked { isGoingOn(thread) = () => true }
+    locked { isActive(thread) = () => true }
     thread.start()
   }
 
-  def haveEnded: Boolean = locked(isGoingOn.isEmpty)
+  def haveEnded: Boolean = locked(isActive.isEmpty)
 
-  /** Read or change what the threads share. Every waiting thread then checks its condition again. */
+  /** Reads or changes the shared state. Every waiting thread then checks its condition again. */
   def locked[A](body: => A): A =
     synchronized {
       try {
@@ -43,57 +43,59 @@ private[mill] final class SteppedThreads(timeLimit: FiniteDuration = 30.seconds)
       }
     }
 
-  /** Called on one of these threads: wait, at rest, until the condition is true. */
+  /** Waits until the condition is true. Call this only on one of these threads. */
   def waitUntil(condition: => Boolean): Unit =
     synchronized {
-      isGoingOn(Thread.currentThread) = () => condition
+      isActive(Thread.currentThread) = () => condition
       notifyAll()
       try {
         while (!condition) wait()
       } finally {
-        isGoingOn(Thread.currentThread) = () => true
+        isActive(Thread.currentThread) = () => true
       }
     }
 
   /**
-   * Called on the test's thread: wait until every thread is at rest. Throw the first throwable, if any, that has escaped a
-   * thread since the last call, with each later one as suppressed.
+   * Waits until every thread is idle. Call this only on the test's thread. If any thread has thrown an error since the last
+   * call, throws the first error, with the later ones as suppressed exceptions.
    *
-   * @param alsoAwaited name what else the test waits for, or give `None` once that is over
+   * @param otherActivity the name of something else to wait for, or `None` after it has finished
    * @throws java.lang.IllegalStateException if the wait takes longer than the time limit
    */
-  def awaitRest(alsoAwaited: => Option[String] = None): Unit =
+  def awaitIdle(otherActivity: => Option[String] = None): Unit =
     synchronized {
       notifyAll()
       val deadline = Deadline.now + timeLimit
-      def awaited: Iterable[String] = isGoingOn.collect { case (thread, goesOn) if goesOn() => thread.getName } ++ alsoAwaited
-      while (awaited.nonEmpty && !deadline.isOverdue()) wait(deadline.timeLeft.toMillis.max(1))
-      val thrown = escaped ++
-        Option.when(awaited.nonEmpty)(new IllegalStateException(s"the in-memory build did not come to rest: still waiting for ${ awaited.mkString(", ") }"))
-      escaped = Vector.empty
-      SteppedThreads.throwFirst(thrown)
+      def activeNames: Iterable[String] = isActive.collect { case (thread, isThreadActive) if isThreadActive() => thread.getName } ++ otherActivity
+      while (activeNames.nonEmpty && !deadline.isOverdue()) wait(deadline.timeLeft.toMillis.max(1))
+      val errors = uncaughtErrors ++
+        Option.when(activeNames.nonEmpty)(
+          new IllegalStateException(s"the in-memory build did not become idle: still waiting for ${ activeNames.mkString(", ") }")
+        )
+      uncaughtErrors = Vector.empty
+      InMemoryBuildThreads.throwFirst(errors)
     }
 
   private def runToEnd(body: => Unit, onEnd: => Unit): Unit =
     try {
       body
     } catch {
-      case thrown: Throwable => locked { escaped :+= thrown }
+      case thrown: Throwable => locked { uncaughtErrors :+= thrown }
     } finally {
       locked {
-        isGoingOn -= Thread.currentThread
+        isActive -= Thread.currentThread
         onEnd
       }
     }
 }
 
-private[mill] object SteppedThreads {
+private[mill] object InMemoryBuildThreads {
 
-  /** Throw the first of these, if any, with each later one as suppressed. */
-  def throwFirst(thrown: Seq[Throwable]): Unit =
-    thrown.headOption.foreach { first =>
-      // A throwable refuses to suppress itself.
-      thrown.filterNot(_ eq first).foreach(first.addSuppressed)
+  /** Throws the first error, if any, with the later ones as suppressed exceptions. */
+  def throwFirst(errors: Seq[Throwable]): Unit =
+    errors.headOption.foreach { first =>
+      // A throwable cannot suppress itself.
+      errors.filterNot(_ eq first).foreach(first.addSuppressed)
       throw first
     }
 }

@@ -6,8 +6,8 @@ import org.scalatest.arguments.WildcardArgument
 import org.scalatest.concurrent.Signaler
 import org.scalatest.concurrent.ThreadSignaler
 import org.scalatest.concurrent.TimeLimits.failAfter
-import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.CapturedIO
+import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.RunEvent
 import org.scalatest.consolidation.Worker
@@ -22,9 +22,9 @@ import org.scalatest.mill.InMemoryJvmTestModule.Launch
 import org.scalatest.mill.arguments.RunArguments
 import org.scalatest.mill.eventlog.EventLogReader
 import org.scalatest.mill.output.RunnerOutputCapture
-import org.scalatest.mill.workers.HaltOnFirstFailure
 import org.scalatest.mill.workers.ForkGroupLabel
 import org.scalatest.mill.workers.ForkGroupWork
+import org.scalatest.mill.workers.HaltOnFirstFailure
 import org.scalatest.mill.workers.JvmTestModuleRunner
 import org.scalatest.mill.workers.WorkPlan
 import org.scalatest.mill.workers.WorkPlanFailure
@@ -39,15 +39,16 @@ import scala.concurrent.duration.DurationInt
 /**
  * The module `core.test`, run by a `JvmTestModuleRunner` over a work plan, workers and event logs in memory.
  *
- * @param workPlan           the module's work plan, or why it does not have one. Evaluated as the runner plans the work.
- * @param launchesOf         give the launch of each worker of a fork group. Where it throws, the fork group's files cannot
- *                           be written.
+ * @param workPlan           the module's work plan, or the reason that it does not have one. Evaluated when the runner plans
+ *                           the work.
+ * @param launchesOf         returns the launch of each worker of a fork group. If it throws, the runner fails to write the
+ *                           fork group's files.
  * @param runArguments       the ScalaTest arguments of the module's runs
  * @param workerCaptured     if true, each worker runs inside the capture of its output
- * @param beforeWait         called each time the runner is about to wait for a worker to exit
- * @param haltOnFirstFailure halts `scalatest/test` at a failure of the module. Evaluated as the module runs.
- * @param afterEventAdded    called on the thread of the event log reader, just after an event is added to its run and before
- *                           the runner looks for a failure
+ * @param beforeWait         called each time, before the runner waits for a worker to exit
+ * @param haltOnFirstFailure halts `scalatest/test` if the module fails. Evaluated when the module runs.
+ * @param afterEventAdded    called on the thread of the event log reader, after an event is added to its run and before the
+ *                           runner checks for a failure
  */
 private[mill] final class InMemoryJvmTestModule(
     workPlan: => Either[WorkPlanFailure, WorkPlan],
@@ -55,7 +56,7 @@ private[mill] final class InMemoryJvmTestModule(
     runArguments: RunArguments = InMemoryJvmTestModule.unfiltered,
     workerCaptured: Boolean = true,
     beforeWait: () => Unit = () => (),
-    haltOnFirstFailure: => HaltOnFirstFailure = SampleHalt.never,
+    haltOnFirstFailure: => HaltOnFirstFailure = SampleHaltOnFirstFailure.disabled,
     afterEventAdded: RunEvent => Unit = _ => ()
 ) {
 
@@ -86,13 +87,13 @@ private[mill] final class InMemoryJvmTestModule(
       name,
       consolidation,
       InMemoryWorkPlanner,
-      _ => ProviderOfLaunches,
+      _ => LaunchedWorkerProvider,
       runArguments,
       StandardCharsets.UTF_8,
       newEventLogReader,
-      nextToExit => {
+      awaitNextExit => {
         beforeWait()
-        nextToExit()
+        awaitNextExit()
       },
       haltOnFirstFailure
     )
@@ -105,7 +106,7 @@ private[mill] final class InMemoryJvmTestModule(
     val reader = new EventLogReader(
       eventLogs.getOrElseUpdate(path, InMemoryEventLogFile()),
       addRun,
-      (run, event) => addEvent(new RunThatCallsAfterEventAdded(run), event),
+      (run, event) => addEvent(new RunWithEventCallback(run), event),
       hasExited = _ => true,
       pollInterval = 1.millis
     )
@@ -113,7 +114,7 @@ private[mill] final class InMemoryJvmTestModule(
     reader
   }
 
-  private final class RunThatCallsAfterEventAdded(run: RunResultStateBuilder) extends RunResultStateBuilder {
+  private final class RunWithEventCallback(run: RunResultStateBuilder) extends RunResultStateBuilder {
 
     export run.{add as _, *}
 
@@ -129,7 +130,7 @@ private[mill] final class InMemoryJvmTestModule(
     def plan(module: ModuleResultStateBuilder): Either[WorkPlanFailure, WorkPlan] = workPlan
   }
 
-  private object ProviderOfLaunches extends WorkerProvider {
+  private object LaunchedWorkerProvider extends WorkerProvider {
     def workersFor(work: ForkGroupWork): Seq[WorkerLauncher] =
       launchesOf(work).zipWithIndex.map((launch, index) => new InMemoryWorkerLauncher(work, index, launch))
   }

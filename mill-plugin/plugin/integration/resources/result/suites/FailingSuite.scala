@@ -4,7 +4,7 @@ import org.scalatest.funsuite.AnyFunSuite
 
 final class FailingSuite extends AnyFunSuite {
   test("fails") {
-    fail("fails as the scenario asks")
+    fail("this test always fails")
   }
 
   test("follows the failed test") {}

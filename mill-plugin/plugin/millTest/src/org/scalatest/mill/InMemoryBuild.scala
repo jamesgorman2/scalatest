@@ -17,13 +17,14 @@ import org.scalatest.mill.output.OutputCapture
 import scala.annotation.tailrec
 
 /**
- * A build of several modules in which the real `ScalatestCommand` runs without Mill's evaluator and without a forked JVM.
- * Nothing in it goes on by itself: a test runs or fails each task, and steps each test worker, in the order that it
- * chooses. Every step returns once all that follows from it is over.
+ * Runs the real `ScalatestCommand` on a build of several modules, without Mill's evaluator and without a forked JVM.
+ *
+ * Nothing runs by itself. The test runs or fails each task, and controls each test worker, in the order that it chooses.
+ * Each step returns after all its effects have finished.
  */
 private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Seq[InMemoryTestModule]) {
 
-  val threads: SteppedThreads = new SteppedThreads
+  val threads: InMemoryBuildThreads = new InMemoryBuildThreads
 
   private val console: MillsConsole = new MillsConsole
 
@@ -33,15 +34,14 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
 
   private var hasStarted: Boolean = false
 
-  private var outcome: Option[Either[ScalatestCommandException, Unit]] = None
+  private var commandResult: Option[Either[ScalatestCommandException, Unit]] = None
 
-  /** Start `scalatest/test` with the arguments that a user types after it. */
   def startScalatestTest(arguments: String*): Unit = {
     val (consolidationArguments, testArguments) = parsed(arguments)
     startScalatestTest(consolidationArguments, testArguments)
   }
 
-  /** Start `scalatest/test`, which then waits for the test to run the check of each selected module. */
+  /** Starts `scalatest/test`, which then waits for the test to run the check of each selected module. */
   def startScalatestTest(consolidationArguments: ConsolidationArguments, testArguments: Arguments.Parsed): Unit = {
     require(!hasStarted, "scalatest/test has already started")
     hasStarted = true
@@ -49,7 +49,7 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
     os.makeDir.all(outputRoot)
     val command = new ScalatestCommand(
       buildTool = BuildTool("Mill", "1.3.1"),
-      createModuleResolver = settings => selectedModulesOf(_, settings),
+      createModuleResolver = settings => selectModules(_, settings),
       taskEvaluator = evaluator,
       now = () => Instant.EPOCH,
       outputCapture = new OutputCapture(console.log, StandardCharsets.UTF_8),
@@ -57,41 +57,37 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
       moduleTestOutputRoot = outputRoot
     )
     threads.start("in-memory scalatest/test") {
-      val ended = command.run(consolidationArguments, testArguments)
-      threads.locked { outcome = Some(ended) }
+      val result = command.run(consolidationArguments, testArguments)
+      threads.locked { commandResult = Some(result) }
     }
-    threads.awaitRest()
+    threads.awaitIdle()
   }
 
-  /** A module that `scalatest/test` is running on. */
   def selectedModule(name: ModuleName): InMemorySelectedModule =
     threads.locked(selectedModules).find(_.name == name).getOrElse(throw new IllegalArgumentException(s"scalatest/test is not running on ${ name.value }"))
 
   def hasWritten(file: os.SubPath): Boolean = os.exists(workspace / file)
 
-  /** The root of the JSON output that `scalatest/test` has written to the file of an `-fJ`. */
+  /** Reads the JSON output that `scalatest/test` wrote to the file. */
   def jsonRoot(file: os.SubPath): JsonOutputRoot = JsonOutputRoot.read(os.read(workspace / file))
 
-  /** Run a task that is held, until it ends or waits for a test worker. */
+  /** Runs a waiting task until it ends or waits for a test worker. */
   def run(task: Task[?]): Unit = evaluator.run(task)
 
-  /** Fail a task that has not run, such as the compile of a module whose tests are held. */
+  /** Fails a task that has not run, such as the compile of a module whose tests have not started. */
   def fail(task: Task[?], error: String): Unit = evaluator.fail(task, error)
 
-  /**
-   * Run the task of a module's tests, which is held, then start the module's first test worker and that worker's first
-   * test class. Give the worker.
-   */
+  /** Starts the module's tests, its first test worker and that worker's first test class. Returns the worker. */
   def startFirstTestClass(module: ModuleName): InMemoryTestWorker = {
     val worker = launchTestWorkers(module).head
     startTestClassIn(worker)
     worker
   }
 
-  /** Run the task of a module's tests, which is held, then start each of the module's test workers and a test class in it. */
+  /** Starts the module's tests, then each of its test workers and one test class in each worker. */
   def startTestClassInEachWorker(module: ModuleName): Unit = launchTestWorkers(module).foreach(startTestClassIn)
 
-  /** Run the task of a module's tests, which is held. Give the test workers that it launches, none of which has started. */
+  /** Starts the module's tests. Returns the test workers that this launches. They do not start until the test starts them. */
   def launchTestWorkers(module: ModuleName): Seq[InMemoryTestWorker] = {
     val selected = selectedModule(module)
     run(selected.testRun)
@@ -103,36 +99,31 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
     worker.fail(worker.startNextTest())
   }
 
-  /**
-   * Run each check that is held, in the order in which `scalatest/test` gives them. Do not call it once every check has
-   * run: the tasks held then are the modules' tests, and it would run them.
-   */
-  def runChecks(): Unit = evaluator.heldTasks.foreach(evaluator.run)
+  /** Runs the check of each selected module. Do not call this after the checks, because it would run the modules' tests. */
+  def runChecks(): Unit = evaluator.waitingTasks.foreach(evaluator.run)
 
-  /**
-   * Let everything that is left run: first each held task, then each test worker. Every test that then runs succeeds.
-   */
+  /** Runs everything that is left: each waiting task, then each test worker. Every test that runs succeeds. */
   @tailrec
   def finish(): CommandRun =
-    threads.locked(outcome) match {
-      case Some(ended) =>
-        CommandRun(ended.left.map(_.message), console.stdoutLines.mkString("\n"), console.stderrLines.mkString("\n"))
+    threads.locked(commandResult) match {
+      case Some(result) =>
+        CommandRun(result.left.map(_.message), console.stdoutLines.mkString("\n"), console.stderrLines.mkString("\n"))
       case None =>
-        val step = nextStep(_.runToEnd()).getOrElse(throw nothingLeftToRun)
+        val step = nextStep(_.runToEnd()).getOrElse(throw nothingLeftToRunError)
         step()
         finish()
     }
 
   /**
-   * End `scalatest/test`, so that none of its threads outlives the test. Go on after an error until nothing is left. Give
-   * each error, in order.
+   * Ends `scalatest/test`, so that its threads do not outlive the test. It continues after an error. Returns the errors, in
+   * order.
    */
   @tailrec
   private def close(errors: Vector[Throwable] = Vector.empty): Seq[Throwable] =
-    // Each step takes its task or its worker from what is left even where it throws, so this always ends.
+    // Each step removes a task or a worker from those that are left, even if the step throws, so this always ends.
     nextStep(_.exitNow()) match {
       case Some(step) => close(errors ++ InMemoryBuild.resultOf(step()).left.toOption)
-      case None => errors ++ Option.unless(threads.haveEnded)(nothingLeftToRun)
+      case None => errors ++ Option.unless(threads.haveEnded)(nothingLeftToRunError)
     }
 
   private def startTestClassIn(worker: InMemoryTestWorker): Unit = {
@@ -144,16 +135,16 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
     PluginArgumentParser.default.parse(arguments).fold(throw _, identity)
 
   private def nextStep(endWorker: InMemoryTestWorker => Unit): Option[() => Unit] =
-    evaluator.heldTasks.headOption
+    evaluator.waitingTasks.headOption
       .map(task => () => evaluator.run(task))
-      .orElse(testWorkersLeft.headOption.map(worker => () => endWorker(worker)))
+      .orElse(remainingTestWorkers.headOption.map(worker => () => endWorker(worker)))
 
-  private def testWorkersLeft: Seq[InMemoryTestWorker] = threads.locked(selectedModules).flatMap(_.testWorkers).filterNot(_.hasExited)
+  private def remainingTestWorkers: Seq[InMemoryTestWorker] = threads.locked(selectedModules).flatMap(_.testWorkers).filterNot(_.hasExited)
 
-  private def nothingLeftToRun: IllegalStateException =
+  private def nothingLeftToRunError: IllegalStateException =
     new IllegalStateException("scalatest/test has not ended, and no task or test worker is left to run")
 
-  private def selectedModulesOf(selector: ModuleSelectorArgument, settings: SelectedModule.Settings): Either[ModuleSelectorFailure, Seq[SelectedModule]] = {
+  private def selectModules(selector: ModuleSelectorArgument, settings: SelectedModule.Settings): Either[ModuleSelectorFailure, Seq[SelectedModule]] = {
     val selected = modules.filter(_.name.value == selector.toString).map(new InMemorySelectedModule(_, settings, threads))
     threads.locked { selectedModules ++= selected }
     Either.cond(selected.nonEmpty, selected, ModuleSelectorFailure.NoTestModule(selector))
@@ -166,15 +157,15 @@ private[mill] final class InMemoryBuild private (workspace: os.Path, modules: Se
 private[mill] object InMemoryBuild {
 
   /**
-   * Run `test` on a new build, then close the build and delete its files. Throw the test's own failure or, where it has
-   * none, the first error of closing the build, with each later error as suppressed.
+   * Runs `test` on a new build, then closes the build and deletes its files. If the test fails, throws the test's failure.
+   * Otherwise, throws the first error from closing the build. Later errors are suppressed exceptions of the one thrown.
    */
   def within[A](modules: InMemoryTestModule*)(test: InMemoryBuild => A): A =
     TemporaryFolder.within("in-memory-build-") { workspace =>
       val build = new InMemoryBuild(workspace, modules)
-      // `Using.resource` would throw a fatal error of closing the build in place of the test's own failure.
+      // If closing the build threw a fatal error, `Using.resource` would throw that error instead of the test's failure.
       val result = resultOf(test(build))
-      SteppedThreads.throwFirst(result.left.toSeq ++ build.close())
+      InMemoryBuildThreads.throwFirst(result.left.toSeq ++ build.close())
       result.fold(throw _, identity)
     }
 

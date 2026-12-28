@@ -9,14 +9,14 @@ import org.scalatest.wordspec.AnyWordSpec
 
 final class FailFastEvaluatorSpec extends AnyWordSpec with should.Matchers {
 
-  private def resultOfTheTaskAfterTheFailedOne(evaluator: Evaluator, build: BuildWithATaskPerOutcome): TaskResult[Int] =
+  private def resultOfTaskAfterFailure(evaluator: Evaluator, build: BuildWithATaskPerOutcome): TaskResult[Int] =
     MillTaskEvaluator.evaluate(evaluator, Seq(build.failing, build.succeeding), Logger.DummyLogger).toTry.get.typedResultOf(build.succeeding)
 
   "An evaluator with fail-fast on, from one that keeps going" should {
     "not run a task dispatched after another fails" in {
       SampleBuild.within(new BuildWithATaskPerOutcome(_)) { build =>
         build.withEvaluator(failFast = false, threads = 1) { keepsGoing =>
-          resultOfTheTaskAfterTheFailedOne(FailFastEvaluator.from(keepsGoing, failFast = true), build) shouldBe TaskResult.NotRun
+          resultOfTaskAfterFailure(FailFastEvaluator.from(keepsGoing, failFast = true), build) shouldBe TaskResult.NotRun
         }
       }
     }
@@ -26,7 +26,7 @@ final class FailFastEvaluatorSpec extends AnyWordSpec with should.Matchers {
     "run a task dispatched after another fails" in {
       SampleBuild.within(new BuildWithATaskPerOutcome(_)) { build =>
         build.withEvaluator(failFast = true, threads = 1) { failsFast =>
-          resultOfTheTaskAfterTheFailedOne(FailFastEvaluator.from(failsFast, failFast = false), build) shouldBe TaskResult.Succeeded(1)
+          resultOfTaskAfterFailure(FailFastEvaluator.from(failsFast, failFast = false), build) shouldBe TaskResult.Succeeded(1)
         }
       }
     }
@@ -35,7 +35,7 @@ final class FailFastEvaluatorSpec extends AnyWordSpec with should.Matchers {
       SampleBuild.within(new BuildWithATaskPerOutcome(_)) { build =>
         build.withEvaluator(failFast = true, threads = 1) { failsFast =>
           val proxy = new EvaluatorProxy(() => new EvaluatorProxy(() => failsFast))
-          resultOfTheTaskAfterTheFailedOne(FailFastEvaluator.from(proxy, failFast = false), build) shouldBe TaskResult.Succeeded(1)
+          resultOfTaskAfterFailure(FailFastEvaluator.from(proxy, failFast = false), build) shouldBe TaskResult.Succeeded(1)
         }
       }
     }

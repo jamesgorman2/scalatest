@@ -34,14 +34,14 @@ final class SelectedModulesSpec extends AnyFreeSpec with should.Matchers {
 
   private val utilTest: ModuleName = ModuleName("util.test")
 
-  private val notRunBecauseOfARootFailure: Seq[String] = Seq("the tests did not run, because of a failure attached to the root")
+  private val causedByRootFailure: Seq[String] = Seq("the tests did not run, because of a failure attached to the root")
 
   private def failuresOf(modules: Seq[ModuleResultState]): Seq[(ModuleName, Seq[String])] = modules.map(module => module.name -> module.attachments.failures)
 
-  private def notRun(modules: Seq[ModuleResultState]): Seq[ModuleName] =
+  private def modulesNotRun(modules: Seq[ModuleResultState]): Seq[ModuleName] =
     modules.filter(_.outcome.contains(NodeResultState.NotRun(NotRunReason.HaltOnFailure))).map(_.name)
 
-  /** Run the tests of the selected modules one after another, and give the result and each module's state. */
+  /** Runs the tests of the selected modules one after another. Returns the result and the state of each module. */
   private def run(
       build: os.Path => SampleBuild,
       selectors: Seq[String],
@@ -76,8 +76,8 @@ final class SelectedModulesSpec extends AnyFreeSpec with should.Matchers {
   }
 
   "Selected modules that halt on a failure" - {
-    "where a module's check fails" - {
-      "still check the next module, and end a runnable module as not run" in {
+    "if a module's check fails," - {
+      "still check the next module, and end a module that can run as not run" in {
         val (result, modules) = run(new BuildWhoseLibAndUtilTestChecksFail(_), Seq("__.test"), haltOnFailure = true)
         result shouldBe Right(())
         failuresOf(modules) shouldBe Seq(
@@ -85,25 +85,25 @@ final class SelectedModulesSpec extends AnyFreeSpec with should.Matchers {
           libTest -> Seq("lib.test.testArgsDefault the arguments of lib.test are lost"),
           utilTest -> Seq("util.test.testArgsDefault the arguments of util.test are lost")
         )
-        notRun(modules) shouldBe Seq(appTest)
+        modulesNotRun(modules) shouldBe Seq(appTest)
       }
     }
 
-    "where a module's run fails" - {
+    "if a module's run fails," - {
       "do not start the next module's tests, and end that module as not run" in {
         val (result, modules) = run(new BuildWhoseAppTestCompileFails(_), Seq("__.test"), haltOnFailure = true)
         result shouldBe Right(())
         failuresOf(modules) shouldBe Seq(appTest -> Seq("app.test.compile the disk is full"), libTest -> Nil)
-        notRun(modules) shouldBe Seq(libTest)
+        modulesNotRun(modules) shouldBe Seq(libTest)
       }
     }
 
-    "where a task throws a fatal error and then another module's run fails" - {
-      "give each module whose tests never started a failure that names the root, and end none as not run" in {
+    "if a task throws a fatal error and then another module's run fails," - {
+      "fail each module whose tests did not start, because of the root's failure, and do not end any module as not run" in {
         val (result, modules) = run(new BuildWhoseAppTestCompileRunsOutOfMemory(_), Seq("__.test"), haltOnFailure = true)
         result shouldBe Right(())
-        failuresOf(modules) shouldBe Seq(appTest, libTest, utilTest).map(_ -> notRunBecauseOfARootFailure)
-        notRun(modules) shouldBe empty
+        failuresOf(modules) shouldBe Seq(appTest, libTest, utilTest).map(_ -> causedByRootFailure)
+        modulesNotRun(modules) shouldBe empty
       }
     }
   }

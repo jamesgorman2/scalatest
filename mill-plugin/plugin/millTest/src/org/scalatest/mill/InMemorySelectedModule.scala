@@ -20,12 +20,10 @@ import org.scalatest.mill.workers.WorkPlan
 import org.scalatest.mill.workers.WorkerProvider
 
 /**
- * A test class, which runs its tests, then its scopes, then its nested suites.
+ * A test class that runs its tests, then its scopes, then its nested suites.
  *
- * @param tests   the names of the class's tests outside the scopes, in order. The test that steps a worker decides how each
- *                one ends.
- * @param wrapper the class name of the wrapper suite that runs the class's tests, where the class has the annotation
- *                `WrapWith`
+ * @param tests   the names of the tests that are not in a scope, in order
+ * @param wrapper the class name of the wrapper suite that runs the class's tests, if the class has the annotation `WrapWith`
  */
 private[mill] final case class InMemoryTestClass(
     name: TestClassName,
@@ -39,11 +37,11 @@ private[mill] final case class InMemoryTestClass(
  * A JVM test module of an in-memory build.
  *
  * @param forkGroups              the test classes of each of the module's fork groups
- * @param jobs                    the most test workers that a fork group has. A module that sets `testBatchFrameworkTasks`
- *                                has one for each fork group.
- * @param testBatchFrameworkTasks whether each worker is given all its test classes at once, or takes them one at a time
- * @param discoveryError          what test discovery throws, if anything
- * @param scalaTestDependency     the ScalaTest that the module depends on
+ * @param jobs                    the maximum number of test workers for each fork group. If `testBatchFrameworkTasks` is
+ *                                true, each fork group has exactly one.
+ * @param testBatchFrameworkTasks if true, each worker receives all its test classes at once. Otherwise, it takes them one at a
+ *                                time.
+ * @param discoveryError          the error that test discovery throws, if any
  */
 private[mill] final case class InMemoryTestModule(
     name: ModuleName,
@@ -60,8 +58,8 @@ private[mill] object InMemoryTestModule {
     InMemoryTestModule(name, forkGroups = Seq(Seq(InMemoryTestClass(testClass, tests = Seq("the first test", "the second test").map(TestName(_))))))
 }
 
-/** A module of an in-memory build that `scalatest/test` is running on, with the tasks and test workers that a test steps. */
-private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, settings: SelectedModule.Settings, threads: SteppedThreads)
+/** A selected module of an in-memory build. The test controls its tasks and its test workers. */
+private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, settings: SelectedModule.Settings, threads: InMemoryBuildThreads)
     extends SelectedModule {
 
   val name: ModuleName = module.name
@@ -85,14 +83,14 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
 
   private var workers: Vector[InMemoryTestWorker] = Vector.empty
 
-  private var exitsToRecord: Int = 0
+  private var unrecordedExits: Int = 0
 
   def hasCompiled: Boolean = threads.locked(isCompiled)
 
-  /** The task that runs the module's tests. It exists once the checks have found that the module can run. */
+  /** The task that runs the module's tests. It exists only after the checks find that the module can run. */
   def testRun: Task[Unit] = threads.locked(latestTestRun).getOrElse(throw new IllegalStateException(s"${ name.value } has no task that runs its tests"))
 
-  /** The module's test workers, by fork group and then by index. There are none until `testRun` has launched them. */
+  /** The module's test workers, ordered by fork group and then by index. Empty until `testRun` launches them. */
   def testWorkers: Seq[InMemoryTestWorker] = threads.locked(workers)
 
   def testClassesStarted: Seq[TestClassName] = testWorkers.flatMap(_.testClassesStarted)
@@ -135,12 +133,12 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
       workerCharset = StandardCharsets.UTF_8,
       eventLogReader = (file, addRun, addEvent) => {
         val worker = workerIn(file / os.up)
-        worker.eventLog.reader(addRun, hasExited = () => worker.hasExited, addEvent)
+        worker.eventLog.newReader(addRun, hasExited = () => worker.hasExited, addEvent)
       },
-      awaitExit = nextToExit => {
-        threads.waitUntil(exitsToRecord > 0)
-        threads.locked { exitsToRecord -= 1 }
-        nextToExit()
+      awaitExit = awaitNextExit => {
+        threads.waitUntil(unrecordedExits > 0)
+        threads.locked { unrecordedExits -= 1 }
+        awaitNextExit()
       },
       haltOnFirstFailure = haltOnFirstFailure
     ).run()
@@ -150,18 +148,18 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
   private def workPlan: WorkPlan = InMemoryWorkerProvider.planOf(module.forkGroups.map(_.map(_.name)))
 
   private def workerProviderFor(plan: WorkPlan, moduleDirectory: os.Path): WorkerProvider =
-    if (module.testBatchFrameworkTasks) new InMemoryWorkerProvider.Batch(moduleDirectory, newWorker)
-    else new InMemoryWorkerProvider.Queue(plan, moduleDirectory, module.jobs, newWorker)
+    if (module.testBatchFrameworkTasks) new InMemoryWorkerProvider.Batch(moduleDirectory, createWorker)
+    else new InMemoryWorkerProvider.Queue(plan, moduleDirectory, module.jobs, createWorker)
 
-  private def newWorker(id: Worker, workerDirectory: os.Path, source: TestClassSource): InMemoryTestWorker = {
+  private def createWorker(id: Worker, workerDirectory: os.Path, source: TestClassSource): InMemoryTestWorker = {
     val worker = new InMemoryTestWorker(
       id,
       workerDirectory,
       source,
       testClassNamed,
-      haltsOnFailure = settings.haltOnFailure,
+      haltOnFailure = settings.haltOnFailure,
       threads,
-      onExit = () => threads.locked { exitsToRecord += 1 }
+      onExit = () => threads.locked { unrecordedExits += 1 }
     )
     threads.locked { workers :+= worker }
     worker

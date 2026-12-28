@@ -17,7 +17,7 @@ import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.DiscoveringJvmWorker
 import org.scalatest.mill.SampleBuild
-import org.scalatest.mill.SampleHalt
+import org.scalatest.mill.SampleHaltOnFirstFailure
 import org.scalatest.mill.SampleModule
 import org.scalatest.mill.SampleSelectedModule
 import org.scalatest.mill.SampleSuite
@@ -28,10 +28,10 @@ import org.scalatest.mill.evaluation.MillTaskEvaluator
 final class SelectedModuleSpec extends AnyFreeSpec with should.Matchers {
 
   "The task that runs a selected module's tests" - {
-    "lays out the queues in the module directory" in {
-      // Halting after the first check for a halt, and before the queue is laid out, leaves the class in the queue and starts
-      // no process.
-      val haltOnFirstFailure = SampleHalt.atFirstFailure()
+    "creates the queues in the module directory" in {
+      // `scalatest/test` halts after the task has first checked for that, and before the task creates the queue. The class
+      // therefore stays in the queue, and no process starts.
+      val haltOnFirstFailure = SampleHaltOnFirstFailure.enabled()
       SampleBuild.within(new BuildWithOneSuite(_, onDiscovery = () => haltOnFirstFailure.halt())) { build =>
         build.withEvaluator() { evaluator =>
           val taskEvaluator = new MillTaskEvaluator(evaluator)
@@ -44,15 +44,15 @@ final class SelectedModuleSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where `scalatest/test` has halted before the task starts" - {
+    "if `scalatest/test` has halted before the task starts," - {
       "ends the module as not run" in {
-        // Discovery throws, so a task that ignored the halt would fail the module without starting a process.
+        // Test discovery throws, so if the task did not check that `scalatest/test` had halted, the module would fail.
         SampleBuild.within(new BuildWhoseLibTestDiscoveryThrows(_)) { build =>
           val consolidation = SelectedModulesConsolidation.start(Nil)
           build.withEvaluator() { evaluator =>
             val taskEvaluator = new MillTaskEvaluator(evaluator)
             val testRun =
-              SampleSelectedModule.readyToRun(build.lib.test, build.workspace, taskEvaluator).testRun(consolidation, SampleHalt.alreadyHalted)
+              SampleSelectedModule.readyToRun(build.lib.test, build.workspace, taskEvaluator).testRun(consolidation, SampleHaltOnFirstFailure.alreadyHalted)
             taskEvaluator.evaluate(Seq(testRun), Logger.DummyLogger, onTaskFailure = None)
           }
 
@@ -64,7 +64,7 @@ final class SelectedModuleSpec extends AnyFreeSpec with should.Matchers {
   }
 }
 
-/** @param onDiscovery called as `scalatest/test` discovers the tests of `lib.test` */
+/** @param onDiscovery called when `scalatest/test` discovers the tests of `lib.test` */
 private final class BuildWithOneSuite(workspace: os.Path, onDiscovery: () => Unit) extends SampleBuild(workspace) {
 
   object lib extends SampleModule {

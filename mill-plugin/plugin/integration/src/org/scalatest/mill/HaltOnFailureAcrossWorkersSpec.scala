@@ -9,24 +9,24 @@ import org.scalatest.mill.tags.Workers
 @Workers
 final class HaltOnFailureAcrossWorkersSpec extends AnyFreeSpec with should.Matchers with ResultFixture {
 
-  // This many workers run at once, so two or more can take classes from one fork group's queue.
+  // Mill can run this many workers at once, so several workers can take classes from the same fork group's queue.
   private val jobs: Int = 3
 
   private val failingClass: String = "samples.FailingSuite"
 
-  // After its first class, a worker takes classes in order of name. These come before the failing class in that order,
-  // so the worker that takes the failing class has usually run another class before it. On Windows a worker takes its
-  // first class in that order too, so there is one of these for each worker to take first.
+  // After its first class, a worker takes classes in order of name. These classes come before the failing class, so a
+  // worker has usually run another class before it takes the failing class. On Windows, a worker also takes its first class
+  // in order of name, so there is one of these classes for each worker.
   private val earlySlowClasses: Seq[String] = (1 to jobs).map(number => s"samples.EarlySlowSuite$number")
 
-  // At least one of SlowSuite01 to SlowSuite06 is still waiting at the failure, because at most five have started.
-  // Each of the three workers can start one as its first class. Once a worker takes the failing class, each of the
-  // other two can start one more, which lasts until the queue is empty.
-  private val forkGroupOfTheFailingClass: Seq[String] = (earlySlowClasses :+ failingClass) ++ slowClasses(1 to 6)
+  // At most five of the classes SlowSuite01 to SlowSuite06 start before the failure, so at least one is still waiting. Each
+  // of the three workers can start one as its first class. After a worker takes the failing class, each of the other two
+  // workers can start one more, which runs until the queue is empty.
+  private val forkGroupWithFailingClass: Seq[String] = (earlySlowClasses :+ failingClass) ++ slowClasses(1 to 6)
 
-  // The worker that sees the failure takes no class from this fork group, so only `scalatest/test` can keep one of its
-  // classes from running. At most three of the four start before the failure, one in each worker, because each lasts
-  // until the queue is empty. So at least one is still waiting then.
+  // The worker in which the test fails does not take classes from this fork group, so only `scalatest/test` can stop these
+  // classes from running. At most three of the four start before the failure, one in each worker, because each one runs
+  // until the queue is empty. At least one is therefore still waiting.
   private val otherForkGroup: Seq[String] = slowClasses(7 to 10)
 
   private def slowClasses(numbers: Range): Seq[String] = numbers.map(number => f"samples.SlowSuite$number%02d")
@@ -37,10 +37,10 @@ final class HaltOnFailureAcrossWorkersSpec extends AnyFreeSpec with should.Match
   }
 
   "scalatest/test --halt-on-failure" - {
-    "stops the worker whose test fails, and leaves test classes of each fork group not run" in {
+    "stops the worker in which a test fails, and does not run the waiting test classes of any fork group" in {
       val (result, json) = sharedResultBuild.use { build =>
         build.addSuites("FailingSuite", "SlowSuites")
-        build.addToTestModule("def testParallelism = true", testForkGrouping(forkGroupOfTheFailingClass, otherForkGroup))
+        build.addToTestModule("def testParallelism = true", testForkGrouping(forkGroupWithFailingClass, otherForkGroup))
         build.resultAndJsonOutput(
           build.runScalatestTestWithMillArguments(FixtureBuild.jobsArguments(jobs))(
             "core.test",
@@ -58,11 +58,11 @@ final class HaltOnFailureAcrossWorkersSpec extends AnyFreeSpec with should.Match
           runs.flatMap(_.contents).flatMap(_.nodes).filter(_.outcome.exists(Set("failed", "aborted"))).map(_.name).distinct shouldBe Seq("fails")
         }
 
-        // Mill's queue can give one class to several workers on Windows.
-        val runsOfTheFailingClass = runs.filter(_.contents.exists(_.className == failingClass))
+        // On Windows, several workers can take the same class from Mill's queue.
+        val runsOfFailingClass = runs.filter(_.contents.exists(_.className == failingClass))
         withClue("each run of the failing class: ") {
-          runsOfTheFailingClass should not be empty
-          runsOfTheFailingClass.foreach { run =>
+          runsOfFailingClass should not be empty
+          runsOfFailingClass.foreach { run =>
             val (failingSuites, otherSuites) = run.contents.partition(_.className == failingClass)
             failingSuites should have size 1
             val failingSuite = failingSuites.head
@@ -74,20 +74,20 @@ final class HaltOnFailureAcrossWorkersSpec extends AnyFreeSpec with should.Match
           }
         }
 
-        Seq(forkGroupOfTheFailingClass, otherForkGroup).foreach { testClasses =>
-          withClue(s"the test classes not run, of the fork group ${testClasses.mkString(", ")}: ") {
+        Seq(forkGroupWithFailingClass, otherForkGroup).foreach { testClasses =>
+          withClue(s"the test classes that did not run, in the fork group ${testClasses.mkString(", ")}: ") {
             testClasses.intersect(testClassesNotRun) should not be empty
           }
         }
 
-        (forkGroupOfTheFailingClass ++ otherForkGroup).foreach { testClass =>
+        (forkGroupWithFailingClass ++ otherForkGroup).foreach { testClass =>
           val runCount = runs.count(_.contents.exists(_.className == testClass))
-          withClue(s"the times that $testClass, which is in $runCount runs, is shown as not run: ") {
+          withClue(s"the number of times that $testClass, which is in $runCount runs, is shown as not run: ") {
             testClassesNotRun.count(_ == testClass) shouldBe (if (runCount > 0) 0 else 1)
           }
         }
 
-        withClue("the outcomes of the runs that neither completed nor stopped: ") {
+        withClue("the outcomes of the runs, other than completed and stopped: ") {
           runs.flatMap(_.outcome).filter(_ != "stopped") shouldBe empty
         }
       }

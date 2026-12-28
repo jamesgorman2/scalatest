@@ -6,7 +6,7 @@ import org.scalatest.events.TestName
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 
-final class HaltOnFailureJourneySpec extends AnyFreeSpec with JourneyKeywords with should.Matchers with HaltingInMemoryBuild {
+final class HaltOnFailureJourneySpec extends AnyFreeSpec with JourneyKeywords with should.Matchers with HaltOnFailureFixture {
 
   private val ledger: TestClassName = TestClassName("core.LedgerSpec")
 
@@ -28,7 +28,7 @@ final class HaltOnFailureJourneySpec extends AnyFreeSpec with JourneyKeywords wi
 
   private def priyaRunsScalatestTest(build: InMemoryBuild): Unit = {
     Step("Priya runs `scalatest/test` on all three modules, halting on failure")
-    startAndHoldTestRuns(build, Seq(coreTest, apiTest, webTest))
+    startAndRunChecks(build, Seq(coreTest, apiTest, webTest))
   }
 
   private def webTestHasNotStarted(build: InMemoryBuild): Unit = {
@@ -68,7 +68,7 @@ final class HaltOnFailureJourneySpec extends AnyFreeSpec with JourneyKeywords wi
 
       Step("The running test class of `core.test` should start no further tests")
       val run = build.finish()
-      val output = build.jsonRoot(report)
+      val output = build.jsonRoot(jsonReport)
       output.testNode("closes the ledger").holds("startedAt") shouldBe false
 
       Step("The running test class of `api.test` should finish")
@@ -117,7 +117,7 @@ final class HaltOnFailureJourneySpec extends AnyFreeSpec with JourneyKeywords wi
 
       Step("The running test class of `core.test` should finish")
       val run = build.finish()
-      val output = build.jsonRoot(report)
+      val output = build.jsonRoot(jsonReport)
       output.moduleNode(coreTest.name).suiteNode(ledger).hasCompleted shouldBe true
 
       Step("The waiting test class of `core.test` should not start")

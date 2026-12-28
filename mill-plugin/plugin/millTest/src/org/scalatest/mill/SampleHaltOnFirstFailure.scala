@@ -2,16 +2,16 @@ package org.scalatest.mill
 
 import org.scalatest.mill.workers.HaltOnFirstFailure
 
-/** The `HaltOnFirstFailure` of a test that does not drain Mill's queues. */
-private[mill] object SampleHalt {
+/** Creates a `HaltOnFirstFailure` for a test that does not drain Mill's queues. */
+private[mill] object SampleHaltOnFirstFailure {
 
-  /** @param onHalt called as `scalatest/test` halts, in place of the drain of the queues */
-  def atFirstFailure(onHalt: () => Unit = () => ()): HaltOnFirstFailure = new HaltOnFirstFailure(haltOnFailure = true, drainQueues = onHalt, onDrainError = throw _)
+  /** @param onHalt called when `scalatest/test` halts, instead of draining the queues */
+  def enabled(onHalt: () => Unit = () => ()): HaltOnFirstFailure = new HaltOnFirstFailure(haltOnFailure = true, drainQueues = onHalt, onDrainError = throw _)
 
-  def never: HaltOnFirstFailure = new HaltOnFirstFailure(haltOnFailure = false, drainQueues = () => (), onDrainError = throw _)
+  def disabled: HaltOnFirstFailure = new HaltOnFirstFailure(haltOnFailure = false, drainQueues = () => (), onDrainError = throw _)
 
   def alreadyHalted: HaltOnFirstFailure = {
-    val haltOnFirstFailure = atFirstFailure()
+    val haltOnFirstFailure = enabled()
     haltOnFirstFailure.halt()
     haltOnFirstFailure
   }

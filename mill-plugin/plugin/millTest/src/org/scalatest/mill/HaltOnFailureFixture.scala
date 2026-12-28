@@ -1,29 +1,24 @@
 package org.scalatest.mill
 
-/** Runs `scalatest/test`, halting on failure, on an in-memory build. */
-private[mill] trait HaltingInMemoryBuild {
+/** Runs `scalatest/test --halt-on-failure` on an in-memory build. */
+private[mill] trait HaltOnFailureFixture {
 
-  /** The file of the JSON output. */
-  protected val report: os.SubPath = os.sub / "report.json"
+  protected val jsonReport: os.SubPath = os.sub / "report.json"
 
-  /**
-   * Give the test a build of the modules, in which `startAndHoldTestRuns` has been called on all of them.
-   *
-   * @param testArguments as in `startAndHoldTestRuns`
-   */
-  protected def withHeldTestRunsOf[A](modules: Seq[InMemoryTestModule], testArguments: Seq[String] = Nil)(test: InMemoryBuild => A): A =
+  /** Runs `test` on a build of the modules after [[startAndRunChecks]]. */
+  protected def withCheckedModules[A](modules: Seq[InMemoryTestModule], testArguments: Seq[String] = Nil)(test: InMemoryBuild => A): A =
     InMemoryBuild.within(modules*) { build =>
-      startAndHoldTestRuns(build, modules, testArguments)
+      startAndRunChecks(build, modules, testArguments)
       test(build)
     }
 
   /**
-   * Start `scalatest/test` on the modules and check them, then hold the task that runs each one's tests.
+   * Starts `scalatest/test` on the modules and runs their checks. It does not start the modules' tests.
    *
-   * @param testArguments the `--` that the user types after the module selectors, and what follows it
+   * @param testArguments the `--` that comes after the module selectors, and the arguments after it
    */
-  protected def startAndHoldTestRuns(build: InMemoryBuild, modules: Seq[InMemoryTestModule], testArguments: Seq[String] = Nil): Unit = {
-    build.startScalatestTest(modules.map(_.name.value) ++ Seq("--halt-on-failure", "-fJ", report.toString) ++ testArguments*)
+  protected def startAndRunChecks(build: InMemoryBuild, modules: Seq[InMemoryTestModule], testArguments: Seq[String] = Nil): Unit = {
+    build.startScalatestTest(modules.map(_.name.value) ++ Seq("--halt-on-failure", "-fJ", jsonReport.toString) ++ testArguments*)
     build.runChecks()
   }
 }

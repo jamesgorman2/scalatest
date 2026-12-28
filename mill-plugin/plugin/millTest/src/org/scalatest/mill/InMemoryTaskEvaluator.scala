@@ -14,89 +14,89 @@ import scala.collection.mutable
 import scala.util.control.NonFatal
 
 /**
- * Evaluates tasks without Mill. Each task of an evaluation is held until the test runs it or fails it, so the test chooses
- * the order. It goes on after a task fails, whether or not `onTaskFailure` is given.
+ * Evaluates tasks without Mill. Each task waits until the test runs it or fails it, so the test chooses the order. The
+ * evaluation continues after a task fails, even if `onTaskFailure` is defined.
  *
  * @param dest   the `Task.dest` of every task
- * @param nameOf give a task's name, or `None` if it is anonymous
+ * @param nameOf returns the name of a task, or `None` if the task is anonymous
  */
-private[mill] final class InMemoryTaskEvaluator(threads: SteppedThreads, dest: os.Path, nameOf: Task[?] => Option[TaskName]) extends TaskEvaluator {
+private[mill] final class InMemoryTaskEvaluator(threads: InMemoryBuildThreads, dest: os.Path, nameOf: Task[?] => Option[TaskName]) extends TaskEvaluator {
 
-  private var latest: Option[Evaluation] = None
+  private var latestEvaluation: Option[Evaluation] = None
 
   def evaluate[T](tasks: Seq[Task[T]], logger: Logger, onTaskFailure: Option[() => Unit]): Either[Throwable, EvaluatedTasks[Task[?]]] = {
     val evaluation = new Evaluation(tasks, logger, onTaskFailure)
-    threads.locked { latest = Some(evaluation) }
+    threads.locked { latestEvaluation = Some(evaluation) }
     evaluation.awaitEnd()
   }
 
-  /** The tasks of the latest evaluation that are still held, in the order given. */
-  def heldTasks: Seq[Task[?]] = threads.locked(latest.toSeq.flatMap(_.held))
+  /** The tasks of the latest evaluation that the test has not run or failed, in the order given. */
+  def waitingTasks: Seq[Task[?]] = threads.locked(latestEvaluation.toSeq.flatMap(_.waiting))
 
-  /** Run a held task, after each task upstream of it that has not run, until it ends or waits for the test. */
+  /** Runs a waiting task until it ends or waits for the test. The tasks that it depends on run first, if they have not run. */
   def run(task: Task[?]): Unit = step(_.run(task))
 
   /**
-   * End a task as failed without running it. It is a held task, or is upstream of one and has not run. Each held task
-   * downstream of it fails too, without running.
+   * Fails a task without running it. The task must be waiting, or must be a task that has not run and that a waiting task
+   * depends on. Each waiting task that depends on it also fails without running.
    */
   def fail(task: Task[?], error: String): Unit = step(_.fail(task, error))
 
-  private def step(take: Evaluation => Unit): Unit = {
-    threads.locked(take(latest.getOrElse(throw new IllegalStateException("no evaluation has started"))))
-    threads.awaitRest()
+  private def step(action: Evaluation => Unit): Unit = {
+    threads.locked(action(latestEvaluation.getOrElse(throw new IllegalStateException("no evaluation has started"))))
+    threads.awaitIdle()
   }
 
   private final class Evaluation(tasks: Seq[Task[?]], logger: Logger, onTaskFailure: Option[() => Unit]) {
 
-    var held: Seq[Task[?]] = tasks
+    var waiting: Seq[Task[?]] = tasks
 
-    private val stepsToStart = mutable.Queue.empty[() => Unit]
+    private val queuedSteps = mutable.Queue.empty[() => Unit]
 
-    private var stepsToEnd: Int = 0
+    private var unfinishedSteps: Int = 0
 
     private var outcomes: Map[Task[?], TaskOutcome] = Map.empty
 
-    private var thrown: Option[Throwable] = None
+    private var fatalError: Option[Throwable] = None
 
     def run(task: Task[?]): Unit = {
-      require(held.contains(task), s"$task is not held")
-      release(Seq(task))(() => valueOf(task))
+      require(waiting.contains(task), s"$task is not waiting")
+      queueStep(Seq(task))(() => valueOf(task))
     }
 
     def fail(task: Task[?], error: String): Unit = {
-      val downstream = held.filter(isAtOrUpstreamOf(task, _))
-      require(downstream.nonEmpty && !outcomes.contains(task), s"$task is not held, or has run")
-      release(downstream)(() => end(task, TaskOutcome.Failed(error)))
+      val failedTasks = waiting.filter(isOrDependsOn(_, task))
+      require(failedTasks.nonEmpty && !outcomes.contains(task), s"$task has run, or no waiting task depends on it")
+      queueStep(failedTasks)(() => end(task, TaskOutcome.Failed(error)))
     }
 
-    private def isAtOrUpstreamOf(task: Task[?], downstream: Task[?]): Boolean =
-      UpstreamTasks.atOrUpstreamOf[Task[?]](Seq(downstream), _.inputs).contains(task)
+    private def isOrDependsOn(task: Task[?], dependency: Task[?]): Boolean =
+      UpstreamTasks.atOrUpstreamOf[Task[?]](Seq(task), _.inputs).contains(dependency)
 
-    private def release(released: Seq[Task[?]])(step: () => Unit): Unit = {
-      held = held.filterNot(released.contains)
-      stepsToStart.enqueue(step)
-      stepsToEnd += 1
+    private def queueStep(tasksOfStep: Seq[Task[?]])(step: () => Unit): Unit = {
+      waiting = waiting.filterNot(tasksOfStep.contains)
+      queuedSteps.enqueue(step)
+      unfinishedSteps += 1
     }
 
-    /** Start each step on a thread of its own, which inherits the caller's output streams, until no task is held. */
+    /** Starts each step on its own thread, which inherits the caller's output streams, until no task is waiting. */
     @tailrec
     def awaitEnd(): Either[Throwable, EvaluatedTasks[Task[?]]] = {
-      threads.waitUntil(stepsToStart.nonEmpty || (held.isEmpty && stepsToEnd == 0))
-      threads.locked(stepsToStart.removeHeadOption()) match {
+      threads.waitUntil(queuedSteps.nonEmpty || (waiting.isEmpty && unfinishedSteps == 0))
+      threads.locked(queuedSteps.removeHeadOption()) match {
         case Some(step) =>
-          threads.start("in-memory task", onEnd = stepsToEnd -= 1)(step())
+          threads.start("in-memory task", onEnd = unfinishedSteps -= 1)(step())
           awaitEnd()
         case None =>
-          threads.locked(thrown.toLeft(new EvaluatedTasks[Task[?]](outcomes, _.inputs, nameOf)))
+          threads.locked(fatalError.toLeft(new EvaluatedTasks[Task[?]](outcomes, _.inputs, nameOf)))
       }
     }
 
-    /** The task's value, or `None` where it or a task upstream of it failed. */
+    /** Returns the task's value, or `None` if the task or a task that it depends on failed. */
     private def valueOf(task: Task[?]): Option[Any] =
-      threads.locked(outcomes.get(task)).orElse(outcomeOnceRun(task)).collect { case TaskOutcome.Succeeded(value) => value }
+      threads.locked(outcomes.get(task)).orElse(runAfterInputs(task)).collect { case TaskOutcome.Succeeded(value) => value }
 
-    private def outcomeOnceRun(task: Task[?]): Option[TaskOutcome] = {
+    private def runAfterInputs(task: Task[?]): Option[TaskOutcome] = {
       val inputs = task.inputs.map(valueOf)
       val outcome = if (inputs.forall(_.nonEmpty)) outcomeOf(task, inputs.flatten.toIndexedSeq) else None
       outcome.foreach(end(task, _))
@@ -110,10 +110,10 @@ private[mill] final class InMemoryTaskEvaluator(threads: SteppedThreads, dest: o
           case failure: Result.Failure => Some(TaskOutcome.Failed(failure.error))
         }
       } catch {
-        // As in Mill, a `LinkageError` fails the task, and any other fatal error is thrown from the evaluation.
+        // As in Mill, a `LinkageError` fails the task, but any other fatal error fails the whole evaluation.
         case failure @ (NonFatal(_) | _: LinkageError) => Some(TaskOutcome.Failed(ThrownException.errorOf(failure)))
         case fatal: Throwable =>
-          threads.locked { thrown = Some(fatal) }
+          threads.locked { fatalError = Some(fatal) }
           None
       }
 

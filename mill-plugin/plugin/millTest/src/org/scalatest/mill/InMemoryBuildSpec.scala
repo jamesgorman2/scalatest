@@ -22,23 +22,23 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
 
   private val webTest: InMemoryTestModule = coreTest.copy(name = ModuleName("web.test"))
 
-  /** Check the module, then hold the task that runs its tests. */
-  private def withHeldTestRunOf[A](module: InMemoryTestModule)(test: InMemoryBuild => A): A =
+  /** Runs `test` after the module has been checked and before its tests start. */
+  private def withCheckedModule[A](module: InMemoryTestModule)(test: InMemoryBuild => A): A =
     InMemoryBuild.within(module) { build =>
       build.startScalatestTest(module.name.value)
       build.runChecks()
       test(build)
     }
 
-  private def withLaunchedWorkersOf[A](module: InMemoryTestModule)(test: InMemorySelectedModule => A): A =
-    withHeldTestRunOf(module) { build =>
+  private def withLaunchedWorkers[A](module: InMemoryTestModule)(test: InMemorySelectedModule => A): A =
+    withCheckedModule(module) { build =>
       val selected = build.selectedModule(module.name)
       build.run(selected.testRun)
       test(selected)
     }
 
-  /** Leave a test worker running, a task held, and an error for the next step to throw. */
-  private def leaveAnErrorBeforeTheEnd(build: InMemoryBuild): Unit = {
+  /** Leaves a test worker running, a task waiting, and an error that the next step throws. */
+  private def leaveUnfinishedWithError(build: InMemoryBuild): Unit = {
     build.startScalatestTest(coreTest.name.value, webTest.name.value)
     build.runChecks()
     val core = build.selectedModule(coreTest.name)
@@ -48,8 +48,8 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
   }
 
   "In an in-memory build" - {
-    "a module that sets testBatchFrameworkTasks has a worker that is given its test classes all at once" in {
-      withLaunchedWorkersOf(coreTest.copy(testBatchFrameworkTasks = true)) { core =>
+    "a module that sets testBatchFrameworkTasks has a worker that receives all its test classes at once" in {
+      withLaunchedWorkers(coreTest.copy(testBatchFrameworkTasks = true)) { core =>
         core.testWorkers.foreach(_.start())
 
         core.testWorkers.map(_.testClassesTaken) shouldBe Seq(Set(invoice, ledger, statement))
@@ -58,7 +58,7 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
 
     "each worker takes only the test classes of its own fork group" in {
       val forkGroups = coreTest.forkGroups.flatten.map(Seq(_))
-      withLaunchedWorkersOf(coreTest.copy(forkGroups = forkGroups)) { core =>
+      withLaunchedWorkers(coreTest.copy(forkGroups = forkGroups)) { core =>
         core.testWorkers.foreach(_.start())
 
         core.testWorkers.map(worker => (worker.worker.forkGroup.position, worker.testClassesTaken)) shouldBe
@@ -66,8 +66,8 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "`scalatest/test` reports a test that a worker fails as failed, and each test left to `finish` as succeeded" in {
-      withHeldTestRunOf(coreTest) { build =>
+    "`scalatest/test` reports a failed test as failed, and each test that `finish` runs as succeeded" in {
+      withCheckedModule(coreTest) { build =>
         val worker = build.startFirstTestClass(coreTest.name)
         val balances = worker.startNextTest()
         worker.startNextTest()
@@ -81,8 +81,8 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "a test that a worker ends as pending is pending in the consolidated output" in {
-      withHeldTestRunOf(coreTest) { build =>
+    "the consolidated output shows a pending test as pending" in {
+      withCheckedModule(coreTest) { build =>
         val worker = build.startFirstTestClass(coreTest.name)
         worker.pend(worker.startNextTest())
 
@@ -90,19 +90,19 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "an error on one thread as the build closes is thrown, and every thread still ends" in {
-      var threads = Option.empty[SteppedThreads]
+    "if a thread throws an error before the build closes, the build throws the error and every thread still ends" in {
+      var threads = Option.empty[InMemoryBuildThreads]
 
       the[LinkageError] thrownBy InMemoryBuild.within(coreTest, webTest) { build =>
         threads = Some(build.threads)
-        leaveAnErrorBeforeTheEnd(build)
+        leaveUnfinishedWithError(build)
       } should have message "no such method"
       threads.map(_.haveEnded) shouldBe Some(true)
     }
 
-    "the test's own failure is thrown, with a fatal error of closing the build as suppressed" in {
+    "if the test fails and closing the build throws a fatal error, the build throws the test's failure with the fatal error as a suppressed exception" in {
       val thrown = the[IllegalStateException] thrownBy InMemoryBuild.within(coreTest, webTest) { build =>
-        leaveAnErrorBeforeTheEnd(build)
+        leaveUnfinishedWithError(build)
         throw new IllegalStateException("the test failed")
       }
 

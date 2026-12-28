@@ -143,7 +143,7 @@ final class ArgumentsSetByAModuleSpec
 
     Rule("A `ConsolidatedTest` module can halt on failure") {
 
-      /** @param argumentValue the scenario's own `Given` steps, which give the arguments that `integrationTests` runs with */
+      /** @param argumentValue runs the scenario's own `Given` steps, and returns the arguments that `integrationTests` has */
       def givenTheBackground(build: InMemoryBuild)(argumentValue: => NamedArgumentValue): Unit = {
         Given(s"Priya is running the `ConsolidatedTest` module `${integrationTests.value}`")
         And("the tests of the selected module `web.it` have not started")
@@ -171,8 +171,7 @@ final class ArgumentsSetByAModuleSpec
           InMemoryBuild.within(inMemoryCoreIt, inMemoryWebIt) { build =>
             givenTheBackground(build) {
               Given("the argument value `shared` selects `core.it` and `web.it`")
-              val selecting = NamedArgumentValue(shared, Consolidation.select("core.it", "web.it"))
-              val sharedValue = haltsOnFailure(And, selecting)
+              val sharedValue = haltsOnFailure(And, NamedArgumentValue(shared, Consolidation.select("core.it", "web.it")))
               And(s"`${integrationTests.value}` starts from `shared`, adding $addition")
               NamedArgumentValue(integrationTests, add(sharedValue.arguments))
             }

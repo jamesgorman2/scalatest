@@ -36,7 +36,7 @@ import scala.util.Try
 final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
 
   "scalatest/test" - {
-    "where the tests of one of two modules fail" - {
+    "if the tests of one of two modules fail" - {
       "fails, and writes both modules to stdout and to a JSON file" in {
         SampleBuild.within(new BuildWhoseCoreTestsFail(_)) { build =>
           val run = build.scalatestTest("__.test", "-oHw", "-fJ", "report.json")
@@ -61,7 +61,7 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where a selected module is not a test module of this release" - {
+    "if a selected module is not a test module of this release" - {
       "fails before any test starts, naming that module, and writes no consolidated output" in {
         SampleBuild.within(new BuildWhoseCoreTestsDoNotUseThisRelease(_)) { build =>
           val run = build.scalatestTest("__.test", "-fJ", "report.json")
@@ -73,7 +73,7 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where a task that a module's tests depend on throws" - {
+    "if a task that a module's tests depend on throws" - {
       "fails that module with what the task threw, and runs the other module's tests" in {
         SampleBuild.within(new BuildWhoseCoreTestsCompileThrows(_, new IllegalStateException("the disk is full"))) { build =>
           val run = build.scalatestTest("app.test", "core.test", "-fJ", "report.json")
@@ -86,16 +86,16 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where a module's tests do not compile" - {
+    "if a module's tests do not compile" - {
       for (
-        (asked, command) <- Seq(
+        (haltSetting, command) <- Seq(
           "with `--halt-on-failure` on its command line" -> Seq("scalatest/test", "--halt-on-failure", "app.test", "core.test"),
           "with `.haltOnFailure` in the `ConsolidatedTest` module that runs it" -> Seq("integrationTests")
         )
       ) {
-        s"does not start the tests of the next module, $asked" in {
+        s"does not start the tests of the next module, $haltSetting" in {
           SampleBuild.within(new BuildWhoseAppTestsDoNotCompile(_)) { build =>
-            // Mill keeps going after a failure, so only halting on failure can keep the tests of `core.test` from starting.
+            // Mill itself continues after a failure here, so only `scalatest/test` can stop the tests of `core.test` from starting.
             build.run(command, keepGoing = true, threads = 1)
 
             if (!build.hasRunAppTestsCompile) fail("app.test.compile did not run")
@@ -105,8 +105,8 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where Mill's evaluation of the modules' checks throws" - {
-      "fails the root with what the evaluation threw, and each module because its tests did not run, and writes the consolidated output" in {
+    "if Mill's evaluation of the modules' checks throws" - {
+      "fails the root with the error that the evaluation threw, fails each module because its tests did not run, and writes the consolidated output" in {
         SampleBuild.within(new BuildWhoseCoreTestsCheckThrows(_, new OutOfMemoryError("Java heap space"))) { build =>
           val run = build.scalatestTest("app.test", "core.test", "-fJ", "report.json")
 
@@ -120,7 +120,7 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where Mill's evaluation of the modules' tests throws" - {
+    "if Mill's evaluation of the modules' tests throws" - {
       "drops a line that a task writes afterwards, without throwing" in {
         SampleBuild.within(new BuildWhoseCoreTestsCompileThrows(_, new OutOfMemoryError("Java heap space"))) { build =>
           build.withEvaluator() { evaluator =>
@@ -145,7 +145,7 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where a module has its own ScalaTest arguments" - {
+    "if a module has its own ScalaTest arguments" - {
       "gives its test worker both those and the command's" in {
         SampleBuild.within(new BuildWhoseAppTestsLeaveOutSlowTests(_)) { build =>
           build.scalatestTest("app.test", "--", "-Dstage=ci").result shouldBe Right(())
@@ -155,21 +155,21 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-    "where one module's test worker takes its classes from a queue, and another's is given them all at once" - {
-      "tells each worker to halt on failure, with `--halt-on-failure`" in {
-        argumentsAfterEventLogOfEachWorker("--halt-on-failure") shouldBe Seq.fill(2)(Seq(RunnerArgument.forHaltingOnFailure))
+    "if one module's test worker takes its classes from a queue, and another's receives them all at once" - {
+      "tells both workers to halt on failure, with `--halt-on-failure`" in {
+        argumentsOfEachWorkerAfterEventLog("--halt-on-failure") shouldBe Seq.fill(2)(Seq(RunnerArgument.forHaltingOnFailure))
       }
 
-      "tells neither worker to halt on failure, without `--halt-on-failure`" in {
-        argumentsAfterEventLogOfEachWorker() shouldBe Seq.fill(2)(Seq(Nil))
+      "does not tell either worker to halt on failure, without `--halt-on-failure`" in {
+        argumentsOfEachWorkerAfterEventLog() shouldBe Seq.fill(2)(Seq(Nil))
       }
     }
   }
 
-  private def argumentsAfterEventLogOfEachWorker(arguments: String*): Seq[Seq[Seq[String]]] =
+  private def argumentsOfEachWorkerAfterEventLog(arguments: String*): Seq[Seq[Seq[String]]] =
     SampleBuild.within(new BuildWhoseCoreTestsRunAsABatch(_)) { build =>
       build.scalatestTest(Seq("app.test", "core.test") ++ arguments*).result shouldBe Right(())
-      Seq("app.test", "core.test").map(build.argumentsAfterEventLogOfWorkers)
+      Seq("app.test", "core.test").map(build.argumentsOfWorkersAfterEventLog)
     }
 
   private def reportOf(build: SampleBuild): JsonOutputRoot = JsonOutputRoot.read(os.read(build.workspace / "report.json"))

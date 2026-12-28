@@ -40,8 +40,8 @@ final class ModuleRunCheckerSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "a check was skipped although nothing at or upstream of it failed" should {
-      "throw, naming the module" in {
+    "a check did not run, although no task that it depends on failed" should {
+      "throw an error that names the module" in {
         SampleBuild.within(new BuildOfModulesThatCannotRun(_)) { build =>
           val checker = new ModuleRunChecker(EvaluatorThatSkipsEveryTask)
           val modules = Seq(SampleSelectedModule.of(build.lib.test, build.workspace))

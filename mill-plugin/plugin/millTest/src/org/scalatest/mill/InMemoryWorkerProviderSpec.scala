@@ -17,7 +17,7 @@ import scala.util.Success
 
 final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers {
 
-  private type ProviderOf = (WorkPlan, os.Path, InMemoryWorkerProvider.NewWorker) => WorkerProvider
+  private type CreateProvider = (WorkPlan, os.Path, InMemoryWorkerProvider.CreateWorker) => WorkerProvider
 
   private val invoice: TestClassName = TestClassName("core.InvoiceSpec")
 
@@ -25,27 +25,27 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
 
   private val statement: TestClassName = TestClassName("core.StatementSpec")
 
-  private def queue(jobs: Int): ProviderOf = new InMemoryWorkerProvider.Queue(_, _, jobs, _)
+  private def queue(jobs: Int): CreateProvider = new InMemoryWorkerProvider.Queue(_, _, jobs, _)
 
-  private val batch: ProviderOf = (_, moduleDirectory, newWorker) => new InMemoryWorkerProvider.Batch(moduleDirectory, newWorker)
+  private val batch: CreateProvider = (_, moduleDirectory, createWorker) => new InMemoryWorkerProvider.Batch(moduleDirectory, createWorker)
 
-  private def withLaunchedWorkers[A](providerOf: ProviderOf, forkGroups: Seq[TestClassName]*)(test: (os.Path, Seq[InMemoryTestWorker]) => A): A =
+  private def withLaunchedWorkers[A](createProvider: CreateProvider, forkGroups: Seq[TestClassName]*)(test: (os.Path, Seq[InMemoryTestWorker]) => A): A =
     TemporaryFolder.within("in-memory-worker-provider") { moduleDirectory =>
-      val threads = new SteppedThreads
+      val threads = new InMemoryBuildThreads
       val module = SelectedModulesConsolidation.start(Nil).module(ModuleName("core.test"))
       var workers = Vector.empty[InMemoryTestWorker]
       val plan = InMemoryWorkerProvider.planOf(forkGroups)
-      val provider = providerOf(
+      val provider = createProvider(
         plan,
         moduleDirectory,
         (id, directory, source) => {
-          workers :+= new InMemoryTestWorker(id, directory, source, InMemoryTestClass(_, tests = Nil), haltsOnFailure = false, threads, onExit = () => ())
+          workers :+= new InMemoryTestWorker(id, directory, source, InMemoryTestClass(_, tests = Nil), haltOnFailure = false, threads, onExit = () => ())
           workers.last
         }
       )
       plan.forkGroups.foreach(provider.workersFor)
       workers.foreach { worker =>
-        val reader = worker.eventLog.reader(() => module.addRun(Some(worker.worker)), hasExited = () => worker.hasExited)
+        val reader = worker.eventLog.newReader(() => module.addRun(Some(worker.worker)), hasExited = () => worker.hasExited)
         ScalaTestWorker.start(module, worker.worker, reader, newOutput, canStart = () => true)(launch(worker, _))
       }
       try {
@@ -60,8 +60,8 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
 
   private def newOutput: RunnerOutputCapture = new RunnerOutputCapture(StandardCharsets.UTF_8)
 
-  private def aRefusedWorkerShouldTakeNoTestClass(providerOf: ProviderOf): Assertion =
-    withLaunchedWorkers(providerOf, Seq(ledger)) { (_, workers) =>
+  private def aWorkerThatIsNotAllowedToStartShouldNotTakeATestClass(createProvider: CreateProvider): Assertion =
+    withLaunchedWorkers(createProvider, Seq(ledger)) { (_, workers) =>
       val worker = workers.head
       val exit = launch(worker, requestStart = () => false)
 
@@ -70,7 +70,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
     }
 
   "The workers of a queue" - {
-    "each take one test class at a time, leaving the others in the queue" in {
+    "each take one test class at a time, and leave the others in the queue" in {
       withLaunchedWorkers(queue(jobs = 2), Seq(invoice, ledger, statement)) { (moduleDirectory, workers) =>
         workers.foreach(_.start())
         workers.head.startNextTestClass()
@@ -81,7 +81,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
       }
     }
 
-    "log the claim of their first test class only as they come to it, and of each later one as they take it" in {
+    "log the claim of their first test class when they start it, and the claim of each later one when they take it" in {
       withLaunchedWorkers(queue(jobs = 1), Seq(invoice, ledger)) { (_, workers) =>
         val worker = workers.head
         def claimsLogged: Seq[String] = os.read.lines(worker.directory / "claim.log").map(_.split(' ').take(2).mkString(" "))
@@ -96,7 +96,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
       }
     }
 
-    "find no further test class once the queue is drained" in {
+    "do not find any more test classes after the queue is drained" in {
       withLaunchedWorkers(queue(jobs = 1), Seq(invoice, ledger)) { (moduleDirectory, workers) =>
         val worker = workers.head
         worker.start()
@@ -108,7 +108,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
       }
     }
 
-    "do not start where the queue is empty, except for the fork group's first worker" in {
+    "do not start if the queue is empty, except for the first worker of the fork group" in {
       withLaunchedWorkers(queue(jobs = 2), Seq(invoice, ledger)) { (moduleDirectory, workers) =>
         new TestQueueDrain().drain(moduleDirectory)
 
@@ -116,19 +116,19 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
       }
     }
 
-    "number at most one for each test class, and have a folder each" in {
+    "each have their own folder, and are limited to one worker for each test class" in {
       withLaunchedWorkers(queue(jobs = 3), Seq(invoice, ledger)) { (moduleDirectory, workers) =>
         workers.map(_.directory) shouldBe Seq(moduleDirectory / "worker-0", moduleDirectory / "worker-1")
       }
     }
 
-    "have a folder inside their fork group's where each of several fork groups has one test class" in {
+    "each have their own folder in the folder of their fork group, if there are several fork groups with one test class each" in {
       withLaunchedWorkers(queue(jobs = 2), Seq(invoice), Seq(ledger)) { (moduleDirectory, workers) =>
         workers.map(_.directory) shouldBe Seq(moduleDirectory / "group-0" / "worker-0", moduleDirectory / "group-1" / "worker-0")
       }
     }
 
-    "have the fork group's own folder where the module has one test class" in {
+    "use the folder of the fork group, if the module has only one test class" in {
       withLaunchedWorkers(queue(jobs = 2), Seq(ledger)) { (moduleDirectory, workers) =>
         workers.foreach(_.start())
 
@@ -138,7 +138,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
     }
   }
 
-  "The worker of a batch takes every test class as it starts" in {
+  "The worker of a batch takes every test class when it starts" in {
     withLaunchedWorkers(batch, Seq(invoice, ledger)) { (moduleDirectory, workers) =>
       val worker = workers.head
       worker.testClassesTaken shouldBe empty
@@ -151,13 +151,13 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
     }
   }
 
-  "A worker that is refused its start exits as not started, and takes no test class from" - {
+  "A worker that is not allowed to start exits as not started, and does not take a test class from" - {
     "a queue" in {
-      aRefusedWorkerShouldTakeNoTestClass(queue(jobs = 1))
+      aWorkerThatIsNotAllowedToStartShouldNotTakeATestClass(queue(jobs = 1))
     }
 
     "a batch" in {
-      aRefusedWorkerShouldTakeNoTestClass(batch)
+      aWorkerThatIsNotAllowedToStartShouldNotTakeATestClass(batch)
     }
   }
 }

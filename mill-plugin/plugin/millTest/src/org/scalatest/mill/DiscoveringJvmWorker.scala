@@ -5,10 +5,11 @@ import mill.javalib.api.internal.InternalJvmWorkerApi
 import mill.javalib.api.internal.ZincOp
 
 /**
- * Mill's JVM worker, answering only test discovery. Each operation is answered with class names.
+ * Replaces Mill's JVM worker with one that can only discover tests. Each function returns class names.
  *
- * @param discoverTests answer `ZincOp.DiscoverTests`, which Mill's `discoveredTestClasses` task calls, from the test classpath
- * @param getTestTasks  answer `ZincOp.GetTestTasks`, which `scalatest/test` calls
+ * @param discoverTests handles `ZincOp.DiscoverTests`, which Mill's `discoveredTestClasses` task calls. It receives the test
+ *                      classpath.
+ * @param getTestTasks  handles `ZincOp.GetTestTasks`, which `scalatest/test` calls
  */
 private[mill] final class DiscoveringJvmWorker(
     discoverTests: Seq[os.Path] => Seq[String] = _ => Nil,

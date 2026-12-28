@@ -7,7 +7,7 @@ import org.scalatest.tools.Framework
 
 /**
  * Runs sample suites in a test worker's process, writing the event log that ScalaTest would. It does not halt on failure,
- * even where its arguments ask it to.
+ * even if its arguments tell it to.
  *
  * @param workspace the root folder of the build, outside which no test writes a file
  */

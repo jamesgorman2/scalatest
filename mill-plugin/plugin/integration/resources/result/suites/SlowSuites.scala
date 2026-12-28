@@ -8,28 +8,29 @@ import org.scalatest.funsuite.AnyFunSuite
 import scala.jdk.CollectionConverters.*
 import scala.util.Using
 
-// For a module with test parallelism and several fork groups, one of which holds FailingSuite.
+// Only for a module that has test parallelism and several fork groups, one of which contains FailingSuite.
 abstract class SlowSuite extends AnyFunSuite {
 
-  // Mill 1.3.1 starts a worker in <fork group>/worker-<i>/sandbox. <fork group>/test-classes holds one file for each
-  // class that no worker has taken.
+  // Mill 1.3.1 starts a worker in <fork group>/worker-<i>/sandbox. The queue is the folder <fork group>/test-classes, which
+  // contains one file for each class that no worker has taken.
   private val queue: Path = Paths.get("").toAbsolutePath.getParent.getParent.resolve("test-classes")
 
-  // Reached only where nothing empties the queue.
-  private val longestWaitSeconds: Long = 60
+  // The test waits this long only if nothing empties the queue.
+  private val maxWaitSeconds: Long = 60
 
-  test("lasts until its fork group's queue is empty or holds FailingSuite") {
-    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(longestWaitSeconds)
-    while (!mayEnd && System.nanoTime() < deadline) {
+  test("runs until its fork group's queue is empty or contains FailingSuite") {
+    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(maxWaitSeconds)
+    while (!canEnd && System.nanoTime() < deadline) {
       Thread.sleep(20)
     }
   }
 
-  // A class must end while FailingSuite waits. Otherwise every worker could be running a class that ends only after
-  // FailingSuite has failed, which would leave none to run FailingSuite. Ending then does not use up the SlowSuite<nn>
-  // classes: after its first class, a worker takes the waiting classes in order of name, so FailingSuite comes before
-  // any of them.
-  private def mayEnd: Boolean = {
+  // A slow class must end while FailingSuite is waiting. Otherwise, every worker could be running a class that ends only
+  // after FailingSuite fails, and no worker would be free to run FailingSuite.
+  //
+  // The SlowSuite<nn> classes still do not run before FailingSuite. After its first class, a worker takes the waiting
+  // classes in order of name, and FailingSuite comes before them.
+  private def canEnd: Boolean = {
     val waiting = waitingTestClasses
     waiting.isEmpty || waiting.contains(classOf[FailingSuite].getName)
   }
