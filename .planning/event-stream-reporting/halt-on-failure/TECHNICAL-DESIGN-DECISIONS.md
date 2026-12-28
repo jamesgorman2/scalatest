@@ -11,7 +11,7 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 - Polling the state on a timer learns of a failure late.
 - Judging each run's events alone repeats the library's rule of what fails, and misses failures that no event reports.
 
-**Reasoning** The plugin makes every write that can fail a node, so it already knows when to look for a failure. The library still decides what has failed, because the plugin reads that from the state.
+**Reasoning** The plugin makes every write that can fail a node, so it already knows when to look for a failure: at an event that can fail a node, at a worker's end, at files that cannot be written and at the module's end. The library still decides what has failed, because the plugin reads that from the state.
 
 **Costs** New plugin code that records a failure can omit the signal. The read as the module ends, or the failure of the module's Mill task, then halts `scalatest/test` late.
 

@@ -36,8 +36,8 @@ Any thread can signal a failure to the halting object:
 |---|---|
 | an event of a test, suite or run that did not complete normally | event log reading, once it has added the event to the run, where the module has then failed |
 | a test worker that dies or cannot be launched, an event log that cannot be read, or a run without an end | `JvmTestModuleRunner`, once it has recorded the worker's end, where the module has then failed |
-| a failure that `JvmTestModuleRunner` attaches to the module, such as a fork group whose files could not be written | `JvmTestModuleRunner`, once it has attached the failure |
-| a module that fails as it ends, because something is missing, such as a closing event | `JvmTestModuleRunner`, once it has ended the module |
+| a fork group whose files cannot be written | `JvmTestModuleRunner`, once it has attached the failure, so that the workers of the module's other fork groups do not start |
+| any other failure of a module, such as one attached to it or a missing closing event | `JvmTestModuleRunner`, once it has ended the module |
 | a Mill task of the tests' evaluation that fails, such as a compile | the evaluation port |
 
 - The library decides whether the module has failed, and the plugin reads that from the state (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Read). The event alone does not decide it: a `RunAborted` after a `RunCompleted`, for example, fails nothing.
@@ -47,7 +47,7 @@ Nothing signals these failures:
 
 - a failed check. `SelectedModules` finds it in the result of the checks, once every check has ended (§ Level 1);
 - a failure that is attached once the evaluation of the modules' tests has ended, when nothing is left to stop;
-- a fatal error (`SPECIFICATION.md` § Out of scope). For an error that `scala.util.control.NonFatal` does not match, `JvmTestModuleRunner` attaches the failure to the module, ends the module and rethrows the error, without a signal. Where that error is a `LinkageError`, the evaluation port then signals, because Mill fails the task. An ordinary failure after a fatal error still signals.
+- a fatal error (`SPECIFICATION.md` § Out of scope). For an error that `scala.util.control.NonFatal` does not match, `JvmTestModuleRunner` attaches the failure to the module, ends the module and rethrows the error, without a signal. It attaches and ends under a lock that event log reading also takes to add an event and read the state, so an event that fails nothing never signals because of a fatal error. Where that error is a `LinkageError`, the evaluation port then signals, because Mill fails the task. An ordinary failure after a fatal error still signals.
 
 **Evaluation port** (`TaskEvaluator`, new, `evaluation/`) (`SPECIFICATION.md` J-002; `SPECIFICATION-SCENARIOS.md` S-001, S-037). `ModuleRunChecker` and `ModuleRunner` evaluate their tasks through this port.
 
@@ -306,7 +306,7 @@ These interleavings must be safe:
 - **A worker passes the start step just before the flag is set.** The worker is running. Where Mill has already given it a class, it runs that class and then finds the queue empty. Where the queue was drained first, it runs no class and ends normally.
 - **Two failures at once.** Only the first signal acts, so the queues are drained once.
 - **Mill starts a task just before it sets its own fail-fast flag.** The header signal precedes that flag. A module's task that starts in the gap reads the halting object's flag before it starts any test.
-- **The failure is signalled on a thread that other work depends on.** That thread can be an event log reader's or one of Mill's. Draining a queue takes no lock of the consolidation and does not wait for a worker, and its pauses are bounded.
+- **The failure is signalled on a thread that other work depends on.** That thread can be an event log reader's or one of Mill's. The drain runs outside the consolidation's lock and the module runner's lock, does not wait for a worker, and has bounded pauses.
 
 ## Testing
 
@@ -343,7 +343,8 @@ These interleavings must be safe:
 - **The halting object:** it drains the queues once, however often a failure is signalled. It sets its flag before the drain, and the flag stays set where the drain throws. It does nothing where `scalatest/test` does not halt on failure.
 - **Which failures halt:** the library's tests cover which events can fail a node. The plugin's tests cover each row of the table in § How the plugin learns of a failure, and an event that can fail a node and fails nothing, after which `scalatest/test` does not halt.
 - **What can still start:** a module whose compile ends once `scalatest/test` has halted starts no tests (`SPECIFICATION.md` FR-001), and a class that a worker takes as its queue is drained is shown with its results (FR-002). Both run on the in-memory fixture.
-- **Fatal errors:** `scalatest/test` does not halt for a fatal error in a module's own task, and halts for an ordinary failure after it.
+- **Fatal errors:** `scalatest/test` does not halt for a fatal error in a module's own task, even where an event is being recorded as the error is, and halts for an ordinary failure after it.
+- **A drain that throws:** the exception becomes a failure of the root.
 - **Worker ends:** a later worker dies while an earlier one is still running, and `scalatest/test` halts before the earlier one ends.
 - **`TestQueueDrain`,** against a temporary directory: one module and several; a file already gone; a file that cannot be deleted; a drained queue whose folder remains; and the folder `<module directory>/sandbox/test-classes`, which is left alone.
 - **`WorkerClaims`,** against a temporary directory: a class named only in `claim.log`, and a class named only in a `claim` folder.

@@ -119,7 +119,7 @@ An argument that carries the framing prefix and the nonce of this evaluation of 
 
 - A caller can read two facts from a `RunEvent`:
   - `process`: the PID and start time that a `runStarted` event gives, by which the plugin watches the run's process (§ The emitter and the Mill plugin, "The end of a run's event stream"). Every other event has none.
-  - `canFailANode`: true where the event reports that a test, suite or run did not complete normally. Such an event can still fail nothing, so a caller reads what has failed from the state (Read, below).
+  - `canFailANode`, which only code in `org.scalatest` can read: true where the event reports that a test, suite or run did not complete normally. Such an event can still fail nothing, so a caller reads what has failed from the state (Read, below).
 - Event log reading decodes each line, then adds the event to the run with `RunResultStateBuilder.add`.
 
 ### Record
