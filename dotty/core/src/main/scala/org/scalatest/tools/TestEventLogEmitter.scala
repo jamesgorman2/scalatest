@@ -305,20 +305,20 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
     assigned: => TestEventLogEmitter.Assignment
   ): Option[Throwable] = {
     assertLockHeld()
-    val written = encoded.flatMap { events =>
+    val testWriteError = encoded.flatMap { events =>
       TestEventLogEmitter.caught {
         val assignment = assigned
         // Written before the events, since they may name the nodes it adds.
         assignment.furtherStructure.foreach(nodes => write(TestEventLogEncoder.structure(nodes)))
         events.foreach(one => write(TestEventLogEncoder.line(one, Some(assignment.execution))))
       }
-    }
-    if (written.isLeft) {
-      close()
-    }
-    // The run must stop even where the failure could not be written, which ends its event log.
-    val thrownByHalting = if (TestEventLogEmitter.isFailure(event)) haltWhereFirstFailure() else None
-    written.left.toOption.orElse(thrownByHalting)
+    }.left.toOption
+    
+    testWriteError.foreach(_ => close())
+    
+    // Halt the run on any failure, regardless of whether the event was written
+    val haltError = if (TestEventLogEmitter.isFailure(event)) haltWhereFirstFailure() else None
+    testWriteError.orElse(haltError)
   }
 
   private def haltWhereFirstFailure(): Option[Throwable] = {
