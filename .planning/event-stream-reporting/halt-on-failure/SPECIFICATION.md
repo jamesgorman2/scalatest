@@ -4,7 +4,7 @@ Scale: feature.
 
 ## Summary
 
-`scalatest/test` runs the tests of every selected test module, even after one has failed. On a large build, a developer who only needs to know that something is broken waits for every other test. `--halt-on-failure` makes `scalatest/test` start no further module's tests or test class once it knows of a failure, start no further test in a test class that has failed, and show what did not start.
+`scalatest/test` runs the tests of every selected test module, even after one has failed. On a large build, a developer who only needs to know that something is broken waits for every other test. With `--halt-on-failure`, once `scalatest/test` knows of a failure, it does not start any more modules' tests or test classes, and a test class that has failed does not start any more tests. The consolidated output shows what did not start.
 
 ## Plan
 
@@ -108,7 +108,7 @@ Test location: create mill-plugin/plugin/millTest/src/org/scalatest/mill/HaltOnF
 * The consolidated output should show `web.test` as not run
 * `scalatest/test` should fail, naming only `api.test`
 
-### J-003 A failed check stops every module's tests
+### J-003 A failed check stops every module's tests from starting
 
 Goal: Priya, a developer, learns before any test starts that the check of a module has failed.
 
@@ -124,7 +124,7 @@ Journey test: no
 * The consolidated output should show `core.test` and `web.test` as not run
 * `scalatest/test` should fail, naming only `api.test`
 
-### J-004 A build author makes a kind of test run halt on failure
+### J-004 A build author sets a `ConsolidatedTest` module to halt on failure
 
 Goal: Tomasz, a build author, makes the integration tests halt on failure for everyone who runs them.
 
@@ -146,4 +146,4 @@ Journey test: no
   - In every other case, the consolidated output must leave the class out, as without `--halt-on-failure`.
 - FR-006 Where `scalatest/test` halts on failure, a test worker that has stopped recording must start no further test class. Where the test class that it is on has failed by then, or where the failure of that class is what could not be recorded, that class must start no further test. Otherwise that class must run to its end, even where one of its tests then fails.
 - FR-007 Where `scalatest/test` halts on failure, the consolidated output must leave out each test class that a test worker passes over after it has stopped recording, whether the test worker takes its test classes one at a time or was given all of them at once.
-- FR-008 Where a suite of ScalaTest's path traits, `PathAnyFunSpec` and `PathAnyFreeSpec`, is a test class that has started, or is nested at any depth in a test class as that class starts, the consolidated output must show the result of each of the suite's tests that the ScalaTest arguments of its run do not exclude. This applies whether or not `scalatest/test` halts on failure, even after one of the tests has failed, and even where the nested suite did not start. Where a suite around such a nested suite did not start because `scalatest/test` had halted, the consolidated output must show the suite around it as not run, with the nested suite and its results below it. Where the suite around it did not start for any other reason, the consolidated output must show the suite around it as aborted, with the nested suite and its results below it. This requirement applies only where the test worker neither dies nor stops recording before the test class ends.
+- FR-008 If a suite of ScalaTest's path traits, `PathAnyFunSpec` and `PathAnyFreeSpec`, is a test class that has started, or is nested at any depth in a test class as that class starts, the consolidated output must show the result of each of the suite's tests that the ScalaTest arguments of its run do not exclude. The consolidated output must show each of these results once, unless the suite starts more than once. Both rules apply whether or not `scalatest/test` halts on failure, even after one of the tests has failed, and even if the nested suite does not start, or starts only after its test class has ended. If a suite around such a nested suite did not start because `scalatest/test` had halted, the consolidated output must show the suite around it as not run, with the nested suite and its results below it. If the suite around it did not start for any other reason, the consolidated output must show the suite around it as aborted, with the nested suite and its results below it. This requirement applies only if the test worker neither dies nor stops recording before the test class ends.

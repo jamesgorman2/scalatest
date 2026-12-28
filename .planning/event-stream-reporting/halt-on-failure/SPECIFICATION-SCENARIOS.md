@@ -34,12 +34,12 @@ Feature: Halting on failure
         | a run of `core.test` reports a test as pending     |
         | `core.test` ends with the outcome no tests matched |
 
-  Rule: After `scalatest/test` halts, waiting tests do not start and running test classes that have not failed finish
+  Rule: After `scalatest/test` halts, waiting test classes do not start, and running test classes finish unless they have failed
 
     Background:
       Given Priya is running `scalatest/test` on `core.test` and `api.test`, halting on failure
 
-    Scenario Outline: S-003 A running test class that has not failed finishes
+    Scenario Outline: S-003 A running test class finishes even if another test class fails
       Given `core.test` is running the test classes `core.LedgerSpec` and `core.InvoiceSpec`
       And `api.test` is running the test class `api.OrdersSpec`
       When a test of `core.LedgerSpec` fails
@@ -92,7 +92,7 @@ Feature: Halting on failure
       When a test of `core.test` fails
       Then the consolidated output should show `api.RefundsSpec` under `api.test` as not run, with the reason halt on failure
 
-    Scenario Outline: S-031 A later test class of the test worker of a failed test class is shown once as not run
+    Scenario Outline: S-031 After a test class fails, the next test class of its test worker is shown once as not run
       Given the test worker that is running `core.LedgerSpec` <how it gets its test classes>
       And `core.StatementSpec` is the next test class of that test worker
       When a test of `core.LedgerSpec` fails
@@ -109,7 +109,7 @@ Feature: Halting on failure
       When a test of `core.test` fails
       Then `scalatest/test` should fail, naming only `core.test`
 
-    Scenario: S-018 A started module whose test classes are all waiting when `scalatest/test` halts is not shown as failed
+    Scenario: S-018 A started module is not shown as failed even if all its test classes are waiting when `scalatest/test` halts
       Given the tests of `api.test` have started
       And every test class of `api.test` is waiting
       When a test of `core.test` fails
@@ -130,7 +130,7 @@ Feature: Halting on failure
       When a test of `core.LedgerSpec` fails
       Then the summary line should count 1 of 2 suites as completed
 
-    Scenario Outline: S-027 A part of a failed test class that did not start is shown as not run
+    Scenario Outline: S-027 In a failed test class, a part that did not start is shown as not run
       Given `core.test` is running the test class `core.LedgerSpec`
       And <node> of `core.LedgerSpec` has not started
       When a test of `core.LedgerSpec` fails
@@ -166,7 +166,7 @@ Feature: Halting on failure
       When a test of `core.LedgerSpec` fails
       Then the consolidated output should show the run of `core.LedgerSpec` as stopped
 
-  Rule: With halt on failure, `scalatest/test` checks every selected module
+  Rule: When `scalatest/test` halts on failure, it checks every selected module
 
     Background:
       Given Priya is running `scalatest/test` on `api.test` and `tool.test`, halting on failure
@@ -175,7 +175,7 @@ Feature: Halting on failure
       Given the check of `api.test` has failed
       And `tool.test` has not been checked
       When the check of `tool.test` finds that `scalatest/test` cannot run it
-      Then `scalatest/test` should refuse `tool.test`, naming `api.test` as a module that cannot start
+      Then `scalatest/test` should refuse `tool.test`, also naming `api.test` as a module whose check failed
       But `scalatest/test` should not produce any consolidated output
 
     Scenario: S-037 Every module whose check fails is shown as failed
@@ -198,7 +198,7 @@ Feature: Halting on failure
         | once  |
         | twice |
 
-    Scenario: S-017 Without halt on failure, `scalatest/test` starts another module's tests after a failure
+    Scenario: S-017 When `scalatest/test` does not halt on failure, it starts another module's tests after a failure
       Given Priya is running `scalatest/test` on `core.test` and `web.test` without halting on failure
       And the tests of `web.test` have not started
       When a test of `core.test` fails
@@ -233,7 +233,7 @@ Feature: Arguments of `scalatest/test` set by a module
         | nothing            |
         | halting on failure |
 
-    Scenario: S-036 A failed test fails a `ConsolidatedTest` module that halts on failure
+    Scenario: S-036 A `ConsolidatedTest` module that halts on failure fails if a test fails
       Given `integrationTests` selects `core.it` and `web.it`
       And `integrationTests` halts on failure
       When a test of `core.it` fails
@@ -244,7 +244,7 @@ Feature: Arguments of `scalatest/test` set by a module
 # Test location: create dotty/scalatest-test/src/test/scala/org/scalatest/tools/WorkerHaltOnFailureSpec.scala
 Feature: A test worker in which a test class fails
 
-  Rule: With halt on failure, a test worker does not start anything else after one of its test classes fails
+  Rule: When `scalatest/test` halts on failure, a test worker does not start anything else after one of its test classes fails
 
     Background:
       Given Priya is running `scalatest/test` on `core.test`, halting on failure
@@ -299,9 +299,9 @@ Feature: A test worker in which a test class fails
       When `core.LedgerSpec` aborts
       Then `core.StatementSpec` should not start
 
-  Rule: Without halt on failure, a failed test class continues
+  Rule: When `scalatest/test` does not halt on failure, a failed test class continues
 
-    Scenario: S-025 Without halt on failure, a test class starts its remaining tests after a test fails
+    Scenario: S-025 When `scalatest/test` does not halt on failure, a test class starts its remaining tests after a test fails
       Given Priya is running `scalatest/test` on `core.test` without halting on failure
       And the test `closes the ledger` of `core.LedgerSpec` has not started
       When another test of `core.LedgerSpec` fails

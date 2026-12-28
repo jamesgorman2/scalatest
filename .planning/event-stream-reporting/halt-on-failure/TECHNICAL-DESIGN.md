@@ -30,24 +30,24 @@ Any thread can signal a failure to the halting object:
 - Where `scalatest/test` does not halt on failure, no signal does anything, so the flag is never set.
 - Where the drain throws an ordinary exception, the flag stays set, so no further test worker starts. The exception becomes a failure of the root (`../SPECIFICATION.md` R-156), and does not reach the code that signalled.
 
-**Where the plugin signals** (`workers/JvmTestModuleRunner`, `eventlog/EventLogReader`, the evaluation port). The plugin makes every write that can fail a node, so it signals the failure itself, after the write. The consolidation library does not call the plugin.
+**Where the plugin signals** (`workers/JvmTestModuleRunner`, the evaluation port). The plugin makes every write that can fail a node, so it signals the failure itself, after the write. The consolidation library does not call the plugin.
 
 | Failure | Who signals, and when |
 |---|---|
-| an event of a test, suite or run that did not complete normally | event log reading, once it has added the event to the run, where the module has then failed |
-| a test worker that dies or cannot be launched, an event log that cannot be read, or a run without an end | `JvmTestModuleRunner`, once it has recorded the worker's end, where the module has then failed |
+| an event of a test, suite or run that did not complete normally | `JvmTestModuleRunner`, on the event log reader's thread, once it has added the event to the run, if the module has then failed |
+| a test worker that dies or cannot be launched, an event log that cannot be read, a run without an end, or a suite, scope or test that ran and has no closing event | `JvmTestModuleRunner`, once it has recorded the worker's end, if the module has then failed |
 | a fork group whose files cannot be written | `JvmTestModuleRunner`, once it has attached the failure, so that the workers of the module's other fork groups do not start |
-| any other failure of a module, such as one attached to it or a missing closing event | `JvmTestModuleRunner`, once it has ended the module |
+| any other failure of a module, such as the failure of a module that gives no test result | `JvmTestModuleRunner`, once it has ended the module |
 | a Mill task of the tests' evaluation that fails, such as a compile | the evaluation port |
 
-- The library decides whether the module has failed, and the plugin reads that from the state (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Read). The event alone does not decide it: a `RunAborted` after a `RunCompleted`, for example, fails nothing.
-- The plugin reads the state for this only until `scalatest/test` has halted, and only where `scalatest/test` halts on failure. Event log reading reads it only after an event that can fail a node (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Decode), because a read after an event builds the suites of that event's run again.
+- The library decides whether the module has failed, and `JvmTestModuleRunner` reads that from the state before it signals (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Read). The event alone does not decide it: a `RunAborted` after a `RunCompleted`, for example, fails nothing. For a fork group whose files cannot be written, `JvmTestModuleRunner` instead signals without reading the state, because it has attached a failure to the module, and an attached failure always fails the module.
+- `JvmTestModuleRunner` reads the state for this only until `scalatest/test` has halted, and only if `scalatest/test` halts on failure. After it adds an event, `JvmTestModuleRunner` reads the state only if the event can fail a node (`../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Decode), because a read after an event builds the suites of that event's run again.
 
 Nothing signals these failures:
 
 - a failed check. `SelectedModules` finds it in the result of the checks, once every check has ended (§ Level 1);
 - a failure that is attached once the evaluation of the modules' tests has ended, when nothing is left to stop;
-- a fatal error (`SPECIFICATION.md` § Out of scope). For an error that `scala.util.control.NonFatal` does not match, `JvmTestModuleRunner` attaches the failure to the module, ends the module and rethrows the error, without a signal. It attaches and ends under a lock that event log reading also takes to add an event and read the state, so an event that fails nothing never signals because of a fatal error. Where that error is a `LinkageError`, the evaluation port then signals, because Mill fails the task. An ordinary failure after a fatal error still signals.
+- a fatal error (`SPECIFICATION.md` § Out of scope). For an error that `scala.util.control.NonFatal` does not match, `JvmTestModuleRunner` attaches the failure to the module, ends the module and rethrows the error, without a signal. `JvmTestModuleRunner` holds its own lock as it attaches the failure and ends the module. It also holds that lock, on the event log reader's thread, as it adds an event and reads the state. An event that fails nothing therefore never signals because of a fatal error. Where that error is a `LinkageError`, the evaluation port then signals, because Mill fails the task. An ordinary failure after a fatal error still signals.
 
 **Evaluation port** (`TaskEvaluator`, new, `evaluation/`) (`SPECIFICATION.md` J-002; `SPECIFICATION-SCENARIOS.md` S-001, S-037). `ModuleRunChecker` and `ModuleRunner` evaluate their tasks through this port.
 
@@ -178,7 +178,7 @@ A worker runs one top-level suite at a time, so no other test class of the worke
 | asynchronous, in parallel, in a suite with no distributor | every test has started, so every test finishes | nothing |
 | asynchronous, one at a time | a later test does not start | `AsyncEngine` |
 | in random order: `RandomTestOrder` | a test that is still queued does not start | `RandomTestOrder` |
-| all of them before the suite reports the first result: a suite of the path traits, `PathAnyFunSpec` and `PathAnyFreeSpec` | every test has run, so the event log records the result of every test, even where the suite is nested and never starts | `PathEngine`, `TestEventLogEmitter` |
+| all of them before the suite reports the first result: a suite of the path traits, `PathAnyFunSpec` and `PathAnyFreeSpec` | every test has run, so the event log records the result of every test, even if the suite is nested and has not started by the time its top-level suite ends | `PathEngine`, `TestEventLogEmitter` |
 
 Each change acts only with the emitter on. With the emitter off, a run behaves as in ScalaTest 3.2.20 (`../SPECIFICATION.md` R-151).
 
@@ -187,7 +187,7 @@ Each change acts only with the emitter on. With the emitter off, a run behaves a
 - `RandomTestOrder` queues every test as the engine comes to it, then shuffles the queue and runs all of it. `RandomTestOrder` reads the `Stopper` before each queued test, and completes the `Status` of each test that it does not start, because the worker would otherwise hang. The suite's `SuiteRegistration` tells `RandomTestOrder` whether the emitter is on.
 - ScalaTest puts the events of distributed and randomly ordered tests back into declared order before they reach the run's reporters and the build tool. A test that does not start never completes there, so events after it are held until ScalaTest's sorting timeout, and an event still held as the run ends does not reach them. The event log is complete, because the emitter takes each event before it is sorted.
 - `PathEngine` reports the results of a path trait's tests through the same loop as `Engine`, which reads the `Stopper` before each test (`SPECIFICATION.md` FR-008). With the emitter on, `PathEngine` goes through that loop without reading the `Stopper`, because a test that ran, and may have failed, would otherwise be shown as *not run*. `PathEngine` knows that the emitter is on once the suite's registered tests have been read, because only the emitter reads them.
-- `TestEventLogEmitter` records the results of each nested suite of the path traits that never started, such as one that the stop kept from starting (`SPECIFICATION.md` FR-008). Reading the structure of the top-level suite ran the tests of every such suite below it, at any depth.
+- `TestEventLogEmitter` records the results of each nested suite of the path traits that has not started by the time its top-level suite ends, such as one that the stop kept from starting (`SPECIFICATION.md` FR-008). Reading the structure of the top-level suite ran the tests of every such suite below it, at any depth.
   - The emitter records them as the run of the top-level suite ends, before the event that closes that suite.
   - The emitter takes the results from the instance whose structure it read, so no test runs again.
   - The emitter records only the tests that the structure contains, so a test that the run's filter leaves out is not recorded. If the structure contains no test of the suite, the emitter records nothing for the suite.
@@ -209,7 +209,7 @@ Each change acts only with the emitter on. With the emitter off, a run behaves a
 
 In every other case the node has the other reason. Where the worker died after the event, the rule is the same, because the node could no longer have started. A test that its suite marks as ignored stays ignored.
 
-The results that the emitter records for a nested suite that never started (§ Level 3) are also below each suite around it, which can itself be a suite that never started. Once the run has halted on a failure, a nested suite therefore never ran where all of these hold:
+The results that the emitter records for a nested suite that has not started by the time its top-level suite ends (§ Level 3) are also below each suite around it, which can itself be a suite that has not started by then. Once the run has halted on a failure, a nested suite therefore never ran where all of these hold:
 
 - the first event at or below it comes after the `haltedOnFailure` event;
 - no event or message reports the suite itself;
@@ -270,7 +270,7 @@ The human-readable output writes these lines in yellow, as for an ignored test. 
 ```mermaid
 sequenceDiagram
   participant W as Worker of core.test
-  participant E as Event log reading
+  participant E as Event log reader's thread
   participant C as Consolidation
   participant M as Mill's evaluation
   participant H as Halting object
@@ -307,7 +307,7 @@ These interleavings must be safe:
 - **A worker passes the start step just before the flag is set.** The worker is running. Where Mill has already given it a class, it runs that class and then finds the queue empty. Where the queue was drained first, it runs no class and ends normally.
 - **Two failures at once.** Only the first signal acts, so the queues are drained once.
 - **Mill starts a task just before it sets its own fail-fast flag.** The header signal precedes that flag. A module's task that starts in the gap reads the halting object's flag before it starts any test.
-- **The failure is signalled on a thread that other work depends on.** That thread can be an event log reader's or one of Mill's. The drain runs outside the consolidation's lock and the module runner's lock, does not wait for a worker, and has bounded pauses.
+- **The failure is signalled on a thread that other work depends on.** That thread can be an event log reader's or one of Mill's. The drain runs outside the consolidation's lock and the lock of `JvmTestModuleRunner`, does not wait for a worker, and has bounded pauses.
 
 ## Testing
 
@@ -355,8 +355,8 @@ These interleavings must be safe:
 - **Why a test did not run:** a test below a nested suite whose abort is the first failure of the run is aborted with the reason *not run*; a test left unrun by a worker that died after its run halted on a failure is not run; an ignored test that the run did not reach stays ignored; a suite that the stop kept from starting, around a nested suite whose results are recorded, is not run; such a suite that a suite's own stop kept from starting is aborted; and a suite whose `run` was called directly before the run halted is still aborted.
 - **An event log that ends before its run (`SPECIFICATION.md` FR-006):** with the argument, a run starts no test class after one whose structure cannot be read, and the build tool is still told what that class aborted with. A run whose event log could not be written stops before its next test class, and stops at once where the event that could not be encoded or written is its first failure. A test class that is running when the event log ends, and has had no failure by then, runs to its end, even where one of its tests then fails. The normal end of an event log requests no stop.
 - **The runner argument:** the JVM's `Framework` accepts it with an event log file and refuses it without one; every other parser refuses it.
-- **Path traits (`SPECIFICATION.md` FR-008):** with the emitter on, a suite of each path trait whose first test fails reports the result of every later test, a failed one and an ignored one included. With the emitter off, a stop still keeps the later results from being reported.
-- **Nested suites of a path trait that never start (`SPECIFICATION.md` FR-008):** for each path trait, the event log records every result once. This holds where the run halted, where a suite requested the stop, where the suite around the nested suite aborted, below a suite that did not start either, for a distributed nested suite, for an instance that is nested twice, and for a suite that its outer suite runs on a thread of its own after the stop. The results come between the nested suite's opening and closing events. A nested suite that started is not recorded twice, one that starts after its results were recorded adds no event, a test that the filter leaves out is not recorded, and no test runs again. If the filter leaves out every test of a nested suite, nothing is recorded for that suite, and it is not run where the run halted. The run's reporters receive none of these results. With the emitter off, nothing reports them.
+- **Path traits (`SPECIFICATION.md` FR-008):** with the emitter on, a suite of each path trait whose first test fails reports the result of every later test, a failed one and an ignored one included. With the emitter on, a suite of each path trait that its outer suite runs on a new thread after the stop also reports every result. With the emitter off, a stop still keeps the later results from being reported. These tests check the events that the run's reporters receive, not the event log.
+- **Nested suites of a path trait that have not started by the time their top-level suite ends (`SPECIFICATION.md` FR-008):** for each path trait, the event log records every result once if the run halted, if a suite requested the stop, if the suite around the nested suite aborted, if the suite around it did not start either, and if the nested suite is distributed. For each path trait, the results of a nested suite that started are not recorded twice. The remaining cases are tested with `PathAnyFunSpec` only. The event log records every result once for an instance that is nested twice. The results come between the nested suite's opening and closing events. A nested suite that starts after its results were recorded adds no event, a test that the filter leaves out is not recorded, and no test runs again. If the filter leaves out every test of a nested suite, nothing is recorded for that suite. The run's reporters receive none of these results. With the emitter off, nothing reports them.
 - **Distributed tests:** with the emitter on, a run returns where a stop keeps a distributed test and a distributed nested suite from starting. With the emitter off, `SuiteRunner` still leaves the `Status` of each incomplete.
 - **`RandomTestOrder`:** with the emitter on, a suite starts no queued test once a test has failed, and its run returns. With the emitter off, a stop that such a suite requests leaves its queued tests to run.
 - **Asynchronous tests:** a suite with an `ExecutionContext` of its own starts no chained test or scope once a test has failed. With the emitter off, a stop that such a suite requests leaves its chained tests to run.

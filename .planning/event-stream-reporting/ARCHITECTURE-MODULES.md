@@ -164,7 +164,9 @@ Its own components are:
     1. the locks of the streams that a write passes through before it reaches the capture;
     2. the `logLock` of Mill's prompt (`ARCHITECTURE-EXTERNAL-SYSTEMS.md`);
     3. the capture's lock: `CapturePeriod`'s or, for the output of a worker or of test discovery, `RunnerOutputCapture`'s;
-    4. the consolidation's lock.
+    4. the lock of the module's `JvmTestModuleRunner`;
+    5. the consolidation's lock.
+  - `JvmTestModuleRunner` holds its lock as it adds an event to a run and then reads the module's state, and as it ends a module after a fatal error. It never takes its lock while it holds one of the first three locks above. It releases its lock before it halts `scalatest/test`, so the queues are drained outside that lock (`ARCHITECTURE-DATA-FLOW.md`).
   - The consolidation's lock covers recording and reading the state (§ Consolidation library, Recording). The library reads the caller's clock under it, so the clock takes none of the locks above and writes nothing to a stream or a Mill logger. No writer runs under the consolidation's lock.
   - `ProgressWriters` has a lock of its own, so that two modules that end together write progress output one after the other. `scalatest/test` reads the state before it takes this lock, and holds none of the locks above as it takes it. A progress writer, which runs under it, writes to Mill's console or a file and never to a stream that the capture binds.
 - **Scala.js launcher** (not built yet: `ROADMAP.md` features 11 and 12) — starts every Scala.js VM, under `NodeJs` and `JsDom` alike, in place of the `executable` in the module's `jsEnvConfig`. It carries the module's launcher folder and the original `executable`, which it starts with the arguments and environment it receives: the config's `args` and `env`.

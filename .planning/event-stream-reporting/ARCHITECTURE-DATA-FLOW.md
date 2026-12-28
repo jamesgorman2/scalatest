@@ -85,7 +85,7 @@ Where the second nested evaluation throws, the other modules' tests still run, e
 
 Where `--halt-on-failure` is given, `scalatest/test` halts (`SPECIFICATION.md` R-185) at the first of these, and a later one changes nothing:
 
-- The plugin records something that fails a module, such as an event that reports a failed test, or the end of a test worker that died. The plugin reads from the consolidation library that the module has failed (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Read). `scalatest/test` therefore halts when a run reports a failed test, not when the module's task ends.
+- The plugin records something that fails a module, such as an event that reports a failed test, or the end of a test worker that died. The plugin reads from the consolidation library that the module has failed (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Read). If the files of a fork group cannot be written, the plugin does not need that read, because it has attached a failure to the module, which always fails the module. `scalatest/test` therefore halts when a run reports a failed test, not when the module's task ends.
 - The first nested evaluation has returned, at least one module's check failed, and `scalatest/test` does not refuse any module (above).
 - A task of the second nested evaluation fails, such as a compile upstream of a module's tests. The plugin learns of the failure as the task ends, through Mill's prompt (`ARCHITECTURE-EXTERNAL-SYSTEMS.md`), but does not learn which task failed. It still records the module's own failure from the nested evaluation's results.
 

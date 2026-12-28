@@ -11,7 +11,7 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 - Polling the state on a timer learns of a failure late.
 - Judging each run's events alone repeats the library's rule of what fails, and misses failures that no event reports.
 
-**Reasoning** The plugin makes every write that can fail a node, so it already knows when to look for a failure: at an event that can fail a node, at a worker's end, at files that cannot be written and at the module's end. The library still decides what has failed, because the plugin reads that from the state.
+**Reasoning** The plugin makes every write that can fail a node, so it already knows when to look for a failure: at an event that can fail a node, at a worker's end, at files that cannot be written and at the module's end. The library still decides whether an event, a worker's end or the module's end has failed the module, because the plugin reads that from the state. For files that cannot be written, the plugin signals without reading the state, because a failure that the plugin attaches to a module always fails the module.
 
 **Costs** New plugin code that records a failure can omit the signal. The read as the module ends, or the failure of the module's Mill task, then halts `scalatest/test` late.
 
@@ -106,7 +106,7 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 
 ---
 
-## The results of a nested path-trait suite that never started are recorded as its top-level suite ends.
+## The results of a nested path-trait suite that has not started by the time its top-level suite ends are recorded as the top-level suite ends.
 
 **Alternatives**
 
@@ -114,7 +114,7 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 - Recording the results as the structure is read lets a failed one halt the run before the top-level suite has started.
 - Recording the results as the run halts races with the tests that are still running on other threads.
 
-**Reasoning** ScalaTest has run these tests before the top-level suite starts, so their results are part of what happened, whatever keeps the suite from starting. Only as the top-level suite ends is it known which nested suites never started.
+**Reasoning** ScalaTest has run these tests before the top-level suite starts, so their results are part of what happened, whatever keeps the suite from starting. Until the top-level suite ends, a nested suite can still start and report the results itself.
 
 **Costs** The results are lost where the worker dies, or the event log ends, before the top-level suite ends. They come from the instance whose structure was read, which for a suite that takes a config map is one built with an empty config map.
 
