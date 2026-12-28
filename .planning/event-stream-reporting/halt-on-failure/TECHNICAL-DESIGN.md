@@ -20,13 +20,13 @@ Decisions: [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md).
 
 Plugin paths are under `mill-plugin/plugin/src/org/scalatest/mill/`, except those that start with `mill/scalatest/`, which are under `mill-plugin/plugin/src/`. Library paths are under `dotty/consolidation/src/main/scala/org/scalatest/consolidation/`.
 
-### How the plugin learns of a failure
+### How the plugin finds a failure
 
-(`SPECIFICATION-SCENARIOS.md` S-001, S-002.) The plugin runs two evaluations, one after the other: `ModuleRunChecker` runs the checks and `ModuleRunner` runs the modules' tests. One object in the plugin, the *halting object*, records that `scalatest/test` has halted. `ModuleRunner` creates the halting object, gives it to each module's runner, and gives the evaluation port a function that signals it.
+(`SPECIFICATION-SCENARIOS.md` S-001, S-002.) The plugin runs two evaluations, one after the other: `ModuleRunChecker` runs the checks and `ModuleRunner` runs the modules' tests. `HaltOnFirstFailure` (`workers/`) records that `scalatest/test` has halted. `ModuleRunner` creates `HaltOnFirstFailure`, gives it to each module's runner, and gives the evaluation port a function that signals it.
 
-Any thread can signal a failure to the halting object:
+Any thread can signal a failure to `HaltOnFirstFailure`:
 
-- At the first signal, the halting object sets its flag and then drains every module's queues (§ Level 2). A later signal does nothing.
+- At the first signal, `HaltOnFirstFailure` sets its flag and then drains every module's queues (§ Level 2). A later signal does nothing.
 - Where `scalatest/test` does not halt on failure, no signal does anything, so the flag is never set.
 - Where the drain throws an ordinary exception, the flag stays set, so no further test worker starts. The exception becomes a failure of the root (`../SPECIFICATION.md` R-156), and does not reach the code that signalled.
 
@@ -53,7 +53,7 @@ Nothing signals these failures:
 
 - The caller gives a set of tasks, a logger and, where the evaluation may stop at a failure, a function to call when a task fails.
 - Whether the caller gives the function decides fail-fast, whatever Mill's `--keep-going` says. Where the caller gives the function, the port may leave out each task that has not started when a task fails. Where the caller does not give the function, the port evaluates every task that is not downstream of a failed one.
-- `ModuleRunChecker` never gives a function, so every check is evaluated. `ModuleRunner` gives a function that signals the halting object where `scalatest/test` halts on failure, and otherwise gives none.
+- `ModuleRunChecker` never gives a function, so every check is evaluated. `ModuleRunner` gives a function that signals `HaltOnFirstFailure` where `scalatest/test` halts on failure, and otherwise gives none.
 - The port gives an `EvaluatedTasks`, or what the evaluation threw.
 - The port calls the function, where it has one, as soon as any task fails, including a task upstream of those given. The call is on a thread of Mill's evaluation, before the evaluation returns, and while other tasks can still be running. The port can call the function more than once.
 - The port does not say which task failed. The caller records a module's own failure from the results, after the evaluation has returned.
@@ -71,12 +71,12 @@ The Mill implementation, `MillTaskEvaluator`, evaluates through `FailFastEvaluat
 
 ### Level 1: no new module-level work starts
 
-(`SPECIFICATION.md` FR-001; `SPECIFICATION-SCENARIOS.md` S-001, S-006.) Each kind of work reads the halting object's flag before it starts:
+(`SPECIFICATION.md` FR-001; `SPECIFICATION-SCENARIOS.md` S-001, S-006.) Each kind of work reads `HaltOnFirstFailure`'s flag before it starts:
 
 - A module's tests read the flag before test discovery, and again once the module's queues are laid out. Where the flag is set, the module ends as not run.
 - A test worker's process reads the flag once Mill gives the worker a job. Where the flag is set, the worker does not start.
 
-A module's runner and its workers do not hold a flag of their own. They are built inside the module's task, which can be after the failure, so they read the flag of the halting object. The halting object reaches them through `RunnableModule.testRun` and `JvmTestModuleRunner`.
+A module's runner and its workers do not hold a flag of their own. They are built inside the module's task, which can be after the failure, so they read the flag of `HaltOnFirstFailure`. `HaltOnFirstFailure` reaches them through `RunnableModule.testRun` and `JvmTestModuleRunner`.
 
 **From the checks to the tests** (`modules/ModuleRunChecker`, `modules/SelectedModules`) (`SPECIFICATION.md` J-003; `SPECIFICATION-SCENARIOS.md` S-001, S-016, S-037). `ModuleRunCheckResult` puts every selected module in one of three groups: the modules that can run, those that `scalatest/test` cannot run (`SPECIFICATION.md` § Scope), and those whose check failed. The evaluation port evaluates every check, so a check that was skipped although nothing at or upstream of it failed is a defect, and `ModuleRunChecker` throws. `SelectedModules` acts on the result:
 
@@ -102,7 +102,7 @@ A module's runner and its workers do not hold a flag of their own. They are buil
 
 (`SPECIFICATION.md` FR-002; `SPECIFICATION-SCENARIOS.md` S-004, S-005, S-018.) A worker takes its next test class from Mill's on-disk queue without asking the plugin, so the plugin's flag cannot stop it. Level 3 stops the worker that saw the failure. The drain stops every other worker.
 
-**`TestQueueDrain`** (new, `workers/`) deletes the class files that no worker has taken. It has two operations. The halting object uses the second.
+**`TestQueueDrain`** (new, `workers/`) deletes the class files that no worker has taken. It has two operations. `HaltOnFirstFailure` uses the second.
 
 - Draining one module, given the module's directory, tries each of its class files once, and says whether any could not be deleted.
 - Draining every module of the evaluation drains each module in turn. It then makes a small fixed number of further passes over the modules that still have a file that could not be deleted, for example because Windows reported a sharing violation, with one short pause before each pass. The total pause is therefore bounded, however many modules and files are left. A file that still cannot be deleted stays, and the class of that file may then run.
@@ -117,7 +117,7 @@ Both follow these rules:
 - It deletes without Mill's filesystem checker, because it can run on a thread of another module's task.
 - Where a failed task caused the drain, the drain delays Mill's own fail-fast, because Mill writes its progress header before it sets its fail-fast flag. Mill can start another module's compile meanwhile, whose tests do not then start (`SPECIFICATION.md` FR-001).
 
-**The order of the flag and the files.** The halting object sets its flag before it drains. A module lays out its queues before it reads the flag for the second time. No lock is needed:
+**The order of the flag and the files.** `HaltOnFirstFailure` sets its flag before it drains. A module lays out its queues before it reads the flag for the second time. No lock is needed:
 
 - where the module reads the flag as not set, its files were written before the drain began, so the drain finds them;
 - where the module reads the flag as set, it starts no worker, so nothing reads any file that the drain missed.
@@ -254,7 +254,7 @@ The human-readable output writes these lines in yellow, as for an ignored test. 
 
 ### Seams
 
-- **Consolidation library and plugin:** what the library says of each event and of the module's state, from which the plugin learns of a failure, and the two new recording methods.
+- **Consolidation library and plugin:** what the library says of each event and of the module's state, from which the plugin finds a failure, and the two new recording methods.
 - **Plugin and Mill's evaluator:** the evaluation port. `FailureSignallingLogger` is the adapter for a failure during an evaluation.
 - **Plugin and Mill's module resolution:** the function that `ModuleSelectors` takes.
 - **Plugin and Mill's launch of a test worker:** `WorkerProvider`, whose launchers and `WorkerTaskCtx` carry the refusal to start.
@@ -273,7 +273,7 @@ sequenceDiagram
   participant E as Event log reader's thread
   participant C as Consolidation
   participant M as Mill's evaluation
-  participant H as Halting object
+  participant H as HaltOnFirstFailure
   participant D as TestQueueDrain
   participant J as Runner of each started module
   alt a test fails
@@ -306,7 +306,7 @@ These interleavings must be safe:
 - **A worker sees a failure and then dies.** Each class that the worker recorded as not run is shown as not run. A class that is named in its claim files or class list, and that it did not record, is not shown as not run (FR-004).
 - **A worker passes the start step just before the flag is set.** The worker is running. Where Mill has already given it a class, it runs that class and then finds the queue empty. Where the queue was drained first, it runs no class and ends normally.
 - **Two failures at once.** Only the first signal acts, so the queues are drained once.
-- **Mill starts a task just before it sets its own fail-fast flag.** The header signal precedes that flag. A module's task that starts in the gap reads the halting object's flag before it starts any test.
+- **Mill starts a task just before it sets its own fail-fast flag.** The header signal precedes that flag. A module's task that starts in the gap reads `HaltOnFirstFailure`'s flag before it starts any test.
 - **The failure is signalled on a thread that other work depends on.** That thread can be an event log reader's or one of Mill's. The drain runs outside the consolidation's lock and the lock of `JvmTestModuleRunner`, does not wait for a worker, and has bounded pauses.
 
 ## Testing
@@ -341,8 +341,8 @@ These interleavings must be safe:
 
 **Programmer tests:**
 
-- **The halting object:** it drains the queues once, however often a failure is signalled. It sets its flag before the drain, and the flag stays set where the drain throws. It does nothing where `scalatest/test` does not halt on failure.
-- **Which failures halt:** the library's tests cover which events can fail a node. The plugin's tests cover each row of the table in § How the plugin learns of a failure, and an event that can fail a node and fails nothing, after which `scalatest/test` does not halt.
+- **`HaltOnFirstFailure`:** it drains the queues once, however often a failure is signalled. It sets its flag before the drain, and the flag stays set where the drain throws. It does nothing where `scalatest/test` does not halt on failure.
+- **Which failures halt:** the library's tests cover which events can fail a node. The plugin's tests cover each row of the table in § How the plugin finds a failure, and an event that can fail a node and fails nothing, after which `scalatest/test` does not halt.
 - **What can still start:** a module whose compile ends once `scalatest/test` has halted starts no tests (`SPECIFICATION.md` FR-001), and a class that a worker takes as its queue is drained is shown with its results (FR-002). Both run on the in-memory fixture.
 - **Fatal errors:** `scalatest/test` does not halt for a fatal error in a module's own task, even where an event is being recorded as the error is, and halts for an ordinary failure after it.
 - **A drain that throws:** the exception becomes a failure of the root.

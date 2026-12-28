@@ -13,7 +13,7 @@ Scale: feature.
 ## Spec documents
 
 - [SPECIFICATION-SCENARIOS.md](SPECIFICATION-SCENARIOS.md) — the scenarios, what covers each journey step, and what covers each epic requirement.
-- [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how `scalatest/test` learns of each kind of failure, how it stops work at three levels, how what did not start is recorded and shown, and how this is tested in memory.
+- [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how `scalatest/test` finds each kind of failure, how it stops work at three levels, how what did not start is recorded and shown, and how this is tested in memory.
 - [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md) — the decisions behind the technical design.
 
 ## Scope
@@ -21,7 +21,7 @@ Scale: feature.
 These terms are used throughout:
 
 - `scalatest/test` *halts on failure* where it is given `--halt-on-failure`, or where the `ConsolidatedTest` module that runs it sets `.haltOnFailure`.
-- `scalatest/test` *has halted* once it halts on failure and has learned of a failure. `scalatest/test` learns of a failed test when the test's run reports the failure, not when the test's module ends. `scalatest/test` learns of a failed check once every selected module has been checked. Where `scalatest/test` refuses a module, `scalatest/test` does not halt, even where the check of another module has failed.
+- `scalatest/test` *has halted* once it halts on failure and has found a failure. `scalatest/test` finds a failed test when the test's run reports the failure, not when the test's module ends. `scalatest/test` finds a failed check once every selected module has been checked. Where `scalatest/test` refuses a module, `scalatest/test` does not halt, even where the check of another module has failed.
 - A *failure* is anything that makes a node of the consolidated output fail, such as a failed or canceled test, an aborted suite, a test worker that dies, a module that does not compile, or a check that fails.
 - A *check* is what `scalatest/test` does for each selected test module before any test starts, to find whether it can run the module's tests. A check *fails* only where it ends in an error without finding whether `scalatest/test` can run the module's tests, such as where a dependency of the module does not resolve.
 - `scalatest/test` *cannot run* a selected test module where the module's check finds one of the reasons that `mill-plugin/README.md` § Module selectors lists, such as an argument in the module's `testArgsDefault` that ScalaTest does not recognise.

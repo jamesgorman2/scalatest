@@ -8,7 +8,7 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 
 - A function that the library calls at each failure puts a halting policy, a separate write for fatal errors and the handling of the plugin's own exceptions into the library, all for its one caller.
 - Wrapping the library's builders, so that every write signals, hides the signal inside a write and must forward every other operation.
-- Polling the state on a timer learns of a failure late.
+- Polling the state on a timer finds a failure late.
 - Judging each run's events alone repeats the library's rule of what fails, and misses failures that no event reports.
 
 **Reasoning** The plugin makes every write that can fail a node, so it already knows when to look for a failure: at an event that can fail a node, at a worker's end, at files that cannot be written and at the module's end. The library still decides whether an event, a worker's end or the module's end has failed the module, because the plugin reads that from the state. For files that cannot be written, the plugin signals without reading the state, because a failure that the plugin attaches to a module always fails the module.

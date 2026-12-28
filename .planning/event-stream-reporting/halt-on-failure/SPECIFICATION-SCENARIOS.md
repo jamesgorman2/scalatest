@@ -8,7 +8,7 @@ Part of [SPECIFICATION.md](SPECIFICATION.md), whose § Scope defines the terms a
 # Test location: create mill-plugin/plugin/millTest/src/org/scalatest/mill/HaltOnFailureSpec.scala
 Feature: Halting on failure
 
-  Rule: `scalatest/test` halts after it learns of a failure
+  Rule: `scalatest/test` halts after it finds a failure
 
     Background:
       Given Priya is running `scalatest/test` on `core.test` and `web.test`, halting on failure
