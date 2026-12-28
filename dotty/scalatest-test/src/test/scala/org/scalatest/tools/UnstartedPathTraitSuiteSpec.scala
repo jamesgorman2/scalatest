@@ -1,13 +1,19 @@
 package org.scalatest.tools
 
+import java.lang.management.ManagementFactory
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import org.scalatest.Args
 import org.scalatest.ConfigMapWrapperSuite
 import org.scalatest.Distributor
 import org.scalatest.DoNotDiscover
 import org.scalatest.Filter
+import org.scalatest.InvocationContext
+import org.scalatest.Reporter
 import org.scalatest.ScalaTestStatefulStatus
 import org.scalatest.Status
 import org.scalatest.Stopper
@@ -17,12 +23,15 @@ import org.scalatest.Tracker
 import org.scalatest.events.Event
 import org.scalatest.events.NodeExecution
 import org.scalatest.events.NodePlace
+import org.scalatest.events.SuiteAborted
+import org.scalatest.events.SuiteCompleted
 import org.scalatest.events.SuiteId
 import org.scalatest.events.SuiteStarting
 import org.scalatest.events.TestEvent
 import org.scalatest.events.TestEventLogDecoder
 import org.scalatest.events.TestEventLogEvent
 import org.scalatest.events.TestFailed
+import org.scalatest.events.TestStarting
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.funspec.PathAnyFunSpec
 import org.scalatest.funsuite.AnyFunSuite
@@ -90,17 +99,24 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
     shouldHaltOnFailure: Boolean = false,
     filter: Filter = Filter.default,
     distributor: Args => Option[Distributor] = _ => None,
-    afterSuite: () => Unit = () => ()
+    afterSuite: () => Unit = () => (),
+    onEvent: Event => Unit = _ => ()
   ): Run = {
     val eventLog = new InMemoryEventLog
     if (shouldHaltOnFailure) {
       eventLog.emitter.enableHaltOnFailure(stopper)
     }
-    val reporter = new RecordingReporter
+    val recording = new RecordingReporter
+    val reporter = new Reporter {
+      def apply(event: Event): Unit = {
+        recording(event)
+        onEvent(event)
+      }
+    }
     val args = Args(reporter, stopper, filter)
     run(suite, args.copy(distributor = distributor(args)), Some(eventLog.emitter))
     afterSuite()
-    Run(reporter.events, eventLog.lines.map(TestEventLogDecoder.decode))
+    Run(recording.events, eventLog.lines.map(TestEventLogDecoder.decode))
   }
 
   private def run(suite: Suite, args: Args, emitter: Option[TestEventLogEmitter]): Unit = {
@@ -114,6 +130,39 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
   private def withOneThread[A](use: ExecutorService => A): A = {
     val thread = Executors.newSingleThreadExecutor()
     try use(thread) finally thread.shutdown()
+  }
+
+  // Starts the suites that wait in `distributor` on a new thread, while the current thread records their results.
+  private final class LateStart(distributor: WaitingDistributor) {
+
+    private val recordingThread = Thread.currentThread
+    private val lateThread = new Thread(() => distributor.runAll())
+
+    def isOnRecordingThread: Boolean = Thread.currentThread eq recordingThread
+
+    def canStart: Boolean = isOnRecordingThread && distributor.hasWaitingSuite && lateThread.getState == Thread.State.NEW
+
+    def start(): Unit = lateThread.start()
+
+    def waitUntilBlockedOrEnded(): Unit = waitUntil(isWaiting(lateThread, recordingThread) || !lateThread.isAlive)
+
+    def isRecordingBlocked: Boolean = isWaiting(recordingThread, lateThread)
+
+    def join(): Unit = {
+      lateThread.join(TimeUnit.SECONDS.toMillis(waitLimitSeconds))
+      lateThread.isAlive shouldBe false
+    }
+
+    private def isWaiting(thread: Thread, lockOwner: Thread): Boolean =
+      Option(ManagementFactory.getThreadMXBean.getThreadInfo(thread.getId)).exists(_.getLockOwnerId == lockOwner.getId)
+  }
+
+  private def waitUntil(condition: => Boolean): Unit = {
+    val deadline = System.nanoTime + TimeUnit.SECONDS.toNanos(waitLimitSeconds)
+    while (!condition) {
+      if (System.nanoTime > deadline) fail(s"The condition was not met in $waitLimitSeconds s")
+      Thread.onSpinWait()
+    }
   }
 
   private val pathTraits: Seq[(String, () => Suite)] = Seq(
@@ -221,6 +270,78 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
     }
   }
 
+  "If a nested path-trait suite starts while the emitter records its results" - {
+
+    "the event log records each result once, and records that the suite completed" in {
+      val distributor = new WaitingDistributor
+      val lateStart = new LateStart(distributor)
+      // The thread has an invocation context only once the emitter's own run of the suite has started.
+      val nested = new PathFunSpecWithNameHook(() => {
+        if (lateStart.canStart && InvocationContext.get.isDefined) {
+          lateStart.start()
+          lateStart.waitUntilBlockedOrEnded()
+        }
+      })
+      val outer = new AbortingAfterDistributingSuite(nested)
+      val run = runOf(outer, distributor = _ => Some(distributor), afterSuite = () => lateStart.join())
+      run.resultsIn(outer, nested) shouldBe Vector("runs first" -> "succeeded", "runs second" -> "succeeded")
+      run.eventsAtOrBelow(outer, nested).lastOption.exists(_.isInstanceOf[TestEvent.SuiteCompleted]) shouldBe true
+    }
+
+    "the run's reporters are told that the suite completed" in {
+      val distributor = new WaitingDistributor
+      val lateStart = new LateStart(distributor)
+      val lateSuiteIsReporting = new CountDownLatch(1)
+      val hasOuterSuiteEnded = new AtomicBoolean
+      val nested = new PathFunSpecWithNameHook(() => {
+        if (lateStart.canStart) {
+          lateStart.start()
+          lateSuiteIsReporting.await(waitLimitSeconds, TimeUnit.SECONDS)
+        }
+      })
+      val outer = new AbortingAfterDistributingSuite(nested)
+      val run = runOf(
+        outer,
+        distributor = _ => Some(distributor),
+        afterSuite = () => lateStart.join(),
+        onEvent = {
+          case _: TestStarting if !lateStart.isOnRecordingThread =>
+            lateSuiteIsReporting.countDown()
+            waitUntil(lateStart.isRecordingBlocked || hasOuterSuiteEnded.get)
+          case _: SuiteAborted if lateStart.isOnRecordingThread => hasOuterSuiteEnded.set(true)
+          case _ => ()
+        }
+      )
+      run.reported.collect {
+        case completed: SuiteCompleted => completed.suiteId -> "completed"
+        case aborted: SuiteAborted => aborted.suiteId -> "aborted"
+      } should contain (nested.suiteId -> "completed")
+    }
+  }
+
+  "A run of a path-trait suite does not wait for another run of the same instance if the emitter is off" in {
+    val suite = new FailingPathFunSpec
+    val hasSecondRunEnded = new AtomicBoolean
+    val secondRun = new Thread(() => {
+      suite.run(None, Args(new RecordingReporter))
+      hasSecondRunEnded.set(true)
+    })
+    val hadSecondRunEndedDuringFirst = new AtomicBoolean
+    val reporter = new Reporter {
+      def apply(event: Event): Unit = {
+        event match {
+          case _: TestStarting if secondRun.getState == Thread.State.NEW =>
+            secondRun.start()
+            secondRun.join(TimeUnit.SECONDS.toMillis(waitLimitSeconds))
+            hadSecondRunEndedDuringFirst.set(hasSecondRunEnded.get)
+          case _ => ()
+        }
+      }
+    }
+    run(suite, Args(reporter), None)
+    hadSecondRunEndedDuringFirst.get shouldBe true
+  }
+
   "A nested path-trait suite that does not start" - {
 
     "has no events if the filter excludes all its tests" in {
@@ -244,6 +365,8 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
 }
 
 private[tools] object UnstartedPathTraitSuiteSpec {
+
+  private val waitLimitSeconds = 30L
 
   @DoNotDiscover
   final class StoppingSuite(stopper: Stopper, beforeStop: () => Unit = () => ()) extends AnyFunSuite {
@@ -273,6 +396,8 @@ private[tools] object UnstartedPathTraitSuiteSpec {
   final class WaitingDistributor extends Distributor {
 
     private var waiting = Vector.empty[SuiteRunner]
+
+    def hasWaitingSuite: Boolean = waiting.nonEmpty
 
     def runAll(): Unit = waiting.foreach(_.run())
 
@@ -307,6 +432,21 @@ private[tools] object UnstartedPathTraitSuiteSpec {
     it("runs first")(testsRun.incrementAndGet())
 
     it("runs second")(testsRun.incrementAndGet())
+  }
+
+  @DoNotDiscover
+  final class PathFunSpecWithNameHook(onSuiteNameRead: () => Unit) extends PathAnyFunSpec {
+
+    override def newInstance: PathFunSpecWithNameHook = new PathFunSpecWithNameHook(onSuiteNameRead)
+
+    override def suiteName: String = {
+      onSuiteNameRead()
+      super.suiteName
+    }
+
+    it("runs first") {}
+
+    it("runs second") {}
   }
 
   @DoNotDiscover

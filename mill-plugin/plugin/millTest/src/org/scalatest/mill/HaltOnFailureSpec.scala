@@ -83,7 +83,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
   Feature("Halting on failure") {
 
-    Rule("`scalatest/test` halts after it learns of a failure") {
+    Rule("`scalatest/test` halts after it finds a failure") {
 
       def givenTheBackground(build: InMemoryBuild, testArguments: Seq[String]): Unit = {
         Given("Priya is running `scalatest/test` on `core.test` and `web.test`, halting on failure")

@@ -980,6 +980,10 @@ private[scalatest] class PathEngine(concurrentBundleModMessageFun: => String, si
 
   def hasUnreportedTestResults: Boolean = hasEmitterReadTree && !atomic.get.registrationClosed
 
+  // A run holds this lock while it calls the run's reporters. To prevent a deadlock, do not wait for it while holding a
+  // lock that a reporter could need, such as the emitter's.
+  private val runLock = new Object
+
 /*
  * (theSuite, report, tracker, testName, theTest, includeIcon) => MessageRecordingInformer2
  * 
@@ -1161,6 +1165,11 @@ private[scalatest] class PathEngine(concurrentBundleModMessageFun: => String, si
     includeIcon: Boolean,
     runTest: (String, Args) => Status
   ): Status = {
+    // If an outer suite aborts while this suite waits for a thread, the emitter and that thread can both run this suite.
+    // Each run changes this engine's atomic references, so the second run must wait for the first. If the emitter is
+    // off, runs do not wait, as in ScalaTest 3.2.20.
+    val lock = if (hasEmitterReadTree) runLock else new Object
+    lock.synchronized {
     SuiteRegistration.registeredRun(theSuite, args) { (registration, args) =>
     import args._
 
@@ -1239,6 +1248,7 @@ private[scalatest] class PathEngine(concurrentBundleModMessageFun: => String, si
       if (shouldBeDocumenterForThisSuite ne documenterForThisSuite)
         throw new ConcurrentModificationException(Resources.concurrentDocumenterMod(theSuite.getClass.getName))
     }
+  }
   }
   }
    

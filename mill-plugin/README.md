@@ -171,7 +171,7 @@ These continue until they end:
 - the tests that are already running in a test worker whose test class failed;
 - the whole of the test class that is running in any other test worker. If a module sets `testBatchFrameworkTasks`, each of its test workers receives all its test classes at once. A failure elsewhere then does not stop any of those test classes from running.
 
-ScalaTest treats its path traits, `PathAnyFunSpec` and `PathAnyFreeSpec`, differently. It runs all the tests of a path trait suite early, before it starts the test class that contains the suite. The output therefore shows the results of all these tests, even if the suite is nested in the test class and did not start.
+ScalaTest treats a suite of one of its path traits, `PathAnyFunSpec` or `PathAnyFreeSpec`, differently. The suite can be the test class itself, or be nested in it. ScalaTest runs all the tests of the suite early, before the test class starts. If the test class starts, the output therefore shows the result of each of these tests, even if one of them failed or a nested suite did not start. The output does not show a test that the ScalaTest arguments exclude, although ScalaTest runs that test too.
 
 `scalatest/test` then writes its output and fails. The output shows everything that did not start as *not run* (§ Human-readable output).
 

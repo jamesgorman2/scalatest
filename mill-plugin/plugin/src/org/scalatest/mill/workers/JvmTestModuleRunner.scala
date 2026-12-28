@@ -151,8 +151,8 @@ private[mill] final class JvmTestModuleRunner(
   private def shouldHalt: Boolean = haltOnFirstFailure.shouldHaltOnNextFailure && hasFailed
 
   /**
-   * Records the test classes that did not run because `scalatest/test` halted, which `RunnableModule.testRun` describes.
-   * Every worker must have ended.
+   * Records the test classes that did not run because `scalatest/test` halted. `RunnableModule.testRun` says which test
+   * classes these are. Every worker must have ended.
    *
    * Every other test class ran, or did not run for another reason, such as the death of its worker. The consolidation
    * shows that death as a failure of the worker, but it might not show the test class.
