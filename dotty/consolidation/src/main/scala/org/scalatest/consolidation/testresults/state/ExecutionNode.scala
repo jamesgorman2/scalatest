@@ -1,6 +1,6 @@
 package org.scalatest.consolidation.testresults.state
 
-import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
+import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 import org.scalatest.events.{ Location, NodeId, SuiteId, TestClassName }
 
 import java.time.Duration
@@ -31,19 +31,20 @@ sealed trait ExecutionNode extends Node {
 
 private object ExecutionNode {
 
-  def isTestResult(outcome: NodeOutcome): Boolean =
+  def isTestResult(outcome: NodeResultState): Boolean =
     outcome match {
-      case NodeOutcome.Succeeded | NodeOutcome.Ignored | NodeOutcome.Pending => true
-      case _: (NodeOutcome.Failed | NodeOutcome.Canceled)                    => true
-      case NodeOutcome.Aborted(_: AbortCause.Reported)                       => true
-      case NodeOutcome.Aborted(_) | NodeOutcome.NotRun | NodeOutcome.Stopped => false
-      case NodeOutcome.NoTestsMatched                                        => false
+      case NodeResultState.Succeeded | NodeResultState.Ignored | NodeResultState.Pending => true
+      case _: (NodeResultState.Failed | NodeResultState.Canceled)                        => true
+      case NodeResultState.Aborted(_: AbortCause.Reported)                               => true
+      case _: (NodeResultState.Aborted | NodeResultState.NotRun)                         => false
+      case NodeResultState.Stopped                                                       => false
+      case NodeResultState.NoTestsMatched                                                => false
     }
 }
 
 final case class SuiteState private[consolidation](
   duration:             TimeRange,
-  outcome:              Option[NodeOutcome],
+  outcome:              Option[NodeResultState],
   path:                 NodeId,
   name:                 String,
   reportedDuration:     Option[Duration],
@@ -65,7 +66,7 @@ final case class SuiteState private[consolidation](
  */
 final case class ScopeState private[consolidation](
   duration:             TimeRange,
-  outcome:              Option[NodeOutcome],
+  outcome:              Option[NodeResultState],
   path:                 NodeId,
   name:                 String,
   label:                String,
@@ -87,7 +88,7 @@ final case class ScopeState private[consolidation](
  */
 final case class TestState private[consolidation](
   duration:             TimeRange,
-  outcome:              Option[NodeOutcome],
+  outcome:              Option[NodeResultState],
   path:                 NodeId,
   name:                 String,
   label:                String,

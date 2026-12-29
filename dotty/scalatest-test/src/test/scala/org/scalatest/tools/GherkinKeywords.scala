@@ -1,0 +1,12 @@
+package org.scalatest.tools
+
+import org.scalactic.source
+import org.scalatest.Informing
+
+private[tools] trait GherkinKeywords { this: Informing =>
+
+  def Rule(title: String)(body: => Unit)(implicit pos: source.Position): Unit = {
+    info(s"Rule: $title")(pos)
+    body
+  }
+}

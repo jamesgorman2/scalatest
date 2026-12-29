@@ -3,7 +3,7 @@ package org.scalatest.mill.output
 import mill.api.{Logger, SystemStreams, SystemStreamsUtils}
 import mill.scalatest.CapturingLogger
 import org.scalatest.consolidation.{CapturedIO, Writer}
-import org.scalatest.consolidation.testresults.state.{ConsolidationState, ConsolidationStateBuilder, ModuleState, RunOutput}
+import org.scalatest.consolidation.testresults.state.{ConsolidatedTestResultState, ConsolidatedTestResultStateBuilder, ModuleResultState, RunOutput}
 import org.scalatest.mill.modules.ModuleTasks
 import org.scalatest.mill.output.lines.PlainTextDecoder
 import org.scalatest.mill.output.tasks.TaskOutputNodes
@@ -22,7 +22,7 @@ private[mill] final class OutputCapture(log: Logger, charset: Charset) {
    *
    * Pass `body` a function that gives the logger that captures its tasks' output.
    */
-  def root[A](consolidation: ConsolidationStateBuilder)(body: (ModuleTasks => Logger) => A): A = {
+  def root[A](consolidation: ConsolidatedTestResultStateBuilder)(body: (ModuleTasks => Logger) => A): A = {
     val console = SystemStreams.current.value
     val period = new CapturePeriod
     val stdout = new CapturingStream(CapturedIO.Stdout(_), decoder, consolidation, period)
@@ -43,13 +43,13 @@ private[mill] final class OutputCapture(log: Logger, charset: Charset) {
   }
 
   /** Write the lines captured against each module and its runs, then those captured against the root, to Mill's console. */
-  def writeToConsole(consolidation: ConsolidationState): Unit =
+  def writeToConsole(consolidation: ConsolidatedTestResultState): Unit =
     (consolidation.modules.flatMap(capturedLinesOf) ++ consolidation.attachments.output).foreach {
       case CapturedIO.Stdout(line) => log.streams.out.println(line.stripLineEnd)
       case CapturedIO.Stderr(line) => log.streams.err.println(line.stripLineEnd)
     }
 
-  private def capturedLinesOf(module: ModuleState): Seq[CapturedIO] =
+  private def capturedLinesOf(module: ModuleResultState): Seq[CapturedIO] =
     module.attachments.output ++ module.runs.flatMap(_.output).collect { case RunOutput.Captured(line) => line }
 
   /** The writer to Mill's console, which bypasses the capture. */

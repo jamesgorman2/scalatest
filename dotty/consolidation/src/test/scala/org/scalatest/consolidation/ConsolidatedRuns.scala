@@ -4,10 +4,10 @@ import java.time.Instant
 import scala.collection.mutable
 import org.scalatest.Assertions
 import org.scalatest.consolidation.testresults.state.Attachments
-import org.scalatest.consolidation.testresults.state.ConsolidationState
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 import org.scalatest.consolidation.testresults.state.ExecutionNode
-import org.scalatest.consolidation.testresults.state.RunStateBuilder
+import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
 import org.scalatest.events.BuiltRunItem
 import org.scalatest.events.RunOutcome
 import org.scalatest.events.TestRunBuilder
@@ -28,7 +28,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
       ConsolidatedRuns.interleavings(ConsolidatedRuns.eventNotationsOf(literal).map(TestRunPart.Events(_)), lines)
   }
 
-  extension (consolidation: ConsolidationStateBuilder) {
+  extension (consolidation: ConsolidatedTestResultStateBuilder) {
 
     /** Adds a run of `core.test`, feeds it and ends it. */
     def addRunOf(parts: TestRunPart*): Unit = consolidation.addRun(module)(_.addAll(parts*))
@@ -36,14 +36,14 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     def addRunOf(events: Vector[RunEvent]): Unit = consolidation.addRun(module)(run => events.foreach(run.add))
 
     /** Adds a run of the module, feeds it, then ends it. */
-    def addRun(runModule: ModuleName, worker: Option[Worker] = None)(feed: RunStateBuilder => Unit): Unit = {
+    def addRun(runModule: ModuleName, worker: Option[Worker] = None)(feed: RunResultStateBuilder => Unit): Unit = {
       val run = consolidation.module(runModule).addRun(worker)
       feed(run)
       run.end()
     }
 
     /** Ends the consolidation, then writes its state to each writer. */
-    def endInto(writers: ConsolidatedWriter*): ConsolidationState = {
+    def endInto(writers: ConsolidatedWriter*): ConsolidatedTestResultState = {
       consolidation.end()
       val ended = consolidation.state
       ended.writeTo(writers*)
@@ -51,7 +51,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     }
   }
 
-  extension (state: ConsolidationState) {
+  extension (state: ConsolidatedTestResultState) {
 
     def writeTo(writers: ConsolidatedWriter*): Unit = writers.foreach(writer => writer(state))
 
@@ -63,7 +63,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     topLevelSuites.flatMap(withDescendants).find(_.name == name).getOrElse(fail(s"the tree holds no suite, scope or test named $name"))
   }
 
-  extension (run: RunStateBuilder) {
+  extension (run: RunResultStateBuilder) {
 
     def addAll(parts: TestRunPart*): Unit =
       TestRunBuilder.build(parts*).items.foreach {
@@ -77,14 +77,14 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   def outputOfRunFrom(parts: TestRunPart*): ColourMarkedOutput = humanReadableOutputOf(stateOfRunFrom(parts*))
 
   /** The state of a consolidation, not ended, holding one ended run of `core.test` fed the parts. */
-  def stateOfRunFrom(parts: TestRunPart*): ConsolidationState = {
+  def stateOfRunFrom(parts: TestRunPart*): ConsolidatedTestResultState = {
     val consolidation = started()
     consolidation.addRunOf(parts*)
     consolidation.state
   }
 
   def humanReadableOutputOf(
-    state: ConsolidationState,
+    state: ConsolidatedTestResultState,
     showsDurations: Boolean = false,
     outputFilters: Set[OutputFilter] = Set.empty
   ): ColourMarkedOutput =
@@ -93,16 +93,16 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
         .map(line => ConsolidatedRuns.withColoursMarked(line.rendered(true)))
     )
 
-  def humanReadableOutputWith(outputFilters: OutputFilter*)(state: ConsolidationState): ColourMarkedOutput =
+  def humanReadableOutputWith(outputFilters: OutputFilter*)(state: ConsolidatedTestResultState): ColourMarkedOutput =
     humanReadableOutputOf(state, outputFilters = outputFilters.toSet)
 
-  def plainLinesWith(outputFilters: OutputFilter*)(state: ConsolidationState): Vector[String] = {
+  def plainLinesWith(outputFilters: OutputFilter*)(state: ConsolidatedTestResultState): Vector[String] = {
     val lines = humanReadableOutputWith(outputFilters*)(state).plainTreeLines.map(_.trim)
     shouldHoldALine(lines)
     lines
   }
 
-  def plainLinesOf(state: ConsolidationState): Vector[String] = plainLinesWith()(state)
+  def plainLinesOf(state: ConsolidatedTestResultState): Vector[String] = plainLinesWith()(state)
 
   def outputOfModule(
     module: BuiltModule,
@@ -132,7 +132,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     def table: String = DataTable.of("attachment", "text")(attached.map(_.row)*)
   }
 
-  def linesWrittenFrom(state: ConsolidationState)(writerTo: HumanReadableLines => HumanReadableWriter): HumanReadableLines = {
+  def linesWrittenFrom(state: ConsolidatedTestResultState)(writerTo: HumanReadableLines => HumanReadableWriter): HumanReadableLines = {
     val output = new HumanReadableLines
     state.writeTo(writerTo(output))
     output
@@ -140,7 +140,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   def outputOfRuns(runs: BuiltRun*): ColourMarkedOutput = humanReadableOutputOf(stateOfRuns(runs*))
 
-  def stateOfRunHolding(topLevelSuites: BuiltNode.Suite*): ConsolidationState = stateOfRuns(runHolding(topLevelSuites*))
+  def stateOfRunHolding(topLevelSuites: BuiltNode.Suite*): ConsolidatedTestResultState = stateOfRuns(runHolding(topLevelSuites*))
 
   def outputOfRunHolding(topLevelSuites: BuiltNode.Suite*): ColourMarkedOutput = humanReadableOutputOf(stateOfRunHolding(topLevelSuites*))
 
@@ -294,14 +294,14 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   def runOfSuites(testsBySuite: (String, Seq[String])*): Vector[TestRunPart] =
     runStarts +: testsBySuite.zipWithIndex.map { case ((suite, tests), index) => suiteRuns(suite, tests, occurrenceAmongTestsOfItsName = index + 1) }.toVector :+ runEndsCompleted
 
-  def startedSelecting(moduleSelectors: Seq[ModuleSelector], clock: () => Instant = clockAt(0L)): ConsolidationStateBuilder = {
+  def startedSelecting(moduleSelectors: Seq[ModuleSelector], clock: () => Instant = clockAt(0L)): ConsolidatedTestResultStateBuilder = {
     val consolidation = started(clock)
     moduleSelectors.foreach(consolidation.add)
     consolidation
   }
 
   /** The state of a consolidation ended after a run of `core.test` fed the event log's parts. */
-  def stateAfterRunOf(eventLogParts: String*): ConsolidationState = {
+  def stateAfterRunOf(eventLogParts: String*): ConsolidatedTestResultState = {
     val consolidation = started()
     consolidation.addRunOf(eventLogParts.map(TestRunPart.Events(_))*)
     consolidation.endInto()
@@ -311,10 +311,10 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     writers: Seq[ConsolidatedWriter],
     moduleSelectors: Seq[ModuleSelector] = Vector.empty,
     clock: () => Instant = clockAt(0L)
-  )(act: ConsolidationStateBuilder => Unit): Unit =
+  )(act: ConsolidatedTestResultStateBuilder => Unit): Unit =
     endAfter(startedSelecting(moduleSelectors, clock), writers)(act)
 
-  def endAfter(consolidation: ConsolidationStateBuilder, writers: Seq[ConsolidatedWriter])(act: ConsolidationStateBuilder => Unit): Unit = {
+  def endAfter(consolidation: ConsolidatedTestResultStateBuilder, writers: Seq[ConsolidatedWriter])(act: ConsolidatedTestResultStateBuilder => Unit): Unit = {
     act(consolidation)
     consolidation.endInto(writers*)
   }
@@ -323,7 +323,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     // A check that a line is absent passes on an output holding no line.
     if (lines.isEmpty) fail("expected the human-readable output to hold a line, but it holds none")
 
-  def colourMarkedOutputAfter(act: ConsolidationStateBuilder => Unit): ColourMarkedOutput = {
+  def colourMarkedOutputAfter(act: ConsolidatedTestResultStateBuilder => Unit): ColourMarkedOutput = {
     val output = new HumanReadableLines
     consolidateInto(Vector(output.coloured))(act)
     output.colourMarkedOutput
@@ -333,9 +333,70 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
 
   val sqrtPropSpecRun: BuiltRun = runHolding(suiteNode("SqrtPropSpec")(testNode("sqrt of a square is the root", BuiltExecution.succeeded)))
 
+  lazy val stateOfHaltedCalculatorSuite: ConsolidatedTestResultState = {
+    val consolidation = started()
+    consolidation.addRunOf(
+      TestRunPart.Events(
+        runEndingWith(
+          Vector("run: RunStopped", "run ended stopped"),
+          eventLogOfSuite(
+            "CalculatorSuite",
+            """
+            test "adds", label "- adds"
+            scope "A memory", label "A memory"
+              test "stores", label "- stores"
+              scope "when full", label "when full"
+                test "refuses", label "- refuses"
+            scope "A history", label "A history"
+              test "undoes", label "- undoes", ignored
+            suite "RoundingSuite", class "samples.RoundingSuite"
+              test "rounds", label "- rounds"
+            test "divides", label "- divides"
+            """,
+            """test "adds": TestStarting""",
+            """test "adds": TestFailed(message: "2 did not equal 3")""",
+            "run halted on failure"
+          )
+        )
+      )
+    )
+    consolidation.module(module).end()
+    consolidation.endInto()
+  }
+
+  lazy val stateOfNotRunSuiteWithFailedPathSpec: ConsolidatedTestResultState = {
+    val consolidation = started()
+    consolidation.addRunOf(
+      TestRunPart.Events(
+        runEndingWith(
+          Vector("run: RunStopped", "run ended stopped"),
+          eventLogOfSuite(
+            "LedgerSuites",
+            """
+            test "posts", label "- posts"
+            suite "AuditSuites", class "samples.AuditSuites"
+              test "opens", label "- opens"
+              suite "AuditPathSpec", class "samples.AuditPathSpec"
+                test "audits", label "- audits"
+            """,
+            """test "posts": TestStarting""",
+            """test "posts": TestFailed(message: "2 did not equal 3")""",
+            "run halted on failure",
+            """suite "AuditPathSpec": SuiteStarting""",
+            """test "audits": TestStarting""",
+            """test "audits": TestFailed(message: "the ledger does not balance")""",
+            """suite "AuditPathSpec": SuiteCompleted"""
+          )
+        )
+      )
+    )
+    consolidation.module(module).end()
+    consolidation.endInto()
+  }
+
   val runEndedAborted: BuiltRun = builtRun(ending = Some(RunOutcome.Aborted))
 
-  val stateOfCalculatorSuiteWhoseAddsFailedAfter12Millis: ConsolidationState =
+  val stateOfCalculatorSuiteWhoseAddsFailedAfter12Millis: ConsolidatedTestResultState =
     stateOfRunHolding(suiteNode("CalculatorSuite")(testNode("adds", endedByFailure("TestFailed").closedAfter(12L))))
 }
 

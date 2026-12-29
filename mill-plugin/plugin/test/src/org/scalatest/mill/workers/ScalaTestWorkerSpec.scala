@@ -1,16 +1,17 @@
 package org.scalatest.mill.workers
 
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicReference
 import org.scalatest.concurrent.Eventually
 import org.scalatest.concurrent.Signaler
 import org.scalatest.concurrent.ThreadSignaler
 import org.scalatest.concurrent.TimeLimits
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.ConsolidationState
-import org.scalatest.consolidation.testresults.state.NodeOutcome
-import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
-import org.scalatest.consolidation.testresults.state.RunStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
+import org.scalatest.consolidation.testresults.state.NodeResultState
+import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
+import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
 import org.scalatest.matchers.should
 import org.scalatest.mill.CapturedWorkerOutput.underRunOne
 import org.scalatest.mill.ConsolidationUnderTest
@@ -25,10 +26,8 @@ import org.scalatest.mill.output.RunnerOutputCapture
 import org.scalatest.time.Seconds
 import org.scalatest.time.Span
 import org.scalatest.wordspec.AnyWordSpec
-import scala.concurrent.Await
 import scala.concurrent.Future
 import scala.concurrent.Promise
-import scala.concurrent.duration.Duration
 import scala.concurrent.duration.DurationInt
 
 final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Eventually with TimeLimits {
@@ -42,34 +41,45 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
     private val module = consolidationUnderTest.module(ModuleName("core.test"))
     val output: RunnerOutputCapture = new RunnerOutputCapture(StandardCharsets.UTF_8)
     @volatile var processHasExited: () => Boolean = () => true
-    val reader: EventLogReader = new EventLogReader(eventLogFile, () => addCapturedRun(), _ => processHasExited(), pollInterval = 1.millis)
+    val reader: EventLogReader =
+      new EventLogReader(eventLogFile, () => addCapturedRun(), addEvent = _.add(_), _ => processHasExited(), pollInterval = 1.millis)
 
     /** Start the worker, whose process starts, then does what `launch` does. */
     def start(launch: => Future[WorkerExit]): ScalaTestWorker =
-      ScalaTestWorker.start(module, workerOf(1), reader, output) { onStart =>
-        onStart()
+      ScalaTestWorker.start(module, workerOf(1), reader, output, canStart = () => true) { requestStart =>
+        requestStart()
         launch
       }
 
     def startWithoutMillStartingItsProcess(launch: => Future[WorkerExit]): ScalaTestWorker =
-      ScalaTestWorker.start(module, workerOf(1), reader, output)(_ => launch)
+      ScalaTestWorker.start(module, workerOf(1), reader, output, canStart = () => true)(_ => launch)
 
-    /** Start the worker, and give what Mill calls when it later starts the worker's process. */
-    def startWithMillStartingItsProcessLater(launch: => Future[WorkerExit]): (ScalaTestWorker, () => Unit) = {
-      val millStartsProcess = new AtomicReference[() => Unit](() => ())
-      val worker = ScalaTestWorker.start(module, workerOf(1), reader, output) { onStart =>
-        millStartsProcess.set(onStart)
+    def startWhenNotAllowed(): ScalaTestWorker =
+      ScalaTestWorker.start(module, workerOf(1), reader, output, canStart = () => false) { requestStart =>
+        Future.successful(if (requestStart()) WorkerExit.WithResult else WorkerExit.NotStarted)
+      }
+
+    def startWithMillStartingItsProcessLater(launch: => Future[WorkerExit]): (ScalaTestWorker, () => Boolean) = {
+      val millStartsProcess = new AtomicReference[() => Boolean](() => true)
+      val worker = ScalaTestWorker.start(module, workerOf(1), reader, output, canStart = () => true) { requestStart =>
+        millStartsProcess.set(requestStart)
         launch
       }
       (worker, millStartsProcess.get())
     }
 
-    def awaitEnd(worker: ScalaTestWorker): Unit = failAfter(patienceConfig.timeout)(worker.awaitEnd(exit => Await.result(exit, Duration.Inf)))
+    def awaitExitAndRecordEnd(worker: ScalaTestWorker): Unit =
+      failAfter(patienceConfig.timeout) {
+        val exited = new CountDownLatch(1)
+        worker.onExit(() => exited.countDown())
+        exited.await()
+        worker.recordEnd()
+      }
 
     def awaitReaderEnd(): Unit = failAfter(patienceConfig.timeout)(reader.awaitEnd())
 
     def runToEnd(launch: => Future[WorkerExit]): Unit = {
-      awaitEnd(start(launch))
+      awaitExitAndRecordEnd(start(launch))
       endConsolidation()
     }
 
@@ -79,15 +89,15 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
 
     def readerThreads: Int = EventLogReaderThreads.countOf(eventLogFile)
 
-    def state: ConsolidationState = consolidationUnderTest.consolidation.state
+    def state: ConsolidatedTestResultState = consolidationUnderTest.consolidation.state
 
     def runsAdded: Int = state.modules.map(_.runs.size).sum
 
-    def runOutcomes: Seq[Option[NodeOutcome]] = state.modules.flatMap(_.runs).map(_.outcome)
+    def runOutcomes: Seq[Option[NodeResultState]] = state.modules.flatMap(_.runs).map(_.outcome)
 
     def outputWithoutSummaryLine: Seq[String] = consolidationUnderTest.outputWithoutSummaryLine
 
-    private def addCapturedRun(): RunStateBuilder = {
+    private def addCapturedRun(): RunResultStateBuilder = {
       val run = module.addRun(None)
       output.addTo(run)
       run
@@ -231,7 +241,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
       "tell the run so, aborting it" in {
         val fixture = new WorkerFixture(InMemoryEventLogFile.holding(completedRunThenUndecodableLine))
         fixture.runToEnd(Future.successful(WorkerExit.WithoutResult))
-        fixture.runOutcomes shouldBe Seq(Some(NodeOutcome.Aborted(AbortCause.NoWorkerResult)))
+        fixture.runOutcomes shouldBe Seq(Some(NodeResultState.Aborted(AbortCause.NoWorkerResult)))
       }
     }
 
@@ -245,7 +255,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
           "    *** RUN ABORTED ***",
           "      Could not run worker 0 of fork group 1: java.lang.IllegalStateException: claim log unreadable"
         )
-        fixture.runOutcomes shouldBe Seq(Some(NodeOutcome.Aborted(AbortCause.FailureAttached)))
+        fixture.runOutcomes shouldBe Seq(Some(NodeResultState.Aborted(AbortCause.FailureAttached)))
       }
     }
 
@@ -256,7 +266,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
         val worker = fixture.start(exit.future)
         fixture.append(completedRun)
         exit.success(WorkerExit.WithResult)
-        fixture.awaitEnd(worker)
+        fixture.awaitExitAndRecordEnd(worker)
         fixture.endConsolidation()
         fixture.runsAdded shouldBe 1
         fixture.outputWithoutSummaryLine shouldBe Seq("[core.test]")
@@ -267,7 +277,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
     "the worker started a process without starting its event log reader, as where it ran on the calling thread uncaptured" should {
       "read the worker's run once it has ended, and attach a failure naming the worker to the run" in {
         val fixture = new WorkerFixture(InMemoryEventLogFile.holding(completedRun))
-        fixture.awaitEnd(fixture.startWithoutMillStartingItsProcess(exitedWithResult))
+        fixture.awaitExitAndRecordEnd(fixture.startWithoutMillStartingItsProcess(exitedWithResult))
         fixture.endConsolidation()
         fixture.runsAdded shouldBe 1
         fixture.outputWithoutSummaryLine shouldBe Seq(
@@ -288,9 +298,18 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
     }
   }
 
+  "Recording a worker's end" when {
+    "the worker has not exited" should {
+      "throw an error that names the worker" in {
+        val worker = new WorkerFixture().startWithoutMillStartingItsProcess(unendingWorker)
+        the[IllegalStateException] thrownBy worker.recordEnd() should have message "worker 0 of fork group 1 has not exited"
+      }
+    }
+  }
+
   "Starting a worker" when {
     "Mill has not yet started its process, as where the worker waits for a free job" should {
-      "start no event log reader" in {
+      "not start its event log reader" in {
         val fixture = new WorkerFixture()
         fixture.startWithoutMillStartingItsProcess(unendingWorker)
         fixture.readerThreads shouldBe 0
@@ -306,27 +325,36 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
         fixture.readerThreads shouldBe 1
         fixture.append(completedRun)
         exit.success(WorkerExit.WithResult)
-        fixture.awaitEnd(worker)
+        fixture.awaitExitAndRecordEnd(worker)
         fixture.runsAdded shouldBe 1
       }
     }
 
-    "it finds its fork group's queue empty and ends at once, before scalatest/test waits for it" should {
-      "end its event log reader then, adding neither a run nor a failure" in {
+    "it is not allowed to start" should {
+      "not start its event log reader, and not add a run or a failure" in {
+        val fixture = new WorkerFixture(InMemoryEventLogFile.holding(completedRun))
+        fixture.awaitExitAndRecordEnd(fixture.startWhenNotAllowed())
+        fixture.runsAdded shouldBe 0
+        fixture.state.failed shouldBe false
+      }
+    }
+
+    "it finds its fork group's queue empty and ends at once" should {
+      "stop its event log reader before the worker's end is recorded, and not add a run or a failure" in {
         val fixture = new WorkerFixture()
         val exit = Promise[WorkerExit]()
         val worker = fixture.start(exit.future)
         fixture.readerThreads shouldBe 1
         exit.success(WorkerExit.NotStarted)
         eventually(fixture.readerThreads shouldBe 0)
-        fixture.awaitEnd(worker)
+        fixture.awaitExitAndRecordEnd(worker)
         fixture.runsAdded shouldBe 0
         fixture.state.failed shouldBe false
       }
     }
 
-    "its process ends before its run starts, before scalatest/test waits for it" should {
-      "end its event log reader then" in {
+    "its process ends before its run starts" should {
+      "stop its event log reader before the worker's end is recorded" in {
         val fixture = new WorkerFixture()
         val exit = Promise[WorkerExit]()
         fixture.start(exit.future)
@@ -335,8 +363,8 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
       }
     }
 
-    "its process starts, then it throws, as where it runs on the calling thread, before scalatest/test waits for it" should {
-      "end its event log reader then" in {
+    "its launch throws after its process starts, as can happen when it runs on the calling thread" should {
+      "stop its event log reader before the worker's end is recorded" in {
         val fixture = new WorkerFixture()
         fixture.start(throw new IllegalStateException("claim log unreadable"))
         eventually(fixture.readerThreads shouldBe 0)
@@ -356,11 +384,11 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
       }
     }
 
-    "Mill starts its process only once scalatest/test has waited for it" should {
-      "start no event log reader" in {
+    "Mill starts its process after the worker's end has been recorded" should {
+      "not start its event log reader" in {
         val fixture = new WorkerFixture(InMemoryEventLogFile.holding(completedRun))
         val (worker, millStartsProcess) = fixture.startWithMillStartingItsProcessLater(Future.failed(new IllegalStateException("claim log unreadable")))
-        fixture.awaitEnd(worker)
+        fixture.awaitExitAndRecordEnd(worker)
         millStartsProcess()
         fixture.awaitReaderEnd()
         fixture.runsAdded shouldBe 0
@@ -368,9 +396,9 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
     }
 
     "it ends without Mill having started its process" should {
-      "start no event log reader" in {
+      "not start its event log reader" in {
         val fixture = new WorkerFixture(InMemoryEventLogFile.holding(completedRun))
-        fixture.awaitEnd(fixture.startWithoutMillStartingItsProcess(Future.failed(new IllegalStateException("claim log unreadable"))))
+        fixture.awaitExitAndRecordEnd(fixture.startWithoutMillStartingItsProcess(Future.failed(new IllegalStateException("claim log unreadable"))))
         fixture.runsAdded shouldBe 0
       }
     }

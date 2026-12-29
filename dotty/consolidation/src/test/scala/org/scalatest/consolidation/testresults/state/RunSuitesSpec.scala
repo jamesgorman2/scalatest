@@ -1,7 +1,7 @@
 package org.scalatest.consolidation.testresults.state
 
 import java.time.Duration
-import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
+import org.scalatest.consolidation.testresults.state.NodeResultState.{ AbortCause, NotRunReason }
 import org.scalatest.events.LineInFile
 import org.scalatest.events.TestClassName
 import org.scalatest.events.TopOfClass
@@ -25,8 +25,8 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
 
   private def failureMessageOf(node: ExecutionNode): Option[String] =
     node.outcome match {
-      case Some(NodeOutcome.Failed(_, throwable, _)) => throwable.flatMap(_.message)
-      case _                                         => None
+      case Some(NodeResultState.Failed(_, throwable, _)) => throwable.flatMap(_.message)
+      case _                                             => None
     }
 
   private def labelOf(node: ExecutionNode): String =
@@ -838,7 +838,7 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
           runCompletes
         )
         state.onlyRunOfCoreTest.suites.map(suite => (suite.children.map(_.name), suite.outcome)) shouldBe Vector(
-          (Vector("connects"), Some(NodeOutcome.Aborted(AbortCause.Reported(Some("database unreachable"), None)))),
+          (Vector("connects"), Some(NodeResultState.Aborted(AbortCause.Reported(Some("database unreachable"), None)))),
           (Vector("connects"), None)
         )
       }
@@ -864,7 +864,7 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
           Vector("is empty", "pops", "peeks")
       }
       "give the added test the outcome not run" in {
-        stateOfEndedRunGiven(laterRegistrationDropsATestThatRanAndAddsOne, runCompletes).nodeNamed("peeks").outcome shouldBe Some(NodeOutcome.NotRun)
+        stateOfEndedRunGiven(laterRegistrationDropsATestThatRanAndAddsOne, runCompletes).nodeNamed("peeks").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.Other))
       }
     }
 
@@ -903,7 +903,7 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
           Vector("remote", "local")
       }
       "give the replaced test the outcome not run" in {
-        stateOfEndedRunGiven(laterRegistrationReplacesATestThatNeverStarted, runCompletes).nodeNamed("local").outcome shouldBe Some(NodeOutcome.NotRun)
+        stateOfEndedRunGiven(laterRegistrationReplacesATestThatNeverStarted, runCompletes).nodeNamed("local").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.Other))
       }
     }
   }
@@ -932,7 +932,7 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
           Vector("UnevenSuites", "  InnerSuite", "    pops", "  InnerSuite", "    peeks")
       }
       "give the suite at the other place the outcome not run" in {
-        stateOfEndedRunGiven(unevenSuitesRunAtOnePlace, runCompletes).nodesNamed("InnerSuite").map(_.outcome) shouldBe Vector(None, Some(NodeOutcome.NotRun))
+        stateOfEndedRunGiven(unevenSuitesRunAtOnePlace, runCompletes).nodesNamed("InnerSuite").map(_.outcome) shouldBe Vector(None, Some(NodeResultState.NotRun(NotRunReason.Other)))
       }
     }
   }

@@ -21,11 +21,5 @@ final class ModuleStartFailureSpec extends AnyWordSpec with should.Matchers {
         state.flatMap(_.duration.startedAt) shouldBe None
       }
     }
-
-    "the module did not run" should {
-      "say that another module's failure stopped its tests" in {
-        ModuleStartFailure.notRun(module) shouldBe ModuleStartFailure(module, "the tests did not run, because another module failed")
-      }
-    }
   }
 }

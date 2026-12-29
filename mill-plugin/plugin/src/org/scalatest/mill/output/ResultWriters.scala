@@ -1,7 +1,7 @@
 package org.scalatest.mill.output
 
 import org.scalatest.consolidation.ConsolidatedWriter
-import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.mill.output.files.{FileResultWriter, OutputFileFailure}
 
 private[mill] type ResultWriter = ConsolidatedWriter
@@ -16,9 +16,9 @@ private[mill] final case class ResultWriters(
    *
    * @return a failure for each file that was not written, in the order given
    */
-  def write(consolidationState: ConsolidationState): Seq[OutputFileFailure] = {
-    val unwrittenFiles = files.flatMap(_.write(consolidationState).left.toOption)
-    stdout.foreach(_(consolidationState))
+  def write(consolidatedTestResultState: ConsolidatedTestResultState): Seq[OutputFileFailure] = {
+    val unwrittenFiles = files.flatMap(_.write(consolidatedTestResultState).left.toOption)
+    stdout.foreach(_(consolidatedTestResultState))
     unwrittenFiles
   }
 }

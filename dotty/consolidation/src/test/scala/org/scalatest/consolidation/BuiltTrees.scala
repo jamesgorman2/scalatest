@@ -2,12 +2,12 @@ package org.scalatest.consolidation
 
 import scala.collection.mutable
 import org.scalatest.consolidation.testresults.state.Attachments
-import org.scalatest.consolidation.testresults.state.ConsolidationState
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
-import org.scalatest.consolidation.testresults.state.ModuleStateBuilder
-import org.scalatest.consolidation.testresults.state.NodeOutcome
-import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
-import org.scalatest.consolidation.testresults.state.RunStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
+import org.scalatest.consolidation.testresults.state.ModuleResultStateBuilder
+import org.scalatest.consolidation.testresults.state.NodeResultState
+import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
+import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
 import org.scalatest.consolidation.testresults.state.StateBuilders
 import org.scalatest.events.BuiltRunItem
 import org.scalatest.events.CapturedStream
@@ -116,18 +116,18 @@ private[consolidation] object BuiltExecution {
   def endedBy(event: String): BuiltExecution = BuiltExecution(closingEvent = BuiltClosing.By(event))
 
   /** An execution whose closing event gives `outcome`. A suite, scope or test that is `Aborted` other than as reported has no closing event. */
-  def endedAs(outcome: NodeOutcome): BuiltExecution =
+  def endedAs(outcome: NodeResultState): BuiltExecution =
     outcome match {
-      case NodeOutcome.Succeeded                                   => succeeded
-      case NodeOutcome.Failed(message, _, _)                       => endedBy(s"TestFailed(message: ${BuiltNotation.quoted(message)})")
-      case NodeOutcome.Ignored                                     => endedBy("TestIgnored")
-      case NodeOutcome.Pending                                     => pending
-      case NodeOutcome.Canceled(message, _)                        => endedBy(s"TestCanceled(message: ${BuiltNotation.quoted(message)})")
-      case NodeOutcome.Aborted(AbortCause.Reported(message, _))    => endedBy(s"SuiteAborted(message: ${BuiltNotation.quoted(message.getOrElse(""))})")
-      case NodeOutcome.Aborted(_)                                  => unclosed
-      case NodeOutcome.NotRun                                      => notRun
-      case NodeOutcome.Stopped                                     => throw new IllegalArgumentException("only a run takes the outcome stopped")
-      case NodeOutcome.NoTestsMatched                              => throw new IllegalArgumentException("only a module takes the outcome no tests matched")
+      case NodeResultState.Succeeded                                => succeeded
+      case NodeResultState.Failed(message, _, _)                    => endedBy(s"TestFailed(message: ${BuiltNotation.quoted(message)})")
+      case NodeResultState.Ignored                                  => endedBy("TestIgnored")
+      case NodeResultState.Pending                                  => pending
+      case NodeResultState.Canceled(message, _)                     => endedBy(s"TestCanceled(message: ${BuiltNotation.quoted(message)})")
+      case NodeResultState.Aborted(AbortCause.Reported(message, _)) => endedBy(s"SuiteAborted(message: ${BuiltNotation.quoted(message.getOrElse(""))})")
+      case NodeResultState.Aborted(_)                               => unclosed
+      case _: NodeResultState.NotRun                                => notRun
+      case NodeResultState.Stopped                                  => throw new IllegalArgumentException("only a run can have the outcome stopped")
+      case NodeResultState.NoTestsMatched                           => throw new IllegalArgumentException("only a module can have the outcome no tests matched")
     }
 
   val notRun: BuiltExecution = BuiltExecution(started = false)
@@ -311,7 +311,7 @@ private[consolidation] final case class BuiltRun(
   ends: Boolean = true
 ) {
 
-  def addedTo(module: ModuleStateBuilder): RunStateBuilder = {
+  def addedTo(module: ModuleResultStateBuilder): RunResultStateBuilder = {
     val run = module.addRun(worker)
     starting.foreach(event => run.add(BuiltRun.runEventOf(event)))
     TestRunBuilder.build(notationParts*).items.foreach {
@@ -477,9 +477,9 @@ private[consolidation] trait BuiltTrees extends StateBuilders { this: org.scalat
     moduleSelectors: Seq[ModuleSelector] = Vector.empty,
     startedAt: Long = 0L,
     endedAt: Option[Long] = None
-  ): ConsolidationState = {
+  ): ConsolidatedTestResultState = {
     val clock = clockAt(startedAt)
-    val consolidation = ConsolidationStateBuilder.start(buildTool, clock)
+    val consolidation = ConsolidatedTestResultStateBuilder.start(buildTool, clock)
     moduleSelectors.foreach(consolidation.add)
     attachments.output.foreach(consolidation.add)
     attachments.failures.foreach(consolidation.addFailure)
@@ -491,7 +491,7 @@ private[consolidation] trait BuiltTrees extends StateBuilders { this: org.scalat
     consolidation.state
   }
 
-  private def written(builtModule: BuiltModule, consolidation: ConsolidationStateBuilder, clock: SettableClock): Unit = {
+  private def written(builtModule: BuiltModule, consolidation: ConsolidatedTestResultStateBuilder, clock: SettableClock): Unit = {
     val moduleBuilder = consolidation.module(builtModule.name)
     builtModule.startedAt.foreach { millis =>
       clock.setTo(millis)
@@ -506,9 +506,9 @@ private[consolidation] trait BuiltTrees extends StateBuilders { this: org.scalat
     }
   }
 
-  def stateOfRuns(runs: BuiltRun*): ConsolidationState = consolidationOf(Vector(builtModule(runs)))
+  def stateOfRuns(runs: BuiltRun*): ConsolidatedTestResultState = consolidationOf(Vector(builtModule(runs)))
 
   /** A consolidation started and ended at 0, whose modules not otherwise ended end at 0. */
-  def endedStateOf(modules: BuiltModule*): ConsolidationState =
+  def endedStateOf(modules: BuiltModule*): ConsolidatedTestResultState =
     consolidationOf(modules.map(module => if (module.endedAt.isEmpty) module.copy(endedAt = Some(0L)) else module), endedAt = Some(0L))
 }

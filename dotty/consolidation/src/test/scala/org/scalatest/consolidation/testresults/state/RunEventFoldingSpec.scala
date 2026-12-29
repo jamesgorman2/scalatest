@@ -3,7 +3,7 @@ package org.scalatest.consolidation.testresults.state
 import java.time.Duration
 import java.time.Instant
 import org.scalatest.consolidation.RunEvent
-import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
+import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 import org.scalatest.events.Summary
 import org.scalatest.events.TestEvent
 import org.scalatest.events.TestEventLogEvent
@@ -24,16 +24,16 @@ final class RunEventFoldingSpec extends AnyWordSpec with should.Matchers with Ru
        |suite "RowSuite": SuiteStarting
        |test "adds": TestStarting(timeStamp: 100)"""
 
-  private def addRunEvents(run: RunStateBuilder, events: TestEvent*): Unit =
+  private def addRunEvents(run: RunResultStateBuilder, events: TestEvent*): Unit =
     events.foreach(event => run.add(RunEvent.of(TestEventLogEvent.ScalaTestEvent(None, event))))
 
-  private def stateOfRunClosedBy(events: TestEvent*): ConsolidationState = {
+  private def stateOfRunClosedBy(events: TestEvent*): ConsolidatedTestResultState = {
     val consolidation = started()
     addRunEvents(consolidation.module(core).addRun(None), events*)
     consolidation.state
   }
 
-  private def closingOf(state: ConsolidationState): (Option[Instant], Option[Duration], Option[Summary]) = {
+  private def closingOf(state: ConsolidatedTestResultState): (Option[Instant], Option[Duration], Option[Summary]) = {
     val run = state.onlyRunOfCoreTest
     (run.duration.endedAt, run.reportedDuration, run.summary)
   }
@@ -149,7 +149,7 @@ final class RunEventFoldingSpec extends AnyWordSpec with should.Matchers with Ru
              |run: RunAborted(message: "out of metaspace", throwable: java.lang.OutOfMemoryError "Metaspace")"""
         )
         state.onlyRunOfCoreTest.outcome match {
-          case Some(NodeOutcome.Aborted(AbortCause.Reported(message, throwable))) =>
+          case Some(NodeResultState.Aborted(AbortCause.Reported(message, throwable))) =>
             (message, throwable.flatMap(_.message)) shouldBe ((Some("out of heap"), Some("Java heap space")))
           case other                                                              => fail(s"expected the run to have aborted as reported, but its outcome is $other")
         }

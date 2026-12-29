@@ -22,7 +22,7 @@ private[consolidation] final class NodeTreeFilter(outputFilters: Set[OutputFilte
     val omitsAllChildren = children.nonEmpty && !keepsAChild
     val isOmitted = node.kind match {
       case NodeKind.Suite => false
-      case NodeKind.Scope => (isMatched && !keepsAChild) || (omitsAllChildren && !node.failed)
+      case NodeKind.Scope => (isMatched && !keepsAChild) || (omitsAllChildren && !node.failed && !isNotRun(node))
       case NodeKind.Test => isMatched && !keepsAChild
     }
     if (isOmitted)
@@ -39,6 +39,8 @@ private[consolidation] final class NodeTreeFilter(outputFilters: Set[OutputFilte
       case RunOutput.Provided(message) => matches(message)
       case RunOutput.Captured(_) => false
     }
+
+  private def isNotRun(node: ExecutionNode): Boolean = node.outcome.exists(_.notRunReason.nonEmpty)
 
   private def matches(node: ExecutionNode): Boolean = outputFilters.exists(_.matches(node))
 

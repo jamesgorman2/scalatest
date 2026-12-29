@@ -7,7 +7,7 @@ import mill.scalatest.CapturingLogger
 import mill.scalatest.NestedTaskLogger
 import org.scalatest.consolidation.CapturedIO
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.mill.output.CapturePeriod
 import org.scalatest.mill.output.OutputCapture
 import org.scalatest.mill.output.lines.PlainTextDecoder
@@ -59,7 +59,7 @@ private[mill] final class EvaluationOfScalatestTest(selected: Seq[ModuleName], t
 
   // Mill replaces `System.out` and `System.err` for its whole JVM with proxies to each thread's `SystemStreams.current`,
   // so a capture that replaced `System.out` would also capture other tasks on the same command line.
-  private lazy val consolidated: ConsolidationState =
+  private lazy val consolidated: ConsolidatedTestResultState =
     SystemStreamsUtils.withTopLevelSystemStreamProxy {
       SystemStreamsUtils.withStreams(console.streams) {
         new OutputCapture(console.log, StandardCharsets.UTF_8).root(consolidation)(_ => writesWhileTheConsolidationIsOpen.foreach(_()))

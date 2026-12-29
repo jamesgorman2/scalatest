@@ -6,20 +6,25 @@ import org.scalatest.arguments.WildcardArgument
 import org.scalatest.concurrent.Signaler
 import org.scalatest.concurrent.ThreadSignaler
 import org.scalatest.concurrent.TimeLimits.failAfter
+import org.scalatest.consolidation.CapturedIO
 import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.RunEvent
 import org.scalatest.consolidation.Worker
 import org.scalatest.consolidation.WorkerIndex
-import org.scalatest.consolidation.testresults.state.ConsolidationState
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
-import org.scalatest.consolidation.testresults.state.ModuleState
-import org.scalatest.consolidation.testresults.state.ModuleStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
+import org.scalatest.consolidation.testresults.state.ModuleResultState
+import org.scalatest.consolidation.testresults.state.ModuleResultStateBuilder
+import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
+import org.scalatest.events.TestClassName
 import org.scalatest.mill.InMemoryJvmTestModule.Launch
 import org.scalatest.mill.arguments.RunArguments
 import org.scalatest.mill.eventlog.EventLogReader
 import org.scalatest.mill.output.RunnerOutputCapture
 import org.scalatest.mill.workers.ForkGroupLabel
 import org.scalatest.mill.workers.ForkGroupWork
+import org.scalatest.mill.workers.HaltOnFirstFailure
 import org.scalatest.mill.workers.JvmTestModuleRunner
 import org.scalatest.mill.workers.WorkPlan
 import org.scalatest.mill.workers.WorkPlanFailure
@@ -28,43 +33,48 @@ import org.scalatest.mill.workers.WorkerExit
 import org.scalatest.mill.workers.WorkerLauncher
 import org.scalatest.mill.workers.WorkerProvider
 import scala.collection.mutable
-import scala.concurrent.Await
 import scala.concurrent.Future
-import scala.concurrent.duration.Duration
 import scala.concurrent.duration.DurationInt
 
 /**
  * The module `core.test`, run by a `JvmTestModuleRunner` over a work plan, workers and event logs in memory.
  *
- * @param workPlan       the module's work plan, or why it does not have one
- * @param launchesOf     give the launch of each worker of a fork group. Where it throws, the fork group's files cannot be
- *                       written.
- * @param runArguments   the ScalaTest arguments of the module's runs
- * @param workerCaptured whether each worker runs inside the capture of its output
+ * @param launchesOf      returns the launch of each worker of a fork group. If it throws, the runner fails to write the
+ *                        fork group's files.
+ * @param workerCaptured  if true, each worker runs inside the capture of its output
+ * @param afterEventAdded called on the thread of the event log reader, after an event is added to its run and before the
+ *                        runner checks for a failure
  */
 private[mill] final class InMemoryJvmTestModule(
-    workPlan: Either[WorkPlanFailure, WorkPlan],
+    workPlan: => Either[WorkPlanFailure, WorkPlan],
     launchesOf: ForkGroupWork => Seq[Launch],
     runArguments: RunArguments = InMemoryJvmTestModule.unfiltered,
-    workerCaptured: Boolean = true
+    workerCaptured: Boolean = true,
+    beforeWait: () => Unit = () => (),
+    haltOnFirstFailure: => HaltOnFirstFailure = SampleHaltOnFirstFailure.disabled,
+    afterEventAdded: RunEvent => Unit = _ => ()
 ) {
 
   private val name: ModuleName = ModuleName("core.test")
 
-  private val consolidation: ConsolidationStateBuilder = SelectedModulesConsolidation.start(Seq(name))
+  private val consolidation: ConsolidatedTestResultStateBuilder = SelectedModulesConsolidation.start(Seq(name))
 
   val folder: os.Path = os.pwd / "out" / "modules" / name.value
 
   private val eventLogs = mutable.LinkedHashMap.empty[os.Path, InMemoryEventLogFile]
 
+  private var eventLogReaders: Vector[EventLogReader] = Vector.empty
+
   /** The event log file given to each worker, in the order the workers were launched. */
   def eventLogFiles: Seq[os.Path] = eventLogs.keys.toSeq
 
-  def consolidationState: ConsolidationState = consolidation.state
+  def consolidatedTestResultState: ConsolidatedTestResultState = consolidation.state
 
-  def state: ModuleState = consolidationState.modules.find(_.name == name).getOrElse(throw new IllegalStateException(s"${name.value} has not run"))
+  def state: ModuleResultState = consolidatedTestResultState.modules.find(_.name == name).getOrElse(throw new IllegalStateException(s"${name.value} has not run"))
 
   def failures: Seq[String] = state.attachments.failures
+
+  def awaitEventLogReaders(): Unit = eventLogReaders.foreach(_.awaitEnd())
 
   /** Run the module's tests, then end the consolidation. */
   def run(): Unit = {
@@ -72,22 +82,50 @@ private[mill] final class InMemoryJvmTestModule(
       name,
       consolidation,
       InMemoryWorkPlanner,
-      _ => InMemoryWorkerProvider,
+      _ => LaunchedWorkerProvider,
       runArguments,
       StandardCharsets.UTF_8,
-      (path, addRun) => new EventLogReader(eventLogs.getOrElseUpdate(path, InMemoryEventLogFile()), addRun, _ => true, 1.millis),
-      exit => Await.result(exit, Duration.Inf)
+      newEventLogReader,
+      awaitNextExit => {
+        beforeWait()
+        awaitNextExit()
+      },
+      haltOnFirstFailure
     )
     given signaler: Signaler = ThreadSignaler
     failAfter(5.seconds)(runner.run())
     consolidation.end()
   }
 
-  private object InMemoryWorkPlanner extends WorkPlanner {
-    def plan(module: ModuleStateBuilder): Either[WorkPlanFailure, WorkPlan] = workPlan
+  private def newEventLogReader(path: os.Path, addRun: () => RunResultStateBuilder, addEvent: (RunResultStateBuilder, RunEvent) => Unit): EventLogReader = {
+    val reader = new EventLogReader(
+      eventLogs.getOrElseUpdate(path, InMemoryEventLogFile()),
+      addRun,
+      (run, event) => addEvent(new RunWithEventCallback(run), event),
+      hasExited = _ => true,
+      pollInterval = 1.millis
+    )
+    eventLogReaders :+= reader
+    reader
   }
 
-  private object InMemoryWorkerProvider extends WorkerProvider {
+  private final class RunWithEventCallback(run: RunResultStateBuilder) extends RunResultStateBuilder {
+
+    export run.{add as _, *}
+
+    def add(event: RunEvent): Unit = {
+      run.add(event)
+      afterEventAdded(event)
+    }
+
+    def add(line: CapturedIO): Unit = run.add(line)
+  }
+
+  private object InMemoryWorkPlanner extends WorkPlanner {
+    def plan(module: ModuleResultStateBuilder): Either[WorkPlanFailure, WorkPlan] = workPlan
+  }
+
+  private object LaunchedWorkerProvider extends WorkerProvider {
     def workersFor(work: ForkGroupWork): Seq[WorkerLauncher] =
       launchesOf(work).zipWithIndex.map((launch, index) => new InMemoryWorkerLauncher(work, index, launch))
   }
@@ -98,10 +136,14 @@ private[mill] final class InMemoryJvmTestModule(
 
     val directory: os.Path = folder / work.outputDirectory / s"worker-$index"
 
-    def launch(eventLogFile: os.Path, output: RunnerOutputCapture, onStart: () => Unit): Future[WorkerExit] = {
-      if (workerCaptured) onStart()
-      launch(eventLogs(eventLogFile))
+    @volatile private var hasStarted: Boolean = false
+
+    def launch(eventLogFile: os.Path, output: RunnerOutputCapture, requestStart: () => Boolean): Future[WorkerExit] = {
+      hasStarted = !workerCaptured || requestStart()
+      if (hasStarted) launch(eventLogs(eventLogFile)) else Future.successful(WorkerExit.NotStarted)
     }
+
+    def testClassesTaken: Set[TestClassName] = if (hasStarted) work.testClasses.toSet else Set.empty
   }
 }
 

@@ -4,7 +4,7 @@ import java.io.IOException
 import java.nio.charset.MalformedInputException
 import java.nio.file.AccessDeniedException
 import java.nio.file.Files
-import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.ConsolidationUnderTest
@@ -14,7 +14,7 @@ import org.scalatest.mill.filesystem.FilesystemTest
 @FilesystemTest
 final class FileResultWriterSpec extends AnyFreeSpec with should.Matchers {
 
-  private val result: ConsolidationState = (new ConsolidationUnderTest).end()
+  private val result: ConsolidatedTestResultState = (new ConsolidationUnderTest).end()
 
   "A file's result writer" - {
     "fails with the cause, and leaves nothing at the path, where closing the file fails" in {

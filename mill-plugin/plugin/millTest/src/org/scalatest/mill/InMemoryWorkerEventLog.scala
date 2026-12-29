@@ -1,0 +1,85 @@
+package org.scalatest.mill
+
+import org.scalatest.consolidation.RunEvent
+import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
+import org.scalatest.mill.eventlog.EventLogFile
+import org.scalatest.mill.eventlog.EventLogInput
+import org.scalatest.mill.eventlog.EventLogReader
+import scala.concurrent.duration.DurationInt
+
+private[mill] final class InMemoryWorkerEventLog(threads: InMemoryBuildThreads) extends EventLogFile {
+
+  private val file: InMemoryEventLogFile = InMemoryEventLogFile()
+
+  private var readerHasCaughtUp: Boolean = true
+
+  private var readerIsPaused: Boolean = false
+
+  private var readerHasEnded: Boolean = false
+
+  def name: String = file.name
+
+  def exists: Boolean = file.exists
+
+  def lines: Seq[String] = file.text.linesIterator.toSeq
+
+  /** The reader can end early, such as after a line that it cannot record. This then does not wait for it. */
+  def write(lines: String*): Unit = {
+    threads.locked {
+      file.append(lines.map(_ + "\n").mkString)
+      readerHasCaughtUp = false
+    }
+    awaitReader()
+  }
+
+  /** Simulates a worker that gets ahead of `scalatest/test`, which reads the log only at intervals. */
+  def withReaderPaused(body: => Unit): Unit = {
+    threads.locked { readerIsPaused = true }
+    try {
+      body
+    } finally {
+      threads.locked { readerIsPaused = false }
+    }
+    awaitReader()
+  }
+
+  def newReader(
+      addRun: () => RunResultStateBuilder,
+      hasExited: () => Boolean,
+      addEvent: (RunResultStateBuilder, RunEvent) => Unit = _.add(_)
+  ): EventLogReader = {
+    // If `addRun` throws, the reader ends without opening the log, so `close` is never called.
+    def addRunOrRecordEnd(): RunResultStateBuilder =
+      try {
+        addRun()
+      } catch {
+        case thrown: Throwable =>
+          recordReaderEnded()
+          throw thrown
+      }
+    new EventLogReader(this, () => addRunOrRecordEnd(), addEvent, hasExited = _ => hasExited(), pollInterval = 1.millis)
+  }
+
+  def open(): EventLogInput = new Input(file.open())
+
+  private def awaitReader(): Unit =
+    threads.awaitIdle(otherActivity = Option.unless(readerHasCaughtUp || readerIsPaused || readerHasEnded)(s"the reader of $name"))
+
+  private def recordReaderEnded(): Unit = threads.locked { readerHasEnded = true }
+
+  private final class Input(input: EventLogInput) extends EventLogInput {
+
+    // The reader asks for more bytes only after it has recorded every line that it has read.
+    def readAvailable(): Array[Byte] =
+      threads.locked {
+        val bytes = if (readerIsPaused) Array.empty[Byte] else input.readAvailable()
+        if (bytes.isEmpty && !readerIsPaused) readerHasCaughtUp = true
+        bytes
+      }
+
+    def close(): Unit = {
+      recordReaderEnded()
+      input.close()
+    }
+  }
+}

@@ -54,7 +54,7 @@ private[scalatest] object SuiteStructure {
       case None => (ofTestNames(filter(readFrom.testNames, readFrom.tags, suiteId)), Map.empty[TestName, FilterVerdict])
     }
     SuiteStructure(
-      suite,
+      readFrom,
       readFrom.suiteName,
       SuiteId(suiteId),
       TestClassName(Suite.getSuiteClassName(readFrom)),

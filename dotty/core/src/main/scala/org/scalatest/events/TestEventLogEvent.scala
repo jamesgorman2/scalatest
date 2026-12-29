@@ -59,6 +59,8 @@ private[scalatest] enum TestEventLogEvent {
   case RunStarted(pid: Long, startTime: String)
   case Structure(nodes: IndexedSeq[StructureNode])
   case ScalaTestEvent(execution: Option[NodeExecution], event: TestEvent)
+  case HaltedOnFailure
+  case TestClassNotRun(className: TestClassName)
   case RunEnded(outcome: RunOutcome)
 }
 

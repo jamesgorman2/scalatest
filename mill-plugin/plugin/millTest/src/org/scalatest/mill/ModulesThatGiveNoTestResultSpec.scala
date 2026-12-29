@@ -2,7 +2,7 @@ package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.NodeOutcome
+import org.scalatest.consolidation.testresults.state.NodeResultState
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.InMemoryJvmTestModule.Launch
@@ -92,7 +92,7 @@ final class ModulesThatGiveNoTestResultSpec
         coreTest.run()
 
         Then("the worker's run should be aborted")
-        coreTest.state.runs.map(_.outcome) should matchPattern { case Seq(Some(NodeOutcome.Aborted(_))) => }
+        coreTest.state.runs.map(_.outcome) should matchPattern { case Seq(Some(NodeResultState.Aborted(_))) => }
 
         And("`core.test` should have no failure attached")
         coreTest.failures shouldBe empty

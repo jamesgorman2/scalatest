@@ -1,17 +1,25 @@
 package org.scalatest.tools
 
+import org.scalatest.DoNotDiscover
 import org.scalatest.events.Event
 import org.scalatest.events.RunAborted
 import org.scalatest.events.RunCompleted
 import org.scalatest.events.RunStopped
 import org.scalatest.events.SuiteCompleted
 import org.scalatest.events.SuiteStarting
+import org.scalatest.events.TestClassName
+import org.scalatest.events.TestEventLogEvent
 import org.scalatest.events.TestStarting
 import org.scalatest.events.TestSucceeded
 import org.scalatest.freespec.AnyFreeSpec
+import org.scalatest.funsuite.AnyFunSuite
 import org.scalatest.matchers.should.Matchers
+import sbt.testing.Event as BuildToolEvent
+import sbt.testing.Status as BuildToolStatus
 
 final class FrameworkStopSpec extends AnyFreeSpec with Matchers with TestEventLogRuns {
+
+  import FrameworkStopSpec.*
 
   private final case class FinishedRun(reported: Vector[Event], summary: String) {
 
@@ -41,6 +49,7 @@ final class FrameworkStopSpec extends AnyFreeSpec with Matchers with TestEventLo
   private val stoppingSuite = classOf[org.scalatest.samples.StopSuite].getName
   private val laterSuite = classOf[samples.AddSuite].getName
   private val otherSuite = classOf[samples.SqrtPropSpec].getName
+  private val unreadableSuite = classOf[UnreadableTagsSpec].getName
 
   private def finishedRunOf(withEventLog: Boolean, suiteClassNames: Seq[String]): FinishedRun = {
     val run = runByScalaTestRunner(suiteClassNames, withEventLog)
@@ -50,6 +59,14 @@ final class FrameworkStopSpec extends AnyFreeSpec with Matchers with TestEventLo
   private def finishedRunWithoutTheEmitterOf(suiteClassNames: String*): FinishedRun = finishedRunOf(withEventLog = false, suiteClassNames)
 
   private def finishedRunWithTheEmitterOf(suiteClassNames: String*): FinishedRun = finishedRunOf(withEventLog = true, suiteClassNames)
+
+  private val haltOnFailureArguments = Seq("--worker-halt-on-failure")
+
+  private def eventsReportedToBuildTool(suiteClassNames: String*): Vector[BuildToolEvent] = {
+    val reportedEvents = Vector.newBuilder[BuildToolEvent]
+    eventLogOfFrameworkRun(haltOnFailureArguments)(runner => suiteClassNames.foreach(execute(runner, _, reportedEvents += _, new RecordingLogger)))
+    reportedEvents.result()
+  }
 
   "A build tool's run with the emitter off" - {
 
@@ -114,5 +131,45 @@ final class FrameworkStopSpec extends AnyFreeSpec with Matchers with TestEventLo
         finishedRunWithTheEmitterOf(laterSuite, otherSuite).closingRunEvents.map(_.getClass) shouldBe Vector(classOf[RunCompleted])
       }
     }
+  }
+
+  "A build tool's run that halts on failure" - {
+
+    "if a test of its first suite fails" - {
+
+      "records in its event log that each later test class did not run" in {
+        val eventLog = eventLogOfFrameworkRun(haltOnFailureArguments)(executeInOrder(_, Seq(classOf[samples.FailSuite].getName, laterSuite, otherSuite)))
+        eventLog.collect { case notRun: TestEventLogEvent.TestClassNotRun => notRun } shouldBe Vector(
+          TestEventLogEvent.TestClassNotRun(TestClassName(laterSuite)),
+          TestEventLogEvent.TestClassNotRun(TestClassName(otherSuite))
+        )
+      }
+    }
+
+    "if the structure of its first suite cannot be read, which closes its event log" - {
+
+      "does not start the next suite" in {
+        eventsReportedToBuildTool(unreadableSuite, laterSuite).map(_.fullyQualifiedName) should not contain laterSuite
+      }
+
+      "still reports to the build tool why that suite aborted" in {
+        eventsReportedToBuildTool(unreadableSuite, laterSuite)
+          .collect { case aborted if aborted.status == BuildToolStatus.Error => aborted.throwable.get.getMessage } shouldBe Vector(unreadableTagsMessage)
+      }
+    }
+  }
+}
+
+private[tools] object FrameworkStopSpec {
+
+  val unreadableTagsMessage: String = "the tags cannot be read"
+
+  // The suite's run reads its tags only when it reaches a test, so a stop before then would prevent the suite from aborting.
+  @DoNotDiscover
+  final class UnreadableTagsSpec extends AnyFunSuite {
+
+    override def tags: Map[String, Set[String]] = throw new IllegalStateException(unreadableTagsMessage)
+
+    test("is never started")(succeed)
   }
 }

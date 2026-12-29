@@ -1,6 +1,8 @@
 package org.scalatest.mill
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.ModuleName
+import org.scalatest.events.TestClassName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.Scalatest.Consolidation
@@ -13,13 +15,18 @@ final class ArgumentsSetByAModuleSpec
     with GivenWhenThen
     with GherkinKeywords
     with should.Matchers
-    with ScalatestCommandInvocationSteps {
+    with ScalatestCommandInvocationSteps
+    with InMemoryBuildSteps {
 
   private val integrationTests: ArgumentValueName = ArgumentValueName("integrationTests")
 
   private val shared: ArgumentValueName = ArgumentValueName("shared")
 
   private val coreIt: String = "core.it"
+
+  private val inMemoryCoreIt: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName(coreIt), TestClassName("core.LedgerIt"))
+
+  private val inMemoryWebIt: InMemoryTestModule = InMemoryTestModule.withOneTestClass(ModuleName("web.it"), TestClassName("web.PageIt"))
 
   private val slow: String = "samples.Slow"
 
@@ -134,6 +141,62 @@ final class ArgumentsSetByAModuleSpec
       }
     }
 
+    Rule("A `ConsolidatedTest` module can halt on failure") {
+
+      /** @param argumentValue runs the scenario's own `Given` steps, and returns the arguments that `integrationTests` has */
+      def givenTheBackground(build: InMemoryBuild)(argumentValue: => NamedArgumentValue): Unit = {
+        Given(s"Priya is running the `ConsolidatedTest` module `${integrationTests.value}`")
+        And("the tests of the selected module `web.it` have not started")
+
+        val (consolidationArguments, testArguments) = argumentValue.arguments.argumentsResolvedWith(os.pwd / "out" / integrationTests.value)
+        build.startScalatestTest(consolidationArguments, testArguments)
+        build.runChecks()
+        build.selectedModule(inMemoryWebIt.name).testClassesStarted shouldBe empty
+      }
+
+      Scenario("A `ConsolidatedTest` module that halts on failure stops another module's tests from starting") {
+        InMemoryBuild.within(inMemoryCoreIt, inMemoryWebIt) { build =>
+          givenTheBackground(build) {
+            haltsOnFailure(And, selectsCoreItAndWebIt(Given, integrationTests))
+          }
+
+          whenATestFails(build, inMemoryCoreIt)
+
+          theTestsShouldNotStart(Then, build, inMemoryWebIt)
+        }
+      }
+
+      Seq[(String, Arguments => Arguments)]("nothing" -> identity, "halting on failure" -> (_.haltOnFailure)).foreach { (addition, add) =>
+        Scenario(s"A `ConsolidatedTest` module halts on failure if the argument value that it starts from does: adding $addition") {
+          InMemoryBuild.within(inMemoryCoreIt, inMemoryWebIt) { build =>
+            givenTheBackground(build) {
+              Given("the argument value `shared` selects `core.it` and `web.it`")
+              val sharedValue = haltsOnFailure(And, NamedArgumentValue(shared, Consolidation.select("core.it", "web.it")))
+              And(s"`${integrationTests.value}` starts from `shared`, adding $addition")
+              NamedArgumentValue(integrationTests, add(sharedValue.arguments))
+            }
+
+            whenATestFails(build, inMemoryCoreIt)
+
+            theTestsShouldNotStart(Then, build, inMemoryWebIt)
+          }
+        }
+      }
+
+      Scenario("A `ConsolidatedTest` module that halts on failure fails if a test fails") {
+        InMemoryBuild.within(inMemoryCoreIt, inMemoryWebIt) { build =>
+          givenTheBackground(build) {
+            haltsOnFailure(And, selectsCoreItAndWebIt(Given, integrationTests))
+          }
+
+          whenATestFails(build, inMemoryCoreIt)
+
+          Then(s"`${integrationTests.value}` should fail")
+          build.finish().result.isLeft shouldBe true
+        }
+      }
+    }
+
     Rule("A `ConsolidatedTest` module that the plugin does not take is refused") {
 
       refusedConsolidatedTests.foreach { example =>
@@ -212,6 +275,16 @@ final class ArgumentsSetByAModuleSpec
   private def startsFromShared(keyword: String => Unit, consolidatedTestName: ArgumentValueName, sharedValue: NamedArgumentValue): NamedArgumentValue = {
     keyword(s"the `ConsolidatedTest` module `${consolidatedTestName.value}` starts from `${sharedValue.name.value}`")
     NamedArgumentValue(consolidatedTestName, sharedValue.arguments)
+  }
+
+  private def selectsCoreItAndWebIt(keyword: String => Unit, name: ArgumentValueName): NamedArgumentValue = {
+    keyword(s"`${name.value}` selects `core.it` and `web.it`")
+    NamedArgumentValue(name, Consolidation.select("core.it", "web.it"))
+  }
+
+  private def haltsOnFailure(keyword: String => Unit, argumentValue: NamedArgumentValue): NamedArgumentValue = {
+    keyword(s"`${argumentValue.name.value}` halts on failure")
+    argumentValue.changed(_.haltOnFailure)
   }
 
   private def setsAnOutputArgumentThatWritesJsonOutput(keyword: String => Unit, argumentValue: NamedArgumentValue): NamedArgumentValue =

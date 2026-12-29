@@ -139,3 +139,21 @@ Scaladoc 3 does not apply `-Werror` or `-old-syntax`: `<project>/doc` logs `Skip
 
 `-Werror` on a project therefore does not keep its API documentation warning-free. Run `<project>/doc` and read its warnings. Name a class outside the file's imports by its full name, such as `@throws java.lang.IllegalStateException`, and a class member from a companion object as `[[Owner#member]]`.
 </learning>
+
+<learning>
+date: 2026-12-26
+---
+On Windows, a Scala Native test process commits memory for its own bookkeeping when it starts. The amount is in proportion to its maximum heap, which defaults to the machine's physical memory. sbt runs several of these processes at once. If the machine does not have enough free memory for all of them, some die before any test runs, with `Out of heap space commit memmory` from `Heap_Init`, and the sbt command exits 1. Different test modules fail in each run, so the failure looks like a fault in the change under test.
+
+Set `GC_MAXIMUM_HEAP_SIZE`, for example to `2G`, in the environment before starting sbt.
+</learning>
+
+<learning>
+date: 2026-12-28
+---
+An IDE that has the project open can run its own sbt server on the same checkout. If it and a command-line sbt compile the same module at the same time, both write the same `target` folder, and some `.class` and `.tasty` files then come from different compiles.
+
+The first sign can be a compile error that names something that exists, such as `Not found: AssertionsMacro`. Later compiles of other modules fail with `is out of sync with its TASTy file`. `publishLocal` still succeeds and publishes the mixed classes, so the consumers of the published jar fail instead.
+
+After either message, make sbt recompile the whole module and publish again before you trust any later result. To prevent it, do not let the IDE build the project while a command-line build runs.
+</learning>

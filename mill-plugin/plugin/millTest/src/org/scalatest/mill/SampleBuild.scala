@@ -38,11 +38,11 @@ private[mill] abstract class SampleBuild(val workspace: os.Path)(using sourcecod
    * @param command   the command and its arguments, as a user types them
    * @param keepGoing whether Mill's `--keep-going` is given
    */
-  def run(command: Seq[String], keepGoing: Boolean = false): CommandRun = {
+  def run(command: Seq[String], keepGoing: Boolean = false, threads: Int = 4): CommandRun = {
     SampleBuild.testsRunIn(workspace).clear()
     val stdout = new ByteArrayOutputStream
     val stderr = new ByteArrayOutputStream
-    val result = withEvaluator(failFast = !keepGoing, stdout = stdout, stderr = stderr) { evaluator =>
+    val result = withEvaluator(failFast = !keepGoing, threads = threads, stdout = stdout, stderr = stderr) { evaluator =>
       SampleBuild.resultOf(evaluator.evaluate(command))
     }
     CommandRun(result, stdout.toString(StandardCharsets.UTF_8), stderr.toString(StandardCharsets.UTF_8))
@@ -83,11 +83,16 @@ private[mill] abstract class SampleBuild(val workspace: os.Path)(using sourcecod
       }
     }
 
-  /** The ScalaTest arguments that each test worker of the module received, without the one that names its event log. */
   def testArgumentsOfWorkers(module: String): Seq[Seq[String]] =
+    argumentsOfWorkers(module).map(_.takeWhile(_ != TestEventLogFileArgument.Parser.flag))
+
+  def argumentsOfWorkersAfterEventLog(module: String): Seq[Seq[String]] =
+    argumentsOfWorkers(module).map(_.dropWhile(_ != TestEventLogFileArgument.Parser.flag).drop(2))
+
+  private def argumentsOfWorkers(module: String): Seq[Seq[String]] =
     os.walk(workspace / "out")
       .filter(file => file.last == "testargs" && file.segments.contains(module))
-      .map(file => upickle.read[TestArgs](os.read(file)).arguments.takeWhile(_ != TestEventLogFileArgument.Parser.flag))
+      .map(file => upickle.read[TestArgs](os.read(file)).arguments)
 
   /** The tests that the last command ran. */
   def testsRun: Set[SampleTestName] = SampleBuild.testsRunIn(workspace).all
@@ -130,4 +135,6 @@ private[mill] object SampleBuild {
 private[mill] final case class CommandRun(result: Either[String, Unit], stdout: String, stderr: String) {
 
   def stdoutWithoutColourOrIndent: Seq[String] = HumanReadableLines.withoutColourOrIndent(stdout.linesIterator.toSeq)
+
+  def testModulesNamedInFailure: Seq[String] = result.left.toSeq.flatMap(raw"\w+\.test\b".r.findAllIn(_))
 }

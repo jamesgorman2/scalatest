@@ -94,6 +94,9 @@ private[scalatest] object EventLogComparison {
   private def matched(nodes: MatchedNodes, latestNodes: LatestNodes, built: BuiltEvent, logged: TestEventLogEvent): Either[String, MatchedNodes] = {
     (built.event, logged) match {
       case (_: TestEventLogEvent.RunStarted, _: TestEventLogEvent.RunStarted) => Right(nodes)
+      case (TestEventLogEvent.HaltedOnFailure, TestEventLogEvent.HaltedOnFailure) => Right(nodes)
+      case (TestEventLogEvent.TestClassNotRun(expected), TestEventLogEvent.TestClassNotRun(className)) =>
+        if (expected == className) Right(nodes) else Left(s"its class is ${className.value}, not ${expected.value}")
       case (TestEventLogEvent.RunEnded(expected), TestEventLogEvent.RunEnded(outcome)) =>
         if (expected == outcome) Right(nodes) else Left(s"its outcome is $outcome, not $expected")
       case (TestEventLogEvent.Structure(expected), TestEventLogEvent.Structure(tree)) => matchedTree(nodes, expected, tree)
@@ -108,6 +111,8 @@ private[scalatest] object EventLogComparison {
       case _: TestEventLogEvent.RunStarted => "runStarted event"
       case _: TestEventLogEvent.Structure => "structure event"
       case TestEventLogEvent.ScalaTestEvent(_, event) => event.productPrefix
+      case TestEventLogEvent.HaltedOnFailure => "haltedOnFailure event"
+      case _: TestEventLogEvent.TestClassNotRun => "testClassNotRun event"
       case _: TestEventLogEvent.RunEnded => "runEnded event"
     }
   }

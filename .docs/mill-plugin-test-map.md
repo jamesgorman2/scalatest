@@ -11,7 +11,7 @@ Paths are from `mill-plugin/plugin/src/org/scalatest/mill/`, except that a path 
 | Tags | Files |
 |---|---|
 | `Arguments` | `arguments/`; `modules/ModuleScalaTestArguments` |
-| `Modules` | `modules/`; `arguments/ModuleSelectorArgument`; `evaluation/` |
+| `Modules` | `modules/`; `arguments/HaltOnFailureArgument`, `arguments/ModuleSelectorArgument`; `evaluation/`; `FailureSignallingLogger` in `mill-plugin/plugin/src/mill/scalatest/` |
 | `Workers` | `workers/` |
 | `Capture` | `output/`; `CapturingLogger` in `mill-plugin/plugin/src/mill/scalatest/` |
 | `Json` | `JsonOutput`, `JsonWriter`, `JsonValues` and `AppendableChunkedWriter` in the library |
@@ -23,6 +23,7 @@ Paths are from `mill-plugin/plugin/src/org/scalatest/mill/`, except that a path 
 | `Capture`, `Modules` | `modules/ModuleRunChecker`, `modules/ModuleRunner`, `modules/SelectedModules`; `evaluation/UpstreamTasks` |
 | `Capture`, `Workers` | `eventlog/`; `workers/JvmTestModuleInputs`, `workers/ModuleDirectoryTaskCtx`, `workers/ScalaTestWorker`, `workers/TestDiscovery`, `workers/WorkerProvider`, `workers/WorkerTaskCtx`; `TickerDroppingLogger`, `DelegatingLogger` and `DelegatingPrompt` in `mill-plugin/plugin/src/mill/scalatest/` |
 | `HumanReadable`, `Json` | `arguments/ReporterKind`, `arguments/ReporterParser`; `output/ProgressWriters`, `output/ResultWriters`; `ConsolidatedWriter`, `OutputFilter` and `NodeTreeFilter` in the library |
+| `Modules`, `Workers` | `workers/HaltOnFirstFailure` |
 | `Arguments`, `Capture`, `Workers` | `workers/JvmTestModuleRunner` |
 | `Capture`, `MillCoexistence`, `Modules` | `ConsolidatedScalatestModule`, other than the `test` command's name and parameters |
 | `Capture`, `Modules`, `Workers` | `modules/SelectedModule`, `modules/RunnableModule` |
@@ -51,7 +52,7 @@ Run every test (`plugin.test.testForked + plugin.millTest.testForked + plugin.in
 - the constructor parameters, or the signature of a public member, of `ScalatestCommand`, `SelectedModules`, `SelectedModule` or `RunnableModule`, because every evaluation of `scalatest/test` passes through them;
 - the name or parameters of the `test` command in `ConsolidatedScalatestModule`, because scenarios of every area except `ConsolidatedTest` run it;
 - a file whose row in § Source files says so;
-- any library file that the § Source files table does not name, such as `ConsolidationStateBuilder` or `RunSuites` in `dotty/consolidation/src/main/scala/org/scalatest/consolidation/testresults/state/`;
+- any library file that the § Source files table does not name, such as `ConsolidatedTestResultStateBuilder` or `RunSuites` in `dotty/consolidation/src/main/scala/org/scalatest/consolidation/testresults/state/`;
 - the event-log format: `dotty/core/src/main/scala/org/scalatest/tools/TestEventLogEmitter.scala` and `dotty/core/src/main/scala/org/scalatest/events/TestEventLog*.scala`;
 - `jvm/core/src/main/scala/org/scalatest/tools/Framework.scala`, because every test worker enters ScalaTest through it;
 - the argument parser in `dotty/core/src/main/scala/org/scalatest/arguments/`, and `dotty/core/src/main/scala/org/scalatest/tools/RunArguments.scala`, which calls it, because every test worker parses its arguments with them, and the plugin parses its test arguments and each module's `testArgsDefault` with the parser;

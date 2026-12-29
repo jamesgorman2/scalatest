@@ -1,6 +1,6 @@
 ---
 kind: jvm-platform
-description: How JDK APIs, Scala source text, checked-out files and files other processes hold open behave differently by operating system, especially on Windows. Read before sharing a file or stream between processes, creating a symbolic link in a test, comparing, searching or editing multi-line text, or reading a run's log files.
+description: How JDK APIs, Scala source text, checked-out files and files other processes hold open behave differently by operating system, especially on Windows. Read before sharing a file or stream between processes, creating a symbolic link in a test, identifying a process by its start time, comparing, searching or editing multi-line text, or reading a run's log files.
 ---
 
 <learning>
@@ -42,4 +42,15 @@ On Windows, `test-all.ps1` cannot write `test-all-logs/summary.txt` while anothe
 
 - Before a run whose result matters, close `test-all-logs/summary.txt` in any editor or IDE.
 - If the write errors appear, take each stage's exit code from the `EXIT` lines the script printed during the run and from the fresh per-stage logs in `test-all-logs/`, not from `summary.txt`.
+</learning>
+
+<learning>
+date: 2026-12-27
+---
+On Linux, two JVMs can report different values of `ProcessHandle.info.startInstant` for the same process. A JVM calculates the value by adding the process's start, counted from boot, to the boot time in `/proc/stat` (`btime`). A step of the system clock changes `btime`, so a JVM that starts after the step calculates a different start time.
+
+A check that compares start times exactly, to find out if a PID still belongs to the same process, can therefore report a live process as dead. Mill 1.3.1's `PidLock` makes such a check too, so Mill's launcher can wait forever for a daemon that is alive. Under WSL 2, `btime` can change by a second or two every half minute.
+
+- Allow for a difference of a few seconds when you compare start times that two JVMs read.
+- If tests that watch processes fail on Linux because a process is reported as dead, read `btime` several times over a minute before you look for a fault in the change. If it changes, run the tests in their own mount namespace (`unshare -r -m`) with a copy of `/proc/stat` bound over `/proc/stat`. Say so in the test evidence.
 </learning>

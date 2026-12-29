@@ -37,8 +37,9 @@ Publish the fork and the library first, as in step 1 of [Publishing](#publishing
   - Its run-time classpath has os-lib, at the version Mill uses, but from Mill only `mill-core-api-daemon`, `mill-core-constants` and `mill-moduledefs`. A test of a class that uses any other Mill type compiles, then fails at run time.
 - `plugin.millTest` has the in-process tests that need Mill at run time. Its classpath also has Mill's `mill-core-internal` and `mill-testkit`. It cannot use `plugin.test`'s own test helpers. Its step definitions are in one file per domain concept. It tests:
   - the whole of `scalatest/test`, run by `mill-testkit`'s evaluator over a sample build;
+  - `scalatest/test`, run over `InMemoryBuild`, an in-memory build of several modules. Each test sets the order in which the checks, the modules' tests and the test workers run;
   - the classes in `mill.scalatest`;
-  - the plugin's other classes that use Mill's classes at run time, such as `OutputCapture`, `ModuleSelectors` and `WorkerProvider`;
+  - the plugin's other classes that use Mill's classes at run time, such as `OutputCapture`, `MillModuleResolver` and `WorkerProvider`;
   - the methods of the [argument value](README.md#the-argument-value) that take an os-lib path or a Mill test module.
 - `plugin/testSteps/src/` has the test helpers that `plugin.test` and `plugin.millTest` share. It names no Mill type, because `plugin.test` runs it without most Mill classes. `plugin.integration` also compiles its `GherkinKeywords.scala` and `BackgroundSteps.scala`.
 - `plugin.integration` runs Mill 1.3.1 on each fixture build under `plugin/integration/resources/`. It publishes the plugin to its own test repository, so it needs no `plugin.publishLocal`.

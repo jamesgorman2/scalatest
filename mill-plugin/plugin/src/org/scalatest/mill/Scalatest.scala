@@ -102,6 +102,20 @@ object Scalatest {
        */
       def fileReporter(reporter: FileReporterWithDefaultFile): Arguments = f(reporter)
 
+      /**
+       * Set `--halt-on-failure`, which stops new tests from starting after a failure, such as a failed test or compile.
+       *
+       * After a failure, `scalatest/test` does not start:
+       *
+       *  - the tests of any other module;
+       *  - any more test workers. A test worker is a JVM process in which Mill runs test classes;
+       *  - any test class that is waiting for a test worker.
+       *
+       * If a test class fails, its test worker also does not start any more tests or test classes. `scalatest/test` waits
+       * for everything that is already running to finish.
+       */
+      def haltOnFailure: Arguments = withConsolidationArguments(_.withHaltOnFailure)
+
       /** Add a `-D` for each key and value. A later value for a key replaces the earlier one. */
       def D(first: (String, String), rest: (String, String)*): Arguments =
         withTestArguments { current =>

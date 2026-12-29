@@ -133,7 +133,7 @@ private[scalatest] final class RegisteredSuite(
 
   def tryTakeClosingEventWithMessagesHandedOff(event: Event): Boolean = topLevel.closingEventsWithMessagesHandedOff.get.remove(event)
 
-  def fixAsTopLevelSuite(table: SuiteNodeTable): Unit = {
+  def fixNodeFrom(table: SuiteNodeTable): Unit = {
     nodePath.set(Some(table.node))
     tableOfNode.set(Some(table))
     suiteIdOfNode.set(Some(table.suiteId))
@@ -272,10 +272,14 @@ private[scalatest] final class RegisteredSuite(
   }
 
   private def newRun(): Execution = {
-    val execution = tableOfNode.get.fold(new Execution(emitter))(_.takeExecutionForStartingRun())
+    val execution = tableOfNode.get.filterNot(isRecordedByEmitter).fold(new Execution(emitter))(_.takeExecutionForStartingRun())
     executionOfLatestRun.set(Some(execution))
     execution
   }
+
+  // If true, the emitter drops this run's events, because it records the results in its own run of the suite. The
+  // execution that is kept in the table then belongs to the emitter's run.
+  private def isRecordedByEmitter(table: SuiteNodeTable): Boolean = hasBeenRemoved && table.isRecordedBeforeStart
 
   def executionOfRun(): Execution =
     suiteItIs.get.fold(executionOfLatestRun.get.getOrElse(runAwaitingItsStart()))(_.executionOfRun())
@@ -352,7 +356,7 @@ private[scalatest] final class RegisteredSuite(
     }
   }
 
-  def startAsTopLevelSuite(reporter: Reporter): SuiteStart = {
+  def startAsTopLevelSuite(reporter: Reporter, beforeClosingEvent: () => Unit): SuiteStart = {
     val wrapper = new StructureWrapper(reporter, WrapperNode.TopLevelSuite(this), emitter.writeEventFrom)
     new SuiteStart {
       def reporter: Reporter = wrapper
@@ -362,22 +366,27 @@ private[scalatest] final class RegisteredSuite(
           try runningInItsContext(run)
           catch {
             case thrown: Throwable =>
-              emitter.forget(RegisteredSuite.this)
+              remove(beforeClosingEvent)
               throw thrown
           }
-        removedWhenCompleted(status)
+        removedWhenCompleted(status, beforeClosingEvent)
         status
       }
     }
   }
 
-  private def removedWhenCompleted(status: Status): Unit = {
-    try status.whenCompleted(_ => emitter.forget(this))
+  private def remove(beforeClosingEvent: () => Unit): Unit = {
+    emitter.forget(this)
+    beforeClosingEvent()
+  }
+
+  private def removedWhenCompleted(status: Status, beforeClosingEvent: () => Unit): Unit = {
+    try status.whenCompleted(_ => remove(beforeClosingEvent))
     catch {
       case thrown: Throwable =>
         // The suite's own `run` may have built `status`. If its `whenCompleted` throws, the callback may never run, so
         // the suite is forgotten here.
-        emitter.forget(this)
+        remove(beforeClosingEvent)
         TestEventLogEmitter.keptFromCaller(throw thrown)
     }
   }

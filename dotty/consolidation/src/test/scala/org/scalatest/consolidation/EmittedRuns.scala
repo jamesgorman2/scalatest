@@ -4,8 +4,8 @@ import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 import org.scalatest.Assertions
 import org.scalatest.arguments.TestEventLogFileArgument
-import org.scalatest.consolidation.testresults.state.ConsolidationState
-import org.scalatest.consolidation.testresults.state.RunStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
+import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
 import org.scalatest.events.TestEventLogEncoder
 import org.scalatest.tools.Framework
 import org.scalatest.tools.TestEventLogEmitter
@@ -51,7 +51,7 @@ private[consolidation] trait EmittedRuns extends ConsolidatedRuns { this: Assert
     }
 
   /** Ends the consolidation once `core.test` has started, run one run that `feed` feeds, and ended, then writes its state to each writer. */
-  def stateAfterCoreTestRan(writers: ConsolidatedWriter*)(feed: RunStateBuilder => Unit): ConsolidationState = {
+  def stateAfterCoreTestRan(writers: ConsolidatedWriter*)(feed: RunResultStateBuilder => Unit): ConsolidatedTestResultState = {
     val consolidation = started()
     val coreTest = consolidation.module(module)
     coreTest.start()

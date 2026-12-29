@@ -1,7 +1,7 @@
 package org.scalatest.mill.workers
 
 import mill.api.{SystemStreams, TaskCtx}
-import org.scalatest.consolidation.testresults.state.ModuleStateBuilder
+import org.scalatest.consolidation.testresults.state.ModuleResultStateBuilder
 import org.scalatest.events.TestClassName
 import org.scalatest.mill.output.RunnerOutputCapture
 
@@ -14,7 +14,7 @@ private[mill] trait TestDiscovery {
    *
    * @param module the module, which takes the output of discovery
    */
-  def discover(module: ModuleStateBuilder): Set[TestClassName]
+  def discover(module: ModuleResultStateBuilder): Set[TestClassName]
 }
 
 private[mill] object TestDiscovery {
@@ -26,7 +26,7 @@ private[mill] object TestDiscovery {
    */
   final class Impl(inputs: JvmTestModuleInputs, arguments: Seq[String], ctx: TaskCtx) extends TestDiscovery {
 
-    def discover(module: ModuleStateBuilder): Set[TestClassName] = {
+    def discover(module: ModuleResultStateBuilder): Set[TestClassName] = {
       // Mill's JVM encodes discovery's writes with its default charset, even where discovery runs in a subprocess.
       val output = new RunnerOutputCapture(Charset.defaultCharset())
       output.addTo(module)

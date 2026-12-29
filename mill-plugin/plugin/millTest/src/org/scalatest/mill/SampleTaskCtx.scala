@@ -5,13 +5,15 @@ import mill.api.TaskCtx
 import mill.api.daemon.internal.CompileProblemReporter
 import mill.api.daemon.internal.TestReporter
 
-private[mill] final class SampleTaskCtx(val dest: os.Path, val fork: TaskCtx.Fork.Api = new RecordingFork, val jobs: Int = 1) extends TaskCtx {
+private[mill] final class SampleTaskCtx(
+    val dest: os.Path,
+    val fork: TaskCtx.Fork.Api = new RecordingFork,
+    val jobs: Int = 1,
+    val args: IndexedSeq[?] = IndexedSeq.empty,
+    val log: Logger = Logger.DummyLogger
+) extends TaskCtx {
 
-  def args: IndexedSeq[?] = IndexedSeq.empty
-
-  def arg[T](index: Int): T = throw new IndexOutOfBoundsException(s"the task has no argument $index")
-
-  def log: Logger = Logger.DummyLogger
+  def arg[T](index: Int): T = args(index).asInstanceOf[T]
 
   def env: Map[String, String] = Map.empty
 

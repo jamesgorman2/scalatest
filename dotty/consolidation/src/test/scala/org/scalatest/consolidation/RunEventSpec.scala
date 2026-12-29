@@ -1,12 +1,17 @@
 package org.scalatest.consolidation
 
 import java.time.Instant
+import org.scalatest.consolidation.testresults.state.StateBuilders
 import org.scalatest.events.MalformedTestEventLogException
 import org.scalatest.events.TestEventLogEvent
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
-final class RunEventSpec extends AnyWordSpec with should.Matchers {
+final class RunEventSpec extends AnyWordSpec with should.Matchers with StateBuilders {
+
+  private val addsStarts: String =
+    """|suite "CalculatorSuite": SuiteStarting
+       |test "adds": TestStarting"""
 
   "A line of a run's test event log" when {
 
@@ -44,6 +49,38 @@ final class RunEventSpec extends AnyWordSpec with should.Matchers {
       val thrown = intercept[MalformedTestEventLogException](RunEvent.of(TestEventLogEvent.RunStarted(4242L, "yesterday")))
       thrown.reason shouldBe "the run's start time is not an instant: yesterday"
       thrown.line shouldBe """{"item":"runStarted","pid":4242,"startTime":"yesterday"}"""
+    }
+  }
+
+  "A run's event" should {
+    for (
+      (event, notation) <- Vector(
+        ("a test failed", """test "adds": TestFailed"""),
+        ("a test was canceled", """test "adds": TestCanceled"""),
+        ("a suite aborted", """suite "CalculatorSuite": SuiteAborted"""),
+        ("the run stopped", "run: RunStopped"),
+        ("the run aborted", "run: RunAborted"),
+        ("the run ended as stopped", "run ended stopped"),
+        ("the run ended as aborted", "run ended aborted")
+      )
+    ) {
+      s"be able to fail a node if it reports that $event" in {
+        runEventsOf(calculatorStructure, addsStarts, notation).last.canFailNode shouldBe true
+      }
+    }
+
+    for (
+      (event, notation) <- Vector(
+        ("a test succeeded", """test "adds": TestSucceeded"""),
+        ("a test is pending", """test "adds": TestPending"""),
+        ("a suite completed", """suite "CalculatorSuite": SuiteCompleted"""),
+        ("the run completed", "run: RunCompleted"),
+        ("the run ended as completed", "run ended completed")
+      )
+    ) {
+      s"not be able to fail a node if it reports that $event" in {
+        runEventsOf(calculatorStructure, addsStarts, notation).last.canFailNode shouldBe false
+      }
     }
   }
 }

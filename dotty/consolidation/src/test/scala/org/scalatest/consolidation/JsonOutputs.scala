@@ -3,8 +3,8 @@ package org.scalatest.consolidation
 import java.time.Instant
 import scala.collection.mutable
 import org.scalatest.Assertions
-import org.scalatest.consolidation.testresults.state.ConsolidationState
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 import org.scalatest.consolidation.testresults.state.NodeKind
 import org.scalatest.events.TestEvent
 import org.scalatest.events.JsonReader
@@ -36,7 +36,7 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
 
     private val received = mutable.ArrayBuffer.empty[String]
 
-    def apply(state: ConsolidationState): Unit = {
+    def apply(state: ConsolidatedTestResultState): Unit = {
       val chunks = new JsonChunks
       JsonWriter(chunks, outputFilters)(state)
       synchronized(received += chunks.text)
@@ -101,9 +101,9 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
     }
   }
 
-  def jsonOutputOf(state: ConsolidationState): JsonOutputRoot = jsonOutputWith()(state)
+  def jsonOutputOf(state: ConsolidatedTestResultState): JsonOutputRoot = jsonOutputWith()(state)
 
-  def jsonOutputWith(outputFilters: OutputFilter*)(state: ConsolidationState): JsonOutputRoot =
+  def jsonOutputWith(outputFilters: OutputFilter*)(state: ConsolidatedTestResultState): JsonOutputRoot =
     JsonOutputRoot(JsonOutput.rootNode(state, outputFilters.toSet))
 
   def runNodeOf(run: BuiltRun): JsonValue = jsonOutputOf(stateOfRuns(run)).runNode
@@ -112,11 +112,11 @@ private[consolidation] trait JsonOutputs { this: Assertions & ConsolidatedRuns =
 
   def jsonOutputOfRunFrom(eventLog: String): JsonOutputRoot = jsonOutputOf(stateOfRunFrom(TestRunPart.Events(eventLog)))
 
-  def startedWithModuleSelected(clock: () => Instant = clockAt(0L)): ConsolidationStateBuilder = startedSelecting(Vector(moduleSelectedAsItself), clock)
+  def startedWithModuleSelected(clock: () => Instant = clockAt(0L)): ConsolidatedTestResultStateBuilder = startedSelecting(Vector(moduleSelectedAsItself), clock)
 
-  def jsonOutputAfter(act: ConsolidationStateBuilder => Unit): RecordingJsonWriter = jsonOutputAfter(clockAt(0L))(act)
+  def jsonOutputAfter(act: ConsolidatedTestResultStateBuilder => Unit): RecordingJsonWriter = jsonOutputAfter(clockAt(0L))(act)
 
-  def jsonOutputAfter(clock: () => Instant)(act: ConsolidationStateBuilder => Unit): RecordingJsonWriter = {
+  def jsonOutputAfter(clock: () => Instant)(act: ConsolidatedTestResultStateBuilder => Unit): RecordingJsonWriter = {
     val json = new RecordingJsonWriter
     endAfter(startedWithModuleSelected(clock), Vector(json))(act)
     json

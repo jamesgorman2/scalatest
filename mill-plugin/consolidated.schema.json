@@ -33,7 +33,7 @@
           "items": { "enum": ["c", "x", "e", "o", "m", "r"] }
         },
         "failed": {
-          "description": "Whether the root failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending` or `noTestsMatched`. The failures attached to the root are its `failures`.",
+          "description": "True if the root failed. A node fails if it has a failing outcome, a failure attached, or a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending`, `noTestsMatched` or `notRun`. The failures attached to the root are its `failures`.",
           "type": "boolean"
         },
         "outcome": {
@@ -123,7 +123,7 @@
       "additionalProperties": false
     },
     "module": {
-      "description": "A module: a build tool's unit of build whose tests produced the runs in its `contents`. Its `outcome` is `aborted` where `failures` or `reason` is present, and its `reason` is present exactly where `endedAt` is absent.",
+      "description": "A module: a build tool's unit of build. It contains the runs of its tests and its test classes that are not run. Its `outcome` is `aborted` if it has `failures` or its `reason` is `notEnded`. Its `outcome` is `notRun` exactly when its `reason` is `haltOnFailure`. Its `reason` is `notEnded` exactly when it does not have `endedAt`.",
       "type": "object",
       "properties": {
         "kind": {
@@ -135,16 +135,16 @@
           "type": "string"
         },
         "failed": {
-          "description": "Whether the module failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending` or `noTestsMatched`. The failures attached to a module are its `failures`.",
+          "description": "True if the module failed. A node fails if it has a failing outcome, a failure attached, or a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending`, `noTestsMatched` or `notRun`. The failures attached to a module are its `failures`.",
           "type": "boolean"
         },
         "outcome": {
-          "description": "The module's outcome: `aborted` where a failure is attached to the module or where `reason` is present; otherwise `noTestsMatched` where the arguments that filter which tests run, such as suite matchers or a tag, left the module without a test result. Absent otherwise. No outcome is rolled up from the module's runs.",
-          "enum": ["aborted", "noTestsMatched"]
+          "description": "The module's outcome, the first of these that applies. `aborted` if a failure is attached to the module, or if the consolidation ended before the module did. `notRun` if the module did not start because `scalatest/test` had halted on a failure. `noTestsMatched` if the arguments that filter which tests run, such as suite matchers or a tag, left the module without a test result. Absent if none of them applies. It does not depend on the outcomes of the module's runs.",
+          "enum": ["aborted", "noTestsMatched", "notRun"]
         },
         "reason": {
-          "description": "Why the module aborted, `notEnded`, where the consolidation ended before the module did, whatever failures are attached. Present exactly where `endedAt` is absent.",
-          "const": "notEnded"
+          "description": "Why the module aborted or did not run. `notEnded` if the consolidation ended before the module did, even if failures are attached. The `outcome` is then `aborted`. A module has this reason exactly when it does not have `endedAt`. `haltOnFailure` if `scalatest/test` had halted on a failure before the module started. A module has this reason exactly when its `outcome` is `notRun`. Absent if neither applies, such as when the module aborted only because a failure is attached.",
+          "enum": ["notEnded", "haltOnFailure"]
         },
         "failures": {
           "description": "The failures attached to the module, such as its tests not starting or giving no test result. Absent where none is attached. Present only where `outcome` is `aborted`.",
@@ -157,7 +157,7 @@
           "$ref": "#/$defs/epochMillis"
         },
         "endedAt": {
-          "description": "The time at which the caller ended the module, by the same clock. A module that failed to start ended when the caller attached the failure that stopped it starting, so it has `endedAt` and no `startedAt`. Absent where the caller did not end the module before the consolidation ended.",
+          "description": "The time at which the caller ended the module, by the same clock. A module that failed to start, or that is not run, has `endedAt` but no `startedAt`. It ended when the caller attached the failure that prevented it from starting, or recorded it as not run. Absent if the caller did not end the module before the consolidation ended.",
           "$ref": "#/$defs/epochMillis"
         },
         "duration": {
@@ -165,9 +165,14 @@
           "$ref": "#/$defs/milliseconds"
         },
         "contents": {
-          "description": "The module's runs, a run node for each. Empty where it has none.",
+          "description": "The module's runs, a run node for each, followed by its test classes that are not run, a suite node for each, ordered by class name. Empty if it has neither.",
           "type": "array",
-          "items": { "$ref": "#/$defs/run" }
+          "items": {
+            "oneOf": [
+              { "$ref": "#/$defs/run" },
+              { "$ref": "#/$defs/testClassNotRun" }
+            ]
+          }
         },
         "output": {
           "description": "The output captured against the module rather than against any of its runs, such as what the build tool's test discovery wrote for the module, in the order it was written. Absent where there is none.",
@@ -187,13 +192,21 @@
         "outcome": {
           "if": { "properties": { "outcome": { "const": "aborted" } } },
           "then": {
+            "properties": { "reason": { "const": "notEnded" } },
             "anyOf": [
               { "required": ["failures"] },
               { "required": ["reason"] }
             ]
           },
           "else": {
-            "properties": { "failures": false, "reason": false }
+            "if": { "properties": { "outcome": { "const": "notRun" } } },
+            "then": {
+              "properties": { "failures": false, "reason": { "const": "haltOnFailure" } },
+              "required": ["reason"]
+            },
+            "else": {
+              "properties": { "failures": false, "reason": false }
+            }
           }
         }
       },
@@ -204,10 +217,62 @@
         },
         {
           "if": { "required": ["endedAt"] },
-          "then": { "not": { "required": ["reason"] } },
-          "else": { "required": ["reason"] }
+          "then": { "properties": { "reason": { "not": { "const": "notEnded" } } } },
+          "else": {
+            "properties": { "reason": { "const": "notEnded" } },
+            "required": ["reason"]
+          }
         }
       ]
+    },
+    "testClassNotRun": {
+      "description": "A test class that did not start because `scalatest/test` had halted on a failure. It is a suite node in the `contents` of its module. The module itself did start.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "The node's kind, always `suite` for a test class.",
+          "const": "suite"
+        },
+        "name": {
+          "description": "The test class's fully qualified class name.",
+          "type": "string"
+        },
+        "suiteId": {
+          "description": "The test class's fully qualified class name.",
+          "type": "string"
+        },
+        "location": {
+          "description": "The location of the test class. It contains only the class name.",
+          "type": "object",
+          "properties": {
+            "className": {
+              "description": "The test class's fully qualified class name.",
+              "type": "string"
+            }
+          },
+          "required": ["className"],
+          "additionalProperties": false
+        },
+        "failed": {
+          "description": "Always `false`: a test class that is not run has not failed.",
+          "const": false
+        },
+        "outcome": {
+          "description": "The test class's outcome, always `notRun`.",
+          "const": "notRun"
+        },
+        "reason": {
+          "description": "Why the test class is not run, always `haltOnFailure`.",
+          "const": "haltOnFailure"
+        },
+        "contents": {
+          "description": "Always empty, because the test class did not start.",
+          "type": "array",
+          "maxItems": 0
+        }
+      },
+      "required": ["kind", "name", "suiteId", "location", "failed", "outcome", "reason", "contents"],
+      "additionalProperties": false
     },
     "run": {
       "description": "A run node: one run's own state, including how the run ended, and its top-level suites. A key is absent where the run never reported the event that supplies it. The run's closing event is its first `RunCompleted`, `RunStopped` or `RunAborted`. Its event stream records how it ended by that event or, where there is none, by the `runEnded` item of its test event log.",
@@ -240,7 +305,7 @@
           "$ref": "#/$defs/discovery"
         },
         "failed": {
-          "description": "Whether the run failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending` or `noTestsMatched`. The failures attached to a run are its `failures`.",
+          "description": "True if the run failed. A node fails if it has a failing outcome, a failure attached, or a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending`, `noTestsMatched` or `notRun`. The failures attached to a run are its `failures`.",
           "type": "boolean"
         },
         "outcome": {
@@ -408,16 +473,16 @@
           "$ref": "#/$defs/location"
         },
         "failed": {
-          "description": "Whether the node failed. A node fails where it has a failing outcome, has a failure attached, or has a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending` or `noTestsMatched`. No failure is attached to a suite, scope or test.",
+          "description": "True if the node failed. A node fails if it has a failing outcome, a failure attached, or a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending`, `noTestsMatched` or `notRun`. No failure is attached to a suite, scope or test.",
           "type": "boolean"
         },
         "outcome": {
-          "description": "How the node ended, in ScalaTest's spelling: a test's may be any of these, a scope's `pending` or `aborted`, and a suite's `aborted`. A node that ran and has no closing event, opened or not, is `aborted` once its run's event stream has ended, whatever its run's outcome, or once its module or the consolidation has ended before its run did. Absent where the node has none, as on a suite that completed.",
-          "enum": ["succeeded", "failed", "canceled", "ignored", "pending", "aborted"]
+          "description": "How the node ended, in ScalaTest's spelling. A test can have any of these outcomes. A scope can have `pending`, `aborted` or `notRun`. A suite can have `aborted` or `notRun`. If the node never ran, it is `ignored` if it is a test that is declared ignored, `notRun` if its `reason` is `haltOnFailure`, and otherwise `aborted`. If the node ran but has no closing event, opened or not, it is `aborted` after its run's event stream has ended, whatever its run's outcome, or after its module or the consolidation has ended before its run did. Absent if the node has none, such as a suite that completed.",
+          "enum": ["succeeded", "failed", "canceled", "ignored", "pending", "aborted", "notRun"]
         },
         "reason": {
-          "description": "Why the node aborted: `notRun` on a node that never ran, as no event reports it or any node below it; `notEnded` on a node that ran and has no closing event, where its module or the consolidation ended before its run did. Its `outcome` is `aborted`.",
-          "enum": ["notRun", "notEnded"]
+          "description": "Why the node aborted or did not run. `haltOnFailure` if the node never ran because its run had halted on a failure. The `outcome` is then `notRun`. `notRun` if the node never ran for any other reason. The `outcome` is then `aborted`. `notEnded` if the node ran but has no closing event, and its module or the consolidation ended before its run did. The `outcome` is then `aborted`. A node never ran if no event reports it or any node below it. A suite that did not start because its run had halted on a failure also never ran if none of its own tests ran, even if the tests of its nested suites did.",
+          "enum": ["haltOnFailure", "notRun", "notEnded"]
         },
         "message": {
           "description": "The message of the `TestFailed`, `TestCanceled` or `SuiteAborted` that closed the node. Absent where no such event closed it.",
@@ -463,12 +528,25 @@
       "required": ["kind", "name", "failed", "contents"],
       "additionalProperties": false,
       "dependentRequired": {
+        "reason": ["outcome"],
         "throwable": ["message"]
       },
       "dependentSchemas": {
-        "reason": {
-          "properties": { "outcome": { "const": "aborted" } },
-          "required": ["outcome"]
+        "outcome": {
+          "if": { "properties": { "outcome": { "const": "notRun" } } },
+          "then": {
+            "properties": { "reason": { "const": "haltOnFailure" } },
+            "required": ["reason"]
+          },
+          "else": {
+            "if": { "properties": { "outcome": { "const": "aborted" } } },
+            "then": {
+              "properties": { "reason": { "enum": ["notRun", "notEnded"] } }
+            },
+            "else": {
+              "properties": { "reason": false }
+            }
+          }
         }
       },
       "allOf": [

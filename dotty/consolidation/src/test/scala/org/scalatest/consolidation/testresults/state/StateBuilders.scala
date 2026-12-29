@@ -24,7 +24,7 @@ private[consolidation] trait StateBuilders { this: Assertions =>
 
   def clockAt(millis: Long): SettableClock = new SettableClock(millis)
 
-  def started(clock: () => Instant = clockAt(0L)): ConsolidationStateBuilder = ConsolidationStateBuilder.start(buildTool, clock)
+  def started(clock: () => Instant = clockAt(0L)): ConsolidatedTestResultStateBuilder = ConsolidatedTestResultStateBuilder.start(buildTool, clock)
 
   def at(millis: Long): Option[Instant] = Some(Instant.ofEpochMilli(millis))
 
@@ -39,20 +39,20 @@ private[consolidation] trait StateBuilders { this: Assertions =>
   def runEventsOf(notations: String*): Vector[RunEvent] =
     TestRunBuilder.build(TestRunPart.Events(notations.map(_.stripMargin).mkString("\n"))).events.map(built => RunEvent.of(built.event))
 
-  def runOfCoreGiven(consolidation: ConsolidationStateBuilder, notations: String*): RunStateBuilder = {
+  def runOfCoreGiven(consolidation: ConsolidatedTestResultStateBuilder, notations: String*): RunResultStateBuilder = {
     val run = consolidation.module(core).addRun(None)
     runEventsOf(notations*).foreach(run.add)
     run
   }
 
-  extension (state: ConsolidationState) {
+  extension (state: ConsolidatedTestResultState) {
 
-    def moduleNamed(name: ModuleName): ModuleState =
+    def moduleNamed(name: ModuleName): ModuleResultState =
       state.modules.find(_.name == name).getOrElse(fail(s"the state holds no module ${name.value}"))
 
-    def coreTest: ModuleState = moduleNamed(core)
+    def coreTest: ModuleResultState = moduleNamed(core)
 
-    def onlyRunOfCoreTest: RunState =
+    def onlyRunOfCoreTest: RunResultState =
       coreTest.runs match {
         case Vector(run) => run
         case runs        => fail(s"expected one run of core.test, but it holds ${runs.size}")

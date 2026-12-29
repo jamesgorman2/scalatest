@@ -5,16 +5,17 @@ import org.scalatest.consolidation.testresults.state.ExecutionNode
 import org.scalatest.consolidation.testresults.state.Message
 import org.scalatest.consolidation.testresults.state.MessageKind
 import org.scalatest.consolidation.testresults.state.NodeKind
-import org.scalatest.consolidation.testresults.state.NodeOutcome
+import org.scalatest.consolidation.testresults.state.NodeResultState
 
 /**
  * An output filter, which omits one kind of node or message from the output of a [[HumanReadableWriter]] or a
  * [[JsonWriter]] it is given to, as its case states below. An output argument gives an output filter by its `character`.
  *
  * - The messages of an omitted node are omitted with it.
- * - A node an output filter matches is kept as a header, without its messages, where a node beneath it is kept.
- * - A scope that has not failed is omitted where it holds child scopes or tests and the output filters omit them all.
- * - Modules, runs and suites are never omitted.
+ * - A node that an output filter matches is kept as a header, without its messages, if a node beneath it is kept.
+ * - A scope that contains scopes or tests is omitted if the output filters omit all of them, unless the scope has
+ *   failed or is not run.
+ * - Modules, runs and suites are never omitted. Test classes that are not run are also never omitted.
  * - Captured output is never omitted.
  * - Each run's summary still counts every test.
  *
@@ -48,10 +49,10 @@ enum OutputFilter(val character: Char) {
 
   private def nodeKindAndOutcome: Option[OutputFilter.NodeKindAndOutcome] =
     this match {
-      case SucceededTests => Some(OutputFilter.NodeKindAndOutcome(NodeKind.Test, NodeOutcome.Succeeded))
-      case IgnoredTests => Some(OutputFilter.NodeKindAndOutcome(NodeKind.Test, NodeOutcome.Ignored))
-      case PendingTests => Some(OutputFilter.NodeKindAndOutcome(NodeKind.Test, NodeOutcome.Pending))
-      case PendingScopes => Some(OutputFilter.NodeKindAndOutcome(NodeKind.Scope, NodeOutcome.Pending))
+      case SucceededTests => Some(OutputFilter.NodeKindAndOutcome(NodeKind.Test, NodeResultState.Succeeded))
+      case IgnoredTests => Some(OutputFilter.NodeKindAndOutcome(NodeKind.Test, NodeResultState.Ignored))
+      case PendingTests => Some(OutputFilter.NodeKindAndOutcome(NodeKind.Test, NodeResultState.Pending))
+      case PendingScopes => Some(OutputFilter.NodeKindAndOutcome(NodeKind.Scope, NodeResultState.Pending))
       case InfoMessages | MarkupMessages => None
     }
 
@@ -65,7 +66,7 @@ enum OutputFilter(val character: Char) {
 
 object OutputFilter {
 
-  private final case class NodeKindAndOutcome(kind: NodeKind, outcome: NodeOutcome) {
+  private final case class NodeKindAndOutcome(kind: NodeKind, outcome: NodeResultState) {
 
     def matches(node: ExecutionNode): Boolean = node.kind == kind && node.outcome.contains(outcome)
   }

@@ -1,7 +1,7 @@
 package org.scalatest.mill.eventlog
 
 import org.scalatest.consolidation.{RunEvent, RunProcess}
-import org.scalatest.consolidation.testresults.state.RunStateBuilder
+import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
 
 import java.io.FileNotFoundException
 import java.util.concurrent.{ExecutionException, FutureTask}
@@ -13,13 +13,12 @@ import scala.util.{Failure, Success, Try}
  * Read a test worker's event log into its run, on a thread of its own.
  *
  * @param eventLogFile the file the worker writes its events to
- * @param addRun       add the worker's run to its module. Called once the event log file exists.
- * @param hasExited    whether the process that writes the run's events has exited
- * @param pollInterval pause between attempts to find, open and read the event log file
+ * @param addRun       adds the worker's run to its module. Called once the event log file exists.
  */
 private[mill] final class EventLogReader(
   eventLogFile: EventLogFile,
-  addRun:       () => RunStateBuilder,
+  addRun:       () => RunResultStateBuilder,
+  addEvent:     (RunResultStateBuilder, RunEvent) => Unit,
   hasExited:    RunProcess => Boolean,
   pollInterval: FiniteDuration,
 ) {
@@ -27,7 +26,7 @@ private[mill] final class EventLogReader(
   import EventLogReader.*
 
   private var state: State = State.NotStarted
-  @volatile private var hasWorkerEnded = false
+  @volatile private var workerHasEnded = false
 
   private val reading: FutureTask[Reading] = new FutureTask(() => read())
   private val thread: Thread = new Thread(reading, threadName(eventLogFile))
@@ -49,7 +48,7 @@ private[mill] final class EventLogReader(
     }
 
   /** Stop waiting for the event log file to appear. A file that exists is still read to its end. */
-  def workerEnded(): Unit = hasWorkerEnded = true
+  def workerEnded(): Unit = workerHasEnded = true
 
   /** Stop a later `start` from starting this reader. */
   def close(): Unit = synchronized { state = State.Closed }
@@ -78,7 +77,7 @@ private[mill] final class EventLogReader(
   @tailrec
   private def awaitEventLogFile(): Boolean = {
     // Read before looking for the file, which the worker may write just before it ends.
-    val ended = hasWorkerEnded
+    val ended = workerHasEnded
     if (eventLogFile.exists)
       true
     else if (ended)
@@ -89,7 +88,7 @@ private[mill] final class EventLogReader(
     }
   }
 
-  private def readInto(run: RunStateBuilder): Unit = {
+  private def readInto(run: RunResultStateBuilder): Unit = {
     val input = open(failedAttempts = 0)
     try {
       var process = Option.empty[RunProcess]
@@ -97,7 +96,7 @@ private[mill] final class EventLogReader(
         input = input,
         onLine = line => {
           val event = RunEvent.decode(line)
-          run.add(event)
+          addEvent(run, event)
           process = process.orElse(event.process)
         },
         isClosed = () => process.exists(hasExited),
@@ -127,10 +126,11 @@ private[mill] object EventLogReader {
 
   private val maxFailedAttempts: Int = 500
 
-  def from(eventLogFile: os.Path, addRun: () => RunStateBuilder): EventLogReader =
+  def from(eventLogFile: os.Path, addRun: () => RunResultStateBuilder, addEvent: (RunResultStateBuilder, RunEvent) => Unit): EventLogReader =
     new EventLogReader(
       eventLogFile = EventLogFile(eventLogFile),
       addRun = addRun,
+      addEvent = addEvent,
       hasExited = ProcessExit.hasExited(ProcessExit.processHandleLookup),
       pollInterval = 10.millis,
     )
@@ -142,7 +142,7 @@ private[mill] object EventLogReader {
    *                reading
    * @param failure what adding or reading the run threw
    */
-  final case class Reading(run: Option[RunStateBuilder], failure: Option[Throwable])
+  final case class Reading(run: Option[RunResultStateBuilder], failure: Option[Throwable])
 
   object Reading {
     val nothing: Reading = Reading(run = None, failure = None)

@@ -968,6 +968,22 @@ private[scalatest] class PathEngine(concurrentBundleModMessageFun: => String, si
       }
     }
   }
+
+  // True only if the emitter is on, because only the emitter reads the registration tree. Volatile, because the thread
+  // that runs the suite can be different from the thread that reads the tree.
+  @volatile private var emitterHasReadTree = false
+
+  def registeredNodesForEmitter: List[RegisteredNode] = {
+    emitterHasReadTree = true
+    registeredNodes(true)
+  }
+
+  def hasUnreportedTestResults: Boolean = emitterHasReadTree && !atomic.get.registrationClosed
+
+  // A run holds this lock while it calls the run's reporters. To prevent a deadlock, do not wait for it while holding a
+  // lock that a reporter could need, such as the emitter's.
+  private val runLock = new Object
+
 /*
  * (theSuite, report, tracker, testName, theTest, includeIcon) => MessageRecordingInformer2
  * 
@@ -1149,6 +1165,11 @@ private[scalatest] class PathEngine(concurrentBundleModMessageFun: => String, si
     includeIcon: Boolean,
     runTest: (String, Args) => Status
   ): Status = {
+    // If an outer suite aborts while this suite waits for a thread, the emitter and that thread can both run this suite.
+    // Each run changes this engine's atomic references, so the second run must wait for the first. If the emitter is
+    // off, runs do not wait, as in ScalaTest 3.2.20.
+    val lock = if (emitterHasReadTree) runLock else new Object
+    lock.synchronized {
     SuiteRegistration.registeredRun(theSuite, args) { (registration, args) =>
     import args._
 
@@ -1205,7 +1226,10 @@ private[scalatest] class PathEngine(concurrentBundleModMessageFun: => String, si
     atomicDocumenter.set(documenterForThisSuite)
 
     try {
-     runTestsImpl(theSuite, testName, newArgs, info, true, runTest)
+     // The tests of a path trait have already run, so if the emitter is on, report all their results even after a stop.
+     // If the emitter is off, a stop prevents the remaining reports, as in ScalaTest 3.2.20.
+     val reportingArgs = if (emitterHasReadTree) newArgs.copy(stopper = Stopper.default) else newArgs
+     runTestsImpl(theSuite, testName, reportingArgs, info, true, runTest)
     }
     finally {
       val shouldBeInformerForThisSuite = atomicInformer.getAndSet(zombieInformer)
@@ -1224,6 +1248,7 @@ private[scalatest] class PathEngine(concurrentBundleModMessageFun: => String, si
       if (shouldBeDocumenterForThisSuite ne documenterForThisSuite)
         throw new ConcurrentModificationException(Resources.concurrentDocumenterMod(theSuite.getClass.getName))
     }
+  }
   }
   }
    

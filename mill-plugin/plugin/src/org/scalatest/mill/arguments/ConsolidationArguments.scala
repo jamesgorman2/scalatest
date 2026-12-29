@@ -9,6 +9,7 @@ private[mill] final case class ConsolidationArguments(
   consoleOutputArgument:   Option[ConsoleOutputArgument] = None,
   fileOutputArgument:      Option[FileOutputArgument] = None,
   moduleSelectorArguments: Seq[ModuleSelectorArgument] = Seq.empty,
+  haltOnFailure:           HaltOnFailure = false,
 ) {
 
   def withConsoleOutput(reporter: ConsolidationReporterArgument): Either[ScalatestCommandException, ConsolidationArguments] =
@@ -21,6 +22,8 @@ private[mill] final case class ConsolidationArguments(
 
   def withModuleSelectors(selectors: Seq[ModuleSelectorArgument]): ConsolidationArguments =
     copy(moduleSelectorArguments = moduleSelectorArguments ++ selectors)
+
+  def withHaltOnFailure: ConsolidationArguments = copy(haltOnFailure = true)
 
   def validate: Either[ScalatestCommandException, Unit] =
     if (moduleSelectorArguments.isEmpty) Left(ScalatestCommandException.NoModuleSelector)

@@ -7,11 +7,11 @@ import mill.scalajslib.ScalaJSModule
 import mill.scalanativelib.ScalaNativeModule
 import org.scalatest.arguments.Arguments
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
-import org.scalatest.mill.arguments.RunArguments
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
+import org.scalatest.mill.arguments.{HaltOnFailure, RunArguments}
 import org.scalatest.mill.modules.dependencies.{ArtifactName, LibraryVersion, Organization, ResolvedDependency}
 import org.scalatest.mill.output.ProgressWriters
-import org.scalatest.mill.workers.{JvmTestModuleInputs, JvmTestModuleRunner}
+import org.scalatest.mill.workers.{HaltOnFirstFailure, JvmTestModuleInputs, JvmTestModuleRunner}
 
 private[mill] type ScalaTestModule = mill.javalib.TestModule & JavaModule
 
@@ -31,13 +31,15 @@ private[mill] trait SelectedModule {
 
 private[mill] object SelectedModule {
 
-  final class Impl(
-    module:                ScalaTestModule,
+  final case class Settings(
     testArguments:         Arguments.Parsed,
     progressWriters:       ProgressWriters,
     moduleTestOutputRoot:  os.Path,
     filesystemIgnoresCase: Boolean,
-  ) extends SelectedModule {
+    haltOnFailure:         HaltOnFailure,
+  )
+
+  final class Impl(module: ScalaTestModule, settings: Settings) extends SelectedModule {
 
     val name: ModuleName = ModuleName(module.moduleSegments.render)
 
@@ -53,7 +55,7 @@ private[mill] object SelectedModule {
         val runtimeDependency =
           BoundDep(module.coursierDependencyTask().copy(variantSelector = VariantSelector.ConfigurationBased(Configuration.runtime)), force = false)
         ModuleCheck(module.testArgsDefault(), resolvedDependencies(module.millResolver().resolution(Seq(runtimeDependency))))
-          .runArguments(name, testArguments)
+          .runArguments(name, settings.testArguments)
           .map(new Runnable(_))
       }
 
@@ -61,30 +63,46 @@ private[mill] object SelectedModule {
 
     lazy val tasks: Seq[Task[?]] = Seq(check, inputs)
 
-    private lazy val outputDirectory: os.Path = moduleTestOutputRoot / os.SubPath(name.value)
-
     private final class Runnable(runArguments: RunArguments) extends RunnableModule {
 
       def name: ModuleName = Impl.this.name
 
       def tasks: Seq[Task[?]] = Impl.this.tasks
 
-      def testRun(consolidation: ConsolidationStateBuilder): Task[Unit] =
+      val moduleDirectory: os.Path = settings.moduleTestOutputRoot / os.SubPath(name.value)
+
+      def testRun(consolidation: ConsolidatedTestResultStateBuilder, haltOnFirstFailure: HaltOnFirstFailure): Task[Unit] =
         Task.Anon {
           val moduleInputs = inputs()
           val ctx = Task.ctx()
-          // Mill's filesystem checker refuses an anonymous task's writes to the module's output directory.
+          // Mill's filesystem checker does not let an anonymous task write to the module directory.
           BuildCtx.withFilesystemCheckerDisabled {
-            os.makeDir.all(outputDirectory)
-            JvmTestModuleRunner.from(name, consolidation, moduleInputs, runArguments, outputDirectory, filesystemIgnoresCase, ctx).run()
-            progressWriters.write(consolidation.state)
+            os.makeDir.all(moduleDirectory)
+            JvmTestModuleRunner
+              .from(
+                moduleName = name,
+                consolidation = consolidation,
+                inputs = moduleInputs,
+                runArguments = runArguments,
+                moduleDirectory = moduleDirectory,
+                filesystemIgnoresCase = settings.filesystemIgnoresCase,
+                haltOnFailure = settings.haltOnFailure,
+                haltOnFirstFailure = haltOnFirstFailure,
+                taskCtx = ctx,
+              )
+              .run()
+            finishTestRun(name, consolidation, settings.progressWriters)
           }
-          if (consolidation.state.moduleNamed(name).exists(_.failed))
-            Result.Failure(s"the tests of ${name.displayName} failed")
-          else
-            Result.Success(())
         }
     }
+  }
+
+  def finishTestRun(module: ModuleName, consolidation: ConsolidatedTestResultStateBuilder, progressWriters: ProgressWriters): Result[Unit] = {
+    progressWriters.write(consolidation.state)
+    if (consolidation.state.moduleNamed(module).exists(_.failed))
+      Result.Failure(s"the tests of ${module.displayName} failed")
+    else
+      Result.Success(())
   }
 
   private def resolvedDependencies(resolution: Resolution): Set[ResolvedDependency] =

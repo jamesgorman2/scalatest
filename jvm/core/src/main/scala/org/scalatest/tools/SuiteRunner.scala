@@ -121,5 +121,8 @@ private[scalatest] class SuiteRunner(
           throw e
       }
     }
+    // A thread has an invocation context only if the emitter is on. If it is off, the status stays incomplete, as in ScalaTest 3.2.20.
+    else if (InvocationContext.get.isDefined)
+      status.setCompleted()
   }
 }

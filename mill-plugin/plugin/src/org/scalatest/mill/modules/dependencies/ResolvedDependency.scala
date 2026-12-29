@@ -1,6 +1,6 @@
 package org.scalatest.mill.modules.dependencies
 
-import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 
 private[mill] final case class ResolvedDependency(organization: Organization, name: ArtifactName, version: LibraryVersion) {
 
@@ -14,5 +14,5 @@ private[mill] object ResolvedDependency {
    * and matcher artifact depends on it, and a module can depend on those without `scalatest` itself.
    */
   val pluginScalaTestVersion: ResolvedDependency =
-    ResolvedDependency(Organization("com.edc"), ArtifactName("scalatest-core_3"), LibraryVersion(ConsolidationState.scalaTestVersion))
+    ResolvedDependency(Organization("com.edc"), ArtifactName("scalatest-core_3"), LibraryVersion(ConsolidatedTestResultState.scalaTestVersion))
 }

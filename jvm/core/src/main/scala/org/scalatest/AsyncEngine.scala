@@ -444,10 +444,10 @@ private[scalatest] sealed abstract class AsyncSuperEngine[T](concurrentBundleMod
                       SucceededStatus
                     }
                     else {
-                      statusVec.last thenRun origin.runningInItsExecution {
+                      registration.startAfter(statusVec.last, stopper)(origin.runningInItsExecution {
                         reportTestIgnored(theSuite, args.reporter, args.tracker, testName, testTextWithOptionalPrefix, getIndentedTextForTest(testTextWithOptionalPrefix, testLeaf.indentationLevel, true), theTest.location, registration.startTestExecution(testName))
                         SucceededStatus
-                      }  // Only if serial async test execution (i.e., not parallelAsyncTestExecution), after first Status
+                      })  // Only if serial async test execution (i.e., not parallelAsyncTestExecution), after first Status
                     }
                   )
                 }
@@ -457,7 +457,7 @@ private[scalatest] sealed abstract class AsyncSuperEngine[T](concurrentBundleMod
                       runTest(testName, registration.argsOfTest(testName, args)) // Even if serial async test execution (i.e., not parallelAsyncTestExection), first time still just go for it
                     }
                     else {
-                      statusVec.last thenRun origin.runningInItsExecution(runTest(testName, registration.argsOfTest(testName, args)))  // Only if serial async test execution (i.e., not parallelAsyncTestExecution), after first Status
+                      registration.startAfter(statusVec.last, stopper)(origin.runningInItsExecution(runTest(testName, registration.argsOfTest(testName, args))))  // Only if serial async test execution (i.e., not parallelAsyncTestExecution), after first Status
                     }
                   )
                 }
@@ -485,7 +485,7 @@ private[scalatest] sealed abstract class AsyncSuperEngine[T](concurrentBundleMod
                 runTestsInBranch(theSuite, branch, args, includeIcon, parallelAsyncTestExecution, statusVec, runTest, registration) // Even if serial async test execution (i.e., not parallelAsyncTestExection), first time still just go for it
               }
               else {
-                statusVec :+ (statusVec.last thenRun origin.runningInItsExecution(new CompositeStatus(ListSet(runTestsInBranch(theSuite, branch, args, includeIcon, parallelAsyncTestExecution, statusVec, runTest, registration): _*))))  // Only if serial async test execution (i.e., not parallelAsyncTestExecution), after first Status
+                statusVec :+ registration.startAfter(statusVec.last, stopper)(origin.runningInItsExecution(new CompositeStatus(ListSet(runTestsInBranch(theSuite, branch, args, includeIcon, parallelAsyncTestExecution, statusVec, runTest, registration): _*))))  // Only if serial async test execution (i.e., not parallelAsyncTestExecution), after first Status
               }
           }
         }

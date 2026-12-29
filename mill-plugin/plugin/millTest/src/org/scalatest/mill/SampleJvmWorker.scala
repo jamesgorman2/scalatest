@@ -24,7 +24,7 @@ private[mill] object SampleJvmWorker extends ExternalModule, JvmWorkerModule {
   }
 
   override def internalWorker: Worker[InternalJvmWorkerApi] = Task.Worker {
-    new DiscoveringJvmWorker(discoverTests = SampleSuite.classNamesIn, getTestTasks = testTasksIn)
+    new DiscoveringJvmWorker(discoverTests = SampleSuite.classNamesIn, getTestTasks = discovery => testTasksIn(discovery.testCp))
   }
 
   private def testTasksIn(testClasspath: Seq[os.Path]): Seq[String] = {

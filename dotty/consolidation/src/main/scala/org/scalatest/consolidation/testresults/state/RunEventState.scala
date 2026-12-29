@@ -26,7 +26,7 @@ import org.scalatest.events.TestEventLogEvent
  * @param closing                  the run's first closing
  * @param abort                    the run's first `RunAborted` event
  * @param outcome                  the outcome of the run's first `RunEnded` event
- * @param reportedTestResult       true where an event reported a test result
+ * @param reportedTestResult       true if an event reported a test result
  */
 private[state] final case class RunEventState(
   structure: VectorMap[NodeId, StructureNode],
@@ -41,7 +41,9 @@ private[state] final case class RunEventState(
   closing: Option[RunClosing],
   abort: Option[TestEvent.RunAborted],
   outcome: Option[RunOutcome],
-  reportedTestResult: Boolean
+  reportedTestResult: Boolean,
+  progressWhenHalted: Option[ProgressWhenHalted],
+  testClassesNotRun: Set[TestClassName]
 ) {
 
   def add(event: TestEventLogEvent): RunEventState =
@@ -62,9 +64,19 @@ private[state] final case class RunEventState(
       // The first keeps a failed run failed, whatever a later one reports.
       case TestEventLogEvent.RunEnded(runOutcome) =>
         copy(outcome = outcome.orElse(Some(runOutcome)))
+      case TestEventLogEvent.HaltedOnFailure =>
+        copy(progressWhenHalted = progressWhenHalted.orElse(Some(ProgressWhenHalted(endedTopLevelSuites, nextStartOrder))))
+      case TestEventLogEvent.TestClassNotRun(className) =>
+        copy(testClassesNotRun = testClassesNotRun + className)
       case _: TestEventLogEvent.RunStarted =>
         this
     }
+
+  private def endedTopLevelSuites: Set[ExecutionOfNode] =
+    structure.values.filter(_.parentId.isEmpty).flatMap(suite => endedExecutionsOf(suite.id)).toSet
+
+  private def endedExecutionsOf(id: NodeId): Vector[ExecutionOfNode] =
+    executions.of(id).filter(_.closingEvent.nonEmpty).map(execution => ExecutionOfNode(id, execution.index))
 
   private def withStructure(nodes: IndexedSeq[StructureNode]): RunEventState = {
     val suites = nodes.collect { case suite: StructureNode.Suite => suite.id }
@@ -171,7 +183,9 @@ private[state] object RunEventState {
       None,
       None,
       None,
-      reportedTestResult = false
+      reportedTestResult = false,
+      progressWhenHalted = None,
+      testClassesNotRun = Set.empty
     )
 
   private def reportsTestResult(event: TestEventLogEvent): Boolean =
@@ -188,6 +202,11 @@ private[state] object RunEventState {
 }
 
 private[state] final case class ExecutionOfNode(node: NodeId, index: ExecutionIndex)
+
+private[state] final case class ProgressWhenHalted(endedTopLevelSuites: Set[ExecutionOfNode], nextStartOrder: StartOrder) {
+
+  def isBefore(execution: RecordedExecution): Boolean = StartOrder.ordering.gteq(execution.startOrder, nextStartOrder)
+}
 
 private[state] final case class RecordedExecutions(byNode: Map[NodeId, SortedMap[ExecutionIndex, RecordedExecution]]) {
 

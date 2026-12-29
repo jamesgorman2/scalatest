@@ -2,32 +2,22 @@ package org.scalatest.mill.modules
 
 import mill.api.{Logger, Task}
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 import org.scalatest.mill.ScalatestCommandException
 import org.scalatest.mill.arguments.HaltOnFailure
 import org.scalatest.mill.evaluation.ThrownException
 
 private[mill] type ModuleTasks = Map[ModuleName, Seq[Task[?]]]
 
-/**
- * @param consolidationBuilder the consolidation that takes the modules' results
- * @param moduleRunChecker     check which modules can run
- * @param moduleRunner         run the tests of the modules that can run
- * @param haltOnFailure        whether to stop dispatching runs once any module's check or run fails
- * @param modules              the modules, sorted by name
- */
+/** @param modules the modules, sorted by name */
 private[mill] final class SelectedModules(
-  consolidationBuilder: ConsolidationStateBuilder,
+  consolidationBuilder: ConsolidatedTestResultStateBuilder,
   moduleRunChecker:     ModuleRunChecker,
   moduleRunner:         ModuleRunner,
   haltOnFailure:        HaltOnFailure,
   modules:              Seq[SelectedModule],
 ) {
 
-  /**
-   * Run the modules' tests, unless any selected module is not a test module. Where `haltOnFailure` is true, a module
-   * that fails to start stops every other module's tests, and a run that fails stops any run that has not started.
-   */
   def runTests(capturingLogger: ModuleTasks => Logger): Either[ScalatestCommandException, Unit] =
     moduleRunChecker.check(modules, capturingLogger) match {
       case Left(thrown) =>
@@ -37,7 +27,7 @@ private[mill] final class SelectedModules(
       case Right(checkResult) =>
         checkResult.startFailures.foreach(_.attachTo(consolidationBuilder))
         if (haltOnFailure && checkResult.startFailures.nonEmpty)
-          checkResult.runnable.foreach(runnable => ModuleStartFailure.notRun(runnable.name).attachTo(consolidationBuilder))
+          checkResult.runnable.foreach(module => consolidationBuilder.module(module.name).endAsNotRun())
         else
           moduleRunner.run(checkResult.runnable, runTasks => capturingLogger(ownTasks ++ runTasks)).left.foreach(failRoot)
         Right(())
@@ -48,7 +38,7 @@ private[mill] final class SelectedModules(
 
   private def failRoot(thrown: Throwable): Unit = {
     consolidationBuilder.addFailure(ThrownException.errorOf(thrown))
-    modulesNeitherStartedNorEnded.foreach(ModuleStartFailure.notRunAfterRootFailure(_).attachTo(consolidationBuilder))
+    modulesNeitherStartedNorEnded.foreach(ModuleStartFailure.causedByRootFailure(_).attachTo(consolidationBuilder))
   }
 
   private def modulesNeitherStartedNorEnded: Seq[ModuleName] = {

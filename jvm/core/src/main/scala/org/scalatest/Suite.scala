@@ -1328,6 +1328,9 @@ trait Suite extends Assertions with Serializable { thisSuite =>
 
   private[scalatest] def scopesAndTestsOfRegistrationTree: Option[List[RegisteredNode]] = None
 
+  // True if the emitter is on and the suite's tests have run, but `run` has not been called to report their results.
+  private[scalatest] def hasUnreportedTestResults: Boolean = false
+
   private[scalatest] def startOfNestedSuite(nestedSuite: Suite, filter: Filter, reporterForNestedSuite: Reporter): SuiteStart =
     SuiteStart.ofNestedSuite(nestedSuite, reporterForNestedSuite)
 

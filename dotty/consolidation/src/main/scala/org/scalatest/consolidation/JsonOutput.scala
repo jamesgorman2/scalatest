@@ -4,20 +4,20 @@ import org.scalatest.consolidation.ExecutionNodeTree.kind
 import org.scalatest.consolidation.ExecutionNodeTree.ownScopesAndTests
 import org.scalatest.consolidation.JsonValues.*
 import org.scalatest.consolidation.testresults.state.*
-import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
+import org.scalatest.consolidation.testresults.state.NodeResultState.{ AbortCause, NotRunReason }
 import org.scalatest.events.*
 
 import java.time.Duration
 
 object JsonOutput {
   /** The root's JSON value, which records `outputFilters` under `filteringCharacters` and leaves out the nodes and messages they omit. */
-  def rootNode(consolidation: ConsolidationState, outputFilters: Set[OutputFilter]): JsonValue = {
+  def rootNode(consolidation: ConsolidatedTestResultState, outputFilters: Set[OutputFilter]): JsonValue = {
     val nodeTreeFilter = new NodeTreeFilter(outputFilters)
     val attachments = consolidation.attachments
     (
       Vector[Field](
         "kind" -> Some(JsonValue.Text("root")),
-        "scalaTestVersion" -> Some(JsonValue.Text(ConsolidationState.scalaTestVersion)),
+        "scalaTestVersion" -> Some(JsonValue.Text(ConsolidatedTestResultState.scalaTestVersion)),
         "buildTool" -> consolidation.buildTool.someJson,
         "moduleSelectors" -> Some(JsonValue.Array(consolidation.selectors.map(_.toJson))),
         "filteringCharacters" -> appliedOutputFiltering(outputFilters)
@@ -35,7 +35,7 @@ object JsonOutput {
     nonEmptyArray(OutputFilter.values.toVector.filter(outputFilters.contains)
       .map(applied => JsonValue.Text(applied.character.toString)))
 
-  private def moduleNode(module: ModuleState, nodeTreeFilter: NodeTreeFilter): JsonValue = {
+  private def moduleNode(module: ModuleResultState, nodeTreeFilter: NodeTreeFilter): JsonValue = {
     val attachments = module.attachments
     (
       Vector[Field](
@@ -45,16 +45,30 @@ object JsonOutput {
         (failedField(module.failed) +: outcomeAndFailuresFields(module.outcome, attachments)) ++
         timeFields(module.duration) ++
         Vector[Field](
-          "contents" -> Some(JsonValue.Array(module.runs.map(runNode(_, nodeTreeFilter)))),
+          "contents" -> Some(JsonValue.Array(module.runs.map(runNode(_, nodeTreeFilter)) ++ module.testClassesNotRun.map(testClassNotRunNode))),
           "output" -> capturedOutputField(attachments)
         )
       ).toJson
   }
 
-  private def outcomeAndFailuresFields(outcome: Option[NodeOutcome], attachments: Attachments): Vector[Field] =
+  private def testClassNotRunNode(notRun: TestClassNotRun): JsonValue = {
+    val className = JsonValue.Text(notRun.className.value)
+    Vector[Field](
+      "kind" -> Some(JsonValue.Text(NodeKind.Suite.word)),
+      "name" -> Some(className),
+      "suiteId" -> Some(className),
+      "location" -> Some(Vector[Field]("className" -> Some(className)).toJson),
+      failedField(notRun.failed),
+      "outcome" -> Some(outcomeValue(notRun.outcome)),
+      "reason" -> reasonOf(notRun.outcome),
+      "contents" -> Some(JsonValue.Array(Vector.empty))
+    ).toJson
+  }
+
+  private def outcomeAndFailuresFields(outcome: Option[NodeResultState], attachments: Attachments): Vector[Field] =
     Vector(
       "outcome" -> outcome.map(outcomeValue),
-      "reason" -> outcome.flatMap(notEndedReason),
+      "reason" -> outcome.flatMap(reasonOf),
       failuresField(attachments.failures)
     )
 
@@ -73,9 +87,9 @@ object JsonOutput {
       "duration" -> times.duration.map(_.toJson)
     )
 
-  private def runNode(run: RunState, nodeTreeFilter: NodeTreeFilter): JsonValue = {
+  private def runNode(run: RunResultState, nodeTreeFilter: NodeTreeFilter): JsonValue = {
     val start = run.start
-    val abort = run.outcome.collect { case NodeOutcome.Aborted(reported: AbortCause.Reported) => reported }
+    val abort = run.outcome.collect { case NodeResultState.Aborted(reported: AbortCause.Reported) => reported }
 
     Vector[Field](
       "kind" -> Some(JsonValue.Text("run")),
@@ -86,7 +100,7 @@ object JsonOutput {
       "discovery" -> run.discovery.map(discoveryValue),
       failedField(run.failed),
       "outcome" -> run.outcome.map(outcomeValue),
-      "reason" -> run.outcome.flatMap(runAbortReason),
+      "reason" -> run.outcome.flatMap(runReasonOf),
       failuresField(run.failures),
       "message" -> abort.flatMap(_.message).map(JsonValue.Text(_)),
       "throwable" -> abort.flatMap(_.throwable).map(throwableRecord),
@@ -120,7 +134,7 @@ object JsonOutput {
         "location" -> locationOf(node),
         failedField(node.failed),
         "outcome" -> node.outcome.map(outcomeValue),
-        "reason" -> node.outcome.flatMap(nodeAbortReason),
+        "reason" -> node.outcome.flatMap(reasonOf),
         "message" -> ending.map((message, _) => JsonValue.Text(message)),
         "throwable" -> ending.flatMap((_, throwable) => throwable).map(throwableRecord),
         "startedAt" -> node.duration.startedAt.map(_.toJson),
@@ -168,48 +182,49 @@ object JsonOutput {
       case _                                                      => node.reportedDuration
     }
 
-  private def isAbortedWithoutClosingEvent(outcome: NodeOutcome): Boolean =
+  private def isAbortedWithoutClosingEvent(outcome: NodeResultState): Boolean =
     outcome match {
-      case NodeOutcome.Aborted(cause) => cause.hasNoClosingEvent
-      case _                          => false
+      case NodeResultState.Aborted(cause) => cause.hasNoClosingEvent
+      case _                              => false
     }
 
   /** The message and throwable of the `TestFailed`, `TestCanceled` or `SuiteAborted` that closed a node. */
-  private def failureEndingOf(outcome: NodeOutcome): Option[(String, Option[DecodedThrowable])] =
+  private def failureEndingOf(outcome: NodeResultState): Option[(String, Option[DecodedThrowable])] =
     outcome match {
-      case NodeOutcome.Failed(message, throwable, _)                          => Some((message, throwable))
-      case NodeOutcome.Canceled(message, throwable)                           => Some((message, throwable))
-      case NodeOutcome.Aborted(AbortCause.Reported(Some(message), throwable)) => Some((message, throwable))
-      case _                                                                  => None
+      case NodeResultState.Failed(message, throwable, _)                          => Some((message, throwable))
+      case NodeResultState.Canceled(message, throwable)                           => Some((message, throwable))
+      case NodeResultState.Aborted(AbortCause.Reported(Some(message), throwable)) => Some((message, throwable))
+      case _                                                                      => None
     }
 
-  private def outcomeValue(outcome: NodeOutcome): JsonValue =
+  private def outcomeValue(outcome: NodeResultState): JsonValue =
     JsonValue.Text(
       outcome match {
-        case NodeOutcome.Succeeded                       => "succeeded"
-        case _: NodeOutcome.Failed                       => "failed"
-        case NodeOutcome.Ignored                         => "ignored"
-        case NodeOutcome.Pending                         => "pending"
-        case _: NodeOutcome.Canceled                     => "canceled"
-        case _: NodeOutcome.Aborted | NodeOutcome.NotRun => "aborted"
-        case NodeOutcome.Stopped                         => "stopped"
-        case NodeOutcome.NoTestsMatched                  => "noTestsMatched"
+        case NodeResultState.Succeeded                          => "succeeded"
+        case _: NodeResultState.Failed                          => "failed"
+        case NodeResultState.Ignored                            => "ignored"
+        case NodeResultState.Pending                            => "pending"
+        case _: NodeResultState.Canceled                        => "canceled"
+        case _: NodeResultState.Aborted                         => "aborted"
+        case NodeResultState.NotRun(NotRunReason.HaltOnFailure) => "notRun"
+        case NodeResultState.NotRun(NotRunReason.Other)         => "aborted"
+        case NodeResultState.Stopped                            => "stopped"
+        case NodeResultState.NoTestsMatched                     => "noTestsMatched"
       }
     )
 
-  private def notEndedReason(outcome: NodeOutcome): Option[JsonValue] =
-    Option.when(outcome == NodeOutcome.Aborted(AbortCause.NotEnded))(JsonValue.Text("notEnded"))
-
-  private def runAbortReason(outcome: NodeOutcome): Option[JsonValue] =
+  private def reasonOf(outcome: NodeResultState): Option[JsonValue] =
     outcome match {
-      case NodeOutcome.Aborted(AbortCause.RunNotEnded | AbortCause.NoWorkerResult | AbortCause.NodeNotClosed) => Some(JsonValue.Text("processFailed"))
-      case _                                                                                                  => notEndedReason(outcome)
+      case NodeResultState.NotRun(NotRunReason.HaltOnFailure) => Some(JsonValue.Text("haltOnFailure"))
+      case NodeResultState.NotRun(NotRunReason.Other)         => Some(JsonValue.Text("notRun"))
+      case NodeResultState.Aborted(AbortCause.NotEnded)       => Some(JsonValue.Text("notEnded"))
+      case _                                                  => None
     }
 
-  private def nodeAbortReason(outcome: NodeOutcome): Option[JsonValue] =
+  private def runReasonOf(outcome: NodeResultState): Option[JsonValue] =
     outcome match {
-      case NodeOutcome.NotRun => Some(JsonValue.Text("notRun"))
-      case _                  => notEndedReason(outcome)
+      case NodeResultState.Aborted(AbortCause.RunNotEnded | AbortCause.NoWorkerResult | AbortCause.NodeNotClosed) => Some(JsonValue.Text("processFailed"))
+      case _                                                                                                      => reasonOf(outcome)
     }
 
   private def discoveryValue(discovery: TimeRange): JsonValue =

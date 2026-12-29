@@ -120,6 +120,28 @@ final class EventLogComparisonSpec extends AnyWordSpec with Matchers {
         Some("event 1 of the log is not 'run: RunStopped': it is a runEnded event")
     }
 
+    "find no mismatch if the log has the expected haltedOnFailure and testClassNotRun events" in {
+      val halted = Vector("run halted on failure", """test class "samples.StackSuite" not run""")
+      EventLogComparison.mismatchWhenIs(log(halted*), expected(halted*)) shouldBe None
+    }
+
+    "report a testClassNotRun event for a different class" in {
+      EventLogComparison.mismatchWhenIs(
+        log("""test class "samples.QueueSuite" not run"""),
+        expected("""test class "samples.StackSuite" not run""")
+      ) shouldBe Some("""event 1 of the log is not 'test class "samples.StackSuite" not run': its class is samples.QueueSuite, not samples.StackSuite""")
+    }
+
+    "report a testClassNotRun event when a haltedOnFailure event is expected" in {
+      EventLogComparison.mismatchWhenIs(log("""test class "samples.StackSuite" not run"""), expected("run halted on failure")) shouldBe
+        Some("event 1 of the log is not 'run halted on failure': it is a testClassNotRun event")
+    }
+
+    "report a haltedOnFailure event when a testClassNotRun event is expected" in {
+      EventLogComparison.mismatchWhenIs(log("run halted on failure"), expected("""test class "samples.StackSuite" not run""")) shouldBe
+        Some("""event 1 of the log is not 'test class "samples.StackSuite" not run': it is a haltedOnFailure event""")
+    }
+
     "report a ScalaTest event where a structure event is expected" in {
       EventLogComparison.mismatchWhenIs(log("run: RunStopped"), expected(stackSuite)) shouldBe
         Some(s"event 1 of the log is not '$stackSuiteText': it is a RunStopped")

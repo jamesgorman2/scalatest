@@ -2,7 +2,7 @@ package org.scalatest.mill
 
 import java.io.IOException
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.matchers.should
 import org.scalatest.mill.arguments.ModuleSelectorArgument
 import org.scalatest.mill.arguments.ReporterKind
@@ -142,9 +142,9 @@ final class ScalatestCommandExceptionSpec extends AnyWordSpec with should.Matche
           .message shouldBe lines(
           "scalatest/test: selected test modules not run:",
           "  js.test: Scala.js and Native tests not implemented",
-          s"  munit.test must depend on com.edc::scalatest::${ConsolidationState.scalaTestVersion}",
+          s"  munit.test must depend on com.edc::scalatest::${ConsolidatedTestResultState.scalaTestVersion}",
           "  scalatest and scalatest-mill must be the same version: " +
-            s"scalatest-mill depends on com.edc::scalatest::${ConsolidationState.scalaTestVersion} but upstream.test depends on org.scalatest::scalatest::3.2.19",
+            s"scalatest-mill depends on com.edc::scalatest::${ConsolidatedTestResultState.scalaTestVersion} but upstream.test depends on org.scalatest::scalatest::3.2.19",
           "  args.test: unrecognised testArgsDefault --not-a-scalatest-argument",
           "  scale.test: rejected testArgsDefault -F: -F must be followed by a number, but 'fast' is not a number."
         )

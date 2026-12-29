@@ -2,7 +2,7 @@ package org.scalatest.consolidation
 
 import org.scalatest.Assertion
 import org.scalatest.GivenWhenThen
-import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.consolidation.testresults.state.MessageKind
 import org.scalatest.events.RunOutcome
 import org.scalatest.events.TestRunPart
@@ -15,9 +15,9 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val withoutColour: Vector[OutputFormatting] = Vector(OutputFormatting.WithoutColour)
 
-  private def treeWith(outputFilters: OutputFilter*)(state: ConsolidationState): String = humanReadableOutputWith(outputFilters*)(state).plainTree
+  private def treeWith(outputFilters: OutputFilter*)(state: ConsolidatedTestResultState): String = humanReadableOutputWith(outputFilters*)(state).plainTree
 
-  private def linesWith(outputFilters: OutputFilter*)(state: ConsolidationState): Vector[String] = plainLinesWith(outputFilters*)(state)
+  private def linesWith(outputFilters: OutputFilter*)(state: ConsolidatedTestResultState): Vector[String] = plainLinesWith(outputFilters*)(state)
 
   private def linesOfStackSpecWrittenAloneWith(outputFilters: OutputFilter*): Vector[String] =
     linesWrittenFrom(stackSpec)(_.withFormattingAndFilters(withoutColour, outputFilters)).lines
@@ -26,7 +26,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val everyOutputFilter: Seq[OutputFilter] = OutputFilter.values.toSeq
 
-  private val stackSpec: ConsolidationState = stateOfRunHolding(
+  private val stackSpec: ConsolidatedTestResultState = stateOfRunHolding(
     suiteNode("StackSpec")(
       scopeNode("A stack")(
         testNode("pushes", BuiltExecution.succeeded.withMessages(providedNote("pushed"))),
@@ -41,17 +41,17 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val shrinksFails: BuiltExecution = endedByFailure("""TestFailed(message: "too small")""")
 
-  private def heapSpec(shrinks: BuiltExecution, scopeMessages: BuiltMessage*): ConsolidationState =
+  private def heapSpec(shrinks: BuiltExecution, scopeMessages: BuiltMessage*): ConsolidatedTestResultState =
     stateOfRunHolding(suiteNode("HeapSpec")(scopeNode("A heap", BuiltExecution.pending.withMessages(scopeMessages*))(testNode("shrinks", shrinks))))
 
-  private def partlyRunSpec(scopeMessages: BuiltMessage*): ConsolidationState =
+  private def partlyRunSpec(scopeMessages: BuiltMessage*): ConsolidatedTestResultState =
     stateOfRunHolding(
       suiteNode("PartlyRunSpec", abortedByRuntimeException("database unreachable"))(
         scopeNode("A repo", BuiltExecution.unclosed.withMessages(scopeMessages*))(labelledTestNode("read", "- should read", BuiltExecution.notRun))
       )
     )
 
-  private def outerSpec(delegatesMessages: BuiltMessage*): ConsolidationState =
+  private def outerSpec(delegatesMessages: BuiltMessage*): ConsolidatedTestResultState =
     stateOfRunHolding(
       suiteNode("OuterSpec")(
         testNodeRunning("delegates", BuiltExecution.succeeded.withMessages(delegatesMessages*))(suiteNode("InnerSuite")(testNode("helps", BuiltExecution.succeeded)))
@@ -60,9 +60,9 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
 
   private val calculatorSuite: BuiltNode.Suite = suiteNode("CalculatorSuite")(testNode("adds", BuiltExecution.succeeded))
 
-  private val stoppedRunOfCalculatorSuite: ConsolidationState = stateOfRuns(runEndedAs(RunOutcome.Stopped)(calculatorSuite))
+  private val stoppedRunOfCalculatorSuite: ConsolidatedTestResultState = stateOfRuns(runEndedAs(RunOutcome.Stopped)(calculatorSuite))
 
-  private val stateWithRunMessages: ConsolidationState =
+  private val stateWithRunMessages: ConsolidatedTestResultState =
     stateOfRuns(
       builtRun(
         Vector(calculatorSuite),
@@ -92,7 +92,7 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
     lines should contain(failedPops)
   }
 
-  private final case class ExampleRun(context: Vector[String], state: ConsolidationState, line: String) {
+  private final case class ExampleRun(context: Vector[String], state: ConsolidatedTestResultState, line: String) {
     def givenContext(): Unit = {
       Given(context.head)
       context.tail.foreach(And(_))

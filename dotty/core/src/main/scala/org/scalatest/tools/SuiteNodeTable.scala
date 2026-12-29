@@ -92,6 +92,7 @@ private[scalatest] final class SuiteNodeTable(
   private val filteredTests = new GuardedByEmitter(emitter, firstFilteredTests)
   private val nestedSuitesAdded = new GuardedByEmitter(emitter, Vector.empty[SuiteNodeTable])
   private val hasEndedOnce = new GuardedByEmitter(emitter, false)
+  private val recordedBeforeStart = new GuardedByEmitter(emitter, false)
 
   def nestedSuites: Vector[SuiteNodeTable] = heldNestedSuites
 
@@ -106,6 +107,16 @@ private[scalatest] final class SuiteNodeTable(
   def hasEnded: Boolean = hasEndedOnce.get
 
   def markEnded(): Unit = hasEndedOnce.set(true)
+
+  def isRecordedBeforeStart: Boolean = recordedBeforeStart.get
+
+  def tryMarkRecordedBeforeStart(): Boolean = {
+    val hasNoEvent = executionsOf(node).lastIndexed.isEmpty
+    if (hasNoEvent) {
+      recordedBeforeStart.set(true)
+    }
+    hasNoEvent
+  }
 
   def addSuiteUnder(parentNode: NodeId, name: String, suiteId: SuiteId, className: TestClassName): SuiteNodeTable = {
     val id = SuiteNodeTable.nestedSuitePath(parentNode, suiteId, childSuites.filter(_.parent.contains(parentNode)).map(_.suiteId))

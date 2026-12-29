@@ -1,31 +1,29 @@
 package org.scalatest.mill.workers
 
 import org.scalatest.consolidation.Worker
-import org.scalatest.consolidation.testresults.state.ModuleStateBuilder
+import org.scalatest.consolidation.testresults.state.ModuleResultStateBuilder
 import org.scalatest.mill.eventlog.EventLogReader
 import org.scalatest.mill.output.RunnerOutputCapture
 
 import java.util.concurrent.ExecutionException
 import scala.concurrent.{ExecutionContext, Future}
-import scala.util.{Failure, Success, Try}
+import scala.util.{Failure, Success}
 import scala.util.control.NonFatal
 
 /** A test worker that has been launched, with the reader of its event log and the capture of its output. */
 private[mill] final class ScalaTestWorker private (
-  module: ModuleStateBuilder,
+  module: ModuleResultStateBuilder,
   id:     Worker,
   exit:   Future[WorkerExit],
   reader: EventLogReader,
   output: RunnerOutputCapture,
 ) {
 
-  /**
-   * Wait for the worker to exit, then end its run.
-   *
-   * @param awaitExit wait for a worker to exit
-   */
-  def awaitEnd(awaitExit: Future[WorkerExit] => WorkerExit): Unit = {
-    val exited = Try(awaitExit(exit))
+  /** If the worker has already exited, calls `callback` immediately on the calling thread. */
+  def onExit(callback: () => Unit): Unit = exit.onComplete(_ => callback())(using ExecutionContext.parasitic)
+
+  def recordEnd(): Unit = {
+    val exited = exit.value.getOrElse(throw new IllegalStateException(s"${id.description} has not exited"))
     // A worker that Mill ran outside its `WorkerTaskCtx` did not start the reader. Its event log can still be read.
     val ranUncaptured = exited.toOption.exists(_.startedProcess) && reader.start()
     reader.close()
@@ -60,24 +58,28 @@ private[mill] final class ScalaTestWorker private (
 private[mill] object ScalaTestWorker {
 
   /**
-   * Launch a worker. A launch that throws gives a worker that has failed.
+   * Launches a worker. If the launch throws, returns a worker that has failed.
    *
-   * @param module the worker's module
-   * @param id     the worker's fork group, and its index within that fork group
-   * @param reader the reader of the worker's event log
-   * @param output the capture of the worker's output
-   * @param launch launch the worker, calling the function it is given when the worker's process starts
+   * @param canStart called just before the worker's process starts
+   * @param launch   launches the worker. It must call the function that it receives just before the worker's process
+   *                 starts. If that function returns false, it must not start the process.
    */
   def start(
-    module: ModuleStateBuilder,
-    id:     Worker,
-    reader: EventLogReader,
-    output: RunnerOutputCapture,
-  )(launch: (() => Unit) => Future[WorkerExit]): ScalaTestWorker = {
+    module:   ModuleResultStateBuilder,
+    id:       Worker,
+    reader:   EventLogReader,
+    output:   RunnerOutputCapture,
+    canStart: () => Boolean,
+  )(launch: (() => Boolean) => Future[WorkerExit]): ScalaTestWorker = {
     // Reading starts with the worker, so a worker that Mill has not yet scheduled does not hold a thread.
+    def startReaderIfAllowed(): Boolean = {
+      val isAllowed = canStart()
+      if (isAllowed) reader.start()
+      isAllowed
+    }
     val exit =
       try {
-        launch(() => reader.start())
+        launch(() => startReaderIfAllowed())
       } catch {
         // `NonFatal` does not match a `LinkageError`, which a launch throws where Mill's methods differ from those compiled against.
         case thrown @ (NonFatal(_) | _: LinkageError) => Future.failed(thrown)

@@ -1,13 +1,14 @@
 package org.scalatest.consolidation.testresults.state
 
+import java.lang.ref.{ Reference, WeakReference }
 import java.time.Duration
 import java.time.Instant
-import org.scalatest.consolidation.testresults.state.NodeOutcome.AbortCause
-import org.scalatest.events.TestClassName
+import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
+import org.scalatest.events.{ TestClassName, TestEvent, TestEventLogEvent }
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
-final class RunStateBuilderSpec extends AnyWordSpec with should.Matchers with StateBuilders {
+final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers with StateBuilders {
 
   private val calculatorSucceeds: String =
     """|suite "CalculatorSuite": SuiteStarting
@@ -22,13 +23,40 @@ final class RunStateBuilderSpec extends AnyWordSpec with should.Matchers with St
        |test "adds": TestStarting
        |suite "CalculatorSuite": SuiteCompleted"""
 
-  private def openRun(): RunStateBuilder = {
+  private def openRun(): RunResultStateBuilder = {
     val consolidation = started()
     runOfCoreGiven(consolidation, "run: RunStarting")
   }
 
+  private def addEventTo(run: RunResultStateBuilder): WeakReference[TestEvent] = {
+    val runEvent = runEventsOf("run: RunStarting").head
+    run.add(runEvent)
+    runEvent.decoded match {
+      case TestEventLogEvent.ScalaTestEvent(_, event) => new WeakReference(event)
+      case other                                      => fail(s"expected a ScalaTest event, but it is $other")
+    }
+  }
+
+  private def releasesEvents(end: (ConsolidatedTestResultStateBuilder, RunResultStateBuilder) => Unit): Boolean = {
+    val consolidation = started()
+    val run = consolidation.module(core).addRun(None)
+    val event = addEventTo(run)
+    val whileOpen = consolidation.state
+    end(consolidation, run)
+    val afterwards = consolidation.state
+    val isReleased = (1 to 20).exists { _ =>
+      System.gc()
+      event.refersTo(null) || { Thread.sleep(10); false }
+    }
+    Seq(consolidation, run, whileOpen, afterwards).foreach(Reference.reachabilityFence)
+    isReleased
+  }
+
   "A run" when {
     "ended" should {
+      "release its events" in {
+        releasesEvents((_, run) => run.end()) shouldBe true
+      }
       "be complete" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, "run: RunStarting").end()
@@ -67,6 +95,9 @@ final class RunStateBuilderSpec extends AnyWordSpec with should.Matchers with St
     }
 
     "its module has ended" should {
+      "release its events" in {
+        releasesEvents((consolidation, _) => consolidation.module(core).end()) shouldBe true
+      }
       "refuse an event" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
@@ -112,6 +143,9 @@ final class RunStateBuilderSpec extends AnyWordSpec with should.Matchers with St
     }
 
     "its consolidation has ended" should {
+      "release its events" in {
+        releasesEvents((consolidation, _) => consolidation.end()) shouldBe true
+      }
       "refuse an event" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
@@ -157,7 +191,7 @@ final class RunStateBuilderSpec extends AnyWordSpec with should.Matchers with St
         run.workerEnded(wroteResult = false)
         run.workerEnded(wroteResult = false)
         run.end()
-        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.NoWorkerResult))
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NoWorkerResult))
       }
       "refuse the other end" in {
         val run = openRun()
@@ -175,6 +209,13 @@ final class RunStateBuilderSpec extends AnyWordSpec with should.Matchers with St
     }
 
     "given events and lines" should {
+      "reuse its suites after a line is added" in {
+        val consolidation = started()
+        val run = runOfCoreGiven(consolidation, calculatorStructure)
+        val earlier = consolidation.state.onlyRunOfCoreTest.suites
+        run.add(stdout("captured"))
+        consolidation.state.onlyRunOfCoreTest.suites should be theSameInstanceAs earlier
+      }
       "take its times from its first RunStarting and its first closing event" in {
         val consolidation = started(clockAt(5000L))
         runOfCoreGiven(
@@ -262,18 +303,40 @@ final class RunStateBuilderSpec extends AnyWordSpec with should.Matchers with St
       }
     }
 
+    "it halted on a failure" should {
+      "list the test classes that it recorded as not run, in order of class name and without duplicates" in {
+        val consolidation = started()
+        runOfCoreGiven(
+          consolidation,
+          """|run halted on failure
+             |test class "samples.StackSuite" not run
+             |test class "samples.QueueSuite" not run
+             |test class "samples.StackSuite" not run"""
+        )
+        consolidation.state.onlyRunOfCoreTest.testClassesNotRun shouldBe Vector(TestClassName("samples.QueueSuite"), TestClassName("samples.StackSuite"))
+      }
+    }
+
+    "it did not record a test class as not run" should {
+      "not list any test class as not run, even if one of its suites did not start" in {
+        val consolidation = started()
+        runOfCoreGiven(consolidation, calculatorStructure, runCompletes).end()
+        consolidation.state.onlyRunOfCoreTest.testClassesNotRun shouldBe empty
+      }
+    }
+
     "its outcome is decided" should {
       "be aborted with cause not ended where its module ended before it, whatever it reported" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, """run: RunAborted(message: "out of memory")""")
         consolidation.module(core).end()
-        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.NotEnded))
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NotEnded))
       }
       "be aborted with cause not ended where the consolidation ended before it" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, calculatorSucceeds, runCompletes)
         consolidation.end()
-        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.NotEnded))
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NotEnded))
       }
       "keep the events it reported where it is aborted with cause not ended" in {
         val consolidation = started()
@@ -284,29 +347,29 @@ final class RunStateBuilderSpec extends AnyWordSpec with should.Matchers with St
       "be aborted as reported before it has ended" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, """run: RunAborted(message: "out of memory")""")
-        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.Reported(Some("out of memory"), None)))
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Reported(Some("out of memory"), None)))
       }
       "be stopped as reported before it has ended" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, "run: RunStopped")
-        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Stopped)
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Stopped)
       }
       "take its first closing event's outcome" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, "run: RunStopped", """run: RunAborted(message: "out of memory")""").end()
-        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Stopped)
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Stopped)
       }
       "be aborted as reported, not for its worker writing no result" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, """run: RunAborted(message: "out of memory")""")
         run.workerEnded(wroteResult = false)
         run.end()
-        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.Reported(Some("out of memory"), None)))
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Reported(Some("out of memory"), None)))
       }
       "be aborted as reported with no message where its event stream recorded the abort with no closing event" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, "run ended aborted").end()
-        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.Reported(None, None)))
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Reported(None, None)))
       }
       "have no outcome where it ended with a RunCompleted and no runEnded" in {
         val consolidation = started()
@@ -316,26 +379,26 @@ final class RunStateBuilderSpec extends AnyWordSpec with should.Matchers with St
       "be aborted with cause run not ended where it ended without recording how" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, calculatorSucceeds).end()
-        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.RunNotEnded))
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.RunNotEnded))
       }
       "be aborted with cause no worker result where it completed and its worker wrote no result" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, calculatorStructure, calculatorSucceeds, runCompletes)
         run.workerEnded(wroteResult = false)
         run.end()
-        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.NoWorkerResult))
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NoWorkerResult))
       }
       "be aborted with cause node not closed where it completed with a test left without a closing event" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, addsLeftOpen, runCompletes).end()
-        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.NodeNotClosed))
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NodeNotClosed))
       }
       "be aborted with cause no worker result before cause node not closed" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, calculatorStructure, addsLeftOpen, runCompletes)
         run.workerEnded(wroteResult = false)
         run.end()
-        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.NoWorkerResult))
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NoWorkerResult))
       }
       "have no outcome where it completed, its worker wrote its result and every node closed" in {
         val consolidation = started()
@@ -359,32 +422,32 @@ final class RunStateBuilderSpec extends AnyWordSpec with should.Matchers with St
         val run = runOfCoreGiven(consolidation, calculatorStructure, calculatorSucceeds, runCompletes)
         run.addFailure("the event log could not be read")
         run.end()
-        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.FailureAttached))
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.FailureAttached))
       }
       "be aborted with cause failure attached before it has ended, where it reported nothing abnormal" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, addsLeftOpen).addFailure("the event log could not be read")
-        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.FailureAttached))
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.FailureAttached))
       }
       "be stopped as reported, though a failure is attached" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStopped")
         run.addFailure("the event log could not be read")
         run.end()
-        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Stopped)
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Stopped)
       }
       "be aborted as reported, though a failure is attached" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, """run: RunAborted(message: "out of memory")""")
         run.addFailure("the event log could not be read")
         run.end()
-        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.Reported(Some("out of memory"), None)))
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Reported(Some("out of memory"), None)))
       }
       "be aborted with cause not ended where its module ended before it, though a failure is attached" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, runCompletes).addFailure("the event log could not be read")
         consolidation.module(core).end()
-        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Aborted(AbortCause.NotEnded))
+        consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NotEnded))
       }
       for (
         (causeName, cause, events, wroteResult) <- Vector(
@@ -399,7 +462,7 @@ final class RunStateBuilderSpec extends AnyWordSpec with should.Matchers with St
           run.workerEnded(wroteResult)
           run.addFailure("the event log could not be read")
           run.end()
-          consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeOutcome.Aborted(cause))
+          consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(cause))
         }
       }
     }

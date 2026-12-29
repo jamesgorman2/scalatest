@@ -1,6 +1,6 @@
 package org.scalatest.consolidation
 
-import org.scalatest.consolidation.testresults.state.ConsolidationState
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.consolidation.testresults.state.NodeKind
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
@@ -14,7 +14,7 @@ final class JsonOutputFilteringSpec extends AnyWordSpec with should.Matchers wit
   private def jsonOutputOfStackSpecWith(outputFilter: OutputFilter)(tests: BuiltNode*): JsonOutputRoot =
     jsonOutputWith(outputFilter)(stateOfRunHolding(suiteNode("StackSpec")(tests*)))
 
-  private def endedState: ConsolidationState = endedStateOf(builtModule())
+  private def endedState: ConsolidatedTestResultState = endedStateOf(builtModule())
 
   "The JSON output with an output filter" when {
 

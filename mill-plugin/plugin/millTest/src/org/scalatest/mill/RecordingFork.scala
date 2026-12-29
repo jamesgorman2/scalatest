@@ -3,11 +3,11 @@ package org.scalatest.mill
 import mill.api.Logger
 import mill.api.TaskCtx
 import scala.concurrent.Await
+import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 import scala.concurrent.duration.Duration
 
-/** Record the directory of each forked body, and give a failed future without running the body. */
-private[mill] final class RecordingFork extends TaskCtx.Fork.Api {
+private[mill] final class RecordingFork(shouldRunBodies: Boolean = false) extends TaskCtx.Fork.Api {
 
   @volatile var forkedDirectories: Vector[os.Path] = Vector.empty
 
@@ -19,6 +19,9 @@ private[mill] final class RecordingFork extends TaskCtx.Fork.Api {
 
   def async[T](dest: os.Path, key: String, message: String, priority: Int)(t: Logger => T)(using ctx: TaskCtx): Future[T] = {
     forkedDirectories :+= dest
-    Future.failed(new IllegalStateException(s"the body forked in $dest does not run"))
+    if (shouldRunBodies)
+      Future(t(ctx.log))(using ExecutionContext.global)
+    else
+      Future.failed(new IllegalStateException(s"the body forked in $dest does not run"))
   }
 }

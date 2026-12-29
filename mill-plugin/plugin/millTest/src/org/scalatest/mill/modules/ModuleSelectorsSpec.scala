@@ -5,7 +5,7 @@ import mill.util.TokenReaders.*
 import org.scalatest.Inside
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.consolidation.ModuleSelector
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 import org.scalatest.matchers.should
 import org.scalatest.mill.SampleBuild
 import org.scalatest.mill.SampleModule
@@ -13,20 +13,21 @@ import org.scalatest.mill.SampleSelectedModule
 import org.scalatest.mill.ScalatestCommandException
 import org.scalatest.mill.SelectedModulesConsolidation
 import org.scalatest.mill.arguments.ModuleSelectorArgument
+import org.scalatest.mill.evaluation.MillTaskEvaluator
 import org.scalatest.wordspec.AnyWordSpec
 
 final class ModuleSelectorsSpec extends AnyWordSpec with should.Matchers with Inside {
 
-  private def select(selectors: String*): (Either[ScalatestCommandException, SelectedModules], ConsolidationStateBuilder) =
+  private def select(selectors: String*): (Either[ScalatestCommandException, SelectedModules], ConsolidatedTestResultStateBuilder) =
     SampleBuild.within(new BuildWithAModuleThatHoldsNoTests(_)) { build =>
       build.withEvaluator() { evaluator =>
         val consolidation = SelectedModulesConsolidation.start(Nil)
         val moduleSelectors = ModuleSelectors(
           selectors = selectors.map(ModuleSelectorArgument(_)),
           haltOnFailure = false,
-          selectedModule = SampleSelectedModule.of(_, build.workspace)
+          moduleResolver = MillModuleResolver.from(evaluator, SampleSelectedModule.of(_, build.workspace))
         )
-        (moduleSelectors(evaluator, consolidation), consolidation)
+        (moduleSelectors(new MillTaskEvaluator(evaluator), consolidation), consolidation)
       }
     }
 

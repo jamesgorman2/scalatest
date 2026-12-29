@@ -41,11 +41,21 @@ Such a suite marks itself registered before it registers, so only the first call
 </learning>
 
 <learning>
-date: 2026-11-14
+date: 2026-12-26
 ---
-`Runner.run` never returns where a stop is requested while a suite it has not started remains. `SuiteRunner.run` does nothing for a suite once `stopper.stopRequested` is true, so that suite's `ScalaTestStatefulStatus` never completes, and `Runner` waits on it: in `status.waitUntilCompleted()` when it runs suites one after another, and on the `CompositeStatus` of all suites under `-P`.
+`Runner.run` never returns if a stop is requested before it has started every suite. After the stop, `SuiteRunner.run` does not start its suite and does not complete that suite's `ScalaTestStatefulStatus`. `Runner` waits for that status: in `status.waitUntilCompleted()` when it runs suites one after another, and on the `CompositeStatus` of all suites under `-P`.
 
-A run of one suite that requests a stop does return, with `RunStopped`. To test what a suite skipped after a stop does, drive `SuiteRunner` or `ConcurrentDistributor` directly with a `Stopper` already asked to stop.
+This happens only in these cases:
+
+- The emitter is off.
+- The emitter is on, but the thread that runs or distributes the suite or test has no invocation context, which is the emitter's record of the node that the thread's code runs in. These threads have none:
+  - `Runner`'s own thread;
+  - a thread that a test or suite starts itself;
+  - a thread that runs a `DiscoverySuite`. `Runner` makes one for each `-w` and `-m`, or one for the whole runpath if the command line has none of `-w`, `-m`, `-s`, `-j`, `-b`, `-A`, `-t` and `-z`. `Runner` clears the context for a `DiscoverySuite`, so under `-P` the suites that the `DiscoverySuite` distributes have none either.
+
+Otherwise `SuiteRunner.run` completes the status. `ConcurrentDistributor` passes the context of the distributing thread to the pool's thread. If a suite's run has an invocation context, the status of each test or nested suite that it distributes is therefore completed.
+
+A run of one suite that requests a stop does return, with `RunStopped`. The exception is a suite that distributes tests or nested suites, if the stop leaves the status of one of them incomplete. To test what happens to a suite that does not start after a stop, call `SuiteRunner` or `ConcurrentDistributor` directly with a `Stopper` that already has a stop request.
 </learning>
 
 <learning>

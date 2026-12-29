@@ -11,7 +11,7 @@ import org.scalatest.consolidation.RunEvent
 import org.scalatest.consolidation.RunnerArgument
 import org.scalatest.consolidation.Writer
 import org.scalatest.consolidation.testresults.state.BuildTool
-import org.scalatest.consolidation.testresults.state.ConsolidationStateBuilder
+import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultStateBuilder
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.tags.AreaTag
@@ -76,7 +76,7 @@ final class LibraryWithoutMillSpec extends AnyFeatureSpec with GivenWhenThen wit
   }
 
   private def humanReadableOutputOf(run: RunOutsideMill): Seq[String] = {
-    val consolidation = ConsolidationStateBuilder.start(BuildTool("Mill", mill.api.BuildInfo.millVersion), () => Instant.now())
+    val consolidation = ConsolidatedTestResultStateBuilder.start(BuildTool("Mill", mill.api.BuildInfo.millVersion), () => Instant.now())
     val moduleBuilder = consolidation.module(module)
     moduleBuilder.start()
     val runBuilder = moduleBuilder.addRun(None)

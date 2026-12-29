@@ -1,7 +1,7 @@
 package org.scalatest.mill.workers
 
 import org.scalatest.consolidation.ForkGroup
-import org.scalatest.consolidation.testresults.state.ModuleStateBuilder
+import org.scalatest.consolidation.testresults.state.ModuleResultStateBuilder
 import org.scalatest.events.TestClassName
 import org.scalatest.mill.arguments.SuiteMatchers
 import org.scalatest.mill.workers.WorkPlanFailure.ForkGroupsShareFolders
@@ -16,7 +16,7 @@ private[mill] trait WorkPlanner {
    *
    * @param module the module, which takes the output of test discovery
    */
-  def plan(module: ModuleStateBuilder): Either[WorkPlanFailure, WorkPlan]
+  def plan(module: ModuleResultStateBuilder): Either[WorkPlanFailure, WorkPlan]
 }
 
 private[mill] object WorkPlanner {
@@ -34,14 +34,14 @@ private[mill] object WorkPlanner {
     filesystemIgnoresCase: Boolean,
   ) extends WorkPlanner {
 
-    def plan(module: ModuleStateBuilder): Either[WorkPlanFailure, WorkPlan] =
+    def plan(module: ModuleResultStateBuilder): Either[WorkPlanFailure, WorkPlan] =
       nonEmptyForkGroups(module) match {
         case Seq() => Right(WorkPlan(Nil))
         case Seq((forkGroup, testClasses)) => Right(WorkPlan(Seq(onlyForkGroup(forkGroup, testClasses))))
         case several => inFoldersOfTheirOwn(several)
       }
 
-    private def nonEmptyForkGroups(module: ModuleStateBuilder): Seq[(ForkGroup, Seq[TestClassName])] = {
+    private def nonEmptyForkGroups(module: ModuleResultStateBuilder): Seq[(ForkGroup, Seq[TestClassName])] = {
       val discovered = testDiscovery.map(_.discover(module))
       testForkGrouping
         .map(_.filter(testClass => suiteMatchers.matches(testClass) && discovered.forall(_.contains(testClass))))

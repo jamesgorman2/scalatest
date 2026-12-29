@@ -162,6 +162,19 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
       }
     }
 
+    "reading the haltedOnFailure event" should {
+      "return a HaltedOnFailure event" in {
+        TestEventLogDecoder.decode("""{"item":"haltedOnFailure"}""") shouldBe TestEventLogEvent.HaltedOnFailure
+      }
+    }
+
+    "reading a testClassNotRun event" should {
+      "return a TestClassNotRun event with the class name" in {
+        TestEventLogDecoder.decode("""{"item":"testClassNotRun","className":"example.QueueSpec"}""") shouldBe
+          TestEventLogEvent.TestClassNotRun(TestClassName("example.QueueSpec"))
+      }
+    }
+
     "reading the runEnded event" should {
       "yield a completed run" in {
         TestEventLogDecoder.decode(runEndedLine) shouldBe TestEventLogEvent.RunEnded(RunOutcome.Completed)
@@ -465,6 +478,7 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
         """{"item":"runStarted","startTime":"1970-01-01T00:00:00Z"}""" -> ("pid", "the runStarted event"),
         """{"item":"runStarted","pid":1}""" -> ("startTime", "the runStarted event"),
         """{"item":"runEnded"}""" -> ("outcome", "the runEnded event"),
+        """{"item":"testClassNotRun"}""" -> ("className", "a testClassNotRun event"),
         """{"item":"structure"}""" -> ("nodes", "a structure event"),
         """{"item":"structure","nodes":[{"kind":"suite","name":"S","suiteId":"s","className":"c"}]}""" -> ("id", "a suite node"),
         """{"item":"structure","nodes":[{"id":[],"kind":"suite","name":"S","suiteId":"s","className":"c"}]}""" -> ("id", "a suite node whose id is empty"),
