@@ -13,10 +13,9 @@ import org.scalatest.mill.workers.WorkerLauncher
 import org.scalatest.mill.workers.WorkerProvider
 import scala.util.Try
 
-/** Provides the test classes of one in-memory test worker. */
 private[mill] trait TestClassSource {
 
-  /** Takes the test classes that the worker takes before it starts. Returns true if the worker can start. */
+  /** Returns true if the worker can start. */
   def takeBeforeStart(): Boolean
 
   def takeNext(): Option[TestClassName]
@@ -24,30 +23,17 @@ private[mill] trait TestClassSource {
   def taken: Set[TestClassName]
 }
 
-/** Provides in-memory test workers. They get their test classes in the same two ways as Mill's workers. */
 private[mill] object InMemoryWorkerProvider {
 
-  /** Creates a worker. The path is the folder of the worker's files. */
   type CreateWorker = (Worker, os.Path, TestClassSource) => InMemoryTestWorker
 
-  /**
-   * Plans the work of a module. If the module has one fork group, the group uses the module directory. Otherwise, each fork
-   * group uses its own folder, `group-<position>`.
-   *
-   * @param forkGroups the test classes of each fork group
-   */
   def planOf(forkGroups: Seq[Seq[TestClassName]]): WorkPlan =
     WorkPlan(forkGroups.zipWithIndex.map { (testClasses, position) =>
       val folder = if (forkGroups.size == 1) os.sub else os.sub / s"group-$position"
       ForkGroupWork(ForkGroup.at(position), ForkGroupLabel.of(position, forkGroups.size), folder, testClasses)
     })
 
-  /**
-   * Provides workers that take one test class at a time from their fork group's queue. The files of the queue and of the
-   * claims have the same layout as in Mill 1.3.1 with test parallelism.
-   *
-   * @param jobs the maximum number of workers for each fork group
-   */
+  /** The files of the queue and of the claims have the same layout as in Mill 1.3.1 with test parallelism. */
   final class Queue(plan: WorkPlan, moduleDirectory: os.Path, jobs: Int, createWorker: CreateWorker) extends WorkerProvider {
 
     // Mill gives each worker its own folder, unless the module has exactly one test class.
@@ -66,7 +52,6 @@ private[mill] object InMemoryWorkerProvider {
     }
   }
 
-  /** Provides one worker for each fork group. The worker receives all the test classes of the fork group at once. */
   final class Batch(moduleDirectory: os.Path, createWorker: CreateWorker) extends WorkerProvider {
 
     def workersFor(work: ForkGroupWork): Seq[WorkerLauncher] =

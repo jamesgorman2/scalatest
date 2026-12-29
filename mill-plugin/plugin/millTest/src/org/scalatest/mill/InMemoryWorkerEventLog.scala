@@ -7,7 +7,6 @@ import org.scalatest.mill.eventlog.EventLogInput
 import org.scalatest.mill.eventlog.EventLogReader
 import scala.concurrent.duration.DurationInt
 
-/** The event log file of an in-memory test worker. The worker waits until the lines that it writes are recorded. */
 private[mill] final class InMemoryWorkerEventLog(threads: InMemoryBuildThreads) extends EventLogFile {
 
   private val file: InMemoryEventLogFile = InMemoryEventLogFile()
@@ -24,10 +23,7 @@ private[mill] final class InMemoryWorkerEventLog(threads: InMemoryBuildThreads) 
 
   def lines: Seq[String] = file.text.linesIterator.toSeq
 
-  /**
-   * Writes the lines, then waits until the reader has recorded them and every thread is idle. It does not wait for the
-   * reader if the reader is paused or has ended. The reader can end early, such as after a line that it cannot record.
-   */
+  /** The reader can end early, such as after a line that it cannot record. This then does not wait for it. */
   def write(lines: String*): Unit = {
     threads.locked {
       file.append(lines.map(_ + "\n").mkString)
@@ -36,10 +32,7 @@ private[mill] final class InMemoryWorkerEventLog(threads: InMemoryBuildThreads) 
     awaitReader()
   }
 
-  /**
-   * Pauses the reader while `body` runs, then waits as `write` does. This simulates a worker that gets ahead of
-   * `scalatest/test`, which reads the log only at intervals.
-   */
+  /** Simulates a worker that gets ahead of `scalatest/test`, which reads the log only at intervals. */
   def withReaderPaused(body: => Unit): Unit = {
     threads.locked { readerIsPaused = true }
     try {

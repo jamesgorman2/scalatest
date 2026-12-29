@@ -5,7 +5,6 @@ import org.scalatest.consolidation.{ CapturedIO, ModuleName, Worker }
 import org.scalatest.consolidation.testresults.state.NodeResultState.NotRunReason
 import org.scalatest.events.TestClassName
 
-/** Records the result of one module of a consolidation. */
 trait ModuleResultStateBuilder extends AddIO {
 
   /**
@@ -98,7 +97,6 @@ object ModuleResultStateBuilder {
         noTestsMatched = false,
         consolidationEndedFirst = false
       )
-    // Ordered by run number.
     private var runs = Vector.empty[RunResultStateBuilder.Impl]
 
     private[state] def state: ModuleResultState = module.copy(runs = runs.map(_.state))

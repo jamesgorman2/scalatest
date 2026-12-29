@@ -16,9 +16,6 @@ import scala.util.control.NonFatal
 /**
  * Evaluates tasks without Mill. Each task waits until the test runs it or fails it, so the test chooses the order. The
  * evaluation continues after a task fails, even if `onTaskFailure` is defined.
- *
- * @param dest   the `Task.dest` of every task
- * @param nameOf returns the name of a task, or `None` if the task is anonymous
  */
 private[mill] final class InMemoryTaskEvaluator(threads: InMemoryBuildThreads, dest: os.Path, nameOf: Task[?] => Option[TaskName]) extends TaskEvaluator {
 
@@ -30,7 +27,6 @@ private[mill] final class InMemoryTaskEvaluator(threads: InMemoryBuildThreads, d
     evaluation.awaitEnd()
   }
 
-  /** The tasks of the latest evaluation that the test has not run or failed, in the order given. */
   def waitingTasks: Seq[Task[?]] = threads.locked(latestEvaluation.toSeq.flatMap(_.waiting))
 
   /** Runs a waiting task until it ends or waits for the test. The tasks that it depends on run first, if they have not run. */
@@ -79,7 +75,7 @@ private[mill] final class InMemoryTaskEvaluator(threads: InMemoryBuildThreads, d
       unfinishedSteps += 1
     }
 
-    /** Starts each step on its own thread, which inherits the caller's output streams, until no task is waiting. */
+    /** Starts the threads here, so that they inherit the caller's output streams. */
     @tailrec
     def awaitEnd(): Either[Throwable, EvaluatedTasks[Task[?]]] = {
       threads.waitUntil(queuedSteps.nonEmpty || (waiting.isEmpty && unfinishedSteps == 0))
@@ -92,7 +88,6 @@ private[mill] final class InMemoryTaskEvaluator(threads: InMemoryBuildThreads, d
       }
     }
 
-    /** Returns the task's value, or `None` if the task or a task that it depends on failed. */
     private def valueOf(task: Task[?]): Option[Any] =
       threads.locked(outcomes.get(task)).orElse(runAfterInputs(task)).collect { case TaskOutcome.Succeeded(value) => value }
 

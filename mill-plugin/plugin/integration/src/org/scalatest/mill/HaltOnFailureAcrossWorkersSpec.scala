@@ -9,7 +9,6 @@ import org.scalatest.mill.tags.Workers
 @Workers
 final class HaltOnFailureAcrossWorkersSpec extends AnyFreeSpec with should.Matchers with ResultFixture {
 
-  // Mill can run this many workers at once, so several workers can take classes from the same fork group's queue.
   private val jobs: Int = 3
 
   private val failingClass: String = "samples.FailingSuite"

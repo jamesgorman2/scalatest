@@ -10,8 +10,7 @@ private[mill] final class ModuleRunChecker(taskEvaluator: TaskEvaluator) {
    * Checks which modules can run. Every module is checked, even if the check of another module fails. If the evaluation
    * of the checks throws, returns the error as a `Left`.
    *
-   * @param modules         the modules, sorted by name
-   * @param capturingLogger returns the logger that captures the output of each module's tasks
+   * @param modules the modules, sorted by name
    */
   def check(modules: Seq[SelectedModule], capturingLogger: ModuleTasks => Logger): Either[Throwable, ModuleRunCheckResult] = {
     val (jvmModules, otherModules) = modules.partition(_.isJvm)

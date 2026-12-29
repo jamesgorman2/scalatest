@@ -37,7 +37,6 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
     }
   }
 
-  /** True if the events of a run can be garbage-collected after `end`, even though its builder and states are still in use. */
   private def releasesEvents(end: (ConsolidatedTestResultStateBuilder, RunResultStateBuilder) => Unit): Boolean = {
     val consolidation = started()
     val run = consolidation.module(core).addRun(None)

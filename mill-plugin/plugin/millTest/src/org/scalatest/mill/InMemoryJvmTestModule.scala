@@ -39,16 +39,11 @@ import scala.concurrent.duration.DurationInt
 /**
  * The module `core.test`, run by a `JvmTestModuleRunner` over a work plan, workers and event logs in memory.
  *
- * @param workPlan           the module's work plan, or the reason that it does not have one. Evaluated when the runner plans
- *                           the work.
- * @param launchesOf         returns the launch of each worker of a fork group. If it throws, the runner fails to write the
- *                           fork group's files.
- * @param runArguments       the ScalaTest arguments of the module's runs
- * @param workerCaptured     if true, each worker runs inside the capture of its output
- * @param beforeWait         called each time, before the runner waits for a worker to exit
- * @param haltOnFirstFailure halts `scalatest/test` if the module fails. Evaluated when the module runs.
- * @param afterEventAdded    called on the thread of the event log reader, after an event is added to its run and before the
- *                           runner checks for a failure
+ * @param launchesOf      returns the launch of each worker of a fork group. If it throws, the runner fails to write the
+ *                        fork group's files.
+ * @param workerCaptured  if true, each worker runs inside the capture of its output
+ * @param afterEventAdded called on the thread of the event log reader, after an event is added to its run and before the
+ *                        runner checks for a failure
  */
 private[mill] final class InMemoryJvmTestModule(
     workPlan: => Either[WorkPlanFailure, WorkPlan],

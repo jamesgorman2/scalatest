@@ -20,7 +20,6 @@ private[state] enum RunStatus {
   case NotEnded
 }
 
-/** @param containsUnclosedNode true if a suite, scope or test of the run is aborted because it has no closing event */
 private[state] final case class RunSuites(suites: Vector[SuiteState], containsUnclosedNode: Boolean)
 
 private[state] object RunSuites {

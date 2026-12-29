@@ -5,7 +5,6 @@ import org.scalatest.consolidation.{ CapturedIO, RunEvent, Worker }
 import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 import org.scalatest.events.{ RunOutcome, TestClassName, TestEvent, TestEventLogEvent }
 
-/** Records the result of one run of a module. */
 trait RunResultStateBuilder extends AddIO {
 
   /**
@@ -70,10 +69,7 @@ object RunResultStateBuilder {
     // Emptied when the run closes, to free memory. `lastState` then contains the run's final state.
     private var events = RunEventState.empty
 
-    // Empty if an event was added after the suites were last built.
     private var suitesOfOpenRun = Option.empty[RunSuites]
-
-    // Empty if the run changed after its state was last built.
     private var lastState = Option.empty[RunResultState]
 
     private[state] def state: RunResultState = {
@@ -178,8 +174,7 @@ object RunResultStateBuilder {
         case RunStatus.Ended    => reportedAbnormalOutcome.orElse(abortCauseOfEndedRun(suites).map(NodeResultState.Aborted(_)))
       }
 
-    // A run writes a `RunEnded` event directly after its `RunCompleted`, `RunStopped` or `RunAborted` event. A
-    // hand-written event stream can contain only the `RunEnded` event.
+    // A hand-written event stream can contain a `RunEnded` event without the closing event that a run writes before it.
     private def ending: Option[RunOutcome] = events.closing.map(_.outcome).orElse(events.outcome)
 
     private def reportedAbnormalOutcome: Option[NodeResultState] =
@@ -201,10 +196,7 @@ object RunResultStateBuilder {
       }
   }
 
-  /**
-   * Closes the open runs of a module or consolidation that is ending. Builds every final state before it closes a run,
-   * so that an error cannot leave only some of the runs closed.
-   */
+  /** Builds every final state before it closes a run, so that an error cannot leave only some of the runs closed. */
   private[state] def closeAsNotEnded(openRuns: Seq[Impl]): Unit =
     openRuns.map(run => run -> run.finalState(RunStatus.NotEnded)).foreach((run, finalState) => run.close(finalState))
 

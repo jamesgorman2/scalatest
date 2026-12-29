@@ -136,7 +136,6 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
     try use(thread) finally thread.shutdown()
   }
 
-  // Starts the suites that wait in `distributor` on a new thread, while the current thread records their results.
   private final class LateStart(distributor: WaitingDistributor) {
 
     private val recordingThread = Thread.currentThread
@@ -456,8 +455,7 @@ private[tools] object UnstartedPathTraitSuiteSpec {
     }
   }
 
-  // Does not run the distributed suites until `runAll` is called. Like `ConcurrentDistributor`, it runs each suite in the
-  // invocation context of the thread that distributed the suite.
+  // Like `ConcurrentDistributor`, it runs each suite in the invocation context of the thread that distributed the suite.
   final class WaitingDistributor extends Distributor {
 
     private var waiting = Vector.empty[Runnable]

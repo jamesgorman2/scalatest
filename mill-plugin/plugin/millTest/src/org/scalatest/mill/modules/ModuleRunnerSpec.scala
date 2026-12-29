@@ -144,7 +144,6 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
   }
 }
 
-/** @param runTests the body of the task that runs the module's tests */
 private final class StubbedModule(val name: ModuleName, val moduleDirectory: os.Path)(
     runTests: (ModuleResultStateBuilder, HaltOnFirstFailure) => Result[Unit]
 ) extends RunnableModule {

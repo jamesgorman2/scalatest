@@ -22,7 +22,6 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
 
   private val webTest: InMemoryTestModule = coreTest.copy(name = ModuleName("web.test"))
 
-  /** Runs `test` after the module has been checked and before its tests start. */
   private def withCheckedModule[A](module: InMemoryTestModule)(test: InMemoryBuild => A): A =
     InMemoryBuild.within(module) { build =>
       build.startScalatestTest(module.name.value)
@@ -37,7 +36,6 @@ final class InMemoryBuildSpec extends AnyFreeSpec with should.Matchers {
       test(selected)
     }
 
-  /** Leaves a test worker running, a task waiting, and an error that the next step throws. */
   private def leaveUnfinishedWithError(build: InMemoryBuild): Unit = {
     build.startScalatestTest(coreTest.name.value, webTest.name.value)
     build.runChecks()

@@ -12,7 +12,6 @@ import org.scalatest.mill.modules.dependencies.ResolvedDependency
 
 final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers with InMemoryBuildSteps {
 
-  /** @param testArguments the `--` that comes after the module selectors, and the arguments after it */
   private final case class Example(description: String, coreTest: InMemoryTestModule = coreTest, testArguments: Seq[String] = Nil)(
       val runIn: InMemoryBuild => Unit
   )
@@ -556,7 +555,6 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
     }
   }
 
-  // The build does not run the tests of a module until a step tells it to.
   private def theTestsHaveNotStarted(keyword: String => Unit, build: InMemoryBuild, modules: InMemoryTestModule*): Unit = {
     keyword(s"the tests of ${ modules.map(module => s"`${ module.name.value }`").mkString(" and ") } have not started")
     modules.flatMap(module => build.selectedModule(module.name).testClassesStarted) shouldBe empty

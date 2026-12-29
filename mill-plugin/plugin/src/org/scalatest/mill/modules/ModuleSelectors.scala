@@ -6,17 +6,15 @@ import org.scalatest.mill.ScalatestCommandException
 import org.scalatest.mill.arguments.{HaltOnFailure, ModuleSelectorArgument}
 import org.scalatest.mill.evaluation.TaskEvaluator
 
-/** Returns the test modules that a module selector resolves to, in any order, or the reason that it resolves to none. */
+/** The resolved modules can be in any order. */
 private[mill] type ModuleResolver = ModuleSelectorArgument => Either[ModuleSelectorFailure, Seq[SelectedModule]]
 
-/** @param selectors the module selectors, in the order given */
 private[mill] final case class ModuleSelectors(
   selectors:      Seq[ModuleSelectorArgument],
   haltOnFailure:  HaltOnFailure,
   moduleResolver: ModuleResolver,
 ) {
 
-  /** Fails if any selector does not resolve to a test module. */
   def apply(
     taskEvaluator:        TaskEvaluator,
     consolidationBuilder: ConsolidatedTestResultStateBuilder,

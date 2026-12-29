@@ -26,7 +26,6 @@ private[mill] trait WorkerLauncher {
    * returning.
    *
    * @param eventLogFile the file that the worker writes its events to
-   * @param output       captures the output of the worker's process
    * @param requestStart returns true if the worker is allowed to start. If it returns false, the exit is `NotStarted`. It is
    *                     called on the thread that starts the worker's process, before the process starts and before the
    *                     worker takes a test class.

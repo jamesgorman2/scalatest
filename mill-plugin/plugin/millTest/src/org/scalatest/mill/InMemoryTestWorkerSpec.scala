@@ -35,7 +35,6 @@ import sbt.testing.SubclassFingerprint
 import sbt.testing.SuiteSelector
 import sbt.testing.TaskDef
 
-/** Each test runs the same suites in ScalaTest's own runner and in an in-memory test worker, and compares their event logs. */
 final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
 
   /**
@@ -71,7 +70,6 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
 
   private def nameOf[C](using testClass: reflect.ClassTag[C]): TestClassName = TestClassName(testClass.runtimeClass.getName)
 
-  /** The event log of an in-memory test worker that starts the first test class, does `steps`, and then runs to its end. */
   private def inMemoryWorkerLog(haltOnFailure: Boolean, testClasses: InMemoryTestClass*)(steps: InMemoryTestWorker => Unit): Seq[ComparableEvent] =
     TemporaryFolder.within("in-memory-test-worker") { directory =>
       val module = SelectedModulesConsolidation.start(Nil).module(ModuleName("core.test"))
@@ -102,7 +100,6 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
       }
     }
 
-  /** The event log of ScalaTest's own runner, which runs the test classes as a test worker does. */
   private def realWorkerLog(haltOnFailure: Boolean, testClasses: InMemoryTestClass*): Seq[ComparableEvent] =
     TemporaryFolder.within("real-test-worker") { directory =>
       val eventLogFile = directory / "event-log.jsonl"
@@ -216,7 +213,6 @@ private final class LockedLedgerSuite extends AnyFunSpec with BeforeAndAfterEach
   it("closes the ledger") {}
 }
 
-/** Ends without running its test. */
 @DoNotDiscover
 private final class StatementSuite extends AnyFunSpec {
 

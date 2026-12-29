@@ -14,10 +14,7 @@ trait AddIO {
  */
 trait ConsolidatedTestResultStateBuilder extends AddIO {
 
-  /**
-   * The current state. Reading it builds the suites of each open run that has received an event since the last read. A
-   * read and a write never happen at the same time. Each waits for the other to finish.
-   */
+  /** The current state. Reading it builds the suites of each open run that has received an event since the last read. */
   def state: ConsolidatedTestResultState
 
   /** @throws java.lang.IllegalStateException if the consolidation has ended */
@@ -62,7 +59,6 @@ trait ConsolidatedTestResultStateBuilder extends AddIO {
 
 object ConsolidatedTestResultStateBuilder {
 
-  /** @param now returns the current time, for the start and end times of the consolidation and its modules */
   def start(buildTool: BuildTool, now: () => Instant): ConsolidatedTestResultStateBuilder = new Impl(buildTool, now)
 
   final class Impl private[state] (buildTool: BuildTool, now: () => Instant) extends ConsolidatedTestResultStateBuilder {

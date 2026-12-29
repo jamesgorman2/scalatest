@@ -12,8 +12,6 @@ import scala.concurrent.duration.FiniteDuration
  *
  * Read and change the state that the threads and the test share only inside `locked`. The arguments of `waitUntil` and
  * `awaitIdle` are evaluated under the same lock.
- *
- * @param timeLimit the maximum time to wait for the threads to become idle. Only a defect can exceed it.
  */
 private[mill] final class InMemoryBuildThreads(timeLimit: FiniteDuration = 30.seconds) {
 
@@ -33,7 +31,6 @@ private[mill] final class InMemoryBuildThreads(timeLimit: FiniteDuration = 30.se
 
   def haveEnded: Boolean = locked(isActive.isEmpty)
 
-  /** Reads or changes the shared state. Every waiting thread then checks its condition again. */
   def locked[A](body: => A): A =
     synchronized {
       try {
@@ -43,7 +40,7 @@ private[mill] final class InMemoryBuildThreads(timeLimit: FiniteDuration = 30.se
       }
     }
 
-  /** Waits until the condition is true. Call this only on one of these threads. */
+  /** Call this only on one of these threads. */
   def waitUntil(condition: => Boolean): Unit =
     synchronized {
       isActive(Thread.currentThread) = () => condition
@@ -56,11 +53,10 @@ private[mill] final class InMemoryBuildThreads(timeLimit: FiniteDuration = 30.se
     }
 
   /**
-   * Waits until every thread is idle. Call this only on the test's thread. If any thread has thrown an error since the last
-   * call, throws the first error, with the later ones as suppressed exceptions.
+   * Call this only on the test's thread. If any thread has thrown an error since the last call, throws the first error,
+   * with the later ones as suppressed exceptions.
    *
    * @param otherActivity the name of something else to wait for, or `None` after it has finished
-   * @throws java.lang.IllegalStateException if the wait takes longer than the time limit
    */
   def awaitIdle(otherActivity: => Option[String] = None): Unit =
     synchronized {
@@ -91,7 +87,6 @@ private[mill] final class InMemoryBuildThreads(timeLimit: FiniteDuration = 30.se
 
 private[mill] object InMemoryBuildThreads {
 
-  /** Throws the first error, if any, with the later ones as suppressed exceptions. */
   def throwFirst(errors: Seq[Throwable]): Unit =
     errors.headOption.foreach { first =>
       // A throwable cannot suppress itself.

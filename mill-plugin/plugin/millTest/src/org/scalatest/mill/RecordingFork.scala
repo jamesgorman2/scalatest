@@ -7,11 +7,6 @@ import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 import scala.concurrent.duration.Duration
 
-/**
- * Records the directory of each forked body.
- *
- * @param shouldRunBodies if true, runs each body on another thread. Otherwise, returns a failed future for each body.
- */
 private[mill] final class RecordingFork(shouldRunBodies: Boolean = false) extends TaskCtx.Fork.Api {
 
   @volatile var forkedDirectories: Vector[os.Path] = Vector.empty

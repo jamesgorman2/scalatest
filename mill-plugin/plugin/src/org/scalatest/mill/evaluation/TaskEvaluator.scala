@@ -3,7 +3,6 @@ package org.scalatest.mill.evaluation
 import mill.api.Logger
 import mill.api.Task
 
-/** The port to Mill's evaluation of tasks. */
 private[mill] trait TaskEvaluator {
 
   /**
@@ -13,7 +12,6 @@ private[mill] trait TaskEvaluator {
    * If `onTaskFailure` is defined, the evaluation can skip any task that has not started when another task fails.
    * Otherwise, it skips only the tasks that depend on a failed task.
    *
-   * @param logger        receives the output of the tasks, and of every task that they depend on
    * @param onTaskFailure called as soon as one of the tasks, or a task that they depend on, fails. It can be called more
    *                      than once, and on several threads at once. It runs inside the evaluation, so it must not throw,
    *                      and must not wait for a task or a worker. It is not called for a fatal error.

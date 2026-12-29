@@ -15,7 +15,6 @@ abstract class SlowSuite extends AnyFunSuite {
   // contains one file for each class that no worker has taken.
   private val queue: Path = Paths.get("").toAbsolutePath.getParent.getParent.resolve("test-classes")
 
-  // The test waits this long only if nothing empties the queue.
   private val maxWaitSeconds: Long = 60
 
   test("runs until its fork group's queue is empty or contains FailingSuite") {

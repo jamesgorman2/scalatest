@@ -59,7 +59,6 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
         Future.successful(if (requestStart()) WorkerExit.WithResult else WorkerExit.NotStarted)
       }
 
-    /** Starts the worker, and returns the function that Mill calls when it later starts the worker's process. */
     def startWithMillStartingItsProcessLater(launch: => Future[WorkerExit]): (ScalaTestWorker, () => Boolean) = {
       val millStartsProcess = new AtomicReference[() => Boolean](() => true)
       val worker = ScalaTestWorker.start(module, workerOf(1), reader, output, canStart = () => true) { requestStart =>

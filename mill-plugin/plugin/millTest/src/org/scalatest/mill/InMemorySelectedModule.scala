@@ -22,7 +22,6 @@ import org.scalatest.mill.workers.WorkerProvider
 /**
  * A test class that runs its tests, then its scopes, then its nested suites.
  *
- * @param tests   the names of the tests that are not in a scope, in order
  * @param wrapper the class name of the wrapper suite that runs the class's tests, if the class has the annotation `WrapWith`
  */
 private[mill] final case class InMemoryTestClass(
@@ -34,14 +33,10 @@ private[mill] final case class InMemoryTestClass(
 )
 
 /**
- * A JVM test module of an in-memory build.
- *
- * @param forkGroups              the test classes of each of the module's fork groups
  * @param jobs                    the maximum number of test workers for each fork group. If `testBatchFrameworkTasks` is
  *                                true, each fork group has exactly one.
  * @param testBatchFrameworkTasks if true, each worker receives all its test classes at once. Otherwise, it takes them one at a
  *                                time.
- * @param discoveryError          the error that test discovery throws, if any
  */
 private[mill] final case class InMemoryTestModule(
     name: ModuleName,
@@ -58,7 +53,6 @@ private[mill] object InMemoryTestModule {
     InMemoryTestModule(name, forkGroups = Seq(Seq(InMemoryTestClass(testClass, tests = Seq("the first test", "the second test").map(TestName(_))))))
 }
 
-/** A selected module of an in-memory build. The test controls its tasks and its test workers. */
 private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, settings: SelectedModule.Settings, threads: InMemoryBuildThreads)
     extends SelectedModule {
 
@@ -87,10 +81,9 @@ private[mill] final class InMemorySelectedModule(module: InMemoryTestModule, set
 
   def hasCompiled: Boolean = threads.locked(isCompiled)
 
-  /** The task that runs the module's tests. It exists only after the checks find that the module can run. */
   def testRun: Task[Unit] = threads.locked(latestTestRun).getOrElse(throw new IllegalStateException(s"${ name.value } has no task that runs its tests"))
 
-  /** The module's test workers, ordered by fork group and then by index. Empty until `testRun` launches them. */
+  /** Ordered by fork group and then by index. */
   def testWorkers: Seq[InMemoryTestWorker] = threads.locked(workers)
 
   def testClassesStarted: Seq[TestClassName] = testWorkers.flatMap(_.testClassesStarted)

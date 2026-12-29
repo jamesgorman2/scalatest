@@ -19,14 +19,9 @@ private[mill] final class ScalaTestWorker private (
   output: RunnerOutputCapture,
 ) {
 
-  /** Calls `callback` when the worker exits. If it has already exited, calls it immediately on the calling thread. */
+  /** If the worker has already exited, calls `callback` immediately on the calling thread. */
   def onExit(callback: () => Unit): Unit = exit.onComplete(_ => callback())(using ExecutionContext.parasitic)
 
-  /**
-   * Records how the worker ended, and ends its run.
-   *
-   * @throws java.lang.IllegalStateException if the worker has not exited
-   */
   def recordEnd(): Unit = {
     val exited = exit.value.getOrElse(throw new IllegalStateException(s"${id.description} has not exited"))
     // A worker that Mill ran outside its `WorkerTaskCtx` did not start the reader. Its event log can still be read.
@@ -65,10 +60,7 @@ private[mill] object ScalaTestWorker {
   /**
    * Launches a worker. If the launch throws, returns a worker that has failed.
    *
-   * @param id       the worker's fork group, and its index within that fork group
-   * @param reader   reads the worker's event log
-   * @param output   captures the worker's output
-   * @param canStart returns true if the worker is allowed to start. Called just before the worker's process starts.
+   * @param canStart called just before the worker's process starts
    * @param launch   launches the worker. It must call the function that it receives just before the worker's process
    *                 starts. If that function returns false, it must not start the process.
    */

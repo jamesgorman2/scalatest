@@ -31,11 +31,6 @@ private[mill] trait SelectedModule {
 
 private[mill] object SelectedModule {
 
-  /**
-   * The settings that all the selected modules of one `scalatest/test` share.
-   *
-   * @param moduleTestOutputRoot the folder that contains a subfolder for each module's test workers
-   */
   final case class Settings(
     testArguments:         Arguments.Parsed,
     progressWriters:       ProgressWriters,
@@ -102,10 +97,6 @@ private[mill] object SelectedModule {
     }
   }
 
-  /**
-   * Writes the progress output, then returns the result of the task that runs the module's tests, which is a failure if
-   * the module failed. Call this after the module has ended.
-   */
   def finishTestRun(module: ModuleName, consolidation: ConsolidatedTestResultStateBuilder, progressWriters: ProgressWriters): Result[Unit] = {
     progressWriters.write(consolidation.state)
     if (consolidation.state.moduleNamed(module).exists(_.failed))

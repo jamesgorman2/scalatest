@@ -14,9 +14,6 @@ import scala.util.{Failure, Success, Try}
  *
  * @param eventLogFile the file the worker writes its events to
  * @param addRun       adds the worker's run to its module. Called once the event log file exists.
- * @param addEvent     adds the next event to the run
- * @param hasExited    returns true if the process that writes the run's events has exited
- * @param pollInterval the pause between attempts to find, open and read the event log file
  */
 private[mill] final class EventLogReader(
   eventLogFile: EventLogFile,

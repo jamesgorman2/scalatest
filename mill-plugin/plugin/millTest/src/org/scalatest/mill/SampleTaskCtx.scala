@@ -5,7 +5,6 @@ import mill.api.TaskCtx
 import mill.api.daemon.internal.CompileProblemReporter
 import mill.api.daemon.internal.TestReporter
 
-/** @param args the value of each task that this task depends on */
 private[mill] final class SampleTaskCtx(
     val dest: os.Path,
     val fork: TaskCtx.Fork.Api = new RecordingFork,

@@ -9,11 +9,7 @@ import org.scalatest.mill.evaluation.ThrownException
 
 private[mill] type ModuleTasks = Map[ModuleName, Seq[Task[?]]]
 
-/**
- * @param consolidationBuilder receives the modules' results
- * @param haltOnFailure        if true, no module's tests start after the check of any module fails
- * @param modules              the modules, sorted by name
- */
+/** @param modules the modules, sorted by name */
 private[mill] final class SelectedModules(
   consolidationBuilder: ConsolidatedTestResultStateBuilder,
   moduleRunChecker:     ModuleRunChecker,
@@ -22,7 +18,6 @@ private[mill] final class SelectedModules(
   modules:              Seq[SelectedModule],
 ) {
 
-  /** Run the modules' tests, unless any selected module is not a test module. */
   def runTests(capturingLogger: ModuleTasks => Logger): Either[ScalatestCommandException, Unit] =
     moduleRunChecker.check(modules, capturingLogger) match {
       case Left(thrown) =>

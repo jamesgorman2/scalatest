@@ -64,7 +64,6 @@ final class SelectedModuleSpec extends AnyFreeSpec with should.Matchers {
   }
 }
 
-/** @param onDiscovery called when `scalatest/test` discovers the tests of `lib.test` */
 private final class BuildWithOneSuite(workspace: os.Path, onDiscovery: () => Unit) extends SampleBuild(workspace) {
 
   object lib extends SampleModule {

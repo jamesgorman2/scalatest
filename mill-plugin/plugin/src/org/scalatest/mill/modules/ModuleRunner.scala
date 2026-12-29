@@ -7,10 +7,6 @@ import org.scalatest.mill.arguments.HaltOnFailure
 import org.scalatest.mill.evaluation.{TaskEvaluator, TaskResult}
 import org.scalatest.mill.workers.{HaltOnFirstFailure, TestQueueDrain}
 
-/**
- * @param consolidation  receives the modules' results
- * @param testQueueDrain stops the waiting test classes of each module from starting
- */
 private[mill] final class ModuleRunner(
   taskEvaluator:  TaskEvaluator,
   consolidation:  ConsolidatedTestResultStateBuilder,
@@ -26,8 +22,6 @@ private[mill] final class ModuleRunner(
    *  - If a module fails after it has ended, the failure is attached to the root. The module's outcome does not change.
    *  - If `scalatest/test` halts before a module's tests start, the module ends as not run. [[RunnableModule.testRun]]
    *    describes the exceptions.
-   *
-   * @param capturingLogger returns the logger that captures the output of each module's tasks
    */
   def run(modules: Seq[RunnableModule], capturingLogger: ModuleTasks => Logger): Either[Throwable, Unit] = {
     val haltOnFirstFailure = new HaltOnFirstFailure(

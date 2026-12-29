@@ -41,7 +41,6 @@ final class SelectedModulesSpec extends AnyFreeSpec with should.Matchers {
   private def modulesNotRun(modules: Seq[ModuleResultState]): Seq[ModuleName] =
     modules.filter(_.outcome.contains(NodeResultState.NotRun(NotRunReason.HaltOnFailure))).map(_.name)
 
-  /** Runs the tests of the selected modules one after another. Returns the result and the state of each module. */
   private def run(
       build: os.Path => SampleBuild,
       selectors: Seq[String],

@@ -18,9 +18,6 @@ import scala.util.Using
 
 /**
  * @param buildTool            the build tool that the consolidation names
- * @param createModuleResolver creates a module resolver. The modules that it resolves have the given settings.
- * @param now                  returns the current time
- * @param outputCapture        captures the output of the command and its tasks
  * @param workspaceRoot        the root of the user's build. A relative `-f` path resolves against it.
  * @param moduleTestOutputRoot the command's own `Task.dest`, which Mill empties before each run. The files of each
  *                             module's test workers go in a subfolder of it.

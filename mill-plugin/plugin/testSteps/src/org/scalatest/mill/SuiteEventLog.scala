@@ -12,10 +12,6 @@ private[mill] final case class NestedSuite(className: String, tests: Seq[String]
  * The lines of an event log that describe one suite. The line of an event takes the event's time, in milliseconds.
  *
  * @param className the suite's class name, such as `samples.StackSuite`
- * @param tests     the name of each test that is not in a scope
- * @param scopes    the scopes, declared after `tests`
- * @param nested    the nested suites, which run after everything else in the suite
- * @param outer     the suite that this one is nested in, if any
  */
 private[mill] final class SuiteEventLog(
     className: String,
@@ -44,7 +40,6 @@ private[mill] final class SuiteEventLog(
     suiteEvent(s""""event":"SuiteAborted","message":${ quoted(message) },"throwable":$thrown""", timeStamp)
   }
 
-  /** The message that a suite sends when it returns early because its run was asked to stop. */
   def suiteStopping(timeStamp: Long): String =
     suiteEvent(""""event":"InfoProvided","message":"The run method of a Suite is returning because a stop was requested."""", timeStamp)
 
@@ -52,11 +47,9 @@ private[mill] final class SuiteEventLog(
 
   def scopeClosed(scope: TestScope)(timeStamp: Long): String = scopeEvent(scope, "ScopeClosed", timeStamp)
 
-  /** @param scope the scope that contains the test, if any */
   def testStarting(test: String, scope: Option[TestScope] = None)(timeStamp: Long): String =
     testEvent(test, """"event":"TestStarting"""", timeStamp, scope)
 
-  /** @param scope the scope that contains the test, if any */
   def testSucceeded(test: String, scope: Option[TestScope] = None)(timeStamp: Long): String =
     testEvent(test, """"event":"TestSucceeded"""", timeStamp, scope)
 

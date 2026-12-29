@@ -54,7 +54,6 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
     val forkGroupPerClass = Seq(Seq("samples.A1"), Seq("samples.B1"))
     val testArguments = Arguments.Parsed(configMapEntryArgument = Some(ConfigMapEntryArgument(Map("stage" -> "ci"))))
 
-    /** Runs a module that has test parallelism. Returns the folder of each forked worker, relative to the module directory. */
     def forkedWorkerFolders(testBatchFrameworkTasks: Boolean, jvmWorker: DiscoveringJvmWorker, haltOnFailure: Boolean = false): Seq[os.SubPath] =
       TemporaryFolder.within("jvm-test-module-runner") { moduleDirectory =>
         val module = ModuleName("core.test")

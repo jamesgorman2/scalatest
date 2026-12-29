@@ -13,9 +13,6 @@ import scala.concurrent.Promise
 /**
  * A test worker without a process, which the test controls one step at a time. Each step returns after all its effects have
  * finished, such as the recording of an event.
- *
- * @param testClassNamed returns the test class that has the given name
- * @param haltOnFailure  if true, the worker received the argument that makes it halt on failure
  */
 private[mill] final class InMemoryTestWorker(
     val worker: Worker,
@@ -61,16 +58,10 @@ private[mill] final class InMemoryTestWorker(
 
   def testClassRunning: Option[TestClassName] = currentTestClass.map(_.name)
 
-  /** True if the worker has started, even if it has since exited. */
   def hasStarted: Boolean = isStarted
 
   def hasExited: Boolean = exit.isCompleted
 
-  /**
-   * Starts the worker. Returns true if it started. If it did not start, it has exited.
-   *
-   * @param beforeFirstTestClass called after the worker is allowed to start, and before it takes its first test class
-   */
   def start(beforeFirstTestClass: () => Unit = () => ()): Boolean = {
     val canStart = threads.locked(requestStart).getOrElse(throw new IllegalStateException(s"$directory has no launched worker"))
     require(!hasStarted && !hasExited, s"the worker of $directory has already been started")
@@ -83,7 +74,6 @@ private[mill] final class InMemoryTestWorker(
     hasStarted
   }
 
-  /** Takes the next test class, but does not start it or record it as not run yet. Returns true if there was one. */
   def takeNextTestClass(): Boolean = {
     require(
       hasStarted && !hasExited && currentTestClass.isEmpty,
@@ -94,12 +84,6 @@ private[mill] final class InMemoryTestWorker(
     nextTestClass.nonEmpty
   }
 
-  /**
-   * Takes the next test class, if the worker has not already taken it, and starts it. Returns true if there was one.
-   *
-   *  - If the worker has halted, it does not start the class. It records the class as not run.
-   *  - If the worker halts on failure and has stopped recording, it does not start or record the class.
-   */
   def startNextTestClass(): Boolean = {
     val hasNext = nextTestClass.nonEmpty || takeNextTestClass()
     val canStart = !hasHalted && !(haltOnFailure && hasStoppedRecording)
@@ -111,7 +95,6 @@ private[mill] final class InMemoryTestWorker(
   /** Ends the worker's event log before its run ends, as when an event cannot be written. The running test class continues. */
   def stopRecording(): Unit = hasStoppedRecording = true
 
-  /** Starts the next test of the running test class. Returns the test's name. */
   def startNextTest(): TestName = {
     require(!hasHalted, s"the worker of $directory has halted")
     val testClass = runningTestClass
@@ -130,7 +113,6 @@ private[mill] final class InMemoryTestWorker(
 
   def pend(test: TestName): Unit = endTest(test)(_.testPending(test.value))
 
-  /** Aborts the running test class. None of its tests can be running. */
   def abortTestClass(): Unit = {
     val testClass = testClassWithNoRunningTest
     write(testClass.eventLog.suiteAborted(s"${ testClass.name.value } aborted")(nextTime()))
@@ -138,7 +120,7 @@ private[mill] final class InMemoryTestWorker(
     haltAfterFailure()
   }
 
-  /** Completes the running test class without running the rest of it. None of its tests can be running. */
+  /** Completes the running test class without running the rest of it. */
   def completeTestClass(): Unit = {
     val log = testClassWithNoRunningTest.eventLog
     if (hasHalted) write(log.suiteStopping(nextTime()))
@@ -146,10 +128,6 @@ private[mill] final class InMemoryTestWorker(
     currentTestClass = None
   }
 
-  /**
-   * Finishes the running test class. The tests that are running succeed. If the worker has not halted, the rest of the test
-   * class then runs, and also succeeds.
-   */
   def finishTestClass(): Unit = {
     runningTestClass.runningTests.foreach(succeed)
     if (!hasHalted) {
@@ -159,10 +137,6 @@ private[mill] final class InMemoryTestWorker(
     completeTestClass()
   }
 
-  /**
-   * Starts the worker if it has not started, and finishes its running test class. The worker then takes each remaining test
-   * class, as in `startNextTestClass`, finishes each one that starts, and exits.
-   */
   def runToEnd(): Unit =
     if (hasStarted || start()) {
       if (currentTestClass.nonEmpty) finishTestClass()
@@ -172,10 +146,8 @@ private[mill] final class InMemoryTestWorker(
       exitNow()
     }
 
-  /** Makes the worker exit normally, even if it has not finished. */
   def exitNow(): Unit = exitWith(if (hasStarted) WorkerExit.WithResult else WorkerExit.NotStarted)
 
-  /** Makes the worker die. It must have started. */
   def die(): Unit = {
     require(hasStarted, s"the worker of $directory has not started")
     exitWith(WorkerExit.WithoutResult)
@@ -239,7 +211,6 @@ private[mill] final class InMemoryTestWorker(
 
 private[mill] object InMemoryTestWorker {
 
-  /** @param waitingTests the tests that have not started, without those that are in a scope */
   private final case class RunningTestClass(
       definition: InMemoryTestClass,
       eventLog: SuiteEventLog,

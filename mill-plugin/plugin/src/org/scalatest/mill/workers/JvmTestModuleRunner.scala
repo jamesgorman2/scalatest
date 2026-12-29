@@ -18,16 +18,10 @@ import scala.util.control.NonFatal
 /**
  * Run one test module's tests in forked JVMs.
  *
- * @param consolidation      receives the module's results
- * @param workerProvider     returns the provider of the workers for a plan
- * @param runArguments       the ScalaTest arguments of the module's runs
- * @param workerCharset      the charset of the workers' output
- * @param eventLogReader     returns the reader of an event log file. After the file exists, the reader calls the first
- *                           function to add a run, and calls the second function to add each event to that run.
- * @param awaitExit          calls the function that it receives, which waits for the next worker to exit and returns that
- *                           worker
- * @param haltOnFirstFailure halts `scalatest/test` if the module fails. `RunnableModule.testRun` describes what then happens
- *                           to the module and its workers.
+ * @param eventLogReader returns the reader of an event log file. After the file exists, the reader calls the first
+ *                       function to add a run, and calls the second function to add each event to that run.
+ * @param awaitExit      calls the function that it receives, which waits for the next worker to exit and returns that
+ *                       worker
  */
 private[mill] final class JvmTestModuleRunner(
   moduleName:         ModuleName,
@@ -151,14 +145,8 @@ private[mill] final class JvmTestModuleRunner(
   private def shouldHalt: Boolean = haltOnFirstFailure.shouldHaltOnNextFailure && hasFailed
 
   /**
-   * Records the test classes that did not run because `scalatest/test` halted. `RunnableModule.testRun` says which test
-   * classes these are. Every worker must have ended.
-   *
-   * Every other test class ran, or did not run for another reason, such as the death of its worker. The consolidation
-   * shows that death as a failure of the worker, but it might not show the test class.
-   *
-   * If a worker dies just after it takes a test class, [[WorkerClaims.testClassesTaken]] might not contain the class. The
-   * class is then recorded as not run by mistake.
+   * Every worker must have ended, because [[WorkerClaims.testClassesTaken]] is complete only then. If a worker dies just
+   * after it takes a test class, the set might not contain the class. The class is then recorded as not run by mistake.
    */
   private def recordTestClassesNotRun(plan: WorkPlan, workers: Seq[WorkerLauncher]): Unit =
     Try(workers.flatMap(testClassesThatMayHaveStarted)) match {
@@ -198,11 +186,9 @@ private[mill] object JvmTestModuleRunner {
 
   /**
    * @param moduleName            the module's name
-   * @param consolidation         receives the module's results
    * @param inputs                the module's settings
    * @param runArguments          the ScalaTest arguments of the module's runs
    * @param filesystemIgnoresCase if true, two folder names that differ only in case name the same folder
-   * @param haltOnFirstFailure    halts `scalatest/test` if the module fails
    * @param taskCtx               the context of the task that runs the module's tests
    */
   def from(

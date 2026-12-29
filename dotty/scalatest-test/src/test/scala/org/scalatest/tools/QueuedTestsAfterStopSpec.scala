@@ -28,7 +28,6 @@ import scala.util.Try
 
 final class QueuedTestsAfterStopSpec extends AnyFreeSpec with Matchers {
 
-  // Acts as a pool whose threads are all busy until `runQueued` is called, so all distributed tests and suites wait.
   private final class QueueingExecutorService(queue: QueueingExecutionContext) extends AbstractExecutorService {
     def execute(task: Runnable): Unit = queue.execute(task)
     def shutdown(): Unit = ()

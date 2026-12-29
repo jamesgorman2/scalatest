@@ -7,9 +7,6 @@ import scala.util.{Failure, Success, Try}
 /**
  * Empties the queues of a module's fork groups, so that the module's workers do not find any more test classes. A queue is
  * a folder that contains one file for each test class that no worker has taken. The code here calls it a class file.
- *
- * @param deleteFile deletes a file. It throws a `NoSuchFileException` if the file does not exist.
- * @param pause      waits before the next attempt to delete the files that could not be deleted
  */
 private[mill] final class TestQueueDrain(
   deleteFile: os.Path => Unit = os.remove(_, checkExists = true),
@@ -18,21 +15,14 @@ private[mill] final class TestQueueDrain(
 
   import TestQueueDrain.*
 
-  /**
-   * Empties the queues of a module. It tries to delete each class file only once.
-   *
-   * @return true if no class file is left
-   */
+  /** @return true if no class file is left */
   def drain(moduleDirectory: os.Path): Boolean =
     // The calling thread can belong to another module's task. Mill's filesystem checker does not let that task write here.
     os.checker.withValue(os.Checker.Nop) {
       applyToEach(Try(queuesIn(moduleDirectory)))(drainQueue)
     }
 
-  /**
-   * Empties the queues of every module. If a class file cannot be deleted, it tries again up to [[maxRetries]] times, and
-   * then leaves the file.
-   */
+  /** If a class file still cannot be deleted after [[maxRetries]] retries, leaves the file. */
   def drainAll(moduleDirectories: Seq[os.Path]): Unit =
     retryDrain(moduleDirectories.filterNot(drain), retriesLeft = maxRetries)
 
@@ -70,7 +60,7 @@ private[mill] object TestQueueDrain {
     (moduleDirectory +: subfolders).map(_ / "test-classes").filter(os.isDir(_))
   }
 
-  /** Calls `action` for every path, even if a call fails. Returns true if the paths were listed and every call returned true. */
+  /** Calls `action` for every path, even if a call returns false. */
   private def applyToEach(paths: Try[Seq[os.Path]])(action: os.Path => Boolean): Boolean =
     paths match {
       case Success(listed) => listed.map(action).forall(identity)

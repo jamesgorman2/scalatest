@@ -7,9 +7,7 @@ import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 /**
  * The result of a consolidated test command at one moment.
  *
- * @param duration    when the consolidation started, and when it ended
  * @param attachments the captured output and the failures that do not belong to a module
- * @param buildTool   the build tool that started the runs
  * @param selectors   the module selectors, in the order in which they were added
  * @param modules     the modules, ordered by name
  */

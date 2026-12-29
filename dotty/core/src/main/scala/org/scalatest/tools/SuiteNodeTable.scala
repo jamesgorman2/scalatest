@@ -110,7 +110,6 @@ private[scalatest] final class SuiteNodeTable(
 
   def isRecordedBeforeStart: Boolean = recordedBeforeStart.get
 
-  // Returns false if an event has already reported the suite.
   def tryMarkRecordedBeforeStart(): Boolean = {
     val hasNoEvent = executionsOf(node).lastIndexed.isEmpty
     if (hasNoEvent) {

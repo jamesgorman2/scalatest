@@ -26,9 +26,7 @@ import org.scalatest.events.TestEventLogEvent
  * @param closing                  the run's first closing
  * @param abort                    the run's first `RunAborted` event
  * @param outcome                  the outcome of the run's first `RunEnded` event
- * @param reportedTestResult       true where an event reported a test result
- * @param progressWhenHalted       the run's progress when it halted on a failure, if it did
- * @param testClassesNotRun        the test classes that the run did not start because it had halted
+ * @param reportedTestResult       true if an event reported a test result
  */
 private[state] final case class RunEventState(
   structure: VectorMap[NodeId, StructureNode],
@@ -205,10 +203,6 @@ private[state] object RunEventState {
 
 private[state] final case class ExecutionOfNode(node: NodeId, index: ExecutionIndex)
 
-/**
- * @param endedTopLevelSuites the executions of top-level suites that had ended when the run halted
- * @param nextStartOrder      the start order of the first execution to start after the run halted
- */
 private[state] final case class ProgressWhenHalted(endedTopLevelSuites: Set[ExecutionOfNode], nextStartOrder: StartOrder) {
 
   def isBefore(execution: RecordedExecution): Boolean = StartOrder.ordering.gteq(execution.startOrder, nextStartOrder)

@@ -9,8 +9,7 @@ import org.scalatest.events.TestEventLogEncoder
 import org.scalatest.events.TestEventLogEvent
 
 /**
- * One event of a run's test event log, as returned by [[RunEvent.decode]]. Only the run's process can be read from it.
- * The other content of the event is internal.
+ * One event of a run's test event log, as returned by [[RunEvent.decode]].
  *
  * @param process the run's process, if this is its `runStarted` event
  */

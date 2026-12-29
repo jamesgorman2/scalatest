@@ -13,7 +13,6 @@ private[mill] final case class ModuleStartFailure(module: ModuleName, message: S
 
 private[mill] object ModuleStartFailure {
 
-  /** The failure of a module whose tests did not start because Mill's evaluation threw an error. */
   def causedByRootFailure(module: ModuleName): ModuleStartFailure =
     ModuleStartFailure(module, "the tests did not run, because of a failure attached to the root")
 }

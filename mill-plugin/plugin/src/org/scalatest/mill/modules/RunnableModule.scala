@@ -37,10 +37,6 @@ private[mill] trait RunnableModule {
    *
    * If a test class is recorded as not run, the module does not fail because it returned no tests. Its outcome is also
    * not "no tests matched".
-   *
-   * @param consolidation      receives the module's results
-   * @param haltOnFirstFailure halts `scalatest/test` if the module fails. The task also uses it to check if
-   *                           `scalatest/test` has already halted.
    */
   def testRun(consolidation: ConsolidatedTestResultStateBuilder, haltOnFirstFailure: HaltOnFirstFailure): Task[Unit]
 }
