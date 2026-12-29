@@ -51,6 +51,5 @@ final case class ModuleResultState private[consolidation](
 
   def failed: Boolean = outcome.exists(_.isFailing) || runs.exists(_.failed)
 
-  /** True after the module has ended. Nothing more can be added to it. */
   def complete: Boolean = duration.endedAt.nonEmpty
 }

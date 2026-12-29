@@ -27,7 +27,6 @@ final case class ConsolidatedTestResultState private[consolidation](
 
   lazy val outcome: Option[NodeResultState] = Option.when(attachments.failures.nonEmpty)(NodeResultState.Aborted(AbortCause.FailureAttached))
 
-  /** True after the consolidation has ended. Nothing more can be added to it. */
   lazy val complete: Boolean = duration.endedAt.nonEmpty
 }
 

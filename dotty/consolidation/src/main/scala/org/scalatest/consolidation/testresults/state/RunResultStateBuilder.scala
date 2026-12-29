@@ -56,10 +56,9 @@ trait RunResultStateBuilder extends AddIO {
 object RunResultStateBuilder {
 
   /**
-   * @param writeToModule makes a change while it holds the consolidation's lock. Throws if the module or the
-   *                      consolidation has ended.
+   * @param updateModuleStateWith wrapper that applies the state update rules of `ModuleResultStateBuilder`.
    */
-  final class Impl private[state] (private[state] val worker: Option[Worker], writeToModule: (=> Unit) => Unit) extends RunResultStateBuilder {
+  final class Impl private[state] (private[state] val worker: Option[Worker], updateModuleStateWith: UpdateModuleResultStateWith) extends RunResultStateBuilder {
 
     private var number = RunNumber(1)
     private var failures = Vector.empty[String]
@@ -94,21 +93,21 @@ object RunResultStateBuilder {
       }
 
     def add(event: RunEvent): Unit =
-      write {
+      updateStateWith {
         val added = events.add(event.decoded)
         output = output ++ RunResultStateBuilder.outputOf(event.decoded)
         events = added
         suitesOfOpenRun = None
       }
 
-    def add(line: CapturedIO): Unit = write { output = output :+ RunOutput.Captured(line) }
+    def add(line: CapturedIO): Unit = updateStateWith { output = output :+ RunOutput.Captured(line) }
 
-    def addFailure(message: String): Unit = write { failures = failures :+ message }
+    def addFailure(message: String): Unit = updateStateWith { failures = failures :+ message }
 
-    def end(): Unit = write(close(finalState(RunStatus.Ended)))
+    def end(): Unit = updateStateWith(close(finalState(RunStatus.Ended)))
 
     def workerEnded(wroteResult: Boolean): Unit =
-      write {
+      updateStateWith {
         val end = WorkerEnd.from(wroteResult)
         workerEnd.filter(_ != end).foreach { earlier =>
           throw new IllegalStateException(s"the run's worker has already ended ${earlier.description}")
@@ -116,10 +115,10 @@ object RunResultStateBuilder {
         workerEnd = Some(end)
       }
 
-    private[scalatest] def addAssigned(classes: Iterable[TestClassName]): Unit = write { assigned = assigned ++ classes }
+    private[scalatest] def addAssigned(classes: Iterable[TestClassName]): Unit = updateStateWith { assigned = assigned ++ classes }
 
-    private def write(change: => Unit): Unit =
-      writeToModule {
+    private def updateStateWith(change: => Unit): Unit =
+      updateModuleStateWith {
         if (closed) {
           throw new IllegalStateException("the run has ended")
         }
@@ -206,7 +205,7 @@ object RunResultStateBuilder {
    * Closes the open runs of a module or consolidation that is ending. Builds every final state before it closes a run,
    * so that an error cannot leave only some of the runs closed.
    */
-  private[state] def closeAsNotEnded(openRuns: Vector[Impl]): Unit =
+  private[state] def closeAsNotEnded(openRuns: Seq[Impl]): Unit =
     openRuns.map(run => run -> run.finalState(RunStatus.NotEnded)).foreach((run, finalState) => run.close(finalState))
 
   private def outputOf(event: TestEventLogEvent): Option[RunOutput] =

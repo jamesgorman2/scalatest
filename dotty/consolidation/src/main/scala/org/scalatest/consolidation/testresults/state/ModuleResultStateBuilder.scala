@@ -82,10 +82,9 @@ trait ModuleResultStateBuilder extends AddIO {
 object ModuleResultStateBuilder {
 
   /**
-   * @param writeToConsolidation makes a change while it holds the consolidation's lock. Throws if the consolidation has
-   *                             ended.
+   * @param updateRootStateWith wrapper that applies the state update rules of `ConsolidatedTestResultStateBuilder`.
    */
-  final class Impl private[state] (private[state] val name: ModuleName, now: () => Instant, writeToConsolidation: (=> Unit) => Unit)
+  final class Impl private[state] (private[state] val name: ModuleName, now: () => Instant, updateRootStateWith: UpdateConsolidatedTestResultStateWith)
     extends ModuleResultStateBuilder {
 
     private var module =
@@ -111,18 +110,18 @@ object ModuleResultStateBuilder {
     private[state] def markConsolidationEnded(): Unit = module = module.copy(consolidationEndedFirst = !isEnded)
 
     // `now` must be called while the consolidation's lock is held, so that a later write cannot record an earlier time.
-    def start(): Unit = write { module = module.copy(duration = TimeRange.startingAt(now())) }
+    def start(): Unit = updateStateWith { module = module.copy(duration = TimeRange.startingAt(now())) }
 
-    def end(): Unit = write(endWith(module))
+    def end(): Unit = updateStateWith(endWith(module))
 
     def failedToStart(message: String): Unit =
-      write {
+      updateStateWith {
         requireNotStarted()
         endWith(module.copy(attachments = module.attachments.withFailure(message)))
       }
 
     def endAsNotRun(): Unit =
-      write {
+      updateStateWith {
         requireNotStarted()
         if (module.attachments.failures.nonEmpty) {
           throw new IllegalStateException(s"a failure is attached to the module ${name.value}")
@@ -131,7 +130,7 @@ object ModuleResultStateBuilder {
       }
 
     private[scalatest] def addTestClassesNotRun(classes: Iterable[TestClassName]): Unit =
-      write {
+      updateStateWith {
         if (module.duration.startedAt.isEmpty) {
           throw new IllegalStateException(s"the module ${name.value} has not started")
         }
@@ -139,20 +138,20 @@ object ModuleResultStateBuilder {
         module = module.copy(testClassesNotRun = (module.testClassesNotRun ++ added).distinct.sortBy(_.className.value))
       }
 
-    def noTestsMatched(): Unit = write { module = module.copy(noTestsMatched = true) }
+    def noTestsMatched(): Unit = updateStateWith { module = module.copy(noTestsMatched = true) }
 
     def addRun(worker: Option[Worker]): RunResultStateBuilder = {
-      val run = new RunResultStateBuilder.Impl(worker, write)
-      write {
+      val run = new RunResultStateBuilder.Impl(worker, updateStateWith)
+      updateStateWith {
         runs = (runs :+ run).sortBy(_.worker)(ModuleResultStateBuilder.runOrder)
         runs.zipWithIndex.foreach((numbered, index) => numbered.renumber(RunNumber(index + 1)))
       }
       run
     }
 
-    def add(line: CapturedIO): Unit = write { module = module.copy(attachments = module.attachments.withOutput(line)) }
+    def add(line: CapturedIO): Unit = updateStateWith { module = module.copy(attachments = module.attachments.withOutput(line)) }
 
-    def addFailure(message: String): Unit = write { module = module.copy(attachments = module.attachments.withFailure(message)) }
+    def addFailure(message: String): Unit = updateStateWith { module = module.copy(attachments = module.attachments.withFailure(message)) }
 
     private def endWith(finalState: ModuleResultState): Unit = {
       val ended = finalState.copy(duration = finalState.duration.end(now()))
@@ -160,8 +159,8 @@ object ModuleResultStateBuilder {
       module = ended
     }
 
-    private def write(change: => Unit): Unit =
-      writeToConsolidation {
+    private def updateStateWith(change: => Unit): Unit =
+      updateRootStateWith {
         if (isEnded) {
           throw new IllegalStateException(s"the module ${name.value} has ended")
         }
@@ -177,3 +176,5 @@ object ModuleResultStateBuilder {
   private val runOrder: Ordering[Option[Worker]] =
     Ordering.Option(Ordering.by[Worker, (Int, Int)](worker => (worker.forkGroup.position, worker.index.value)))
 }
+
+private[state] type UpdateModuleResultStateWith = (=> Unit) => Unit

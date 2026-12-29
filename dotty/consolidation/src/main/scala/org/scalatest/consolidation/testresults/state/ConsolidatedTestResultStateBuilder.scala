@@ -79,15 +79,18 @@ object ConsolidatedTestResultStateBuilder {
         current
       }
 
-    def add(selector: ModuleSelector): Unit = write { root = root.copy(selectors = root.selectors :+ selector) }
+    def add(selector: ModuleSelector): Unit = updateStateWith { root = root.copy(selectors = root.selectors :+ selector) }
 
     def module(name: ModuleName): ModuleResultStateBuilder =
       synchronized {
-        if (!modules.contains(name)) write { modules = modules.updated(name, new ModuleResultStateBuilder.Impl(name, now, write)) }
+        if (!modules.contains(name))
+          updateStateWith {
+            modules = modules.updated(name, new ModuleResultStateBuilder.Impl(name, now, updateStateWith))
+          }
         modules(name)
       }
 
-    def add(line: CapturedIO): Unit = write { root = root.copy(attachments = root.attachments.withOutput(line)) }
+    def add(line: CapturedIO): Unit = updateStateWith { root = root.copy(attachments = root.attachments.withOutput(line)) }
 
     def addToModuleOrRoot(name: ModuleName, line: CapturedIO): Unit =
       synchronized {
@@ -97,18 +100,17 @@ object ConsolidatedTestResultStateBuilder {
           module(name).add(line)
       }
 
-    def addFailure(message: String): Unit = write { root = root.copy(attachments = root.attachments.withFailure(message)) }
+    def addFailure(message: String): Unit = updateStateWith { root = root.copy(attachments = root.attachments.withFailure(message)) }
 
     def end(): Unit =
-      write {
+      updateStateWith {
         val ended = root.copy(duration = root.duration.end(now()))
         RunResultStateBuilder.closeAsNotEnded(modules.values.toVector.flatMap(_.openRuns))
         modules.values.foreach(_.markConsolidationEnded())
         root = ended
       }
 
-    /** If `change` throws, it must throw before it assigns any field. */
-    private def write(change: => Unit): Unit =
+    private def updateStateWith(change: => Unit): Unit =
       synchronized {
         if (root.complete) {
           throw new IllegalStateException("the consolidation has ended")
@@ -118,3 +120,5 @@ object ConsolidatedTestResultStateBuilder {
       }
   }
 }
+
+private[state] type UpdateConsolidatedTestResultStateWith = (=> Unit) => Unit
