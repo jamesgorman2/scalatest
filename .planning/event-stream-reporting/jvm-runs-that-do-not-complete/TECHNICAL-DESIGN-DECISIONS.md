@@ -20,17 +20,18 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 
 ---
 
-## Where a worker's result does not say which of several tests ran, every one of them that the log does not show is incomplete.
+## Where several tests share one text in a worker's result, every one of them that the log does not show running is incomplete, however many entries have that text.
 
 **Alternatives**
 
+- Setting the entries against the executions that the log shows, and marking a test only for an entry that is left over, shows a test that ran as *not run* where a test that the log shows running did not complete. *Not run* is not a failure, so nothing then tells the user to look at that test.
 - Choosing the first such test in declared order gives a definite answer that can be wrong, and hides that it is a guess.
-- Treating none of them as run shows a test that ran as *not run*, which is not a failure.
+- Treating none of them as run shows a test that ran as *not run*.
 - Splitting Mill's text into a `suiteId` and a test name does not help, because both can contain a full stop.
 
 **Reasoning** Mill's text gives a test's name and, for a nested suite, its `suiteId`, but not its place in the structure, so two tests can share one text. A test that may have run and has no known end is safer shown as aborted, inside a run that is aborted anyway, than as something that a failure kept from starting.
 
-**Costs** A test that never ran can be shown as incomplete, where another test with the same text ran after the log ended. A test that the log shows running takes the first entry with its text, even where its twin completed and it did not.
+**Costs** A test that never ran is shown as incomplete where another test with the same text completed, even if that test completed before the log ended.
 
 **Settled by** [Plan: JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/491).
 

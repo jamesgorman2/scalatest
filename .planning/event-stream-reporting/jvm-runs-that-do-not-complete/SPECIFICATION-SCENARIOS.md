@@ -1,6 +1,6 @@
 # JVM runs that do not complete: scenarios
 
-Part of [SPECIFICATION.md](SPECIFICATION.md), whose § Scope defines the terms and whose § Journeys holds each `J-nnn`.
+Part of [SPECIFICATION.md](SPECIFICATION.md), whose § Scope defines the terms and whose § Journeys holds each `J-nnn`. [SPECIFICATION-COVERAGE.md](SPECIFICATION-COVERAGE.md) gives what each scenario covers.
 
 ## Scenarios
 
@@ -16,10 +16,11 @@ Feature: Outcomes of what a run did not finish
       Then the consolidated output should show "exits" as aborted, with the reason incomplete
 
       Examples: What can leave a test without a reported end
-        | event                       |
-        | the process of its run dies |
-        | `LedgerSuite` aborts        |
-        | its run completes           |
+        | event                                |
+        | the process of its run dies          |
+        | `LedgerSuite` aborts                 |
+        | its run completes                    |
+        | `scalatest/test` ends before its run |
 
     Scenario Outline: S-002 What contains a running test is incomplete after the process dies
       Given `LedgerSuite` is running a test in its scope "at the end of the year"
@@ -36,13 +37,6 @@ Feature: Outcomes of what a run did not finish
       And a test of `AuditSuite` ran
       When the run completes
       Then the consolidated output should show `AuditSuite` as aborted, with the reason incomplete
-
-    Scenario: S-004 A run that has not ended keeps its own reason
-      Given a run of `samples` is running the test "exits"
-      When `scalatest/test` ends before the run
-      Then the consolidated output should show "exits" as aborted, with the reason incomplete
-      And the consolidated output should show the run as aborted, with the reason not ended
-      And the consolidated output should show `samples` as aborted, with the reason not ended
 
     Scenario: S-005 A suite that reports that it aborted keeps its own error
       Given the test "overflows" of `LedgerSuite` is running
@@ -111,9 +105,9 @@ Feature: Test classes in the consolidated output
 
     Scenario: S-011 A test class without a reported suite is shown in order of name among the run's suites
       Given a run of `samples` has finished `LedgerSuite` and then `AuditSuite`
-      And the run has started on `InvoiceSuite`, without reporting a suite of it
+      And the run has started on `samples.InvoiceSuite`, without reporting a suite of it
       When the test worker dies
-      Then the consolidated output should show `AuditSuite`, `InvoiceSuite` and `LedgerSuite` in that run, in that order
+      Then the consolidated output should show `AuditSuite`, `LedgerSuite` and `samples.InvoiceSuite` in that run, in that order
 
     Scenario: S-012 A test class that runs in a wrapper suite is shown only as the wrapper suite
       Given a run of `samples` has started on `LedgerSuite`, which has the annotation `@WrapWith`
@@ -138,6 +132,8 @@ Feature: Test classes in the consolidated output
         | the process of the test worker that took `InvoiceSuite` ends before its run starts       |
         | Mill cannot start the test worker of `InvoiceSuite`                                      |
         | `samples` fails before it starts a test worker, as two of its fork groups share a folder |
+        | the files of the fork group of `InvoiceSuite` cannot be written                          |
+        | an error in Mill's process ends `samples` before the run of its test worker ends         |
 
     Scenario Outline: S-014 A test class that a stopped run did not start on is shown with the reason run stopped
       Given the test worker of `samples` <how it gets its test classes>
@@ -157,6 +153,23 @@ Feature: Test classes in the consolidated output
       When the run completes, with every test of `LedgerSuite` succeeded
       Then the consolidated output should not show `InvoiceSuite`
       And the test command should succeed
+
+  Rule: A test class that cannot be accounted for fails its module
+
+    Scenario: S-034 A test class that cannot be accounted for is named in a failure of its module
+      Given a test worker of `samples` has taken `InvoiceSuite`
+      And the claim files of that test worker cannot be read
+      When the test worker dies before its run starts on `InvoiceSuite`
+      Then the consolidated output should show a failure of `samples` that names `InvoiceSuite`
+      But the consolidated output should not show `InvoiceSuite` as not run
+
+  Rule: A run that ran none of its test classes is shown
+
+    Scenario: S-035 A run that completed without running any of its test classes is shown
+      Given a test worker of `samples` received only `InvoiceSuite`
+      And `InvoiceSuite` has the annotation `@DoNotDiscover`
+      When the run of that test worker completes
+      Then the human-readable output should show the line of that run
 
   Rule: A test class is shown once
 
@@ -214,15 +227,14 @@ Feature: Test classes in the consolidated output
       Then the consolidated output should show the run of `LedgerSuite` as aborted, with the reason process failed
       But the consolidated output should show every test of `InvoiceSuite` as succeeded, in the other run
 
-    Scenario Outline: S-022 What a test worker printed before it died is shown on the most specific node
-      Given the test worker of `samples` has printed `loading the ledger`
-      When the test worker dies <moment>
-      Then the consolidated output should show `loading the ledger` in <node>
+  Rule: What a test worker printed before it died is shown on its run
 
-      Examples: Before the run starts, and after
-        | moment                                                 | node                     |
-        | before its run starts                                  | the failure of `samples` |
-        | after its run starts, before the run starts on a class | the run                  |
+    Scenario: S-022 What a test worker printed as it built a suite is shown on the run
+      Given the run of a test worker of `samples` is building the suite of `LedgerSuite`
+      And the test worker has printed `loading the ledger`
+      When the test worker dies
+      Then the consolidated output should show `loading the ledger` on the run
+      But the consolidated output should not show `loading the ledger` on `LedgerSuite`
 ```
 
 ```gherkin
@@ -235,11 +247,16 @@ Feature: Halting on failure
       Given Priya is running `scalatest/test` on `core.test`, `api.test` and `web.test`, halting on failure
 
     # Test location: replace in mill-plugin/plugin/millTest/src/org/scalatest/mill/HaltOnFailureSpec.scala, Halting on failure / What `scalatest/test` reports after it halts / In a test class that aborted, a test that did not run is shown as aborted
-    Scenario: S-023 In a test class that aborted, a test that did not run is shown with the reason could not start
+    Scenario Outline: S-023 In a test class that aborted, a test that did not run is shown with the reason could not start
       Given `core.test` is running the test class `core.LedgerSpec`
       And the test `closes the ledger` of `core.LedgerSpec` has not started
-      When `core.LedgerSpec` aborts
+      When `core.LedgerSpec` aborts <moment>
       Then the consolidated output should show `closes the ledger` as not run, with the reason could not start
+
+      Examples: An abort that halts the run, and an abort after the run has halted
+        | moment                             |
+        | before any of its tests has failed |
+        | after one of its tests has failed  |
 
     Scenario Outline: S-024 A test class that its own test worker's failure kept from starting is shown with the reason could not start
       Given the test worker of `core.test` has taken the test class `core.StatementSpec`
@@ -247,9 +264,9 @@ Feature: Halting on failure
       Then the consolidated output should show `core.StatementSpec` directly under `core.test` as not run, with the reason could not start
 
       Examples: Failures of the test worker that took the test class
-        | failure                                                                                          |
-        | the test worker dies before its run starts on `core.StatementSpec`                               |
-        | the run passes over `core.StatementSpec`, as its test event log is lost during `core.LedgerSpec` |
+        | failure                                                                                                |
+        | the test worker dies before its run starts on `core.StatementSpec`                                     |
+        | the run does not start on `core.StatementSpec`, as its test event log is lost during `core.LedgerSpec` |
 ```
 
 ```gherkin
@@ -292,18 +309,17 @@ Feature: The run in its test event log
 Feature: What did not complete in the human-readable output
 
   # Test location: replace in dotty/consolidation/src/test/scala/org/scalatest/consolidation/HumanReadableOutcomeSpec.scala, Nodes without an outcome of their own when their suite aborts / A test that had not started when its suite aborted shows `*** NOT RUN ***`, in red
-  Scenario Outline: S-029 A test that is not run is shown in the colour of its reason
+  Scenario Outline: S-029 A test that a failure or a stop kept from starting is orange
     Given the test "exits" of `LedgerSuite` is aborted, with the reason incomplete
     And the test "closes" of `LedgerSuite` is not run, with the reason <reason>
     When the consolidation writes the human-readable output in colour
-    Then the line of "closes" should be <colour>
+    Then the line of "closes" should be orange
     But the line of "exits" should be red
 
-    Examples: Each reason for not run
-      | reason          | colour |
-      | could not start | orange |
-      | run stopped     | orange |
-      | halt on failure | yellow |
+    Examples: Each reason other than halt on failure
+      | reason          |
+      | could not start |
+      | run stopped     |
 
   Scenario Outline: S-030 Everything that could not start is orange
     Given <node> is not run, with the reason could not start
@@ -311,11 +327,15 @@ Feature: What did not complete in the human-readable output
     Then the line of <node> should be orange
 
     Examples: What can be not run, other than a test
-      | node                                              |
-      | the test class `InvoiceSuite`                     |
-      | the nested suite `AuditSuite`                     |
-      | the scope "at the end of the year"                |
-      | the number of tests in the scope that are not run |
+      | node                               |
+      | the test class `InvoiceSuite`      |
+      | the nested suite `AuditSuite`      |
+      | the scope "at the end of the year" |
+
+  Scenario: S-037 The count of the tests in a scope that could not start is orange
+    Given the scope "at the end of the year" is not run, with the reason could not start
+    When the consolidation writes the human-readable output in colour
+    Then the line that counts the tests in the scope should be orange
 
   Scenario Outline: S-033 The human-readable output gives the reason of what did not complete
     Given the test "closes" of `LedgerSuite` is <outcome>, with the reason <reason>
@@ -340,6 +360,13 @@ Feature: Runs in the human-readable output
     When the consolidation writes the human-readable output
     Then the human-readable output should show the run as aborted
     And the human-readable output should show `LedgerSuite` inside the run as aborted
+
+  Scenario: S-036 A completed run whose only test class ran in a wrapper suite does not show its line
+    Given a run of `samples` was assigned only `LedgerSuite`, which has the annotation `@WrapWith`
+    And the run completed the wrapper suite of `LedgerSuite`, `RetryingSuite`
+    When the consolidation writes the human-readable output
+    Then the human-readable output should show `RetryingSuite` directly under `samples`
+    But the human-readable output should not show the line of the run
 ```
 
 ```gherkin
@@ -364,103 +391,3 @@ Feature: Suites, scopes and tests in the JSON output
       | the run of `LedgerSuite`           | aborted | not ended       |
       | the module `samples`               | aborted | not ended       |
 ```
-
-### Existing tests removed
-
-The scenarios above replace what these tests assert.
-
-Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/ConsolidatedSchemaSpec.scala, JSON output validated against consolidated.schema.json / be valid if the consolidation ended while a test was running
-
-Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateSpec.scala, A suite, scope or test / its run never ended / be aborted with cause not ended if it started but has no closing event
-
-Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateSpec.scala, A suite, scope or test / its run never ended / be aborted with cause not ended if only a node below it started
-
-Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateSpec.scala, A suite, scope or test / its run never ended / be not run if it did not start
-
-Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateSpec.scala, A suite, scope or test / its run never ended / be not run if it did not start but another node in its suite did
-
-Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateSpec.scala, A suite, scope or test / its run halted on a failure / be not run for another reason if the failure was that its nested suite aborted
-
-Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateSpec.scala, A suite, scope or test / its run halted on a failure / be not run for another reason if its nested suite aborted after the failure
-
-Test location: remove from mill-plugin/plugin/millTest/src/org/scalatest/mill/TestClassesNotRunSpec.scala, After `scalatest/test` has halted on a failure, the consolidated output / does not show a test class, but shows the failure of its test worker, / if the worker took the class and then died, without an earlier failure
-
-Test location: remove from mill-plugin/plugin/millTest/src/org/scalatest/mill/TestClassesNotRunSpec.scala, After `scalatest/test` has halted on a failure, the consolidated output / does not show a test class, but shows the failure of its test worker, / if the worker had a failure, took the class, and died before it recorded the class as not run
-
-Test location: remove from mill-plugin/plugin/millTest/src/org/scalatest/mill/TestClassesNotRunSpec.scala, After `scalatest/test` has halted on a failure, the consolidated output / does not show a test class, but shows the failure of its test worker, / if the worker takes its test classes one at a time, and did not start the class because it had stopped recording
-
-Test location: remove from mill-plugin/plugin/millTest/src/org/scalatest/mill/TestClassesNotRunSpec.scala, After `scalatest/test` has halted on a failure, the consolidated output / does not show a test class, but shows the failure of its test worker, / if the worker received all its test classes at once, and did not start the class because it had stopped recording
-
-Test location: remove from mill-plugin/plugin/millTest/src/org/scalatest/mill/TestClassesNotRunSpec.scala, Without `--halt-on-failure`, a waiting test class is not shown as not run after its module's only test worker dies
-
-### Journey coverage
-
-These existing tests cover steps of several journeys:
-
-- E-1: `NodeResultStateSpec`, "A suite, scope or test / its run never ended / keep the outcome that its closing event reported"
-- E-2: `RunResultStateBuilderSpec`, "A run / its outcome is decided / be aborted with cause run not ended where it ended without recording how"
-- E-3: `ScalatestTestResultSpec`, "A worker that dies fails scalatest/test / A test calling System.exit(0) fails scalatest/test"
-
-| Journey | Step | Covered by |
-|---|---|---|
-| J-001 | Priya runs the tests of `samples` | S-006, S-009, S-013 |
-| J-001 | The run should be aborted, with the reason process failed | S-021; existing: E-2 |
-| J-001 | The test "opens" should be succeeded | existing: E-1 |
-| J-001 | The test "exits" should be aborted, with the reason incomplete | S-001, S-002, S-003, S-004, S-019, S-029, S-032, S-033 |
-| J-001 | The test "closes" should be not run, with the reason could not start | S-006, S-007, S-009, S-020, S-029, S-030, S-032, S-033 |
-| J-001 | `InvoiceSuite` should be not run, with the reason could not start | S-013, S-015, S-018, S-020, S-024, S-030, S-032 |
-| J-001 | `InvoiceSuite` should be shown directly under `samples` | S-013, S-016, S-017, S-018 |
-| J-001 | The test command should fail | existing: E-3 |
-| J-002 | Priya runs the tests of `samples` | S-010, S-025, S-026 |
-| J-002 | The run should be aborted | S-031; existing: E-2 |
-| J-002 | `LedgerSuite` should be aborted, with the reason incomplete | S-010, S-019 |
-| J-002 | `LedgerSuite` should be shown inside the run | S-010, S-011, S-012, S-031 |
-| J-002 | `InvoiceSuite` should be not run, with the reason could not start | S-013 |
-| J-002 | `InvoiceSuite` should be shown directly under `samples` | S-013 |
-| J-002 | The test command should fail | existing: E-3 |
-| J-003 | Priya runs the tests of `samples` | S-008, S-014, S-027 |
-| J-003 | The run should be stopped | existing: `FrameworkStopSpec`, "A build tool's run with the emitter on / where a test of its first suite requests a stop / closes with RunStopped, carrying the run's duration" |
-| J-003 | The remaining tests of `LedgerSuite` should be not run, with the reason run stopped | S-008, S-009, S-029, S-032, S-033 |
-| J-003 | `InvoiceSuite` should be not run, with the reason run stopped | S-014, S-018, S-027, S-032 |
-| J-003 | `InvoiceSuite` should be shown directly under `samples` | S-014 |
-| J-003 | The test command should fail | existing: `RunReadSideSpec`, "A run whose suites have not failed / have failed where it reported that it stopped" |
-| J-004 | Priya runs the tests of `samples` | S-013, S-022 |
-| J-004 | `samples` should have a failure that holds what the test worker printed | S-022 |
-| J-004 | `LedgerSuite` and `InvoiceSuite` should each be not run, with the reason could not start | S-013 |
-| J-004 | `LedgerSuite` and `InvoiceSuite` should each be shown directly under `samples` | S-013 |
-| J-004 | The test command should fail | existing: `WorkerThatCannotStartSpec`, "A worker that cannot start / A worker that cannot start fails scalatest/test, and the other fork groups' runs are kept" |
-| J-005 | Priya runs the tests of `samples` | S-021 |
-| J-005 | The run of `LedgerSuite` should be aborted, with the reason process failed | S-021 |
-| J-005 | The test "opens" should be succeeded | existing: E-1 |
-| J-005 | The test "exits" should be aborted, with the reason incomplete | S-001 |
-| J-005 | The test "closes" should be not run, with the reason could not start | S-006 |
-| J-005 | Every test of `InvoiceSuite` should be succeeded | S-017, S-021 |
-| J-005 | `InvoiceSuite` should be shown inside the other run | S-017, S-021 |
-| J-005 | The test command should fail | existing: E-3 |
-| J-006 | Priya runs the tests of `samples` | S-005, S-028 |
-| J-006 | `LedgerSuite` should be aborted with the `StackOverflowError` | S-005 |
-| J-006 | The test "opens" should be succeeded | existing: E-1 |
-| J-006 | The test "overflows" should be aborted, with the reason incomplete | S-001 |
-| J-006 | The test "closes" should be not run, with the reason could not start | S-007, S-023 |
-| J-006 | Every test of `InvoiceSuite` should be succeeded | S-028 |
-| J-006 | The test command should fail | existing: `ExecutionNodeFailedSpec`, "A test / have failed where it was aborted" |
-
-### Epic coverage
-
-| Epic requirement | Covered by |
-|---|---|
-| R-194 | S-025, S-026, S-027 |
-| R-130c | S-010, S-012, S-013, S-014, S-015, S-016, S-017, S-018, S-019 |
-| R-188 | S-013, S-014, S-018, S-024 |
-| R-195 | S-010, S-012, S-017, S-019, S-031 |
-| R-105 | S-011 |
-| R-097b | S-022 |
-| R-095a | S-009 |
-| R-186 | S-006, S-007, S-008, S-013, S-014, S-018, S-020, S-023, S-024, S-032, S-033 |
-| R-095b | S-001, S-002, S-003, S-004, S-005, S-010, S-019, S-032, S-033 |
-| R-183 | S-004, S-032 |
-| R-106c | S-030, S-031 |
-| R-144 | S-031 |
-| R-196 | S-029, S-030 |
-| R-102 | S-021, S-031 |
-| R-073 | S-010, S-022 |

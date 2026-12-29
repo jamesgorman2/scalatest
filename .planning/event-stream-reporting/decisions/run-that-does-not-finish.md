@@ -68,9 +68,9 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 - Each run sending its whole intended tree before running anything is impossible under Mill's test queue, where no worker knows which suites it will claim.
 - Showing nothing for a suite no run constructed leaves no record of the classes a process was to run when it dies before reporting them.
 
-**Reasoning** Only a run knows a suite's scopes and tests, and only once it constructs the suite; `scalatest/test` knows every test class before any test starts. A test class that no run ran is therefore shown by name, as *not run* (`../SPECIFICATION.md` R-186). The user must rerun it anyway, so its structure would tell them little.
+**Reasoning** Only a run knows a suite's scopes and tests, and only once it constructs the suite; `scalatest/test` knows every test class before any test starts. A test class that is *not run* is therefore shown by name (`../SPECIFICATION.md` R-186), and the user must rerun it anyway, so its structure would tell them little. A test class that a completed run did not start on is not shown, because ScalaTest chose not to run it, as it does a `@DoNotDiscover` class, and no failure or stop kept it from running.
 
-**Costs** A test class no run reported does not show nested suites, scopes or tests, so a reader cannot tell from the output how many tests were not run. `scalatest/test` must compile a test manifest to supply those classes (`architecture-running-tests.md` "The test manifest is compiled from Mill's test queue and claim files on the JVM…").
+**Costs** A test class that is *not run* does not show nested suites, scopes or tests, so a reader cannot tell from the output how many tests were not run. `scalatest/test` must compile a test manifest to supply those classes (`architecture-running-tests.md` "The test manifest is compiled from Mill's test queue and claim files on the JVM…").
 
 **Settled by**
 
@@ -125,7 +125,7 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 
 ---
 
-## A test class that no run reported as a suite is under a run where that run started on it, and directly under its module where no run did (`../SPECIFICATION.md` R-188, R-195).
+## A test class that no run reported as a suite is under the run that ran it or, where it is *not run*, directly under its module (`../SPECIFICATION.md` R-188, R-195).
 
 **Alternatives**
 
@@ -147,7 +147,7 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 - Deciding what ran from the test event log alone reports as *not run* each test class and test that the worker ran after the log ended.
 - Rebuilding the tests' outcomes from the worker's result gives outcomes without the scopes, messages and captured output that only the test event log holds, in a run that is aborted anyway.
 
-**Reasoning** The worker goes on after its run's test event log has ended, so the worker's result is the only record of what ran after that. What the result names is aborted with reason *incomplete*, because the test event log does not record how it ended, and what the result does not name is *not run* with reason *could not start*.
+**Reasoning** The worker goes on after its run's test event log has ended, so the worker's result is the only record of what ran after that. What the result names, and whose end the test event log does not record, is aborted with reason *incomplete*. What neither the test event log nor the result shows to have run is *not run* with reason *could not start*.
 
 **Costs** A test that succeeded after the test event log ended is shown as aborted. A test class that ran after the log ended, and in which no test completed and no suite aborted, is shown as *not run*, because the worker's result does not name it.
 

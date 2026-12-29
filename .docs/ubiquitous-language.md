@@ -83,12 +83,12 @@ How a node ended. Succeeded, failed, canceled and ignored belong to tests alone;
 _Avoid_: Result, status, verdict
 
 **Not run**:
-The outcome of a module, test class, suite, scope or test that never ran because of a failure or a stop that the consolidated output shows elsewhere. The reason is *halt on failure* if `scalatest/test` or the run had halted on a failure, *could not start* if a module, worker or run failed or a suite above it aborted, and *run stopped* if its run stopped first. A module can have only the reason *halt on failure*. This outcome is never a failure.
+The outcome of a module, test class, suite, scope or test that never ran because of a failure or a stop that the consolidated output shows elsewhere. The reason is the first of these that applies: *halt on failure* if `--halt-on-failure` kept it from starting, and neither the abort of a suite above it nor the end of its run's test event log came first; *could not start* if a failure of its module, worker or run, or the abort of a suite above it, kept it from starting; *run stopped* if a stop of its run did. A module can have only the reason *halt on failure*. This outcome is never a failure.
 _Avoid_: Skipped, withheld, ignored
 _Context_: A module, test class, suite, scope or test of the consolidated output. If none of these reasons applies to a suite, scope or test that never ran, as where its suite ended without running it, its outcome is aborted, with the reason *not run*. An ignored test stays ignored even if the run did not reach it.
 
 **Ran**:
-A suite, scope or test ran if an event that ScalaTest sends to its reporters, including the emitter, reports it, or if a node below it ran. The suite of a test class that a run started on also ran. If the run's test event log is lost, a test class or test that the worker's result names also ran. If a suite did not start because its run had halted on a failure, the suite ran only if one of its own tests ran. The tests of its nested suites do not count. A suite's tests can run before the suite starts, because ScalaTest runs the tests of a path trait early.
+A suite, scope or test ran if an event that ScalaTest sends to its reporters, including the emitter, reports it, if it is the suite of a test class that its run ran, or if a node below it ran. If the run's test event log is lost, a test that is not ignored and that the worker's result names also ran. None of this applies to a suite that did not start because its run had halted on a failure: such a suite ran only if one of its own tests ran, and the tests of its nested suites do not count. A suite's tests can run before the suite starts, because ScalaTest runs the tests of a path trait early.
 _Avoid_: Executed, reported
 _Context_: A node of the test structure; not a run that *ran* an assigned test class
 
