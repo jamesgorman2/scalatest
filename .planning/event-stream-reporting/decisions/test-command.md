@@ -307,7 +307,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 **Alternatives**
 
 - Reporting what was not started as failed names modules in which nothing failed.
-- Reporting it as aborted, as a registered test that never ran for a reason other than `--halt-on-failure` is reported, gives an expected result and an unexpected one the same form.
+- Reporting it as aborted, as a registered test that its own suite skipped is reported, gives an expected result and an unexpected one the same form.
 
 **Reasoning** The user asked for this work not to start, so its absence is expected, and the consolidated output shows that absence without counting it as a failure (`../SPECIFICATION.md` R-186). The failure for which `scalatest/test` halted already fails it (R-137).
 
@@ -348,14 +348,17 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## Under `--halt-on-failure`, a test class that a run passes over after its test event log has ended is not shown as *not run*.
+## Under `--halt-on-failure`, a test class that a run passes over after its test event log has ended is *not run* with reason *could not start*, not *halt on failure*.
 
-**Alternatives** Showing such a class as *not run* needs a record that the class did not start, and once the test event log has ended nothing records which of the classes that the test worker took had run.
+**Alternatives**
 
-**Reasoning** A test class that is named in the claim files or the class list of a test worker that died, and of which the test worker's run recorded nothing, is not shown as *not run* either, for want of the same record.
+- Giving such a class the reason *halt on failure* needs a record that the run passed over it, and once the test event log has ended the run cannot record one.
+- Leaving such a class out of the output leaves only the aborted run to tell the reader that test classes are missing, and the test worker can pass over many before `scalatest/test` halts.
 
-**Costs** The test worker goes on taking test classes until `scalatest/test` halts or none is left, so many classes can be missing from what is shown as *not run*. Only the aborted run tells the reader so.
+**Reasoning** The loss of the test event log aborts the run (`../SPECIFICATION.md` R-102), so such a class is shown as any other test class that the lost log leaves without a record and the worker's result for Mill does not name (`run-that-does-not-finish.md` "Where a run's test event log is lost…").
 
-**Settled by** [`--halt-on-failure` - A test worker stops its run at its first failure](https://github.com/jamesgorman2/scalatest/issues/473).
+**Costs** The reason does not tell the reader that the run passed over the class because of `--halt-on-failure`.
+
+**Settled by** [Plan: JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/491).
 
 ---

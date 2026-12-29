@@ -18,18 +18,23 @@ Part of [ARCHITECTURE.md](ARCHITECTURE.md).
   - A run whose event log has ended writes nothing for a test class that it passes over, whatever stopped the run. The library aborts the run, because the run does not finish (R-102), and the worker ends normally.
   - Only this fork's JVM `Framework` accepts the argument, and only with the runner argument, because it relies on the emitter. `Runner`, and `Framework` on Scala.js and Native, do not accept it.
   - Like the runner argument, it is internal: no caller outside this fork may rely on it (`SPECIFICATION.md` § Scope).
-- **The run's test event log** — carries exactly one run, in the codec's format. The test event log is the internal API between the emitter and the consolidation library. No consumer outside this fork may rely on it. Within one release of this fork, every consumer inside the fork may rely on it: the consolidation library reads every test event log that the release's emitter writes (`SPECIFICATION.md` § Scope; `decisions/event-log-contract.md` "The test event log's format is private to this fork." and "A test event log is read only by the release of this fork that wrote it."). Its events are the consolidator events, `runStarted`, `structure`, `haltedOnFailure`, `testClassNotRun` and `runEnded`, and the ScalaTest events. In order:
+- **The run's test event log** — carries exactly one run, in the codec's format. The test event log is the internal API between the emitter and the consolidation library. No consumer outside this fork may rely on it. Within one release of this fork, every consumer inside the fork may rely on it: the consolidation library reads every test event log that the release's emitter writes (`SPECIFICATION.md` § Scope; `decisions/event-log-contract.md` "The test event log's format is private to this fork." and "A test event log is read only by the release of this fork that wrote it."). Its events are the consolidator events, `runStarted`, `testClassStarting` (not built yet: [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)), `structure`, `haltedOnFailure`, `testClassNotRun` and `runEnded`, and the ScalaTest events. In order:
   1. the `runStarted` event, written before the runner's construction returns, recording that the run exists, with:
      - on the JVM, under `NodeJs` and on Native, its process's PID;
      - on the JVM and Native, its process's start time;
      - under `JsDom`, the ID the run gives itself at construction;
-  2. a `structure` event: when a top-level suite starts running, once ScalaTest's filter is known, that suite's structure after filtering:
-     - the suite, with its node path, name, `suiteId` and class name;
-     - its nested suites, scopes and tests, each with:
-       - its node path, parent, declared position (its place among its siblings in declared order) and name;
-       - for a nested suite, its `suiteId` and class name;
-       - for a scope or test, its label;
-       - for a test, whether ScalaTest's filter says the suite ignores it.
+  2. for each test class that the run starts on (`.docs/ubiquitous-language.md` **Starts on**), these two events, in this order:
+     - a `testClassStarting` event (not built yet: [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)), with the class's fully qualified name. A run that `scalatest/test` starts writes it, on every runtime, just before it builds the class's suite. A run that `Runner` launches does not write it, because `Runner` builds every suite before the first one starts. The write has reached the operating system before the build begins, so the event log contains the event even where building the suite ends the process. The run does not write the event for:
+       - a test class that the run passes over, as after a stop;
+       - a test class for which ScalaTest gives the build tool no task, such as a `@DoNotDiscover` class;
+       - a test class whose loading fails or ends the process, because ScalaTest loads a class before it can build the class's suite;
+     - a `structure` event: when the class's suite, which is a top-level suite, starts running, once ScalaTest's filter is known, that suite's structure after filtering:
+       - the suite, with its node path, name, `suiteId`, class name and the test class that the run built it from (not built yet: [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)), as the `testClassStarting` event names that class. The two class names differ where the test class has the annotation `@WrapWith`, because the suite is then an instance of the wrapper class;
+       - its nested suites, scopes and tests, each with:
+         - its node path, parent, declared position (its place among its siblings in declared order) and name;
+         - for a nested suite, its `suiteId` and class name;
+         - for a scope or test, its label;
+         - for a test, whether ScalaTest's filter says the suite ignores it.
 
      The run sends a further `structure` event for one suite, top-level or nested, where a suite instance starts or an event names a node, in each case `ARCHITECTURE-MODULES.md` § ScalaTest core, Emitter lists. The run writes that `structure` before the first event that needs it. It contains that suite's node, with its parent where it is nested, and all its scopes and tests, which replace those the earlier events gave the suite. It contains none of the suite's nested suites, which keep the structure and place they have. A node path does not change between `structure` events, so a test that a further `structure` moves to another scope keeps its node path;
   3. ScalaTest events, captured output, and what the outputs need that events lack (`research/emission-gap-analysis.md` § Short answer):
@@ -48,13 +53,19 @@ Part of [ARCHITECTURE.md](ARCHITECTURE.md).
   What the run sends:
 
   - `structure` events and ScalaTest events repeat for each top-level suite. The nodes a run registers are the union of the nodes its `structure` events contain. No run sends a whole-run tree before it starts its first suite (`decisions/run-that-does-not-finish.md` "A suite's scopes and tests come from the run, one suite at a time…").
-  - A run given no task does not send a `structure` event. Of the ScalaTest events, such a run sends only those assigned to the run. Such a run sends the `runEnded` event only if the run ends.
+  - A run given no task does not send a `testClassStarting` or `structure` event. Of the ScalaTest events, such a run sends only those assigned to the run. Such a run sends the `runEnded` event only if the run ends.
   - The event log carries only what the consolidated output shows or uses (`decisions/event-log-contract.md` "A test event log carries what the consolidated output shows or uses, not the whole event."). Event log reading receives everything the event log carries without loss or alteration, so that the consolidated output can meet `SPECIFICATION.md` R-011.
   - What a run sends does not depend on the run's reporter configuration, so that the consolidated output does not depend on it either (`SPECIFICATION.md` R-063).
 
   What the library takes:
 
-  - The library takes three facts from the `haltedOnFailure` event: that the run halted on a failure and, from the event's place, what had started by then and which top-level suites had ended by then. `SPECIFICATION.md` § Outcomes and durations decides from these facts and the run's other events whether a suite, scope or test that never ran is *not run* or aborted. The library takes from each `testClassNotRun` event a test class that the run did not run.
+  - The library takes from each `testClassStarting` event a test class that the run started on (not built yet: [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)). A reader of the event log may rely on these facts:
+    - The event comes before every event of the class's suite.
+    - The class's suite is the top-level suite whose `structure` names the class. The library finds the suite by that name, not by the order of the events.
+    - A test class that no top-level suite names is one whose suite the run never reported, as where the process died while the run built the suite, or where the suite's structure could not be read.
+    - A run did not start on a test class that its event log does not name, unless the event log is lost (`.docs/ubiquitous-language.md` **Lost**).
+    - A nested suite has no `testClassStarting` event, even where its class is also one of the module's test classes.
+  - The library takes three facts from the `haltedOnFailure` event: that the run halted on a failure and, from the event's place, what had started by then and which top-level suites had ended by then. `SPECIFICATION.md` § Outcomes and durations decides from these facts and the run's other events whether a suite, scope or test that never ran is *not run* or aborted. The library takes from each `testClassNotRun` event a test class that the run did not start because it had halted on a failure. Only this event gives a test class that a worker took the reason *halt on failure*.
   - The library takes how the run ended from the first closing run event assigned to the run: `RunCompleted`, `RunStopped` or `RunAborted`. Where none arrived, it takes it from the first `runEnded` event. A run whose event stream ends with none of these events does not finish (`.docs/ubiquitous-language.md` **Does not finish**), as where its process dies.
   - The library takes the run's own state from whichever run events arrived (`ARCHITECTURE-MODULES.md` § Consolidation library, Consolidated test result state). A stream with the `runEnded` event but no run events is valid. That run has how it ended and none of the state the run events carry.
 
@@ -77,9 +88,8 @@ Part of [ARCHITECTURE.md](ARCHITECTURE.md).
       - A worker in which no run existed is a process that ended before any run existed in it, except in the three cases below.
         - Where a worker other than its fork group's first finds the group's queue empty, Mill's test queue starts no process for it. Such a worker is not a run.
         - Where `scalatest/test` has halted before a worker starts (`ARCHITECTURE-DATA-FLOW.md`), the worker has no process and no event log file. Such a worker is not a run, and does not give a failure.
-        - Where a worker's future fails or its start throws, `scalatest/test` does both of these once the plugin stops capturing (above):
-          - attaches a failure that names the worker and holds its captured output to the worker's module, with `ModuleResultStateBuilder.addFailure` (§ The Mill plugin and the consolidation library);
-          - gives the library the worker's assigned test classes, which is not built yet ([JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)).
+        - Where a worker's future fails or its start throws, `scalatest/test` attaches a failure that names the worker and holds its captured output to the worker's module, with `ModuleResultStateBuilder.addFailure` (§ The Mill plugin and the consolidation library), once the plugin stops capturing (above).
+      - Where no run existed in a worker that had taken a test class or had been given a class list, `scalatest/test` gives the library those test classes with `ModuleResultStateBuilder.addAssignedWithoutRun` (not built yet: [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)).
   - **Under `JsDom`,** the event log is framed lines in the launcher's stdout file (`decisions/architecture-test-event-log.md` "Under `JsDom`, a run's test event log is framed lines…"). The run writes each event as one line with the window's `console.log`, which jsdom forwards to Node's stdout.
     - A line is an event only if it begins with the frame: the framing prefix and the nonce of this evaluation of `scalatest/test`, both given by the runner argument, and the run's ID from the `runStarted` event. The event follows the frame. Every other line is ordinary output of the process (below).
     - An unterminated last line of the launcher's stdout file that begins with the framing prefix is a torn event. Any other unterminated last line is the process's last line of output (`SPECIFICATION.md` R-097a).
@@ -152,7 +162,11 @@ The caller records a consolidation through three builders, one for each of the r
   - `scalatest/test` starts a module just before it starts the module's test processes, and ends the module once the last of those processes has ended. It ends a module that has no test class to run without starting it, so that module has no start time.
 - `failedToStart(message)` attaches the failure that stopped the module's tests, and ends the module without a start time (R-098e). It throws where the module has started.
 - `endAsNotRun()` ends as *not run* a module whose tests the caller never started. The module then has no start time and no failure. The library, not the caller, gives the reason, *halt on failure* (R-186). The call throws where the module has started or has a failure.
-- `addTestClassesNotRun(classes)`, which is `private[scalatest]`, adds the test classes of the module that are *not run*, before the caller ends the module. The library, not the caller, gives the reason, *halt on failure* (R-186). The call throws where the module has not started.
+- Four operations, each `private[scalatest]`, give the library what it needs to decide which of the module's test classes are *not run*, and with which reason (`ARCHITECTURE-MODULES.md` § Consolidation library, Consolidated test result state). The caller gives facts and does not give a reason. They are not built yet ([JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)). Until they are, the caller decides which test classes `--halt-on-failure` kept from starting and gives them with `addTestClassesNotRun(classes)`, which these operations replace:
+  - `addTestClasses(classes)` adds the module's *planned* test classes: those the module is to run. The caller calls it as soon as it knows them, and before it starts a worker. The module need not have started, so a module that fails before it starts a worker, as where two of its fork groups share a folder, has them too. A module that does not compile, or whose test discovery fails, has none.
+  - `addAssignedWithoutRun(classes)` adds the test classes assigned to a worker in which no run existed, because its process ended before its run started or could not be started. The caller does not call it for a worker that `scalatest/test` did not start because it had halted, or that found its queue empty, because such a worker does not have any assigned test classes.
+  - `addUnreadableAssignment(message)` records that the caller could not find out which test classes were assigned to one worker, and why. The call does not attach a failure.
+  - `workersEnded(halted)` records that the module's last worker has ended and that the caller has given the assigned test classes of every worker. If `halted` is true, `scalatest/test` had halted by then. The library then decides the module's test classes, and attaches to the module any failure that comes from an unreadable assignment. Where the module ends without this call, as after a fatal error, the library decides them as the module ends, as if `halted` were false. A module that ends as *not run* does not show its planned test classes.
 - `noTestsMatched()` records that no tests matched in a module that gives no test result where `scalatest/test` was given a filter argument (`.docs/ubiquitous-language.md` **Filter argument**). The module may have started, and may have runs. The call does not end the module.
 - `addRun(worker)` adds a run, and returns its `RunResultStateBuilder`. The worker is optional: the position of its fork group among the groups the module's `testForkGrouping` gives, and its index within that fork group. The library numbers the module's runs from these two values (`../../mill-plugin/consolidated.schema.json` `$defs/run`, `number`).
   - The Mill plugin takes the position from its own enumeration of the module's `testForkGrouping`. It takes the worker index from the index under which it starts the worker, which Mill's folder name `worker-<i>` carries; a fork group's only worker has index 0.
@@ -169,9 +183,11 @@ The caller records a consolidation through three builders, one for each of the r
 - `add(event)` adds the next event of the run's event stream, as the test event log is decoded.
 - `add(line)` adds the next line captured from the stdout and stderr of the run's processes, in the order the caller read them (R-097a).
 - `addFailure(message)` attaches a failure to the run (R-155). Such failures include the run's event log not being readable, the future of the run's worker failing, and the run's worker running with its output uncaptured (`ARCHITECTURE-MODULES.md` § Mill plugin, Event log reading).
-- `workerEnded(wroteResult)` records, once the run's worker has ended, whether the worker wrote its result for Mill (R-102). It throws where it was already called with the other value.
+- `workerEnded(result)` records, once the run's worker has ended, the result that the worker wrote for Mill, or that it wrote none (R-102). It throws where it was already called with another value. Where the worker's future failed, the caller does not call it, and the library decides the module's test classes as if the worker had not written a result. Giving the library what the result names is not built yet ([JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)). Until it is built, the call takes `true` if the worker wrote a result, and `false` otherwise.
+  - The caller gives each entry of the result as Mill returns it: the fully qualified name of the assigned test class, and Mill's text for the test or suite (`ARCHITECTURE-EXTERNAL-SYSTEMS.md`). The caller gives them for every worker, and does not decide whether the run's event log is lost.
+  - The library uses the entries only where the event log is lost: the run's event stream ended without saying how the run ended, and the worker wrote its result. The entries then say which test classes and tests ran, and nothing else (`SPECIFICATION.md` § Outcomes and durations).
 - `end()` ends the run. The caller calls it once the run's event stream has ended (§ The emitter and the Mill plugin, "Each event" and "The end of a run's event stream") and everything above has been added.
-- `addAssigned(classes)`, which is `private[scalatest]`, adds the test classes the run's process was assigned. The Mill plugin does not call it yet ([JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)). Giving the library the test classes assigned to a process in which no run existed, and those left in a fork group's queue where `scalatest/test` has not halted, is not built yet either (R-095a; [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)).
+- `addAssigned(classes)`, which is `private[scalatest]`, adds the test classes assigned to the run's worker. The caller calls it once the worker has ended, when the worker's claims are final, and before it ends the run. The Mill plugin does not call it yet ([JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)).
 
 ### Read
 
@@ -181,13 +197,12 @@ The caller records a consolidation through three builders, one for each of the r
 - The root, each module and each run give `complete`, which is whether the node has ended. The root's `complete` and `failed` are independent of each other.
 - The root and each module give `attachments`, the failures and output attached to that node. A run gives its `failures` and `output`.
 - The root gives its `modules`, ordered by name, and each module gives its `runs`, in number order.
-- Each run gives the test classes that it recorded, with `testClassNotRun`, as not run by it. Each module gives its test classes that are *not run* (R-186), each with its reason, ordered by class name.
+- Each module gives its test classes that are *not run* (R-186), each with its reason, ordered by class name. It gives none until the library has decided them (`workersEnded`, above), so a caller that reads the state while workers run does not see a waiting test class as *not run*. A run gives each test class that it started on, or that the result of its worker names, as one of its top-level suites.
 
 `scalatest/test` reads the state:
 
 - under `--halt-on-failure`, until it has halted, for whether a module `failed`: after each event that can fail a node, after each test worker's end and after the module's end (`ARCHITECTURE-DATA-FLOW.md`; R-185);
-- once a module's workers have ended, or where the module has no test class to run, for whether the module `failed` and whether it `hasTestResult` (`ARCHITECTURE-MODULES.md` § Mill plugin, `scalatest/test`);
-- once a module's workers have ended and `scalatest/test` has halted, for the test classes that each of the module's runs did not run (`ARCHITECTURE-DATA-FLOW.md`);
+- once a module's workers have ended, or where the module has no test class to run, for whether the module `failed`, whether it `hasTestResult` and whether any of its test classes is *not run* (`ARCHITECTURE-MODULES.md` § Mill plugin, `scalatest/test`);
 - as a module's task ends, for whether the module `failed`, in which case the task fails;
 - where a module's task fails, for whether the module is `complete` and `failed`, which decide where the failure is attached (R-184);
 - where a nested evaluation throws, for the modules that have neither started nor ended (`ARCHITECTURE-DATA-FLOW.md`);
@@ -195,7 +210,7 @@ The caller records a consolidation through three builders, one for each of the r
   - Where every selected module has the outcome `NoTestsMatched` and no failure is attached to the root, `scalatest/test` fails without writing any human-readable or JSON output (R-175, R-176). The root has then not `failed`, because `NoTestsMatched` is not a failing outcome.
   - Otherwise, `scalatest/test` fails where the root `failed` (R-137), or where it could not write a file (R-165). Its failure names the root, where a failure is attached to it, the modules that `failed`, and every file it could not write.
 
-What Mill's test-runner subprocess call returns affects whether `scalatest/test` fails only through whether the worker wrote its result for Mill, which the caller gives to `workerEnded`.
+What Mill's test-runner subprocess call returns affects the consolidation only through `workerEnded`. A test's status in the worker's result is never used.
 
 ### Write
 

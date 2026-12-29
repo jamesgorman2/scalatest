@@ -1,6 +1,6 @@
 # Decisions: a run that does not finish
 
-Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, what the consolidated output holds when a run's process dies or `scalatest/test` is interrupted, and what aborts a run that reported that it completed.
+Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, what the consolidated output holds when a run's process dies, its test event log is lost or `scalatest/test` is interrupted, how what never ran is shown, and what aborts a run that reported that it completed.
 
 ## When a run's process dies, the consolidated output holds everything the run handed to the operating system before it died.
 
@@ -60,7 +60,7 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 
 ---
 
-## A suite's scopes and tests come from the run, one suite at a time as it constructs each, and the test manifest supplies only the test classes no run reported.
+## A suite's scopes and tests come from the run, one suite at a time as it constructs each, and the test manifest supplies only the test classes that no run ran.
 
 **Alternatives**
 
@@ -68,7 +68,7 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 - Each run sending its whole intended tree before running anything is impossible under Mill's test queue, where no worker knows which suites it will claim.
 - Showing nothing for a suite no run constructed leaves no record of the classes a process was to run when it dies before reporting them.
 
-**Reasoning** Only a run knows a suite's scopes and tests, and only once it constructs the suite; `scalatest/test` knows every test class before any test starts. A test class no run reported is therefore shown by name, as not run (`../SPECIFICATION.md` R-095a). The user must rerun it anyway, so its structure would tell them little.
+**Reasoning** Only a run knows a suite's scopes and tests, and only once it constructs the suite; `scalatest/test` knows every test class before any test starts. A test class that no run ran is therefore shown by name, as *not run* (`../SPECIFICATION.md` R-186). The user must rerun it anyway, so its structure would tell them little.
 
 **Costs** A test class no run reported does not show nested suites, scopes or tests, so a reader cannot tell from the output how many tests were not run. `scalatest/test` must compile a test manifest to supply those classes (`architecture-running-tests.md` "The test manifest is compiled from Mill's test queue and claim files on the JVM…").
 
@@ -107,5 +107,50 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 **Costs** A run that reported that it completed, and whose every suite, scope and test has a closing event, is shown as aborted. The consolidation must learn from `scalatest/test` whether each worker wrote its result for Mill.
 
 **Settled by** [Does a completed run whose test worker ends without writing its result fail?](https://github.com/jamesgorman2/scalatest/issues/404).
+
+---
+
+## What a failed module, a dead worker, an aborted suite or a stopped run kept from running is *not run*, and is not a failure (`../SPECIFICATION.md` R-186).
+
+**Alternatives**
+
+- Reporting it as aborted with reason *not run*, as a registered test that its own suite skipped is reported, repeats one failure for every test class, suite, scope and test that the failure kept from running.
+- Reporting everything that never ran as *not run* lets `scalatest/test` pass where a suite ended without running one of its registered tests.
+
+**Reasoning** A module, run or suite above each such node already fails because of what stopped it, so `scalatest/test` fails without the node failing too (`../SPECIFICATION.md` R-046c, R-137). Nothing above a registered test has failed for it where its suite ended without running it, so that test stays aborted with reason *not run* (R-095a).
+
+**Costs** A reader that looks only at which nodes failed does not see that coverage is incomplete.
+
+**Settled by** [Plan: JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/491).
+
+---
+
+## A test class that no run reported as a suite is under a run where that run started on it, and directly under its module where no run did (`../SPECIFICATION.md` R-188, R-195).
+
+**Alternatives**
+
+- Placing every test class that a dead worker was assigned under its run does not tell the class that the process died on from those still waiting, and does not give a place to a class that no worker took.
+- Placing every such class directly under its module separates the class that a process died on from the run that died.
+
+**Reasoning** A process can die while it builds a suite, before ScalaTest reports the suite. Each run therefore reports each test class before it builds the class's suite (`../SPECIFICATION.md` R-194), so the output shows the class that the process died on as aborted, inside the aborted run, and the classes that it never reached as *not run*.
+
+**Costs** The output does not show which worker a test class that is *not run* was assigned to. Every run reports each test class that it starts on, though the report matters only where the run does not then report the suite.
+
+**Settled by** [Plan: JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/491).
+
+---
+
+## Where a run's test event log is lost, the worker's result for Mill decides what ran, but not how it ended (`../SPECIFICATION.md` R-095b).
+
+**Alternatives**
+
+- Deciding what ran from the test event log alone reports as *not run* each test class and test that the worker ran after the log ended.
+- Rebuilding the tests' outcomes from the worker's result gives outcomes without the scopes, messages and captured output that only the test event log holds, in a run that is aborted anyway.
+
+**Reasoning** The worker goes on after its run's test event log has ended, so the worker's result is the only record of what ran after that. What the result names is aborted with reason *incomplete*, because the test event log does not record how it ended, and what the result does not name is *not run* with reason *could not start*.
+
+**Costs** A test that succeeded after the test event log ended is shown as aborted. A test class that ran after the log ended, and in which no test completed and no suite aborted, is shown as *not run*, because the worker's result does not name it.
+
+**Settled by** [Plan: JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/491).
 
 ---
