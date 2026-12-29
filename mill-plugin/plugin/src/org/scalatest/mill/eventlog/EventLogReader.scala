@@ -29,7 +29,7 @@ private[mill] final class EventLogReader(
   import EventLogReader.*
 
   private var state: State = State.NotStarted
-  @volatile private var hasWorkerEnded = false
+  @volatile private var workerHasEnded = false
 
   private val reading: FutureTask[Reading] = new FutureTask(() => read())
   private val thread: Thread = new Thread(reading, threadName(eventLogFile))
@@ -51,7 +51,7 @@ private[mill] final class EventLogReader(
     }
 
   /** Stop waiting for the event log file to appear. A file that exists is still read to its end. */
-  def workerEnded(): Unit = hasWorkerEnded = true
+  def workerEnded(): Unit = workerHasEnded = true
 
   /** Stop a later `start` from starting this reader. */
   def close(): Unit = synchronized { state = State.Closed }
@@ -80,7 +80,7 @@ private[mill] final class EventLogReader(
   @tailrec
   private def awaitEventLogFile(): Boolean = {
     // Read before looking for the file, which the worker may write just before it ends.
-    val ended = hasWorkerEnded
+    val ended = workerHasEnded
     if (eventLogFile.exists)
       true
     else if (ended)
