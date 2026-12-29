@@ -108,14 +108,14 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
         TemporaryFolder.within("module-runner") { moduleDirectory =>
           val threads = new InMemoryBuildThreads
           var sharedHaltOnFirstFailure = SampleHaltOnFirstFailure.disabled
-          var isOtherModuleCreatingQueues = false
+          var otherModuleIsCreatingQueues = false
           var isDraining = false
-          var hasOtherModuleEnded = false
+          var otherModuleHasEnded = false
 
           val otherModule = new InMemoryJvmTestModule(
             InMemoryJvmTestModule.planOf(1),
             { _ =>
-              threads.locked { isOtherModuleCreatingQueues = true }
+              threads.locked { otherModuleIsCreatingQueues = true }
               threads.waitUntil(isDraining)
               Seq(Launch.exiting(WorkerExit.WithResult))
             },
@@ -123,8 +123,8 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
           )
           val failingModule = new StubbedModule(ModuleName("lib.test"), moduleDirectory)({ (module, haltOnFirstFailure) =>
             sharedHaltOnFirstFailure = haltOnFirstFailure
-            threads.start("other module", onEnd = { hasOtherModuleEnded = true })(otherModule.run())
-            threads.waitUntil(isOtherModuleCreatingQueues)
+            threads.start("other module", onEnd = { otherModuleHasEnded = true })(otherModule.run())
+            threads.waitUntil(otherModuleIsCreatingQueues)
             module.start()
             queueTestClassIn(moduleDirectory)
             haltOnFirstFailure.halt()
@@ -133,7 +133,7 @@ final class ModuleRunnerSpec extends AnyWordSpec with should.Matchers {
           })
           val drainThatWaitsForOtherModule = new TestQueueDrain(deleteFile = { _ =>
             threads.locked { isDraining = true }
-            threads.waitUntil(hasOtherModuleEnded)
+            threads.waitUntil(otherModuleHasEnded)
           })
           runAndHaltOnFailure(failingModule, drainThatWaitsForOtherModule, threads)
 

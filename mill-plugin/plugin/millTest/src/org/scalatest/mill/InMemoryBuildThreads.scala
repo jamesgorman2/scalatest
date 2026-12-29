@@ -66,7 +66,7 @@ private[mill] final class InMemoryBuildThreads(timeLimit: FiniteDuration = 30.se
     synchronized {
       notifyAll()
       val deadline = Deadline.now + timeLimit
-      def activeNames: Iterable[String] = isActive.collect { case (thread, isThreadActive) if isThreadActive() => thread.getName } ++ otherActivity
+      def activeNames: Iterable[String] = isActive.collect { case (thread, threadIsActive) if threadIsActive() => thread.getName } ++ otherActivity
       while (activeNames.nonEmpty && !deadline.isOverdue()) wait(deadline.timeLeft.toMillis.max(1))
       val errors = uncaughtErrors ++
         Option.when(activeNames.nonEmpty)(

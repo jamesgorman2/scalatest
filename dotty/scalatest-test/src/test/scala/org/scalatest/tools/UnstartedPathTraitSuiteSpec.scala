@@ -150,7 +150,7 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
 
     def waitUntilBlockedOrEnded(): Unit = waitUntil(isWaiting(lateThread, recordingThread) || !lateThread.isAlive)
 
-    def isRecordingBlocked: Boolean = isWaiting(recordingThread, lateThread)
+    def recordingIsBlocked: Boolean = isWaiting(recordingThread, lateThread)
 
     def join(): Unit = {
       lateThread.join(TimeUnit.SECONDS.toMillis(waitLimitSeconds))
@@ -296,7 +296,7 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
       val distributor = new WaitingDistributor
       val lateStart = new LateStart(distributor)
       val lateSuiteIsReporting = new CountDownLatch(1)
-      val hasOuterSuiteEnded = new AtomicBoolean
+      val outerSuiteHasEnded = new AtomicBoolean
       val nested = new PathFunSpecWithHooks(() => {
         if (lateStart.canStart) {
           lateStart.start()
@@ -311,8 +311,8 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
         onEvent = {
           case _: TestStarting if !lateStart.isOnRecordingThread =>
             lateSuiteIsReporting.countDown()
-            waitUntil(lateStart.isRecordingBlocked || hasOuterSuiteEnded.get)
-          case _: SuiteAborted if lateStart.isOnRecordingThread => hasOuterSuiteEnded.set(true)
+            waitUntil(lateStart.recordingIsBlocked || outerSuiteHasEnded.get)
+          case _: SuiteAborted if lateStart.isOnRecordingThread => outerSuiteHasEnded.set(true)
           case _ => ()
         }
       )
@@ -325,20 +325,20 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
     "the event log shows one execution of the suite" in {
       val distributor = new WaitingDistributor
       val lateStart = new LateStart(distributor)
-      val hasLateRunStarted = new CountDownLatch(1)
+      val lateRunHasStarted = new CountDownLatch(1)
       // The late run creates its reporter before it registers its start, so it registers its start only after the emitter
       // has recorded the SuiteStarting event.
       val nested = new PathFunSpecWithHooks(
         onSuiteNameRead = () => {
           if (lateStart.canStart) {
             lateStart.start()
-            hasLateRunStarted.await(waitLimitSeconds, TimeUnit.SECONDS)
+            lateRunHasStarted.await(waitLimitSeconds, TimeUnit.SECONDS)
           }
         },
         onReporterCreated = () => {
           if (!lateStart.isOnRecordingThread) {
-            hasLateRunStarted.countDown()
-            waitUntil(lateStart.isRecordingBlocked)
+            lateRunHasStarted.countDown()
+            waitUntil(lateStart.recordingIsBlocked)
           }
         }
       )
@@ -347,12 +347,12 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
     }
 
     "the event log does not record an event that was sent before the emitter recorded the results, but not yet written" in {
-      val isEventBeingEncoded = new CountDownLatch(1)
-      val haveResultsBeenRecorded = new CountDownLatch(1)
+      val eventIsBeingEncoded = new CountDownLatch(1)
+      val resultsHaveBeenRecorded = new CountDownLatch(1)
       val slowToEncode = new IllegalStateException {
         override def getMessage: String = {
-          isEventBeingEncoded.countDown()
-          haveResultsBeenRecorded.await(waitLimitSeconds, TimeUnit.SECONDS)
+          eventIsBeingEncoded.countDown()
+          resultsHaveBeenRecorded.await(waitLimitSeconds, TimeUnit.SECONDS)
           "aborts late"
         }
       }
@@ -366,14 +366,14 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
         nested,
         beforeAbort = () => {
           sender.start()
-          isEventBeingEncoded.await(waitLimitSeconds, TimeUnit.SECONDS)
+          eventIsBeingEncoded.await(waitLimitSeconds, TimeUnit.SECONDS)
         }
       )
       val run = runOf(
         outer,
         distributor = _ => Some(distributor),
         afterSuite = () => {
-          haveResultsBeenRecorded.countDown()
+          resultsHaveBeenRecorded.countDown()
           sender.join(TimeUnit.SECONDS.toMillis(waitLimitSeconds))
         }
       )
@@ -384,25 +384,25 @@ final class UnstartedPathTraitSuiteSpec extends AnyFreeSpec with Matchers {
 
   "A run of a path-trait suite does not wait for another run of the same instance if the emitter is off" in {
     val suite = new FailingPathFunSpec
-    val hasSecondRunEnded = new AtomicBoolean
+    val secondRunHasEnded = new AtomicBoolean
     val secondRun = new Thread(() => {
       suite.run(None, Args(new RecordingReporter))
-      hasSecondRunEnded.set(true)
+      secondRunHasEnded.set(true)
     })
-    val hadSecondRunEndedDuringFirst = new AtomicBoolean
+    val secondRunEndedDuringFirst = new AtomicBoolean
     val reporter = new Reporter {
       def apply(event: Event): Unit = {
         event match {
           case _: TestStarting if secondRun.getState == Thread.State.NEW =>
             secondRun.start()
             secondRun.join(TimeUnit.SECONDS.toMillis(waitLimitSeconds))
-            hadSecondRunEndedDuringFirst.set(hasSecondRunEnded.get)
+            secondRunEndedDuringFirst.set(secondRunHasEnded.get)
           case _ => ()
         }
       }
     }
     run(suite, Args(reporter), None)
-    hadSecondRunEndedDuringFirst.get shouldBe true
+    secondRunEndedDuringFirst.get shouldBe true
   }
 
   "A nested path-trait suite that does not start" - {

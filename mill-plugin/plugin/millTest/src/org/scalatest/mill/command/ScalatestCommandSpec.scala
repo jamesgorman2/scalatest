@@ -98,7 +98,7 @@ final class ScalatestCommandSpec extends AnyFreeSpec with should.Matchers {
             // Mill itself continues after a failure here, so only `scalatest/test` can stop the tests of `core.test` from starting.
             build.run(command, keepGoing = true, threads = 1)
 
-            if (!build.hasRunAppTestsCompile) fail("app.test.compile did not run")
+            if (!build.appTestsCompileHasRun) fail("app.test.compile did not run")
             build.testsRun shouldBe empty
           }
         }
@@ -254,12 +254,12 @@ private final class BuildWhoseCoreTestsCompileThrows(workspace: os.Path, thrown:
 
 private final class BuildWhoseAppTestsDoNotCompile(workspace: os.Path) extends SampleBuild(workspace) {
 
-  @volatile var hasRunAppTestsCompile: Boolean = false
+  @volatile var appTestsCompileHasRun: Boolean = false
 
   object app extends SampleModule {
     object test extends SampleTests {
       override def compile: T[CompilationResult] = Task {
-        hasRunAppTestsCompile = true
+        appTestsCompileHasRun = true
         Result.Failure("Compilation failed")
       }
     }

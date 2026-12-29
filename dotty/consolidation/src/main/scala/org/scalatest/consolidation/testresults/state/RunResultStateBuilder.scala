@@ -196,7 +196,7 @@ object RunResultStateBuilder {
       ending match {
         case None                                                                      => Some(AbortCause.RunNotEnded)
         case Some(RunOutcome.Completed) if workerEnd.contains(WorkerEnd.WithoutResult) => Some(AbortCause.NoWorkerResult)
-        case Some(RunOutcome.Completed) if suites.hasNodeNotClosed                     => Some(AbortCause.NodeNotClosed)
+        case Some(RunOutcome.Completed) if suites.containsUnclosedNode                 => Some(AbortCause.NodeNotClosed)
         case Some(_)                                                                   => None
       }
   }

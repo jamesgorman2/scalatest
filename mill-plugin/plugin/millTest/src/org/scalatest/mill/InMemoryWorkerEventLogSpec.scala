@@ -48,17 +48,17 @@ final class InMemoryWorkerEventLogSpec extends AnyFreeSpec with should.Matchers 
       val module = consolidation.module(ModuleName("core.test"))
       val suite = new SuiteEventLog("core.LedgerSpec", Seq("balances"))
       val eventLog = new InMemoryWorkerEventLog(new InMemoryBuildThreads)
-      @volatile var isFailureHandled = false
+      @volatile var failureIsHandled = false
       def addEvent(run: RunResultStateBuilder, event: RunEvent): Unit = {
         run.add(event)
-        if (event.canFailNode) isFailureHandled = true
+        if (event.canFailNode) failureIsHandled = true
       }
 
       readerFailureAfter(eventLog, () => module.addRun(None), addEvent) {
         eventLog.write(EventLogs.runStarted, suite.structure, suite.suiteStarting(1), suite.testStarting("balances")(2))
         consolidation.state.modules.flatMap(_.runs).flatMap(_.suites).map(_.failed) shouldBe Seq(false)
         eventLog.write(suite.testFailed("balances", "out by one")(3))
-        isFailureHandled shouldBe true
+        failureIsHandled shouldBe true
       } shouldBe None
     }
 

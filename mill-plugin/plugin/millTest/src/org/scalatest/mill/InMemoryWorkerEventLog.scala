@@ -12,11 +12,11 @@ private[mill] final class InMemoryWorkerEventLog(threads: InMemoryBuildThreads) 
 
   private val file: InMemoryEventLogFile = InMemoryEventLogFile()
 
-  private var hasReaderCaughtUp: Boolean = true
+  private var readerHasCaughtUp: Boolean = true
 
-  private var isReaderPaused: Boolean = false
+  private var readerIsPaused: Boolean = false
 
-  private var hasReaderEnded: Boolean = false
+  private var readerHasEnded: Boolean = false
 
   def name: String = file.name
 
@@ -31,7 +31,7 @@ private[mill] final class InMemoryWorkerEventLog(threads: InMemoryBuildThreads) 
   def write(lines: String*): Unit = {
     threads.locked {
       file.append(lines.map(_ + "\n").mkString)
-      hasReaderCaughtUp = false
+      readerHasCaughtUp = false
     }
     awaitReader()
   }
@@ -41,11 +41,11 @@ private[mill] final class InMemoryWorkerEventLog(threads: InMemoryBuildThreads) 
    * `scalatest/test`, which reads the log only at intervals.
    */
   def withReaderPaused(body: => Unit): Unit = {
-    threads.locked { isReaderPaused = true }
+    threads.locked { readerIsPaused = true }
     try {
       body
     } finally {
-      threads.locked { isReaderPaused = false }
+      threads.locked { readerIsPaused = false }
     }
     awaitReader()
   }
@@ -70,17 +70,17 @@ private[mill] final class InMemoryWorkerEventLog(threads: InMemoryBuildThreads) 
   def open(): EventLogInput = new Input(file.open())
 
   private def awaitReader(): Unit =
-    threads.awaitIdle(otherActivity = Option.unless(hasReaderCaughtUp || isReaderPaused || hasReaderEnded)(s"the reader of $name"))
+    threads.awaitIdle(otherActivity = Option.unless(readerHasCaughtUp || readerIsPaused || readerHasEnded)(s"the reader of $name"))
 
-  private def recordReaderEnded(): Unit = threads.locked { hasReaderEnded = true }
+  private def recordReaderEnded(): Unit = threads.locked { readerHasEnded = true }
 
   private final class Input(input: EventLogInput) extends EventLogInput {
 
     // The reader asks for more bytes only after it has recorded every line that it has read.
     def readAvailable(): Array[Byte] =
       threads.locked {
-        val bytes = if (isReaderPaused) Array.empty[Byte] else input.readAvailable()
-        if (bytes.isEmpty && !isReaderPaused) hasReaderCaughtUp = true
+        val bytes = if (readerIsPaused) Array.empty[Byte] else input.readAvailable()
+        if (bytes.isEmpty && !readerIsPaused) readerHasCaughtUp = true
         bytes
       }
 
