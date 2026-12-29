@@ -2,43 +2,6 @@
 
 No feature is released before the epic is complete. Behaviour a feature leaves to a later one is undefined until that later feature, and a feature specifies it only where its own acceptance criteria need it.
 
-## 8. JVM runs that do not complete
-
-When a JVM worker dies, the consolidated output still contains everything the run handed to the operating system:
-
-- every scope and test a constructed suite registered shown; the test that ended the process shown;
-- the output captured from the streams of a worker that dies before its first task, or before any run exists in it, attached to the most specific node that can be identified (R-097b);
-- `scalatest/test` compiles each module's test manifest from Mill's queue and claim files, and does not write a file of its own;
-- `scalatest/test` gives the library the assigned test classes of each run's worker and of each worker in which no run existed, tied to the worker by its `processFolder`. A worker's assigned test classes are those its claim files name or, where the module sets `testBatchFrameworkTasks`, the class list `scalatest/test` gave the worker;
-- each test class assigned to a run that did not finish, or to a worker in which no run existed, and not reported as a suite by any run, shown once by class name;
-- test classes left in a fork group's queue when its last worker ended, where `scalatest/test` has not halted, shown as not run;
-- each test class a stopped run's worker claimed, and that no run reported as a suite, shown once by class name, as where the worker goes on claiming classes from Mill's test queue after a suite stopped its run. Where the run instead halted on a failure, such a class is already *not run* (R-186);
-- each node that never started, because its module or worker failed before starting it, given the outcome *not run* with reason *could not start*, which is not itself a failure. This widens *not run* beyond what did not start because `scalatest/test` had halted (`SPECIFICATION.md` § Outcomes and durations), and replaces today's outcome of aborted with reason *not run* (R-095a). The module or worker keeps its own failure;
-- each node that started and did not finish reported as *incomplete*.
-
-Builds on features 2 and 3, and on [Failed nodes](https://github.com/jamesgorman2/scalatest/issues/390). Failed nodes aborts a run that does not finish, with reason *process failed*. Failed nodes also aborts each suite, scope and test that ran in a run that does not finish and has no closing event.
-
-Enables:
-
-- `SPECIFICATION.md` R-102 (a run that loses one of its processes), R-095a (suites, scopes and tests of a run that does not finish; test classes no run reported; test classes a stopped run never ran), R-130c and R-105 (test classes no run reported), R-106c (on a run that does not finish), R-073, R-097b (a process that ended before any run existed in it), R-144 (a run whose worker died)
-- `ARCHITECTURE-MODULES.md` § Consolidation library (Consolidated test result state: a run that loses one of its processes; R-095a's test classes that no run reported), `ARCHITECTURE-MODULES.md` § Mill plugin (`scalatest/test`: compiles each module's test manifest; Test manifest, on the JVM), `ARCHITECTURE-APIS.md` § The emitter and the Mill plugin (a `processFolder` without an event log file is a worker in which no run existed), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Record: `RunResultStateBuilder.addAssigned`, for the test classes a run's process was assigned; the test classes assigned to a process that ended before any run existed in it, and those left in a fork group's queue where `scalatest/test` has not halted), `ARCHITECTURE-DATA-FLOW.md` (the module's test classes, on the JVM; failure path)
-
-Settles:
-
-- Whether a suite that has no events, and that a run was to execute, is written inside that run's node or as a child of its module (R-095a). A test class that no worker took is a child of its module (`ARCHITECTURE-MODULES.md` § Consolidation library, Consolidated test result state).
-- How *incomplete* is reported, and which of today's aborted nodes it covers.
-- Whether an assigned test class that a ScalaTest argument such as `-m` or `-w` keeps from running counts as scheduled to be run, and so is shown as not run (R-095a).
-- How a module records the output captured from the stdout and stderr of a process that ended before any run existed in it (R-097b).
-- The reason, if any, that an unfinished run's suites, scopes and tests that ran and have no closing event carry (R-095b aborts them and does not state a reason; R-102 gives the run *process failed*, and R-095a gives registered suites, scopes and tests that have no events *not run*).
-
-Risks:
-
-- `decisions/architecture-running-tests.md` "The test manifest is compiled from Mill's test queue and claim files on the JVM…" (Costs: Mill's `@internal` queue and claim layout; on Windows, one class claimed by two workers, `research/emitter-plugin-spike.md` § 2, and claim files that lack a class that a worker took and did not log before it died)
-- `decisions/run-that-does-not-finish.md` "A suite's scopes and tests come from the run, one suite at a time…" (Costs) and "When a run's process dies, the consolidated output holds everything the run handed to the operating system before it died." (Costs)
-- `research/emitter-plugin-spike.md` § 4 (Mill reports `out.json does not exist` for a dead worker)
-- `research/jvm-file-channel.md` § 8 (a worker killed between tasks or with classes queued, not run)
-- `research/mill-command-lifetime.md` § 5 (after Ctrl-C the command's body does not regain control)
-
 ## 9. Progress output on Mill's console
 
 Progress output is written while the runs execute, as new data reaches it. It reports a summary of the number of suites and tests expected to run and how many of each have ended so far, by outcome, always with the most recent values. Progress output is written:
@@ -48,7 +11,7 @@ Progress output is written while the runs execute, as new data reaches it. It re
 
 The plugin has `P` in its arguments and in the `Scalatest` builder, but its parser and writers are stubs until this feature is built. The plugin's `ProgressWriters`, which `scalatest/test` gives the consolidated test result state after each module's tests, is the seam for this feature's writers.
 
-Builds on features 5, 8 and 16.
+Builds on features 5 and 16, and on [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490).
 
 Enables:
 
@@ -97,9 +60,9 @@ Risks:
 - core's structure wrapper, emitter and encoder on Scala.js; the `runStarted` event carries the VM's PID; the test event log is the module's one event log file, named by the runner argument and written with Node's synchronous `fs`;
 - the plugin's Scala.js launcher (a C program in a job object on Windows, built by the plugin's Mill build and shipped in its jar; a `/bin/sh` script that `exec`s on Linux and macOS) swapped into `jsEnvConfig` in the plugin's own evaluation of the module's test task;
 - the launcher's header gives each VM's PID and start time, ending the run's stream on the VM's exit and tying its stdout and stderr files to the run; a VM that dies before any run exists in it is shown as R-097b states;
-- the module's test manifest: the test classes `scalatest/test` learns before it evaluates the module's test task and keeps in memory, all assigned to the module's one process and shown as feature 8 shows a JVM worker's.
+- the module's test manifest: the test classes `scalatest/test` learns before it evaluates the module's test task and keeps in memory, all assigned to the module's one process and shown as [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490) shows a JVM worker's.
 
-Builds on features 5 and 8.
+Builds on feature 5, and on [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490).
 
 Enables:
 
@@ -155,7 +118,7 @@ Risks:
 - the module's test manifest, as feature 11;
 - a binary that crashes fails `scalatest/test`, though Mill's own task passes it.
 
-Builds on features 8 and 11.
+Builds on feature 11, and on [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490).
 
 Enables:
 

@@ -40,7 +40,7 @@ Once the consolidation has ended, where every selected module has the outcome `N
   - it swaps in the module's launcher: on Scala.js the value of `jsEnvConfig` becomes a copy whose `executable` is the launcher, and on Native the value of `nativeLink` becomes the launcher;
   - the value of `testReportXml` becomes `None`, so that Mill's test body does not write a JUnit XML report into the module directory (`SPECIFICATION.md` R-047).
 
-Before it starts any of a module's test processes, `scalatest/test` knows the module's test classes, from which it is later to compile the test manifest (`ARCHITECTURE-MODULES.md` § Mill plugin; `ROADMAP.md` feature 8):
+Before it starts any of a module's test processes, `scalatest/test` knows the module's test classes, from which it is later to compile the test manifest (`ARCHITECTURE-MODULES.md` § Mill plugin; [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)):
 
 - on the JVM:
   - for a module that does not set `testBatchFrameworkTasks`, as the queue it lays out for each fork group from its own discovery, which does not start any test;
@@ -157,7 +157,7 @@ flowchart LR
   OCAP -- "output for a module or the root, from Start until the consolidation ends" --> LIB
   OCAP -- "output neither captured nor dropped" --> CON
   CMD -- "module selectors, each run's module and worker, whether each worker wrote its result, failures for each run, output and failures for each module, modules not started, modules in which no tests matched, failures for the root, Mill's name and version, a clock, when each module and the consolidation start and end" --> LIB
-  CMD -. "feature 8: test classes each process was assigned, test classes left in a queue" .-> LIB
+  CMD -. "not built yet: test classes each process was assigned, test classes left in a queue" .-> LIB
   LIB -- "halt on failure: which events can fail a node, and that a module has failed" --> CMD
   NT -- "halt on failure: that a task of the second nested evaluation failed, through Mill's prompt" --> CMD
   CMD -- "halt on failure: deletes the unclaimed class files; the argument that makes a worker halt" --> TASK
@@ -177,11 +177,11 @@ flowchart LR
 - Failure path: a process that dies.
   - The run's test event log contains everything the emitter had handed to the operating system, and event log reading decodes every whole line of it into the run's event stream (`SPECIFICATION.md` R-073).
   - Where the run's event stream ends with neither a closing run event nor a `runEnded` event, the run does not finish. Where it ends after one that says the run completed, the run is aborted because its worker wrote no result for Mill (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin, "What the library takes"; `SPECIFICATION.md` § An aborted run).
-  - Each top-level suite's structure, its nested suites' structures included, arrives as the suite starts. When the process dies, the library therefore knows every scope and test that the first-constructed instance of each started suite, and of each suite that suite nests, registered (`SPECIFICATION.md` R-095a). The library does not know a scope or test that only a further `structure` event would have added. A top-level suite that the run never started sent nothing, so the library is to know only that suite's class, from the module's test manifest (`ROADMAP.md` feature 8).
+  - Each top-level suite's structure, its nested suites' structures included, arrives as the suite starts. When the process dies, the library therefore knows every scope and test that the first-constructed instance of each started suite, and of each suite that suite nests, registered (`SPECIFICATION.md` R-095a). The library does not know a scope or test that only a further `structure` event would have added. A top-level suite that the run never started sent nothing, so the library is to know only that suite's class, from the module's test manifest ([JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)).
   - What the process wrote to stdout and stderr still reaches the library through process capture.
   - A process that dies before any run exists in it writes nothing to a test event log; the plugin attaches to the process's module a failure that holds the output captured from its streams (R-097b).
-  - Reporting each class the dead worker was assigned that no run reported, from the test manifest (`ARCHITECTURE-MODULES.md` § Mill plugin, Test manifest), is not built yet (`ROADMAP.md` feature 8). On the JVM:
+  - Reporting each class the dead worker was assigned that no run reported, from the test manifest (`ARCHITECTURE-MODULES.md` § Mill plugin, Test manifest), is not built yet ([JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)). On the JVM:
     - a queue worker claims one class at a time, so a worker whose run had not stopped has at most one such class, the last one it claimed before it died;
     - a queue worker whose run had stopped can have several such classes, because it went on claiming classes without running them. A class that its run recorded as not run is *not run* (above), and is not such a class;
     - a batch worker was assigned the class list `scalatest/test` gave it, so every class in that list that no run reported is such a class.
-  - Except where `scalatest/test` has halted (above), each class that no worker claimed stays in its fork group's queue, and is to be reported as not run (`SPECIFICATION.md` R-095a; `ROADMAP.md` feature 8). A module that sets `testBatchFrameworkTasks` does not leave any class in a queue.
+  - Except where `scalatest/test` has halted (above), each class that no worker claimed stays in its fork group's queue, and is to be reported as not run (`SPECIFICATION.md` R-095a; [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)). A module that sets `testBatchFrameworkTasks` does not leave any class in a queue.

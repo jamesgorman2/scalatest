@@ -99,7 +99,7 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 
 **Alternatives**
 
-- Treating a run whose worker ends without writing the worker's result for Mill, after the run reported that it completed, as a run that loses one of its processes fails no node until `../ROADMAP.md` § "8. JVM runs that do not complete" is built. Until then, `scalatest/test` passes although the worker died.
+- Treating a run whose worker ends without writing the worker's result for Mill, after the run reported that it completed, as a run that loses one of its processes fails no node until [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490) is built. Until then, `scalatest/test` passes although the worker died.
 - Failing `scalatest/test` directly for a worker that dies fails it where no node has failed, so the output shows nothing that failed.
 
 **Reasoning** A worker that ends without writing its result for Mill has died. A run that reported that it completed before its worker died is therefore treated like a run that does not finish, and is aborted with reason *process failed*. The run's node then fails `scalatest/test`, as any failed node does.

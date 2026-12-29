@@ -79,7 +79,7 @@ Part of [ARCHITECTURE.md](ARCHITECTURE.md).
         - Where `scalatest/test` has halted before a worker starts (`ARCHITECTURE-DATA-FLOW.md`), the worker has no process and no event log file. Such a worker is not a run, and does not give a failure.
         - Where a worker's future fails or its start throws, `scalatest/test` does both of these once the plugin stops capturing (above):
           - attaches a failure that names the worker and holds its captured output to the worker's module, with `ModuleResultStateBuilder.addFailure` (§ The Mill plugin and the consolidation library);
-          - gives the library the worker's assigned test classes, which is not built yet (`ROADMAP.md` feature 8).
+          - gives the library the worker's assigned test classes, which is not built yet ([JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)).
   - **Under `JsDom`,** the event log is framed lines in the launcher's stdout file (`decisions/architecture-test-event-log.md` "Under `JsDom`, a run's test event log is framed lines…"). The run writes each event as one line with the window's `console.log`, which jsdom forwards to Node's stdout.
     - A line is an event only if it begins with the frame: the framing prefix and the nonce of this evaluation of `scalatest/test`, both given by the runner argument, and the run's ID from the `runStarted` event. The event follows the frame. Every other line is ordinary output of the process (below).
     - An unterminated last line of the launcher's stdout file that begins with the framing prefix is a torn event. Any other unterminated last line is the process's last line of output (`SPECIFICATION.md` R-097a).
@@ -171,7 +171,7 @@ The caller records a consolidation through three builders, one for each of the r
 - `addFailure(message)` attaches a failure to the run (R-155). Such failures include the run's event log not being readable, the future of the run's worker failing, and the run's worker running with its output uncaptured (`ARCHITECTURE-MODULES.md` § Mill plugin, Event log reading).
 - `workerEnded(wroteResult)` records, once the run's worker has ended, whether the worker wrote its result for Mill (R-102). It throws where it was already called with the other value.
 - `end()` ends the run. The caller calls it once the run's event stream has ended (§ The emitter and the Mill plugin, "Each event" and "The end of a run's event stream") and everything above has been added.
-- `addAssigned(classes)`, which is `private[scalatest]`, adds the test classes the run's process was assigned. The Mill plugin does not call it yet (`ROADMAP.md` feature 8). Giving the library the test classes assigned to a process in which no run existed, and those left in a fork group's queue where `scalatest/test` has not halted, is not built yet either (R-095a; `ROADMAP.md` feature 8).
+- `addAssigned(classes)`, which is `private[scalatest]`, adds the test classes the run's process was assigned. The Mill plugin does not call it yet ([JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)). Giving the library the test classes assigned to a process in which no run existed, and those left in a fork group's queue where `scalatest/test` has not halted, is not built yet either (R-095a; [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)).
 
 ### Read
 
