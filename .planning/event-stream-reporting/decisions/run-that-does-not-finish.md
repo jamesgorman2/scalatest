@@ -1,6 +1,6 @@
 # Decisions: a run that does not finish
 
-Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, what the consolidated output holds when a run's process dies, its test event log is lost or `scalatest/test` is interrupted, how what never ran is shown, and what aborts a run that reported that it completed.
+Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, what the consolidated output holds when a run's process dies, its test event log is lost or `scalatest/test` is interrupted, how the output shows what never ran, and what aborts a run that reported that it completed.
 
 ## When a run's process dies, the consolidated output holds everything the run handed to the operating system before it died.
 
@@ -114,7 +114,7 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 
 **Alternatives**
 
-- Reporting it as aborted with reason *not run*, as a registered test that its own suite skipped is reported, repeats one failure for every test class, suite, scope and test that the failure kept from running.
+- Reporting it as aborted with reason *not run*, which is how a registered test that its own suite skipped is reported, repeats one failure for every test class, suite, scope and test that the failure kept from running.
 - Reporting everything that never ran as *not run* lets `scalatest/test` pass where a suite ended without running one of its registered tests.
 
 **Reasoning** A module, run or suite above each such node already fails because of what stopped it, so `scalatest/test` fails without the node failing too (`../SPECIFICATION.md` R-046c, R-137). Nothing above a registered test has failed for it where its suite ended without running it, so that test stays aborted with reason *not run* (R-095a).
@@ -129,7 +129,7 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 
 **Alternatives**
 
-- Placing every test class that a dead worker was assigned under its run does not tell the class that the process died on from those still waiting, and does not give a place to a class that no worker took.
+- Placing every test class that was assigned to a dead worker under that worker's run does not tell the class that the process died on from those still waiting, and does not give a place to a class that no worker took.
 - Placing every such class directly under its module separates the class that a process died on from the run that died.
 
 **Reasoning** A process can die while it builds a suite, before ScalaTest reports the suite. Each run therefore reports each test class before it builds the class's suite (`../SPECIFICATION.md` R-194), so the output shows the class that the process died on as aborted, inside the aborted run, and the classes that it never reached as *not run*.
@@ -147,7 +147,7 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 - Deciding what ran from the test event log alone reports as *not run* each test class and test that the worker ran after the log ended.
 - Rebuilding the tests' outcomes from the worker's result gives outcomes without the scopes, messages and captured output that only the test event log holds, in a run that is aborted anyway.
 
-**Reasoning** The worker goes on after its run's test event log has ended, so the worker's result is the only record of what ran after that. What the result names, and whose end the test event log does not record, is aborted with reason *incomplete*. What neither the test event log nor the result shows to have run is *not run* with reason *could not start*.
+**Reasoning** The worker goes on after its run's test event log has ended, so the worker's result is the only record of what ran after that. Anything that the result names, and whose end the test event log does not record, is aborted with reason *incomplete*. Anything that neither the test event log nor the result shows to have run is *not run* with reason *could not start*.
 
 **Costs** A test that succeeded after the test event log ended is shown as aborted. A test class that ran after the log ended, and in which no test completed and no suite aborted, is shown as *not run*, because the worker's result does not name it.
 

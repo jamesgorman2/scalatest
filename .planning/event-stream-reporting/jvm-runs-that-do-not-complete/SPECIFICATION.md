@@ -4,7 +4,7 @@ Scale: feature.
 
 ## Summary
 
-When a test worker dies or cannot start, or its run stops, the consolidated output does not show every test class and test that this affected. A developer cannot tell which test class ended its process as its suite was being built, or which test classes never ran. A test that never ran because of another failure is shown as a failure of its own. This feature shows what was running as *incomplete* and what a failure or a stop kept from running as *not run*, so that only the cause is shown as a failure.
+When a test worker dies or cannot start, or its run stops, the consolidated output does not show every test class and test that this affected. A developer cannot tell which test class ended the test worker's process while the class's suite was being built, or which test classes never ran. A test that never ran because of another failure is shown as a failure of its own. This feature shows what was running as *incomplete* and what a failure or a stop kept from running as *not run*, so that only the cause is shown as a failure.
 
 ## Plan
 
@@ -22,12 +22,12 @@ These terms are used throughout:
 
 - A *test worker* is a JVM process that Mill starts to run some of a module's test classes. A test worker hosts at most one run.
 - A test worker *dies* where its process ends without giving Mill the worker's result.
-- The *worker's result* is what a test worker gives Mill as it ends normally. It identifies each test that completed by its test class, its name and, for a test of a nested suite, that suite's `suiteId`. It identifies each suite that aborted by its test class. The worker's result *names* every test that it can mean, so where it does not tell several tests apart, it names all of them.
+- The *worker's result* is what a test worker gives Mill as it ends normally. It identifies each test that completed by its test class, its name and, for a test of a nested suite, that suite's `suiteId`. It identifies each suite that aborted by its test class. Where the worker's result does not tell several tests apart, it *names* all of them.
 - The test classes *assigned* to a test worker are those that its Mill claim files name or, where the module sets `testBatchFrameworkTasks`, every test class in the list that the worker was given.
 - A run *starts on* a test class where its test event log reports that the run is about to build the class's suite.
 - A run's test event log is *lost* where the log ends early although the run's test worker goes on and gives Mill its result.
 - A run *ran* a test class where the run started on the class, or where the run's test event log is lost and the worker's result names the class.
-- A scope, a test, or a suite other than one that did not start because its run had halted on a failure, *ran* where any of these hold:
+- A suite, scope or test *ran* where any of these hold, except that only the next item applies to a suite that did not start because its run had halted on a failure:
   - an event of its run reports it;
   - it is the suite of a test class that its run ran;
   - it is a test that is not ignored and that the worker's result names, and its run's test event log is lost;
@@ -35,7 +35,7 @@ These terms are used throughout:
 - A suite that did not start because its run had halted on a failure *ran* only where one of its own tests ran.
 - A registered test that never ran is *attributed* where the run ran a test with the same ScalaTest test name, in a suite with the same `suiteId`, at another place in the test structure.
 - A registered suite or scope that never ran is *attributed* where it has registered tests below it and all of them are attributed.
-- A run that a suite asked to stop *stopped* during that suite's test class, even where the suite then reported that it completed.
+- Where a suite asked its run to stop, the run *stopped* during that suite's test class, even where the suite then reported that it completed.
 - *Halt on failure* is the existing reason for the outcome not run. It applies to what `--halt-on-failure` kept from starting. This feature does not change what it applies to.
 
 This feature creates or changes:
@@ -44,9 +44,11 @@ This feature creates or changes:
 - **The reason *incomplete*.** *Incomplete* is a reason for the outcome aborted, which is a failing outcome. It applies to each suite, scope or test that ran and whose end no event reports, whatever happened to its run. A suite that reported that it aborted keeps its own error and does not have this reason. Runs and modules keep their own reasons, *process failed* and *not ended*.
 - **The reasons *could not start* and *run stopped*.** These are reasons for the outcome not run, which is not a failing outcome. The first of these that applies to a registered suite, scope or test that never ran, and that is neither ignored nor attributed, gives its outcome:
   1. Not run, with the reason halt on failure, where that reason applies.
-  2. Not run, with the reason could not start, where a suite above it reported that it aborted, or where the suite of its test class had not ended and its run has not ended or ended without reporting that it completed or stopped.
+  2. Not run, with the reason could not start, where either of these holds:
+     - a suite above it reported that it aborted;
+     - the suite of its test class had not ended, and its run either has not ended or ended without reporting that it completed or stopped.
   3. Not run, with the reason run stopped, where its run stopped during its test class or before the suite of its test class ended.
-  4. Aborted, with the reason not run, in every other case. Its own suite skipped it.
+  4. Aborted, with the reason not run, in every other case, because its own suite skipped it.
 - **Test classes that no run ran.** The consolidated output shows each such test class at most once, directly under its module and after the module's runs. A test class that a run reported as a suite, such as a nested suite, is not shown again. The first of these that applies gives the outcome of the test class:
   1. Not shown, where the claim files of one of the module's test workers cannot be read and the class is not known to be assigned to any test worker. The module then has a failure that names the class.
   2. Not run, with the reason halt on failure, where that reason applies.
@@ -60,7 +62,7 @@ This feature creates or changes:
   5. Not shown, where the class was assigned only to test workers whose runs completed. The class does not affect the test command.
 - **Test classes without a reported suite.** A test class that a run ran and did not report as a suite is shown by its fully qualified class name, and takes its place by that name among the run's suites.
 - **Runs whose test event log is lost.** The worker's result decides what ran. The consolidated output does not take the outcome of a test from the worker's result.
-- **The human-readable output.** It gives the reasons incomplete, could not start and run stopped beside the outcome, as it does for halt on failure. Where it prints in colour, what is not run with the reason could not start or run stopped, and has not failed, is orange. What is not run with the reason halt on failure stays yellow, and what has failed stays red. It shows the line of a run that completed without running any of the test classes assigned to its test worker.
+- **The human-readable output.** It gives the reasons incomplete, could not start and run stopped beside the outcome, as it does for halt on failure. Where it prints in colour, anything that is not run with the reason could not start or run stopped, and has not failed, is orange. Anything that is not run with the reason halt on failure stays yellow, and anything that has failed stays red. It shows the line of a run that completed without running any of the test classes assigned to its test worker.
 - **The JSON output.** It gives the reasons incomplete, could not start and run stopped.
 - **The documentation.** `mill-plugin/README.md`, `mill-plugin/JSON.md` and `mill-plugin/consolidated.schema.json` describe the three reasons, what each applies to, and where the consolidated output shows a test class that no run ran.
 
@@ -145,7 +147,7 @@ Goal: Priya, a developer, sees that a crash in one test worker did not change th
 Journey test: no
 
 * The module `samples` has the test classes `LedgerSuite` and `InvoiceSuite`
-* `samples` has two test workers, one running each test class
+* `samples` has two test workers, each running one of the test classes
 * `LedgerSuite` has the tests "opens", "exits" and "closes", in that order
 * The test "exits" ends its process
 * Priya runs the tests of `samples`

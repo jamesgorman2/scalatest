@@ -24,7 +24,7 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 
 **Alternatives**
 
-- Setting the entries against the executions that the log shows, and marking a test only for an entry that is left over, shows a test that ran as *not run* where a test that the log shows running did not complete. *Not run* is not a failure, so nothing then tells the user to look at that test.
+- Matching the entries to the executions that the log shows, and marking a test as run only for an entry that is left over, can show a test that ran as *not run*. This happens where another test with the same text, which the log shows running, did not complete. *Not run* is not a failure, so nothing then tells the user to look at that test.
 - Choosing the first such test in declared order gives a definite answer that can be wrong, and hides that it is a guess.
 - Treating none of them as run shows a test that ran as *not run*.
 - Splitting Mill's text into a `suiteId` and a test name does not help, because both can contain a full stop.

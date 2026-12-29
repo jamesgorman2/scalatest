@@ -120,7 +120,7 @@ The requirements below use these terms:
 - A run *starts on* a test class where its test event log reports that the run is about to build the class's suite.
 - A run's test event log is *lost* where the log ends early although the run's worker goes on and gives Mill its result.
 - A run *ran* a test class where the run started on the class, or where the run's test event log is lost and the worker's result for Mill names the class.
-- A scope, a test, or a suite other than one that did not start because its run had halted on a failure, *ran* where any of these hold:
+- A suite, scope or test *ran* where any of these hold, except that only the next item applies to a suite that did not start because its run had halted on a failure:
   - an event that ScalaTest sends to its reporters, the emitter included, reports it;
   - it is the suite of a test class that its run ran;
   - it is a test that is not ignored and that the worker's result for Mill names, and its run's test event log is lost;
@@ -128,18 +128,18 @@ The requirements below use these terms:
 - A suite that did not start because its run had halted on a failure *ran* only where one of its own tests ran. A test of a suite nested in it does not count. ScalaTest can run a suite's tests before the suite starts, as it does for its path traits.
 - A run *has had a failure* once it has reported a failed or canceled test, or an aborted suite, or once its test event log has ended although the run has not.
 - A run *halts on a failure* where `--halt-on-failure` is given and the run's test event log records that the run stopped at its first failure. A run that a suite had stopped before then does not halt on a failure.
-- A run that a suite asked to stop *stopped* during that suite's test class, even where the test class then ended.
+- Where a suite asked its run to stop, the run *stopped* during that suite's test class, even where the test class then ended.
 - A test is *ignored* where its suite marks it as ignored, whether or not the run reaches the test. An ignored test has the outcome ignored.
 - A run *passes over* a test class where the class's turn to start in the run comes and the run does not start on it.
 - A module is *not run*, with reason *halt on failure*, where it did not start because of `--halt-on-failure`.
 - A test class that a module was to run, where the module is not itself *not run*, and that no run ran or reported as a suite, is *not run* where one of these reasons applies. Its reason is the first that applies:
   - *halt on failure*, where the class did not start because of `--halt-on-failure`, other than where a run passed over it after the run's test event log had ended;
-  - *could not start*, where the class was not assigned to any process, or was assigned to a process that died, that did not have a run, or whose run has not ended or ended without reporting that it completed or stopped;
+  - *could not start*, where the class was not assigned to any process, or was assigned to a process that died, that did not have a run, or whose run either has not ended or ended without reporting that it completed or stopped;
   - *run stopped*, where the class was assigned to a process whose run stopped.
 - The suite of a test class that is *not run* is *not run* too, with the same reason.
 - A suite, scope or test that is recorded in its run's test structure, never ran, and is neither attributed nor ignored is *not run* with the first of these reasons that applies:
   - *halt on failure*, where its run halted on a failure before its test class ended, and no suite above it reported that it aborted;
-  - *could not start*, where a suite above it reported that it aborted, or where its test class had not ended and its run has not ended or ended without reporting that it completed or stopped;
+  - *could not start*, where a suite above it reported that it aborted, or where its test class had not ended and its run either has not ended or ended without reporting that it completed or stopped;
   - *run stopped*, where its run stopped during its test class or before its test class ended.
 - The outcome *not run* is not the reason *not run*, which is a reason for the outcome aborted.
 - A node's *closing event* is the event that reports how that node ended.

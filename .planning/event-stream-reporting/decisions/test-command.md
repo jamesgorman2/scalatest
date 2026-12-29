@@ -307,7 +307,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 **Alternatives**
 
 - Reporting what was not started as failed names modules in which nothing failed.
-- Reporting it as aborted, as a registered test that its own suite skipped is reported, gives an expected result and an unexpected one the same form.
+- Reporting it as aborted, which is how a registered test that its own suite skipped is reported, gives an expected result and an unexpected one the same form.
 
 **Reasoning** The user asked for this work not to start, so its absence is expected, and the consolidated output shows that absence without counting it as a failure (`../SPECIFICATION.md` R-186). The failure for which `scalatest/test` halted already fails it (R-137).
 
@@ -353,9 +353,9 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 **Alternatives**
 
 - Giving such a class the reason *halt on failure* needs a record that the run passed over it, and once the test event log has ended the run cannot record one.
-- Leaving such a class out of the output leaves only the aborted run to tell the reader that test classes are missing, and the test worker can pass over many before `scalatest/test` halts.
+- Leaving such a class out of the output leaves only the aborted run to tell the reader that test classes are missing, and the test worker can pass over many such classes before `scalatest/test` halts.
 
-**Reasoning** The loss of the test event log aborts the run (`../SPECIFICATION.md` R-102), so such a class is shown as any other test class that the lost log leaves without a record and the worker's result for Mill does not name (`run-that-does-not-finish.md` "Where a run's test event log is lost…").
+**Reasoning** The loss of the test event log aborts the run (`../SPECIFICATION.md` R-102), so such a class is shown in the same way as any other test class that the lost log does not record and that the worker's result for Mill does not name (`run-that-does-not-finish.md` "Where a run's test event log is lost…").
 
 **Costs** The reason does not tell the reader that the run passed over the class because of `--halt-on-failure`.
 

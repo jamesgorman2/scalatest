@@ -170,10 +170,10 @@ Decisions behind `../ARCHITECTURE.md` on what the consolidation library takes, b
 
 **Alternatives**
 
-- The plugin deciding, and giving the library each such class with its reason, must read back from the library what each run recorded, and repeats in the plugin the rules by which the library decides what ran and how each run ended.
+- If the plugin decided, and gave the library each such class with its reason, the plugin would have to read back from the library what each run recorded, and to repeat the rules by which the library decides what ran and how each run ended.
 - The library reading Mill's claim files itself ties it to a layout that Scala.js and Native modules do not have.
 
-**Reasoning** What became of a class depends on facts from both sides: which workers it was assigned to, which only the plugin knows, and what their runs started on and how they ended, which the library already decides from each run's event stream. The plugin gives its facts without interpreting them, so one rule in one place gives every reason for *not run*, `--halt-on-failure` included (`../SPECIFICATION.md` R-186). A Scala.js or Native module gives the same facts from its one process, and needs no rule of its own.
+**Reasoning** What became of a class depends on facts from both sides: only the plugin knows which workers the class was assigned to, and the library already decides, from each run's event stream, what those workers' runs started on and how the runs ended. The plugin gives its facts without interpreting them, so one rule in one place gives every reason for *not run*, `--halt-on-failure` included (`../SPECIFICATION.md` R-186). A Scala.js or Native module gives the same facts from its one process, and needs no rule of its own.
 
 **Costs** The plugin must give the library every worker's assigned test classes even where every class ran. It must also say when a module's last worker has ended, because until then a class that is waiting looks the same as one that could not start.
 

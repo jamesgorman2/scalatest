@@ -2,7 +2,7 @@
 
 ## Summary
 
-A run's test event log does not say which test class the run was building when its process died, and it says nothing of a test class that the run never reached. ScalaTest core must therefore report each test class before it builds the class's suite, and the Mill plugin must give the consolidation library what it knows of each worker's test classes. The library then decides, from both, what ran without a reported end, what never ran, and why.
+A run's test event log does not say which test class the run was building when its process died, and it says nothing of a test class that the run never reached. ScalaTest core must therefore report each test class before it builds the class's suite, and the Mill plugin must give the consolidation library what it knows of each worker's test classes. The library then decides, from these two sources, what ran without a reported end, what never ran, and why.
 
 Decisions: [TECHNICAL-DESIGN-DECISIONS.md](TECHNICAL-DESIGN-DECISIONS.md).
 
@@ -18,8 +18,8 @@ Core paths are under `jvm/core/src/main/scala/org/scalatest/tools/` for `Framewo
 
 **`Framework`'s task** (`ScalaTestTask.execute`). The task writes the report as the first action of the branch that builds the suite: after it has found that the run is not stopped and that the class can be loaded, and before it builds the suite or its wrapper.
 
-- The report goes through a further function given to the task's constructor, beside the function that records a test class as not run. `Framework.createTask` binds both functions to the class name of the task's definition, so the report always gives the name that the build tool gave, and never a wrapper's name.
-- The constructor that keeps ScalaTest 3.2.20's signature gives a function that does nothing.
+- The task's constructor takes a further function, which writes the report, beside the function that records a test class as not run. `Framework.createTask` binds both functions to the class name of the task's definition, so the report always gives the name that the build tool gave, and never a wrapper's name.
+- The constructor that keeps ScalaTest 3.2.20's signature passes a function that does nothing.
 - A class that `Framework` gives no task for never reaches `execute`, so it needs no check of its own.
 
 **`TestEventLogEmitter`** (`tools/`). The emitter gains one operation, which writes the report if the log is open and does nothing if the log has closed. A failed write closes the log, as a failed write of any other event does.
@@ -44,7 +44,7 @@ Core paths are under `jvm/core/src/main/scala/org/scalatest/tools/` for `Framewo
 
 **`RunEventState`** (`testresults/state/`) also holds the test classes that the run started on, in the order of the log. It takes each class from its `testClassStarting` event. The last class in that order is the *last test class* of the run.
 
-**`WorkerResultEntry`** (new, public). One entry of a worker's result: the class name and Mill's text, each as Mill gives it. `WorkerEnd` holds the entries where the worker wrote its result, and `workerEnded` takes them or that no result was written.
+**`WorkerResultEntry`** (new, public). One entry of a worker's result: the class name and Mill's text, each as Mill gives it. `WorkerEnd` holds the entries where the worker wrote its result, and `workerEnded` takes either the entries or the fact that the worker did not write a result.
 
 **A lost log.** `RunResultStateBuilder` decides once, as it builds the run's final state, that the log is lost: the run has ended, its events do not say how, and its worker wrote its result. In every other case, the entries are ignored.
 
@@ -54,7 +54,8 @@ Core paths are under `jvm/core/src/main/scala/org/scalatest/tools/` for `Framewo
 - those that the run ran;
 - those that it reported as a suite, nested suites and wrapped classes included;
 - those that it recorded as not run, having halted on a failure;
-- how the run ended: completed, stopped, or neither, and if the worker wrote its result.
+- how the run ended: completed, stopped or neither;
+- that the worker wrote its result, where it did.
 
 `ranNoneOfItsAssignedTestClasses` compares the assigned classes with those that the run ran or reported. It compares test classes, not the classes of suites, so a run whose only class ran in a wrapper does not show its line (`../SPECIFICATION.md` R-144).
 
@@ -66,23 +67,23 @@ Core paths are under `jvm/core/src/main/scala/org/scalatest/tools/` for `Framewo
 
 1. The entry's class name selects the run's top-level suites that were built from that test class.
 2. Each test below those suites has an expected text: its test name if its suite has the top-level suite's `suiteId`, and otherwise its suite's `suiteId`, a full stop and its test name. The entry names the tests whose expected text equals the entry's whole text. The text is never split.
-3. Every test that an entry names, that is not ignored and that the log does not show running is one that ran. The number of entries with one text does not matter.
+3. A test counts as one that ran where an entry names it, it is not ignored, and the log does not show it running. The number of entries with one text does not matter.
 4. An entry that names no test marks only its test class as run. Such an entry comes from a suite that aborted, or from a test that was registered after the log ended.
 
 The entries never give an outcome, and never add a node below a suite (`TECHNICAL-DESIGN-DECISIONS.md` "Where several tests share one text in a worker's result…").
 
 **A test class without a suite.** `RunSuites` adds a suite node to the run for each class that the run ran and that no top-level suite was built from.
 
-- Its `suiteId` and its class name, like its name, are the fully qualified class name, as they are for a test class directly under a module.
-- It counts as started, and has no start time and no contents. The rule for the end time of an incomplete node (below) applies to it.
-- It takes its place among the run's top-level suites by name (`SPECIFICATION-SCENARIOS.md` S-011). Among suites of the same name, the position of its `testClassStarting` event is its start order. Where only the worker's result names the class, the node comes last among them.
-- It has no outcome while the run is open.
+- The node's `suiteId`, class name and name are all the fully qualified class name, as they are for a test class directly under a module.
+- The node counts as started, and has no start time and no contents. The rule for the end time of an incomplete node (below) applies to the node.
+- The node takes its place among the run's top-level suites by name (`SPECIFICATION-SCENARIOS.md` S-011). Among suites of the same name, the position of its `testClassStarting` event is its start order. Where only the worker's result names the class, the node comes last among them.
+- The node has no outcome while the run is open.
 
 ### Library: why a node has no closing event
 
 (`SPECIFICATION-SCENARIOS.md`, Feature "Outcomes of what a run did not finish", and S-019, S-020 and S-023.)
 
-**`NodeWithoutClosingEvent`** (new, `testresults/state/`) owns the rules for a registered suite, scope or test. `RunSuites` gives it the facts of the node and of the suites above it. It has no dependency on the event types, so its order can be tested apart from the tree. It applies these steps in order:
+**`NodeWithoutClosingEvent`** (new, `testresults/state/`) owns the rules for a registered suite, scope or test. `RunSuites` gives it the facts of the node and of the suites above it. It has no dependency on the event types, so the order of its rules can be tested without the node tree. It applies these steps in order:
 
 1. A test that its structure marks ignored, and that has no event, is ignored. This step comes before the third because Mill's result also has an entry for a test that ScalaTest ignored.
 2. A node in a run that is still open has no outcome.
@@ -95,7 +96,7 @@ The facts for the fourth step are:
 - The suite of a node's test class had not ended where the node's top-level suite has no closing event. Where a top-level suite ran more than once, `RunSuites` reads the execution that contains the node.
 - The existing rule for *halt on failure* applies only to a node that has no aborted suite above it.
 
-`RunSuites` leaves out an attributed node before it asks for an outcome, as it does now. A suite whose run had halted before it started keeps its existing exception to *ran*.
+`RunSuites` leaves out an attributed node before it asks for an outcome, as it does now. A suite whose run had halted before the suite started keeps its existing exception to *ran*.
 
 **Outcomes and causes** (`testresults/state/NodeResultState`).
 
@@ -117,7 +118,10 @@ A test class is *reported as a suite* where a `structure` of any of the module's
 
 1. Not shown, with a failure: an unreadable assignment exists, and the class was not assigned to any worker that the library knows of.
 2. *Halt on failure*: `halted` is true, and every worker that the class was assigned to recorded the class with a `testClassNotRun` event. A class that was not assigned to any worker meets this condition where `halted` is true.
-3. *Could not start*: the class was not assigned to any worker, or a worker that it was assigned to did not have a run, did not write its result, or had a run that has not ended or that ended without reporting that it completed or stopped. A run whose event log is lost ended without reporting either.
+3. *Could not start*: the class was not assigned to any worker, or any of these is true of a worker that it was assigned to:
+   - the worker did not have a run;
+   - the worker did not write its result;
+   - the worker's run has not ended, or ended without reporting that it completed or stopped, as a run whose test event log is lost does.
 4. *Run stopped*: a worker that the class was assigned to had a run that stopped.
 5. Not shown: every worker that the class was assigned to had a run that completed.
 
@@ -125,7 +129,7 @@ The conditions read the facts of all of a class's workers together, so a class t
 
 **When it decides.** `ModuleResultStateBuilder` calls it once, at the first of these: `workersEnded`, the module's end, or the consolidation's end while the module is open. In the last two cases, the builder first closes each open run as not ended, so that the rule sees how every run ended. A call that would change a fact after the decision throws.
 
-**The failure of an unreadable assignment** is `Could not find out which test classes did not run: `, then the class names in order, then each message of the caller.
+**The failure of an unreadable assignment** has the message `Could not find out which test classes did not run: `, followed by the class names in order and then by each message that the caller gave.
 
 ### Writers
 
@@ -159,7 +163,7 @@ A node that failed because of something below it stays red, whatever its own rea
 | run | `aborted` | unchanged |
 | module | `aborted`, `notRun` | unchanged |
 
-The schema's rule that a suite, scope or test with the reason `notEnded` has no end time goes, because such a node no longer has that reason.
+The schema's rule that a suite, scope or test with the reason `notEnded` has no end time is removed, because these nodes no longer have that reason.
 
 **Documents** (`SPECIFICATION.md` § Scope, "The documentation"). `mill-plugin/JSON.md` § Test class not run and § Test node change with the schema. In `mill-plugin/README.md`, these statements are no longer true:
 
@@ -169,7 +173,7 @@ The schema's rule that a suite, scope or test with the reason `notEnded` has no 
   - that the output does not show the test classes that a test worker did not start after its run stopped or its event log ended;
   - that `*** NOT RUN ***` without `(halt on failure)` marks a failure;
 - § Results and failures: that *not run* applies only to what did not start because `scalatest/test` had halted, and that its only reason is *halt on failure*;
-- the module failure for claims that cannot be read: that only a halt leads to it, and that the output then shows none of the module's test classes as not run.
+- in the text on the module failure for claims that cannot be read: that only a halt leads to it, and that the output then shows none of the module's test classes as not run.
 
 ### Plugin: the facts of each worker
 
@@ -190,12 +194,12 @@ The schema's rule that a suite, scope or test with the reason `notEnded` has no 
 - A batch worker is assigned its whole class list unless its exit is `NotStarted`, so a batch worker whose launch failed is assigned the list too. `WorkerProvider.Batch` therefore records that the worker was allowed to start, not that its process started. Without the assignment, the halt that the failed launch causes under `--halt-on-failure` would give the classes the reason *halt on failure*.
 - An unreadable claim does not stop the rest of the worker's end from being recorded.
 
-**The module's last worker.** `JvmTestModuleRunner` calls `workersEnded` with `HaltOnFirstFailure`'s flag once `runWorkers` returns, and before `requireTestResult`, which asks if any class is not run. `../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record, gives the modules for which it does not.
+**The module's last worker.** `JvmTestModuleRunner` calls `workersEnded` with `HaltOnFirstFailure`'s flag once `runWorkers` returns, and before `requireTestResult`, which asks if any class is not run. `../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record, gives the modules for which it does not call `workersEnded`.
 
 **The worker's result** (`workers/WorkerExit`, `workers/WorkerProvider`). `WorkerExit.WithResult` holds the worker's entries. `WorkerProvider` converts Mill's `TestResult` values, and is the only plugin code that names that type. It reads only the class name and the selector's text, so a change to any other field of `TestResult` does not affect it.
 
 - The plugin supports only the Mill releases that its integration tests run on (`mill-plugin/README.md`). `TestResult` is `@internal` (`../ARCHITECTURE-EXTERNAL-SYSTEMS.md`), so on another release the conversion can throw a `LinkageError`.
-- A Scala `Future` does not complete where its `map` function throws a `LinkageError`, so the module would wait for ever. `WorkerProvider` must therefore turn a `LinkageError` from the conversion into a failed exit itself. The conversion is a function given to `WorkerProvider`, so a test can give one that throws. The worker then fails with a message that names it, as where its launch throws one.
+- A Scala `Future` does not complete where its `map` function throws a `LinkageError`, so the module would wait for ever. `WorkerProvider` must therefore turn a `LinkageError` from the conversion into a failed exit itself. The conversion is a function given to `WorkerProvider`, so a test can give one that throws. The worker then fails with a message that names the worker, as it does where the worker's launch throws a `LinkageError`.
 
 ### Boundaries
 
@@ -208,7 +212,15 @@ The schema's rule that a suite, scope or test with the reason `notEnded` has no 
 
 ## Testing
 
-Most scenarios run in process, at the test locations in `SPECIFICATION-SCENARIOS.md`. `NodeWithoutClosingEvent`, `WorkerResultTests` and `ModuleTestClasses` each have a programmer test of their own, for the order of their rules and the cases that no scenario names: two tests that have the same text in Mill's result, an entry that names no test, an ignored test in a worker's result, a class assigned to several workers, and a class that a halt kept from starting. `JvmTestModuleRunnerSpec` gains the case of a batch worker whose launch fails under `--halt-on-failure`: its classes have the reason *could not start*.
+Most scenarios run in process, at the test locations in `SPECIFICATION-SCENARIOS.md`. `NodeWithoutClosingEvent`, `WorkerResultTests` and `ModuleTestClasses` each have a programmer test of their own, for the order of their rules and for these cases, which no scenario names:
+
+- two tests that have the same text in Mill's result;
+- an entry that names no test;
+- an ignored test in a worker's result;
+- a class assigned to several workers;
+- a class that a halt kept from starting.
+
+`JvmTestModuleRunnerSpec` gains the case of a batch worker whose launch fails under `--halt-on-failure`: its classes have the reason *could not start*.
 
 **The in-memory test worker** (`mill-plugin/plugin/millTest/src/org/scalatest/mill/InMemoryTestWorker.scala`) writes the report for each class that it starts, and gains these abilities:
 
@@ -220,7 +232,7 @@ Most scenarios run in process, at the test locations in `SPECIFICATION-SCENARIOS
 - to go on running while an error in Mill's process ends its module (S-013);
 - to leave claim files that cannot be read (S-034);
 - to print a line to its captured output (S-022);
-- to give, as it exits normally, an entry for each test that completed and each suite that aborted, those after its log ended included (S-019, S-020).
+- to give, as it exits normally, an entry for each test that completed and each suite that aborted, including those after its log ended (S-019, S-020).
 
 `InMemoryTestWorkerSpec` compares the worker's log with that of a real `Framework`, so it keeps the first two abilities true to ScalaTest. It gains a case for a stop without a halt. The shared-folder example of S-013 needs the real `WorkPlanner.Impl` without test discovery, in place of the stub that the in-memory build uses. The example of S-013 whose files cannot be written needs a worker provider that throws for one fork group, as `JvmTestModuleRunnerSpec` has.
 
