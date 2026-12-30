@@ -99,7 +99,7 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 
 **Alternatives**
 
-- Not aborting the run fails no node where every suite, scope and test that ran in the run has a closing event, so `scalatest/test` can pass although the worker died.
+- If the run is not aborted, the worker's death does not fail any node where every suite, scope and test that ran in the run has a closing event, so `scalatest/test` can pass although the worker died.
 - Failing `scalatest/test` directly for a worker that dies fails it where no node has failed, so the output shows nothing that failed.
 
 **Reasoning** A worker that ends without writing its result for Mill has died. A run that reported that it completed before its worker died is therefore treated like a run that does not finish, and is aborted with reason *process failed*. The run's node then fails `scalatest/test`, as any failed node does.
