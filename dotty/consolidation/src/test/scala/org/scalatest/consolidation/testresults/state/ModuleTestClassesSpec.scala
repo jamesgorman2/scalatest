@@ -51,7 +51,6 @@ final class ModuleTestClassesSpec extends AnyWordSpec with should.Matchers {
           "had no run" -> moduleOf().copy(assignedWithoutRun = Set(ledger)),
           "died after its run reported that it completed" -> moduleOf(completed.copy(workerWroteResult = false)),
           "died after its run reported that it stopped" -> moduleOf(stopped.copy(workerWroteResult = false)),
-          "wrote its result, but whose run did not report how it ended" -> moduleOf(completed.copy(ending = None)),
           "wrote its result, but whose run aborted" -> moduleOf(completed.copy(ending = Some(RunOutcome.Aborted)))
         )
       ) {

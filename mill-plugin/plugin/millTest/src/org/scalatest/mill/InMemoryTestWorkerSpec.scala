@@ -1,39 +1,26 @@
 package org.scalatest.mill
 
 import java.nio.charset.StandardCharsets
-import org.scalatest.Args
-import org.scalatest.BeforeAndAfterEach
-import org.scalatest.DoNotDiscover
-import org.scalatest.Status
-import org.scalatest.SucceededStatus
-import org.scalatest.Suite
-import org.scalatest.TestsBeforeNestedSuites
-import org.scalatest.WrapWith
 import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.ModuleName
-import org.scalatest.consolidation.RunnerArgument
 import org.scalatest.consolidation.Worker
 import org.scalatest.consolidation.WorkerIndex
+import org.scalatest.consolidation.WorkerResultEntry
 import org.scalatest.events.NodeExecution
-import org.scalatest.events.TestClassName
 import org.scalatest.events.TestEvent
 import org.scalatest.events.TestEventLogDecoder
 import org.scalatest.events.TestEventLogEvent
-import org.scalatest.events.TestName
 import org.scalatest.freespec.AnyFreeSpec
-import org.scalatest.funspec.AnyFunSpec
 import org.scalatest.matchers.should
+import org.scalatest.mill.LedgerSuites.*
 import org.scalatest.mill.output.RunnerOutputCapture
 import org.scalatest.mill.workers.ForkGroupLabel
 import org.scalatest.mill.workers.ForkGroupWork
 import org.scalatest.mill.workers.ScalaTestWorker
-import org.scalatest.tools.Framework
-import sbt.testing.Logger
-import sbt.testing.NestedSuiteSelector
-import sbt.testing.Selector
-import sbt.testing.SubclassFingerprint
-import sbt.testing.SuiteSelector
-import sbt.testing.TaskDef
+import org.scalatest.mill.workers.WorkerExit
+import scala.concurrent.Await
+import scala.concurrent.Future
+import scala.concurrent.duration.DurationInt
 
 final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
 
@@ -49,31 +36,15 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
 
   private final case class Thrown(className: String, message: Option[String])
 
-  private val opens: TestName = TestName("opens the ledger")
-
-  private val ledger: InMemoryTestClass =
-    InMemoryTestClass(
-      nameOf[LedgerSuite],
-      tests = Seq(opens, TestName("closes the ledger")),
-      scopes = Seq(TestScope("at the end of the year", Seq("archives the ledger"))),
-      nestedSuites = Seq(NestedSuite(nameOf[LedgerAuditSuite].value, Seq("audits the ledger")))
-    )
-
-  private val lockedLedger: InMemoryTestClass = InMemoryTestClass(nameOf[LockedLedgerSuite], Seq(opens, TestName("closes the ledger")))
-
-  private val statement: InMemoryTestClass = InMemoryTestClass(nameOf[StatementSuite], Seq(TestName("prints a statement")))
-
-  private val stopping: InMemoryTestClass =
-    InMemoryTestClass(nameOf[StoppingSuite], Seq(TestName("stops the run"), TestName("closes the ledger")))
-
-  private val unreadable: InMemoryTestClass = InMemoryTestClass(nameOf[UnreadableSuite], tests = Nil)
-
-  private val wrappedLedger: InMemoryTestClass =
-    InMemoryTestClass(nameOf[WrappedLedger], Seq(TestName("opens WrappedLedger")), wrapper = Some(nameOf[LedgerWrapper]))
-
-  private def nameOf[C](using testClass: reflect.ClassTag[C]): TestClassName = TestClassName(testClass.runtimeClass.getName)
+  private final case class EndedWorker(eventLog: Seq[String], exit: Future[WorkerExit])
 
   private def inMemoryWorkerLog(haltOnFailure: Boolean, testClasses: InMemoryTestClass*)(steps: InMemoryTestWorker => Unit): Seq[ComparableEvent] =
+    runInMemoryWorker(haltOnFailure, testClasses*)(steps).eventLog.map(comparable)
+
+  private def inMemoryWorkerResult(testClasses: InMemoryTestClass*)(steps: InMemoryTestWorker => Unit): Vector[WorkerResultEntry] =
+    Await.result(runInMemoryWorker(haltOnFailure = false, testClasses*)(steps).exit, 5.seconds).result.getOrElse(fail("the worker did not write its result"))
+
+  private def runInMemoryWorker(haltOnFailure: Boolean, testClasses: InMemoryTestClass*)(steps: InMemoryTestWorker => Unit): EndedWorker =
     TemporaryFolder.within("in-memory-test-worker") { directory =>
       val module = SelectedModulesConsolidation.start(Nil).module(ModuleName("core.test"))
       val work = ForkGroupWork(ForkGroup.at(0), ForkGroupLabel.of(0, 1), os.sub, testClasses.map(_.name))
@@ -89,38 +60,28 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
       val worker = workers.head
       val output = new RunnerOutputCapture(StandardCharsets.UTF_8)
       val reader = worker.eventLog.newReader(() => module.addRun(Some(Worker(ForkGroup.at(0), WorkerIndex(0)))), hasExited = () => worker.hasExited)
-      ScalaTestWorker.start(module, worker.worker, reader, output, () => worker.assignedTestClasses, canStart = () => true)(requestStart =>
-        worker.launch(directory / "event-log.jsonl", output, requestStart)
-      )
+      var exit = Option.empty[Future[WorkerExit]]
+      ScalaTestWorker.start(module, worker.worker, reader, output, () => worker.assignedTestClasses, canStart = () => true) { requestStart =>
+        val launched = worker.launch(directory / "event-log.jsonl", output, requestStart)
+        exit = Some(launched)
+        launched
+      }
       try {
         worker.start()
         worker.startNextTestClass()
         steps(worker)
         worker.runToEnd()
-        worker.eventLog.lines.map(comparable)
+        EndedWorker(worker.eventLog.lines, exit.get)
       } finally {
         if (!worker.hasExited) worker.exitNow()
       }
     }
 
   private def realWorkerLog(haltOnFailure: Boolean, testClasses: InMemoryTestClass*): Seq[ComparableEvent] =
-    TemporaryFolder.within("real-test-worker") { directory =>
-      val eventLogFile = directory / "event-log.jsonl"
-      val framework = new Framework
-      val arguments = RunnerArgument.forEventLogFile(eventLogFile.toNIO) ++ (if (haltOnFailure) RunnerArgument.forHaltOnFailure else Nil)
-      val runner = framework.runner(arguments.toArray, Array.empty, getClass.getClassLoader)
-      val fingerprint = framework.fingerprints.collectFirst { case suite: SubclassFingerprint => suite }.get
-      testClasses.foreach { testClass =>
-        val selectors = new SuiteSelector +: testClass.nestedSuites.map(suite => new NestedSuiteSelector(suite.className))
-        // `@DoNotDiscover` stops this build from running these suites as its own tests. A test class that has it runs only
-        // if it is explicitly specified, so each test class is marked as explicitly specified, unless the test needs it to
-        // be passed over.
-        val task = new TaskDef(testClass.name.value, fingerprint, /* explicitlySpecified = */ testClass.isDiscoverable, selectors.toArray[Selector])
-        runner.tasks(Array(task)).foreach(_.execute(_ => (), Array.empty[Logger]))
-      }
-      runner.done()
-      os.read.lines(eventLogFile).map(comparable)
-    }
+    FrameworkRun.of(haltOnFailure, testClasses*).eventLog.map(comparable)
+
+  private def realWorkerResult(testClasses: InMemoryTestClass*): Vector[WorkerResultEntry] =
+    FrameworkRun.of(haltOnFailure = false, testClasses*).workerResult
 
   private def comparable(line: String): ComparableEvent =
     TestEventLogDecoder.decode(line) match {
@@ -194,76 +155,31 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
       inMemoryWorkerLog(haltOnFailure = true, wrappedLedger)(_.finishTestClass()) shouldBe realWorkerLog(haltOnFailure = true, wrappedLedger)
     }
   }
-}
 
-@DoNotDiscover
-private final class LedgerSuite extends AnyFunSpec with TestsBeforeNestedSuites {
+  "An in-memory test worker gives Mill the same result as a worker that uses ScalaTest's own runner" - {
+    "if a test fails, and the tests of a scope and a nested suite succeed" in {
+      inMemoryWorkerResult(ledger)(worker => worker.fail(worker.startNextTest())) shouldBe realWorkerResult(ledger)
+    }
 
-  override def nestedSuites: IndexedSeq[Suite] = Vector(new LedgerAuditSuite)
+    "if a test class aborts" in {
+      inMemoryWorkerResult(lockedLedger) { worker =>
+        worker.succeed(worker.startNextTest())
+        worker.abortTestClass()
+      } shouldBe realWorkerResult(lockedLedger)
+    }
 
-  it("opens the ledger") { fail("opens the ledger failed") }
+    "if a wrapper suite runs a test class" in {
+      inMemoryWorkerResult(wrappedLedger)(_.finishTestClass()) shouldBe realWorkerResult(wrappedLedger)
+    }
 
-  it("closes the ledger") {}
-
-  describe("at the end of the year") {
-    it("archives the ledger") {}
+    "if a test class runs after the worker stops recording" in {
+      inMemoryWorkerResult(statement, unreadable, ledger) { worker =>
+        worker.completeTestClass()
+        worker.reportStartOnNextTestClass()
+        worker.stopRecording()
+        worker.startNextTestClass()
+        worker.fail(worker.startNextTest())
+      } shouldBe realWorkerResult(statement, unreadable, ledger)
+    }
   }
-}
-
-@DoNotDiscover
-private final class LedgerAuditSuite extends AnyFunSpec {
-
-  it("audits the ledger") {}
-}
-
-@DoNotDiscover
-private final class LockedLedgerSuite extends AnyFunSpec with BeforeAndAfterEach {
-
-  private var isOpen: Boolean = false
-
-  override def beforeEach(): Unit = {
-    if (isOpen) throw new IllegalStateException(s"${ getClass.getName } aborted")
-    isOpen = true
-  }
-
-  it("opens the ledger") {}
-
-  it("closes the ledger") {}
-}
-
-@DoNotDiscover
-private final class StatementSuite extends AnyFunSpec {
-
-  override protected def runTests(testName: Option[String], args: Args): Status = SucceededStatus
-
-  it("prints a statement") {}
-}
-
-@DoNotDiscover
-private final class StoppingSuite extends AnyFunSpec {
-
-  override protected def runTest(testName: String, args: Args): Status = {
-    args.stopper.requestStop()
-    super.runTest(testName, args)
-  }
-
-  it("stops the run") {}
-
-  it("closes the ledger") {}
-}
-
-@DoNotDiscover
-private final class UnreadableSuite extends AnyFunSpec {
-
-  override def tags: Map[String, Set[String]] = throw new IllegalStateException("the tags cannot be read")
-}
-
-@DoNotDiscover
-@WrapWith(classOf[LedgerWrapper])
-private final class WrappedLedger
-
-@DoNotDiscover
-private final class LedgerWrapper(wrapped: Class[?]) extends AnyFunSpec {
-
-  it(s"opens ${ wrapped.getSimpleName }") {}
 }

@@ -2,7 +2,6 @@ package mill.javalib.testrunner.entrypoint
 
 import mill.api.daemon.internal.TestReporter
 import mill.javalib.testrunner.TestArgs
-import mill.javalib.testrunner.TestResult
 import mill.javalib.testrunner.TestRunnerUtils
 import org.scalatest.mill.SampleTestWorker
 
@@ -17,9 +16,8 @@ object MillTestRunnerMain {
 
   def main(args: Array[String]): Unit = {
     val testArgs = upickle.read[TestArgs](os.read(os.Path(args(1))))
-    SampleTestWorker.run(testArgs.arguments, testArgs.testCp, testClasses(testArgs).tapEach(logStart(testArgs.logLevel, _)))
-    // The consolidation takes the tests' results from the event log, not from here.
-    os.write(testArgs.outputPath, upickle.write(("", Seq.empty[TestResult])))
+    val results = SampleTestWorker.run(testArgs.arguments, testArgs.testCp, testClasses(testArgs).tapEach(logStart(testArgs.logLevel, _)))
+    os.write(testArgs.outputPath, upickle.write(("", results)))
   }
 
   private def logStart(logLevel: TestReporter.LogLevel, className: String): Unit =

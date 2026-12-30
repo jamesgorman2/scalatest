@@ -1,12 +1,14 @@
 package org.scalatest.mill
 
 import org.scalatest.consolidation.Worker
+import org.scalatest.consolidation.WorkerResultEntry
 import org.scalatest.events.TestClassName
 import org.scalatest.events.TestName
 import org.scalatest.mill.arguments.HaltOnFailure
 import org.scalatest.mill.output.RunnerOutputCapture
 import org.scalatest.mill.workers.WorkerExit
 import org.scalatest.mill.workers.WorkerLauncher
+import sbt.testing.SuiteSelector
 import scala.concurrent.Future
 import scala.concurrent.Promise
 import scala.util.Failure
@@ -52,6 +54,8 @@ private[mill] final class InMemoryTestWorker(
   private var hasHalted: Boolean = false
 
   private var hasStoppedRecording: Boolean = false
+
+  private var resultEntries: Vector[WorkerResultEntry] = Vector.empty
 
   private var time: Long = 0
 
@@ -172,6 +176,7 @@ private[mill] final class InMemoryTestWorker(
   def abortTestClass(): Unit = {
     val testClass = testClassWithNoRunningTest
     write(testClass.eventLog.suiteAborted(s"${ testClass.name.value } aborted")(nextTime()))
+    addToResult(testClass.name, (new SuiteSelector).toString)
     currentTestClass = None
     haltAfterFailure()
   }
@@ -202,7 +207,7 @@ private[mill] final class InMemoryTestWorker(
       exitNow()
     }
 
-  def exitNow(): Unit = exitWith(Success(if (hasStarted) WorkerExit.WithResult else WorkerExit.NotStarted))
+  def exitNow(): Unit = exitWith(Success(if (hasStarted) WorkerExit.WithResult(resultEntries) else WorkerExit.NotStarted))
 
   def die(): Unit = {
     require(hasStarted, s"the worker of $directory has not started")
@@ -259,12 +264,18 @@ private[mill] final class InMemoryTestWorker(
     val log = testClass.eventLog
     testClass.definition.scopes.foreach { scope =>
       write(log.scopeOpened(scope)(nextTime()))
-      scope.tests.foreach(test => write(log.testStarting(test, Some(scope))(nextTime()), log.testSucceeded(test, Some(scope))(nextTime())))
+      scope.tests.foreach { test =>
+        write(log.testStarting(test, Some(scope))(nextTime()), log.testSucceeded(test, Some(scope))(nextTime()))
+        addToResult(testClass.name, s"${ scope.name } $test")
+      }
       write(log.scopeClosed(scope)(nextTime()))
     }
     log.nestedSuites.zip(testClass.definition.nestedSuites).foreach { (nestedLog, nestedSuite) =>
       write(nestedLog.suiteStarting(nextTime()))
-      nestedSuite.tests.foreach(test => write(nestedLog.testStarting(test)(nextTime()), nestedLog.testSucceeded(test)(nextTime())))
+      nestedSuite.tests.foreach { test =>
+        write(nestedLog.testStarting(test)(nextTime()), nestedLog.testSucceeded(test)(nextTime()))
+        addToResult(testClass.name, s"${ nestedSuite.className }.$test")
+      }
       write(nestedLog.suiteCompleted(nextTime()))
     }
   }
@@ -289,7 +300,11 @@ private[mill] final class InMemoryTestWorker(
     require(testClass.runningTests.contains(test), s"the test ${ test.value } is not running in $directory")
     currentTestClass = Some(testClass.copy(runningTests = testClass.runningTests.filterNot(_ == test)))
     write(event(testClass.eventLog)(nextTime()))
+    addToResult(testClass.name, test.value)
   }
+
+  /** @param text the text that Mill gives a test that reported an outcome, or a suite that aborted */
+  private def addToResult(testClass: TestClassName, text: String): Unit = resultEntries :+= WorkerResultEntry(testClass, text)
 
   private def write(lines: String*): Unit = if (!hasStoppedRecording) eventLog.write(lines*)
 

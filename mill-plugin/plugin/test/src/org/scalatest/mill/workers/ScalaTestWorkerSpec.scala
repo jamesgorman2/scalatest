@@ -59,7 +59,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
 
     def startWhenNotAllowed(): ScalaTestWorker =
       ScalaTestWorker.start(module, workerOf(1), reader, output, () => assignedTestClasses(), canStart = () => false) { requestStart =>
-        Future.successful(if (requestStart()) WorkerExit.WithResult else WorkerExit.NotStarted)
+        Future.successful(if (requestStart()) WorkerExit.WithResult(Vector.empty) else WorkerExit.NotStarted)
       }
 
     def startWithMillStartingItsProcessLater(launch: => Future[WorkerExit]): (ScalaTestWorker, () => Boolean) = {
@@ -122,7 +122,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
     }
   }
 
-  private val exitedWithResult: Future[WorkerExit] = Future.successful(WorkerExit.WithResult)
+  private val exitedWithResult: Future[WorkerExit] = Future.successful(WorkerExit.WithResult(Vector.empty))
 
   private val invoice: TestClassName = TestClassName("samples.InvoiceSuite")
 
@@ -227,7 +227,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
     }
 
     Seq(
-      "wrote its result" -> WorkerExit.WithResult,
+      "wrote its result" -> WorkerExit.WithResult(Vector.empty),
       "ended without writing its result, as where its JVM died" -> WorkerExit.WithoutResult
     ).foreach { case (howTheProcessEnded, exit) =>
       s"the worker's process $howTheProcessEnded, before its run started" should {
@@ -287,7 +287,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
         val exit = Promise[WorkerExit]()
         val worker = fixture.start(exit.future)
         fixture.append(completedRun)
-        exit.success(WorkerExit.WithResult)
+        exit.success(WorkerExit.WithResult(Vector.empty))
         fixture.awaitExitAndRecordEnd(worker)
         fixture.endConsolidation()
         fixture.runsAdded shouldBe 1
@@ -418,7 +418,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
         millStartsProcess()
         fixture.readerThreads shouldBe 1
         fixture.append(completedRun)
-        exit.success(WorkerExit.WithResult)
+        exit.success(WorkerExit.WithResult(Vector.empty))
         fixture.awaitExitAndRecordEnd(worker)
         fixture.runsAdded shouldBe 1
       }
@@ -438,7 +438,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
         val fixture = new WorkerFixture()
         val exit = Promise[WorkerExit]()
         fixture.start(exit.future)
-        exit.success(WorkerExit.WithResult)
+        exit.success(WorkerExit.WithResult(Vector.empty))
         eventually(fixture.readerThreads shouldBe 0)
       }
     }

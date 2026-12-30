@@ -31,7 +31,7 @@ import scala.concurrent.Promise
 
 final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
-  private val completedRunWithNoSuite: Launch = Launch.writing(EventLogs.completedRun, WorkerExit.WithResult)
+  private val completedRunWithNoSuite: Launch = Launch.writing(EventLogs.completedRun, WorkerExit.WithResult(Vector.empty))
 
   private val runWithAbortedSuite: String = {
     val suite = new SuiteEventLog("samples.Alpha1", tests = Nil)
@@ -143,7 +143,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
           work => Seq(if (work == forkGroupAt(0)) earlierWorker else _ => laterExit.future),
           beforeWait = () => laterExit.trySuccess(WorkerExit.WithoutResult),
           // The earlier worker does not exit until `scalatest/test` halts, so `run` returns only if it halts first.
-          haltOnFirstFailure = SampleHaltOnFirstFailure.enabled(onHalt = () => earlierExit.trySuccess(WorkerExit.WithResult))
+          haltOnFirstFailure = SampleHaltOnFirstFailure.enabled(onHalt = () => earlierExit.trySuccess(WorkerExit.WithResult(Vector.empty)))
         )
         failuresOnceRun(module) shouldBe Seq("Worker 0 of fork group 1 ended before its run started")
       }
@@ -320,7 +320,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
     "a line of a worker's event log cannot be decoded" should {
       "have only the failure to read the event log, on the worker's run" in {
-        val module = withWorkerPerForkGroup(Launch.writing(EventLogs.runWithUndecodableLine, WorkerExit.WithResult))
+        val module = withWorkerPerForkGroup(Launch.writing(EventLogs.runWithUndecodableLine, WorkerExit.WithResult(Vector.empty)))
         failuresOnceRun(module) shouldBe empty
         module.state.runs.map(_.failures) shouldBe Seq(
           Seq("Could not read the event log of worker 0 of fork group 0: org.scalatest.events.MalformedTestEventLogException: no value starts at offset 0, in not an event")
@@ -348,7 +348,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
   "A module whose only suite aborted" should {
     "have no failure for giving no test result" in {
-      failuresOnceRun(withWorkerPerForkGroup(Launch.writing(runWithAbortedSuite, WorkerExit.WithResult))) shouldBe empty
+      failuresOnceRun(withWorkerPerForkGroup(Launch.writing(runWithAbortedSuite, WorkerExit.WithResult(Vector.empty)))) shouldBe empty
     }
   }
 
@@ -374,7 +374,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
           val eventLog = (EventLogs.runStarted +: lines :+ EventLogs.runEndedCompleted).map(_ + "\n").mkString
           val module = new InMemoryJvmTestModule(
             planOf(1),
-            _ => Seq(Launch.writing(eventLog, WorkerExit.WithResult)),
+            _ => Seq(Launch.writing(eventLog, WorkerExit.WithResult(Vector.empty))),
             runArguments = InMemoryJvmTestModule.filteredByCommand,
             haltOnFirstFailure = haltOnFirstFailure
           )

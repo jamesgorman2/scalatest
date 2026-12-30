@@ -73,10 +73,10 @@ A build tool's unit of build. It contains the runs of its tests and its [test cl
 
 ## Test class not run
 
-A test class that its module was to run, but that no run started on or reported as a suite. It is a suite directly in the `contents` of its module, after the module's runs. A module does not list such a test class if:
+A test class that its module was to run, but that no run ran or reported as a suite. [Run node](#run-node) says when a run *ran* a test class. It is a suite directly in the `contents` of its module, after the module's runs. A module does not list such a test class if:
 
 - The module's `outcome` is `notRun`.
-- The test class was assigned only to test workers that did not die and whose runs completed, such as a class with the annotation `@DoNotDiscover`.
+- The test class was assigned only to test workers that did not die and whose runs reported that they completed, such as a class with the annotation `@DoNotDiscover`.
 - The test classes assigned to one of the module's test workers cannot be read, and the test class is not known to be assigned to any test worker. The module then has a failure that names the test class and starts with `Could not find out which test classes did not run:`.
 
 A test class that is listed appears once, however many test workers it was assigned to.
@@ -89,10 +89,10 @@ A test class that is listed appears once, however many test workers it was assig
 - `outcome` — string, always `notRun`.
 - `reason` — string, `haltOnFailure`, `couldNotStart` or `runStopped`: why the test class is not run, the first of these that applies.
   - `haltOnFailure` if `scalatest/test` had halted on a failure before the test class could start ([README.md](README.md) § Halting on failure), and either the test class was not assigned to a test worker, or every test worker that it was assigned to recorded it as not run. This reason does not apply if the module failed before it started a test worker, or if an error in Mill's process, such as running out of memory, ended the module early.
-  - `couldNotStart` if a failure or an error kept the test class from starting, in any of these cases:
+  - `couldNotStart` in any of these cases:
     - The test class was not assigned to a test worker, such as when its module failed before it started one.
     - A test worker that the test class was assigned to could not start, had no run, died, or was still running when the module ended.
-    - The run of a test worker that the test class was assigned to neither completed nor stopped, such as a run that aborted.
+    - The run of a test worker that the test class was assigned to did not report that it completed or stopped, such as a run that aborted or whose test event log is lost.
   - `runStopped` if the run of a test worker that the test class was assigned to stopped before it started on the test class.
 - `contents` — array, always empty.
 
@@ -101,6 +101,10 @@ A test class that is listed appears once, however many test workers it was assig
 One run's own state, including how the run ended, and its top-level suites. Besides the absences each entry states, a key is absent where the run never reported the event that supplies it.
 
 A run's *closing event* is its first `RunCompleted`, `RunStopped` or `RunAborted`. A later one changes nothing. The run's event stream records how the run ended by the closing event or, where there is none, by the `runEnded` item of its test event log.
+
+A *test worker's result* is the record of the worker's tests that the worker writes for Mill as it ends normally. It names each test that reported an outcome, with its test class, and the test class of each suite that aborted. A worker whose JVM dies writes none.
+
+A run's test event log is *lost* if it ends early although the run's test worker goes on and writes its result. A run *ran* a test class if its test event log reports that it started on the class, or if that log is lost and the test worker's result names the class.
 
 - `kind` — string, always `run`.
 - `number` — integer, at least 1: the run's number, unique within its module and counted from 1. Runs given a worker are numbered by fork group, then by the worker's index within its fork group.
@@ -117,7 +121,7 @@ A run's *closing event* is its first `RunCompleted`, `RunStopped` or `RunAborted
     - its event stream records that it completed, and its test worker then ended without writing its result; or
     - its event stream records that it completed while a suite, scope or test that ran in it has no closing event. A suite that was never opened and a node below a suite whose closing event is `SuiteAborted` do not count.
 
-  A test worker's result is the record of the worker's tests that the worker writes for Mill as it ends normally. A worker whose JVM dies writes none. For a suite, scope or test, *ran*, *opened* and *closing event* are as [Test node](#test-node) defines them.
+  For a suite, scope or test, *ran*, *opened* and *closing event* are as [Test node](#test-node) defines them.
 
   Present only where `outcome` is `aborted`; absent otherwise.
 - `failures` — array of one or more [Failure](#failure) objects: the failures attached to the run, in the order they were attached. A failure attached to a run is not also in its module's `failures`. Under `scalatest/test`, these are the failures of the run's test worker, such as its test event log not being readable ([README.md](README.md) § How each module runs and § Captured output). Absent where no failure is attached. Present only where `outcome` is.
@@ -127,7 +131,7 @@ A run's *closing event* is its first `RunCompleted`, `RunStopped` or `RunAborted
 - `endedAt` — integer, epoch milliseconds: the time of the run's closing event. Absent where the run has none.
 - `duration` — integer, milliseconds: the duration that the run's closing event carries. Absent where that event carries none. Present only where `endedAt` is.
 - `summary` — [Summary](#summary) object: the summary that the run's closing event carries. It counts every test, whatever the filtering characters omit. Absent where that event carries none. Present only where `endedAt` is.
-- `contents` — array of [Test node](#test-node) objects: the run's top-level suites, and a suite for each test class that the run started on but did not report as a top-level suite. An example is a test class whose JVM died as its suite was built. A test class that runs in a wrapper suite is reported as the wrapper suite. Empty where the run has neither.
+- `contents` — array of [Test node](#test-node) objects: the run's top-level suites, and a suite for each test class that the run ran but did not report as a top-level suite. Examples are a test class whose JVM died as its suite was built, and a test class that only the test worker's result names, because the run's test event log was lost. A test class that runs in a wrapper suite is reported as the wrapper suite. Empty where the run has neither.
 - `output` — array of one or more items, each a [Message](#message) or a [Captured output](#captured-output) item, told apart by `kind`: the messages sent outside any suite and the output captured against the run, in one sequence in the order they were received. Absent where there is none, or where the filtering characters omit all of it.
 
 ## Config map
@@ -160,7 +164,13 @@ A suite, scope or test: one execution of it, so a node that ran more than once i
 
 This section uses these terms:
 
-- *ran* — an event that ScalaTest sends reports the node or a node below it, or the node is the suite of a test class that its run started on. The rule is different for a suite that did not start because its run had halted on a failure. Such a suite ran only if one of its own tests ran. The tests of its nested suites do not count. A suite can run without starting, because ScalaTest runs the tests of its path traits, `PathAnyFunSpec` and `PathAnyFreeSpec`, before the suite starts.
+- *ran* — any of these is true:
+  - an event that ScalaTest sends reports the node;
+  - the node is the suite of a test class that its run ran;
+  - the node is a test that is not declared ignored, its run's test event log is lost, and the test worker's result names the test;
+  - a node below it ran.
+
+  The rule is different for a suite that did not start because its run had halted on a failure. Such a suite ran only if one of its own tests ran. The tests of its nested suites do not count. A suite can run without starting, because ScalaTest runs the tests of its path traits, `PathAnyFunSpec` and `PathAnyFreeSpec`, before the suite starts.
 - *opening event* — the first `SuiteStarting`, `ScopeOpened` or `TestStarting` that reports the node. A node is *opened* where it has one.
 - *closing event* — the event that reports how the node ended:
   - for a suite, `SuiteCompleted` or `SuiteAborted`;

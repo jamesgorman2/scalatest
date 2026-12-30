@@ -226,7 +226,7 @@
       ]
     },
     "testClassNotRun": {
-      "description": "A test class that its module was to run, but that no run started on or reported as a suite. Such a test class has at most one node, however many test workers it was assigned to: a suite node directly in the `contents` of its module, after the module's runs. It can have none.",
+      "description": "A test class that its module was to run, but that no run ran or reported as a suite. `run` defines when a run ran a test class. Such a test class has at most one node, however many test workers it was assigned to: a suite node directly in the `contents` of its module, after the module's runs. It can have none.",
       "type": "object",
       "properties": {
         "kind": {
@@ -262,7 +262,7 @@
           "const": "notRun"
         },
         "reason": {
-          "description": "Why the test class is not run, the first of these that applies. Its test workers are those that it was assigned to. `haltOnFailure` if `scalatest/test` had halted on a failure before the test class could start, and either it had no test worker, or every one of its test workers recorded it as not run. This reason does not apply if the module failed before it started a test worker, or if an error in Mill's process ended the module early. `couldNotStart` if the test class had no test worker, or if one of its test workers could not start, had no run, died, was still running when the module ended, or had a run that neither completed nor stopped. `runStopped` if the run of one of its test workers stopped before starting on the test class.",
+          "description": "Why the test class is not run, the first of these that applies. Its test workers are those that it was assigned to. `haltOnFailure` if `scalatest/test` had halted on a failure before the test class could start, and either it had no test worker, or every one of its test workers recorded it as not run. This reason does not apply if the module failed before it started a test worker, or if an error in Mill's process ended the module early. `couldNotStart` if the test class had no test worker, or if one of its test workers could not start, had no run, died, was still running when the module ended, or had a run that did not report that it completed or stopped, such as a run whose test event log is lost. `runStopped` if the run of one of its test workers stopped before starting on the test class.",
           "enum": ["haltOnFailure", "couldNotStart", "runStopped"]
         },
         "contents": {
@@ -275,7 +275,7 @@
       "additionalProperties": false
     },
     "run": {
-      "description": "A run node: one run's own state, including how the run ended, and its top-level suites. A key is absent where the run never reported the event that supplies it. The run's closing event is its first `RunCompleted`, `RunStopped` or `RunAborted`. Its event stream records how it ended by that event or, where there is none, by the `runEnded` item of its test event log.",
+      "description": "A run node: one run's own state, including how the run ended, and its top-level suites. A key is absent where the run never reported the event that supplies it. The run's closing event is its first `RunCompleted`, `RunStopped` or `RunAborted`. Its event stream records how it ended by that event or, where there is none, by the `runEnded` item of its test event log. A test worker's result is the record of its tests that it writes for Mill as it ends normally. It names each test that reported an outcome, with its test class, and the test class of each suite that aborted. A run's test event log is lost if it ends early although the run's test worker goes on and writes its result. A run ran a test class if its test event log reports that it started on the class, or if that log is lost and the test worker's result names the class.",
       "type": "object",
       "properties": {
         "kind": {
@@ -313,7 +313,7 @@
           "enum": ["aborted", "stopped"]
         },
         "reason": {
-          "description": "Why the run aborted, `notEnded` or `processFailed`. A run aborts with `notEnded` where its module or the consolidation ended before the run did, whatever its event stream records. Otherwise, it aborts with `processFailed` where the run ended and its event stream does not record how it ended; where its event stream records that it completed and its test worker then ended without writing its result; or where its event stream records that it completed while a suite, scope or test that ran in it has no closing event, other than a suite that was never opened or a node below a suite whose closing event is `SuiteAborted`. A worker's result is the record of its tests that it writes for Mill as it ends normally. `testNode` defines ran, opened and closing event for a suite, scope or test. Its `outcome` is `aborted`.",
+          "description": "Why the run aborted, `notEnded` or `processFailed`. A run aborts with `notEnded` where its module or the consolidation ended before the run did, whatever its event stream records. Otherwise, it aborts with `processFailed` where the run ended and its event stream does not record how it ended; where its event stream records that it completed and its test worker then ended without writing its result; or where its event stream records that it completed while a suite, scope or test that ran in it has no closing event, other than a suite that was never opened or a node below a suite whose closing event is `SuiteAborted`. `testNode` defines ran, opened and closing event for a suite, scope or test. Its `outcome` is `aborted`.",
           "enum": ["notEnded", "processFailed"]
         },
         "failures": {
@@ -347,7 +347,7 @@
           "$ref": "#/$defs/summary"
         },
         "contents": {
-          "description": "The run's top-level suites, and a suite for each test class that the run started on but did not report as a top-level suite. An example is a test class whose JVM died as its suite was built. A test class that runs in a wrapper suite is reported as the wrapper suite. Empty where the run has neither.",
+          "description": "The run's top-level suites, and a suite for each test class that the run ran but did not report as a top-level suite. Examples are a test class whose JVM died as its suite was built, and a test class that only the test worker's result names, because the run's test event log was lost. A test class that runs in a wrapper suite is reported as the wrapper suite. Empty where the run has neither.",
           "type": "array",
           "items": { "$ref": "#/$defs/testNode" }
         },
@@ -449,7 +449,7 @@
       "additionalProperties": false
     },
     "testNode": {
-      "description": "A suite, scope or test: one execution of it, so a node that ran more than once is one node for each time it ran. A node ran where an event that ScalaTest sends reports it or a node below it, or where it is the suite of a test class that its run started on. A suite that did not start because its run had halted on a failure ran only if one of its own tests ran, whatever the tests of its nested suites did. Its opening event is the first `SuiteStarting`, `ScopeOpened` or `TestStarting` that reports it, and it is opened where it has one. Its closing event is the event that reports how the node ended. No node's outcome is rolled up from its children.",
+      "description": "A suite, scope or test: one execution of it, so a node that ran more than once is one node for each time it ran. A node ran where any of these is true: an event that ScalaTest sends reports it; it is the suite of a test class that its run ran; it is a test that is not declared ignored, its run's test event log is lost, and the test worker's result names it; or a node below it ran. A suite that did not start because its run had halted on a failure ran only if one of its own tests ran, whatever the tests of its nested suites did. Its opening event is the first `SuiteStarting`, `ScopeOpened` or `TestStarting` that reports it, and it is opened where it has one. Its closing event is the event that reports how the node ended. No node's outcome is rolled up from its children.",
       "type": "object",
       "properties": {
         "kind": {

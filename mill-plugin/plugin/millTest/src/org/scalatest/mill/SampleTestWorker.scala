@@ -1,10 +1,12 @@
 package org.scalatest.mill
 
+import mill.javalib.testrunner.TestResult
 import org.scalatest.arguments.Arguments
 import org.scalatest.arguments.SuiteAndTestSelectionArgument.TestSelector
 import org.scalatest.arguments.TestEventLogFileArgument
 import org.scalatest.events.TestClassName
 import org.scalatest.tools.Framework
+import sbt.testing.Status
 
 /**
  * Runs sample suites in a test worker's process, writing the event log that ScalaTest would. It does not halt on failure,
@@ -14,22 +16,28 @@ import org.scalatest.tools.Framework
  */
 private[mill] final class SampleTestWorker(eventLogFile: os.Path, workspace: os.Path, testsRun: SampleTestsRun) {
 
-  def run(suites: Iterator[SampleSuite]): Unit = {
+  /** Returns the result of each test that ran, in the form in which Mill's own worker writes it. */
+  def run(suites: Iterator[SampleSuite]): Seq[TestResult] = {
     val process = ProcessHandle.current
     write(EventLogs.runStartedBy(process.pid, process.info.startInstant.get.toString))
     writeEvent(EventLogs.runStarting(testCount = 0))
-    suites.foreach(run)
+    val results = suites.flatMap(run).toVector
     writeEvent(EventLogs.runCompleted)
     write(EventLogs.runEndedCompleted)
+    results
   }
 
-  private def run(suite: SampleSuite): Unit = {
+  private def run(suite: SampleSuite): Seq[TestResult] = {
     val eventLog = new SuiteEventLog(suite.className, suite.tests.map(_.name))
     write(EventLogs.testClassStarting(TestClassName(suite.className)))
     write(eventLog.structure)
     writeEvent(eventLog.suiteStarting)
     suite.tests.foreach(test => run(SampleTestName(suite.name, test.name), test, eventLog))
     writeEvent(eventLog.suiteCompleted)
+    suite.tests.map { test =>
+      val status = if (test.failureMessage.isEmpty) Status.Success else Status.Failure
+      TestResult(suite.className, test.name, duration = 0, status.toString)
+    }
   }
 
   private def run(name: SampleTestName, test: SampleTest, eventLog: SuiteEventLog): Unit = {
@@ -65,8 +73,9 @@ object SampleTestWorker {
    * @param arguments     the ScalaTest arguments of the run, which name its event log file
    * @param testClasspath the folders that hold the sample suites
    * @param classNames    the class name of each sample suite to run
+   * @return the result of each test that ran
    */
-  def run(arguments: Seq[String], testClasspath: Seq[os.Path], classNames: Iterator[String]): Unit = {
+  def run(arguments: Seq[String], testClasspath: Seq[os.Path], classNames: Iterator[String]): Seq[TestResult] = {
     val workspace = os.Path(sys.env(SampleBuild.workspaceVariable))
     new SampleTestWorker(
       eventLogFile = os.Path(arguments(arguments.indexOf(TestEventLogFileArgument.Parser.flag) + 1)),

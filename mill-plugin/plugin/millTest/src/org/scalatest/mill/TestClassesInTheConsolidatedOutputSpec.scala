@@ -5,6 +5,7 @@ import org.scalatest.consolidation.CapturedIO
 import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.events.TestClassName
+import org.scalatest.events.TestName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
@@ -75,6 +76,15 @@ final class TestClassesInTheConsolidatedOutputSpec extends AnyFeatureSpec with G
   private def startOnlyTestWorker(build: InMemoryBuild): InMemoryTestWorker = {
     val worker = build.launchTestWorkers(samples).head
     worker.start()
+    worker
+  }
+
+  /** The worker, whose process goes on running, is still in the first test of `LedgerSuite`. */
+  private def givenTheLogEndedEarly(build: InMemoryBuild): InMemoryTestWorker = {
+    Given("the test event log of a run of `samples` ended early, while `LedgerSuite` was running")
+    val worker = build.startFirstTestClass(samples)
+    worker.startNextTest()
+    worker.stopRecording()
     worker
   }
 
@@ -350,6 +360,52 @@ final class TestClassesInTheConsolidatedOutputSpec extends AnyFeatureSpec with G
 
           But("the consolidated output should not show `LedgerSuite`")
           module.suiteNodes(ledger.name) shouldBe empty
+        }
+      }
+    }
+
+    Rule("Where a run's test event log is lost, the worker's result decides what ran") {
+
+      val closes = TestName("closes")
+      val ledgerWithTwoTests = ledgerBeforeInvoice.copy(tests = Seq(TestName("opens"), closes))
+      val nodesNotLogged = Seq[(String, JsonOutputNode => Seq[JsonOutputNode])](
+        "the test class `InvoiceSuite`" -> (_.suiteNodes(invoice.name)),
+        "the test \"closes\" of `LedgerSuite`" -> (_.suiteNodes(ledgerWithTwoTests.name).flatMap(_.contents).filter(_.name == closes.value))
+      )
+
+      nodesNotLogged.foreach { (node, nodesIn) =>
+        Scenario(s"What the worker's result names is shown in the run as incomplete: $node") {
+          withCheckedModule(moduleOf(ledgerWithTwoTests, invoice)) { build =>
+            val worker = givenTheLogEndedEarly(build)
+
+            Given(s"the test event log does not show $node running")
+
+            When(s"the test worker gives Mill a result that names $node")
+            worker.runToEnd()
+            build.finish()
+
+            Then(s"the consolidated output should show $node in that run as aborted, with the reason incomplete")
+            nodesIn(onlyRunOf(samplesNode(build))).map(shown => (shown.outcome, shown.reason)) shouldBe Seq((Some("aborted"), Some("incomplete")))
+          }
+        }
+      }
+
+      nodesNotLogged.foreach { (node, nodesIn) =>
+        Scenario(s"What the worker's result does not name is shown as not run: $node") {
+          withCheckedModule(moduleOf(ledgerWithTwoTests, invoice)) { build =>
+            val worker = givenTheLogEndedEarly(build)
+
+            Given(s"the test event log does not show $node running")
+
+            When(s"the test worker gives Mill a result that does not name $node")
+            // `LedgerSuite` stops the run, so nothing else in the run starts.
+            worker.requestStop()
+            worker.runToEnd()
+            build.finish()
+
+            Then(s"the consolidated output should show $node as not run, with the reason could not start")
+            nodesIn(samplesNode(build)).map(shown => (shown.outcome, shown.reason)) shouldBe Seq((Some("notRun"), Some("couldNotStart")))
+          }
         }
       }
     }

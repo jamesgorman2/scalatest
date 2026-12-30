@@ -65,7 +65,7 @@ private[mill] final class ScalaTestWorker private (
 
   private def recordExit(exit: WorkerExit, reading: EventLogReader.Reading, addFailure: String => Unit): Unit =
     reading.run match {
-      case Some(run) if exit.startedProcess => run.workerEnded(Option.when(exit == WorkerExit.WithResult)(Vector.empty))
+      case Some(run) if exit.startedProcess => run.workerEnded(exit.result)
       case None if exit.startedProcess && reading.failure.isEmpty => addFailure(s"${id.description.capitalize} ended before its run started")
       case _ => ()
     }
