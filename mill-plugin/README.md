@@ -343,7 +343,7 @@ A stop request through ScalaTest's `Stopper` stops the test's whole run. The tes
 
 ### What did not finish or did not run
 
-If a test ends its JVM, a suite aborts or a run stops, other tests may not run. The output separates what was running at the time from what never started. To find the cause, look for what failed, aborted or stopped. A line that shows `*** NOT RUN ***` with a reason in parentheses is only a consequence.
+If a test ends its JVM, a suite aborts or a run stops, other tests may not run. The output separates what was running at the time from what never started. To find the cause, look for what failed, aborted or stopped. A line that shows `*** NOT RUN ***` with a reason in parentheses is usually only a consequence.
 
 In this example, `core.test` has two test classes and one test worker, the JVM process in which Mill runs them. The test `exits` of `LedgerSuite` calls `sys.exit(1)`. The command is `mill -j 1 scalatest/test core.test`:
 
@@ -378,11 +378,13 @@ In this list, *it* is the module, test class, suite, scope or test that shows th
   - a test that was running when its JVM ended or its suite aborted, and each scope around that test. If the JVM ended, each suite around that test is also incomplete;
   - the suite of a test class whose JVM ended while the suite was being built;
   - a suite whose `run` method a test calls directly, because such a suite does not report how it ends.
-- *Could not start* means that it never ran, because of a failure that the output shows elsewhere. Examples are:
+- *Could not start* means that it never ran, usually because of a failure that the output shows elsewhere. Examples are:
   - a suite that contains it aborted, such as in `beforeAll`;
   - its test worker died, or could not start;
   - its run aborted before reaching it;
   - its module failed before it started a test worker.
+
+  Very rarely, a test class has this reason although the output does not show a failure that explains it. This means that the module's test workers ended normally, but none of them ran the test class. `scalatest/test` can then succeed.
 - *Run stopped* means that it never ran, because its run stopped before reaching it, such as after a stop request through ScalaTest's `Stopper` (§ Human-readable output).
 - *Halt on failure* means that it never ran, because of `--halt-on-failure` (§ Halting on failure).
 - `*** NOT RUN ***` with no reason in parentheses means that its own suite skipped it, such as a suite that overrides `runTests` and does not run all its tests.
@@ -549,7 +551,7 @@ A chain fails to compile, with the compiler's own error, where it gives:
 
 It also fails on each error in § Running `scalatest/test`. It fails before any test starts on the arguments, module selectors and modules it refuses, or on an `-f` path that has a file as a parent folder, or that is a folder or a file it cannot delete. It fails once every selected module has ended on filter arguments that leave all of them without a test result, and once every run has ended on an output file it cannot write.
 
-*Not run* is the outcome of a module, test class, suite, scope or test that never ran because of a failure or a stop elsewhere. It is not a failure. The failure of `scalatest/test` therefore names a module only if the module has failed, not because the module or something in it is not run. § What did not finish or did not run gives the reasons. It also gives two cases that are failures, because their outcome is aborted: *incomplete*, and `*** NOT RUN ***` with no reason in parentheses.
+*Not run* is the outcome of a module, test class, suite, scope or test that never ran, usually because of a failure or a stop elsewhere. It is not a failure. The failure of `scalatest/test` therefore names a module only if the module has failed, not because the module or something in it is not run. § What did not finish or did not run gives the reasons. It also gives two cases that are failures, because their outcome is aborted: *incomplete*, and `*** NOT RUN ***` with no reason in parentheses.
 
 If a goal before `scalatest/test` on the same `mill` command line fails and Mill's `--keep-going` is not given, `scalatest/test` does not run: it writes no consolidated output and leaves the file at each `-f` path as it was.
 

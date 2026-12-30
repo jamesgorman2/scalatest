@@ -40,6 +40,10 @@ _Avoid_: Mill result, test report
 One of the sets of test classes a Mill module's `testForkGrouping` divides its tests into. Only the workers of a fork group run that group's classes.
 _Avoid_: Test group, partition
 
+**Planned test classes**:
+The test classes that a module's test manifest names. A planned test class need not be assigned to a worker. A test class that the suite matchers or Mill's test discovery leave out is not planned.
+_Avoid_: Expected classes
+
 **Assigned test classes**:
 The test classes a process running tests was to run: on the JVM, those its worker claimed from its fork group's queue or, where the module sets `testBatchFrameworkTasks`, the whole class list its worker was given; on Scala.js and Native, every test class of the module. A run *ran* an assigned test class where it started on that class or, where the run's test event log is lost, where the worker's result names that class.
 _Avoid_: Claimed classes, scheduled classes
@@ -83,9 +87,14 @@ How a node ended. Succeeded, failed, canceled and ignored belong to tests alone;
 _Avoid_: Result, status, verdict
 
 **Not run**:
-The outcome of a module, test class, suite, scope or test that never ran because of a failure or a stop that the consolidated output shows elsewhere. The reason is the first of these that applies: *halt on failure* if `--halt-on-failure` kept it from starting, and neither the abort of a suite above it nor the end of the event stream read from its run's test event log came first; *could not start* if a failure of its module, worker or run, or the abort of a suite above it, kept it from starting; *run stopped* if a stop of its run kept it from starting. A module can have only the reason *halt on failure*. This outcome is never a failure.
+The outcome of a module, test class, suite, scope or test that never ran because of a failure or a stop that the consolidated output shows elsewhere or, for a test class, because it was not assigned to a worker. The reason is the first of these that applies: *halt on failure* if `--halt-on-failure` kept it from starting, and neither the abort of a suite above it nor the end of the event stream read from its run's test event log came first; *could not start* if a failure of its module, worker or run, or the abort of a suite above it, kept it from starting, or if it is a test class that was not assigned to a worker; *run stopped* if a stop of its run kept it from starting. A module can have only the reason *halt on failure*. This outcome is never a failure.
 _Avoid_: Skipped, withheld, ignored
 _Context_: A module, test class, suite, scope or test of the consolidated output. If none of these reasons applies to a suite, scope or test that never ran, as where its suite ended without running it, its outcome is aborted, with the reason *not run*. An ignored test stays ignored even if the run did not reach it.
+
+**Incomplete**:
+The reason for the outcome aborted of a suite, scope or test that ran, but whose closing event is not in the event stream read from its run's test event log. The node can still have ended, as where the log could not be read as far as that event.
+_Avoid_: Not ended, unclosed
+_Context_: A suite, scope or test of the consolidated output; not a run that does not finish
 
 **Ran**:
 A suite, scope or test ran if an event that ScalaTest sends to its reporters, including the emitter, reports it, if it is the suite of a test class that its run ran, or if a node below it ran. If the run's test event log is lost, a test that is not ignored and that the worker's result names also ran. These rules do not apply to a suite that did not start because its run had halted on a failure: such a suite ran only if one of its own tests ran, and the tests of its nested suites do not count. A suite's tests can run before the suite starts, because ScalaTest runs the tests of a path trait early.
