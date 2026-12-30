@@ -232,7 +232,7 @@ Most scenarios run in process, at the test locations in `SPECIFICATION-SCENARIOS
 - to go on running while an error in Mill's process ends its module (S-013);
 - to leave claim files that cannot be read (S-034);
 - to print a line to its captured output (S-022);
-- to give, as it exits normally, an entry for each test that completed and each suite that aborted, including those after its log ended (S-019, S-020).
+- to give, as it exits normally, an entry for each test that reported an outcome and each suite that aborted, including those after its log ended (S-019, S-020).
 
 `InMemoryTestWorkerSpec` compares the worker's log with that of a real `Framework`, so it keeps the first two abilities true to ScalaTest. It gains a case for a stop without a halt. The shared-folder example of S-013 needs the real `WorkPlanner.Impl` without test discovery, in place of the stub that the in-memory build uses. The example of S-013 whose files cannot be written needs a worker provider that throws for one fork group, as `JvmTestModuleRunnerSpec` has.
 

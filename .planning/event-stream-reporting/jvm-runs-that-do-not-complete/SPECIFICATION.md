@@ -22,7 +22,7 @@ These terms are used throughout:
 
 - A *test worker* is a JVM process that Mill starts to run some of a module's test classes. A test worker hosts at most one run.
 - A test worker *dies* where its process ends without giving Mill the worker's result.
-- The *worker's result* is what a test worker gives Mill as it ends normally. It identifies each test that completed by its test class, its name and, for a test of a nested suite, that suite's `suiteId`. It identifies each suite that aborted by its test class. Where the worker's result does not tell several tests apart, it *names* all of them.
+- The *worker's result* is what a test worker gives Mill as it ends normally. It identifies each test that reported an outcome by its test class, its name and, for a test of a nested suite, that suite's `suiteId`. It identifies each suite that aborted by its test class. Where the worker's result does not tell several tests apart, it *names* all of them.
 - The test classes *assigned* to a test worker are those that its Mill claim files name or, where the module sets `testBatchFrameworkTasks`, every test class in the list that the worker was given.
 - A run *starts on* a test class where its test event log reports that the run is about to build the class's suite.
 - A run's test event log is *lost* where the log ends early although the run's test worker goes on and gives Mill its result.
