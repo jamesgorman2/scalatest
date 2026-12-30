@@ -3,6 +3,8 @@ package org.scalatest.mill.workers
 import mill.api.TaskCtx
 import org.scalatest.consolidation.{ModuleName, RunEvent}
 import org.scalatest.consolidation.testresults.state.{ConsolidatedTestResultStateBuilder, ModuleResultState, ModuleResultStateBuilder, RunResultStateBuilder}
+import org.scalatest.consolidation.testresults.state.NodeResultState.NotRunReason
+import org.scalatest.events.TestClassName
 import org.scalatest.mill.arguments.{HaltOnFailure, RunArguments}
 import org.scalatest.mill.evaluation.ThrownException
 import org.scalatest.mill.eventlog.EventLogReader
@@ -67,7 +69,7 @@ private[mill] final class JvmTestModuleRunner(
         module.addFailure(failure.moduleMessage)
         false
       case Right(plan) if plan.isEmpty =>
-        requireTestResult()
+        requireCompleteResult()
         false
       case Right(plan) =>
         module.addTestClasses(plan.testClasses)
@@ -78,7 +80,7 @@ private[mill] final class JvmTestModuleRunner(
           module.start()
           runWorkers(workers)
           module.workersEnded(halted = haltOnFirstFailure.hasHalted)
-          requireTestResult()
+          requireCompleteResult()
         }
         wasHaltedBeforeStart
     }
@@ -156,14 +158,28 @@ private[mill] final class JvmTestModuleRunner(
 
   private def hasFailed: Boolean = moduleResultState.exists(_.failed)
 
+  private def requireCompleteResult(): Unit =
+    moduleResultState.filterNot(_.failed).foreach { state =>
+      // Mill 1.3.1 ignores an error in moving a test class out of its queue. Any other cause of `CouldNotStart` has already
+      // failed the module.
+      val leftInQueue = state.testClassesNotRun.filter(_.reason == NotRunReason.CouldNotStart).map(_.className)
+      if (leftInQueue.nonEmpty)
+        module.addFailure(leftInQueueMessage(leftInQueue))
+      else
+        requireTestResult(state)
+    }
+
   // If a test class did not run, the module can have tests that it did not report.
-  private def requireTestResult(): Unit =
-    if (moduleResultState.exists(state => !state.failed && !state.hasTestResult && state.testClassesNotRun.isEmpty)) {
+  private def requireTestResult(state: ModuleResultState): Unit =
+    if (!state.hasTestResult && state.testClassesNotRun.isEmpty) {
       if (runArguments.mustReturnTests)
         module.addFailure(noTestResultMessage)
       else
         module.noTestsMatched()
     }
+
+  private def leftInQueueMessage(testClasses: Seq[TestClassName]): String =
+    s"These test classes did not run, because no test worker took them from Mill's test queue: ${testClasses.map(_.value).mkString(", ")}"
 
   private def noTestResultMessage: String =
     if (runArguments.moduleTestAndSuiteFilterArgs.isEmpty) "no tests returned"

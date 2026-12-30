@@ -39,7 +39,8 @@ private[mill] trait RunnableModule {
    * `ModuleResultStateBuilder.addTestClasses` says when this is decided.
    *
    * If a test class is recorded as not run, the module does not fail because it returned no tests. Its outcome is also
-   * not "no tests matched".
+   * not "no tests matched". If no test worker took the test class from Mill's test queue, although nothing else in the
+   * module failed and `scalatest/test` had not halted, the module fails, and the failure names the test class.
    */
   def testRun(consolidation: ConsolidatedTestResultStateBuilder, haltOnFirstFailure: HaltOnFirstFailure): Task[Unit]
 }

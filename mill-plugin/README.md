@@ -194,6 +194,7 @@ Each module runs in the same way as with `mill <module>.testForked <test argumen
 - the suite matchers. `scalatest/test` applies these itself, because ScalaTest does not accept `-s` under Mill's own test tasks;
 - the module's own arguments (§ The module's own ScalaTest arguments);
 - a module that does not give a test result (below);
+- a module with a test class that no test worker took from Mill's test queue, which fails (§ How each module runs);
 - the tests that do not start because of `--halt-on-failure` (§ Halting on failure).
 
 The `-w`, `-m` and `-s` arguments are *suite matchers*: they match suites by package or class name. If any is given, only the test classes that one of them matches run. `-s` matches the class with that fully qualified name, `-m` the classes in a package, and `-w` the classes in a package and its sub-packages. Both `-m` and `-w` compare the start of the class's name, as ScalaTest does, so `-w samples.Al` also matches `samples.Alpha`.
@@ -271,6 +272,7 @@ If a test worker dies, its run is aborted, unless it had already aborted or stop
 - Two of the module's fork groups would share a `processFolder`, as when each runs only the same test class or, on a case-insensitive filesystem, only classes whose names differ only in case. No test of the module runs.
 - The module does not give a test result, and `scalatest/test` was not given a filter argument (§ Test arguments). The failure is `no tests returned`. If the module's `testArgsDefault` has filter arguments, the failure names them instead, such as `testArgsDefault -w samples.Gone returned no tests`. The module does not get this failure if it has failed for another reason, or has a test class that is not run (§ What did not finish or did not run).
 - `scalatest/test` cannot read which test classes a test worker took from Mill's test queue, and so cannot find out what became of some of the module's test classes. The failure starts with `Could not find out which test classes did not run:`, followed by the names of those test classes. Below that, it gives the error for each such test worker, such as `Could not read the claim files of worker 0 of fork group 1: <error>`. It is attached to the module's node, even if the test worker had a run. The output does not show those test classes as not run.
+- No test worker took one or more of the module's test classes from Mill's test queue, although every test worker ended normally. This is very rare. It happens if Mill cannot take a test class from the queue and ignores the error. The test class then never ran. Running the command again is likely to run it, because Mill then writes a new queue. The failure is `These test classes did not run, because no test worker took them from Mill's test queue:`, followed by the names of those test classes. The module does not get this failure if it has failed for another reason, or if `scalatest/test` has halted (§ Halting on failure).
 
 ## Output
 
@@ -343,7 +345,7 @@ A stop request through ScalaTest's `Stopper` stops the test's whole run. The tes
 
 ### What did not finish or did not run
 
-If a test ends its JVM, a suite aborts or a run stops, other tests may not run. The output separates what was running at the time from what never started. To find the cause, look for what failed, aborted or stopped. A line that shows `*** NOT RUN ***` with a reason in parentheses is usually only a consequence.
+If a test ends its JVM, a suite aborts or a run stops, other tests may not run. The output separates what was running at the time from what never started. To find the cause, look for what failed, aborted or stopped. A line that shows `*** NOT RUN ***` with a reason in parentheses is only a consequence.
 
 In this example, `core.test` has two test classes and one test worker, the JVM process in which Mill runs them. The test `exits` of `LedgerSuite` calls `sys.exit(1)`. The command is `mill -j 1 scalatest/test core.test`:
 
@@ -378,13 +380,12 @@ In this list, *it* is the module, test class, suite, scope or test that shows th
   - a test that was running when its JVM ended or its suite aborted, and each scope around that test. If the JVM ended, each suite around that test is also incomplete;
   - the suite of a test class whose JVM ended while the suite was being built;
   - a suite whose `run` method a test calls directly, because such a suite does not report how it ends.
-- *Could not start* means that it never ran, usually because of a failure that the output shows elsewhere. Examples are:
+- *Could not start* means that it never ran, because of a failure elsewhere. Examples are:
   - a suite that contains it aborted, such as in `beforeAll`;
   - its test worker died, or could not start;
   - its run aborted before reaching it;
-  - its module failed before it started a test worker.
-
-  Very rarely, a test class has this reason although the output does not show a failure that explains it. This means that no test worker took the test class from Mill's test queue (§ How each module runs). `scalatest/test` can then succeed.
+  - its module failed before it started a test worker;
+  - no test worker took it from Mill's test queue, which is very rare. Its module then has a failure that names it, unless the module has failed for another reason (§ How each module runs).
 - *Run stopped* means that it never ran, because its run stopped before reaching it, such as after a stop request through ScalaTest's `Stopper` (§ Human-readable output).
 - *Halt on failure* means that it never ran, because of `--halt-on-failure` (§ Halting on failure).
 - `*** NOT RUN ***` with no reason in parentheses means that its own suite skipped it, such as a suite that overrides `runTests` and does not run all its tests.
@@ -551,7 +552,7 @@ A chain fails to compile, with the compiler's own error, where it gives:
 
 It also fails on each error in § Running `scalatest/test`. It fails before any test starts on the arguments, module selectors and modules it refuses, or on an `-f` path that has a file as a parent folder, or that is a folder or a file it cannot delete. It fails once every selected module has ended on filter arguments that leave all of them without a test result, and once every run has ended on an output file it cannot write.
 
-*Not run* is the outcome of a module, test class, suite, scope or test that never ran, usually because of a failure or a stop elsewhere. It is not a failure. The failure of `scalatest/test` therefore names a module only if the module has failed, not because the module or something in it is not run. § What did not finish or did not run gives the reasons. It also gives two cases that are failures, because their outcome is aborted: *incomplete*, and `*** NOT RUN ***` with no reason in parentheses.
+*Not run* is the outcome of a module, test class, suite, scope or test that never ran, because of a failure or a stop elsewhere. It is not a failure. The failure of `scalatest/test` therefore names a module only if the module has failed. A module does not fail because it, or something in it, is not run. The one exception is a test class that no test worker took from Mill's test queue, for which its module fails (§ How each module runs). § What did not finish or did not run gives the reasons. It also gives two cases that are failures, because their outcome is aborted: *incomplete*, and `*** NOT RUN ***` with no reason in parentheses.
 
 If a goal before `scalatest/test` on the same `mill` command line fails and Mill's `--keep-going` is not given, `scalatest/test` does not run: it writes no consolidated output and leaves the file at each `-f` path as it was.
 

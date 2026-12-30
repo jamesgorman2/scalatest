@@ -110,6 +110,12 @@ private[mill] final class InMemoryTestWorker(
   def returnToQueue(testClass: TestClassName): Unit =
     os.move(directory / "claim" / testClass.value, directory / os.up / "test-classes" / testClass.value)
 
+  /**
+   * Leaves every test class that is still in the queue there, because the worker cannot move the class's file. Like Mill's
+   * worker, the worker ignores the error and ends normally.
+   */
+  def failToTakeLaterTestClasses(): Unit = os.remove.all(directory / "claim")
+
   /** The worker cannot take another test class after this, because it cannot log it. */
   def makeClaimFilesUnreadable(): Unit = {
     val claimLog = directory / "claim.log"

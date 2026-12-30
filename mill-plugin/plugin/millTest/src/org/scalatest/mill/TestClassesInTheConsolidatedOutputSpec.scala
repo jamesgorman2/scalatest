@@ -111,6 +111,14 @@ final class TestClassesInTheConsolidatedOutputSpec extends AnyFeatureSpec with G
     if (!worker.takeNextTestClass()) fail(s"no test class was left for the worker of ${ worker.directory } to take")
   }
 
+  private def whenTheLastTestWorkerLeavesInvoiceSuiteInTheQueue(build: InMemoryBuild, worker: InMemoryTestWorker): JsonOutputNode = {
+    When("the last test worker of `samples` ends normally, leaving `InvoiceSuite` in the queue")
+    worker.failToTakeLaterTestClasses()
+    worker.runToEnd()
+    build.finish()
+    samplesNode(build)
+  }
+
   private def stopRunDuringTestClass(worker: InMemoryTestWorker): Unit = {
     worker.startNextTest()
     worker.requestStop()
@@ -201,6 +209,41 @@ final class TestClassesInTheConsolidatedOutputSpec extends AnyFeatureSpec with G
 
           But("the consolidated output should not show `InvoiceSuite` as not run")
           module.suiteNodes(invoice.name).map(_.outcome) should not contain Some("notRun")
+        }
+      }
+    }
+
+    Rule("A test class that could not start fails its module where nothing else has failed") {
+
+      Scenario("A test class that no test worker took is named in a failure of its module") {
+        withCheckedModule(moduleOf(ledgerBeforeInvoice, invoice)) { build =>
+          Given("every test of `samples` that has run has succeeded")
+          val worker = build.startFirstTestClass(samples)
+          worker.finishTestClass()
+
+          val module = whenTheLastTestWorkerLeavesInvoiceSuiteInTheQueue(build, worker)
+
+          Then("the consolidated output should show a failure of `samples` that names `InvoiceSuite`")
+          exactly(1, module.failureMessages) should include(invoice.name.value)
+
+          And("the consolidated output should show `InvoiceSuite` directly under `samples` as not run, with the reason could not start")
+          outcomesDirectlyBelow(module, invoice) shouldBe Seq((Some("notRun"), Some("couldNotStart")))
+        }
+      }
+
+      Scenario("A test class that no test worker took is not named in a failure of a module that has already failed") {
+        withCheckedModule(moduleOf(ledgerBeforeInvoice, invoice)) { build =>
+          Given("a test of `LedgerSuite` in `samples` has failed")
+          val worker = build.startFirstTestClass(samples)
+          worker.fail(worker.startNextTest())
+
+          val module = whenTheLastTestWorkerLeavesInvoiceSuiteInTheQueue(build, worker)
+
+          Then("the consolidated output should show `InvoiceSuite` directly under `samples` as not run, with the reason could not start")
+          outcomesDirectlyBelow(module, invoice) shouldBe Seq((Some("notRun"), Some("couldNotStart")))
+
+          But("the consolidated output should not show a failure of `samples` that names `InvoiceSuite`")
+          no(module.failureMessages) should include(invoice.name.value)
         }
       }
     }

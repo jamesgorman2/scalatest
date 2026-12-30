@@ -346,6 +346,18 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
   }
 
+  "A module whose workers ended normally without taking two of its test classes" should {
+    "have one failure, which names both test classes in order" in {
+      val notTaken = forkGroupAt(1).copy(testClasses = Seq(TestClassName("samples.Beta1"), TestClassName("samples.Alpha1")))
+      val module = new InMemoryJvmTestModule(
+        Right(WorkPlan(Seq(forkGroupAt(0), notTaken))),
+        work => if (work == notTaken) Nil else Seq(completedRunWithNoSuite)
+      )
+      failuresOnceRun(module) shouldBe
+        Seq("These test classes did not run, because no test worker took them from Mill's test queue: samples.Alpha1, samples.Beta1")
+    }
+  }
+
   "A module whose only suite aborted" should {
     "have no failure for giving no test result" in {
       failuresOnceRun(withWorkerPerForkGroup(Launch.writing(runWithAbortedSuite, WorkerExit.WithResult(Vector.empty)))) shouldBe empty
