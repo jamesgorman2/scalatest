@@ -56,22 +56,22 @@ final class NodeWithoutClosingEventSpec extends AnyWordSpec with should.Matchers
       "be not run, with the reason halt on failure, even if the run stopped" in {
         nodeIn(_.copy(isOfLastTestClass = true, runHaltedBeforeItEnded = true, runEnding = Some(RunOutcome.Stopped))).outcome shouldBe haltOnFailure
       }
-      "be not run because it could not start if a suite above it aborted" in {
+      "be not run, with the reason could not start, if a suite above it aborted" in {
         nodeIn(_.copy(runHaltedBeforeItEnded = true)).copy(belowAbortedSuite = true).outcome shouldBe couldNotStart
       }
     }
 
     "it never ran, and a suite above it aborted" should {
-      "be not run because it could not start even if the run stopped during its test class" in {
+      "be not run, with the reason could not start, even if the run stopped during its test class" in {
         nodeIn(_.copy(isOfLastTestClass = true, runEnding = Some(RunOutcome.Stopped))).copy(belowAbortedSuite = true).outcome shouldBe couldNotStart
       }
     }
 
     "it never ran, and its top-level suite did not end" should {
-      "be not run because it could not start if the run never ended, even if the run reported that it stopped" in {
+      "be not run, with the reason could not start, if the run never ended, even if the run reported that it stopped" in {
         nodeIn(_.copy(ended = false, isOfLastTestClass = true, runStatus = RunStatus.NotEnded, runEnding = Some(RunOutcome.Stopped))).outcome shouldBe couldNotStart
       }
-      "be not run because the run stopped if the run stopped after it started on a later test class" in {
+      "be not run, with the reason run stopped, if the run stopped after it started on a later test class" in {
         nodeIn(_.copy(ended = false, runEnding = Some(RunOutcome.Stopped))).outcome shouldBe runStopped
       }
       "be aborted with cause not run if the run completed" in {
@@ -80,7 +80,7 @@ final class NodeWithoutClosingEventSpec extends AnyWordSpec with should.Matchers
     }
 
     "it never ran, and its top-level suite ended" should {
-      "be not run because the run stopped if its test class is the last that the run started on, even if the run never ended" in {
+      "be not run, with the reason run stopped, if its test class is the last that the run started on, even if the run never ended" in {
         nodeIn(_.copy(isOfLastTestClass = true, runStatus = RunStatus.NotEnded, runEnding = Some(RunOutcome.Stopped))).outcome shouldBe runStopped
       }
       "be aborted with cause not run if its test class is the last that the run started on, but the run did not stop" in {

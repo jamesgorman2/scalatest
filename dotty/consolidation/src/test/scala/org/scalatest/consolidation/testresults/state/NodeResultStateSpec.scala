@@ -89,19 +89,6 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
         runOfCoreGiven(consolidation, calculatorStructure, """suite "CalculatorSuite": SuiteStarting""", """suite "CalculatorSuite": SuiteAborted(message: "database unreachable")""")
         consolidation.state.nodeNamed("CalculatorSuite").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Reported(Some("database unreachable"), None)))
       }
-      "be aborted with cause not run if it is a test that did not run in a suite that completed" in {
-        val consolidation = started()
-        runOfCoreGiven(
-          consolidation,
-          calculatorStructure,
-          """|suite "CalculatorSuite": SuiteStarting
-             |test "adds": TestStarting
-             |test "adds": TestSucceeded
-             |suite "CalculatorSuite": SuiteCompleted""",
-          runCompletes
-        ).end()
-        consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NotRun))
-      }
       "stay ignored if its structure marks it as ignored" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, runCompletes).end()

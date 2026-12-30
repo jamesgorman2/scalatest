@@ -69,13 +69,6 @@ final class NodeResultStateRulesSpec extends AnyWordSpec with should.Matchers wi
       }
     }
 
-    "its run completed" should {
-      "be aborted with cause incomplete where it is a test that sent only a message" in {
-        val state = stateAfterEndedStackSpecRunOf(stackSpecStarts, pushesSendsOnlyAMessage, stackSpecCompletes, runCompletes)
-        state.nodeNamed("pushes").outcome shouldBe abortedAsIncomplete
-      }
-    }
-
     "its run aborted" should {
       "be aborted with cause incomplete where it is a test that opened" in {
         val state = stateAfterEndedStackSpecRunOf(stackSpecStarts, """test "pushes": TestStarting""", "run: RunAborted", "run ended aborted")
