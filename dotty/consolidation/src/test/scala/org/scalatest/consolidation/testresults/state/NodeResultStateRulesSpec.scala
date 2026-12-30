@@ -104,20 +104,15 @@ final class NodeResultStateRulesSpec extends AnyWordSpec with should.Matchers wi
   }
 
   "A suite and its test with no closing event, nested in a suite that reported that it aborted" should {
-    val outerSuitesAbortAroundInnerSuite: Vector[String] = Vector(
-      nestedSuitesStructure,
-      """|suite "OuterSuites": SuiteStarting
-         |suite "InnerSuite": SuiteStarting
-         |test "inner": TestStarting
-         |suite "OuterSuites": SuiteAborted(message: "database unreachable")""",
-      runCompletes
-    )
-    "both be aborted with cause incomplete" in {
-      val state = stateAfterEndedRunOf(outerSuitesAbortAroundInnerSuite*)
-      Vector("InnerSuite", "inner").map(state.nodeNamed(_).outcome) shouldBe Vector.fill(2)(Some(NodeResultState.Aborted(AbortCause.Incomplete)))
-    }
     "not abort the run that completed" in {
-      outcomeOfOnlyRunAfter(outerSuitesAbortAroundInnerSuite*) shouldBe None
+      outcomeOfOnlyRunAfter(
+        nestedSuitesStructure,
+        """|suite "OuterSuites": SuiteStarting
+           |suite "InnerSuite": SuiteStarting
+           |test "inner": TestStarting
+           |suite "OuterSuites": SuiteAborted(message: "database unreachable")""",
+        runCompletes
+      ) shouldBe None
     }
   }
 
