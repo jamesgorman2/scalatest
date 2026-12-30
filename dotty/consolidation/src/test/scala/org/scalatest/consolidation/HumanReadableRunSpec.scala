@@ -213,7 +213,7 @@ final class HumanReadableRunSpec extends AnyFeatureSpec with GivenWhenThen with 
       When("the library consolidates it")
       val output = outputOfRunFrom(abortedRun*)
 
-      Then("the open nodes are aborted, with the reason incomplete, the nodes that never started are not run, with the reason could not start, and the run's abort comes last under the run's line")
+      Then("the open nodes are aborted, with the reason incomplete; the nodes that never started are not run, with the reason could not start; and the run's abort comes last under the run's line")
       linesFromRunLineOf(output) shouldBe
         """Run 1:
           |  AbortingFunSpec:

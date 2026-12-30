@@ -932,8 +932,8 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
       }
     }
 
-    "a suite runs nested in another suite, and the run then starts on that suite's own test class but reports no event of it" should {
-      "keep the suite at the top level, without the test" in {
+    "a nested suite runs, and the run then starts on the nested suite's own test class but reports no event of that class" should {
+      "also show the suite at the top level, without its test" in {
         stateOfEndedRunGiven(twinSuitesRunAtOnePlace, innerSuiteRegisteredAtTheTopLevel).outline shouldBe
           Vector("InnerSuite", "TwinSuites", "  InnerSuite", "    A Stack", "      pops")
       }

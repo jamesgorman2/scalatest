@@ -166,6 +166,7 @@ This section uses these terms:
   - for a suite, `SuiteCompleted` or `SuiteAborted`;
   - for a scope, `ScopeClosed` or `ScopePending`;
   - for a test, `TestSucceeded`, `TestFailed`, `TestCanceled`, `TestIgnored`, `TestPending`, or the `SuiteAborted` of the `DistributedTestRunnerSuite` that ran it.
+- *top-level suite* — the suite directly in the run's `contents` that contains the node, or that is the node.
 
 No node's outcome is rolled up from its children.
 
@@ -184,14 +185,15 @@ No node's outcome is rolled up from its children.
     - on a suite whose closing event is `SuiteAborted`: `aborted`;
     - on a node that ran and has no closing event, opened or not: `aborted`, with `reason`, whatever its run's outcome.
   - It writes no outcome on a suite whose closing event is `SuiteCompleted`, or on a scope whose closing event is `ScopeClosed`.
-- `reason` — string, `incomplete`, `haltOnFailure`, `couldNotStart`, `runStopped` or `notRun`: why the node aborted or did not run, the first of these that applies. Present where `outcome` is `notRun`, and where it is `aborted` on a node that has no closing event. Absent otherwise. The node's *top-level suite* is the suite directly in the run's `contents` that contains the node, or that is the node.
-  - `incomplete` if the node ran and has no closing event. The `outcome` is `aborted`.
-  - `haltOnFailure` if the node never ran, its run had halted on a failure before its top-level suite ended, and no suite above it has the closing event `SuiteAborted`. The `outcome` is `notRun`. A suite with this reason can contain a nested suite that ran.
-  - `couldNotStart` if the node never ran, in either of these cases. The `outcome` is `notRun`.
-    - A suite above it has the closing event `SuiteAborted`.
-    - Its top-level suite has no closing event, and its run did not end before its module and the consolidation did, or ended without its event stream recording that it completed or stopped. An example is a run whose JVM died.
-  - `runStopped` if the node never ran, its run's event stream records that the run stopped, and its top-level suite either has no closing event or is the suite of the last test class that the run started on. The `outcome` is `notRun`.
-  - `notRun` if the node never ran for any other reason, such as a test that its own suite skipped. The `outcome` is `aborted`.
+- `reason` — string, `incomplete`, `haltOnFailure`, `couldNotStart`, `runStopped` or `notRun`: why the node aborted or did not run. It is the first of these that applies. The `outcome` is `aborted` for `incomplete` and `notRun`, and `notRun` for the others. Present on every node whose `outcome` is `notRun`, or is `aborted` without a closing event. Absent otherwise.
+  - `incomplete` if the node ran and has no closing event.
+  - `haltOnFailure` if the node never ran, its run had halted on a failure before its top-level suite ended, and no suite above it has the closing event `SuiteAborted`. A suite with this reason can contain a nested suite that ran.
+  - `couldNotStart` if the node never ran, in any of these cases:
+    - a suite above it has the closing event `SuiteAborted`;
+    - its top-level suite has no closing event, and its module or the consolidation ended before its run did;
+    - its top-level suite has no closing event, and its run's event stream does not record that the run completed or stopped, such as where the run's JVM died.
+  - `runStopped` if the node never ran, its run's event stream records that the run stopped, and its top-level suite either has no closing event or is the suite of the last test class that the run started on.
+  - `notRun` if the node never ran for any other reason, such as a test that its own suite skipped.
 - `message` — string: the message of the node's closing event, where that is a `TestFailed`, `TestCanceled` or `SuiteAborted`. Absent where the node has no such closing event.
 - `throwable` — [Throwable](#throwable) record: the throwable of the node's closing event, where that is a `TestFailed`, `TestCanceled` or `SuiteAborted`. Absent where the node has no such closing event, or where that event carries none. Present only where `message` is.
 - `startedAt` — integer, epoch milliseconds: the time of the node's opening event. Absent where the node has none.

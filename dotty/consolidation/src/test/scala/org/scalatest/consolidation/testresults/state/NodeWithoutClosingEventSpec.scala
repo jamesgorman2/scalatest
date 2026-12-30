@@ -80,7 +80,7 @@ final class NodeWithoutClosingEventSpec extends AnyWordSpec with should.Matchers
     }
 
     "it never ran, and its top-level suite ended" should {
-      "be not run, with the reason run stopped, if its test class is the last that the run started on, even if the run never ended" in {
+      "be not run, with the reason run stopped, if the run reported that it stopped and its test class is the last that the run started on, even if the run never ended" in {
         nodeIn(_.copy(isOfLastTestClass = true, runStatus = RunStatus.NotEnded, runEnding = Some(RunOutcome.Stopped))).outcome shouldBe runStopped
       }
       "be aborted with cause not run if its test class is the last that the run started on, but the run did not stop" in {

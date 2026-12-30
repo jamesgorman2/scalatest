@@ -285,7 +285,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
     }
 
     Scenario("The count line of a suite that did not start leaves its marked test out") {
-      Given("an event log of a suite that does not start, nested in a suite that completes, holding a test it marks ignored and one it does not")
+      Given("an event log of a suite that completes, whose nested suite does not start and holds a test it marks ignored and one it does not")
       val collectionSuites = suiteNode("CollectionSuites")(heapFunSuiteThatDidNotStart)
 
       When("the library consolidates it")
@@ -302,7 +302,7 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
     }
 
     Scenario("A suite that did not start, whose only test is marked ignored, shows no count line") {
-      Given("an event log of a suite that does not start, nested in a suite that completes, holding only a test it marks ignored")
+      Given("an event log of a suite that completes, whose nested suite does not start and holds only a test it marks ignored")
       val suite = suiteNode("CollectionSuites")(
         suiteNode("HeapFunSuite", BuiltExecution.notRun)(testNode("merges", BuiltExecution.ignored))
       )

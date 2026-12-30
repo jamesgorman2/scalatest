@@ -31,7 +31,7 @@ private[consolidation] trait LedgerRunsThatDidNotComplete extends ConsolidatedRu
 
   def runWhoseProcessDied(topLevelSuites: BuiltNode.Suite*): BuiltRun = builtRun(topLevelSuites, ending = None, workerEnded = Some(false))
 
-  /** What never started could not start. */
+  /** What never started is not run because it could not start. */
   def stateAfterTheProcessDied: ConsolidatedTestResultState = stateOfEndedSamplesAfter(runWhoseProcessDied(ledgerSuiteWith(BuiltExecution.unclosed)))
 
   /** What never started is not run because the run stopped. */
