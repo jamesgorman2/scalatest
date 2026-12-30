@@ -14,7 +14,7 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
   ): Unit = {
     val run = runOfCoreGiven(consolidation, notations*)
     run.addAssigned(assigned)
-    run.workerEnded(workerWroteResult)
+    run.workerEnded(Option.when(workerWroteResult)(Vector.empty))
     run.end()
   }
 
@@ -400,7 +400,7 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
           module.addTestClasses(classes("samples.StackSuite"))
           val run = runOfCoreGiven(consolidation, runCompletes)
           run.addAssigned(classes("samples.StackSuite"))
-          run.workerEnded(wroteResult = true)
+          run.workerEnded(resultWithoutEntries)
           end(consolidation, module)
           consolidation.state.coreTest.testClassesNotRun shouldBe classes("samples.StackSuite").map(TestClassNotRun(_, NotRunReason.CouldNotStart))
         }

@@ -6,7 +6,8 @@ import org.scalatest.events.{ RunOutcome, TestClassName }
  * What one run says of its module's test classes. A run keeps these facts after it drops its events.
  *
  * @param assigned          the test classes assigned to the run's worker
- * @param ran               the test classes that the run started on
+ * @param ran               the test classes that the run started on and, if its test event log is lost, those that the
+ *                          worker's result names
  * @param reportedAsSuites  the test classes that the run reported as a suite, nested suites included, and those that its
  *                          top-level suites were built from
  * @param notRun            the test classes that the run did not start because it had halted on a failure

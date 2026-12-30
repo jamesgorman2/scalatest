@@ -8,8 +8,9 @@ import org.scalatest.events.RunOutcome
  *
  * @param ignoredWithoutEvent true if it is a test that its structure marks as ignored and that has no event
  * @param ran                 true if an event reports it or a node below it, or if it is the suite of a test class that
- *                            its run ran. A suite that did not start because its run had halted on a failure ran only if
- *                            one of its own tests ran.
+ *                            its run ran. If the run's test event log is lost, also true if it is, or contains, a test
+ *                            that is not ignored and that the worker's result names. A suite that did not start
+ *                            because its run had halted on a failure ran only if one of its own tests ran.
  * @param belowAbortedSuite   true if a suite above it reported that it aborted
  * @param topLevelSuite       the top-level suite that contains it, or that it is
  */

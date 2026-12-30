@@ -388,7 +388,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
     "its worker ended without writing its result, though its runEnded event recorded it as completed" should {
       "contain the reason processFailed" in {
-        runNodeOf(builtRun(ending = Some(RunOutcome.Completed), workerEnded = Some(false)))("reason") shouldBe text("processFailed")
+        runNodeOf(builtRun(ending = Some(RunOutcome.Completed), workerWroteResult = Some(false)))("reason") shouldBe text("processFailed")
       }
     }
 
@@ -438,7 +438,7 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
 
     "given a failure, its worker having written no result" should {
       "contain the reason processFailed, then the failure" in {
-        val runNode = schemaValidRunNodeOf(builtRun(workerEnded = Some(false), failures = Vector("claim log unreadable")))
+        val runNode = schemaValidRunNodeOf(builtRun(workerWroteResult = Some(false), failures = Vector("claim log unreadable")))
         runNode.keys.dropWhile(_ != "reason").take(2) shouldBe Vector("reason", "failures")
         runNode("reason") shouldBe text("processFailed")
         runNode("failures") shouldBe arrayOf(objectOf("message" -> text("claim log unreadable")))

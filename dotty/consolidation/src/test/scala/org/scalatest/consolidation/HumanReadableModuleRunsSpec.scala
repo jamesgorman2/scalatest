@@ -212,7 +212,7 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
         Given("a run of `samples` started on `LedgerSuite`, without reporting a suite of it")
         run.addAll(runStarts, TestRunPart.Events("""test class "samples.LedgerSuite" starting"""))
         And("the process of the run died")
-        run.workerEnded(wroteResult = false)
+        run.workerEnded(result = None)
       }
 
       When("the consolidation writes the human-readable output")

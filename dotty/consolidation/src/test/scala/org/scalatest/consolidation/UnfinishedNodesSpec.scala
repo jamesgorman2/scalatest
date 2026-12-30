@@ -20,12 +20,12 @@ final class UnfinishedNodesSpec extends AnyFeatureSpec with GivenWhenThen with G
   private final case class Happening(description: String, events: String*)(val ending: Ending)
 
   private val workerWritesItsResult: Ending = (_, run) => {
-    run.workerEnded(wroteResult = true)
+    run.workerEnded(resultWithoutEntries)
     run.end()
   }
 
   private val workerDies: Ending = (_, run) => {
-    run.workerEnded(wroteResult = false)
+    run.workerEnded(result = None)
     run.end()
   }
 

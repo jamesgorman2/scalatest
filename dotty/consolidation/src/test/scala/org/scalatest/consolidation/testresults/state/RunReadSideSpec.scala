@@ -117,7 +117,7 @@ final class RunReadSideSpec extends AnyWordSpec with should.Matchers with StateB
     "stay stopped where its worker then ended without writing its result" in {
       val consolidation = started()
       val run = runOfCoreGiven(consolidation, adderStructure, addsSucceeds, "run: RunStopped", "run ended stopped")
-      run.workerEnded(wroteResult = false)
+      run.workerEnded(result = None)
       run.end()
       consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Stopped)
     }

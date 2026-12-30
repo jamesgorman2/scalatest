@@ -29,14 +29,14 @@ private[consolidation] trait LedgerRunsThatDidNotComplete extends ConsolidatedRu
       suiteNode("AuditSuite", BuiltExecution.notRun)(testNode("audits", BuiltExecution.notRun))
     )
 
-  def runWhoseProcessDied(topLevelSuites: BuiltNode.Suite*): BuiltRun = builtRun(topLevelSuites, ending = None, workerEnded = Some(false))
+  def runWhoseProcessDied(topLevelSuites: BuiltNode.Suite*): BuiltRun = builtRun(topLevelSuites, ending = None, workerWroteResult = Some(false))
 
   /** What never started is not run because it could not start. */
   def stateAfterTheProcessDied: ConsolidatedTestResultState = stateOfEndedSamplesAfter(runWhoseProcessDied(ledgerSuiteWith(BuiltExecution.unclosed)))
 
   /** What never started is not run because the run stopped. */
   def stateAfterTheRunStopped: ConsolidatedTestResultState =
-    stateOfEndedSamplesAfter(runEndedAs(RunOutcome.Stopped)(ledgerSuiteWith(BuiltExecution())).copy(workerEnded = Some(true)))
+    stateOfEndedSamplesAfter(runEndedAs(RunOutcome.Stopped)(ledgerSuiteWith(BuiltExecution())).copy(workerWroteResult = Some(true)))
 
   /** Neither the run nor the module ended. */
   def stateWhereTheConsolidationEndedFirst: ConsolidatedTestResultState = {

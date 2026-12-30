@@ -1,7 +1,7 @@
 package org.scalatest.consolidation.testresults.state
 
 import java.time.Instant
-import org.scalatest.consolidation.{ CapturedIO, RunEvent, Worker }
+import org.scalatest.consolidation.{ CapturedIO, RunEvent, Worker, WorkerResultEntry }
 import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 import org.scalatest.events.{ RunOutcome, TestClassName, TestEvent, TestEventLogEvent }
 
@@ -38,11 +38,12 @@ trait RunResultStateBuilder extends AddIO {
   /**
    * Records that the run's test worker has ended.
    *
-   * @param wroteResult true if the worker wrote its result before it ended
+   * @param result the entries of the worker's result, or `None` if the worker did not write one. The entries have an
+   *               effect only if the run then ends and none of its events says how it ended.
    * @throws java.lang.IllegalStateException if the run, its module or the consolidation has ended, or if an earlier
-   *                                         call had the other value
+   *                                         call had another value
    */
-  def workerEnded(wroteResult: Boolean): Unit
+  def workerEnded(result: Option[Vector[WorkerResultEntry]]): Unit
 
   /**
    * Adds test classes that are assigned to the run.
@@ -62,24 +63,24 @@ object RunResultStateBuilder {
     private var number = RunNumber(1)
     private var failures = Vector.empty[String]
     private var output = Vector.empty[RunOutput]
-    private var workerEnd = Option.empty[WorkerEnd]
     private var assigned = Vector.empty[TestClassName]
     private var closed = false
 
-    // Emptied when the run closes, to free memory. `lastState` then contains the run's final state.
+    // These two are emptied when the run closes, to free memory. `lastState` then contains the run's final state.
     private var events = RunEventState.empty
+    private var workerEnd = Option.empty[WorkerEnd]
 
     private var suitesOfOpenRun = Option.empty[RunSuites]
     private var lastState = Option.empty[RunResultState]
     private var testClassesWhenClosed = Option.empty[RunTestClasses]
 
-    private[state] def testClasses: RunTestClasses = testClassesWhenClosed.getOrElse(testClassesAt(RunStatus.Open))
+    private[state] def testClasses: RunTestClasses = testClassesWhenClosed.getOrElse(testClassesOfOpenRun)
 
     private[state] def state: RunResultState = {
       val current = lastState.getOrElse {
-        val suites = suitesOfOpenRun.getOrElse(RunSuites.of(events, RunStatus.Open))
+        val suites = suitesOfOpenRun.getOrElse(RunSuites.of(events, RunStatus.Open, WorkerResultTests.none))
         suitesOfOpenRun = Some(suites)
-        stateWith(RunStatus.Open, suites)
+        stateWith(RunStatus.Open, suites, testClassesOfOpenRun)
       }
       lastState = Some(current)
       current
@@ -105,9 +106,9 @@ object RunResultStateBuilder {
 
     def end(): Unit = updateStateWith(close(closedAs(RunStatus.Ended)))
 
-    def workerEnded(wroteResult: Boolean): Unit =
+    def workerEnded(result: Option[Vector[WorkerResultEntry]]): Unit =
       updateStateWith {
-        val end = WorkerEnd.from(wroteResult)
+        val end = WorkerEnd.from(result)
         workerEnd.filter(_ != end).foreach { earlier =>
           throw new IllegalStateException(s"the run's worker has already ended ${earlier.description}")
         }
@@ -127,17 +128,26 @@ object RunResultStateBuilder {
 
     private[state] def isOpen: Boolean = !closed
 
-    private[state] def closedAs(status: RunStatus): ClosedRun = ClosedRun(stateWith(status, RunSuites.of(events, status)), testClassesAt(status))
+    private[state] def closedAs(status: RunStatus): ClosedRun = {
+      val workerResult = (status, events.ending, workerEnd) match {
+        // The run's test event log is lost.
+        case (RunStatus.Ended, None, Some(WorkerEnd.WithResult(entries))) => WorkerResultTests.of(events.structure, events.executions, entries)
+        case _                                                            => WorkerResultTests.none
+      }
+      val testClasses = testClassesAt(status, workerResult)
+      ClosedRun(stateWith(status, RunSuites.of(events, status, workerResult), testClasses), testClasses)
+    }
 
     private[state] def close(closedRun: ClosedRun): Unit = {
       closed = true
       events = RunEventState.empty
+      workerEnd = None
       suitesOfOpenRun = None
       lastState = Some(closedRun.state)
       testClassesWhenClosed = Some(closedRun.testClasses)
     }
 
-    private def stateWith(status: RunStatus, suites: RunSuites): RunResultState =
+    private def stateWith(status: RunStatus, suites: RunSuites, testClasses: RunTestClasses): RunResultState =
       RunResultState(
         TimeRange(events.startedAt, events.closing.map(_.at)),
         outcomeOf(status, suites),
@@ -151,7 +161,7 @@ object RunResultStateBuilder {
         failures,
         output,
         events.reportedTestResult,
-        testClassesAt(status).ranNoneOfAssigned,
+        testClasses.ranNoneOfAssigned,
         complete = status == RunStatus.Ended
       )
 
@@ -160,14 +170,16 @@ object RunResultStateBuilder {
         TimeRange(Some(Instant.ofEpochMilli(starting.timeStamp)), events.discoveryCompleted.map(completed => Instant.ofEpochMilli(completed.timeStamp)))
       }
 
-    private def testClassesAt(status: RunStatus): RunTestClasses =
+    private def testClassesOfOpenRun: RunTestClasses = testClassesAt(RunStatus.Open, WorkerResultTests.none)
+
+    private def testClassesAt(status: RunStatus, workerResult: WorkerResultTests): RunTestClasses =
       RunTestClasses(
         assigned.toSet,
-        events.testClassesStarted.map(_.className).toSet,
+        events.testClassesRanWith(workerResult),
         events.testClassesReportedAsSuites,
         events.testClassesNotRun,
         if (status == RunStatus.Ended) events.ending else None,
-        workerWroteResult = workerEnd.contains(WorkerEnd.WithResult)
+        workerWroteResult = workerEnd.exists(_.wroteResult)
       )
 
     private def outcomeOf(status: RunStatus, suites: RunSuites): Option[NodeResultState] =

@@ -4,7 +4,7 @@ import java.lang.ref.{ Reference, WeakReference }
 import java.time.Duration
 import java.time.Instant
 import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
-import org.scalatest.consolidation.RunEvent
+import org.scalatest.consolidation.{ RunEvent, WorkerResultEntry }
 import org.scalatest.events.{ TestClassName, TestEvent, TestEventLogEvent, TestRunBuilder, TestRunPart }
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
@@ -86,7 +86,7 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
       "refuse its worker's end" in {
         val run = openRun()
         run.end()
-        an[IllegalStateException] should be thrownBy run.workerEnded(wroteResult = true)
+        an[IllegalStateException] should be thrownBy run.workerEnded(resultWithoutEntries)
       }
       "refuse assigned test classes" in {
         val run = openRun()
@@ -127,7 +127,7 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
         consolidation.module(core).end()
-        an[IllegalStateException] should be thrownBy run.workerEnded(wroteResult = true)
+        an[IllegalStateException] should be thrownBy run.workerEnded(resultWithoutEntries)
       }
       "refuse assigned test classes" in {
         val consolidation = started()
@@ -175,7 +175,7 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, "run: RunStarting")
         consolidation.end()
-        an[IllegalStateException] should be thrownBy run.workerEnded(wroteResult = false)
+        an[IllegalStateException] should be thrownBy run.workerEnded(result = None)
       }
       "refuse assigned test classes" in {
         val consolidation = started()
@@ -189,21 +189,26 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
       "accept the same end again" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, calculatorStructure, calculatorSucceeds, runCompletes)
-        run.workerEnded(wroteResult = false)
-        run.workerEnded(wroteResult = false)
+        run.workerEnded(result = None)
+        run.workerEnded(result = None)
         run.end()
         consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NoWorkerResult))
       }
       "refuse the other end" in {
         val run = openRun()
-        run.workerEnded(wroteResult = true)
-        an[IllegalStateException] should be thrownBy run.workerEnded(wroteResult = false)
+        run.workerEnded(resultWithoutEntries)
+        an[IllegalStateException] should be thrownBy run.workerEnded(result = None)
+      }
+      "refuse a result with other entries" in {
+        val run = openRun()
+        run.workerEnded(resultWithoutEntries)
+        an[IllegalStateException] should be thrownBy run.workerEnded(Some(Vector(WorkerResultEntry(TestClassName("samples.CalculatorSuite"), "adds"))))
       }
       "keep the first end when it refuses the other" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, calculatorStructure, calculatorSucceeds, runCompletes)
-        run.workerEnded(wroteResult = true)
-        an[IllegalStateException] should be thrownBy run.workerEnded(wroteResult = false)
+        run.workerEnded(resultWithoutEntries)
+        an[IllegalStateException] should be thrownBy run.workerEnded(result = None)
         run.end()
         consolidation.state.onlyRunOfCoreTest.outcome shouldBe None
       }
@@ -308,6 +313,14 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
         run.addAssigned(Vector(TestClassName("samples.StackSuite")))
         consolidation.state.onlyRunOfCoreTest.ranNoneOfItsAssignedTestClasses shouldBe false
       }
+      "have run some of them if its test event log is lost and the worker's result names one of them" in {
+        val consolidation = started()
+        val run = runOfCoreGiven(consolidation, calculatorStructure)
+        run.addAssigned(Vector(TestClassName("samples.StackSuite")))
+        run.workerEnded(Some(Vector(WorkerResultEntry(TestClassName("samples.StackSuite"), "SuiteSelector"))))
+        run.end()
+        consolidation.state.onlyRunOfCoreTest.ranNoneOfItsAssignedTestClasses shouldBe false
+      }
       "have run some of them if a suite was built from one of them, even without a report that the run started on it" in {
         val consolidation = started()
         val run = consolidation.module(core).addRun(None)
@@ -316,6 +329,33 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
         TestRunBuilder.build(TestRunPart.Events(wrapperStructure)).events.foreach(built => run.add(RunEvent.of(built.event)))
         run.addAssigned(Vector(TestClassName("samples.StackSuite")))
         consolidation.state.onlyRunOfCoreTest.ranNoneOfItsAssignedTestClasses shouldBe false
+      }
+    }
+
+    "its worker's result has entries, but its test event log is not lost" should {
+      for (
+        (moment, events, end) <- Vector[(String, Vector[String], (ConsolidatedTestResultStateBuilder, RunResultStateBuilder) => Unit)](
+          ("it completed", Vector(runCompletes), (_, run) => run.end()),
+          ("it stopped", Vector("run: RunStopped"), (_, run) => run.end()),
+          ("it aborted", Vector("run: RunAborted"), (_, run) => run.end()),
+          ("its module ended before it", Vector.empty, (consolidation, _) => consolidation.module(core).end()),
+          ("it has not ended", Vector.empty, (_, _) => ())
+        )
+      ) {
+        s"have the same state as without the entries if $moment" in {
+          def stateGiven(result: Option[Vector[WorkerResultEntry]]): RunResultState = {
+            val consolidation = started()
+            val run = runOfCoreGiven(consolidation, calculatorStructure +: events*)
+            run.workerEnded(result)
+            end(consolidation, run)
+            consolidation.state.onlyRunOfCoreTest
+          }
+          val entries = Vector(
+            WorkerResultEntry(TestClassName("samples.CalculatorSuite"), "adds"),
+            WorkerResultEntry(TestClassName("samples.StackSuite"), "SuiteSelector")
+          )
+          stateGiven(Some(entries)) shouldBe stateGiven(resultWithoutEntries)
+        }
       }
     }
 
@@ -356,7 +396,7 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
       "be aborted as reported, not for its worker writing no result" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, """run: RunAborted(message: "out of memory")""")
-        run.workerEnded(wroteResult = false)
+        run.workerEnded(result = None)
         run.end()
         consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Reported(Some("out of memory"), None)))
       }
@@ -378,7 +418,7 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
       "be aborted with cause no worker result where it completed and its worker wrote no result" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, calculatorStructure, calculatorSucceeds, runCompletes)
-        run.workerEnded(wroteResult = false)
+        run.workerEnded(result = None)
         run.end()
         consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NoWorkerResult))
       }
@@ -390,14 +430,14 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
       "be aborted with cause no worker result before cause node not closed" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, calculatorStructure, addsLeftOpen, runCompletes)
-        run.workerEnded(wroteResult = false)
+        run.workerEnded(result = None)
         run.end()
         consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NoWorkerResult))
       }
       "have no outcome where it completed, its worker wrote its result and every node closed" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, calculatorStructure, calculatorSucceeds, runCompletes)
-        run.workerEnded(wroteResult = true)
+        run.workerEnded(resultWithoutEntries)
         run.end()
         consolidation.state.onlyRunOfCoreTest.outcome shouldBe None
       }
@@ -444,7 +484,7 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
         consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NotEnded))
       }
       for (
-        (causeName, cause, events, wroteResult) <- Vector(
+        (causeName, cause, events, workerWroteResult) <- Vector(
           ("run not ended", AbortCause.RunNotEnded, Vector(calculatorStructure, calculatorSucceeds), true),
           ("no worker result", AbortCause.NoWorkerResult, Vector(calculatorStructure, calculatorSucceeds, runCompletes), false),
           ("node not closed", AbortCause.NodeNotClosed, Vector(calculatorStructure, addsLeftOpen, runCompletes), true)
@@ -453,7 +493,7 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
         s"be aborted with cause $causeName, though a failure is attached" in {
           val consolidation = started()
           val run = runOfCoreGiven(consolidation, events*)
-          run.workerEnded(wroteResult)
+          run.workerEnded(Option.when(workerWroteResult)(Vector.empty))
           run.addFailure("the event log could not be read")
           run.end()
           consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(cause))

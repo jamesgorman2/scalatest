@@ -2,7 +2,7 @@ package org.scalatest.consolidation.testresults.state
 
 import java.time.Instant
 import org.scalatest.Assertions
-import org.scalatest.consolidation.{ CapturedIO, ForkGroup, ModuleName, RunEvent, RunWithStartReports, Worker, WorkerIndex }
+import org.scalatest.consolidation.{ CapturedIO, ForkGroup, ModuleName, RunEvent, RunWithStartReports, Worker, WorkerIndex, WorkerResultEntry }
 import org.scalatest.events.TestRunPart
 
 private[consolidation] trait StateBuilders { this: Assertions =>
@@ -43,6 +43,17 @@ private[consolidation] trait StateBuilders { this: Assertions =>
     val run = consolidation.module(core).addRun(None)
     runEventsOf(notations*).foreach(run.add)
     run
+  }
+
+  val resultWithoutEntries: Option[Vector[WorkerResultEntry]] = Some(Vector.empty)
+
+  /** The state after a run whose test event log is lost: the log ends after the events given, and the worker's result has the entries given. */
+  def stateOfRunWithLostLogGiven(notations: String*)(entries: WorkerResultEntry*): ConsolidatedTestResultState = {
+    val consolidation = started()
+    val run = runOfCoreGiven(consolidation, notations*)
+    run.workerEnded(Some(entries.toVector))
+    run.end()
+    consolidation.state
   }
 
   extension (state: ConsolidatedTestResultState) {

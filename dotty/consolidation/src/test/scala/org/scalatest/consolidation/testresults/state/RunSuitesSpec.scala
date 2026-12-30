@@ -1,6 +1,7 @@
 package org.scalatest.consolidation.testresults.state
 
 import java.time.Duration
+import org.scalatest.consolidation.WorkerResultEntry
 import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 import org.scalatest.events.LineInFile
 import org.scalatest.events.TestClassName
@@ -30,6 +31,8 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
        |suite "samples.LedgerSuite": SuiteCompleted"""
 
   private val startOnLedgerSuite: String = """test class "samples.LedgerSuite" starting"""
+
+  private val namesLedgerSuite: WorkerResultEntry = WorkerResultEntry(TestClassName("samples.LedgerSuite"), "SuiteSelector")
 
   private def failureMessageOf(node: ExecutionNode): Option[String] =
     node.outcome match {
@@ -502,6 +505,45 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
     "be shown at the top level even if it is also a nested suite of the run" in {
       stateOfEndedRunGiven(twinSuitesRunAtOnePlace, """test class "samples.InnerSuite" starting""").outline shouldBe
         Vector("TwinSuites", "  InnerSuite", "    A Stack", "      pops", "samples.InnerSuite")
+    }
+  }
+
+  "A test class that the worker's result names, in a run whose test event log is lost" should {
+    "come after every other suite of the same name, even one that never started, if the run did not report that it started on it" in {
+      stateOfRunWithLostLogGiven(
+        ledgerSuiteOfAnotherClass,
+        """|structure
+           |  suite "samples.LedgerSuite", class "samples.OrderSuite""""
+      )(namesLedgerSuite).onlyRunOfCoreTest.suites.map(_.className) shouldBe
+        Vector("samples.AuditSuite", "samples.OrderSuite", "samples.LedgerSuite").map(TestClassName(_))
+    }
+    "be shown once, before a suite of the same name that started later, if the run started on it" in {
+      stateOfRunWithLostLogGiven(startOnLedgerSuite, ledgerSuiteOfAnotherClass)(namesLedgerSuite).onlyRunOfCoreTest.suites.map(_.className) shouldBe
+        Vector("samples.LedgerSuite", "samples.AuditSuite").map(TestClassName(_))
+    }
+  }
+
+  "A test that only the worker's result names, in a run whose test event log is lost" should {
+    "make the scope that contains it incomplete" in {
+      stateOfRunWithLostLogGiven(innerSuiteRegisteredAtTheTopLevel)(WorkerResultEntry(TestClassName("samples.InnerSuite"), "A Stack pops"))
+        .nodeNamed("A Stack").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Incomplete))
+    }
+    "be shown even if the log shows a test with the same name and suite ID running at another place" in {
+      stateOfRunWithLostLogGiven(twinSuitesRunAtOnePlace)(WorkerResultEntry(TestClassName("samples.TwinSuites"), "samples.InnerSuite.A Stack pops")).outline shouldBe
+        Vector("TwinSuites", "  InnerSuite", "    A Stack", "      pops", "  InnerSuite", "    A Stack", "      pops")
+    }
+    "leave out a test with the same name and suite ID that never ran at another place" in {
+      stateOfRunWithLostLogGiven(
+        """|structure
+           |  suite "AuditSuites", class "samples.AuditSuites"
+           |    suite "InnerSuite", class "samples.InnerSuite"
+           |      test "pops", label "- pops"""",
+        """|structure
+           |  suite "LedgerSuites", class "samples.LedgerSuites"
+           |    suite "InnerSuite", class "samples.InnerSuite"
+           |      test "pops", label "- pops""""
+      )(WorkerResultEntry(TestClassName("samples.LedgerSuites"), "samples.InnerSuite.pops")).outline shouldBe
+        Vector("AuditSuites", "LedgerSuites", "  InnerSuite", "    pops")
     }
   }
 

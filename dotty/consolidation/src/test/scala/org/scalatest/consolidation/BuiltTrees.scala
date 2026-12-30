@@ -289,7 +289,7 @@ private[consolidation] final case class BuiltRun(
   ending: Option[RunOutcome] = Some(RunOutcome.Completed),
   worker: Option[Worker] = None,
   assigned: Vector[TestClassName] = Vector.empty,
-  workerEnded: Option[Boolean] = None,
+  workerWroteResult: Option[Boolean] = None,
   failures: Vector[String] = Vector.empty,
   ends: Boolean = true
 ) {
@@ -306,7 +306,7 @@ private[consolidation] final case class BuiltRun(
     if (assigned.nonEmpty) {
       run.addAssigned(assigned)
     }
-    workerEnded.foreach(run.workerEnded)
+    workerWroteResult.foreach(wroteResult => run.workerEnded(Option.when(wroteResult)(Vector.empty)))
     failures.foreach(run.addFailure)
     if (ends) {
       run.end()
@@ -418,7 +418,7 @@ private[consolidation] trait BuiltTrees extends StateBuilders { this: org.scalat
     output: Seq[CapturedIO | BuiltMessage] = Vector.empty,
     worker: Option[Worker] = None,
     assigned: Seq[TestClassName] = Vector.empty,
-    workerEnded: Option[Boolean] = None,
+    workerWroteResult: Option[Boolean] = None,
     failures: Seq[String] = Vector.empty,
     ends: Boolean = true
   ): BuiltRun =
@@ -430,7 +430,7 @@ private[consolidation] trait BuiltTrees extends StateBuilders { this: org.scalat
       ending,
       worker,
       assigned.toVector,
-      workerEnded,
+      workerWroteResult,
       failures.toVector,
       ends
     )

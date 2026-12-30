@@ -1,6 +1,8 @@
 package org.scalatest.consolidation.testresults.state
 
+import org.scalatest.consolidation.WorkerResultEntry
 import org.scalatest.consolidation.testresults.state.NodeResultState.{ AbortCause, NotRunReason }
+import org.scalatest.events.TestClassName
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -171,6 +173,13 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
         runOfCoreGiven(consolidation, pathSpecInTwoSuitesStructure, postsFailsAndHaltsTheRun, auditPathSpecRuns)
         consolidation.module(core).end()
         consolidation.state.nodeNamed("AuditSuites").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure))
+      }
+      "be not run, with the reason halt on failure, if it is a suite and only the worker's result, after a lost log, names a test of its nested suites" in {
+        val state = stateOfRunWithLostLogGiven(pathSpecInTwoSuitesStructure, postsFailsAndHaltsTheRun)(
+          WorkerResultEntry(TestClassName("samples.LedgerSuites"), "samples.AuditPathSpec.audits")
+        )
+        outcomesOf(state, "BranchSuites", "AuditSuites") shouldBe
+          Vector(Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure)), Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure)))
       }
       "be aborted with cause incomplete if it is a suite whose nested suite started before the failure" in {
         val consolidation = started()
