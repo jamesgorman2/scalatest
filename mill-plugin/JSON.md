@@ -73,7 +73,11 @@ A build tool's unit of build. It contains the runs of its tests and its [test cl
 
 ## Test class not run
 
-A test class that its module was to run, but that no run started on or reported as a suite. It is a suite directly in the `contents` of its module, after the module's runs. It appears once, however many test workers it was assigned to. A module whose `outcome` is `notRun` does not list its test classes.
+A test class that its module was to run, but that no run started on or reported as a suite. It is a suite directly in the `contents` of its module, after the module's runs. It appears once, however many test workers it was assigned to. A module does not list such a test class if:
+
+- The module's `outcome` is `notRun`.
+- The test class was assigned only to test workers that did not die and whose runs completed, such as a class with the annotation `@DoNotDiscover`.
+- The test classes assigned to one of the module's test workers cannot be read, and the test class is not known to be assigned to any test worker. The module then has a failure that names the test class and starts with `Could not find out which test classes did not run:`.
 
 - `kind` — string, always `suite`.
 - `name` — string: the test class's fully qualified class name.
@@ -81,9 +85,9 @@ A test class that its module was to run, but that no run started on or reported 
 - `location` — [Location](#location) object that has only `className`, the test class's fully qualified class name.
 - `failed` — boolean, always `false`.
 - `outcome` — string, always `notRun`.
-- `reason` — string, `haltOnFailure`, `couldNotStart` or `runStopped`: why the test class is not run.
-  - `haltOnFailure` if `scalatest/test` had halted on a failure before the test class could start ([README.md](README.md) § Halting on failure).
-  - `couldNotStart` if a failure kept the test class from starting. For example, its test worker died or could not start, or its module failed before it started a test worker.
+- `reason` — string, `haltOnFailure`, `couldNotStart` or `runStopped`: why the test class is not run, the first of these that applies.
+  - `haltOnFailure` if `scalatest/test` had halted on a failure before the test class could start ([README.md](README.md) § Halting on failure), and either the test class was not assigned to a test worker, or every test worker that it was assigned to recorded it as not run because of the halt.
+  - `couldNotStart` if a failure kept the test class from starting. For example, its test worker died or could not start, or its module failed before it started a test worker. If a test worker that the test class was assigned to could not start, had no run, or died before it recorded the test class as not run, the reason is `couldNotStart` and not `haltOnFailure`, even if `scalatest/test` had halted.
   - `runStopped` if the run of the test worker that the test class was assigned to stopped before it started on the test class.
 - `contents` — array, always empty.
 

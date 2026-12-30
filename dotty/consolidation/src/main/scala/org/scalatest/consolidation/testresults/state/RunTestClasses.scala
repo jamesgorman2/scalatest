@@ -28,6 +28,5 @@ private[state] final case class RunTestClasses(
 
   def stopped: Boolean = ending.contains(RunOutcome.Stopped)
 
-  /** True if the run reported that it completed or stopped, and its worker then wrote its result. */
   def endedNormally: Boolean = workerWroteResult && (stopped || ending.contains(RunOutcome.Completed))
 }

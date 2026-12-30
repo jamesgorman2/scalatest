@@ -226,7 +226,7 @@
       ]
     },
     "testClassNotRun": {
-      "description": "A test class that its module was to run, but that no run started on or reported as a suite. It is a suite node directly in the `contents` of its module, after the module's runs. It has one node, however many test workers it was assigned to.",
+      "description": "A test class that its module was to run, but that no run started on or reported as a suite. Not every such test class has a node. The node is a suite node directly in the `contents` of its module, after the module's runs. A test class has at most one, however many test workers it was assigned to.",
       "type": "object",
       "properties": {
         "kind": {
@@ -262,7 +262,7 @@
           "const": "notRun"
         },
         "reason": {
-          "description": "Why the test class is not run. `haltOnFailure` if `scalatest/test` had halted on a failure before the test class could start. `couldNotStart` if a failure kept it from starting, such as when its test worker died or could not start. `runStopped` if the run of its test worker stopped before starting on it.",
+          "description": "Why the test class is not run, the first of these that applies. `haltOnFailure` if `scalatest/test` had halted on a failure before the test class could start, and either it was not assigned to a test worker, or every test worker that it was assigned to recorded it as not run because of the halt. `couldNotStart` if a failure kept it from starting, such as when its test worker died or could not start, even if `scalatest/test` had halted. `runStopped` if the run of its test worker stopped before starting on it.",
           "enum": ["haltOnFailure", "couldNotStart", "runStopped"]
         },
         "contents": {

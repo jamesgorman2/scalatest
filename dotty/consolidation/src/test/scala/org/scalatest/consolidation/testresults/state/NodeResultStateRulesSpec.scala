@@ -1,6 +1,6 @@
 package org.scalatest.consolidation.testresults.state
 
-import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
+import org.scalatest.consolidation.testresults.state.NodeResultState.{ AbortCause, NotRunReason }
 import org.scalatest.events.DecodedThrowable
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
@@ -135,6 +135,15 @@ final class NodeResultStateRulesSpec extends AnyWordSpec with should.Matchers wi
     }
     "not abort the run that completed" in {
       outcomeOfOnlyRunAfter(outerSuitesAbortAroundInnerSuite*) shouldBe None
+    }
+  }
+
+  "The outcome not run" should {
+    "not be failing if its reason is could not start" in {
+      NodeResultState.NotRun(NotRunReason.CouldNotStart).isFailing shouldBe false
+    }
+    "not be failing if its reason is run stopped" in {
+      NodeResultState.NotRun(NotRunReason.RunStopped).isFailing shouldBe false
     }
   }
 

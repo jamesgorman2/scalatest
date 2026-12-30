@@ -114,6 +114,13 @@ final class ModuleTestClassesSpec extends AnyWordSpec with should.Matchers {
           Some("Could not find out which test classes did not run: samples.InvoiceSuite\nclaim.log is locked")
         )
       }
+      "neither list nor name in the failure a test class that a run ran, even if it has no known worker" in {
+        val ranLedger = completed.copy(assigned = Set.empty, ran = Set(ledger))
+        unreadable.copy(runs = Vector(ranLedger)).decide(halted = false) shouldBe TestClassesDecision(
+          Vector.empty,
+          Some("Could not find out which test classes did not run: samples.InvoiceSuite\nclaim.log is locked")
+        )
+      }
       "give no failure if every planned test class has a known worker" in {
         unreadable.copy(assignedWithoutRun = Set(ledger, invoice)).decide(halted = false).failure shouldBe None
       }

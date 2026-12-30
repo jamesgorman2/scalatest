@@ -24,8 +24,8 @@ private[state] final case class ModuleTestClasses(
    * @param halted true if the build tool had halted on a failure when the module's last worker ended
    */
   def decide(halted: Boolean): TestClassesDecision = {
-    val withoutSuite = planned.filterNot(testClass => runs.exists(_.ranOrReported(testClass))).toVector.sortBy(_.value)
-    val (unaccountedFor, accountedFor) = withoutSuite.partition(isUnaccountedFor)
+    val neitherRanNorReported = planned.filterNot(testClass => runs.exists(_.ranOrReported(testClass))).toVector.sortBy(_.value)
+    val (unaccountedFor, accountedFor) = neitherRanNorReported.partition(isUnaccountedFor)
     TestClassesDecision(
       accountedFor.flatMap(testClass => notRunReasonOf(testClass, halted).map(TestClassNotRun(testClass, _))),
       Option.when(unaccountedFor.nonEmpty)(failureNaming(unaccountedFor))
