@@ -33,8 +33,8 @@ private[mill] trait WorkerLauncher {
   def launch(eventLogFile: os.Path, output: RunnerOutputCapture, requestStart: () => Boolean): Future[WorkerExit]
 
   /**
-   * The test classes that the worker is known to have taken. The set is empty if the worker did not start, and is complete
-   * only after the worker has ended.
+   * The test classes that the worker is known to have taken. The set is empty if the worker's exit is `NotStarted`, and is
+   * complete only after the worker has ended.
    */
   def testClassesTaken: Set[TestClassName]
 }
@@ -131,18 +131,23 @@ private[mill] object WorkerProvider {
 
       val worker: Worker = Worker(work.forkGroup, WorkerIndex(0))
 
-      @volatile private var hasStarted: Boolean = false
+      // A launch that fails before the worker requests its start does not refuse it, so the class list is still assigned to
+      // the worker.
+      @volatile private var wasRefusedStart: Boolean = false
 
       def launch(eventLogFile: os.Path, output: RunnerOutputCapture, requestStart: () => Boolean): Future[WorkerExit] = {
-        val workerCtx = new WorkerTaskCtx(ctx, output, requestStart)
-        def runProcess(): WorkerExit = {
-          hasStarted = true
+        def requestStartOrRecordRefusal(): Boolean = {
+          val canStart = requestStart()
+          wasRefusedStart = !canStart
+          canStart
+        }
+        val workerCtx = new WorkerTaskCtx(ctx, output, () => requestStartOrRecordRefusal())
+        def runProcess(): WorkerExit =
           exitOf(
             inputs
               .testModuleUtil(workerArguments(arguments, eventLogFile, haltOnFailure), workerCtx)
               .callTestRunnerSubprocess(directory, resultLog, Left(work.testClasses.map(_.value)), () => ())(using workerCtx)
           )
-        }
         workerCtx.exitOrNotStarted {
           if (forksWorkers)
             workerCtx.fork.async(directory, work.label.value, "", priority = -1)(_ => runProcess())(using workerCtx)
@@ -151,7 +156,7 @@ private[mill] object WorkerProvider {
         }
       }
 
-      def testClassesTaken: Set[TestClassName] = if (hasStarted) work.testClasses.toSet else Set.empty
+      def testClassesTaken: Set[TestClassName] = if (wasRefusedStart) Set.empty else work.testClasses.toSet
     }
   }
 

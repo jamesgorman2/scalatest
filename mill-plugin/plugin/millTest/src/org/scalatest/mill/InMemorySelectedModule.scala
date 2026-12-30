@@ -22,14 +22,17 @@ import org.scalatest.mill.workers.WorkerProvider
 /**
  * A test class that runs its tests, then its scopes, then its nested suites.
  *
- * @param wrapper the class name of the wrapper suite that runs the class's tests, if the class has the annotation `WrapWith`
+ * @param wrapper        the class name of the wrapper suite that runs the class's tests, if the class has the annotation
+ *                       `WrapWith`
+ * @param isDiscoverable false if the class has the annotation `DoNotDiscover`
  */
 private[mill] final case class InMemoryTestClass(
     name: TestClassName,
     tests: Seq[TestName],
     scopes: Seq[TestScope] = Nil,
     nestedSuites: Seq[NestedSuite] = Nil,
-    wrapper: Option[TestClassName] = None
+    wrapper: Option[TestClassName] = None,
+    isDiscoverable: Boolean = true
 )
 
 /**

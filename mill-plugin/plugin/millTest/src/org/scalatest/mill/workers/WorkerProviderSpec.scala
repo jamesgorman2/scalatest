@@ -278,6 +278,14 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
         launcher.testClassesTaken.map(_.value) shouldBe Set("samples.A1", "samples.A2")
       }
     }
+
+    "be every class of its fork group, after the launch of the worker has failed" in {
+      withWorkers(twoForkGroups) { (workers, _) =>
+        val launcher = workers.ofBatches.head
+        Await.ready(workers.launch(launcher), 5.seconds)
+        launcher.testClassesTaken.map(_.value) shouldBe Set("samples.B1", "samples.B2")
+      }
+    }
   }
 
   "Launching a module's batch worker" when {

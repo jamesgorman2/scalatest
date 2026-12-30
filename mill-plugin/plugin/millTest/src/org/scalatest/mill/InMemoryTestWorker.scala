@@ -84,9 +84,15 @@ private[mill] final class InMemoryTestWorker(
     nextTestClass.nonEmpty
   }
 
+  /**
+   * Returns true if there was a next test class. The worker passes over a class that is not discoverable without writing an
+   * event.
+   */
   def startNextTestClass(): Boolean = {
     val testClass = removeNextTestClass()
-    testClass.foreach(name => if (canStartTestClass) startTestClass(testClassNamed(name)) else write(EventLogs.testClassNotRun(name.value)))
+    testClass.map(testClassNamed).filter(_.isDiscoverable).foreach { discoverable =>
+      if (canStartTestClass) startTestClass(discoverable) else write(EventLogs.testClassNotRun(discoverable.name.value))
+    }
     testClass.nonEmpty
   }
 

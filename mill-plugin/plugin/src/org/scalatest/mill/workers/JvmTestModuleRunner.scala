@@ -125,7 +125,14 @@ private[mill] final class JvmTestModuleRunner(
       run
     }
     val reader = eventLogReader(eventLogFile, addRun, addEvent)
-    ScalaTestWorker.start(module, launcher.worker, reader, output, canStart = () => !haltOnFirstFailure.hasHalted) { requestStart =>
+    ScalaTestWorker.start(
+      module,
+      launcher.worker,
+      reader,
+      output,
+      testClassesTaken = () => launcher.testClassesTaken,
+      canStart = () => !haltOnFirstFailure.hasHalted,
+    ) { requestStart =>
       launcher.launch(eventLogFile, output, requestStart)
     }
   }

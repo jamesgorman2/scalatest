@@ -86,7 +86,7 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
       val worker = workers.head
       val output = new RunnerOutputCapture(StandardCharsets.UTF_8)
       val reader = worker.eventLog.newReader(() => module.addRun(Some(Worker(ForkGroup.at(0), WorkerIndex(0)))), hasExited = () => worker.hasExited)
-      ScalaTestWorker.start(module, worker.worker, reader, output, canStart = () => true)(requestStart =>
+      ScalaTestWorker.start(module, worker.worker, reader, output, () => worker.testClassesTaken, canStart = () => true)(requestStart =>
         worker.launch(directory / "event-log.jsonl", output, requestStart)
       )
       try {
@@ -110,8 +110,8 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
       testClasses.foreach { testClass =>
         val selectors = new SuiteSelector +: testClass.nestedSuites.map(suite => new NestedSuiteSelector(suite.className))
         // `@DoNotDiscover` stops this build from running these suites as its own tests. A suite that has it runs only if it is
-        // explicitly specified.
-        val task = new TaskDef(testClass.name.value, fingerprint, /* explicitlySpecified = */ true, selectors.toArray[Selector])
+        // explicitly specified, so only a class that stands for one with the annotation is not explicitly specified.
+        val task = new TaskDef(testClass.name.value, fingerprint, /* explicitlySpecified = */ testClass.isDiscoverable, selectors.toArray[Selector])
         runner.tasks(Array(task)).foreach(_.execute(_ => (), Array.empty[Logger]))
       }
       runner.done()
@@ -171,6 +171,12 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
         worker.reportStartOnNextTestClass()
         worker.stopRecording()
       } shouldBe realWorkerLog(haltOnFailure = true, statement, unreadable, ledger)
+    }
+
+    "if a test class has the annotation `DoNotDiscover`, and a test of the class before it fails" in {
+      val undiscoverable = statement.copy(isDiscoverable = false)
+      inMemoryWorkerLog(haltOnFailure = true, ledger, undiscoverable)(worker => worker.fail(worker.startNextTest())) shouldBe
+        realWorkerLog(haltOnFailure = true, ledger, undiscoverable)
     }
 
     "if a wrapper suite runs a test class" in {

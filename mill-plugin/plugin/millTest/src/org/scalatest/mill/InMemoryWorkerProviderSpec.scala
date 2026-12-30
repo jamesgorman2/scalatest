@@ -46,7 +46,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
       plan.forkGroups.foreach(provider.workersFor)
       workers.foreach { worker =>
         val reader = worker.eventLog.newReader(() => module.addRun(Some(worker.worker)), hasExited = () => worker.hasExited)
-        ScalaTestWorker.start(module, worker.worker, reader, newOutput, canStart = () => true)(launch(worker, _))
+        ScalaTestWorker.start(module, worker.worker, reader, newOutput, () => worker.testClassesTaken, canStart = () => true)(launch(worker, _))
       }
       try {
         test(moduleDirectory, workers)
