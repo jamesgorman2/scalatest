@@ -60,6 +60,24 @@ Test location: remove from mill-plugin/plugin/millTest/src/org/scalatest/mill/Te
 
 Test location: remove from mill-plugin/plugin/millTest/src/org/scalatest/mill/TestClassesNotRunSpec.scala, Without `--halt-on-failure`, a waiting test class is not shown as not run after its module's only test worker dies
 
+Test location: remove from mill-plugin/plugin/millTest/src/org/scalatest/mill/TestClassesNotRunSpec.scala, After `scalatest/test` has halted on a failure, the consolidated output / shows a test class as not run / if a test worker recorded the class as not run and then died
+
+Test location: remove from mill-plugin/plugin/millTest/src/org/scalatest/mill/TestClassesNotRunSpec.scala, After `scalatest/test` has halted on a failure, the consolidated output / shows a test class as not run / if its test worker did not start, and would have received all its test classes at once
+
+Test location: remove from mill-plugin/plugin/millTest/src/org/scalatest/mill/TestClassesNotRunSpec.scala, After `scalatest/test` has halted on a failure, the consolidated output / shows only the results of a test class / that ran in a wrapper suite, under the class name of the wrapper suite
+
+Test location: remove from mill-plugin/plugin/millTest/src/org/scalatest/mill/TestClassesNotRunSpec.scala, After `scalatest/test` has halted on a failure, the consolidated output / shows only the results of a test class / that two test workers took, if one of them had halted and the other ran the class
+
+Test location: remove from mill-plugin/plugin/millTest/src/org/scalatest/mill/TestClassesNotRunSpec.scala, After `scalatest/test` has halted on a failure, the consolidated output / shows only the results of a test class / whose file was deleted from the queue while a test worker was taking the class
+
+Test location: remove from mill-plugin/plugin/millTest/src/org/scalatest/mill/TestClassesNotRunSpec.scala, After `scalatest/test` has halted on a failure, the consolidated output / does not show that no tests matched, if a module has a test class that is not run and the arguments filter the tests
+
+Test location: remove from mill-plugin/plugin/millTest/src/org/scalatest/mill/TestClassesNotRunSpec.scala, After `scalatest/test` has halted on a failure, the consolidated output / shows a module as failed, but does not show any of its test classes as not run, if the claims of a test worker cannot be read
+
+Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/RunResultStateBuilderSpec.scala, A run / it halted on a failure / list the test classes that it recorded as not run, in order of class name and without duplicates
+
+Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/RunResultStateBuilderSpec.scala, A run / it did not record a test class as not run / not list any test class as not run, even if one of its suites did not start
+
 ## Journey coverage
 
 These existing tests cover steps of several journeys:
