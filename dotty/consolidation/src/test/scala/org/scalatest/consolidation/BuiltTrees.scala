@@ -314,7 +314,7 @@ private[consolidation] final case class BuiltRun(
   def addedTo(module: ModuleResultStateBuilder): RunResultStateBuilder = {
     val run = module.addRun(worker)
     starting.foreach(event => run.add(BuiltRun.runEventOf(event)))
-    RunItems.builtFrom(notationParts*).foreach {
+    RunWithStartReports.build(notationParts*).items.foreach {
       case BuiltRunItem.Event(built)               => run.add(RunEvent.of(built.event))
       case BuiltRunItem.CapturedLine(stream, line) => run.add(BuiltRun.capturedLineOf(stream, line))
     }

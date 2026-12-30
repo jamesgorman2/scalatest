@@ -10,14 +10,14 @@ import org.scalatest.events.TestRunBuilder
 import org.scalatest.events.TestRunPart
 import org.scalatest.events.WrittenParts
 
-private[consolidation] object RunItems {
+private[consolidation] object RunWithStartReports {
 
-  /** Builds one run. Before the first structure of each top-level suite, adds the report that the run starts on the
-    * suite's test class, unless the notation has that report. */
-  def builtFrom(parts: TestRunPart*): Vector[BuiltRunItem] = {
-    val written = TestRunBuilder.build(parts*).items
-    val reportedInNotation = written.collect { case BuiltRunItem.Event(BuiltEvent(_, TestEventLogEvent.TestClassStarting(className), _)) => className }.toSet
-    val (items, _) = written.foldLeft((Vector.empty[BuiltRunItem], Set.empty[NodeId])) { case ((before, suitesHeld), item) =>
+  /** Adds the start reports that `Framework` writes and `TestRunBuilder` leaves out. Core's tests also use `TestRunBuilder`
+    * for runs that `Framework` does not start, which have no report. */
+  def build(parts: TestRunPart*): org.scalatest.events.BuiltRun = {
+    val written = TestRunBuilder.build(parts*)
+    val reportedInNotation = written.events.map(_.event).collect { case TestEventLogEvent.TestClassStarting(className) => className }.toSet
+    val (items, _) = written.items.foldLeft((Vector.empty[BuiltRunItem], Set.empty[NodeId])) { case ((before, suitesHeld), item) =>
       topLevelSuiteIn(item) match {
         case Some((suite, testClass)) if !suitesHeld.contains(suite) =>
           val report = Option.when(!reportedInNotation.contains(testClass))(reportOf(testClass))
@@ -25,7 +25,7 @@ private[consolidation] object RunItems {
         case _ => (before :+ item, suitesHeld)
       }
     }
-    items
+    org.scalatest.events.BuiltRun(items)
   }
 
   private def topLevelSuiteIn(item: BuiltRunItem): Option[(NodeId, TestClassName)] =

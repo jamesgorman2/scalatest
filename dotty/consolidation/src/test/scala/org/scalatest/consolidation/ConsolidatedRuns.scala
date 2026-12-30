@@ -65,7 +65,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   extension (run: RunResultStateBuilder) {
 
     def addAll(parts: TestRunPart*): Unit =
-      RunItems.builtFrom(parts*).foreach {
+      RunWithStartReports.build(parts*).items.foreach {
         case BuiltRunItem.Event(built) => run.add(RunEvent.of(built.event))
         case BuiltRunItem.CapturedLine(stream, line) => run.add(BuiltRun.capturedLineOf(stream, line))
       }
@@ -161,7 +161,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   }
 
   def runEventsFrom(parts: TestRunPart*): Vector[RunEvent] =
-    RunItems.builtFrom(parts*).collect { case BuiltRunItem.Event(built) => RunEvent.of(built.event) }
+    RunWithStartReports.build(parts*).events.map(built => RunEvent.of(built.event))
 
   final class HumanReadableLines extends Writer {
 

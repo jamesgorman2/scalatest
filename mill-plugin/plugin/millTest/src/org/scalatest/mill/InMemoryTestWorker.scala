@@ -174,7 +174,7 @@ private[mill] final class InMemoryTestWorker(
 
   private def reportStartOn(testClass: TestClassName): Unit = {
     startedTestClasses :+= testClass
-    write(EventLogs.testClassStarting(testClass.value))
+    write(EventLogs.testClassStarting(testClass))
   }
 
   private def startTestClass(testClass: InMemoryTestClass): Unit = {
@@ -183,7 +183,7 @@ private[mill] final class InMemoryTestWorker(
       testClass.tests.map(_.value),
       testClass.scopes,
       testClass.nestedSuites,
-      testClass = testClass.wrapper.map(_ => testClass.name.value)
+      testClass = testClass.wrapper.map(_ => testClass.name)
     )
     currentTestClass = Some(RunningTestClass(testClass, log, waitingTests = testClass.tests, runningTests = Nil))
     reportStartOn(testClass.name)

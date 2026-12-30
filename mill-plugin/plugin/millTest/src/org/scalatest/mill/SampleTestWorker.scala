@@ -3,6 +3,7 @@ package org.scalatest.mill
 import org.scalatest.arguments.Arguments
 import org.scalatest.arguments.SuiteAndTestSelectionArgument.TestSelector
 import org.scalatest.arguments.TestEventLogFileArgument
+import org.scalatest.events.TestClassName
 import org.scalatest.tools.Framework
 
 /**
@@ -24,6 +25,7 @@ private[mill] final class SampleTestWorker(eventLogFile: os.Path, workspace: os.
 
   private def run(suite: SampleSuite): Unit = {
     val eventLog = new SuiteEventLog(suite.className, suite.tests.map(_.name))
+    write(EventLogs.testClassStarting(TestClassName(suite.className)))
     write(eventLog.structure)
     writeEvent(eventLog.suiteStarting)
     suite.tests.foreach(test => run(SampleTestName(suite.name, test.name), test, eventLog))

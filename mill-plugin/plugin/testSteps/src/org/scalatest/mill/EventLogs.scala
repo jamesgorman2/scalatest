@@ -1,5 +1,7 @@
 package org.scalatest.mill
 
+import org.scalatest.events.TestClassName
+
 private[mill] object EventLogs {
 
   val runStarted: String = runStartedBy(pid = 4242, startTime = "2026-11-14T01:02:03.456Z")
@@ -18,7 +20,7 @@ private[mill] object EventLogs {
 
   def runStartedBy(pid: Long, startTime: String): String = s"""{"item":"runStarted","pid":$pid,"startTime":"$startTime"}"""
 
-  def testClassStarting(className: String): String = s"""{"item":"testClassStarting","className":"$className"}"""
+  def testClassStarting(testClass: TestClassName): String = s"""{"item":"testClassStarting","className":"${ testClass.value }"}"""
 
   def testClassNotRun(className: String): String = s"""{"item":"testClassNotRun","className":"$className"}"""
 

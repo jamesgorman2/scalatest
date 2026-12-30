@@ -75,7 +75,10 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with G
     def eventLog: Vector[TestEventLogEvent] = decoded(inMemory.lines)
 
     def isGiven(testClass: Class[? <: Suite], explicitlySpecified: Boolean = true): Unit =
-      execute(runner, testClass.getName, explicitlySpecified, _ => (), new RecordingLogger)
+      isGivenClassNamed(testClass.getName, explicitlySpecified)
+
+    def isGivenClassNamed(className: String, explicitlySpecified: Boolean = true): Unit =
+      execute(runner, className, explicitlySpecified, _ => (), new RecordingLogger)
 
     def end(): Unit = {
       runner.done()
@@ -102,6 +105,13 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with G
   private val statesInWhichARunDoesNotStartOnInvoiceSuite = Seq(
     NotStartedOnInvoiceSuite("`LedgerSuite` has stopped the run", Seq(classOf[StoppingLedgerSuite]), invoiceSuiteIsExplicitlySpecified = true),
     NotStartedOnInvoiceSuite("`InvoiceSuite` has the annotation `@DoNotDiscover`", Nil, invoiceSuiteIsExplicitlySpecified = false)
+  )
+
+  private final case class RejectedClass(description: String, className: String)
+
+  private val classesThatARunRejects = Seq(
+    RejectedClass("a class that does not exist", "samples.NoSuchSuite"),
+    RejectedClass("a suite that has neither a public no-argument constructor nor `@WrapWith`", classOf[SuiteOfNamedLedger].getName)
   )
 
   private def startOn(testClass: Class[? <: Suite]): TestEventLogEvent = TestEventLogEvent.TestClassStarting(TestClassName(testClass.getName))
@@ -268,6 +278,19 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with G
 
           Then("the run's test event log should not report that the run starts on `InvoiceSuite`")
           run.eventLog should not contain startOn(classOf[InvoiceSuite])
+        }
+      }
+
+      classesThatARunRejects.foreach { example =>
+        Scenario(s"A run does not report ${example.description}") {
+          val run = new RunUnderWay
+          When(s"the run is given ${example.description}")
+          Then("the run rejects the class")
+          an[IllegalArgumentException] should be thrownBy run.isGivenClassNamed(example.className)
+          run.end()
+
+          And("the run's test event log should not report that the run starts on a test class")
+          run.eventLog.collect { case starting: TestEventLogEvent.TestClassStarting => starting } shouldBe empty
         }
       }
     }
@@ -551,6 +574,9 @@ private[tools] object TestEventLogRunSpec {
 
   @DoNotDiscover
   final class RetryingSuite(wrapped: Class[? <: Suite]) extends Suite
+
+  @DoNotDiscover
+  final class SuiteOfNamedLedger(ledgerName: String) extends AnyFunSuite
 
   @DoNotDiscover
   final class StoppingLedgerSuite extends AnyFunSuite with StopOnFailure {

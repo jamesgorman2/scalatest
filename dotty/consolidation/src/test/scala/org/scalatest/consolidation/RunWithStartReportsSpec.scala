@@ -1,18 +1,17 @@
 package org.scalatest.consolidation
 
-import org.scalatest.events.BuiltRunItem
 import org.scalatest.events.TestRunPart
 import org.scalatest.matchers.should.Matchers
 import org.scalatest.wordspec.AnyWordSpec
 
-final class RunItemsSpec extends AnyWordSpec with Matchers {
+final class RunWithStartReportsSpec extends AnyWordSpec with Matchers {
 
   private def notationsOf(eventLog: String): Vector[String] =
-    RunItems.builtFrom(TestRunPart.Events(eventLog.stripMargin)).collect { case BuiltRunItem.Event(built) => built.notation }
+    RunWithStartReports.build(TestRunPart.Events(eventLog.stripMargin)).events.map(_.notation)
 
   private val stackStructure = "structure\n  suite \"StackSuite\", class \"samples.StackSuite\""
 
-  "The items of a run built from notation" should {
+  "A run built from notation with start reports" should {
 
     "have the report of a test class before the first structure of its suite, and not before a further one" in {
       notationsOf(

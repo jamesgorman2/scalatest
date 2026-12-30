@@ -2,8 +2,8 @@ package org.scalatest.consolidation.testresults.state
 
 import java.time.Instant
 import org.scalatest.Assertions
-import org.scalatest.consolidation.{ CapturedIO, ForkGroup, ModuleName, RunEvent, RunItems, Worker, WorkerIndex }
-import org.scalatest.events.{ BuiltRunItem, TestRunPart }
+import org.scalatest.consolidation.{ CapturedIO, ForkGroup, ModuleName, RunEvent, RunWithStartReports, Worker, WorkerIndex }
+import org.scalatest.events.TestRunPart
 
 private[consolidation] trait StateBuilders { this: Assertions =>
 
@@ -37,9 +37,7 @@ private[consolidation] trait StateBuilders { this: Assertions =>
    * nodes of the run's structures.
    */
   def runEventsOf(notations: String*): Vector[RunEvent] =
-    RunItems.builtFrom(TestRunPart.Events(notations.map(_.stripMargin).mkString("\n"))).collect {
-      case BuiltRunItem.Event(built) => RunEvent.of(built.event)
-    }
+    RunWithStartReports.build(TestRunPart.Events(notations.map(_.stripMargin).mkString("\n"))).events.map(built => RunEvent.of(built.event))
 
   def runOfCoreGiven(consolidation: ConsolidatedTestResultStateBuilder, notations: String*): RunResultStateBuilder = {
     val run = consolidation.module(core).addRun(None)
