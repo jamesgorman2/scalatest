@@ -191,7 +191,7 @@ The schema's rule that a suite, scope or test with the reason `notEnded` has no 
 | has claims that cannot be read | `addUnreadableAssignment`, in place of the first two |
 
 - `ScalaTestWorker` receives the claims as a function, so its tests do not need files. `WorkerLauncher.testClassesTaken` is that function in production.
-- A batch worker is assigned its whole class list unless its exit is `NotStarted`, so a batch worker whose launch failed is assigned the list too. `WorkerProvider.Batch` therefore records that the worker was allowed to start, not that its process started. Without the assignment, the halt that the failed launch causes under `--halt-on-failure` would give the classes the reason *halt on failure*.
+- A batch worker is assigned its whole class list unless its exit is `NotStarted`, so a batch worker whose launch failed is assigned the list too. `WorkerProvider.Batch` therefore records that the worker was refused its start, because a launch can fail before the worker requests its start. Without the assignment, the halt that the failed launch causes under `--halt-on-failure` would give the classes the reason *halt on failure*.
 - An unreadable claim does not stop the rest of the worker's end from being recorded.
 
 **The module's last worker.** `JvmTestModuleRunner` calls `workersEnded` with `HaltOnFirstFailure`'s flag once `runWorkers` returns, and before `requireTestResult`, which asks if any class is not run. `../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record, gives the modules for which it does not call `workersEnded`.
