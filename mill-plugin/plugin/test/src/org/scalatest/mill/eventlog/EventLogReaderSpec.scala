@@ -182,6 +182,10 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers with Tim
       "give what opening it threw" in {
         readingOnceOpeningThrew().failure.map(_.toString) shouldBe Some("java.lang.LinkageError: a class cannot be loaded")
       }
+
+      "give the run that it added, so that the run can be ended" in {
+        readingOnceOpeningThrew().run shouldBe defined
+      }
     }
 
     "adding the run throws" should {

@@ -340,6 +340,15 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
       }
     }
 
+    "the worker has a run, and a line of its event log cannot be decoded" should {
+      "assign the worker's test classes to the run" in {
+        val fixture = new WorkerFixture(InMemoryEventLogFile.holding(runWithUndecodableLine))
+        fixture.assignedTestClasses = () => Set(invoice)
+        fixture.runToEnd(exitedWithResult)
+        fixture.state.modules.flatMap(_.runs).map(_.ranNoneOfItsAssignedTestClasses) shouldBe Seq(true)
+      }
+    }
+
     Seq(
       "the worker's process ended before its run started" -> Future.successful(WorkerExit.WithoutResult),
       "the worker's launch failed before its run started" -> Future.failed(new IllegalStateException("claim folder missing"))
