@@ -131,8 +131,8 @@ private[mill] object WorkerProvider {
 
       val worker: Worker = Worker(work.forkGroup, WorkerIndex(0))
 
-      // A launch that fails before the worker requests its start does not refuse it, so the class list is still assigned to
-      // the worker.
+      // Stays false if the launch fails before the worker requests its start, so the worker is still assigned its class
+      // list.
       @volatile private var wasRefusedStart: Boolean = false
 
       def launch(eventLogFile: os.Path, output: RunnerOutputCapture, requestStart: () => Boolean): Future[WorkerExit] = {

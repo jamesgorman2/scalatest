@@ -90,7 +90,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
 
     /**
      * Runs a module that has one planned test class, `invoice`, and one worker, and halts `scalatest/test` on a failure. If
-     * `invoice` is not assigned to the worker, it is not run with the reason halt on failure.
+     * `invoice` is not assigned to the worker, its outcome is not run, with the reason *halt on failure*.
      */
     def runModuleThatHalts(assignedTestClasses: () => Set[TestClassName])(startWorker: => ScalaTestWorker): Unit = {
       module.addTestClasses(Seq(invoice))

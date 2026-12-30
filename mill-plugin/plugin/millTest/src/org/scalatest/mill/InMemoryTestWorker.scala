@@ -85,8 +85,8 @@ private[mill] final class InMemoryTestWorker(
   }
 
   /**
-   * Returns true if there was a next test class. The worker passes over a class that is not discoverable without writing an
-   * event.
+   * Returns true if there was a next test class, even if it is not discoverable. The worker does not start such a class or
+   * write an event for it.
    */
   def startNextTestClass(): Boolean = {
     val testClass = removeNextTestClass()

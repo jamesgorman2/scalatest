@@ -109,8 +109,9 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
       val fingerprint = framework.fingerprints.collectFirst { case suite: SubclassFingerprint => suite }.get
       testClasses.foreach { testClass =>
         val selectors = new SuiteSelector +: testClass.nestedSuites.map(suite => new NestedSuiteSelector(suite.className))
-        // `@DoNotDiscover` stops this build from running these suites as its own tests. A suite that has it runs only if it is
-        // explicitly specified, so only a class that stands for one with the annotation is not explicitly specified.
+        // `@DoNotDiscover` stops this build from running these suites as its own tests. A test class that has it runs only
+        // if it is explicitly specified, so each test class is marked as explicitly specified, unless the test needs it to
+        // be passed over.
         val task = new TaskDef(testClass.name.value, fingerprint, /* explicitlySpecified = */ testClass.isDiscoverable, selectors.toArray[Selector])
         runner.tasks(Array(task)).foreach(_.execute(_ => (), Array.empty[Logger]))
       }
@@ -173,7 +174,7 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
       } shouldBe realWorkerLog(haltOnFailure = true, statement, unreadable, ledger)
     }
 
-    "if a test class has the annotation `DoNotDiscover`, and a test of the class before it fails" in {
+    "if a test fails, the next test class has the annotation `DoNotDiscover`, and the worker halts on failure" in {
       val undiscoverable = statement.copy(isDiscoverable = false)
       inMemoryWorkerLog(haltOnFailure = true, ledger, undiscoverable)(worker => worker.fail(worker.startNextTest())) shouldBe
         realWorkerLog(haltOnFailure = true, ledger, undiscoverable)
