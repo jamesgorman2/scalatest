@@ -4,7 +4,7 @@ Part of [SPECIFICATION.md](SPECIFICATION.md), whose § Journeys holds each `J-nn
 
 ## Existing tests removed
 
-The scenarios in [SPECIFICATION-SCENARIOS.md](SPECIFICATION-SCENARIOS.md), or other programmer tests, assert what these tests assert.
+Each of these tests asserts behaviour that this feature changes or removes, or asserts only what is asserted by a scenario in [SPECIFICATION-SCENARIOS.md](SPECIFICATION-SCENARIOS.md) or by a programmer test outside this list.
 
 Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/ConsolidatedSchemaSpec.scala, JSON output validated against consolidated.schema.json / be valid if the consolidation ended while a test was running
 

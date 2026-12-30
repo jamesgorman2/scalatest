@@ -13,7 +13,7 @@ When a test worker dies or cannot start, or its run stops, the consolidated outp
 ## Spec documents
 
 - [SPECIFICATION-SCENARIOS.md](SPECIFICATION-SCENARIOS.md) — the scenarios.
-- [SPECIFICATION-COVERAGE.md](SPECIFICATION-COVERAGE.md) — the existing tests that the scenarios make obsolete, what covers each journey step, and what covers each epic requirement.
+- [SPECIFICATION-COVERAGE.md](SPECIFICATION-COVERAGE.md) — the existing tests that this feature removes, what covers each journey step, and what covers each epic requirement.
 - [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md) — how ScalaTest core, the consolidation library and the Mill plugin record and decide what did not complete, and how it is tested.
 
 ## Scope
