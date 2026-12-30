@@ -101,9 +101,9 @@ private[mill] final class InMemoryTestWorker(
   }
 
   /**
-   * Puts the file of a test class that the worker has logged as taken back in the queue, so that another worker can take the
-   * class too. On Windows, two workers can both succeed in moving the file of the same class. The file is then in the folder
-   * of only one of them.
+   * After the worker has logged that it took a test class, puts the class's file back in the queue, so that another worker
+   * can take the class too. On Windows, two workers can both succeed in moving the file of the same class. The file is then
+   * in the folder of only one of them.
    */
   def returnToQueue(testClass: TestClassName): Unit =
     os.move(directory / "claim" / testClass.value, directory / os.up / "test-classes" / testClass.value)

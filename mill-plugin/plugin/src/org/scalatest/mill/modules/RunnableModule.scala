@@ -30,11 +30,13 @@ private[mill] trait RunnableModule {
    * If `scalatest/test` halts after the tests start, the task does not start any more test workers.
    *
    * Unless the module ends as not run, a planned test class that no run ran is recorded as not run, with the reason that
-   * applies. `ModuleResultStateBuilder.addTestClasses` says when this is decided. There are two exceptions:
+   * applies. There are two exceptions:
    *
    *  - If every test worker that was assigned the test class completed its run, the test class is not recorded.
    *  - If the test classes assigned to a test worker cannot be read, and no test worker is known to have been assigned the
    *    test class, the module fails, and the failure names the test class.
+   *
+   * `ModuleResultStateBuilder.addTestClasses` says when this is decided.
    *
    * If a test class is recorded as not run, the module does not fail because it returned no tests. Its outcome is also
    * not "no tests matched".

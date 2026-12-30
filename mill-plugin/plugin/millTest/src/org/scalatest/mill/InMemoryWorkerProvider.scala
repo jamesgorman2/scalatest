@@ -18,7 +18,7 @@ private[mill] trait TestClassSource {
 
   def takeNext(): Option[TestClassName]
 
-  /** The test classes assigned to a worker that was not refused its start. */
+  /** The worker's assigned test classes. A worker that was not allowed to start has none, whatever this returns. */
   def assigned: Set[TestClassName]
 }
 

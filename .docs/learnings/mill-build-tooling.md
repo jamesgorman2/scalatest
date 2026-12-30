@@ -396,7 +396,7 @@ If a compile error contradicts the source that it names, check if a dependency d
 <learning>
 date: 2026-12-30
 ---
-Mill does not run `<module>.testForked` or `<module>.testOnly` where the module does not compile, and it leaves the results of the last run that did in `out/<module>/`: `testForked.json`, and `test-report.xml` in the task's `.dest` folder. Counts read from these files after a compile failure are the old ones, and read as a pass of the new code.
+If a module does not compile, Mill does not run `<module>.testForked` or `<module>.testOnly`. The results of the module's last test run stay in `out/<module>/`: `testForked.json`, and `test-report.xml` in the task's `.dest` folder. After a compile failure, these old results can be mistaken for a pass of the new code.
 
 Check the command's exit code before reading its results from `out/`.
 </learning>

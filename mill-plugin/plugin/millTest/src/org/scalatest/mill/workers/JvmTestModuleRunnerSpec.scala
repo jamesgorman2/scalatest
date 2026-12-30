@@ -265,7 +265,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "a halt kept one of its test classes from starting, and the command's arguments filter which tests run" should {
+    "`scalatest/test` does not start one of the module's test classes because it has halted, and the command's arguments filter which tests run" should {
       "not have the outcome no tests matched" in {
         val haltOnFirstFailure = SampleHaltOnFirstFailure.enabled()
         val haltingWorker: Launch = { file =>
