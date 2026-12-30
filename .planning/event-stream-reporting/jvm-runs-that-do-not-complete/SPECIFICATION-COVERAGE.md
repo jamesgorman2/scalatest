@@ -44,6 +44,8 @@ Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/cons
 
 Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateRulesSpec.scala, A suite, scope or test with no closing event / its run completed / be aborted with cause no closing event where it is a test that sent only a message
 
+Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateRulesSpec.scala, A suite and its test with no closing event, nested in a suite that reported that it aborted / both be aborted with cause suite aborted around
+
 Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/HumanReadableOutcomeSpec.scala, Nodes without an outcome of their own when their suite aborts / A test open when its suite aborted shows `*** ABORTED ***`, in red
 
 Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/ModuleResultStateBuilderSpec.scala, A module / first used / throw an exception if test classes that did not run are added
