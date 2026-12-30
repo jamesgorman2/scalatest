@@ -68,7 +68,7 @@ private[mill] final class SuiteEventLog(
 
   private def nodes(positionInOuter: Int): Seq[String] = {
     val parentOfSuite = outer.fold("")(suite => s""""parent":${ suite.id },"position":$positionInOuter,""")
-    val builtFrom = testClass.fold("")(builtClass => s""","testClass":${ quoted(builtClass.value) }""")
+    val builtFrom = testClass.fold("")(wrappedClass => s""","testClass":${ quoted(wrappedClass.value) }""")
     val suiteNode =
       s"""{"id":$id,"kind":"suite",$parentOfSuite"name":${ quoted(name) },"suiteId":${ quoted(className) },"className":${ quoted(className) }$builtFrom}"""
     val testNodes = tests.zipWithIndex.map((test, position) => testNode(test, fullName = test, parent = id, position))
