@@ -86,9 +86,12 @@ A test class that its module was to run, but that no run started on or reported 
 - `failed` — boolean, always `false`.
 - `outcome` — string, always `notRun`.
 - `reason` — string, `haltOnFailure`, `couldNotStart` or `runStopped`: why the test class is not run, the first of these that applies.
-  - `haltOnFailure` if `scalatest/test` had halted on a failure before the test class could start ([README.md](README.md) § Halting on failure), and either the test class was not assigned to a test worker, or every test worker that it was assigned to recorded it as not run because of the halt.
-  - `couldNotStart` if a failure kept the test class from starting. For example, its test worker died or could not start, or its module failed before it started a test worker. If a test worker that the test class was assigned to could not start, had no run, or died before it recorded the test class as not run, the reason is `couldNotStart` and not `haltOnFailure`, even if `scalatest/test` had halted.
-  - `runStopped` if the run of the test worker that the test class was assigned to stopped before it started on the test class.
+  - `haltOnFailure` if `scalatest/test` had halted on a failure before the test class could start ([README.md](README.md) § Halting on failure), and either the test class was not assigned to a test worker, or every test worker that it was assigned to recorded it as not run. This reason does not apply if the module failed before it started a test worker, or if an error in Mill's process, such as running out of memory, ended the module early.
+  - `couldNotStart` if a failure or an error kept the test class from starting, which is so if any of these is true:
+    - The test class was not assigned to a test worker, such as when its module failed before it started one.
+    - A test worker that the test class was assigned to could not start, had no run, died, or was still running when the module ended.
+    - The run of a test worker that the test class was assigned to neither completed nor stopped, such as a run that aborted.
+  - `runStopped` if the run of a test worker that the test class was assigned to stopped before it started on the test class.
 - `contents` — array, always empty.
 
 ## Run node

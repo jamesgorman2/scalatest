@@ -9,6 +9,15 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
 
   private def classes(names: String*): Vector[TestClassName] = names.toVector.map(TestClassName(_))
 
+  private def addEndedRunOfCore(consolidation: ConsolidatedTestResultStateBuilder, assigned: Vector[TestClassName], workerWroteResult: Boolean = true)(
+    notations: String*
+  ): Unit = {
+    val run = runOfCoreGiven(consolidation, notations*)
+    run.addAssigned(assigned)
+    run.workerEnded(workerWroteResult)
+    run.end()
+  }
+
   "A module" when {
     "first used" should {
       "have no start or end time" in {
@@ -359,14 +368,12 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         module.addTestClasses(
           classes("samples.CalculatorSuite", "samples.LedgerSuite", "samples.QueueSuite", "samples.StackSuite")
         )
-        val stoppedRun = runOfCoreGiven(consolidation, calculatorStructure, """test class "samples.LedgerSuite" starting""", "run: RunStopped")
-        stoppedRun.addAssigned(classes("samples.CalculatorSuite", "samples.LedgerSuite", "samples.StackSuite"))
-        stoppedRun.workerEnded(wroteResult = true)
-        stoppedRun.end()
-        val completedRun = runOfCoreGiven(consolidation, runCompletes)
-        completedRun.addAssigned(classes("samples.QueueSuite"))
-        completedRun.workerEnded(wroteResult = true)
-        completedRun.end()
+        addEndedRunOfCore(consolidation, assigned = classes("samples.CalculatorSuite", "samples.LedgerSuite", "samples.StackSuite"))(
+          calculatorStructure,
+          """test class "samples.LedgerSuite" starting""",
+          "run: RunStopped"
+        )
+        addEndedRunOfCore(consolidation, assigned = classes("samples.QueueSuite"))(runCompletes)
         module.workersEnded(halted = false)
         consolidation.state.coreTest.testClassesNotRun shouldBe classes("samples.StackSuite").map(TestClassNotRun(_, NotRunReason.RunStopped))
       }
@@ -374,15 +381,11 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         val consolidation = started()
         val module = consolidation.module(core)
         module.addTestClasses(classes("samples.StackSuite"))
-        val run = runOfCoreGiven(
-          consolidation,
+        addEndedRunOfCore(consolidation, assigned = classes("samples.StackSuite"))(
           """|run halted on failure
              |test class "samples.StackSuite" not run
              |run: RunStopped"""
         )
-        run.addAssigned(classes("samples.StackSuite"))
-        run.workerEnded(wroteResult = true)
-        run.end()
         module.workersEnded(halted = true)
         consolidation.state.coreTest.testClassesNotRun shouldBe classes("samples.StackSuite").map(TestClassNotRun(_, NotRunReason.HaltOnFailure))
       }
@@ -390,10 +393,7 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         val consolidation = started()
         val module = consolidation.module(core)
         module.addTestClasses(classes("samples.StackSuite"))
-        val run = runOfCoreGiven(consolidation, runCompletes)
-        run.addAssigned(classes("samples.StackSuite"))
-        run.workerEnded(wroteResult = false)
-        run.end()
+        addEndedRunOfCore(consolidation, assigned = classes("samples.StackSuite"), workerWroteResult = false)(runCompletes)
         module.workersEnded(halted = false)
         consolidation.state.coreTest.testClassesNotRun shouldBe classes("samples.StackSuite").map(TestClassNotRun(_, NotRunReason.CouldNotStart))
       }

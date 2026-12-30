@@ -262,7 +262,7 @@
           "const": "notRun"
         },
         "reason": {
-          "description": "Why the test class is not run, the first of these that applies. `haltOnFailure` if `scalatest/test` had halted on a failure before the test class could start, and either it was not assigned to a test worker, or every test worker that it was assigned to recorded it as not run because of the halt. `couldNotStart` if a failure kept it from starting, such as when its test worker died or could not start, even if `scalatest/test` had halted. `runStopped` if the run of its test worker stopped before starting on it.",
+          "description": "Why the test class is not run, the first of these that applies. `haltOnFailure` if `scalatest/test` had halted on a failure before the test class could start, and either it was not assigned to a test worker, or every test worker that it was assigned to recorded it as not run. This reason does not apply if the module failed before it started a test worker, or if an error in Mill's process ended the module early. `couldNotStart` if it was not assigned to a test worker, or if a test worker that it was assigned to could not start, had no run, died, was still running when the module ended, or had a run that neither completed nor stopped. `runStopped` if the run of a test worker that it was assigned to stopped before it started on the test class.",
           "enum": ["haltOnFailure", "couldNotStart", "runStopped"]
         },
         "contents": {
