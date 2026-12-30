@@ -47,7 +47,6 @@ private[consolidation] trait StateBuilders { this: Assertions =>
 
   val resultWithoutEntries: Option[Vector[WorkerResultEntry]] = Some(Vector.empty)
 
-  /** The state after a run whose test event log is lost: the log ends after the events given, and the worker's result has the entries given. */
   def stateOfRunWithLostLogGiven(notations: String*)(entries: WorkerResultEntry*): ConsolidatedTestResultState = {
     val consolidation = started()
     val run = runOfCoreGiven(consolidation, notations*)

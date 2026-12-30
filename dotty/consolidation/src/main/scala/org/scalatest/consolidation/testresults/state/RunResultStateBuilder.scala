@@ -129,14 +129,16 @@ object RunResultStateBuilder {
     private[state] def isOpen: Boolean = !closed
 
     private[state] def closedAs(status: RunStatus): ClosedRun = {
-      val workerResult = (status, events.ending, workerEnd) match {
-        // The run's test event log is lost.
-        case (RunStatus.Ended, None, Some(WorkerEnd.WithResult(entries))) => WorkerResultTests.of(events.structure, events.executions, entries)
-        case _                                                            => WorkerResultTests.none
-      }
+      val workerResult = entriesOfLostLog(status).fold(WorkerResultTests.none)(WorkerResultTests.of(events.structure, events.executions, _))
       val testClasses = testClassesAt(status, workerResult)
       ClosedRun(stateWith(status, RunSuites.of(events, status, workerResult), testClasses), testClasses)
     }
+
+    private def entriesOfLostLog(status: RunStatus): Option[Vector[WorkerResultEntry]] =
+      (status, events.ending, workerEnd) match {
+        case (RunStatus.Ended, None, Some(WorkerEnd.WithResult(entries))) => Some(entries)
+        case _                                                            => None
+      }
 
     private[state] def close(closedRun: ClosedRun): Unit = {
       closed = true
@@ -175,7 +177,7 @@ object RunResultStateBuilder {
     private def testClassesAt(status: RunStatus, workerResult: WorkerResultTests): RunTestClasses =
       RunTestClasses(
         assigned.toSet,
-        events.testClassesRanWith(workerResult),
+        events.testClassesThatRanGiven(workerResult),
         events.testClassesReportedAsSuites,
         events.testClassesNotRun,
         if (status == RunStatus.Ended) events.ending else None,

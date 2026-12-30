@@ -194,17 +194,17 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
         run.end()
         consolidation.state.onlyRunOfCoreTest.outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NoWorkerResult))
       }
-      "refuse the other end" in {
+      "refuse a missing result after it recorded a result" in {
         val run = openRun()
         run.workerEnded(resultWithoutEntries)
         an[IllegalStateException] should be thrownBy run.workerEnded(result = None)
       }
-      "refuse a result with other entries" in {
+      "refuse a result with other entries after it recorded a result" in {
         val run = openRun()
         run.workerEnded(resultWithoutEntries)
         an[IllegalStateException] should be thrownBy run.workerEnded(Some(Vector(WorkerResultEntry(TestClassName("samples.CalculatorSuite"), "adds"))))
       }
-      "keep the first end when it refuses the other" in {
+      "keep the result that it recorded when it refuses a missing result" in {
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, calculatorStructure, calculatorSucceeds, runCompletes)
         run.workerEnded(resultWithoutEntries)

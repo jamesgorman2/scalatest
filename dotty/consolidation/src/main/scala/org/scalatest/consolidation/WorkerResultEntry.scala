@@ -3,7 +3,7 @@ package org.scalatest.consolidation
 import org.scalatest.events.TestClassName
 
 /**
- * One entry of a worker's result: a test that completed or a suite that aborted.
+ * One entry of a worker's result: a test that reported an outcome or a suite that aborted.
  *
  * @param testClass the test class that Mill gave the worker, even if the entry is for a nested suite, a wrapper suite
  *                  or one of their tests

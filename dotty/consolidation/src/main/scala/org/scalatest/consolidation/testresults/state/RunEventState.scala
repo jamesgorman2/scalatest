@@ -61,8 +61,7 @@ private[state] final case class RunEventState(
   def testClassesReportedAsSuites: Set[TestClassName] =
     structure.values.collect { case suite: StructureNode.Suite => suite.testClass.toSet + suite.className }.flatten.toSet
 
-  /** The test classes that the run started on, and those that the result of its worker names. */
-  def testClassesRanWith(workerResult: WorkerResultTests): Set[TestClassName] = testClassesStarted.map(_.className).toSet ++ workerResult.testClasses
+  def testClassesThatRanGiven(workerResult: WorkerResultTests): Set[TestClassName] = testClassesStarted.map(_.className).toSet ++ workerResult.testClasses
 
   private def withEvent(event: TestEventLogEvent): RunEventState =
     event match {

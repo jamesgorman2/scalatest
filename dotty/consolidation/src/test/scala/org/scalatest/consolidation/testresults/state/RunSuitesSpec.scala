@@ -508,7 +508,7 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
     }
   }
 
-  "A test class that the worker's result names, in a run whose test event log is lost" should {
+  "A test class that the worker's result names, in a run whose test event log is lost and that did not build a top-level suite from the class" should {
     "come after every other suite of the same name, even one that never started, if the run did not report that it started on it" in {
       stateOfRunWithLostLogGiven(
         ledgerSuiteOfAnotherClass,
@@ -532,7 +532,7 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
       stateOfRunWithLostLogGiven(twinSuitesRunAtOnePlace)(WorkerResultEntry(TestClassName("samples.TwinSuites"), "samples.InnerSuite.A Stack pops")).outline shouldBe
         Vector("TwinSuites", "  InnerSuite", "    A Stack", "      pops", "  InnerSuite", "    A Stack", "      pops")
     }
-    "leave out a test with the same name and suite ID that never ran at another place" in {
+    "leave out a test with the same name and suite ID that is registered at another place, if the result does not name that test and it never ran" in {
       stateOfRunWithLostLogGiven(
         """|structure
            |  suite "AuditSuites", class "samples.AuditSuites"

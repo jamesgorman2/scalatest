@@ -5,13 +5,11 @@ import java.time.Instant
 import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 import org.scalatest.events.Location
 import org.scalatest.events.NodeId
-import org.scalatest.events.NodePlace
 import org.scalatest.events.SeeStackDepthException
 import org.scalatest.events.StructureNode
 import org.scalatest.events.SuiteId
 import org.scalatest.events.TestClassName
 import org.scalatest.events.TestEvent
-import org.scalatest.events.TestName
 
 private[state] enum RunStatus {
   case Open
@@ -32,8 +30,6 @@ private[state] object RunSuites {
   def of(events: RunEventState, status: RunStatus, workerResult: WorkerResultTests): RunSuites =
     new RunSuitesBuilder(events, status, workerResult).runSuites
 }
-
-private final case class AttributionKey(suiteId: SuiteId, testName: TestName)
 
 private final case class Subtree(ran: Boolean, testsBelow: Vector[NodeId]) {
 
@@ -85,8 +81,8 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus, w
   private val executions = events.executions
   private val childrenByParent = structure.values.toVector.groupBy(_.parentId)
   private val orderFirstHeld = structure.keysIterator.zipWithIndex.toMap
-  private val keysOfTestsThatRan = (executions.nodes ++ workerResult.tests).flatMap(RunSuitesBuilder.attributionKeyOf).toSet
-  private val testClassesRan = events.testClassesRanWith(workerResult)
+  private val namesOfTestsThatRan = (executions.nodes ++ workerResult.tests).flatMap(TestNameInSuite.of).toSet
+  private val testClassesThatRan = events.testClassesThatRanGiven(workerResult)
   private val topLevelNodes = childrenByParent.getOrElse(None, Vector.empty)
   private val subtrees = topLevelNodes.flatMap(withDescendantsChildrenFirst).foldLeft(Map.empty[NodeId, Subtree])(withSubtreeOf)
 
@@ -99,7 +95,7 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus, w
   }
 
   private def testClassesWithoutSuite: Set[TestClassName] =
-    testClassesRan -- topLevelNodes.collect { case suite: StructureNode.Suite => suite.testClass }.flatten
+    testClassesThatRan -- topLevelNodes.collect { case suite: StructureNode.Suite => suite.testClass }.flatten
 
   private def testClassNode(className: TestClassName): BuiltNode[SuiteState] = {
     val suiteId = SuiteId(className.value)
@@ -157,13 +153,13 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus, w
     node match {
       case suite: StructureNode.Suite =>
         // A suite without an execution, in a run that halted on a failure, did not start because the run had halted.
-        suite.testClass.exists(testClassesRan.contains) && (events.progressWhenHalted.isEmpty || executions.contains(suite.id))
+        suite.testClass.exists(testClassesThatRan.contains) && (events.progressWhenHalted.isEmpty || executions.contains(suite.id))
       case _: (StructureNode.Scope | StructureNode.Test) =>
         false
     }
 
   private def isAttributedTest(id: NodeId): Boolean =
-    !isReportedOrNamed(id) && RunSuitesBuilder.attributionKeyOf(id).exists(keysOfTestsThatRan)
+    !isReportedOrNamed(id) && TestNameInSuite.of(id).exists(namesOfTestsThatRan)
 
   private def isAttributed(node: StructureNode): Boolean =
     node match {
@@ -355,12 +351,6 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus, w
 }
 
 private object RunSuitesBuilder {
-
-  def attributionKeyOf(id: NodeId): Option[AttributionKey] =
-    id.places.takeRight(2) match {
-      case Vector(NodePlace.Suite(suiteId, _), NodePlace.Test(testName)) => Some(AttributionKey(suiteId, testName))
-      case _                                                             => None
-    }
 
   def withAddedSuite(siblings: Vector[StructureNode], added: StructureNode.Suite): Vector[StructureNode] = {
     val lastSharingSuiteId = siblings.lastIndexWhere {

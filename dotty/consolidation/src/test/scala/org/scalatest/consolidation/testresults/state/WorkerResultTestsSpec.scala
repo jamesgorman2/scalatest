@@ -58,7 +58,7 @@ final class WorkerResultTestsSpec extends AnyWordSpec with should.Matchers with 
       }
     }
 
-    "a test is in a nested suite" should {
+    "a test is in a nested suite whose suite ID differs from the top-level suite's" should {
       "name it by the nested suite's suite ID, a full stop and its test name" in {
         testsNamedGiven(ledgerSuiteNestingAuditSuite)(WorkerResultEntry(ledger, "samples.AuditSuite.audits")) shouldBe
           Set(testIn(auditSuiteIn(ledgerSuite), "audits"))
@@ -66,7 +66,10 @@ final class WorkerResultTestsSpec extends AnyWordSpec with should.Matchers with 
       "not name it by its test name alone" in {
         testsNamedGiven(ledgerSuiteNestingAuditSuite)(WorkerResultEntry(ledger, "audits")) shouldBe empty
       }
-      "name it by its test name alone if the nested suite has the suite ID of the top-level suite" in {
+    }
+
+    "a test is in a nested suite that has the suite ID of the top-level suite" should {
+      "name it by its test name alone" in {
         testsNamedGiven(
           """|structure
              |  suite "LedgerSuite", class "samples.LedgerSuite"
@@ -77,7 +80,7 @@ final class WorkerResultTestsSpec extends AnyWordSpec with should.Matchers with 
       }
     }
 
-    "two tests have the text of one entry" should {
+    "two tests of the entry's test class have the text of the entry" should {
       "name both if they are in nested suites with the same suite ID" in {
         testsNamedGiven(
           """|structure

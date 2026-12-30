@@ -20,8 +20,9 @@ sealed trait ExecutionNode extends Node {
 
   /**
    * True where the node, or a node below it, was executed. Also true where the node is shown for a test class that the
-   * run ran but did not report as a top-level suite, and where the run's test event log is lost and the worker's result
-   * names the node or a test below it. Any other node that was planned but never executed has not started.
+   * run ran but did not report as a top-level suite. If the run's test event log is lost, also true where the node is,
+   * or contains, a test that is not ignored and that the worker's result names. Any other node that was planned but
+   * never executed has not started.
    */
   def started: Boolean
 

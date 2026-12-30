@@ -42,6 +42,11 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
        |test "adds": TestFailed
        |run halted on failure"""
 
+  private def stateOfHaltedRunWithLostLogWhoseResultNamesAudits(): ConsolidatedTestResultState =
+    stateOfRunWithLostLogGiven(pathSpecInTwoSuitesStructure, postsFailsAndHaltsTheRun)(
+      WorkerResultEntry(TestClassName("samples.LedgerSuites"), "samples.AuditPathSpec.audits")
+    )
+
   private def outcomesOf(state: ConsolidatedTestResultState, names: String*): Vector[Option[NodeResultState]] = names.toVector.map(state.nodeNamed(_).outcome)
 
   "A suite, scope or test" when {
@@ -174,12 +179,12 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
         consolidation.module(core).end()
         consolidation.state.nodeNamed("AuditSuites").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure))
       }
-      "be not run, with the reason halt on failure, if it is a suite and only the worker's result, after a lost log, names a test of its nested suites" in {
-        val state = stateOfRunWithLostLogGiven(pathSpecInTwoSuitesStructure, postsFailsAndHaltsTheRun)(
-          WorkerResultEntry(TestClassName("samples.LedgerSuites"), "samples.AuditPathSpec.audits")
-        )
-        outcomesOf(state, "BranchSuites", "AuditSuites") shouldBe
+      "be not run, with the reason halt on failure, if it is a suite that did not start, its run's log is lost, and the worker's result names a test of its nested suites but none of its own" in {
+        outcomesOf(stateOfHaltedRunWithLostLogWhoseResultNamesAudits(), "BranchSuites", "AuditSuites") shouldBe
           Vector(Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure)), Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure)))
+      }
+      "be aborted with cause incomplete if it is a suite that did not start, its run's log is lost, and the worker's result names one of its own tests" in {
+        stateOfHaltedRunWithLostLogWhoseResultNamesAudits().nodeNamed("AuditPathSpec").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Incomplete))
       }
       "be aborted with cause incomplete if it is a suite whose nested suite started before the failure" in {
         val consolidation = started()

@@ -36,7 +36,7 @@ private[state] object WorkerResultTests {
 
   // An entry's text cannot be split into a suite ID and a test name, because both can contain a full stop.
   private def textInResult(test: NodeId): Option[String] =
-    RunSuitesBuilder.attributionKeyOf(test).map { case AttributionKey(suiteId, testName) =>
+    TestNameInSuite.of(test).map { case TestNameInSuite(suiteId, testName) =>
       test.places.head match {
         case NodePlace.Suite(topLevelSuiteId, _) if topLevelSuiteId == suiteId => testName.value
         case _                                                                 => s"${suiteId.value}.${testName.value}"
