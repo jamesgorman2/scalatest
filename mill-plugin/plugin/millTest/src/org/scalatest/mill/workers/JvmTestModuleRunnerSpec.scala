@@ -427,28 +427,17 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "a fatal error ends the reading of a worker's event log, in which every test succeeded" should {
+    "a fatal error ends the reading of a worker's event log at its last event" should {
       "halt" in {
         val haltOnFirstFailure = SampleHaltOnFirstFailure.enabled()
-        val suite = new SuiteEventLog("samples.Alpha1", tests = Seq("adds"))
-        val lines = Seq(
-          EventLogs.runStarted,
-          suite.structure,
-          suite.suiteStarting(1),
-          suite.testStarting("adds")(2),
-          suite.testSucceeded("adds")(3),
-          suite.suiteCompleted(4),
-          EventLogs.runEndedCompleted
-        )
-        var eventsToAdd = lines.size
         val module = new InMemoryJvmTestModule(
           planOf(1),
-          _ => Seq(Launch.writing(lines.map(_ + "\n").mkString, WorkerExit.WithResult(Vector.empty))),
+          _ => Seq(completedRunWithNoSuite),
+          runArguments = InMemoryJvmTestModule.filteredByCommand,
           haltOnFirstFailure = haltOnFirstFailure,
-          afterEventAdded = { _ =>
-            eventsToAdd -= 1
-            // An earlier error would leave the run incomplete, which also fails the module.
-            if (eventsToAdd == 0) throw new OutOfMemoryError("Java heap space")
+          afterEventAdded = { event =>
+            // In this log, only `runEnded` has no process. After an earlier error, the run would not finish, which also fails the module.
+            if (event.process.isEmpty) throw new OutOfMemoryError("Java heap space")
           }
         )
         module.run()
