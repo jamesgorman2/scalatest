@@ -253,7 +253,7 @@ Most scenarios run in process, at the test locations in `SPECIFICATION-SCENARIOS
 - No out-of-process test covers the report of a class whose process dies as its suite is built. S-025 shows that the write is complete before the build begins, and the tests of `ExitSuite` show that what a run wrote outlives its process.
 - No test covers Mill's own main class as it writes the entries to `out.json` and Mill reads them back. The risk is small: a Mill release that changed only that step would lose the entries, and a test class or test that ran after a log was lost would then be shown as not run.
 
-**The test notation** (`dotty/common-test/src/main/scala/org/scalatest/events/`) gains the report, as a line of its own, and the test class of a top-level suite. `TestRunBuilder` builds a report only where the notation has that line, because core's tests also use it for the expected logs of runs that `Framework` does not start, which have no report. The consolidation library's test fixtures that build a run's events (`BuiltTrees`, `ConsolidatedRuns` and `StateBuilders`) add the report before the first structure of each top-level suite, unless the notation already has the report. The logs of the existing library tests therefore have the report without a change to the tests. The marker `{orange}` joins the colour markers of `ConsolidatedRuns` and of the plugin's `MillCommandResult`.
+**The test notation** (`dotty/common-test/src/main/scala/org/scalatest/events/`) gains the report, as a line of its own, and the test class of a top-level suite. `TestRunBuilder` builds a report only where the notation has that line, because core's tests also use it for the expected logs of runs that `Framework` does not start, which have no report. The consolidation library's test fixtures that build a run's events (`BuiltTrees`, `ConsolidatedRuns` and `StateBuilders`) add the report before the first structure of each top-level suite, unless the notation already has the report. A built log is then like a real one, in which the report of a test class always comes before the structure of the class's suite. The existing library tests therefore do not have to add the report themselves. With the report, a top-level suite is the suite of a test class that its run ran, even if the log has no other event of the suite. A test of a suite that did not run therefore nests that suite in a suite that completed. The marker `{orange}` joins the colour markers of `ConsolidatedRuns` and of the plugin's `MillCommandResult`.
 
 **Existing tests whose expected text or outcome changes**, other than those that `SPECIFICATION-SCENARIOS.md` replaces or `SPECIFICATION-COVERAGE.md` removes. In `dotty/consolidation/src/test/scala/org/scalatest/consolidation/`:
 
@@ -267,9 +267,21 @@ Most scenarios run in process, at the test locations in `SPECIFICATION-SCENARIOS
 - `HumanReadableRunSpec`: "A run aborted by a test's fatal error shows its open nodes aborted, and its abort last under the run's line", "A run that stops between two nested suites shows the second as not run, and its stop last under the run's line".
 - `testresults/state/NodeResultStateSpec` and `NodeResultStateRulesSpec`: every test whose title or assertion names the cause no closing event, suite aborted around or never opened. In `NodeResultStateSpec`, also the two under "its run ended" that expect a node to be not run.
 - `testresults/state/RunSuitesSpec`: the three tests that expect the outcome not run.
-- `testresults/state/ModuleResultStateBuilderSpec`: the tests under "given test classes that did not run", and "throw an exception if test classes that did not run are added" under each of "first used", "ended" and "its consolidation has ended", whose operation is replaced.
+- `testresults/state/ModuleResultStateBuilderSpec`: the tests under "given test classes that did not run", and "throw an exception if test classes that did not run are added" under each of "ended" and "its consolidation has ended", whose operation is replaced.
 
 In `dotty/scalatest-test/src/test/scala/org/scalatest/tools/`, each test that compares the whole log of a `Framework` run gains the report:
 
 - `TestEventLogNodeEventsSpec`: "A suite whose beforeAll throws", "Nested suites sit under the suite that nests them", "A suite's constructor throws", "A slowpoke alert", "A test writes to both streams".
 - `TestEventLogFurtherStructureSpec`: "A build tool runs a wrapped suite whose constructor throws given an empty config map".
+
+**Existing tests whose set-up changes**, but whose titles and expected results do not. In `dotty/consolidation/src/test/scala/org/scalatest/consolidation/`:
+
+- These tests build a top-level suite that did not run. Each test nests that suite in a suite that completed, and a test that has a `Given` step says so in that step:
+  - `HumanReadableOutcomeSpec`: "The count line of a suite that did not start leaves its marked test out", "A suite that did not start, whose only test is marked ignored, shows no count line".
+  - `HumanReadableOutputSpec`: "A suite that did not run / show its not-run line in red".
+  - `HumanReadableSummaryLineSpec`: "A run with a test of every outcome, an aborted suite and a suite not run". The suite is nested in the test's own `StackFunSuite`, because a further suite would change the counts.
+  - `OutputFilterSpec`: "A suite / it did not run / be matched by no output filter".
+- These tests and this fixture call `addTestClassesNotRun`. Each calls `addTestClasses` in its place and, after the module's run has ended, `workersEnded` with `halted` true:
+  - `HumanReadableNotRunSpec`: "a test class did not run / show the class name in yellow as not run, below the module and after its runs".
+  - `JsonWriterSpec`: "given a run and a test class that did not run / list the test class after the run, as a suite with the outcome notRun".
+  - `MillPluginDocumentationSpec`: the fixture `jsonOutputWithEveryKey`.

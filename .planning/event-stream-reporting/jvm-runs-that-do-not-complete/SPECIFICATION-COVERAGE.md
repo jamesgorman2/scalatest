@@ -24,6 +24,8 @@ Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/cons
 
 Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateSpec.scala, A suite, scope or test / its run halted on a failure / be not run for another reason if its nested suite aborted after the failure
 
+Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/ModuleResultStateBuilderSpec.scala, A module / first used / throw an exception if test classes that did not run are added
+
 Test location: remove from mill-plugin/plugin/millTest/src/org/scalatest/mill/TestClassesNotRunSpec.scala, After `scalatest/test` has halted on a failure, the consolidated output / does not show a test class, but shows the failure of its test worker, / if the worker took the class and then died, without an earlier failure
 
 Test location: remove from mill-plugin/plugin/millTest/src/org/scalatest/mill/TestClassesNotRunSpec.scala, After `scalatest/test` has halted on a failure, the consolidated output / does not show a test class, but shows the failure of its test worker, / if the worker had a failure, took the class, and died before it recorded the class as not run
