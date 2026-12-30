@@ -40,12 +40,12 @@ Once the consolidation has ended, where every selected module has the outcome `N
   - it swaps in the module's launcher: on Scala.js the value of `jsEnvConfig` becomes a copy whose `executable` is the launcher, and on Native the value of `nativeLink` becomes the launcher;
   - the value of `testReportXml` becomes `None`, so that Mill's test body does not write a JUnit XML report into the module directory (`SPECIFICATION.md` R-047).
 
-Before it starts any of a module's test processes, `scalatest/test` knows the module's test classes, and gives them to the library as the module's planned test classes (`ARCHITECTURE-MODULES.md` § Mill plugin, Test manifest; not built yet: [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)):
+Before it starts any of a module's test processes, `scalatest/test` knows the module's test classes, and gives them to the library as the module's planned test classes (`ARCHITECTURE-MODULES.md` § Mill plugin, Test manifest):
 
 - on the JVM:
-  - for a module that does not set `testBatchFrameworkTasks`, as the queue it lays out for each fork group from its own discovery, which does not start any test;
+  - for a module that does not set `testBatchFrameworkTasks`, as the classes it chooses for each fork group's queue from its own discovery, which does not start any test;
   - for a module that sets `testBatchFrameworkTasks`, as the class list it gives each fork group's worker;
-- on Scala.js and Native (`ROADMAP.md` features 11 to 13), as the classes the class globs keep among the test classes it learns itself before it evaluates the test task, because Mill's test task discovers them only inside its own body (`research/mill-worker-channels.md` § 4).
+- on Scala.js and Native, which are not built yet (`ROADMAP.md` features 11 to 13), as the classes the class globs keep among the test classes it learns itself before it evaluates the test task, because Mill's test task discovers them only inside its own body (`research/mill-worker-channels.md` § 4).
 
 Once its arguments parse, and before it resolves its module selectors, `scalatest/test` deletes each existing file an `-f` names (`SPECIFICATION.md` R-077). Where `scalatest/test` then refuses a module selector or a selected module, each such file therefore stays deleted (R-169). Where a folder is at such a path, a file there cannot be deleted, or a parent folder of the path is a file, `scalatest/test` fails at once, naming the path (R-163).
 
@@ -113,7 +113,7 @@ A worker that has had a failure stops:
 What did not start is recorded:
 
 - Each module whose tests did not start because `scalatest/test` had halted is ended as *not run*, with no start time and no failure (R-186), except where the nested evaluation threw before Mill started the module's task. Mill then gives no results, so the plugin cannot tell a module that did not start for that reason from a module whose own upstream task failed. Such a module gets the failure above that names the root.
-- Once the workers of a module that started have ended, the plugin tells the library that `scalatest/test` had halted, with `ModuleResultStateBuilder.workersEnded` (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record; not built yet: [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)). The plugin does not tell the library which files it deleted, because on Windows a worker's claim files can name a class whose file the plugin deleted.
+- Once the workers of a module that started have ended, the plugin tells the library that `scalatest/test` had halted, with `ModuleResultStateBuilder.workersEnded` (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record). The plugin does not tell the library which files it deleted, because on Windows a worker's claim files can name a class whose file the plugin deleted.
 - Each suite, scope and test of a failed test class that neither started nor ran is *not run* too, where the run recorded that it halted on that failure (R-186). The consolidation library finds these suites, scopes and tests from the run's event stream. A nested suite whose tests ran before the suite could start is shown with their results (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin, item 3).
 
 ```mermaid
@@ -157,7 +157,7 @@ flowchart LR
   OCAP -- "output for a module or the root, from Start until the consolidation ends" --> LIB
   OCAP -- "output neither captured nor dropped" --> CON
   CMD -- "module selectors, each run's module and worker, whether each worker wrote its result, failures for each run, output and failures for each module, modules not started, modules in which no tests matched, failures for the root, Mill's name and version, a clock, when each module and the consolidation start and end" --> LIB
-  CMD -. "not built yet: each module's planned test classes, the test classes assigned to each worker, what each worker's result names, if scalatest/test had halted when a module's last worker ended" .-> LIB
+  CMD -- "each module's planned test classes, the test classes assigned to each worker, what each worker's result names, if scalatest/test had halted when a module's last worker ended" --> LIB
   LIB -- "halt on failure: which events can fail a node, and that a module has failed" --> CMD
   NT -- "halt on failure: that a task of the second nested evaluation failed, through Mill's prompt" --> CMD
   CMD -- "halt on failure: deletes the unclaimed class files; the argument that makes a worker halt" --> TASK
@@ -177,7 +177,7 @@ flowchart LR
 - Failure path: a process that dies.
   - The run's test event log contains everything the emitter had handed to the operating system, and event log reading decodes every whole line of it into the run's event stream (`SPECIFICATION.md` R-073).
   - Where the run's event stream ends with neither a closing run event nor a `runEnded` event, the run does not finish. Where it ends after one that says the run completed, the run is aborted because its worker wrote no result for Mill (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin, "What the library takes"; `SPECIFICATION.md` § An aborted run).
-  - Each top-level suite's structure, its nested suites' structures included, arrives as the suite starts. When the process dies, the library therefore knows every scope and test that the first-constructed instance of each started suite, and of each suite that suite nests, registered (`SPECIFICATION.md` R-095a). The library does not know a scope or test that only a further `structure` event would have added. A suite that the process died while building sent no structure, so the library is to know only its test class, from the run's `testClassStarting` event. A test class that the run never started on sent nothing, so the library is to know it only from the module's test manifest (not built yet: [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490)).
+  - Each top-level suite's structure, its nested suites' structures included, arrives as the suite starts. When the process dies, the library therefore knows every scope and test that the first-constructed instance of each started suite, and of each suite that suite nests, registered (`SPECIFICATION.md` R-095a). The library does not know a scope or test that only a further `structure` event would have added. A suite that the process died while building sent no structure, so the library knows only its test class, from the run's `testClassStarting` event. A test class that the run never started on sent nothing, so the library knows it only from the module's test manifest.
   - What the process wrote to stdout and stderr still reaches the library through process capture.
   - A process that dies before any run exists in it writes nothing to a test event log; the plugin attaches to the process's module a failure that holds the output captured from its streams (R-097b).
   - As the worker ends, `scalatest/test` gives the library the worker's assigned test classes, from its claim files or its class list (`ARCHITECTURE-MODULES.md` § Mill plugin, Test manifest). On the JVM:
