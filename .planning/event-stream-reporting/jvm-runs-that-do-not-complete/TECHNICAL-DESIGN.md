@@ -149,7 +149,7 @@ The conditions read the facts of all of a class's workers together, so a class t
 
 A node that failed because of something below it stays red, whatever its own reason (`../SPECIFICATION.md` R-149).
 
-**Collapsed counts.** The line below a collapsed node counts every node in it that is not run, and has the colour of their reason. All of them have one reason: nothing below a collapsed node started, so no suite in it aborted, and every other fact that the rules read belongs to the run or to the top-level suite. The reason can differ from that of the collapsed node itself: a scope that was open as its suite aborted is red, and its count is orange.
+**Collapsed counts.** The line below a collapsed node counts every node in it that is not run, and has the colour of their reason. All of them have one reason: nothing below a collapsed node started, so no suite in it reported that it aborted, and every other fact that the rules read belongs to the run or to the top-level suite. The reason can differ from that of the collapsed node itself: a scope that was open as its suite aborted is red, and its count is orange.
 
 **The summary line** (`SummaryLine`) keeps its numbers. A suite that is aborted with the cause `NotRun` counts only towards the expected suites, as it does now. A test class without a suite counts as an aborted suite.
 
