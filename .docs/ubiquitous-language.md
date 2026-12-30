@@ -188,7 +188,7 @@ _Avoid_: Channel, event stream, event file
 Said of a run whose event stream ends without recording how the run ended, completed, aborted or stopped, as when its process dies. The run's first `RunCompleted`, `RunAborted` or `RunStopped` records it or, where the run has none of them, its `runEnded` event.
 
 **Lost**:
-Said of a run's test event log that ends early although the run's worker goes on and gives Mill the worker's result.
+Said of a run's test event log that ends early, or cannot be read to its end, although the run's worker goes on and gives Mill the worker's result.
 _Avoid_: Truncated, missing
 _Context_: A test event log; where the worker dies instead, the log is not lost
 

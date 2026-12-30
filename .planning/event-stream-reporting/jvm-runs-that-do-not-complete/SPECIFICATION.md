@@ -25,7 +25,7 @@ These terms are used throughout:
 - The *worker's result* is what a test worker gives Mill as it ends normally. It identifies each test that reported an outcome by its test class, its name and, for a test of a nested suite, that suite's `suiteId`. It identifies each suite that aborted by its test class. Where the worker's result does not tell several tests apart, it *names* all of them.
 - The test classes *assigned* to a test worker are those that its Mill claim files name or, where the module sets `testBatchFrameworkTasks`, every test class in the list that the worker was given.
 - A run *starts on* a test class where its test event log reports that the run is about to build the class's suite.
-- A run's test event log is *lost* where the log ends early although the run's test worker goes on and gives Mill its result.
+- A run's test event log is *lost* where the log ends early, or cannot be read to its end, although the run's test worker goes on and gives Mill its result.
 - A run *ran* a test class where the run started on the class, or where the run's test event log is lost and the worker's result names the class.
 - A suite, scope or test *ran* where any of these hold, except that only the next item applies to a suite that did not start because its run had halted on a failure:
   - an event of its run reports it;

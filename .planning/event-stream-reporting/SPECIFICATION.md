@@ -118,7 +118,7 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 The requirements below use these terms:
 
 - A run *starts on* a test class where its test event log reports that the run is about to build the class's suite.
-- A run's test event log is *lost* where the log ends early although the run's worker goes on and gives Mill its result.
+- A run's test event log is *lost* where the log ends early, or cannot be read to its end, although the run's worker goes on and gives Mill its result.
 - A run *ran* a test class where the run started on the class, or where the run's test event log is lost and the worker's result for Mill names the class.
 - A suite, scope or test *ran* where any of these hold, except that only the next item applies to a suite that did not start because its run had halted on a failure:
   - an event that ScalaTest sends to its reporters, the emitter included, reports it;
