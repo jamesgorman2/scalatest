@@ -16,11 +16,11 @@ import scala.util.Try
 private[mill] trait TestClassSource {
 
   /** Returns true if the worker can start. */
-  def takeBeforeStart(): Boolean
+  def assignBeforeStart(): Boolean
 
   def takeNext(): Option[TestClassName]
 
-  def taken: Set[TestClassName]
+  def assigned: Set[TestClassName]
 }
 
 private[mill] object InMemoryWorkerProvider {
@@ -69,7 +69,7 @@ private[mill] object InMemoryWorkerProvider {
 
     // Mill starts the first worker of a fork group even if the queue is empty. Mill claims a worker's first class before the
     // worker's process starts, but the process does not log that claim until it reaches the class.
-    def takeBeforeStart(): Boolean = {
+    def assignBeforeStart(): Boolean = {
       os.makeDir.all(workerDirectory / "claim")
       first = claimEach().nextOption()
       val canStart = first.nonEmpty || workerIndex == WorkerIndex(0)
@@ -84,7 +84,7 @@ private[mill] object InMemoryWorkerProvider {
       next
     }
 
-    def taken: Set[TestClassName] = new WorkerClaims(workerDirectory).testClassesTaken
+    def assigned: Set[TestClassName] = new WorkerClaims(workerDirectory).testClassesTaken
 
     private def claimEach(): Iterator[TestClassName] = os.list(queue).iterator.filter(claim).map(file => TestClassName(file.last))
 
@@ -96,15 +96,15 @@ private[mill] object InMemoryWorkerProvider {
 
     private val waiting: Iterator[TestClassName] = testClasses.iterator
 
-    private var isTaken: Boolean = false
+    private var isAssigned: Boolean = false
 
-    def takeBeforeStart(): Boolean = {
-      isTaken = true
+    def assignBeforeStart(): Boolean = {
+      isAssigned = true
       true
     }
 
     def takeNext(): Option[TestClassName] = waiting.nextOption()
 
-    def taken: Set[TestClassName] = if (isTaken) testClasses.toSet else Set.empty
+    def assigned: Set[TestClassName] = if (isAssigned) testClasses.toSet else Set.empty
   }
 }

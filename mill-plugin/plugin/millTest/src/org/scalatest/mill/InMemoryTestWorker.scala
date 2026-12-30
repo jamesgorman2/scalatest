@@ -52,7 +52,7 @@ private[mill] final class InMemoryTestWorker(
     exit.future
   }
 
-  def assignedTestClasses: Set[TestClassName] = source.taken
+  def assignedTestClasses: Set[TestClassName] = source.assigned
 
   def testClassesStarted: Seq[TestClassName] = startedTestClasses
 
@@ -67,7 +67,7 @@ private[mill] final class InMemoryTestWorker(
     require(!hasStarted && !hasExited, s"the worker of $directory has already been started")
     isStarted = canStart() && {
       beforeFirstTestClass()
-      source.takeBeforeStart()
+      source.assignBeforeStart()
     }
     if (hasStarted) write(EventLogs.runStarted, EventLogs.runStarting(testCount = 0)(nextTime()))
     else exitNow()

@@ -60,7 +60,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
 
   private def newOutput: RunnerOutputCapture = new RunnerOutputCapture(StandardCharsets.UTF_8)
 
-  private def aWorkerThatIsNotAllowedToStartShouldNotTakeATestClass(createProvider: CreateProvider): Assertion =
+  private def aWorkerThatIsNotAllowedToStartShouldNotBeAssignedATestClass(createProvider: CreateProvider): Assertion =
     withLaunchedWorkers(createProvider, Seq(ledger)) { (_, workers) =>
       val worker = workers.head
       val exit = launch(worker, requestStart = () => false)
@@ -138,7 +138,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
     }
   }
 
-  "The worker of a batch takes every test class when it starts" in {
+  "The worker of a batch is assigned every test class when it starts" in {
     withLaunchedWorkers(batch, Seq(invoice, ledger)) { (moduleDirectory, workers) =>
       val worker = workers.head
       worker.assignedTestClasses shouldBe empty
@@ -151,13 +151,13 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
     }
   }
 
-  "A worker that is not allowed to start exits as not started, and does not take a test class from" - {
+  "A worker that is not allowed to start exits as not started, and is not assigned a test class from" - {
     "a queue" in {
-      aWorkerThatIsNotAllowedToStartShouldNotTakeATestClass(queue(jobs = 1))
+      aWorkerThatIsNotAllowedToStartShouldNotBeAssignedATestClass(queue(jobs = 1))
     }
 
     "a batch" in {
-      aWorkerThatIsNotAllowedToStartShouldNotTakeATestClass(batch)
+      aWorkerThatIsNotAllowedToStartShouldNotBeAssignedATestClass(batch)
     }
   }
 }
