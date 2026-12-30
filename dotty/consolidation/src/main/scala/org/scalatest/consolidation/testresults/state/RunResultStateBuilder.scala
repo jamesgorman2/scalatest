@@ -152,7 +152,6 @@ object RunResultStateBuilder {
         output,
         events.reportedTestResult,
         testClassesAt(status).ranNoneOfAssigned,
-        events.testClassesNotRun.toVector.sortBy(_.value),
         complete = status == RunStatus.Ended
       )
 

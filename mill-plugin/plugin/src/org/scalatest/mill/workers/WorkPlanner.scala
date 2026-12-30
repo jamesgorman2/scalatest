@@ -70,7 +70,7 @@ private[mill] object WorkPlanner {
         .toSeq
         .sortBy(_.head.forkGroup.position)
         .map(sharing => SharedFolder(sharing.map(_.forkGroup), sharing.head.outputDirectory))
-      Option.when(shared.nonEmpty)(new ForkGroupsShareFolders(shared))
+      Option.when(shared.nonEmpty)(new ForkGroupsShareFolders(shared, forkGroups.flatMap(_.testClasses).toSet))
     }
   }
 

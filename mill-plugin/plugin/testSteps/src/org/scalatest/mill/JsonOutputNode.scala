@@ -39,8 +39,9 @@ private[mill] final class JsonOutputNode(fields: Map[String, JsonValue]) {
     suiteNodes(testClass).headOption
       .getOrElse(throw new IllegalArgumentException(s"the node does not contain a suite node of ${testClass.value}"))
 
-  def suiteNodes(testClass: TestClassName): Seq[JsonOutputNode] =
-    descendants.filter(node => node.kind == "suite" && node.classNameOfLocation == testClass)
+  def suiteNodes(testClass: TestClassName): Seq[JsonOutputNode] = descendants.filter(_.isSuiteOf(testClass))
+
+  def suiteNodesDirectlyBelow(testClass: TestClassName): Seq[JsonOutputNode] = contents.filter(_.isSuiteOf(testClass))
 
   def hasCompleted: Boolean = holds("endedAt") && outcome.isEmpty
 
@@ -65,7 +66,8 @@ private[mill] final class JsonOutputNode(fields: Map[String, JsonValue]) {
 
   def keysHeld(keys: String*): Seq[String] = keys.filter(holds)
 
-  private def classNameOfLocation: TestClassName = TestClassName(textOf(fieldsOf(field("location"))("className")))
+  private def isSuiteOf(testClass: TestClassName): Boolean =
+    kind == "suite" && textOf(fieldsOf(field("location"))("className")) == testClass.value
 
   def field(key: String): JsonValue =
     fields.getOrElse(key, throw new IllegalArgumentException(s"the node does not have a field $key"))

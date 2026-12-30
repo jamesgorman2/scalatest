@@ -293,6 +293,37 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         }
       }
 
+      Seq[(String, InMemoryTestWorker => Unit, InMemoryTestWorker => Unit)](
+        ("the test worker dies before its run starts on `core.StatementSpec`", _ => (), _.die()),
+        (
+          "the run does not start on `core.StatementSpec`, as its test event log is lost during `core.LedgerSpec`",
+          _.stopRecording(),
+          _.startNextTestClass()
+        )
+      ).foreach { (failure, duringTheLedger, afterTheStatementIsTaken) =>
+        Scenario(s"A test class that its own test worker's failure kept from starting is shown with the reason could not start: $failure") {
+          InMemoryBuild.within(coreTestRunning(testClasses(ledger, statement)*), apiTest, webTest) { build =>
+            givenTheBackground(build)
+
+            // A test worker takes a test class only after it has finished the one before, so a log that is lost during
+            // `core.LedgerSpec` is lost before this step.
+            Given("the test worker of `core.test` has taken the test class `core.StatementSpec`")
+            val worker = build.startFirstTestClass(coreTest.name)
+            duringTheLedger(worker)
+            worker.finishTestClass()
+            worker.takeNextTestClass()
+
+            When(failure)
+            afterTheStatementIsTaken(worker)
+
+            Then("the consolidated output should show `core.StatementSpec` directly under `core.test` as not run, with the reason could not start")
+            build.finish()
+            build.jsonRoot(jsonReport).moduleNode(coreTest.name).suiteNodesDirectlyBelow(statement).map(node => (node.outcome, node.reason)) shouldBe
+              Seq((Some("notRun"), Some("couldNotStart")))
+          }
+        }
+      }
+
       Scenario("The failure of `scalatest/test` names only the modules that failed") {
         InMemoryBuild.within(coreTest, apiTest.copy(forkGroups = Seq(testClasses(orders, refunds))), webTest) { build =>
           givenTheBackground(build)

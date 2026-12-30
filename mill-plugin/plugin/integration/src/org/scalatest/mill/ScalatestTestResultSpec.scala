@@ -62,6 +62,12 @@ final class ScalatestTestResultSpec extends AnyFeatureSpec with GivenWhenThen wi
       withClue(result.debugString) {
         result.treeLines.map(_.trim).count(Set("- quits", "- ceases")) shouldBe 1
       }
+
+      And("the human-readable output shows the other suite as not run, with the reason run stopped")
+      withClue(result.debugString) {
+        val otherSuite = if (result.treeLines.map(_.trim).contains("- quits")) "samples.CeaseSuite" else "samples.QuitSuite"
+        result.treeLines.map(_.trim) should contain(s"$otherSuite *** NOT RUN *** (run stopped)")
+      }
     }
   }
 }

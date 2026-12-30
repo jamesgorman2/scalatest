@@ -60,8 +60,10 @@ final class WorkPlannerSpec extends AnyWordSpec with should.Matchers {
   private def testClassesOf(planned: Either[WorkPlanFailure, WorkPlan]): Either[WorkPlanFailure, Seq[Seq[TestClassName]]] =
     planned.map(_.forkGroups.map(_.testClasses))
 
-  private def sharing(folder: os.SubPath, positions: Int*): ForkGroupsShareFolders =
-    new ForkGroupsShareFolders(Seq(SharedFolder(positions.map(ForkGroup.at), folder)))
+  private def sharedFoldersOf(planned: Either[WorkPlanFailure, WorkPlan]): Seq[SharedFolder] =
+    planned.left.toSeq.flatMap { case ForkGroupsShareFolders(sharing, _) => sharing }
+
+  private def sharing(folder: os.SubPath, positions: Int*): Seq[SharedFolder] = Seq(SharedFolder(positions.map(ForkGroup.at), folder))
 
   "Planning a module's work" when {
     "the module has one fork group" should {
@@ -166,7 +168,12 @@ final class WorkPlannerSpec extends AnyWordSpec with should.Matchers {
 
     "two fork groups each hold the same one class" should {
       "fail, naming the shared folder and the groups sharing it" in {
-        planOf(Seq(Seq("samples.A1"), Seq("samples.A1"))) shouldBe Left(sharing(os.sub / "samples.A1", 0, 1))
+        sharedFoldersOf(planOf(Seq(Seq("samples.A1"), Seq("samples.A1")))) shouldBe sharing(os.sub / "samples.A1", 0, 1)
+      }
+
+      "fail, giving the test classes of every fork group, even one that has its own folder" in {
+        planOf(Seq(Seq("samples.A1"), Seq("samples.A1"), Seq("samples.B1"))).left.map(_.testClasses) shouldBe
+          Left(classes("samples.A1", "samples.B1").toSet)
       }
     }
 
@@ -175,7 +182,7 @@ final class WorkPlannerSpec extends AnyWordSpec with should.Matchers {
 
       "the filesystem ignores case" should {
         "fail, naming the shared folder and the groups sharing it" in {
-          planOf(forkGroups, forkGroups.flatten.toSet, filesystemIgnoresCase = true) shouldBe Left(sharing(os.sub / "samples.A1", 0, 1))
+          sharedFoldersOf(planOf(forkGroups, forkGroups.flatten.toSet, filesystemIgnoresCase = true)) shouldBe sharing(os.sub / "samples.A1", 0, 1)
         }
       }
 

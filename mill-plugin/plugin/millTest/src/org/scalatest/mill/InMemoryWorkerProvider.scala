@@ -1,10 +1,8 @@
 package org.scalatest.mill
 
-import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.Worker
 import org.scalatest.consolidation.WorkerIndex
 import org.scalatest.events.TestClassName
-import org.scalatest.mill.workers.ForkGroupLabel
 import org.scalatest.mill.workers.ForkGroupWork
 import org.scalatest.mill.workers.PaddedIndex
 import org.scalatest.mill.workers.WorkPlan
@@ -20,18 +18,13 @@ private[mill] trait TestClassSource {
 
   def takeNext(): Option[TestClassName]
 
+  /** The test classes assigned to a worker that was not refused its start. */
   def assigned: Set[TestClassName]
 }
 
 private[mill] object InMemoryWorkerProvider {
 
   type CreateWorker = (Worker, os.Path, TestClassSource) => InMemoryTestWorker
-
-  def planOf(forkGroups: Seq[Seq[TestClassName]]): WorkPlan =
-    WorkPlan(forkGroups.zipWithIndex.map { (testClasses, position) =>
-      val folder = if (forkGroups.size == 1) os.sub else os.sub / s"group-$position"
-      ForkGroupWork(ForkGroup.at(position), ForkGroupLabel.of(position, forkGroups.size), folder, testClasses)
-    })
 
   /** The files of the queue and of the claims have the same layout as in Mill 1.3.1 with test parallelism. */
   final class Queue(plan: WorkPlan, moduleDirectory: os.Path, jobs: Int, createWorker: CreateWorker) extends WorkerProvider {
@@ -96,15 +89,10 @@ private[mill] object InMemoryWorkerProvider {
 
     private val waiting: Iterator[TestClassName] = testClasses.iterator
 
-    private var isAssigned: Boolean = false
-
-    def assignBeforeStart(): Boolean = {
-      isAssigned = true
-      true
-    }
+    def assignBeforeStart(): Boolean = true
 
     def takeNext(): Option[TestClassName] = waiting.nextOption()
 
-    def assigned: Set[TestClassName] = if (isAssigned) testClasses.toSet else Set.empty
+    def assigned: Set[TestClassName] = testClasses.toSet
   }
 }

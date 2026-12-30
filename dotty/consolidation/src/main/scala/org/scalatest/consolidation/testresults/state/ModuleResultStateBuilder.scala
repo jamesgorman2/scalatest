@@ -2,7 +2,6 @@ package org.scalatest.consolidation.testresults.state
 
 import java.time.Instant
 import org.scalatest.consolidation.{ CapturedIO, ModuleName, Worker }
-import org.scalatest.consolidation.testresults.state.NodeResultState.NotRunReason
 import org.scalatest.events.TestClassName
 
 trait ModuleResultStateBuilder extends AddIO {
@@ -37,15 +36,6 @@ trait ModuleResultStateBuilder extends AddIO {
    *                                         the consolidation has ended
    */
   def endAsNotRun(): Unit
-
-  /**
-   * Adds test classes of the module that did not run, each with the reason `HaltOnFailure`. A class that is added more
-   * than once is recorded once. This does not end the module or set its outcome.
-   *
-   * @throws java.lang.IllegalStateException if the module has not started, or if the module or the consolidation has
-   *                                         ended
-   */
-  private[scalatest] def addTestClassesNotRun(classes: Iterable[TestClassName]): Unit
 
   /**
    * Adds planned test classes: those that the module is to run. The module need not have started.
@@ -175,14 +165,6 @@ object ModuleResultStateBuilder {
         endWith(module.copy(endedAsNotRun = true, testClassesNotRun = Vector.empty))
       }
 
-    private[scalatest] def addTestClassesNotRun(classes: Iterable[TestClassName]): Unit =
-      updateStateWith {
-        if (module.duration.startedAt.isEmpty) {
-          throw new IllegalStateException(s"the module ${name.value} has not started")
-        }
-        module = withTestClassesNotRun(classes.map(TestClassNotRun(_, NotRunReason.HaltOnFailure)))
-      }
-
     private[scalatest] def addTestClasses(classes: Iterable[TestClassName]): Unit =
       updateTestClassesWith(testClasses.copy(planned = testClasses.planned ++ classes))
 
@@ -242,12 +224,12 @@ object ModuleResultStateBuilder {
 
     private def decideTestClasses(halted: Boolean): Unit = {
       val decision = testClasses.copy(runs = runs.map(_.testClasses)).decide(halted)
-      module = withTestClassesNotRun(decision.notRun).copy(attachments = decision.failure.fold(module.attachments)(module.attachments.withFailure))
+      module = module.copy(
+        testClassesNotRun = decision.notRun,
+        attachments = decision.failure.fold(module.attachments)(module.attachments.withFailure)
+      )
       testClassesAreDecided = true
     }
-
-    private def withTestClassesNotRun(added: Iterable[TestClassNotRun]): ModuleResultState =
-      module.copy(testClassesNotRun = (module.testClassesNotRun ++ added).distinctBy(_.className).sortBy(_.className.value))
 
     private def updateStateWith(change: => Unit): Unit =
       updateRootStateWith {

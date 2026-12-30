@@ -4,8 +4,10 @@ import java.util.concurrent.CountDownLatch
 import org.scalatest.arguments.Arguments
 import org.scalatest.arguments.ConfigMapEntryArgument
 import org.scalatest.consolidation.ModuleName
+import org.scalatest.consolidation.testresults.state.ModuleResultState
 import org.scalatest.consolidation.testresults.state.NodeResultState
 import org.scalatest.consolidation.testresults.state.NodeResultState.NotRunReason
+import org.scalatest.events.TestClassName
 import org.scalatest.matchers.should
 import org.scalatest.mill.DiscoveringJvmWorker
 import org.scalatest.mill.EventLogs
@@ -54,35 +56,51 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
     val forkGroupPerClass = Seq(Seq("samples.A1"), Seq("samples.B1"))
     val testArguments = Arguments.Parsed(configMapEntryArgument = Some(ConfigMapEntryArgument(Map("stage" -> "ci"))))
 
-    def forkedWorkerFolders(testBatchFrameworkTasks: Boolean, jvmWorker: DiscoveringJvmWorker, haltOnFailure: Boolean = false): Seq[os.SubPath] =
+    final case class ModuleRun(forkedWorkerFolders: Seq[os.SubPath], state: ModuleResultState)
+
+    /** The launch of every worker fails, because `RecordingFork` fails each job without running it. */
+    def run(
+      testBatchFrameworkTasks: Boolean,
+      jvmWorker: DiscoveringJvmWorker = new DiscoveringJvmWorker,
+      haltOnFailure: Boolean = false
+    ): ModuleRun =
       TemporaryFolder.within("jvm-test-module-runner") { moduleDirectory =>
         val module = ModuleName("core.test")
+        val consolidation = SelectedModulesConsolidation.start(Seq(module))
         val fork = new RecordingFork
         JvmTestModuleRunner
           .from(
             moduleName = module,
-            consolidation = SelectedModulesConsolidation.start(Seq(module)),
+            consolidation = consolidation,
             inputs = SampleJvmTestModuleInputs.of(forkGroupPerClass, testParallelism = true, testBatchFrameworkTasks, jvmWorker),
             runArguments = RunArguments.from(testArguments, Arguments.Parsed()),
             moduleDirectory = moduleDirectory,
             filesystemIgnoresCase = false,
             haltOnFailure = haltOnFailure,
-            haltOnFirstFailure = SampleHaltOnFirstFailure.disabled,
+            haltOnFirstFailure = if (haltOnFailure) SampleHaltOnFirstFailure.enabled() else SampleHaltOnFirstFailure.disabled,
             taskCtx = new SampleTaskCtx(moduleDirectory, fork)
           )
           .run()
-        fork.forkedDirectories.map(_.subRelativeTo(moduleDirectory))
+        ModuleRun(fork.forkedDirectories.map(_.subRelativeTo(moduleDirectory)), consolidation.state.modules.head)
       }
 
     "the module sets testBatchFrameworkTasks" should {
       "launch every worker as a batch, without test discovery" in {
-        forkedWorkerFolders(testBatchFrameworkTasks = true, new DiscoveringJvmWorker) shouldBe Seq(os.sub / "samples.A1", os.sub / "samples.B1")
+        run(testBatchFrameworkTasks = true).forkedWorkerFolders shouldBe Seq(os.sub / "samples.A1", os.sub / "samples.B1")
+      }
+    }
+
+    "the module sets testBatchFrameworkTasks, `scalatest/test` halts on failure, and the launch of each worker fails" should {
+      "give each worker's test class the reason could not start" in {
+        val testClassesNotRun = run(testBatchFrameworkTasks = true, haltOnFailure = true).state.testClassesNotRun
+        testClassesNotRun.map(testClass => (testClass.className.value, testClass.reason)) shouldBe
+          Seq(("samples.A1", NotRunReason.CouldNotStart), ("samples.B1", NotRunReason.CouldNotStart))
       }
     }
 
     "the module does not set testBatchFrameworkTasks" should {
       "launch every worker from Mill's test queue" in {
-        forkedWorkerFolders(testBatchFrameworkTasks = false, new DiscoveringJvmWorker(getTestTasks = _ => forkGroupPerClass.flatten)) shouldBe
+        run(testBatchFrameworkTasks = false, new DiscoveringJvmWorker(getTestTasks = _ => forkGroupPerClass.flatten)).forkedWorkerFolders shouldBe
           Seq(os.sub / "samples.A1" / "worker-0", os.sub / "samples.B1" / "worker-0")
       }
     }
@@ -94,7 +112,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
           discoveryArguments :+= discovery.args
           Nil
         })
-        forkedWorkerFolders(testBatchFrameworkTasks = false, jvmWorker, haltOnFailure = true)
+        run(testBatchFrameworkTasks = false, jvmWorker, haltOnFailure = true)
         discoveryArguments shouldBe Seq(testArguments.args)
       }
     }
@@ -183,7 +201,7 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
     "it fails because two fork groups share a folder" should {
       "attach why to the module, without naming the module" in {
         val sharedFolder = SharedFolder(Seq(forkGroupAt(0).forkGroup, forkGroupAt(1).forkGroup), os.sub / "samples.Alpha")
-        failuresOnceRun(new InMemoryJvmTestModule(Left(new ForkGroupsShareFolders(Seq(sharedFolder))), _ => Nil)) shouldBe
+        failuresOnceRun(new InMemoryJvmTestModule(Left(new ForkGroupsShareFolders(Seq(sharedFolder), testClasses = Set.empty)), _ => Nil)) shouldBe
           Seq("Could not run the tests: fork groups 0 and 1 share the folder samples.Alpha")
       }
     }
@@ -244,6 +262,25 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
         module.run()
         module.state.outcome shouldBe Some(NodeResultState.NoTestsMatched)
         module.state.failed shouldBe false
+      }
+    }
+
+    "a halt kept one of its test classes from starting, and the command's arguments filter which tests run" should {
+      "not have the outcome no tests matched" in {
+        val haltOnFirstFailure = SampleHaltOnFirstFailure.enabled()
+        val haltingWorker: Launch = { file =>
+          haltOnFirstFailure.halt()
+          completedRunWithNoSuite(file)
+        }
+        val waitingWork = forkGroupAt(1).copy(testClasses = Seq(TestClassName("samples.Alpha1")))
+        val module = new InMemoryJvmTestModule(
+          Right(WorkPlan(Seq(forkGroupAt(0), waitingWork))),
+          _ => Seq(haltingWorker),
+          InMemoryJvmTestModule.filteredByCommand,
+          haltOnFirstFailure = haltOnFirstFailure
+        )
+        module.run()
+        module.state.outcome shouldBe None
       }
     }
 

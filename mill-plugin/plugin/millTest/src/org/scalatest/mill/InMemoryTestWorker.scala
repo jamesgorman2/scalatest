@@ -9,6 +9,9 @@ import org.scalatest.mill.workers.WorkerExit
 import org.scalatest.mill.workers.WorkerLauncher
 import scala.concurrent.Future
 import scala.concurrent.Promise
+import scala.util.Failure
+import scala.util.Success
+import scala.util.Try
 
 /**
  * A test worker without a process, which the test controls one step at a time. Each step returns after all its effects have
@@ -34,6 +37,8 @@ private[mill] final class InMemoryTestWorker(
 
   private var output: Option[RunnerOutputCapture] = None
 
+  private var wasRefusedStart: Boolean = false
+
   private var isStarted: Boolean = false
 
   private var nextTestClass: Option[TestClassName] = None
@@ -41,6 +46,8 @@ private[mill] final class InMemoryTestWorker(
   private var currentTestClass: Option[RunningTestClass] = None
 
   private var startedTestClasses: Vector[TestClassName] = Vector.empty
+
+  private var isStopping: Boolean = false
 
   private var hasHalted: Boolean = false
 
@@ -57,7 +64,7 @@ private[mill] final class InMemoryTestWorker(
     exit.future
   }
 
-  def assignedTestClasses: Set[TestClassName] = source.assigned
+  def assignedTestClasses: Set[TestClassName] = if (wasRefusedStart) Set.empty else source.assigned
 
   def testClassesStarted: Seq[TestClassName] = startedTestClasses
 
@@ -68,9 +75,7 @@ private[mill] final class InMemoryTestWorker(
   def hasExited: Boolean = exit.isCompleted
 
   def start(beforeFirstTestClass: () => Unit = () => ()): Boolean = {
-    val canStart = threads.locked(requestStart).getOrElse(throw new IllegalStateException(s"$directory has no launched worker"))
-    require(!hasStarted && !hasExited, s"the worker of $directory has already been started")
-    isStarted = canStart() && {
+    isStarted = isAllowedToStart() && {
       beforeFirstTestClass()
       source.assignBeforeStart()
     }
@@ -78,6 +83,12 @@ private[mill] final class InMemoryTestWorker(
     else exitNow()
     hasStarted
   }
+
+  /** Ends the worker's process before its run starts, as when its JVM does not accept one of its options. */
+  def exitBeforeRunStarts(): Unit = endBeforeRunStarts(Success(WorkerExit.WithoutResult))
+
+  /** Fails the launch of the worker after Mill has assigned its first test class, or the whole class list of a batch. */
+  def failToLaunch(error: Throwable): Unit = endBeforeRunStarts(Failure(error))
 
   def takeNextTestClass(): Boolean = {
     require(
@@ -90,13 +101,29 @@ private[mill] final class InMemoryTestWorker(
   }
 
   /**
+   * Puts the file of a test class that the worker has logged as taken back in the queue, so that another worker can take the
+   * class too. On Windows, two workers can both succeed in moving the file of the same class. The file is then in the folder
+   * of only one of them.
+   */
+  def returnToQueue(testClass: TestClassName): Unit =
+    os.move(directory / "claim" / testClass.value, directory / os.up / "test-classes" / testClass.value)
+
+  /** The worker cannot take another test class after this, because it cannot log it. */
+  def makeClaimFilesUnreadable(): Unit = {
+    val claimLog = directory / "claim.log"
+    os.remove(claimLog)
+    os.makeDir(claimLog)
+  }
+
+  /**
    * Returns true if there was a next test class, even if it is not discoverable. The worker does not start such a class or
    * write an event for it.
    */
   def startNextTestClass(): Boolean = {
     val testClass = removeNextTestClass()
     testClass.map(testClassNamed).filter(_.isDiscoverable).foreach { discoverable =>
-      if (canStartTestClass) startTestClass(discoverable) else write(EventLogs.testClassNotRun(discoverable.name.value))
+      if (canStartTestClass) startTestClass(discoverable)
+      else if (hasHalted) write(EventLogs.testClassNotRun(discoverable.name.value))
     }
     testClass.nonEmpty
   }
@@ -113,13 +140,19 @@ private[mill] final class InMemoryTestWorker(
   /** Ends the worker's event log before its run ends, as when an event cannot be written. The running test class continues. */
   def stopRecording(): Unit = hasStoppedRecording = true
 
+  /** Stops the run without halting it, as when a test calls `requestStop` on the run's `Stopper`. */
+  def requestStop(): Unit = {
+    require(currentTestClass.nonEmpty, s"no test class is running in $directory")
+    isStopping = true
+  }
+
   def printLine(line: String): Unit = {
     require(hasStarted && !hasExited, s"the worker of $directory has not started, or has exited")
     threads.locked(output).foreach(_.stdout.print(s"$line\n"))
   }
 
   def startNextTest(): TestName = {
-    require(!hasHalted, s"the worker of $directory has halted")
+    require(!isStopping, s"the run of $directory is stopping")
     val testClass = runningTestClass
     val test = testClass.waitingTests.headOption.getOrElse(throw new IllegalStateException(s"no test is waiting in $directory"))
     currentTestClass = Some(testClass.copy(waitingTests = testClass.waitingTests.tail, runningTests = testClass.runningTests :+ test))
@@ -146,14 +179,14 @@ private[mill] final class InMemoryTestWorker(
   /** Completes the running test class without running the rest of it. */
   def completeTestClass(): Unit = {
     val log = testClassWithNoRunningTest.eventLog
-    if (hasHalted) write(log.suiteStopping(nextTime()))
+    if (isStopping) write(log.suiteStopping(nextTime()))
     write(log.suiteCompleted(nextTime()))
     currentTestClass = None
   }
 
   def finishTestClass(): Unit = {
     runningTestClass.runningTests.foreach(succeed)
-    if (!hasHalted) {
+    if (!isStopping) {
       while (runningTestClass.waitingTests.nonEmpty) succeed(startNextTest())
       runScopesAndNestedSuites(runningTestClass)
     }
@@ -164,25 +197,38 @@ private[mill] final class InMemoryTestWorker(
     if (hasStarted || start()) {
       if (currentTestClass.nonEmpty) finishTestClass()
       while (startNextTestClass()) if (currentTestClass.nonEmpty) finishTestClass()
-      if (hasHalted) write(EventLogs.runStopped(nextTime()), EventLogs.runEndedStopped)
+      if (isStopping) write(EventLogs.runStopped(nextTime()), EventLogs.runEndedStopped)
       else write(EventLogs.runCompleted(nextTime()), EventLogs.runEndedCompleted)
       exitNow()
     }
 
-  def exitNow(): Unit = exitWith(if (hasStarted) WorkerExit.WithResult else WorkerExit.NotStarted)
+  def exitNow(): Unit = exitWith(Success(if (hasStarted) WorkerExit.WithResult else WorkerExit.NotStarted))
 
   def die(): Unit = {
     require(hasStarted, s"the worker of $directory has not started")
-    exitWith(WorkerExit.WithoutResult)
+    exitWith(Success(WorkerExit.WithoutResult))
   }
 
-  private def exitWith(workerExit: WorkerExit): Unit = {
-    exit.success(workerExit)
+  private def isAllowedToStart(): Boolean = {
+    val canStart = threads.locked(requestStart).getOrElse(throw new IllegalStateException(s"$directory has no launched worker"))
+    require(!hasStarted && !hasExited, s"the worker of $directory has already been started")
+    wasRefusedStart = !canStart()
+    !wasRefusedStart
+  }
+
+  private def endBeforeRunStarts(end: Try[WorkerExit]): Unit = {
+    val isAssigned = isAllowedToStart() && source.assignBeforeStart()
+    require(isAssigned, s"the worker of $directory cannot start")
+    exitWith(end)
+  }
+
+  private def exitWith(end: Try[WorkerExit]): Unit = {
+    exit.complete(end)
     onExit()
     threads.awaitIdle()
   }
 
-  private def canStartTestClass: Boolean = !hasHalted && !(haltOnFailure && hasStoppedRecording)
+  private def canStartTestClass: Boolean = !isStopping && !(haltOnFailure && hasStoppedRecording)
 
   private def removeNextTestClass(): Option[TestClassName] = {
     if (nextTestClass.isEmpty) takeNextTestClass()
@@ -224,7 +270,8 @@ private[mill] final class InMemoryTestWorker(
   }
 
   private def haltAfterFailure(): Unit =
-    if (haltOnFailure && !hasHalted && !hasStoppedRecording) {
+    if (haltOnFailure && !isStopping && !hasStoppedRecording) {
+      isStopping = true
       hasHalted = true
       write(EventLogs.haltedOnFailure)
     }

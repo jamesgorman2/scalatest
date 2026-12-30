@@ -63,6 +63,9 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
 
   private val statement: InMemoryTestClass = InMemoryTestClass(nameOf[StatementSuite], Seq(TestName("prints a statement")))
 
+  private val stopping: InMemoryTestClass =
+    InMemoryTestClass(nameOf[StoppingSuite], Seq(TestName("stops the run"), TestName("closes the ledger")))
+
   private val unreadable: InMemoryTestClass = InMemoryTestClass(nameOf[UnreadableSuite], tests = Nil)
 
   private val wrappedLedger: InMemoryTestClass =
@@ -180,6 +183,13 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
         realWorkerLog(haltOnFailure = true, ledger, undiscoverable)
     }
 
+    "if a test stops the run without a failure, even if the worker halts on failure" in {
+      inMemoryWorkerLog(haltOnFailure = true, stopping, statement) { worker =>
+        worker.startNextTest()
+        worker.requestStop()
+      } shouldBe realWorkerLog(haltOnFailure = true, stopping, statement)
+    }
+
     "if a wrapper suite runs a test class" in {
       inMemoryWorkerLog(haltOnFailure = true, wrappedLedger)(_.finishTestClass()) shouldBe realWorkerLog(haltOnFailure = true, wrappedLedger)
     }
@@ -227,6 +237,19 @@ private final class StatementSuite extends AnyFunSpec {
   override protected def runTests(testName: Option[String], args: Args): Status = SucceededStatus
 
   it("prints a statement") {}
+}
+
+@DoNotDiscover
+private final class StoppingSuite extends AnyFunSpec {
+
+  override protected def runTest(testName: String, args: Args): Status = {
+    args.stopper.requestStop()
+    super.runTest(testName, args)
+  }
+
+  it("stops the run") {}
+
+  it("closes the ledger") {}
 }
 
 @DoNotDiscover

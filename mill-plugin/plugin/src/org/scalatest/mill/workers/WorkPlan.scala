@@ -7,7 +7,9 @@ private[mill] final case class WorkPlan(forkGroups: Seq[ForkGroupWork]) {
 
   def isEmpty: Boolean = forkGroups.isEmpty
 
-  def testClassCount: Int = forkGroups.map(_.testClasses.size).sum
+  def testClasses: Seq[TestClassName] = forkGroups.flatMap(_.testClasses)
+
+  def testClassCount: Int = testClasses.size
 }
 
 private[mill] final case class ForkGroupWork(

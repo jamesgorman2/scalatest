@@ -1,14 +1,18 @@
 package org.scalatest.mill.workers
 
 import org.scalatest.consolidation.ForkGroup
+import org.scalatest.events.TestClassName
 import org.scalatest.mill.EnglishList
 
 private[mill] enum WorkPlanFailure {
-  case ForkGroupsShareFolders(sharing: Seq[SharedFolder])
+  case ForkGroupsShareFolders(sharing: Seq[SharedFolder], testClasses: Set[TestClassName])
+
+  /** The test classes of every fork group in the plan that failed. */
+  def testClasses: Set[TestClassName]
 
   def message: String =
     this match {
-      case ForkGroupsShareFolders(sharing) => sharing.map(_.message).mkString("; ")
+      case ForkGroupsShareFolders(sharing, _) => sharing.map(_.message).mkString("; ")
     }
 
   def moduleMessage: String = s"Could not run the tests: $message"

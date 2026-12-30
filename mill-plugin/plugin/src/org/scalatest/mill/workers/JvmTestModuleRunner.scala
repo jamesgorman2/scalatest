@@ -3,7 +3,6 @@ package org.scalatest.mill.workers
 import mill.api.TaskCtx
 import org.scalatest.consolidation.{ModuleName, RunEvent}
 import org.scalatest.consolidation.testresults.state.{ConsolidatedTestResultStateBuilder, ModuleResultState, ModuleResultStateBuilder, RunResultStateBuilder}
-import org.scalatest.events.TestClassName
 import org.scalatest.mill.arguments.{HaltOnFailure, RunArguments}
 import org.scalatest.mill.evaluation.ThrownException
 import org.scalatest.mill.eventlog.EventLogReader
@@ -64,19 +63,21 @@ private[mill] final class JvmTestModuleRunner(
   private def planAndRunTests(): Boolean =
     workPlanner.plan(module) match {
       case Left(failure) =>
+        module.addTestClasses(failure.testClasses)
         module.addFailure(failure.moduleMessage)
         false
       case Right(plan) if plan.isEmpty =>
         requireTestResult()
         false
       case Right(plan) =>
+        module.addTestClasses(plan.testClasses)
         val provider = workerProvider(plan)
         val workers = plan.forkGroups.flatMap(workersFor(provider, _))
         val wasHaltedBeforeStart = haltOnFirstFailure.hasHalted
         if (!wasHaltedBeforeStart) {
           module.start()
           runWorkers(workers)
-          if (haltOnFirstFailure.hasHalted) recordTestClassesNotRun(plan, workers)
+          module.workersEnded(halted = haltOnFirstFailure.hasHalted)
           requireTestResult()
         }
         wasHaltedBeforeStart
@@ -150,23 +151,6 @@ private[mill] final class JvmTestModuleRunner(
 
   // Reading the module's state is slow, so `hasFailed` is called only if a failure would halt `scalatest/test`.
   private def shouldHalt: Boolean = haltOnFirstFailure.shouldHaltOnNextFailure && hasFailed
-
-  /**
-   * Every worker must have ended, because [[WorkerClaims.testClassesTaken]] is complete only then. If a worker dies just
-   * after it takes a test class, the set might not contain the class. The class is then recorded as not run by mistake.
-   */
-  private def recordTestClassesNotRun(plan: WorkPlan, workers: Seq[WorkerLauncher]): Unit =
-    Try(workers.flatMap(testClassesThatMayHaveStarted)) match {
-      case Success(mayHaveStarted) =>
-        module.addTestClassesNotRun(plan.forkGroups.flatMap(_.testClasses).toSet -- mayHaveStarted)
-      case Failure(thrown) =>
-        module.addFailure(s"Could not find out which test classes did not run: $thrown")
-    }
-
-  private def testClassesThatMayHaveStarted(launcher: WorkerLauncher): Set[TestClassName] = {
-    val run = moduleResultState.flatMap(_.runs.find(_.worker.contains(launcher.worker)))
-    launcher.assignedTestClasses -- run.toSeq.flatMap(_.testClassesNotRun)
-  }
 
   private def moduleResultState: Option[ModuleResultState] = consolidation.state.moduleNamed(moduleName)
 

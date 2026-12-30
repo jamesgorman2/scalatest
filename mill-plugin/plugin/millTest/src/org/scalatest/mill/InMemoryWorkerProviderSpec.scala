@@ -2,11 +2,14 @@ package org.scalatest.mill
 
 import java.nio.charset.StandardCharsets
 import org.scalatest.Assertion
+import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.events.TestClassName
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 import org.scalatest.mill.output.RunnerOutputCapture
+import org.scalatest.mill.workers.ForkGroupLabel
+import org.scalatest.mill.workers.ForkGroupWork
 import org.scalatest.mill.workers.ScalaTestWorker
 import org.scalatest.mill.workers.TestQueueDrain
 import org.scalatest.mill.workers.WorkPlan
@@ -29,12 +32,18 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
 
   private val batch: CreateProvider = (_, moduleDirectory, createWorker) => new InMemoryWorkerProvider.Batch(moduleDirectory, createWorker)
 
+  private def planOf(forkGroups: Seq[Seq[TestClassName]]): WorkPlan =
+    WorkPlan(forkGroups.zipWithIndex.map { (testClasses, position) =>
+      val folder = if (forkGroups.size == 1) os.sub else os.sub / s"group-$position"
+      ForkGroupWork(ForkGroup.at(position), ForkGroupLabel.of(position, forkGroups.size), folder, testClasses)
+    })
+
   private def withLaunchedWorkers[A](createProvider: CreateProvider, forkGroups: Seq[TestClassName]*)(test: (os.Path, Seq[InMemoryTestWorker]) => A): A =
     TemporaryFolder.within("in-memory-worker-provider") { moduleDirectory =>
       val threads = new InMemoryBuildThreads
       val module = SelectedModulesConsolidation.start(Nil).module(ModuleName("core.test"))
       var workers = Vector.empty[InMemoryTestWorker]
-      val plan = InMemoryWorkerProvider.planOf(forkGroups)
+      val plan = planOf(forkGroups)
       val provider = createProvider(
         plan,
         moduleDirectory,
@@ -67,6 +76,12 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
 
       worker.start() shouldBe false
       (exit.value, worker.assignedTestClasses) shouldBe ((Some(Success(WorkerExit.NotStarted)), Set.empty))
+    }
+
+  private def testClassesAssignedAfterAFailedLaunch(createProvider: CreateProvider): Set[TestClassName] =
+    withLaunchedWorkers(createProvider, Seq(invoice, ledger)) { (_, workers) =>
+      workers.head.failToLaunch(new IllegalStateException("the worker's files cannot be written"))
+      workers.head.assignedTestClasses
     }
 
   "The workers of a queue" - {
@@ -138,16 +153,24 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
     }
   }
 
-  "The worker of a batch is assigned every test class when it starts" in {
+  "The worker of a batch is assigned every test class, even before it starts, and runs them all" in {
     withLaunchedWorkers(batch, Seq(invoice, ledger)) { (moduleDirectory, workers) =>
       val worker = workers.head
-      worker.assignedTestClasses shouldBe empty
-      worker.start()
 
       worker.assignedTestClasses shouldBe Set(invoice, ledger)
       os.exists(moduleDirectory / "test-classes") shouldBe false
       worker.runToEnd()
       worker.testClassesStarted shouldBe Seq(invoice, ledger)
+    }
+  }
+
+  "A worker whose launch fails is still assigned" - {
+    "its first test class, if it takes its test classes from a queue" in {
+      testClassesAssignedAfterAFailedLaunch(queue(jobs = 1)) shouldBe Set(invoice)
+    }
+
+    "every test class, if it is the worker of a batch" in {
+      testClassesAssignedAfterAFailedLaunch(batch) shouldBe Set(invoice, ledger)
     }
   }
 

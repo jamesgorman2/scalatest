@@ -30,10 +30,6 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         consolidation.module(core)
         consolidation.state.coreTest.outcome shouldBe None
       }
-      "throw an exception if test classes that did not run are added" in {
-        val module = started().module(core)
-        an[IllegalStateException] should be thrownBy module.addTestClassesNotRun(classes("samples.StackSuite"))
-      }
     }
 
     "started" should {
@@ -127,12 +123,6 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         val module = started().module(core)
         module.end()
         an[IllegalStateException] should be thrownBy module.endAsNotRun()
-      }
-      "throw an exception if test classes that did not run are added" in {
-        val module = started().module(core)
-        module.start()
-        module.end()
-        an[IllegalStateException] should be thrownBy module.addTestClassesNotRun(classes("samples.StackSuite"))
       }
       "throw an exception if planned test classes are added" in {
         val module = started().module(core)
@@ -233,42 +223,6 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         val consolidation = started()
         consolidation.module(core).endAsNotRun()
         consolidation.state.coreTest.outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure))
-      }
-    }
-
-    "given test classes that did not run" should {
-      "list them in order of class name, each with the reason halt on failure" in {
-        val consolidation = started()
-        val module = consolidation.module(core)
-        module.start()
-        module.addTestClassesNotRun(classes("samples.StackSuite", "samples.CalculatorSuite"))
-        module.addTestClassesNotRun(classes("samples.QueueSuite"))
-        consolidation.state.coreTest.testClassesNotRun shouldBe
-          classes("samples.CalculatorSuite", "samples.QueueSuite", "samples.StackSuite").map(TestClassNotRun(_, NotRunReason.HaltOnFailure))
-      }
-      "list each with the outcome not run, which is not a failure" in {
-        val consolidation = started()
-        val module = consolidation.module(core)
-        module.start()
-        module.addTestClassesNotRun(classes("samples.StackSuite"))
-        consolidation.state.coreTest.testClassesNotRun.map(notRun => (notRun.outcome, notRun.failed)) shouldBe
-          Vector((NodeResultState.NotRun(NotRunReason.HaltOnFailure), false))
-      }
-      "list a class once if it is added twice" in {
-        val consolidation = started()
-        val module = consolidation.module(core)
-        module.start()
-        module.addTestClassesNotRun(classes("samples.StackSuite"))
-        module.addTestClassesNotRun(classes("samples.StackSuite"))
-        consolidation.state.coreTest.testClassesNotRun.map(_.className) shouldBe classes("samples.StackSuite")
-      }
-      "not end, and have no run and no outcome" in {
-        val consolidation = started()
-        val module = consolidation.module(core)
-        module.start()
-        module.addTestClassesNotRun(classes("samples.StackSuite"))
-        val state = consolidation.state.coreTest
-        (state.runs, state.complete, state.outcome) shouldBe ((Vector.empty, false, None))
       }
     }
 
@@ -506,13 +460,6 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         val module = consolidation.module(core)
         consolidation.end()
         an[IllegalStateException] should be thrownBy module.endAsNotRun()
-      }
-      "throw an exception if test classes that did not run are added" in {
-        val consolidation = started()
-        val module = consolidation.module(core)
-        module.start()
-        consolidation.end()
-        an[IllegalStateException] should be thrownBy module.addTestClassesNotRun(classes("samples.StackSuite"))
       }
       "throw an exception if planned test classes are added" in {
         val consolidation = started()
