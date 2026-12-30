@@ -281,6 +281,8 @@ In `dotty/scalatest-test/src/test/scala/org/scalatest/tools/`, each test that co
   - `HumanReadableOutputSpec`: "A suite that did not run / show its not-run line in red".
   - `HumanReadableSummaryLineSpec`: "A run with a test of every outcome, an aborted suite and a suite not run". The suite is nested in the test's own `StackFunSuite`, because a further suite would change the counts.
   - `OutputFilterSpec`: "A suite / it did not run / be matched by no output filter".
+  - `testresults/state/RunReadSideSpec`: "A module / have no test result where its run's suite did not run".
+- `testresults/state/NodeResultStateSpec`: "A suite, scope or test / its run has not ended / have no outcome while it has not run" asserts only on the test "adds", because its top-level suite now ran.
 - These tests and this fixture call `addTestClassesNotRun`. Each calls `addTestClasses` in its place and, after the module's run has ended, `workersEnded` with `halted` true:
   - `HumanReadableNotRunSpec`: "a test class did not run / show the class name in yellow as not run, below the module and after its runs".
   - `JsonWriterSpec`: "given a run and a test class that did not run / list the test class after the run, as a suite with the outcome notRun".
