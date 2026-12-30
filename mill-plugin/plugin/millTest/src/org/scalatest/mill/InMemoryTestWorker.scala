@@ -32,6 +32,8 @@ private[mill] final class InMemoryTestWorker(
 
   private var requestStart: Option[() => Boolean] = None
 
+  private var output: Option[RunnerOutputCapture] = None
+
   private var isStarted: Boolean = false
 
   private var nextTestClass: Option[TestClassName] = None
@@ -48,7 +50,10 @@ private[mill] final class InMemoryTestWorker(
 
   /** Launches the worker. It does not start until the test calls `start`, like a worker that waits for Mill to run its job. */
   def launch(eventLogFile: os.Path, output: RunnerOutputCapture, requestStart: () => Boolean): Future[WorkerExit] = {
-    threads.locked { this.requestStart = Some(requestStart) }
+    threads.locked {
+      this.requestStart = Some(requestStart)
+      this.output = Some(output)
+    }
     exit.future
   }
 
@@ -107,6 +112,11 @@ private[mill] final class InMemoryTestWorker(
 
   /** Ends the worker's event log before its run ends, as when an event cannot be written. The running test class continues. */
   def stopRecording(): Unit = hasStoppedRecording = true
+
+  def printLine(line: String): Unit = {
+    require(hasStarted && !hasExited, s"the worker of $directory has not started, or has exited")
+    threads.locked(output).foreach(_.stdout.print(s"$line\n"))
+  }
 
   def startNextTest(): TestName = {
     require(!hasHalted, s"the worker of $directory has halted")

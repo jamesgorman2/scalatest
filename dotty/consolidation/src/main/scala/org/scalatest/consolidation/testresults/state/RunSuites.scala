@@ -40,7 +40,12 @@ private final case class Subtree(ran: Boolean, testsBelow: Vector[NodeId]) {
 
 private final case class OrderedChildren(inDeclaredOrder: Vector[StructureNode], unplacedSuites: Vector[StructureNode])
 
-private final case class BuiltNode[+A <: ExecutionNode](node: A, index: Option[ExecutionIndex], containsUnclosedNode: Boolean)
+private final case class BuiltNode[+A <: ExecutionNode](
+  node: A,
+  index: Option[ExecutionIndex],
+  startOrder: Option[StartOrder],
+  containsUnclosedNode: Boolean
+)
 
 /** @param aborted the `SuiteAborted` event of the nearest outer suite that has one */
 private final case class OuterSuites(aborted: Option[TestEvent.SuiteAborted], topLevelSuite: TopLevelSuiteInRun)
@@ -58,6 +63,8 @@ private final case class ExecutedNode(
   def closing: Option[NodeEvent] = execution.flatMap(_.closing)
 
   def duration: TimeRange = TimeRange(opening.map(_.at), closing.map(_.at).orElse(abortedAt))
+
+  def startOrder: Option[StartOrder] = execution.map(_.startOrder)
 
   def threadName: Option[String] = opening.orElse(closing).map(_.threadName)
 
@@ -77,14 +84,42 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
   private val childrenByParent = structure.values.toVector.groupBy(_.parentId)
   private val orderFirstHeld = structure.keysIterator.zipWithIndex.toMap
   private val keysOfTestsThatRan = executions.nodes.flatMap(RunSuitesBuilder.attributionKeyOf).toSet
-  private val testClassesStarted = events.testClassesStarted.toSet
+  private val testClassesStarted = events.testClassesStarted.map(_.className).toSet
   private val topLevelNodes = childrenByParent.getOrElse(None, Vector.empty)
   private val subtrees = topLevelNodes.flatMap(withDescendantsChildrenFirst).foldLeft(Map.empty[NodeId, Subtree])(withSubtreeOf)
 
   def runSuites: RunSuites = {
     val topLevelSuites = topLevelNodes.filterNot(isAttributed).collect { case suite: StructureNode.Suite => suite }
-    val suites = inNameAndStartOrder(topLevelSuites.flatMap(suite => executionIndexesOf(suite.id).map(topLevelSuiteNode(suite, _))))
+    val suites = inNameAndStartOrder(
+      topLevelSuites.flatMap(suite => executionIndexesOf(suite.id).map(topLevelSuiteNode(suite, _))) ++ testClassesWithoutSuite.map(testClassNode)
+    )
     RunSuites(suites.map(_.node), suites.exists(_.containsUnclosedNode))
+  }
+
+  private def testClassesWithoutSuite: Vector[StartedTestClass] = {
+    val classesOfTopLevelSuites = topLevelNodes.collect { case suite: StructureNode.Suite => suite.testClass }.flatten.toSet
+    events.testClassesStarted.distinctBy(_.className).filterNot(started => classesOfTopLevelSuites.contains(started.className))
+  }
+
+  private def testClassNode(started: StartedTestClass): BuiltNode[SuiteState] = {
+    val className = started.className
+    val suiteId = SuiteId(className.value)
+    val outcome = Option.when(status != RunStatus.Open)(NodeResultState.Aborted(AbortCause.Incomplete))
+    val state = SuiteState(
+      TimeRange(None, outcome.flatMap(_ => runAbortedAt)),
+      outcome,
+      NodeId.topLevelSuite(suiteId, index = 0),
+      className.value,
+      reportedDuration = None,
+      threadName = None,
+      messages = Vector.empty,
+      _started = true,
+      children = Vector.empty,
+      suiteId,
+      className
+    )
+    // A suite that was never opened does not abort a run that completed.
+    BuiltNode(state, index = None, Some(started.startOrder), containsUnclosedNode = false)
   }
 
   private def topLevelSuiteNode(suite: StructureNode.Suite, index: Option[ExecutionIndex]): BuiltNode[SuiteState] =
@@ -93,7 +128,7 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
   private def topLevelSuiteInRun(suite: StructureNode.Suite, index: Option[ExecutionIndex]): TopLevelSuiteInRun =
     TopLevelSuiteInRun(
       ended = executionOf(suite.id, index).exists(_.closingEvent.nonEmpty),
-      isOfLastTestClass = suite.testClass.exists(events.testClassesStarted.lastOption.contains),
+      isOfLastTestClass = events.testClassesStarted.lastOption.exists(last => suite.testClass.contains(last.className)),
       runHaltedBeforeItEnded = runHaltedBeforeEndOf(suite.id, index),
       status,
       events.ending
@@ -174,10 +209,7 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
       .orElse(parentsLatest)
 
   private def inNameAndStartOrder[A <: ExecutionNode](nodes: Vector[BuiltNode[A]]): Vector[BuiltNode[A]] =
-    nodes.sortBy { built =>
-      val startOrder = executionOf(built.node.path, built.index).map(_.startOrder)
-      (built.node.name, startOrder.isEmpty, startOrder, orderFirstHeld(built.node.path))
-    }
+    nodes.sortBy(built => (built.node.name, built.startOrder.isEmpty, built.startOrder, orderFirstHeld.get(built.node.path)))
 
   private def nodesUnder(
     child: StructureNode,
@@ -213,7 +245,7 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
       suite.suiteId,
       suite.className
     )
-    BuiltNode(state, index, executed.containsUnclosedNode)
+    BuiltNode(state, index, executed.startOrder, executed.containsUnclosedNode)
   }
 
   private def scopeNode(scope: StructureNode.Scope, index: Option[ExecutionIndex], outerSuites: OuterSuites): BuiltNode[ScopeState] = {
@@ -235,7 +267,7 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
       children,
       RunSuitesBuilder.locationOf(executed.opening.toVector)
     )
-    BuiltNode(state, index, executed.containsUnclosedNode)
+    BuiltNode(state, index, executed.startOrder, executed.containsUnclosedNode)
   }
 
   private def testNode(test: StructureNode.Test, index: Option[ExecutionIndex], outerSuites: OuterSuites): BuiltNode[TestState] = {
@@ -255,7 +287,7 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
       suites,
       RunSuitesBuilder.locationOf((executed.opening ++ executed.closing).toVector)
     )
-    BuiltNode(state, index, executed.containsUnclosedNode)
+    BuiltNode(state, index, executed.startOrder, executed.containsUnclosedNode)
   }
 
   private def executedNode(node: StructureNode, index: Option[ExecutionIndex], outerSuites: OuterSuites): ExecutedNode = {
@@ -312,7 +344,9 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
       !children.map(_.node).exists(child => NodeKind.of(child).isScopeOrTest && child.started)
 
   private def abortTime(outerSuites: OuterSuites): Option[Instant] =
-    outerSuites.aborted.map(_.timeStamp).orElse(events.abort.map(_.timeStamp)).map(Instant.ofEpochMilli)
+    outerSuites.aborted.map(aborted => Instant.ofEpochMilli(aborted.timeStamp)).orElse(runAbortedAt)
+
+  private def runAbortedAt: Option[Instant] = events.abort.map(aborted => Instant.ofEpochMilli(aborted.timeStamp))
 }
 
 private object RunSuitesBuilder {

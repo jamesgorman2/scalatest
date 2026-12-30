@@ -1,9 +1,10 @@
 package org.scalatest.consolidation
 
+import org.scalatest.events.TestRunPart
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
-final class SummaryCountsSpec extends AnyWordSpec with should.Matchers with BuiltTrees {
+final class SummaryCountsSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns {
 
   private def countsOf(runs: BuiltRun*): SummaryCounts = SummaryCounts.of(stateOfRuns(runs*).modules)
 
@@ -24,6 +25,13 @@ final class SummaryCountsSpec extends AnyWordSpec with should.Matchers with Buil
         val scopes = Vector(BuiltExecution.succeeded, BuiltExecution.pending, BuiltExecution.unclosed, BuiltExecution.notRun)
           .map(execution => scopeNode("A stack", execution)())
         countsOf(runHolding(suiteNode("StackSpec")(scopes*))) shouldBe oneCompletedSuite
+      }
+    }
+
+    "given a test class that a run started on, and did not build a suite from" should {
+      "count it as an aborted suite" in {
+        val state = stateOfRunFrom(TestRunPart.Events("""test class "samples.LedgerSuite" starting"""))
+        SummaryCounts.of(state.modules) shouldBe SummaryCounts.none.copy(suitesExpected = 1, aborted = 1)
       }
     }
 

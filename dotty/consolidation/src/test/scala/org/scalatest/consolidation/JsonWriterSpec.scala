@@ -639,6 +639,22 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         suite("location") shouldBe objectOf("className" -> text("samples.RowSuite"))
       }
     }
+
+    "it is a test class that its run started on, and did not build a suite from" should {
+      "contain the test class's fully qualified class name and the reason incomplete, which the schema accepts" in {
+        val run = jsonOutputOf(stateAfterRunOf("""test class "samples.RowSuite" starting""")).schemaValidModule(module)("contents").only
+        run("contents").only shouldBe objectOf(
+          "kind" -> text("suite"),
+          "name" -> text("samples.RowSuite"),
+          "suiteId" -> text("samples.RowSuite"),
+          "location" -> objectOf("className" -> text("samples.RowSuite")),
+          "failed" -> bool(true),
+          "outcome" -> text("aborted"),
+          "reason" -> text("incomplete"),
+          "contents" -> arrayOf()
+        )
+      }
+    }
   }
 
   "A suite, scope or test node in the JSON output" when {

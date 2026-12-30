@@ -1,10 +1,19 @@
 package org.scalatest.consolidation
 
 import org.scalatest.GivenWhenThen
+import org.scalatest.consolidation.testresults.state.NodeResultState
+import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
+import org.scalatest.events.TestEventLogEvent
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
 final class EmittedRunSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns with EmittedRuns {
+
+  private def isStructure(event: RunEvent): Boolean =
+    event.decoded match {
+      case _: TestEventLogEvent.Structure => true
+      case _                              => false
+    }
 
   Feature("A failure message reaches the human-readable output unchanged") {
 
@@ -25,6 +34,22 @@ final class EmittedRunSpec extends AnyFeatureSpec with GivenWhenThen with should
         lines(failedLine + 1) shouldBe "first line"
         lines(failedLine + 2) should startWith("second line: ü ß 日本 ✓")
       }
+    }
+  }
+
+  Feature("A test event log that ends early") {
+
+    Scenario("A test class that runs in a wrapper suite is shown only as the wrapper suite, if the test event log ends once it holds that suite") {
+      Given("`ConfigSpec`, which has the annotation `@WrapWith`, runs through `Framework`, outside Mill")
+      val eventLog = eventLogOfFrameworkRun(Seq(classOf[samples.ConfigSpec]))
+      And("the test event log ends with the structure of the wrapper suite")
+      val eventLogThatEndsEarly = eventLog.take(eventLog.indexWhere(isStructure) + 1)
+
+      When("the library consolidates that test event log")
+      val suites = stateAfterCoreTestRan()(run => eventLogThatEndsEarly.foreach(run.add)).topLevelSuites
+
+      Then("the only suite of the run is the wrapper suite, aborted with the reason incomplete")
+      suites.map(suite => (suite.name, suite.outcome)) shouldBe Vector(("ConfigSpec", Some(NodeResultState.Aborted(AbortCause.Incomplete))))
     }
   }
 }

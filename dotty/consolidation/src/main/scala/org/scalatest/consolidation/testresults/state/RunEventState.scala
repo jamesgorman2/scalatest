@@ -19,7 +19,7 @@ import org.scalatest.events.TestEventLogEvent
  * @param latestScopesAndTests     the IDs of each suite's scopes and tests, from the latest structure that lists them
  * @param firstScopeOrTestPosition the declared position of each suite's first scope or test
  * @param executions               the executions of each node
- * @param nextStartOrder           the start order of the next execution to start
+ * @param nextStartOrder           the start order of the next execution or test class to start
  * @param starting                 the run's first `RunStarting` event
  * @param discoveryStarting        the run's first `DiscoveryStarting` event
  * @param discoveryCompleted       the run's first `DiscoveryCompleted` event
@@ -27,7 +27,8 @@ import org.scalatest.events.TestEventLogEvent
  * @param abort                    the run's first `RunAborted` event
  * @param outcome                  the outcome of the run's first `RunEnded` event
  * @param reportedTestResult       true if an event reported a test result
- * @param testClassesStarted       the test classes that the run started on, in the order of its events
+ * @param testClassesStarted       the test classes that the run started on, in the order of its events. A class that it
+ *                                 started on more than once is in the list each time.
  */
 private[state] final case class RunEventState(
   structure: VectorMap[NodeId, StructureNode],
@@ -44,7 +45,7 @@ private[state] final case class RunEventState(
   outcome: Option[RunOutcome],
   reportedTestResult: Boolean,
   progressWhenHalted: Option[ProgressWhenHalted],
-  testClassesStarted: Vector[TestClassName],
+  testClassesStarted: Vector[StartedTestClass],
   testClassesNotRun: Set[TestClassName]
 ) {
 
@@ -76,7 +77,7 @@ private[state] final case class RunEventState(
       case TestEventLogEvent.TestClassNotRun(className) =>
         copy(testClassesNotRun = testClassesNotRun + className)
       case TestEventLogEvent.TestClassStarting(className) =>
-        copy(testClassesStarted = testClassesStarted :+ className)
+        copy(testClassesStarted = testClassesStarted :+ StartedTestClass(className, nextStartOrder), nextStartOrder = nextStartOrder.next)
       case _: TestEventLogEvent.RunStarted =>
         this
     }
@@ -210,6 +211,9 @@ private[state] object RunEventState {
       case scopeOrTest => scopeOrTest.parentId.flatMap(suiteOfNode.get).fold(suiteOfNode)(suiteOfNode.updated(scopeOrTest.id, _))
     }
 }
+
+/** @param startOrder where the run's start on the test class comes among the starts of its executions */
+private[state] final case class StartedTestClass(className: TestClassName, startOrder: StartOrder)
 
 private[state] final case class ExecutionOfNode(node: NodeId, index: ExecutionIndex)
 

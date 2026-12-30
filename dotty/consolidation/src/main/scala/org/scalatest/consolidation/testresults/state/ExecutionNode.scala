@@ -18,7 +18,10 @@ sealed trait ExecutionNode extends Node {
 
   def messages: Vector[ExecutionMessage]
 
-  /** True where the node was executed, or a node below it was. A node planned but never executed has not started. */
+  /**
+   * True where the node was executed, or a node below it was, or where its run started on its test class and did not build
+   * a suite from it. A node planned but never executed has not started.
+   */
   def started: Boolean
 
   def children: Vector[ExecutionNode]

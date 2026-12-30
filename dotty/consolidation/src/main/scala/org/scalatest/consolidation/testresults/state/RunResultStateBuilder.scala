@@ -164,7 +164,7 @@ object RunResultStateBuilder {
     private def testClassesAt(status: RunStatus): RunTestClasses =
       RunTestClasses(
         assigned.toSet,
-        events.testClassesStarted.toSet,
+        events.testClassesStarted.map(_.className).toSet,
         events.testClassesReportedAsSuites,
         events.testClassesNotRun,
         if (status == RunStatus.Ended) events.ending else None,

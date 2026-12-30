@@ -23,6 +23,14 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
   private def classNamesOfTopLevelSuitesGiven(notations: String*): Vector[TestClassName] =
     stateOfEndedRunGiven(notations*).onlyRunOfCoreTest.suites.map(_.className)
 
+  private val ledgerSuiteOfAnotherClass: String =
+    """|structure
+       |  suite "samples.LedgerSuite", class "samples.AuditSuite"
+       |suite "samples.LedgerSuite": SuiteStarting
+       |suite "samples.LedgerSuite": SuiteCompleted"""
+
+  private val startOnLedgerSuite: String = """test class "samples.LedgerSuite" starting"""
+
   private def failureMessageOf(node: ExecutionNode): Option[String] =
     node.outcome match {
       case Some(NodeResultState.Failed(_, throwable, _)) => throwable.flatMap(_.message)
@@ -454,6 +462,40 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
         classNamesOfTopLevelSuitesGiven(sameSuiteStructures, sameSuiteRegisteredSecondRuns, runCompletes) shouldBe
           Vector(TestClassName("b.SameSuite"), TestClassName("a.SameSuite"))
       }
+    }
+  }
+
+  "A test class that a run started on, and did not build a top-level suite from" should {
+    "have no outcome while the run is open" in {
+      stateOfOpenRunGiven(startOnLedgerSuite).nodeNamed("samples.LedgerSuite").outcome shouldBe None
+    }
+    "be aborted with cause incomplete, even if the run had halted on a failure" in {
+      stateOfEndedRunGiven(startOnLedgerSuite, "run halted on failure", "run ended stopped").nodeNamed("samples.LedgerSuite").outcome shouldBe
+        Some(NodeResultState.Aborted(AbortCause.Incomplete))
+    }
+    "not abort a run that completed" in {
+      stateOfEndedRunGiven(startOnLedgerSuite, runCompletes).onlyRunOfCoreTest.outcome shouldBe None
+    }
+    "fail the module of a run that completed" in {
+      stateOfEndedRunGiven(startOnLedgerSuite, runCompletes).coreTest.failed shouldBe true
+    }
+    "end at the RunAborted's time, with no start time, in a run that aborted" in {
+      stateOfEndedRunGiven(startOnLedgerSuite, runAbortedAt175).nodeNamed("samples.LedgerSuite").duration shouldBe TimeRange(None, at(175L))
+    }
+    "come after a suite of the same name that started before the run started on the test class" in {
+      classNamesOfTopLevelSuitesGiven(ledgerSuiteOfAnotherClass, startOnLedgerSuite) shouldBe
+        Vector(TestClassName("samples.AuditSuite"), TestClassName("samples.LedgerSuite"))
+    }
+    "come before a suite of the same name that started after the run started on the test class" in {
+      classNamesOfTopLevelSuitesGiven(startOnLedgerSuite, ledgerSuiteOfAnotherClass) shouldBe
+        Vector(TestClassName("samples.LedgerSuite"), TestClassName("samples.AuditSuite"))
+    }
+    "be shown once if the run started on it twice" in {
+      stateOfEndedRunGiven(startOnLedgerSuite, startOnLedgerSuite).outline shouldBe Vector("samples.LedgerSuite")
+    }
+    "be shown at the top level even if it is also a nested suite of the run" in {
+      stateOfEndedRunGiven(twinSuitesRunAtOnePlace, """test class "samples.InnerSuite" starting""").outline shouldBe
+        Vector("TwinSuites", "  InnerSuite", "    A Stack", "      pops", "samples.InnerSuite")
     }
   }
 

@@ -22,7 +22,9 @@ import java.time.Duration
  * @param reportedDuration                the duration in the run's closing event. It can differ from the time between
  *                                        the start and end times in `duration`.
  * @param summary                         the summary in the run's closing event
- * @param suites                          the run's top-level suites, ordered by name and then by start order
+ * @param suites                          the run's top-level suites, and a suite for each test class that the run started
+ *                                        on and did not build a top-level suite from. They are ordered by name and then
+ *                                        by start order.
  * @param output                          the captured output of the run's processes, and the run's messages that do not
  *                                        belong to a suite, scope or test, in the order in which they arrived
  * @param hasTestResult                   true if an event reported a test as succeeded, failed, ignored, pending or

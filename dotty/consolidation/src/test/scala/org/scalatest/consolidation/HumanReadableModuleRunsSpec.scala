@@ -205,6 +205,24 @@ final class HumanReadableModuleRunsSpec extends AnyFeatureSpec with GivenWhenThe
       But("the human-readable output should not show the line of the run")
       lines.map(_.trim) should not contain "Run 1:"
     }
+
+    Scenario("A run that ended before it reported a suite is shown with the test class that it started on") {
+      val consolidation = started()
+      consolidation.addRun(ModuleName("samples")) { run =>
+        Given("a run of `samples` started on `LedgerSuite`, without reporting a suite of it")
+        run.addAll(runStarts, TestRunPart.Events("""test class "samples.LedgerSuite" starting"""))
+        And("the process of the run died")
+        run.workerEnded(wroteResult = false)
+      }
+
+      When("the consolidation writes the human-readable output")
+      val runTree = humanReadableOutputOf(consolidation.state).plainSubtreeAt("Run 1:")
+
+      Then("the human-readable output should show the run as aborted")
+      runTree should include("*** RUN ABORTED ***")
+      And("the human-readable output should show `LedgerSuite` inside the run as aborted")
+      runTree should include("samples.LedgerSuite *** ABORTED ***")
+    }
   }
 
   Feature("Modules in which no tests matched") {

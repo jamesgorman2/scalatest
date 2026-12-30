@@ -347,7 +347,7 @@
           "$ref": "#/$defs/summary"
         },
         "contents": {
-          "description": "The run's top-level suites. Empty where it has none.",
+          "description": "The run's top-level suites, and a suite for each test class that the run started on but did not report as a top-level suite, such as a test class whose JVM died as its suite was built. A test class that runs in a wrapper suite is reported as that suite. Empty where it has none.",
           "type": "array",
           "items": { "$ref": "#/$defs/testNode" }
         },
@@ -457,7 +457,7 @@
           "enum": ["suite", "scope", "test"]
         },
         "name": {
-          "description": "The node's name: a suite's suite name, or a scope's or test's own text without that of the scopes around it. It is never ScalaTest's joined test name.",
+          "description": "The node's name: a suite's suite name, or a scope's or test's own text without that of the scopes around it. It is never ScalaTest's joined test name. The suite of a test class that its run did not report as a top-level suite has the test class's fully qualified class name.",
           "type": "string"
         },
         "label": {
@@ -465,7 +465,7 @@
           "type": "string"
         },
         "suiteId": {
-          "description": "A suite's suite ID. Present on every suite, and absent on a scope or test.",
+          "description": "A suite's suite ID or, for the suite of a test class that its run did not report as a top-level suite, the test class's fully qualified class name. Present on every suite, and absent on a scope or test.",
           "type": "string"
         },
         "location": {
