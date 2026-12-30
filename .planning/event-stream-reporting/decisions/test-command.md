@@ -311,7 +311,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Reasoning** The user asked for this work not to start, so its absence is expected, and the consolidated output shows that absence without counting it as a failure (`../SPECIFICATION.md` R-186). The failure for which `scalatest/test` halted already fails it (R-137).
 
-**Costs** A reader that looks only at which nodes failed does not see that coverage is incomplete. Where a fatal error makes Mill's evaluation of the modules throw, each module that Mill never started is still given a failure, even where the module did not start because `scalatest/test` had halted, because a fatal error behaves as it does without `--halt-on-failure`.
+**Costs** A reader that looks only at which nodes failed does not see that coverage is incomplete. Where a fatal error makes Mill's evaluation of the modules throw, each module that Mill never started is still given a failure, even where the module did not start because `scalatest/test` had halted, because such an error behaves as it does without `--halt-on-failure`.
 
 **Settled by**
 
