@@ -143,7 +143,7 @@ private[mill] final class InMemoryJvmTestModule(
       if (hasStarted) launch(eventLogs(eventLogFile)) else Future.successful(WorkerExit.NotStarted)
     }
 
-    def testClassesTaken: Set[TestClassName] = if (hasStarted) work.testClasses.toSet else Set.empty
+    def assignedTestClasses: Set[TestClassName] = if (hasStarted) work.testClasses.toSet else Set.empty
   }
 }
 

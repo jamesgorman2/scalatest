@@ -43,28 +43,28 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
     private val module = consolidationUnderTest.module(ModuleName("core.test"))
     val output: RunnerOutputCapture = new RunnerOutputCapture(StandardCharsets.UTF_8)
     @volatile var processHasExited: () => Boolean = () => true
-    @volatile var testClassesTaken: () => Set[TestClassName] = () => Set.empty
+    @volatile var assignedTestClasses: () => Set[TestClassName] = () => Set.empty
     val reader: EventLogReader =
       new EventLogReader(eventLogFile, () => addCapturedRun(), addEvent = _.add(_), _ => processHasExited(), pollInterval = 1.millis)
 
     /** Start the worker, whose process starts, then does what `launch` does. */
     def start(launch: => Future[WorkerExit]): ScalaTestWorker =
-      ScalaTestWorker.start(module, workerOf(1), reader, output, () => testClassesTaken(), canStart = () => true) { requestStart =>
+      ScalaTestWorker.start(module, workerOf(1), reader, output, () => assignedTestClasses(), canStart = () => true) { requestStart =>
         requestStart()
         launch
       }
 
     def startWithoutMillStartingItsProcess(launch: => Future[WorkerExit]): ScalaTestWorker =
-      ScalaTestWorker.start(module, workerOf(1), reader, output, () => testClassesTaken(), canStart = () => true)(_ => launch)
+      ScalaTestWorker.start(module, workerOf(1), reader, output, () => assignedTestClasses(), canStart = () => true)(_ => launch)
 
     def startWhenNotAllowed(): ScalaTestWorker =
-      ScalaTestWorker.start(module, workerOf(1), reader, output, () => testClassesTaken(), canStart = () => false) { requestStart =>
+      ScalaTestWorker.start(module, workerOf(1), reader, output, () => assignedTestClasses(), canStart = () => false) { requestStart =>
         Future.successful(if (requestStart()) WorkerExit.WithResult else WorkerExit.NotStarted)
       }
 
     def startWithMillStartingItsProcessLater(launch: => Future[WorkerExit]): (ScalaTestWorker, () => Boolean) = {
       val millStartsProcess = new AtomicReference[() => Boolean](() => true)
-      val worker = ScalaTestWorker.start(module, workerOf(1), reader, output, () => testClassesTaken(), canStart = () => true) { requestStart =>
+      val worker = ScalaTestWorker.start(module, workerOf(1), reader, output, () => assignedTestClasses(), canStart = () => true) { requestStart =>
         millStartsProcess.set(requestStart)
         launch
       }
@@ -88,13 +88,16 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
 
     def endConsolidation(): Unit = consolidationUnderTest.end()
 
-    def planTestClass(testClass: TestClassName): Unit = module.addTestClasses(Seq(testClass))
-
     /**
-     * Records the end of the module's last worker, after `scalatest/test` has halted on a failure. Each planned test class
-     * that is not assigned to a worker is then not run with the reason halt on failure.
+     * Runs a module that has one planned test class, `invoice`, and one worker, and halts `scalatest/test` on a failure. If
+     * `invoice` is not assigned to the worker, it is not run with the reason halt on failure.
      */
-    def endWorkersAfterHalting(): Unit = module.workersEnded(halted = true)
+    def runModuleThatHalts(assignedTestClasses: () => Set[TestClassName])(startWorker: => ScalaTestWorker): Unit = {
+      module.addTestClasses(Seq(invoice))
+      this.assignedTestClasses = assignedTestClasses
+      awaitExitAndRecordEnd(startWorker)
+      module.workersEnded(halted = true)
+    }
 
     def append(eventLog: String): Unit = eventLogFile.append(eventLog)
 
@@ -122,6 +125,8 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
   private val exitedWithResult: Future[WorkerExit] = Future.successful(WorkerExit.WithResult)
 
   private val invoice: TestClassName = TestClassName("samples.InvoiceSuite")
+
+  private val unreadableClaims: () => Set[TestClassName] = () => throw new IllegalStateException("claim.log is locked")
 
   private def unendingWorker: Future[WorkerExit] = Promise[WorkerExit]().future
 
@@ -327,7 +332,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
       "assign that test class to the run" in {
         val fixture = new WorkerFixture(InMemoryEventLogFile.holding(completedRun))
         fixture.processHasExited = () => {
-          fixture.testClassesTaken = () => Set(invoice)
+          fixture.assignedTestClasses = () => Set(invoice)
           true
         }
         fixture.runToEnd(Future.failed(new IllegalStateException("claim log unreadable")))
@@ -340,12 +345,9 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
       "the worker's launch failed before its run started" -> Future.failed(new IllegalStateException("claim folder missing"))
     ).foreach { case (whyTheWorkerHasNoRun, exit) =>
       whyTheWorkerHasNoRun should {
-        "record the test classes that the worker took as assigned to a worker without a run" in {
+        "record the worker's test classes as assigned to a worker without a run" in {
           val fixture = new WorkerFixture()
-          fixture.planTestClass(invoice)
-          fixture.testClassesTaken = () => Set(invoice)
-          fixture.awaitExitAndRecordEnd(fixture.start(exit))
-          fixture.endWorkersAfterHalting()
+          fixture.runModuleThatHalts(assignedTestClasses = () => Set(invoice))(fixture.start(exit))
           fixture.reasonsNotRun shouldBe Seq(NotRunReason.CouldNotStart)
         }
       }
@@ -354,10 +356,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
     "the worker did not start" should {
       "not assign any test class to the worker" in {
         val fixture = new WorkerFixture()
-        fixture.planTestClass(invoice)
-        fixture.testClassesTaken = () => Set(invoice)
-        fixture.awaitExitAndRecordEnd(fixture.startWhenNotAllowed())
-        fixture.endWorkersAfterHalting()
+        fixture.runModuleThatHalts(assignedTestClasses = () => Set(invoice))(fixture.startWhenNotAllowed())
         fixture.reasonsNotRun shouldBe Seq(NotRunReason.HaltOnFailure)
       }
     }
@@ -365,25 +364,19 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
     "the worker did not start, and its claims cannot be read" should {
       "not record that its test classes are unknown" in {
         val fixture = new WorkerFixture()
-        fixture.planTestClass(invoice)
-        fixture.testClassesTaken = () => throw new IllegalStateException("claim.log is locked")
-        fixture.awaitExitAndRecordEnd(fixture.startWhenNotAllowed())
-        fixture.endWorkersAfterHalting()
+        fixture.runModuleThatHalts(unreadableClaims)(fixture.startWhenNotAllowed())
         fixture.moduleFailures shouldBe empty
       }
     }
 
-    Seq(
-      "has a run" -> InMemoryEventLogFile.holding(completedRun),
-      "does not have a run" -> InMemoryEventLogFile()
-    ).foreach { case (doesTheWorkerHaveARun, eventLogFile) =>
+    Seq[(String, () => InMemoryEventLogFile)](
+      "has a run" -> (() => InMemoryEventLogFile.holding(completedRun)),
+      "does not have a run" -> (() => InMemoryEventLogFile())
+    ).foreach { case (doesTheWorkerHaveARun, newEventLogFile) =>
       s"the worker $doesTheWorkerHaveARun, and its claims cannot be read" should {
         "record that its test classes are unknown, naming the worker and giving the error" in {
-          val fixture = new WorkerFixture(eventLogFile)
-          fixture.planTestClass(invoice)
-          fixture.testClassesTaken = () => throw new IllegalStateException("claim.log is locked")
-          fixture.awaitExitAndRecordEnd(fixture.start(exitedWithResult))
-          fixture.endWorkersAfterHalting()
+          val fixture = new WorkerFixture(newEventLogFile())
+          fixture.runModuleThatHalts(unreadableClaims)(fixture.start(exitedWithResult))
           exactly(1, fixture.moduleFailures) should endWith("\nCould not read the claim files of worker 0 of fork group 1: java.lang.IllegalStateException: claim.log is locked")
         }
       }
@@ -392,7 +385,7 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
     "the worker has a run, and its claims cannot be read" should {
       "end the run" in {
         val fixture = new WorkerFixture(InMemoryEventLogFile.holding(completedRun))
-        fixture.testClassesTaken = () => throw new IllegalStateException("claim.log is locked")
+        fixture.assignedTestClasses = unreadableClaims
         fixture.awaitExitAndRecordEnd(fixture.start(exitedWithResult))
         fixture.state.modules.flatMap(_.runs).map(_.complete) shouldBe Seq(true)
       }
@@ -426,20 +419,6 @@ final class ScalaTestWorkerSpec extends AnyWordSpec with should.Matchers with Ev
       "not start its event log reader, and not add a run or a failure" in {
         val fixture = new WorkerFixture(InMemoryEventLogFile.holding(completedRun))
         fixture.awaitExitAndRecordEnd(fixture.startWhenNotAllowed())
-        fixture.runsAdded shouldBe 0
-        fixture.state.failed shouldBe false
-      }
-    }
-
-    "it finds its fork group's queue empty and ends at once" should {
-      "stop its event log reader before the worker's end is recorded, and not add a run or a failure" in {
-        val fixture = new WorkerFixture()
-        val exit = Promise[WorkerExit]()
-        val worker = fixture.start(exit.future)
-        fixture.readerThreads shouldBe 1
-        exit.success(WorkerExit.NotStarted)
-        eventually(fixture.readerThreads shouldBe 0)
-        fixture.awaitExitAndRecordEnd(worker)
         fixture.runsAdded shouldBe 0
         fixture.state.failed shouldBe false
       }

@@ -56,7 +56,7 @@ final class TestClassesNotRunSpec extends AnyFreeSpec with should.Matchers with 
           worker.die()
           build.finish()
 
-          worker.testClassesTaken shouldBe Set(ledger, statement)
+          worker.assignedTestClasses shouldBe Set(ledger, statement)
           outcomesShown(build, coreTest, statement) shouldBe notRun
           theOnlyRunShouldShowThatItsWorkerFailed(build, coreTest)
         }
@@ -82,7 +82,7 @@ final class TestClassesNotRunSpec extends AnyFreeSpec with should.Matchers with 
           worker.die()
           build.finish()
 
-          worker.testClassesTaken shouldBe Set(ledger)
+          worker.assignedTestClasses shouldBe Set(ledger)
           Seq(ledger, statement).map(outcomesShown(build, coreTest, _)) shouldBe Seq(notShown, notRun)
           theOnlyRunShouldShowThatItsWorkerFailed(build, coreTest)
         }
@@ -98,7 +98,7 @@ final class TestClassesNotRunSpec extends AnyFreeSpec with should.Matchers with 
           worker.die()
           build.finish()
 
-          worker.testClassesTaken shouldBe Set(ledger, statement)
+          worker.assignedTestClasses shouldBe Set(ledger, statement)
           outcomesShown(build, coreTest, statement) shouldBe notShown
           theOnlyRunShouldShowThatItsWorkerFailed(build, coreTest)
         }
@@ -111,7 +111,7 @@ final class TestClassesNotRunSpec extends AnyFreeSpec with should.Matchers with 
             worker.stopRecording()
             build.finish()
 
-            (worker.testClassesTaken, worker.testClassesStarted) shouldBe ((Set(ledger, statement), Seq(ledger)))
+            (worker.assignedTestClasses, worker.testClassesStarted) shouldBe ((Set(ledger, statement), Seq(ledger)))
             outcomesShown(build, coreTest, statement) shouldBe notShown
             theOnlyRunShouldShowThatItsWorkerFailed(build, coreTest)
           }
@@ -146,7 +146,7 @@ final class TestClassesNotRunSpec extends AnyFreeSpec with should.Matchers with 
           }
           build.finish()
 
-          core.testWorkers.map(_.testClassesTaken) shouldBe Seq(Set(ledger, statement), Set(statement))
+          core.testWorkers.map(_.assignedTestClasses) shouldBe Seq(Set(ledger, statement), Set(statement))
           outcomesShown(build, coreTest, statement) shouldBe completed
         }
       }

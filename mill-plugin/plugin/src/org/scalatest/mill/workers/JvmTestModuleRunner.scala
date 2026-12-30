@@ -130,7 +130,7 @@ private[mill] final class JvmTestModuleRunner(
       launcher.worker,
       reader,
       output,
-      testClassesTaken = () => launcher.testClassesTaken,
+      assignedTestClasses = () => launcher.assignedTestClasses,
       canStart = () => !haltOnFirstFailure.hasHalted,
     ) { requestStart =>
       launcher.launch(eventLogFile, output, requestStart)
@@ -165,7 +165,7 @@ private[mill] final class JvmTestModuleRunner(
 
   private def testClassesThatMayHaveStarted(launcher: WorkerLauncher): Set[TestClassName] = {
     val run = moduleResultState.flatMap(_.runs.find(_.worker.contains(launcher.worker)))
-    launcher.testClassesTaken -- run.toSeq.flatMap(_.testClassesNotRun)
+    launcher.assignedTestClasses -- run.toSeq.flatMap(_.testClassesNotRun)
   }
 
   private def moduleResultState: Option[ModuleResultState] = consolidation.state.moduleNamed(moduleName)

@@ -33,10 +33,10 @@ private[mill] trait WorkerLauncher {
   def launch(eventLogFile: os.Path, output: RunnerOutputCapture, requestStart: () => Boolean): Future[WorkerExit]
 
   /**
-   * The test classes that the worker is known to have taken. The set is empty if the worker's exit is `NotStarted`, and is
-   * complete only after the worker has ended.
+   * The test classes assigned to the worker. The set is empty if the worker's exit is `NotStarted`, and is complete only
+   * after the worker has ended.
    */
-  def testClassesTaken: Set[TestClassName]
+  def assignedTestClasses: Set[TestClassName]
 }
 
 private[mill] object WorkerProvider {
@@ -96,7 +96,7 @@ private[mill] object WorkerProvider {
         }
       }
 
-      def testClassesTaken: Set[TestClassName] = new WorkerClaims(directory).testClassesTaken
+      def assignedTestClasses: Set[TestClassName] = new WorkerClaims(directory).testClassesTaken
     }
   }
 
@@ -156,7 +156,7 @@ private[mill] object WorkerProvider {
         }
       }
 
-      def testClassesTaken: Set[TestClassName] = if (wasRefusedStart) Set.empty else work.testClasses.toSet
+      def assignedTestClasses: Set[TestClassName] = if (wasRefusedStart) Set.empty else work.testClasses.toSet
     }
   }
 

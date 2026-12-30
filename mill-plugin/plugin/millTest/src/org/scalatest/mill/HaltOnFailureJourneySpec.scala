@@ -59,7 +59,7 @@ final class HaltOnFailureJourneySpec extends AnyFreeSpec with JourneyKeywords wi
       (coreWorker.testClassRunning, apiWorker.testClassRunning) shouldBe ((Some(ledger), Some(orders)))
 
       Step("`core.test` and `api.test` each have another test class waiting")
-      (coreWorker.testClassesTaken, apiWorker.testClassesTaken) shouldBe ((Set(ledger), Set(orders)))
+      (coreWorker.assignedTestClasses, apiWorker.assignedTestClasses) shouldBe ((Set(ledger), Set(orders)))
 
       webTestHasNotStarted(build)
 
@@ -108,7 +108,7 @@ final class HaltOnFailureJourneySpec extends AnyFreeSpec with JourneyKeywords wi
       coreWorker.testClassRunning shouldBe Some(ledger)
 
       Step("`core.test` has another test class waiting")
-      coreWorker.testClassesTaken shouldBe Set(ledger)
+      coreWorker.assignedTestClasses shouldBe Set(ledger)
 
       webTestHasNotStarted(build)
 

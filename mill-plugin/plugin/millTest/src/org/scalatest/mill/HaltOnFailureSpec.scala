@@ -209,7 +209,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
           And("the test worker of `api.test` received the test classes `api.OrdersSpec` and `api.RefundsSpec`")
           build.startTestClassInEachWorker(apiTest.name)
-          build.selectedModule(apiTest.name).testClassesTaken shouldBe Set(orders, refunds)
+          build.selectedModule(apiTest.name).assignedTestClasses shouldBe Set(orders, refunds)
 
           And("the test worker is running `api.OrdersSpec`")
           testClassesRunningIn(build, apiTest) shouldBe Set(orders)
@@ -273,7 +273,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
             Given(s"the test worker that is running `core.LedgerSpec` $howItGetsClasses")
             val worker = build.startFirstTestClass(coreTest.name)
-            (worker.testClassRunning, worker.testClassesTaken.contains(statement)) shouldBe ((Some(ledger), isBatch))
+            (worker.testClassRunning, worker.assignedTestClasses.contains(statement)) shouldBe ((Some(ledger), isBatch))
 
             And("`core.StatementSpec` is the next test class of that test worker")
 
@@ -298,7 +298,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
           givenTheBackground(build)
 
           Given("the test class `api.RefundsSpec` of `api.test` is waiting")
-          build.startFirstTestClass(apiTest.name).testClassesTaken should not contain refunds
+          build.startFirstTestClass(apiTest.name).assignedTestClasses should not contain refunds
 
           theTestsHaveNotStarted(And, build, webTest)
 
@@ -317,7 +317,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
           build.launchTestWorkers(apiTest.name) should not be empty
 
           And("every test class of `api.test` is waiting")
-          build.selectedModule(apiTest.name).testClassesTaken shouldBe empty
+          build.selectedModule(apiTest.name).assignedTestClasses shouldBe empty
 
           whenATestFails(build, coreTest)
 
@@ -343,7 +343,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
           build.startFirstTestClass(apiTest.name).testClassRunning shouldBe Some(orders)
 
           And("3 more test classes of `api.test` are waiting")
-          build.selectedModule(apiTest.name).testClassesTaken shouldBe Set(orders)
+          build.selectedModule(apiTest.name).assignedTestClasses shouldBe Set(orders)
 
           whenATestOfTheLedgerFails(build)
 
@@ -598,7 +598,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
 
   private def theTestClassIsWaiting(build: InMemoryBuild, module: InMemoryTestModule, testClass: TestClassName): Unit = {
     And(s"the test class `${ testClass.value }` is waiting")
-    build.selectedModule(module.name).testClassesTaken should not contain testClass
+    build.selectedModule(module.name).assignedTestClasses should not contain testClass
   }
 
   private def whenATestOfTheLedgerFails(build: InMemoryBuild): Unit = {

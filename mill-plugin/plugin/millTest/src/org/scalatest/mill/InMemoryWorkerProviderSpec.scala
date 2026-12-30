@@ -46,7 +46,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
       plan.forkGroups.foreach(provider.workersFor)
       workers.foreach { worker =>
         val reader = worker.eventLog.newReader(() => module.addRun(Some(worker.worker)), hasExited = () => worker.hasExited)
-        ScalaTestWorker.start(module, worker.worker, reader, newOutput, () => worker.testClassesTaken, canStart = () => true)(launch(worker, _))
+        ScalaTestWorker.start(module, worker.worker, reader, newOutput, () => worker.assignedTestClasses, canStart = () => true)(launch(worker, _))
       }
       try {
         test(moduleDirectory, workers)
@@ -66,7 +66,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
       val exit = launch(worker, requestStart = () => false)
 
       worker.start() shouldBe false
-      (exit.value, worker.testClassesTaken) shouldBe ((Some(Success(WorkerExit.NotStarted)), Set.empty))
+      (exit.value, worker.assignedTestClasses) shouldBe ((Some(Success(WorkerExit.NotStarted)), Set.empty))
     }
 
   "The workers of a queue" - {
@@ -75,7 +75,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
         workers.foreach(_.start())
         workers.head.startNextTestClass()
 
-        workers.map(_.testClassesTaken) shouldBe Seq(Set(invoice), Set(ledger))
+        workers.map(_.assignedTestClasses) shouldBe Seq(Set(invoice), Set(ledger))
         workers.map(_.testClassesStarted) shouldBe Seq(Seq(invoice), Nil)
         os.list(moduleDirectory / "test-classes").map(_.last) shouldBe Seq(statement.value)
       }
@@ -104,7 +104,7 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
         worker.finishTestClass()
         new TestQueueDrain().drain(moduleDirectory)
 
-        (worker.startNextTestClass(), worker.testClassesTaken) shouldBe ((false, Set(invoice)))
+        (worker.startNextTestClass(), worker.assignedTestClasses) shouldBe ((false, Set(invoice)))
       }
     }
 
@@ -141,10 +141,10 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
   "The worker of a batch takes every test class when it starts" in {
     withLaunchedWorkers(batch, Seq(invoice, ledger)) { (moduleDirectory, workers) =>
       val worker = workers.head
-      worker.testClassesTaken shouldBe empty
+      worker.assignedTestClasses shouldBe empty
       worker.start()
 
-      worker.testClassesTaken shouldBe Set(invoice, ledger)
+      worker.assignedTestClasses shouldBe Set(invoice, ledger)
       os.exists(moduleDirectory / "test-classes") shouldBe false
       worker.runToEnd()
       worker.testClassesStarted shouldBe Seq(invoice, ledger)

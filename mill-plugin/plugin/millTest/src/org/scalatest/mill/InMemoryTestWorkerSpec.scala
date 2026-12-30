@@ -86,7 +86,7 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
       val worker = workers.head
       val output = new RunnerOutputCapture(StandardCharsets.UTF_8)
       val reader = worker.eventLog.newReader(() => module.addRun(Some(Worker(ForkGroup.at(0), WorkerIndex(0)))), hasExited = () => worker.hasExited)
-      ScalaTestWorker.start(module, worker.worker, reader, output, () => worker.testClassesTaken, canStart = () => true)(requestStart =>
+      ScalaTestWorker.start(module, worker.worker, reader, output, () => worker.assignedTestClasses, canStart = () => true)(requestStart =>
         worker.launch(directory / "event-log.jsonl", output, requestStart)
       )
       try {

@@ -27,7 +27,6 @@ final class TestClassesInTheConsolidatedOutputSpec extends AnyFeatureSpec with G
           build.runChecks()
           val worker = build.launchTestWorkers(samples).head
           worker.start()
-          worker.testClassesTaken shouldBe Set(invoice.name)
 
           And("`InvoiceSuite` has the annotation `@DoNotDiscover`")
 

@@ -223,7 +223,7 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
           withWorkers(Seq(Seq("samples.A1", "samples.A2")), testParallelism, shouldRunForks = true) { (workers, moduleDirectory) =>
             val launcher = workers.ofQueue.head
             workers.exitIfNotAllowedToStart(launcher) shouldBe WorkerExit.NotStarted
-            launcher.testClassesTaken shouldBe empty
+            launcher.assignedTestClasses shouldBe empty
             os.list(moduleDirectory / "test-classes").map(_.last) shouldBe Seq("samples.A1", "samples.A2")
           }
         }
@@ -231,14 +231,14 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
     }
   }
 
-  "The test classes that a worker of a module's queue took" should {
+  "The test classes assigned to a worker of a module's queue" should {
     "be the classes that are no longer in the queue" in {
       withWorkers(Seq(Seq("samples.A1", "samples.A2"))) { (workers, moduleDirectory) =>
         val launcher = workers.ofQueue.head
         workers.launch(launcher)
         val stillQueued = os.list(moduleDirectory / "test-classes").map(_.last)
         stillQueued should have size 1
-        launcher.testClassesTaken.map(_.value) shouldBe Set("samples.A1", "samples.A2") -- stillQueued
+        launcher.assignedTestClasses.map(_.value) shouldBe Set("samples.A1", "samples.A2") -- stillQueued
       }
     }
   }
@@ -259,23 +259,23 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
   "A module's batch worker that is not allowed to start" when {
     Seq("it would run on this thread" -> Seq(Seq("samples.A1", "samples.A2")), "it would run in a forked job" -> twoForkGroups).foreach { case (whereItWouldRun, forkGroups) =>
       whereItWouldRun should {
-        "not start, and not take a class" in {
+        "not start, and not be assigned a class" in {
           withWorkers(forkGroups, shouldRunForks = true) { (workers, _) =>
             val launcher = workers.ofBatches.head
             workers.exitIfNotAllowedToStart(launcher) shouldBe WorkerExit.NotStarted
-            launcher.testClassesTaken shouldBe empty
+            launcher.assignedTestClasses shouldBe empty
           }
         }
       }
     }
   }
 
-  "The test classes that a module's batch worker took" should {
+  "The test classes assigned to a module's batch worker" should {
     "be every class of its fork group, after the worker has started" in {
       withWorkers(Seq(Seq("samples.A1", "samples.A2"))) { (workers, _) =>
         val launcher = workers.ofBatches.head
         workers.launch(launcher)
-        launcher.testClassesTaken.map(_.value) shouldBe Set("samples.A1", "samples.A2")
+        launcher.assignedTestClasses.map(_.value) shouldBe Set("samples.A1", "samples.A2")
       }
     }
 
@@ -283,7 +283,7 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
       withWorkers(twoForkGroups) { (workers, _) =>
         val launcher = workers.ofBatches.head
         Await.ready(workers.launch(launcher), 5.seconds)
-        launcher.testClassesTaken.map(_.value) shouldBe Set("samples.B1", "samples.B2")
+        launcher.assignedTestClasses.map(_.value) shouldBe Set("samples.B1", "samples.B2")
       }
     }
   }

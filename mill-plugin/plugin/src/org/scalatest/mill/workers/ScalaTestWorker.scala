@@ -13,12 +13,12 @@ import scala.util.control.NonFatal
 
 /** A test worker that has been launched, with the reader of its event log and the capture of its output. */
 private[mill] final class ScalaTestWorker private (
-  module:           ModuleResultStateBuilder,
-  id:               Worker,
-  exit:             Future[WorkerExit],
-  reader:           EventLogReader,
-  output:           RunnerOutputCapture,
-  testClassesTaken: () => Set[TestClassName],
+  module:              ModuleResultStateBuilder,
+  id:                  Worker,
+  exit:                Future[WorkerExit],
+  reader:              EventLogReader,
+  output:              RunnerOutputCapture,
+  assignedTestClasses: () => Set[TestClassName],
 ) {
 
   /** If the worker has already exited, calls `callback` immediately on the calling thread. */
@@ -52,7 +52,7 @@ private[mill] final class ScalaTestWorker private (
 
   private def addAssignedTestClasses(exited: Try[WorkerExit], startedRun: Option[RunResultStateBuilder]): Unit = {
     def addTo(addAssigned: Set[TestClassName] => Unit): Unit =
-      Try(testClassesTaken()) match {
+      Try(assignedTestClasses()) match {
         case Success(assigned) => addAssigned(assigned)
         case Failure(thrown) => module.addUnreadableAssignment(s"Could not read the claim files of ${id.description}: $thrown")
       }
@@ -76,19 +76,19 @@ private[mill] object ScalaTestWorker {
   /**
    * Launches a worker. If the launch throws, returns a worker that has failed.
    *
-   * @param testClassesTaken returns the test classes that the worker has taken. It is called only after the worker has
-   *                         ended, and can throw if they cannot be read.
-   * @param canStart         called just before the worker's process starts
-   * @param launch           launches the worker. It must call the function that it receives just before the worker's
-   *                         process starts. If that function returns false, it must not start the process.
+   * @param assignedTestClasses returns the test classes assigned to the worker. It is called only after the worker has
+   *                            ended, and can throw if they cannot be read.
+   * @param canStart            called just before the worker's process starts
+   * @param launch              launches the worker. It must call the function that it receives just before the worker's
+   *                            process starts. If that function returns false, it must not start the process.
    */
   def start(
-    module:           ModuleResultStateBuilder,
-    id:               Worker,
-    reader:           EventLogReader,
-    output:           RunnerOutputCapture,
-    testClassesTaken: () => Set[TestClassName],
-    canStart:         () => Boolean,
+    module:              ModuleResultStateBuilder,
+    id:                  Worker,
+    reader:              EventLogReader,
+    output:              RunnerOutputCapture,
+    assignedTestClasses: () => Set[TestClassName],
+    canStart:            () => Boolean,
   )(launch: (() => Boolean) => Future[WorkerExit]): ScalaTestWorker = {
     // Reading starts with the worker, so a worker that Mill has not yet scheduled does not hold a thread.
     def startReaderIfAllowed(): Boolean = {
@@ -104,7 +104,7 @@ private[mill] object ScalaTestWorker {
         case thrown @ (NonFatal(_) | _: LinkageError) => Future.failed(thrown)
       }
     exit.onComplete(_ => reader.workerEnded())(using ExecutionContext.parasitic)
-    new ScalaTestWorker(module, id, exit, reader, output, testClassesTaken)
+    new ScalaTestWorker(module, id, exit, reader, output, assignedTestClasses)
   }
 
   // A Scala `Promise` boxes an `InterruptedException` or an `Error` in an `ExecutionException` whose message, "Boxed

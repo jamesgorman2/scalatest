@@ -52,7 +52,7 @@ private[mill] final class InMemoryTestWorker(
     exit.future
   }
 
-  def testClassesTaken: Set[TestClassName] = source.taken
+  def assignedTestClasses: Set[TestClassName] = source.taken
 
   def testClassesStarted: Seq[TestClassName] = startedTestClasses
 
