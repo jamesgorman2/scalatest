@@ -10,7 +10,6 @@ import org.scalatest.consolidation.testresults.state.ExecutionNode
 import org.scalatest.consolidation.testresults.state.RunResultStateBuilder
 import org.scalatest.events.BuiltRunItem
 import org.scalatest.events.RunOutcome
-import org.scalatest.events.TestRunBuilder
 import org.scalatest.events.TestRunPart
 import org.scalatest.matchers.MatchResult
 import org.scalatest.matchers.Matcher
@@ -66,7 +65,7 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
   extension (run: RunResultStateBuilder) {
 
     def addAll(parts: TestRunPart*): Unit =
-      TestRunBuilder.build(parts*).items.foreach {
+      RunItems.builtFrom(parts*).foreach {
         case BuiltRunItem.Event(built) => run.add(RunEvent.of(built.event))
         case BuiltRunItem.CapturedLine(stream, line) => run.add(BuiltRun.capturedLineOf(stream, line))
       }
@@ -161,7 +160,8 @@ private[consolidation] trait ConsolidatedRuns extends BuiltTrees { this: Asserti
     }
   }
 
-  def runEventsFrom(parts: TestRunPart*): Vector[RunEvent] = TestRunBuilder.build(parts*).events.map(built => RunEvent.of(built.event))
+  def runEventsFrom(parts: TestRunPart*): Vector[RunEvent] =
+    RunItems.builtFrom(parts*).collect { case BuiltRunItem.Event(built) => RunEvent.of(built.event) }
 
   final class HumanReadableLines extends Writer {
 

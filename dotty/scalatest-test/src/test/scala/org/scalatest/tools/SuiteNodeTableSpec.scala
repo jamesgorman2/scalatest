@@ -37,7 +37,7 @@ final class SuiteNodeTableSpec extends AnyWordSpec with Matchers {
 
   private final class TablesOfOuterSuite {
     val emitter: TestEventLogEmitter = TestEventLogEmitter.appendingTo(new ByteArrayOutputStream)
-    val outer: SuiteNodeTable = emitter.synchronized(SuiteNodeTable.ofTopLevelSuite(emitter, outerWithScopeAndNestedSuite, 0)._1)
+    val outer: SuiteNodeTable = emitter.synchronized(SuiteNodeTable.ofTopLevelSuite(emitter, outerWithScopeAndNestedSuite, 0, outerWithScopeAndNestedSuite.className)._1)
 
     def inner: SuiteNodeTable = outer.nestedSuites(0)
 

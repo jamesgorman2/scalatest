@@ -9,4 +9,8 @@ private[tools] trait GherkinKeywords { this: Informing =>
     info(s"Rule: $title")(pos)
     body
   }
+
+  def But(message: String)(implicit pos: source.Position): Unit = {
+    info(s"But $message")(pos)
+  }
 }

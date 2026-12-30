@@ -116,7 +116,7 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
       "yield a top-level suite without parent or position, then its nodes in the order written" in {
         TestEventLogDecoder.decode(structureLine) shouldBe TestEventLogEvent.Structure(
           Vector(
-            StructureNode.Suite(stackSpec, None, None, "StackSpec", SuiteId("example.StackSpec"), TestClassName("example.StackSpec")),
+            StructureNode.Suite(stackSpec, None, None, "StackSpec", SuiteId("example.StackSpec"), TestClassName("example.StackSpec"), Some(TestClassName("example.StackSpec"))),
             StructureNode.Scope(aStack, stackSpec, 0, "A stack", "A stack"),
             StructureNode.Test(pop, aStack, 0, "pop", "- should pop"),
             StructureNode.Suite(
@@ -125,9 +125,19 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
               Some(1),
               "QueueSpec",
               SuiteId("example.QueueSpec"),
-              TestClassName("example.QueueSpec")
+              TestClassName("example.QueueSpec"),
+              None
             )
           )
+        )
+      }
+      "yield the test class of a suite that has another class" in {
+        val line =
+          s"""{"item":"structure","nodes":[{"id":$stackSpecText,"kind":"suite","name":"StackSpec","suiteId":"example.StackSpec","className":"example.RetryingSpec",""" +
+            """"testClass":"example.StackSpec"}]}"""
+        val className = TestClassName("example.RetryingSpec")
+        TestEventLogDecoder.decode(line) shouldBe TestEventLogEvent.Structure(
+          Vector(StructureNode.Suite(stackSpec, None, None, "StackSpec", SuiteId("example.StackSpec"), className, Some(TestClassName("example.StackSpec"))))
         )
       }
       "yield a test the structure marks ignored as ignored" in {
@@ -155,10 +165,17 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
         val secondHelper = NodeId(pop.places :+ NodePlace.Suite(SuiteId("example.HelperSpec"), 1))
         TestEventLogDecoder.decode(line) shouldBe TestEventLogEvent.Structure(
           Vector(
-            StructureNode.Suite(secondHelper, Some(pop), None, "HelperSpec", SuiteId("example.HelperSpec"), TestClassName("example.HelperSpec")),
+            StructureNode.Suite(secondHelper, Some(pop), None, "HelperSpec", SuiteId("example.HelperSpec"), TestClassName("example.HelperSpec"), None),
             StructureNode.Scope(NodeId(secondHelper.places :+ NodePlace.Scope("A helper", 2)), secondHelper, 0, "A helper", "A helper")
           )
         )
+      }
+    }
+
+    "reading a testClassStarting event" should {
+      "return a TestClassStarting event with the class name" in {
+        TestEventLogDecoder.decode("""{"item":"testClassStarting","className":"example.StackSpec"}""") shouldBe
+          TestEventLogEvent.TestClassStarting(TestClassName("example.StackSpec"))
       }
     }
 
@@ -478,6 +495,7 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
         """{"item":"runStarted","startTime":"1970-01-01T00:00:00Z"}""" -> ("pid", "the runStarted event"),
         """{"item":"runStarted","pid":1}""" -> ("startTime", "the runStarted event"),
         """{"item":"runEnded"}""" -> ("outcome", "the runEnded event"),
+        """{"item":"testClassStarting"}""" -> ("className", "a testClassStarting event"),
         """{"item":"testClassNotRun"}""" -> ("className", "a testClassNotRun event"),
         """{"item":"structure"}""" -> ("nodes", "a structure event"),
         """{"item":"structure","nodes":[{"kind":"suite","name":"S","suiteId":"s","className":"c"}]}""" -> ("id", "a suite node"),
@@ -560,6 +578,11 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
         whyUndecodable(
           s"""{"item":"structure","nodes":[{"id":$aSuite,"kind":"suite","parent":$aSuite,"name":"S","suiteId":"s","className":"c"}]}"""
         ) shouldBe "parent is not the node's id without its last place"
+      }
+      "report a nested suite that has a test class" in {
+        whyUndecodable(
+          s"""{"item":"structure","nodes":[{"id":[{"suiteId":"s","index":0},{"suiteId":"n","index":0}],"kind":"suite","parent":$aSuite,"name":"N","suiteId":"n","className":"c","testClass":"t"}]}"""
+        ) shouldBe "a nested suite has the key testClass"
       }
       "report a scope whose parent is not its id without the last place" in {
         whyUndecodable(

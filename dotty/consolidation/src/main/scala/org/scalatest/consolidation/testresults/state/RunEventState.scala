@@ -68,7 +68,7 @@ private[state] final case class RunEventState(
         copy(progressWhenHalted = progressWhenHalted.orElse(Some(ProgressWhenHalted(endedTopLevelSuites, nextStartOrder))))
       case TestEventLogEvent.TestClassNotRun(className) =>
         copy(testClassesNotRun = testClassesNotRun + className)
-      case _: TestEventLogEvent.RunStarted =>
+      case _: (TestEventLogEvent.RunStarted | TestEventLogEvent.TestClassStarting) =>
         this
     }
 

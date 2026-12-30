@@ -250,8 +250,17 @@ private[tools] trait TestEventLogRuns { this: Assertions =>
   protected val subclassFingerprint: SubclassFingerprint =
     new Framework().fingerprints.collectFirst { case subclass: SubclassFingerprint => subclass }.get
 
-  protected def execute(runner: SbtRunner, suiteClassName: String, eventHandler: EventHandler, logger: Logger): Unit = {
-    var tasks = runner.tasks(Array(new TaskDef(suiteClassName, subclassFingerprint, true, Array[Selector](new SuiteSelector)))).toList
+  protected def execute(runner: SbtRunner, suiteClassName: String, eventHandler: EventHandler, logger: Logger): Unit =
+    execute(runner, suiteClassName, explicitlySpecified = true, eventHandler, logger)
+
+  protected def execute(
+    runner: SbtRunner,
+    suiteClassName: String,
+    explicitlySpecified: Boolean,
+    eventHandler: EventHandler,
+    logger: Logger
+  ): Unit = {
+    var tasks = runner.tasks(Array(new TaskDef(suiteClassName, subclassFingerprint, explicitlySpecified, Array[Selector](new SuiteSelector)))).toList
     while (tasks.nonEmpty) {
       tasks = tasks.head.execute(eventHandler, Array(logger)).toList ::: tasks.tail
     }

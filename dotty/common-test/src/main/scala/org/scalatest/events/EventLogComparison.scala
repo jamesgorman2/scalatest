@@ -95,8 +95,10 @@ private[scalatest] object EventLogComparison {
     (built.event, logged) match {
       case (_: TestEventLogEvent.RunStarted, _: TestEventLogEvent.RunStarted) => Right(nodes)
       case (TestEventLogEvent.HaltedOnFailure, TestEventLogEvent.HaltedOnFailure) => Right(nodes)
+      case (TestEventLogEvent.TestClassStarting(expected), TestEventLogEvent.TestClassStarting(className)) =>
+        matchedClass(nodes, expected, className)
       case (TestEventLogEvent.TestClassNotRun(expected), TestEventLogEvent.TestClassNotRun(className)) =>
-        if (expected == className) Right(nodes) else Left(s"its class is ${className.value}, not ${expected.value}")
+        matchedClass(nodes, expected, className)
       case (TestEventLogEvent.RunEnded(expected), TestEventLogEvent.RunEnded(outcome)) =>
         if (expected == outcome) Right(nodes) else Left(s"its outcome is $outcome, not $expected")
       case (TestEventLogEvent.Structure(expected), TestEventLogEvent.Structure(tree)) => matchedTree(nodes, expected, tree)
@@ -106,9 +108,13 @@ private[scalatest] object EventLogComparison {
     }
   }
 
+  private def matchedClass(nodes: MatchedNodes, expected: TestClassName, className: TestClassName): Either[String, MatchedNodes] =
+    if (expected == className) Right(nodes) else Left(s"its class is ${className.value}, not ${expected.value}")
+
   private def eventKind(logged: TestEventLogEvent): String = {
     logged match {
       case _: TestEventLogEvent.RunStarted => "runStarted event"
+      case _: TestEventLogEvent.TestClassStarting => "testClassStarting event"
       case _: TestEventLogEvent.Structure => "structure event"
       case TestEventLogEvent.ScalaTestEvent(_, event) => event.productPrefix
       case TestEventLogEvent.HaltedOnFailure => "haltedOnFailure event"
@@ -149,16 +155,19 @@ private[scalatest] object EventLogComparison {
   private def withoutIds(node: StructureNode): StructureNode = {
     val noNode = NodeId(Vector.empty)
     node match {
-      case suite: StructureNode.Suite => suite.copy(id = noNode, parent = None)
+      case suite: StructureNode.Suite => suite.copy(id = noNode, parent = None, testClass = otherTestClass(suite))
       case scope: StructureNode.Scope => scope.copy(id = noNode, parent = noNode)
       case test: StructureNode.Test => test.copy(id = noNode, parent = noNode)
     }
   }
 
+  private def otherTestClass(suite: StructureNode.Suite): Option[TestClassName] = suite.testClass.filter(_ != suite.className)
+
   private def inNotation(node: StructureNode): String = {
     node match {
-      case StructureNode.Suite(_, _, position, name, suiteId, className) =>
-        s"suite ${quoted(name)}, class ${quoted(className.value)}, id ${quoted(suiteId.value)}, ${position.fold("no position")("position " + _)}"
+      case suite @ StructureNode.Suite(_, _, position, name, suiteId, className, _) =>
+        val testClass = otherTestClass(suite).fold("")(other => s", test class ${quoted(other.value)}")
+        s"suite ${quoted(name)}, class ${quoted(className.value)}, id ${quoted(suiteId.value)}$testClass, ${position.fold("no position")("position " + _)}"
       case StructureNode.Scope(_, _, position, name, label) => s"scope ${quoted(name)}, label ${quoted(label)}, position $position"
       case StructureNode.Test(_, _, position, name, label, ignored) =>
         s"test ${quoted(name)}, label ${quoted(label)}, position $position${if (ignored) ", ignored" else ""}"

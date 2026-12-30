@@ -82,6 +82,9 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
     }
   }
 
+  def recordStartOnTestClass(className: TestClassName): Unit =
+    underLockKeepingThrown(if (isOpen.get) writeOrClose(TestEventLogEncoder.testClassStarting(className)) else None)
+
   def recordTestClassNotRun(className: TestClassName): Unit = {
     underLockKeepingThrown {
       if (isOpen.get && haltOnFailure.get == TestEventLogEmitter.HaltOnFailure.Halted) {
@@ -92,11 +95,11 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
     }
   }
 
-  def startOfTopLevelSuite(suite: Suite, filter: Filter, reporter: Reporter): SuiteStart = {
+  def startOfTopLevelSuite(suite: Suite, filter: Filter, reporter: Reporter, testClass: Option[TestClassName] = None): SuiteStart = {
     TestEventLogEmitter.caughtOutsideLock(SuiteStructure.read(suite, filter)) match {
       case Right(structure) =>
         val registration = new RegisteredSuite(this, suite, None)
-        val table = addTopLevelSuite(structure)
+        val table = addTopLevelSuite(structure, testClass)
         synchronized(registration.fixNodeFrom(table))
         val pathTraitSuites = PathTraitSuite.nestedIn(structure, table)
         registration.startAsTopLevelSuite(reporter, () => pathTraitSuites.foreach(recordResultsIfNotStarted(_, filter)))
@@ -121,7 +124,7 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
     }
   }
 
-  def addTopLevelSuite(structure: SuiteStructure): SuiteNodeTable = {
+  def addTopLevelSuite(structure: SuiteStructure, testClass: Option[TestClassName] = None): SuiteNodeTable = {
     // A top-level suite sharing its suite ID with an earlier one takes the next index, so no two nodes share a node path.
     val index = synchronized {
       val countBySuiteId = topLevelSuiteCountBySuiteId.get
@@ -129,7 +132,7 @@ private[scalatest] final class TestEventLogEmitter private (eventLog: OutputStre
       countBySuiteId(structure.suiteId) = earlier + 1
       earlier
     }
-    val (table, nodes) = SuiteNodeTable.ofTopLevelSuite(this, structure, index)
+    val (table, nodes) = SuiteNodeTable.ofTopLevelSuite(this, structure, index, testClass.getOrElse(structure.className))
     append(TestEventLogEmitter.caught(TestEventLogEncoder.structure(nodes)), None)
     table
   }
@@ -592,9 +595,12 @@ private[scalatest] object TestEventLogEmitter {
     }
   }
 
-  def startOfTopLevelSuiteFor(emitter: Option[TestEventLogEmitter]): (Suite, Filter, Reporter) => SuiteStart = {
+  def startOfTopLevelSuiteFor(
+    emitter: Option[TestEventLogEmitter],
+    testClass: Option[TestClassName] = None
+  ): (Suite, Filter, Reporter) => SuiteStart = {
     emitter match {
-      case Some(started) => started.startOfTopLevelSuite
+      case Some(started) => started.startOfTopLevelSuite(_, _, _, testClass)
       case None => TestEventLogHandOff.startWithoutEventLog
     }
   }

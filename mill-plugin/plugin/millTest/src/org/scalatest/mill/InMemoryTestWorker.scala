@@ -85,11 +85,15 @@ private[mill] final class InMemoryTestWorker(
   }
 
   def startNextTestClass(): Boolean = {
-    val hasNext = nextTestClass.nonEmpty || takeNextTestClass()
-    val canStart = !hasHalted && !(haltOnFailure && hasStoppedRecording)
-    nextTestClass.foreach(name => if (canStart) startTestClass(testClassNamed(name)) else write(EventLogs.testClassNotRun(name.value)))
-    nextTestClass = None
-    hasNext
+    val testClass = removeNextTestClass()
+    testClass.foreach(name => if (canStartTestClass) startTestClass(testClassNamed(name)) else write(EventLogs.testClassNotRun(name.value)))
+    testClass.nonEmpty
+  }
+
+  /** Reports that the run starts on the next test class, but not a suite, as when the process ends while it builds the suite. */
+  def reportStartOnNextTestClass(): Unit = {
+    require(canStartTestClass, s"the worker of $directory cannot start another test class")
+    reportStartOn(removeNextTestClass().getOrElse(throw new IllegalStateException(s"no test class is left in $directory")))
   }
 
   /** Ends the worker's event log before its run ends, as when an event cannot be written. The running test class continues. */
@@ -159,10 +163,30 @@ private[mill] final class InMemoryTestWorker(
     threads.awaitIdle()
   }
 
+  private def canStartTestClass: Boolean = !hasHalted && !(haltOnFailure && hasStoppedRecording)
+
+  private def removeNextTestClass(): Option[TestClassName] = {
+    if (nextTestClass.isEmpty) takeNextTestClass()
+    val testClass = nextTestClass
+    nextTestClass = None
+    testClass
+  }
+
+  private def reportStartOn(testClass: TestClassName): Unit = {
+    startedTestClasses :+= testClass
+    write(EventLogs.testClassStarting(testClass.value))
+  }
+
   private def startTestClass(testClass: InMemoryTestClass): Unit = {
-    val log = new SuiteEventLog(testClass.wrapper.getOrElse(testClass.name).value, testClass.tests.map(_.value), testClass.scopes, testClass.nestedSuites)
+    val log = new SuiteEventLog(
+      testClass.wrapper.getOrElse(testClass.name).value,
+      testClass.tests.map(_.value),
+      testClass.scopes,
+      testClass.nestedSuites,
+      testClass = testClass.wrapper.map(_ => testClass.name.value)
+    )
     currentTestClass = Some(RunningTestClass(testClass, log, waitingTests = testClass.tests, runningTests = Nil))
-    startedTestClasses :+= testClass.name
+    reportStartOn(testClass.name)
     write(log.structure, log.suiteStarting(nextTime()))
   }
 

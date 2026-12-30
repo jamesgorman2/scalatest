@@ -120,9 +120,23 @@ final class EventLogComparisonSpec extends AnyWordSpec with Matchers {
         Some("event 1 of the log is not 'run: RunStopped': it is a runEnded event")
     }
 
-    "find no mismatch if the log has the expected haltedOnFailure and testClassNotRun events" in {
-      val halted = Vector("run halted on failure", """test class "samples.StackSuite" not run""")
+    "find no mismatch if the log has the expected testClassStarting, haltedOnFailure and testClassNotRun events" in {
+      val halted = Vector("""test class "samples.QueueSuite" starting""", "run halted on failure", """test class "samples.StackSuite" not run""")
       EventLogComparison.mismatchWhenIs(log(halted*), expected(halted*)) shouldBe None
+    }
+
+    "report a testClassStarting event for a different class" in {
+      EventLogComparison.mismatchWhenIs(
+        log("""test class "samples.QueueSuite" starting"""),
+        expected("""test class "samples.StackSuite" starting""")
+      ) shouldBe Some("""event 1 of the log is not 'test class "samples.StackSuite" starting': its class is samples.QueueSuite, not samples.StackSuite""")
+    }
+
+    "report a testClassStarting event when a testClassNotRun event is expected" in {
+      EventLogComparison.mismatchWhenIs(
+        log("""test class "samples.StackSuite" starting"""),
+        expected("""test class "samples.StackSuite" not run""")
+      ) shouldBe Some("""event 1 of the log is not 'test class "samples.StackSuite" not run': it is a testClassStarting event""")
     }
 
     "report a testClassNotRun event for a different class" in {
@@ -245,6 +259,27 @@ final class EventLogComparisonSpec extends AnyWordSpec with Matchers {
       )
     }
 
+    "report a suite with another test class" in {
+      EventLogComparison.mismatchWhenIs(
+        log(
+          """
+          structure
+            suite "StackSuite", class "samples.RetryingSuite", test class "samples.StackSuite"
+          """
+        ),
+        expected(
+          """
+          structure
+            suite "StackSuite", class "samples.RetryingSuite"
+          """
+        )
+      ) shouldBe Some(
+        "event 1 of the log is not 'structure\n  suite \"StackSuite\", class \"samples.RetryingSuite\"': " +
+          "its node 1 is suite \"StackSuite\", class \"samples.RetryingSuite\", id \"samples.RetryingSuite\", test class \"samples.StackSuite\", no position, " +
+          "not suite \"StackSuite\", class \"samples.RetryingSuite\", id \"samples.RetryingSuite\", no position"
+      )
+    }
+
     "report a scope whose name and label differ, though they read the same written one after the other" in {
       EventLogComparison.mismatchWhenIs(
         log(
@@ -343,7 +378,7 @@ final class EventLogComparisonSpec extends AnyWordSpec with Matchers {
         "structure",
         TestEventLogEvent.Structure(
           Vector(
-            StructureNode.Suite(stackSuiteNode, None, None, "StackSuite", SuiteId("samples.StackSuite"), TestClassName("samples.StackSuite")),
+            StructureNode.Suite(stackSuiteNode, None, None, "StackSuite", SuiteId("samples.StackSuite"), TestClassName("samples.StackSuite"), Some(TestClassName("samples.StackSuite"))),
             StructureNode.Scope(scope, stackSuiteNode, 0, "A Stack", "A Stack"),
             StructureNode.Test(test, scope, 0, "pops", "- pops")
           )
@@ -352,7 +387,7 @@ final class EventLogComparisonSpec extends AnyWordSpec with Matchers {
       )
       val loggedTree = TestEventLogEvent.Structure(
         Vector(
-          StructureNode.Suite(stackSuiteNode, None, None, "StackSuite", SuiteId("samples.StackSuite"), TestClassName("samples.StackSuite")),
+          StructureNode.Suite(stackSuiteNode, None, None, "StackSuite", SuiteId("samples.StackSuite"), TestClassName("samples.StackSuite"), Some(TestClassName("samples.StackSuite"))),
           StructureNode.Scope(scope, stackSuiteNode, 0, "A Stack", "A Stack"),
           StructureNode.Test(test, stackSuiteNode, 0, "pops", "- pops")
         )
@@ -458,13 +493,13 @@ final class EventLogComparisonSpec extends AnyWordSpec with Matchers {
       val test = under(stackSuiteNode, NodePlace.Test(TestName("pops")))
       val first = TestEventLogEvent.Structure(
         Vector(
-          StructureNode.Suite(stackSuiteNode, None, None, "StackSuite", SuiteId("samples.StackSuite"), TestClassName("samples.StackSuite")),
+          StructureNode.Suite(stackSuiteNode, None, None, "StackSuite", SuiteId("samples.StackSuite"), TestClassName("samples.StackSuite"), Some(TestClassName("samples.StackSuite"))),
           StructureNode.Test(test, stackSuiteNode, 0, "pops", "- pops")
         )
       )
       val further = TestEventLogEvent.Structure(
         Vector(
-          StructureNode.Suite(stackSuiteNode, None, None, "StackSuite", SuiteId("samples.StackSuite"), TestClassName("samples.StackSuite")),
+          StructureNode.Suite(stackSuiteNode, None, None, "StackSuite", SuiteId("samples.StackSuite"), TestClassName("samples.StackSuite"), Some(TestClassName("samples.StackSuite"))),
           StructureNode.Test(test, stackSuiteNode, 0, "pushes", "- pushes")
         )
       )

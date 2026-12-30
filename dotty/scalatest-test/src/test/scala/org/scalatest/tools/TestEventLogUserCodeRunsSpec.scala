@@ -61,11 +61,11 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with TestEventLo
       ),
       """
       structure
-        suite "StackSpec", class "samples.DelegatingSuite", id "samples.StackSpec"
+        suite "StackSpec", class "samples.DelegatingSuite", id "samples.StackSpec", test class "samples.StackSpec"
           test "A Stack pops", label "- A Stack pops"
       suite "StackSpec": SuiteStarting
       structure
-        suite "StackSpec", class "samples.DelegatingSuite", id "samples.StackSpec"
+        suite "StackSpec", class "samples.DelegatingSuite", id "samples.StackSpec", test class "samples.StackSpec"
           scope "A Stack", label "A Stack"
             test "pops", label "- pops"
       scope "A Stack": ScopeOpened
@@ -76,12 +76,12 @@ final class TestEventLogUserCodeRunsSpec extends AnyFeatureSpec with TestEventLo
       """,
       List(
         TestEventLogLine.structure(
-          TestEventLogLine.topLevelSuiteWithId(top, "StackSpec", "samples.StackSpec", "samples.DelegatingSuite"),
+          TestEventLogLine.wrapperSuite(top, "StackSpec", "samples.StackSpec", "samples.DelegatingSuite", "samples.StackSpec"),
           TestEventLogLine.test(pops, top, 0, "A Stack pops", "- A Stack pops")
         ),
         nodeEvent(top, List(1), "SuiteStarting"),
         TestEventLogLine.structure(
-          TestEventLogLine.topLevelSuiteWithId(top, "StackSpec", "samples.StackSpec", "samples.DelegatingSuite"),
+          TestEventLogLine.wrapperSuite(top, "StackSpec", "samples.StackSpec", "samples.DelegatingSuite", "samples.StackSpec"),
           TestEventLogLine.scope(aStack, 0, "A Stack", "A Stack"),
           TestEventLogLine.test(pops, aStack, 0, "pops", "- pops")
         ),

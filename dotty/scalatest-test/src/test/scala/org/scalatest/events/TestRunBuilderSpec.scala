@@ -58,7 +58,10 @@ final class TestRunBuilderSpec extends AnyWordSpec with Matchers {
   private def under(parent: NodeId, places: NodePlace*): NodeId = NodeId(parent.places ++ places)
 
   private def suite(id: NodeId, parent: Option[NodeId], position: Option[Int], name: String, suiteId: String, className: String): StructureNode =
-    StructureNode.Suite(id, parent, position, name, SuiteId(suiteId), TestClassName(className))
+    StructureNode.Suite(id, parent, position, name, SuiteId(suiteId), TestClassName(className), Option.when(parent.isEmpty)(TestClassName(className)))
+
+  private def wrapperSuite(id: NodeId, name: String, className: String, testClass: String): StructureNode =
+    StructureNode.Suite(id, None, None, name, SuiteId(className), TestClassName(className), Some(TestClassName(testClass)))
 
   private def scope(id: NodeId, parent: NodeId, position: Int, name: String, label: String): StructureNode =
     StructureNode.Scope(id, parent, position, name, label)
@@ -144,6 +147,18 @@ final class TestRunBuilderSpec extends AnyWordSpec with Matchers {
     "given that the run halted on a failure" should {
       "build the haltedOnFailure event" in {
         eventsOf("run halted on failure") shouldBe Vector(TestEventLogEvent.HaltedOnFailure)
+      }
+    }
+
+    "given a test class that the run starts on" should {
+      "build the testClassStarting event for that class" in {
+        eventsOf("""test class "samples.StackSuite" starting""") shouldBe
+          Vector(TestEventLogEvent.TestClassStarting(TestClassName("samples.StackSuite")))
+      }
+
+      "reject any text after `starting`" in {
+        rejection("""test class "samples.StackSuite" starting now""") shouldBe
+          """unexpected text at column 41 of 'test class "samples.StackSuite" starting now'"""
       }
     }
 
@@ -389,6 +404,43 @@ final class TestRunBuilderSpec extends AnyWordSpec with Matchers {
                 test "pops", label "- pops"
           """
         ) shouldBe "two tests of one suite have the test name \"A Stack pops\": give 'test \"pops\", label \"- pops\"' its own test name"
+      }
+    }
+
+    "given the test class of a suite" should {
+      "give it to the suite, and again to the suite in a further structure" in {
+        val retrying = wrapperSuite(id(suiteAt("samples.RetryingSuite")), "StackSuite", "samples.RetryingSuite", "samples.StackSuite")
+
+        structuresOf(
+          """
+          structure
+            suite "StackSuite", class "samples.RetryingSuite", test class "samples.StackSuite"
+          structure
+            suite "StackSuite", class "samples.RetryingSuite"
+          """
+        ) shouldBe Vector(Vector(retrying), Vector(retrying))
+      }
+
+      "reject another test class in a further structure" in {
+        rejection(
+          """
+          structure
+            suite "StackSuite", class "samples.RetryingSuite", test class "samples.StackSuite"
+          structure
+            suite "StackSuite", class "samples.RetryingSuite", test class "samples.QueueSuite"
+          """
+        ) shouldBe
+          "a further structure keeps its suite's test class:\nstructure\n  suite \"StackSuite\", class \"samples.RetryingSuite\", test class \"samples.QueueSuite\""
+      }
+
+      "reject it on a nested suite" in {
+        rejection(
+          """
+          structure
+            suite "OuterSuite", class "samples.OuterSuite"
+              suite "InnerSuite", class "samples.InnerSuite", test class "samples.StackSuite"
+          """
+        ) shouldBe "only a top-level suite has a test class: 'suite \"InnerSuite\", class \"samples.InnerSuite\", test class \"samples.StackSuite\"'"
       }
     }
 

@@ -21,6 +21,7 @@ import org.scalatest.events.NodePlace
 import org.scalatest.events.Ordinal
 import org.scalatest.events.RunCompleted
 import org.scalatest.events.RunStarting
+import org.scalatest.events.StructureNode
 import org.scalatest.events.SuiteId
 import org.scalatest.events.TestCanceled
 import org.scalatest.events.TestClassName
@@ -552,6 +553,32 @@ final class TestEventLogEmitterSpec extends AnyWordSpec with Matchers with Event
         }.flatten
         nodeIds should have size (threadCount * suitesOfEachThread * 3L)
         nodeIds.distinct shouldBe nodeIds
+      }
+    }
+
+    "given a further structure of a top-level suite" should {
+      "repeat the suite's test class" in {
+        val eventLog = new RecordingEventLog
+        val emitter = TestEventLogEmitter.appendingTo(eventLog)
+        val table = emitter.addTopLevelSuite(structureOf(new Suite {}, "Retrying", Nil), Some(TestClassName("samples.Ledger")))
+        val further = emitter.synchronized(table.replaceLatestStructure(List(test("added"))))
+        further.collect { case suite: StructureNode.Suite => suite.testClass } shouldBe Vector(Some(TestClassName("samples.Ledger")))
+      }
+    }
+
+    "told that the run starts on a test class" should {
+      "write nothing after the event log has closed" in {
+        val eventLog = new RecordingEventLog
+        val emitter = TestEventLogEmitter.appendingTo(eventLog)
+        emitter.endWithoutRunEnded()
+        emitter.recordStartOnTestClass(TestClassName("samples.Ledger"))
+        eventLog.writes shouldBe Vector.empty
+      }
+
+      "close the event log, and not throw, where the event log rejects the write" in {
+        val eventLog = new RejectsWrites
+        TestEventLogEmitter.appendingTo(eventLog).recordStartOnTestClass(TestClassName("samples.Ledger"))
+        eventLog.isClosed shouldBe true
       }
     }
 

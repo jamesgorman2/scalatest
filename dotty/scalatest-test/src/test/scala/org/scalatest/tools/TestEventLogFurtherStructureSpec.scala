@@ -711,6 +711,7 @@ private[tools] object TestEventLogFurtherStructureSpec {
     """
     run started
     run: RunStarting
+    test class "samples.ConfigWithoutDbFailsSpec" starting
     structure
       suite "ConfigWithoutDbFailsSpec", class "samples.ConfigWithoutDbFailsSpec"
     suite "ConfigWithoutDbFailsSpec": SuiteStarting
@@ -720,6 +721,7 @@ private[tools] object TestEventLogFurtherStructureSpec {
     """,
     frameworkRunOf(
       "",
+      TestEventLogLine.testClassStarting("samples.ConfigWithoutDbFailsSpec"),
       TestEventLogLine.structure(TestEventLogLine.topLevelSuite("ConfigWithoutDbFailsSpec", "samples.ConfigWithoutDbFailsSpec")),
       nodeEvent(NodePath.topLevel("samples.ConfigWithoutDbFailsSpec"), List(1), "SuiteStarting"),
       suiteAborted(NodePath.topLevel("samples.ConfigWithoutDbFailsSpec"), invocationTargetEncountered("samples.ConfigWithoutDbFailsSpec"), invocationTargetCausedByNoDb)

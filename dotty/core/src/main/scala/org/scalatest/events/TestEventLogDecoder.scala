@@ -27,6 +27,7 @@ private[scalatest] object TestEventLogDecoder {
   private def logEvent(reader: JsonObjectReader): TestEventLogEvent = {
     reader.text("item") match {
       case "runStarted" => TestEventLogEvent.RunStarted(reader.long("pid"), reader.text("startTime"))
+      case "testClassStarting" => TestEventLogEvent.TestClassStarting(TestClassName(reader.text("className")))
       case "structure" =>
         TestEventLogEvent.Structure(reader.required("nodes", reader.optionalObjects("nodes")).map(whole(_)(structureNode)))
       case "event" => TestEventLogEvent.ScalaTestEvent(nodeExecution(reader), scalaTestEvent(reader.text("event"), reader))
@@ -50,8 +51,13 @@ private[scalatest] object TestEventLogDecoder {
         val position = reader.optionalIntAtLeast("position", 0)
         val suiteId = SuiteId(reader.text("suiteId"))
         val className = TestClassName(reader.text("className"))
+        val writtenTestClass = reader.optionalText("testClass").map(TestClassName(_))
         requireParentOnNodePath(reader, id, parent)
-        StructureNode.Suite(id, parent, position, name, suiteId, className)
+        if (parent.nonEmpty && writtenTestClass.nonEmpty) {
+          reader.malformed("a nested suite has the key testClass")
+        }
+        val testClass = Option.when(parent.isEmpty)(writtenTestClass.getOrElse(className))
+        StructureNode.Suite(id, parent, position, name, suiteId, className, testClass)
       }
       case "scope" => {
         val scope = scopeOrTest(reader)(StructureNode.Scope(id, _, _, name, _))

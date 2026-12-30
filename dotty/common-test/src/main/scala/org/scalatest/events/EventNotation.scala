@@ -14,7 +14,7 @@ private[events] final case class NodeReference(kind: NodeKind, name: String, ord
 }
 
 private[events] enum WrittenNode {
-  case Suite(name: String, ordinalAmongSameName: Option[Int], className: TestClassName, suiteId: SuiteId)
+  case Suite(name: String, ordinalAmongSameName: Option[Int], className: TestClassName, suiteId: SuiteId, testClass: Option[TestClassName])
   case Scope(name: String, label: String)
   case Test(name: String, label: String, testName: Option[String], ignored: Boolean)
 }
@@ -42,6 +42,7 @@ private[events] enum NotationLine {
     fields: Vector[(String, FieldValue)],
     text: String
   )
+  case TestClassStarting(className: TestClassName, text: String)
   case HaltedOnFailure(text: String)
   case TestClassNotRun(className: TestClassName, text: String)
   case RunEnded(outcome: RunOutcome, text: String)
@@ -147,7 +148,8 @@ private[events] object EventNotation {
         cursor.expect(", class ")
         val className = cursor.quoted()
         val suiteId = if (cursor.accepts(", id ")) cursor.quoted() else className
-        WrittenNode.Suite(name, ordinal, TestClassName(className), SuiteId(suiteId))
+        val testClass = if (cursor.accepts(", test class ")) Some(TestClassName(cursor.quoted())) else None
+        WrittenNode.Suite(name, ordinal, TestClassName(className), SuiteId(suiteId), testClass)
       } else if (cursor.accepts("scope ")) {
         val name = cursor.quoted()
         cursor.expect(", label ")
@@ -172,7 +174,7 @@ private[events] object EventNotation {
     } else if (text == "run halted on failure") {
       NotationLine.HaltedOnFailure(text)
     } else if (text.startsWith("test class ")) {
-      testClassNotRun(text)
+      testClassEvent(text)
     } else if (text.startsWith("run ended ")) {
       NotationLine.RunEnded(outcome(text.stripPrefix("run ended ")), text)
     } else {
@@ -180,13 +182,20 @@ private[events] object EventNotation {
     }
   }
 
-  private def testClassNotRun(text: String): NotationLine = {
+  private def testClassEvent(text: String): NotationLine = {
     val cursor = new LineCursor(text)
     cursor.expect("test class ")
     val className = TestClassName(cursor.quoted())
-    cursor.expect(" not run")
+    val event = {
+      if (cursor.accepts(" starting")) {
+        NotationLine.TestClassStarting(className, text)
+      } else {
+        cursor.expect(" not run")
+        NotationLine.TestClassNotRun(className, text)
+      }
+    }
     cursor.end()
-    NotationLine.TestClassNotRun(className, text)
+    event
   }
 
   private def outcome(how: String): RunOutcome =

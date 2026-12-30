@@ -35,7 +35,7 @@ final class RegisteredSuiteSpec extends AnyWordSpec with Matchers {
     val emitter: TestEventLogEmitter = TestEventLogEmitter.appendingTo(new ByteArrayOutputStream)
     val outer: RegisteredSuite = new RegisteredSuite(emitter, new Suite {}, None)
     val outerTable: SuiteNodeTable = emitter.synchronized {
-      val (table, _) = SuiteNodeTable.ofTopLevelSuite(emitter, outerNestingTwoInner, 0)
+      val (table, _) = SuiteNodeTable.ofTopLevelSuite(emitter, outerNestingTwoInner, 0, outerNestingTwoInner.className)
       outer.fixNodeFrom(table)
       table
     }

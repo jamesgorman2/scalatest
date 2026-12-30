@@ -23,7 +23,16 @@ private[scalatest] object NodeId {
 }
 
 private[scalatest] enum StructureNode {
-  case Suite(id: NodeId, parent: Option[NodeId], position: Option[Int], name: String, suiteId: SuiteId, className: TestClassName)
+  case Suite(
+    id: NodeId,
+    parent: Option[NodeId],
+    position: Option[Int],
+    name: String,
+    suiteId: SuiteId,
+    className: TestClassName,
+    // The class that the run built a top-level suite from. A nested suite has none.
+    testClass: Option[TestClassName]
+  )
   case Scope(id: NodeId, parent: NodeId, position: Int, name: String, label: String)
   case Test(id: NodeId, parent: NodeId, position: Int, name: String, label: String, ignored: Boolean = false)
 
@@ -57,6 +66,7 @@ private[scalatest] final case class NodeExecution(
 
 private[scalatest] enum TestEventLogEvent {
   case RunStarted(pid: Long, startTime: String)
+  case TestClassStarting(className: TestClassName)
   case Structure(nodes: IndexedSeq[StructureNode])
   case ScalaTestEvent(execution: Option[NodeExecution], event: TestEvent)
   case HaltedOnFailure

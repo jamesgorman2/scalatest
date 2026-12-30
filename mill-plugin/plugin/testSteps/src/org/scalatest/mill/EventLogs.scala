@@ -18,6 +18,8 @@ private[mill] object EventLogs {
 
   def runStartedBy(pid: Long, startTime: String): String = s"""{"item":"runStarted","pid":$pid,"startTime":"$startTime"}"""
 
+  def testClassStarting(className: String): String = s"""{"item":"testClassStarting","className":"$className"}"""
+
   def testClassNotRun(className: String): String = s"""{"item":"testClassNotRun","className":"$className"}"""
 
   def runStarting(testCount: Int)(timeStamp: Long): String =

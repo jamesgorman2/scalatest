@@ -12,13 +12,15 @@ private[mill] final case class NestedSuite(className: String, tests: Seq[String]
  * The lines of an event log that describe one suite. The line of an event takes the event's time, in milliseconds.
  *
  * @param className the suite's class name, such as `samples.StackSuite`
+ * @param testClass the name of the class that the run built the suite from, if the suite is a wrapper
  */
 private[mill] final class SuiteEventLog(
     className: String,
     tests: Seq[String],
     scopes: Seq[TestScope] = Nil,
     nested: Seq[NestedSuite] = Nil,
-    outer: Option[SuiteEventLog] = None
+    outer: Option[SuiteEventLog] = None,
+    testClass: Option[String] = None
 ) {
 
   private val name: String = className.split('.').last
@@ -65,8 +67,9 @@ private[mill] final class SuiteEventLog(
 
   private def nodes(positionInOuter: Int): Seq[String] = {
     val parentOfSuite = outer.fold("")(suite => s""""parent":${ suite.id },"position":$positionInOuter,""")
+    val builtFrom = testClass.fold("")(name => s""","testClass":${ quoted(name) }""")
     val suiteNode =
-      s"""{"id":$id,"kind":"suite",$parentOfSuite"name":${ quoted(name) },"suiteId":${ quoted(className) },"className":${ quoted(className) }}"""
+      s"""{"id":$id,"kind":"suite",$parentOfSuite"name":${ quoted(name) },"suiteId":${ quoted(className) },"className":${ quoted(className) }$builtFrom}"""
     val testNodes = tests.zipWithIndex.map((test, position) => testNode(test, fullName = test, parent = id, position))
     val scopeNodes = scopes.zipWithIndex.flatMap { (scope, index) =>
       s"""{"id":${ scopeId(scope) },"kind":"scope","parent":$id,"position":${ tests.size + index },"name":${ quoted(scope.name) },"label":${ quoted(scope.name) }}""" +:
