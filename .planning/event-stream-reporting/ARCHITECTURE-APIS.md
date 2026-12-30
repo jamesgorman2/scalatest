@@ -168,6 +168,7 @@ The caller records a consolidation through three builders, one for each of the r
   - `addUnreadableAssignment(message)` records that the caller could not find out which test classes were assigned to one worker, and why. The call does not attach a failure.
   - `workersEnded(halted)` records that the module's last worker has ended and that the caller has given the assigned test classes of every worker. If `halted` is true, `scalatest/test` had halted by then. The library then decides what became of the module's test classes, and attaches to the module any failure that comes from an unreadable assignment.
     - The caller calls `workersEnded` before it reads the module's *not run* test classes (Read, below), because the state does not give any of them until then.
+    - The caller calls it only once every run of the module has ended. It throws where a run is still open. After it, each of the four operations and `addRun` throws, because the call would change a fact that the library has decided from.
     - The caller calls it for a module that started and in which a halt kept every worker from starting.
     - The caller does not call it for a module that fails before it starts a worker, or that a fatal error ends. The library then decides what became of the module's test classes as the module ends, as if `halted` were false.
     - A module that ends as *not run* does not show its planned test classes.
