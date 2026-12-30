@@ -65,8 +65,8 @@ final class WorkerResultOfALostLogSpec extends AnyFreeSpec with should.Matchers 
 
   private def incomplete(suite: TestClassName, name: String): ShownTest = ShownTest(suite, TestName(name), Some(NodeResultState.Aborted(AbortCause.Incomplete)))
 
-  "If the test event log of a run of ScalaTest's own runner is lost before the first test starts, the worker's result shows as incomplete" - {
-    "each test of a test class, and each test of its nested suite in the nested suite" in {
+  "If the test event log of a run of ScalaTest's own runner ends before the first test starts, but the worker writes its result" - {
+    "each test of a test class is incomplete, and each test of its nested suite is incomplete in the nested suite" in {
       testsShownAfterLogIsLost(ledger) shouldBe Vector(
         incomplete(ledgerSuite, "opens the ledger"),
         incomplete(ledgerSuite, "closes the ledger"),
@@ -75,7 +75,7 @@ final class WorkerResultOfALostLogSpec extends AnyFreeSpec with should.Matchers 
       )
     }
 
-    "each test of a test class's wrapper suite, in the wrapper suite" in {
+    "each test of a test class's wrapper suite is incomplete in the wrapper suite" in {
       testsShownAfterLogIsLost(wrappedLedger) shouldBe Vector(incomplete(ledgerWrapper, "opens WrappedLedger"))
     }
   }

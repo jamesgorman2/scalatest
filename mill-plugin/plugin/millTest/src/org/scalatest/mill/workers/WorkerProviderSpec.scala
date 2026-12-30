@@ -63,7 +63,7 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
 
     def argumentsWithEventLogOf(launcher: WorkerLauncher): Seq[String] = arguments ++ RunnerArgument.forEventLogFile(eventLogFileOf(launcher).toNIO)
 
-    /** Launch the worker. Where it does not fork, its JVM does not write a result if its classpath is empty. */
+    /** Launch the worker. If its classpath is empty, any JVM that the launch starts exits without writing a result. */
     def launch(launcher: WorkerLauncher, requestStart: () => Boolean = () => true): Future[WorkerExit] =
       launcher.launch(eventLogFileOf(launcher), new RunnerOutputCapture(StandardCharsets.UTF_8), requestStart)
 

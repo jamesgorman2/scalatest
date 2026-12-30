@@ -12,8 +12,8 @@ private[mill] enum ForkedJob {
   case Fails
   case RunsItsBody
   /**
-   * The body does not run. The job ends when `result` does, on a thread of its own, and gives the same value. That value must
-   * have the type of the body's.
+   * The body does not run. The job ends as `result` does, on another thread. If `result` succeeds, its value must have the
+   * type that the body returns.
    */
   case EndsWith(result: Future[Any])
 }

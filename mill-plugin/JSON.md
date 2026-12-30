@@ -73,7 +73,7 @@ A build tool's unit of build. It contains the runs of its tests and its [test cl
 
 ## Test class not run
 
-A test class that its module was to run, but that no run ran or reported as a suite. [Run node](#run-node) says when a run *ran* a test class. It is a suite directly in the `contents` of its module, after the module's runs. A module does not list such a test class if:
+A test class that its module was to run, but that no run ran or reported as a suite. [Run node](#run-node) says when a run *ran* a test class, and when its test event log is *lost*. It is a suite directly in the `contents` of its module, after the module's runs. A *test worker* is a JVM process in which Mill runs test classes. A module does not list such a test class if:
 
 - The module's `outcome` is `notRun`.
 - The test class was assigned only to test workers that did not die and whose runs reported that they completed, such as a class with the annotation `@DoNotDiscover`.
@@ -100,9 +100,9 @@ A test class that is listed appears once, however many test workers it was assig
 
 One run's own state, including how the run ended, and its top-level suites. Besides the absences each entry states, a key is absent where the run never reported the event that supplies it.
 
-A run's *closing event* is its first `RunCompleted`, `RunStopped` or `RunAborted`. A later one changes nothing. The run's event stream records how the run ended by the closing event or, where there is none, by the `runEnded` item of its test event log.
+A run's *closing event* is its first `RunCompleted`, `RunStopped` or `RunAborted`. A later one changes nothing. The run's event stream records how the run ended by the closing event or, where there is none, by the `runEnded` item of its *test event log*, the file in which the run records what happens in it.
 
-A *test worker's result* is the record of the worker's tests that the worker writes for Mill as it ends normally. It identifies each test that reported an outcome by its test class, its name and, for a test of a nested suite, that suite's `suiteId`. It identifies each suite that aborted by its test class. Where these fit several tests, it names all of them. A worker whose JVM dies writes none.
+A *test worker's result* is the record of the worker's tests that the worker writes for Mill as it ends normally. It identifies each test that reported an outcome by its test class, its name and, for a test of a nested suite, that suite's `suiteId`. It identifies each suite that aborted by its test class. Where the details that identify a test fit several tests, the result names all of them. A worker whose JVM dies writes none.
 
 Nothing is read from a run's test event log after the first error in reading it, as where the log cannot be opened or one of its lines cannot be decoded. To decide what the output shows, an event or other item that is not read counts as one that the run did not report. A run's test event log is *lost* if the run's test worker writes its result, but nothing read from the log says how the run ended. A run *ran* a test class if its test event log reports that it started on the class, or if that log is lost and the test worker's result names the class.
 
