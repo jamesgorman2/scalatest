@@ -212,7 +212,7 @@ private[state] object RunEventState {
     }
 }
 
-/** @param startOrder where the run's start on the test class comes among the starts of its executions */
+/** @param startOrder the test class's place in the order in which the run's test classes and executions started */
 private[state] final case class StartedTestClass(className: TestClassName, startOrder: StartOrder)
 
 private[state] final case class ExecutionOfNode(node: NodeId, index: ExecutionIndex)

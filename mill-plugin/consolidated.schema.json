@@ -347,7 +347,7 @@
           "$ref": "#/$defs/summary"
         },
         "contents": {
-          "description": "The run's top-level suites, and a suite for each test class that the run started on but did not report as a top-level suite, such as a test class whose JVM died as its suite was built. A test class that runs in a wrapper suite is reported as that suite. Empty where it has none.",
+          "description": "The run's top-level suites, and a suite for each test class that the run started on but did not report as a top-level suite. An example is a test class whose JVM died as its suite was built. A test class that runs in a wrapper suite is reported as the wrapper suite. Empty where the run has neither.",
           "type": "array",
           "items": { "$ref": "#/$defs/testNode" }
         },
@@ -465,7 +465,7 @@
           "type": "string"
         },
         "suiteId": {
-          "description": "A suite's suite ID or, for the suite of a test class that its run did not report as a top-level suite, the test class's fully qualified class name. Present on every suite, and absent on a scope or test.",
+          "description": "A suite's suite ID. The suite of a test class that its run did not report as a top-level suite has the test class's fully qualified class name instead. Present on every suite, and absent on a scope or test.",
           "type": "string"
         },
         "location": {

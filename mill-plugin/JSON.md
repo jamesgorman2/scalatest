@@ -127,7 +127,7 @@ A run's *closing event* is its first `RunCompleted`, `RunStopped` or `RunAborted
 - `endedAt` — integer, epoch milliseconds: the time of the run's closing event. Absent where the run has none.
 - `duration` — integer, milliseconds: the duration that the run's closing event carries. Absent where that event carries none. Present only where `endedAt` is.
 - `summary` — [Summary](#summary) object: the summary that the run's closing event carries. It counts every test, whatever the filtering characters omit. Absent where that event carries none. Present only where `endedAt` is.
-- `contents` — array of [Test node](#test-node) objects: the run's top-level suites, and a suite for each test class that the run started on but did not report as a top-level suite, such as a test class whose JVM died as its suite was built. A test class that runs in a wrapper suite is reported as that suite. Empty where it has none.
+- `contents` — array of [Test node](#test-node) objects: the run's top-level suites, and a suite for each test class that the run started on but did not report as a top-level suite. An example is a test class whose JVM died as its suite was built. A test class that runs in a wrapper suite is reported as the wrapper suite. Empty where the run has neither.
 - `output` — array of one or more items, each a [Message](#message) or a [Captured output](#captured-output) item, told apart by `kind`: the messages sent outside any suite and the output captured against the run, in one sequence in the order they were received. Absent where there is none, or where the filtering characters omit all of it.
 
 ## Config map
@@ -173,7 +173,7 @@ No node's outcome is rolled up from its children.
 - `kind` — string: `suite`, `scope` or `test`.
 - `name` — string: the node's name, a suite's suite name, or a scope's or test's own text without that of the scopes around it. It is never ScalaTest's joined test name. The suite of a test class that its run did not report as a top-level suite has the test class's fully qualified class name.
 - `label` — string: a scope's or test's label, such as `when b` or `- should c`, without its indentation. Present on every scope and test; absent on a suite.
-- `suiteId` — string: a suite's suite ID or, for the suite of a test class that its run did not report as a top-level suite, the test class's fully qualified class name. Present on every suite; absent on a scope or test.
+- `suiteId` — string: a suite's suite ID. The suite of a test class that its run did not report as a top-level suite has the test class's fully qualified class name instead. Present on every suite; absent on a scope or test.
 - `location` — [Location](#location) object: for a suite, its class name and the source file its own scopes and tests share; for a scope or test, the location its opening or closing event gives. Present on every suite; absent on a scope or test whose events give none.
 - `failed` — boolean: `true` if the node failed, otherwise `false`. A node fails if it has a failing outcome, a failure attached, or a failed node in its `contents`. A failing outcome is any outcome other than `succeeded`, `ignored`, `pending`, `noTestsMatched` or `notRun`. No failure is attached to a suite, scope or test.
 - `outcome` — string, in ScalaTest's spelling: `succeeded`, `failed`, `canceled`, `ignored`, `pending`, `aborted` or `notRun`. A test can have any of these. A scope can have `pending`, `aborted` or `notRun`. A suite can have `aborted` or `notRun`.

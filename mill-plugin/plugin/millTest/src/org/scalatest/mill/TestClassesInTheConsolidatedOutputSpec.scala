@@ -94,7 +94,8 @@ final class TestClassesInTheConsolidatedOutputSpec extends AnyFeatureSpec with G
       }
 
       Scenario("A test class without a reported suite is shown in order of name among the run's suites") {
-        // A worker that takes its test classes one at a time takes them in order of name, so it would not finish `AuditSuite` last.
+        // Only a batch worker can finish `LedgerSuite` before `AuditSuite`. Any other in-memory worker takes its test classes
+        // in order of name.
         val batchModule = InMemoryTestModule(samples, forkGroups = Seq(Seq(ledger, audit, invoice)), testBatchFrameworkTasks = true)
         withCheckedModule(batchModule) { build =>
           Given("a run of `samples` has finished `LedgerSuite` and then `AuditSuite`")
