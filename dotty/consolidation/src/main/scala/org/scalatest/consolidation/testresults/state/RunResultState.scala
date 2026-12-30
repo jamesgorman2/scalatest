@@ -29,8 +29,8 @@ import java.time.Duration
  *                                        canceled, or a suite as aborted, even a suite that is not in the run's tree,
  *                                        such as a `DiscoverySuite`. An ignored test that is only in the run's
  *                                        structure does not count.
- * @param ranNoneOfItsAssignedTestClasses true if the run has assigned test classes, but it did not start on any of
- *                                        them, and none of its suites is, or was built from, any of them
+ * @param ranNoneOfItsAssignedTestClasses true if the run has assigned test classes, but did not start on any of them,
+ *                                        and none of its suites is one of them or was built from one of them
  * @param testClassesNotRun               the test classes that the run did not start because it had halted on a
  *                                        failure, ordered by class name. Another run of the module can have run them.
  * @param complete                        true after the run has ended, even if it has no closing event

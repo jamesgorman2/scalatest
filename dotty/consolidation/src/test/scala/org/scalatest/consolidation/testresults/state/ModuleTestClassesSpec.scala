@@ -98,7 +98,7 @@ final class ModuleTestClassesSpec extends AnyWordSpec with should.Matchers {
     "the test classes assigned to a worker cannot be read" should {
       val unreadable = moduleOf().copy(planned = Set(ledger, invoice), unreadableAssignments = Vector("claim.log is locked"))
 
-      "name each test class that has no known worker in a failure, and not list it, even if the build tool had halted" in {
+      "give a failure that names each test class with no known worker, and not list it, even if the build tool had halted" in {
         unreadable.decide(halted = true) shouldBe TestClassesDecision(
           Vector.empty,
           Some("Could not find out which test classes did not run: samples.InvoiceSuite, samples.LedgerSuite\nclaim.log is locked")
@@ -114,7 +114,7 @@ final class ModuleTestClassesSpec extends AnyWordSpec with should.Matchers {
           Some("Could not find out which test classes did not run: samples.InvoiceSuite\nclaim.log is locked")
         )
       }
-      "neither list nor name in the failure a test class that a run ran, even if it has no known worker" in {
+      "not list a test class that a run ran, or name it in the failure, even if it has no known worker" in {
         val ranLedger = completed.copy(assigned = Set.empty, ran = Set(ledger))
         unreadable.copy(runs = Vector(ranLedger)).decide(halted = false) shouldBe TestClassesDecision(
           Vector.empty,

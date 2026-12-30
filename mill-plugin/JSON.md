@@ -73,11 +73,13 @@ A build tool's unit of build. It contains the runs of its tests and its [test cl
 
 ## Test class not run
 
-A test class that its module was to run, but that no run started on or reported as a suite. It is a suite directly in the `contents` of its module, after the module's runs. It appears once, however many test workers it was assigned to. A module does not list such a test class if:
+A test class that its module was to run, but that no run started on or reported as a suite. It is a suite directly in the `contents` of its module, after the module's runs. A module does not list such a test class if:
 
 - The module's `outcome` is `notRun`.
 - The test class was assigned only to test workers that did not die and whose runs completed, such as a class with the annotation `@DoNotDiscover`.
 - The test classes assigned to one of the module's test workers cannot be read, and the test class is not known to be assigned to any test worker. The module then has a failure that names the test class and starts with `Could not find out which test classes did not run:`.
+
+A test class that is listed appears once, however many test workers it was assigned to.
 
 - `kind` — string, always `suite`.
 - `name` — string: the test class's fully qualified class name.
@@ -87,7 +89,7 @@ A test class that its module was to run, but that no run started on or reported 
 - `outcome` — string, always `notRun`.
 - `reason` — string, `haltOnFailure`, `couldNotStart` or `runStopped`: why the test class is not run, the first of these that applies.
   - `haltOnFailure` if `scalatest/test` had halted on a failure before the test class could start ([README.md](README.md) § Halting on failure), and either the test class was not assigned to a test worker, or every test worker that it was assigned to recorded it as not run. This reason does not apply if the module failed before it started a test worker, or if an error in Mill's process, such as running out of memory, ended the module early.
-  - `couldNotStart` if a failure or an error kept the test class from starting, which is so if any of these is true:
+  - `couldNotStart` if a failure or an error kept the test class from starting, in any of these cases:
     - The test class was not assigned to a test worker, such as when its module failed before it started one.
     - A test worker that the test class was assigned to could not start, had no run, died, or was still running when the module ended.
     - The run of a test worker that the test class was assigned to neither completed nor stopped, such as a run that aborted.

@@ -68,8 +68,9 @@ trait ModuleResultStateBuilder extends AddIO {
   private[scalatest] def addAssignedWithoutRun(classes: Iterable[TestClassName]): Unit
 
   /**
-   * Records that the test classes assigned to one test worker are unknown. This does not attach a failure. A failure
-   * that contains the message is attached later if some planned test classes cannot be accounted for.
+   * Records that the test classes assigned to one test worker are unknown. A failure that contains the message is
+   * attached only when what became of the planned test classes is decided, and only if some of them cannot be accounted
+   * for.
    *
    * @param message why the test classes are unknown
    * @throws java.lang.IllegalStateException if what became of the test classes is already decided, or if the module or

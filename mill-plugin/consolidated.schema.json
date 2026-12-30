@@ -226,7 +226,7 @@
       ]
     },
     "testClassNotRun": {
-      "description": "A test class that its module was to run, but that no run started on or reported as a suite. Not every such test class has a node. The node is a suite node directly in the `contents` of its module, after the module's runs. A test class has at most one, however many test workers it was assigned to.",
+      "description": "A test class that its module was to run, but that no run started on or reported as a suite. Such a test class has at most one node, however many test workers it was assigned to: a suite node directly in the `contents` of its module, after the module's runs. It can have none.",
       "type": "object",
       "properties": {
         "kind": {
@@ -262,7 +262,7 @@
           "const": "notRun"
         },
         "reason": {
-          "description": "Why the test class is not run, the first of these that applies. `haltOnFailure` if `scalatest/test` had halted on a failure before the test class could start, and either it was not assigned to a test worker, or every test worker that it was assigned to recorded it as not run. This reason does not apply if the module failed before it started a test worker, or if an error in Mill's process ended the module early. `couldNotStart` if it was not assigned to a test worker, or if a test worker that it was assigned to could not start, had no run, died, was still running when the module ended, or had a run that neither completed nor stopped. `runStopped` if the run of a test worker that it was assigned to stopped before it started on the test class.",
+          "description": "Why the test class is not run, the first of these that applies. Its test workers are those that it was assigned to. `haltOnFailure` if `scalatest/test` had halted on a failure before the test class could start, and either it had no test worker, or every one of its test workers recorded it as not run. This reason does not apply if the module failed before it started a test worker, or if an error in Mill's process ended the module early. `couldNotStart` if the test class had no test worker, or if one of its test workers could not start, had no run, died, was still running when the module ended, or had a run that neither completed nor stopped. `runStopped` if the run of one of its test workers stopped before starting on the test class.",
           "enum": ["haltOnFailure", "couldNotStart", "runStopped"]
         },
         "contents": {

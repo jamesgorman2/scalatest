@@ -438,7 +438,7 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
           "the consolidation ends" -> ((consolidation, _) => consolidation.end())
         )
       ) {
-        s"list a test class of a run that had not ended as could not start when $moment, whatever the run reported" in {
+        s"list as could not start a test class whose run had not ended when $moment, whatever the run reported" in {
           val consolidation = started()
           val module = consolidation.module(core)
           module.addTestClasses(classes("samples.StackSuite"))
