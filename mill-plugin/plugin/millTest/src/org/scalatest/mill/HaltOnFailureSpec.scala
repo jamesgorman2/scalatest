@@ -591,7 +591,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
     build.fail(build.selectedModule(module.name).check, "Resolution failed")
   }
 
-  private def testClasses(names: TestClassName*): Seq[InMemoryTestClass] = names.map(InMemoryTestClass(_, tests = Seq(TestName("the only test"))))
+  private def testClasses(names: TestClassName*): Seq[InMemoryTestClass] = names.map(InMemoryTestClass.withOneTest(_))
 
   private def testClassesRunningIn(build: InMemoryBuild, module: InMemoryTestModule): Set[TestClassName] =
     build.selectedModule(module.name).testWorkers.flatMap(_.testClassRunning).toSet

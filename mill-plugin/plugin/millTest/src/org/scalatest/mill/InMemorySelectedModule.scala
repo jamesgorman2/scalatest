@@ -35,6 +35,11 @@ private[mill] final case class InMemoryTestClass(
     isDiscoverable: Boolean = true
 )
 
+private[mill] object InMemoryTestClass {
+
+  def withOneTest(name: TestClassName): InMemoryTestClass = InMemoryTestClass(name, tests = Seq(TestName("the only test")))
+}
+
 /**
  * @param jobs                    the maximum number of test workers for each fork group. If `testBatchFrameworkTasks` is
  *                                true, each fork group has exactly one.

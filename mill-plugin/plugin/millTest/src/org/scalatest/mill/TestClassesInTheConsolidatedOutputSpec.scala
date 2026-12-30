@@ -4,7 +4,6 @@ import org.scalatest.GivenWhenThen
 import org.scalatest.consolidation.CapturedIO
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.events.TestClassName
-import org.scalatest.events.TestName
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
@@ -12,17 +11,15 @@ final class TestClassesInTheConsolidatedOutputSpec extends AnyFeatureSpec with G
 
   private val samples: ModuleName = ModuleName("samples")
 
-  private val audit: InMemoryTestClass = classWithOneTest("samples.AuditSuite")
+  private val audit: InMemoryTestClass = InMemoryTestClass.withOneTest(TestClassName("samples.AuditSuite"))
 
-  private val invoice: InMemoryTestClass = classWithOneTest("samples.InvoiceSuite")
+  private val invoice: InMemoryTestClass = InMemoryTestClass.withOneTest(TestClassName("samples.InvoiceSuite"))
 
-  private val ledger: InMemoryTestClass = classWithOneTest("samples.LedgerSuite")
+  private val ledger: InMemoryTestClass = InMemoryTestClass.withOneTest(TestClassName("samples.LedgerSuite"))
 
   private val moduleWithLedger: InMemoryTestModule = InMemoryTestModule(samples, forkGroups = Seq(Seq(ledger)))
 
   private val jsonReport: os.SubPath = os.sub / "report.json"
-
-  private def classWithOneTest(name: String): InMemoryTestClass = InMemoryTestClass(TestClassName(name), tests = Seq(TestName("the only test")))
 
   private def withCheckedModule(module: InMemoryTestModule)(test: InMemoryBuild => Unit): Unit =
     InMemoryBuild.within(module) { build =>

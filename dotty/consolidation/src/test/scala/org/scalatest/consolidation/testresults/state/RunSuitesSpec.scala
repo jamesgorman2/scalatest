@@ -473,6 +473,12 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
       stateOfEndedRunGiven(startOnLedgerSuite, "run halted on failure", "run ended stopped").nodeNamed("samples.LedgerSuite").outcome shouldBe
         Some(NodeResultState.Aborted(AbortCause.Incomplete))
     }
+    "be aborted with cause incomplete if the run's module ended before the run did" in {
+      val consolidation = started()
+      runOfCoreGiven(consolidation, startOnLedgerSuite)
+      consolidation.module(core).end()
+      consolidation.state.nodeNamed("samples.LedgerSuite").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Incomplete))
+    }
     "not abort a run that completed" in {
       stateOfEndedRunGiven(startOnLedgerSuite, runCompletes).onlyRunOfCoreTest.outcome shouldBe None
     }

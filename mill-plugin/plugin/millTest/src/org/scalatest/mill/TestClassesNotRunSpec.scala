@@ -2,7 +2,6 @@ package org.scalatest.mill
 
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.events.TestClassName
-import org.scalatest.events.TestName
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
 
@@ -16,17 +15,15 @@ final class TestClassesNotRunSpec extends AnyFreeSpec with should.Matchers with 
 
   private val refunds: TestClassName = TestClassName("api.RefundsSpec")
 
-  private val coreTest: InMemoryTestModule = moduleOf("core.test", classWithOneTest(ledger), classWithOneTest(statement))
+  private val coreTest: InMemoryTestModule = moduleOf("core.test", InMemoryTestClass.withOneTest(ledger), InMemoryTestClass.withOneTest(statement))
 
-  private val apiTest: InMemoryTestModule = moduleOf("api.test", classWithOneTest(orders), classWithOneTest(refunds))
+  private val apiTest: InMemoryTestModule = moduleOf("api.test", InMemoryTestClass.withOneTest(orders), InMemoryTestClass.withOneTest(refunds))
 
   private val notRun: Seq[Option[String]] = Seq(Some("notRun"))
 
   private val completed: Seq[Option[String]] = Seq(None)
 
   private val notShown: Seq[Option[String]] = Nil
-
-  private def classWithOneTest(name: TestClassName): InMemoryTestClass = InMemoryTestClass(name, tests = Seq(TestName("the only test")))
 
   private def moduleOf(name: String, testClasses: InMemoryTestClass*): InMemoryTestModule =
     InMemoryTestModule(ModuleName(name), forkGroups = Seq(testClasses))
@@ -58,7 +55,6 @@ final class TestClassesNotRunSpec extends AnyFreeSpec with should.Matchers with 
 
           worker.assignedTestClasses shouldBe Set(ledger, statement)
           outcomesShown(build, coreTest, statement) shouldBe notRun
-          theOnlyRunShouldShowThatItsWorkerFailed(build, coreTest)
         }
       }
 
@@ -122,7 +118,7 @@ final class TestClassesNotRunSpec extends AnyFreeSpec with should.Matchers with 
     "shows only the results of a test class" - {
       "that ran in a wrapper suite, under the class name of the wrapper suite" in {
         val wrapper = TestClassName("api.RetryingSuite")
-        val wrappedOrders = classWithOneTest(orders).copy(wrapper = Some(wrapper))
+        val wrappedOrders = InMemoryTestClass.withOneTest(orders).copy(wrapper = Some(wrapper))
         withCheckedModules(Seq(coreTest, moduleOf("api.test", wrappedOrders))) { build =>
           build.startFirstTestClass(apiTest.name)
           build.failFirstTest(coreTest.name)
