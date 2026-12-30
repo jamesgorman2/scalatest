@@ -105,8 +105,8 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
   private val result: Result[(String, Seq[TestResult])] = Result.Success(("", Seq(TestResult("samples.A1", "refunds a payment", duration = 0, "Success"))))
 
   /**
-   * Launches a worker in a forked job that is still running when the launch returns, then ends the job with `jobResult`.
-   * Converting an entry of the worker's result throws `error`. Returns what the worker failed with.
+   * The job ends after the launch returns, so that the conversion runs on another thread. An uncaught `LinkageError`
+   * there leaves the worker's `Future` incomplete for ever.
    */
   private def failureOfConversion(error: LinkageError, forkGroups: Seq[Seq[String]], jobResult: Any)(launchersOf: WorkersUnderTest => Seq[WorkerLauncher]): Throwable = {
     val job = Promise[Any]()
