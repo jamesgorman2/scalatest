@@ -181,6 +181,7 @@ The caller records a consolidation through three builders, one for each of the r
   - a fork group failing to lay out, or the failure of a runner that is not a run;
   - a worker's start throwing or its future failing, where no run existed in the worker;
   - a process that ended before any run existed in it. The failure names the process's worker, says that it ended before its run started and holds the output captured from its stdout and stderr (R-097b). Several workers' output would otherwise be mixed on the module's node;
+  - a test class left in Mill's test queue although the module has not failed (R-197). The caller attaches this failure after `workersEnded`, because the reasons of the test classes are not known before;
   - a fatal error (`ARCHITECTURE-DATA-FLOW.md`) or a `LinkageError` that running the module's tests throws. The Mill plugin then ends the module and rethrows the error.
 
 **`RunResultStateBuilder`** records one run:

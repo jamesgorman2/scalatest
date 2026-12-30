@@ -154,3 +154,18 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 **Settled by** [Plan: JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/491).
 
 ---
+
+## A test class that could not start fails its module where nothing else has failed (`../SPECIFICATION.md` R-197).
+
+**Alternatives**
+
+- Showing the class as *not run*, without a failure, lets `scalatest/test` succeed although a test class that it was to run never ran.
+- Making *could not start* a failing outcome counts one failure many times: every class and test that a dead worker left would fail beside the worker.
+
+**Reasoning** Mill 1.3.1 ignores an error in moving a file of its test queue, and its worker lists the queue only once. A class whose file could not be moved is therefore left in the queue, and every worker ends normally. No other failure explains the class. A successful `scalatest/test` must mean that what it was to run was run.
+
+**Costs** The failure does not say why the class was left, because Mill does not report it.
+
+**Settled by** the review of [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/pull/504).
+
+---

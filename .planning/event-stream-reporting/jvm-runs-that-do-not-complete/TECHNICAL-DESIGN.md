@@ -196,6 +196,8 @@ The schema's rule that a suite, scope or test with the reason `notEnded` has no 
 
 **The module's last worker.** `JvmTestModuleRunner` calls `workersEnded` with `HaltOnFirstFailure`'s flag once `runWorkers` returns, and before `requireTestResult`, which asks if any class is not run. `../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record, gives the modules for which it does not call `workersEnded`.
 
+**A test class that no failure explains** (`SPECIFICATION-SCENARIOS.md` S-038). After `workersEnded`, and before `requireTestResult`, `JvmTestModuleRunner` attaches the failure `No test worker took these test classes: <class names>` where the module has not failed and has a test class with the reason *could not start*. Every other cause of that reason has already failed the module, so the plugin does not need to know which classes were left in the queue. A halt gives such a class the reason *halt on failure*, so it does not get this failure. Under `--halt-on-failure`, this failure halts `scalatest/test` as any other failure of a module does.
+
 **The worker's result** (`workers/WorkerExit`, `workers/WorkerProvider`). `WorkerExit.WithResult` holds the worker's entries. `WorkerProvider` converts Mill's `TestResult` values, and is the only plugin code that names that type. It reads only the class name and the selector's text, so a change to any other field of `TestResult` does not affect it.
 
 - The plugin supports only the Mill releases that its integration tests run on (`mill-plugin/README.md`). `TestResult` is `@internal` (`../ARCHITECTURE-EXTERNAL-SYSTEMS.md`), so on another release the conversion can throw a `LinkageError`.
