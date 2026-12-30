@@ -6,7 +6,7 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 **Alternatives** Holding only which tests run and their results, and leaving their processes to each feature, is cheaper to build but breaks a build whose tests rely on Mill's fork grouping, parallelism or sandbox working directory.
 
-**Reasoning** A user who runs `scalatest/test` in place of Mill's test task expects the same tests to run in the same processes, working directory and environment (`../SPECIFICATION.md` R-053a, R-053b). There are two exceptions: a module that gives no test result ("A selected module that gives no test result fails, unless…"), and the tests that do not start under `--halt-on-failure` (R-185, R-191).
+**Reasoning** A user who runs `scalatest/test` in place of Mill's test task expects the same tests to run in the same processes, working directory and environment (`../SPECIFICATION.md` R-053a, R-053b). There are three exceptions: a module that gives no test result ("A selected module that gives no test result fails, unless…"), the tests that do not start under `--halt-on-failure` (R-185, R-191), and a module whose test class no worker took from Mill's test queue, which Mill's test task passes (R-197).
 
 **Costs** The plugin must take each run's output from the processes Mill's fork grouping and parallelism start, in Mill's sandbox working directory, rather than from processes it chooses because their output is easier to take, such as one worker for every module.
 

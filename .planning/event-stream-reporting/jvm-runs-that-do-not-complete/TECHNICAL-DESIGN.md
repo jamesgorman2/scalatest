@@ -196,7 +196,7 @@ The schema's rule that a suite, scope or test with the reason `notEnded` has no 
 
 **The module's last worker.** `JvmTestModuleRunner` calls `workersEnded` with `HaltOnFirstFailure`'s flag once `runWorkers` returns, and before `requireTestResult`, which asks if any class is not run. `../ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record, gives the modules for which it does not call `workersEnded`.
 
-**A test class that no failure explains** (`SPECIFICATION-SCENARIOS.md` S-038). After `workersEnded`, and before `requireTestResult`, `JvmTestModuleRunner` attaches the failure `No test worker took these test classes: <class names>` where the module has not failed and has a test class with the reason *could not start*. Every other cause of that reason has already failed the module, so the plugin does not need to know which classes were left in the queue. A halt gives such a class the reason *halt on failure*, so it does not get this failure. Under `--halt-on-failure`, this failure halts `scalatest/test` as any other failure of a module does.
+**A test class that no test worker took** (`SPECIFICATION-SCENARIOS.md` S-038, S-039). After `workersEnded`, and before `requireTestResult`, `JvmTestModuleRunner` attaches the failure `These test classes did not run, because no test worker took them from Mill's test queue: <class names>` where the module has not failed for another reason and has a test class with the reason *could not start*. Every other cause of that reason has already failed the module, so the plugin does not need to know which classes were left in the queue. A halt gives such a class the reason *halt on failure*, so it does not get this failure. Under `--halt-on-failure`, this failure halts `scalatest/test` as any other failure of a module does.
 
 **The worker's result** (`workers/WorkerExit`, `workers/WorkerProvider`). `WorkerExit.WithResult` holds the worker's entries. `WorkerProvider` converts Mill's `TestResult` values, and is the only plugin code that names that type. It reads only the class name and the selector's text, so a change to any other field of `TestResult` does not affect it.
 
@@ -233,6 +233,7 @@ Most scenarios run in process, at the test locations in `SPECIFICATION-SCENARIOS
 - to exit before its run starts, and to fail to launch (S-013);
 - to go on running while an error in Mill's process ends its module (S-013);
 - to leave claim files that cannot be read (S-034);
+- to fail to take a test class from its queue, so that the class's file stays there, as where Mill cannot move the file (S-038, S-039);
 - to print a line to its captured output (S-022);
 - to give, as it exits normally, an entry for each test that reported an outcome and each suite that aborted, including those after its log ended (S-019, S-020).
 
@@ -245,7 +246,7 @@ Most scenarios run in process, at the test locations in `SPECIFICATION-SCENARIOS
   - The first test forks a JVM and waits for it to end, which is expensive, so there is only one such test.
   - The class paths of `SampleJvmTestModuleInputs` are all empty now, so its worker always exits without a result. It gains the test-runner class path that `SampleJvmWorker` builds, which puts the stand-in first.
 - **Mill's result, as Mill writes its entries.** A new test in `millTest` runs a test class with a nested suite, and a test class with the annotation `@WrapWith`, through a real `Framework` in process, as `InMemoryTestWorkerSpec` does. It converts the events that `Framework` sends with Mill's own `TestRunnerUtils.parseRunTaskResults` and then with the plugin's conversion. It gives the library the entries, with an event log that ends before the tests, and checks that each test is incomplete in its own suite.
-- **The plugin and the library.** S-010 to S-024, S-034 and S-035 cross it in memory.
+- **The plugin and the library.** S-010 to S-024, S-034, S-035, S-038 and S-039 cross it in memory.
 - **Mill's claim files.** `WorkerClaimsSpec` covers the files' forms, and the test below covers real ones.
 
 **The out-of-process test.** The feature adds no Mill run. `ScalatestTestResultSpec`, "A stop that a test requests stops its whole run / After a test stops the run, the run's later suite does not run" (`mill-plugin/plugin/integration/src/org/scalatest/mill/`) also asserts that the suite that did not run is shown as not run, with the reason *run stopped*.

@@ -61,12 +61,12 @@ This feature creates or changes:
      - the class's module failed before it started a test worker.
   4. Not run, with the reason run stopped, where the class was assigned to a test worker whose run stopped.
   5. Not shown, where the class was assigned only to test workers whose runs completed. The class does not affect the test command.
-- **A test class that no failure explains.** A module that has not failed, but that has a test class that is not run with the reason could not start, has a failure that names each such class. This happens where a class is left in Mill's test queue although every test worker ended normally. The test command therefore succeeds only where each test class of a module that started has been accounted for.
+- **A test class that no test worker took.** A module that has a test class that is not run with the reason could not start, and that has not failed for another reason, has a failure that names each such class. This happens where a class is left in Mill's test queue although every test worker ended normally. The test command therefore fails wherever a test class is not run.
 - **Test classes without a reported suite.** A test class that a run ran and did not report as a suite is shown by its fully qualified class name, and takes its place by that name among the run's suites.
 - **Runs whose test event log is lost.** The worker's result decides what ran. The consolidated output does not take the outcome of a test from the worker's result.
 - **The human-readable output.** It gives the reasons incomplete, could not start and run stopped beside the outcome, as it does for halt on failure. Where it prints in colour, anything that is not run with the reason could not start or run stopped, and has not failed, is orange. Anything that is not run with the reason halt on failure stays yellow, and anything that has failed stays red. It shows the line of a run that completed without running any of the test classes assigned to its test worker.
 - **The JSON output.** It gives the reasons incomplete, could not start and run stopped.
-- **The documentation.** `mill-plugin/README.md`, `mill-plugin/JSON.md` and `mill-plugin/consolidated.schema.json` describe the three reasons, what each applies to, and where the consolidated output shows a test class that no run ran.
+- **The documentation.** `mill-plugin/README.md`, `mill-plugin/JSON.md` and `mill-plugin/consolidated.schema.json` describe the three reasons, what each applies to, and where the consolidated output shows a test class that no run ran. `mill-plugin/README.md` also describes the failure of a module whose test class no test worker took.
 
 ### Out of scope
 

@@ -181,7 +181,7 @@ The caller records a consolidation through three builders, one for each of the r
   - a fork group failing to lay out, or the failure of a runner that is not a run;
   - a worker's start throwing or its future failing, where no run existed in the worker;
   - a process that ended before any run existed in it. The failure names the process's worker, says that it ended before its run started and holds the output captured from its stdout and stderr (R-097b). Several workers' output would otherwise be mixed on the module's node;
-  - a test class left in Mill's test queue although the module has not failed (R-197). The caller attaches this failure after `workersEnded`, because the reasons of the test classes are not known before;
+  - test classes that are *not run* with the reason *could not start*, where the module has not failed for another reason (R-197);
   - a fatal error (`ARCHITECTURE-DATA-FLOW.md`) or a `LinkageError` that running the module's tests throws. The Mill plugin then ends the module and rethrows the error.
 
 **`RunResultStateBuilder`** records one run:
@@ -208,7 +208,7 @@ The caller records a consolidation through three builders, one for each of the r
 `scalatest/test` reads the state:
 
 - under `--halt-on-failure`, until it has halted, for whether a module `failed`: after each event that can fail a node, after each test worker's end and after the module's end (`ARCHITECTURE-DATA-FLOW.md`; R-185);
-- once a module's workers have ended, or where the module has no test class to run, for whether the module `failed`, whether it `hasTestResult` and whether any of its test classes is *not run* (`ARCHITECTURE-MODULES.md` § Mill plugin, `scalatest/test`);
+- once a module's workers have ended, or where the module has no test class to run, for whether the module `failed`, whether it `hasTestResult` and which of its test classes are *not run*, each with its reason (`ARCHITECTURE-MODULES.md` § Mill plugin, `scalatest/test`);
 - as a module's task ends, for whether the module `failed`, in which case the task fails;
 - where a module's task fails, for whether the module is `complete` and `failed`, which decide where the failure is attached (R-184);
 - where a nested evaluation throws, for the modules that have neither started nor ended (`ARCHITECTURE-DATA-FLOW.md`);

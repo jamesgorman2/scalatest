@@ -171,6 +171,12 @@ Feature: Test classes in the consolidated output
       Then the consolidated output should show a failure of `samples` that names `InvoiceSuite`
       And the consolidated output should show `InvoiceSuite` directly under `samples` as not run, with the reason could not start
 
+    Scenario: S-039 A test class that no test worker took is not named in a failure of a module that has already failed
+      Given a test of `LedgerSuite` in `samples` has failed
+      When the last test worker of `samples` ends normally, leaving `InvoiceSuite` in the queue
+      Then the consolidated output should show `InvoiceSuite` directly under `samples` as not run, with the reason could not start
+      But the consolidated output should not show a failure of `samples` that names `InvoiceSuite`
+
   Rule: A run that ran none of its test classes is shown
 
     Scenario: S-035 A run that completed without running any of its test classes is shown

@@ -238,7 +238,7 @@ Requirements:
 
 - R-137 `scalatest/test` fails if any node has failed.
 - R-178 Where a selected test module gives no test result, no filter argument is given and the module has not failed for another reason, a failure is attached to the module.
-- R-197 Where a selected test module has not failed, and a test class of the module is *not run* with the reason *could not start*, a failure that names each such test class is attached to the module.
+- R-197 Where a selected test module has not failed for another reason, and a test class of the module is *not run* with the reason *could not start*, a failure that names each such test class is attached to the module.
 - R-175 Where every selected test module has the outcome *no tests matched* and no failure is attached to the root, `scalatest/test` fails, naming the filter arguments.
 - R-176 Where every selected test module has the outcome *no tests matched* and no failure is attached to the root, `scalatest/test` does not write any human-readable or JSON output.
 - R-177 Where every selected test module has the outcome *no tests matched* and no failure is attached to the root, `scalatest/test` writes the output it captured, including its runs' output, to Mill's console.
