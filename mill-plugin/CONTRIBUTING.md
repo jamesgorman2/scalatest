@@ -35,7 +35,7 @@ Publish the fork and the library first, as in step 1 of [Publishing](#publishing
 - `plugin.test` has the in-process tests that need no Mill class at run time beyond those below, and the contract tests that write real files.
   - It compiles against `mill-libs`, as the plugin does. A test can therefore call the `String` overload of a method whose `inline` overloads take a Mill or os-lib type.
   - Its run-time classpath has os-lib, at the version Mill uses, but from Mill only `mill-core-api-daemon`, `mill-core-constants` and `mill-moduledefs`. A test of a class that uses any other Mill type compiles, then fails at run time.
-- `plugin.millTest` has the in-process tests that need Mill at run time. Its classpath also has Mill's `mill-core-internal` and `mill-testkit`. It cannot use `plugin.test`'s own test helpers. Its step definitions are in one file per domain concept. It tests:
+- `plugin.millTest` has the tests that call the plugin in the test's own process and need Mill at run time. Many of them start test workers, each in a JVM of its own. Its classpath also has Mill's `mill-core-internal` and `mill-testkit`. It cannot use `plugin.test`'s own test helpers. Its step definitions are in one file per domain concept. It tests:
   - the whole of `scalatest/test`, run by `mill-testkit`'s evaluator over a sample build;
   - `scalatest/test`, run over `InMemoryBuild`, an in-memory build of several modules. Each test sets the order in which the checks, the modules' tests and the test workers run;
   - the classes in `mill.scalatest`;
