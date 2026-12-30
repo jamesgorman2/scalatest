@@ -426,6 +426,35 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
         (module.state.failed, haltOnFirstFailure.hasHalted) shouldBe ((true, false))
       }
     }
+
+    "a fatal error ends the reading of a worker's event log, in which every test succeeded" should {
+      "halt" in {
+        val haltOnFirstFailure = SampleHaltOnFirstFailure.enabled()
+        val suite = new SuiteEventLog("samples.Alpha1", tests = Seq("adds"))
+        val lines = Seq(
+          EventLogs.runStarted,
+          suite.structure,
+          suite.suiteStarting(1),
+          suite.testStarting("adds")(2),
+          suite.testSucceeded("adds")(3),
+          suite.suiteCompleted(4),
+          EventLogs.runEndedCompleted
+        )
+        var eventsToAdd = lines.size
+        val module = new InMemoryJvmTestModule(
+          planOf(1),
+          _ => Seq(Launch.writing(lines.map(_ + "\n").mkString, WorkerExit.WithResult(Vector.empty))),
+          haltOnFirstFailure = haltOnFirstFailure,
+          afterEventAdded = { _ =>
+            eventsToAdd -= 1
+            // An earlier error would leave the run incomplete, which also fails the module.
+            if (eventsToAdd == 0) throw new OutOfMemoryError("Java heap space")
+          }
+        )
+        module.run()
+        (module.state.failed, haltOnFirstFailure.hasHalted) shouldBe ((true, true))
+      }
+    }
   }
 
   "Writing the files of a module's fork groups" when {
