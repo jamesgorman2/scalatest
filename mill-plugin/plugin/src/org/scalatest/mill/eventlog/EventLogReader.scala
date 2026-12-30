@@ -69,9 +69,18 @@ private[mill] final class EventLogReader(
   private def read(): Reading =
     if (awaitEventLogFile()) {
       val run = addRun()
-      Reading(run = Some(run), failure = Try(readInto(run)).failed.toOption)
+      Reading(run = Some(run), failure = failureReadingInto(run))
     } else {
       Reading.nothing
+    }
+
+  // `Try` does not catch a fatal error. The caller would then not get the run, and could not end it.
+  private def failureReadingInto(run: RunResultStateBuilder): Option[Throwable] =
+    try {
+      readInto(run)
+      None
+    } catch {
+      case thrown: Throwable => Some(thrown)
     }
 
   @tailrec
@@ -138,9 +147,8 @@ private[mill] object EventLogReader {
   def threadName(eventLogFile: EventLogFile): String = s"scalatest event log reader: ${eventLogFile.name}"
 
   /**
-   * @param run     the run that was added, or `None` where the event log file never existed or a fatal error stopped the
-   *                reading
-   * @param failure what adding or reading the run threw
+   * @param run     the run that was added, or `None` where the event log file never existed or adding the run threw
+   * @param failure what adding or reading the run threw, which can be a fatal error
    */
   final case class Reading(run: Option[RunResultStateBuilder], failure: Option[Throwable])
 

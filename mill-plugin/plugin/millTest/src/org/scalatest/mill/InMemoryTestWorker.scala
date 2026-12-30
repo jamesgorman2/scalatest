@@ -75,7 +75,7 @@ private[mill] final class InMemoryTestWorker(
   def hasExited: Boolean = exit.isCompleted
 
   def start(beforeFirstTestClass: () => Unit = () => ()): Boolean = {
-    isStarted = isAllowedToStart() && {
+    isStarted = requestStartOrRecordRefusal() && {
       beforeFirstTestClass()
       source.assignBeforeStart()
     }
@@ -87,7 +87,7 @@ private[mill] final class InMemoryTestWorker(
   /** Ends the worker's process before its run starts, as when its JVM does not accept one of its options. */
   def exitBeforeRunStarts(): Unit = endBeforeRunStarts(Success(WorkerExit.WithoutResult))
 
-  /** Fails the launch of the worker after Mill has assigned its first test class, or the whole class list of a batch. */
+  /** Fails the launch of the worker. If it takes its test classes from a queue, it has claimed the first one by then. */
   def failToLaunch(error: Throwable): Unit = endBeforeRunStarts(Failure(error))
 
   def takeNextTestClass(): Boolean = {
@@ -209,7 +209,7 @@ private[mill] final class InMemoryTestWorker(
     exitWith(Success(WorkerExit.WithoutResult))
   }
 
-  private def isAllowedToStart(): Boolean = {
+  private def requestStartOrRecordRefusal(): Boolean = {
     val canStart = threads.locked(requestStart).getOrElse(throw new IllegalStateException(s"$directory has no launched worker"))
     require(!hasStarted && !hasExited, s"the worker of $directory has already been started")
     wasRefusedStart = !canStart()
@@ -217,7 +217,7 @@ private[mill] final class InMemoryTestWorker(
   }
 
   private def endBeforeRunStarts(end: Try[WorkerExit]): Unit = {
-    val isAssigned = isAllowedToStart() && source.assignBeforeStart()
+    val isAssigned = requestStartOrRecordRefusal() && source.assignBeforeStart()
     require(isAssigned, s"the worker of $directory cannot start")
     exitWith(end)
   }

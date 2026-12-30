@@ -28,6 +28,9 @@ final class ModuleTestClassesSpec extends AnyWordSpec with should.Matchers {
       "not list a test class that a run started on, even if another worker that was assigned it died" in {
         reasonsListed(moduleOf(completed.copy(ran = Set(ledger)), died)) shouldBe empty
       }
+      "not list a test class that a run started on, even if another run halted and recorded it as not run" in {
+        reasonsListed(moduleOf(completed.copy(ran = Set(ledger)), halted), halted = true) shouldBe empty
+      }
       "not list a test class that a run reported as a suite, even if another worker that was assigned it died" in {
         reasonsListed(moduleOf(completed.copy(reportedAsSuites = Set(ledger)), died)) shouldBe empty
       }

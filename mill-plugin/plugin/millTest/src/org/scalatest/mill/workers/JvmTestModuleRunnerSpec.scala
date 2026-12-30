@@ -33,6 +33,11 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
 
   private val completedRunWithNoSuite: Launch = Launch.writing(EventLogs.completedRun, WorkerExit.WithResult)
 
+  private val runWhoseEventLogThrowsALinkageErrorOnOpen: Launch = { file =>
+    file.throwOnOpen(new LinkageError("a class cannot be loaded"))
+    completedRunWithNoSuite(file)
+  }
+
   private val runWithAbortedSuite: String = {
     val suite = new SuiteEventLog("samples.Alpha1", tests = Nil)
     Seq(EventLogs.runStarted, suite.structure, suite.suiteStarting(1), suite.suiteAborted("beforeAll failed")(2), EventLogs.runEndedCompleted)
@@ -328,6 +333,15 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
+    "opening a worker's event log throws a LinkageError" should {
+      "have only the failure to read the event log, on the worker's run" in {
+        val module = withWorkerPerForkGroup(runWhoseEventLogThrowsALinkageErrorOnOpen)
+        failuresOnceRun(module) shouldBe empty
+        module.state.runs.map(_.failures) shouldBe
+          Seq(Seq("Could not read the event log of worker 0 of fork group 0: java.lang.LinkageError: a class cannot be loaded"))
+      }
+    }
+
     "one of its workers ran outside the capture of its output" should {
       "have only the worker's failure, on the worker's run" in {
         val module = new InMemoryJvmTestModule(planOf(1), _ => Seq(completedRunWithNoSuite), workerCaptured = false)
@@ -359,6 +373,22 @@ final class JvmTestModuleRunnerSpec extends AnyWordSpec with should.Matchers {
         val module = new InMemoryJvmTestModule(planOf(1), _ => Seq(completedRunWithNoSuite), haltOnFirstFailure = haltOnFirstFailure)
         module.run()
         (module.state.failed, haltOnFirstFailure.hasHalted) shouldBe ((true, true))
+      }
+    }
+
+    "opening a worker's event log throws a LinkageError" should {
+      "give the worker's test class the reason could not start, and a test class that no worker took the reason halt on failure" in {
+        val work = Seq("samples.Alpha1", "samples.Beta1").zipWithIndex.map { (testClass, position) =>
+          forkGroupAt(position).copy(testClasses = Seq(TestClassName(testClass)))
+        }
+        val module = new InMemoryJvmTestModule(
+          Right(WorkPlan(work)),
+          _ => Seq(runWhoseEventLogThrowsALinkageErrorOnOpen),
+          haltOnFirstFailure = SampleHaltOnFirstFailure.enabled()
+        )
+        module.run()
+        module.state.testClassesNotRun.map(testClass => (testClass.className.value, testClass.reason)) shouldBe
+          Seq(("samples.Alpha1", NotRunReason.CouldNotStart), ("samples.Beta1", NotRunReason.HaltOnFailure))
       }
     }
 

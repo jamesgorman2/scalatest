@@ -331,17 +331,19 @@ final class ModuleResultStateBuilderSpec extends AnyWordSpec with should.Matcher
         module.workersEnded(halted = false)
         consolidation.state.coreTest.testClassesNotRun shouldBe classes("samples.StackSuite").map(TestClassNotRun(_, NotRunReason.RunStopped))
       }
-      "list a test class as halt on failure if its run recorded it as not run" in {
+      "list as halt on failure each test class that its run recorded as not run" in {
         val consolidation = started()
         val module = consolidation.module(core)
-        module.addTestClasses(classes("samples.StackSuite"))
-        addEndedRunOfCore(consolidation, assigned = classes("samples.StackSuite"))(
+        val testClasses = classes("samples.QueueSuite", "samples.StackSuite")
+        module.addTestClasses(testClasses)
+        addEndedRunOfCore(consolidation, assigned = testClasses)(
           """|run halted on failure
+             |test class "samples.QueueSuite" not run
              |test class "samples.StackSuite" not run
              |run: RunStopped"""
         )
         module.workersEnded(halted = true)
-        consolidation.state.coreTest.testClassesNotRun shouldBe classes("samples.StackSuite").map(TestClassNotRun(_, NotRunReason.HaltOnFailure))
+        consolidation.state.coreTest.testClassesNotRun shouldBe testClasses.map(TestClassNotRun(_, NotRunReason.HaltOnFailure))
       }
       "list a test class as could not start if its run reported that it completed, but its worker did not write its result" in {
         val consolidation = started()

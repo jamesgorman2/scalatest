@@ -15,6 +15,7 @@ private[mill] final class InMemoryEventLogFile private (opensThatFail: Int) exte
   private val content = new ByteArrayOutputStream
   private var written = false
   private val failedOpens = new AtomicLong(0)
+  private var thrownOnOpen = Option.empty[Throwable]
 
   def exists: Boolean = synchronized(written)
 
@@ -26,11 +27,15 @@ private[mill] final class InMemoryEventLogFile private (opensThatFail: Int) exte
       written = true
     }
 
-  def open(): EventLogInput =
+  def throwOnOpen(thrown: Throwable): Unit = synchronized { thrownOnOpen = Some(thrown) }
+
+  def open(): EventLogInput = {
+    synchronized(thrownOnOpen).foreach(throw _)
     if (failedOpens.getAndIncrement() < opensThatFail)
       throw new FileNotFoundException(s"$name (The process cannot access the file because it is being used by another process)")
     else
       new Input
+  }
 
   private def bytesFrom(offset: Int): Array[Byte] = synchronized(content.toByteArray.drop(offset))
 

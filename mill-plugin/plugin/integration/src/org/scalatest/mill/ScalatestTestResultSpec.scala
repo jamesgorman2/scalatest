@@ -49,8 +49,7 @@ final class ScalatestTestResultSpec extends AnyFeatureSpec with GivenWhenThen wi
   Feature("A stop that a test requests stops its whole run") {
 
     Scenario("After a test stops the run, the run's later suite does not run", AreaTag.HumanReadable) {
-      Given("QuitSuite, whose one test \"quits\" requests that the run stop")
-      And("CeaseSuite, whose one test \"ceases\" requests that the run stop")
+      Given("QuitSuite and CeaseSuite each have one test, which requests that the run stop")
       And("both suites go to one run")
       When("mill scalatest/test core.test is invoked")
       val result = runInSharedResultBuildWithStopperHoldingSuite { build =>
@@ -58,12 +57,12 @@ final class ScalatestTestResultSpec extends AnyFeatureSpec with GivenWhenThen wi
         build.addToTestModule("def testParallelism = false")
       }
 
-      Then("the human-readable output shows the test of only one of the two suites")
+      Then("the human-readable output should show the test of only one of the two suites")
       withClue(result.debugString) {
         result.treeLines.map(_.trim).count(Set("- quits", "- ceases")) shouldBe 1
       }
 
-      And("the human-readable output shows the other suite as not run, with the reason run stopped")
+      And("the human-readable output should show the other suite as not run, with the reason run stopped")
       withClue(result.debugString) {
         val otherSuite = if (result.treeLines.map(_.trim).contains("- quits")) "samples.CeaseSuite" else "samples.QuitSuite"
         result.treeLines.map(_.trim) should contain(s"$otherSuite *** NOT RUN *** (run stopped)")

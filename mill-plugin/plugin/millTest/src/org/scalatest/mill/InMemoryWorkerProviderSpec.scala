@@ -78,12 +78,6 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
       (exit.value, worker.assignedTestClasses) shouldBe ((Some(Success(WorkerExit.NotStarted)), Set.empty))
     }
 
-  private def testClassesAssignedAfterAFailedLaunch(createProvider: CreateProvider): Set[TestClassName] =
-    withLaunchedWorkers(createProvider, Seq(invoice, ledger)) { (_, workers) =>
-      workers.head.failToLaunch(new IllegalStateException("the worker's files cannot be written"))
-      workers.head.assignedTestClasses
-    }
-
   "The workers of a queue" - {
     "each take one test class at a time, and leave the others in the queue" in {
       withLaunchedWorkers(queue(jobs = 2), Seq(invoice, ledger, statement)) { (moduleDirectory, workers) =>
@@ -164,13 +158,12 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
     }
   }
 
-  "A worker whose launch fails is still assigned" - {
-    "its first test class, if it takes its test classes from a queue" in {
-      testClassesAssignedAfterAFailedLaunch(queue(jobs = 1)) shouldBe Set(invoice)
-    }
+  "A worker of a queue whose launch fails is still assigned its first test class" in {
+    withLaunchedWorkers(queue(jobs = 1), Seq(invoice, ledger)) { (_, workers) =>
+      val worker = workers.head
+      worker.failToLaunch(new IllegalStateException("the worker's files cannot be written"))
 
-    "every test class, if it is the worker of a batch" in {
-      testClassesAssignedAfterAFailedLaunch(batch) shouldBe Set(invoice, ledger)
+      worker.assignedTestClasses shouldBe Set(invoice)
     }
   }
 

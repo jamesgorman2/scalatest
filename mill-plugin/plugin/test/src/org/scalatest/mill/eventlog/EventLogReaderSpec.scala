@@ -26,12 +26,6 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers with Tim
 
   private implicit val signaler: Signaler = ThreadSignaler
 
-  private final class EventLogFileThatThrowsOnOpen(thrown: Throwable) extends EventLogFile {
-    val name: String = "event log file that throws on open"
-    def exists: Boolean = true
-    def open(): EventLogInput = throw thrown
-  }
-
   private final class ReaderFixture(eventLogFile: EventLogFile) {
     private val consolidationUnderTest = new ConsolidationUnderTest
     private val module = consolidationUnderTest.module(ModuleName("core.test"))
@@ -178,7 +172,9 @@ final class EventLogReaderSpec extends AnyWordSpec with should.Matchers with Tim
 
     "opening the event log file throws a fatal error" should {
       def readingOnceOpeningThrew(): EventLogReader.Reading = {
-        val fixture = new ReaderFixture(new EventLogFileThatThrowsOnOpen(new LinkageError("a class cannot be loaded")))
+        val file = InMemoryEventLogFile.holding(completedRun)
+        file.throwOnOpen(new LinkageError("a class cannot be loaded"))
+        val fixture = new ReaderFixture(file)
         fixture.reader.start()
         fixture.awaitEnd()
       }

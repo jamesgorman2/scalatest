@@ -96,10 +96,9 @@ final class TestClassesInTheConsolidatedOutputSpec extends AnyFeatureSpec with G
   private def outcomesDirectlyBelow(module: JsonOutputNode, testClass: InMemoryTestClass): Seq[(Option[String], Option[String])] =
     module.suiteNodesDirectlyBelow(testClass.name).map(node => (node.outcome, node.reason))
 
-  /** The worker finishes the test class that it is running before it takes the next one. */
   private def takeNextTestClassAfterFinishing(worker: InMemoryTestWorker): Unit = {
     worker.finishTestClass()
-    worker.takeNextTestClass()
+    if (!worker.takeNextTestClass()) fail(s"no test class was left for the worker of ${ worker.directory } to take")
   }
 
   private def stopRunDuringTestClass(worker: InMemoryTestWorker): Unit = {

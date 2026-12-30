@@ -30,7 +30,12 @@ final class InMemoryWorkerEventLogSpec extends AnyFreeSpec with should.Matchers 
     val consolidation = SelectedModulesConsolidation.start(Nil)
     val module = consolidation.module(ModuleName("core.test"))
     val eventLog = new InMemoryWorkerEventLog(new InMemoryBuildThreads)
-    def suitesRecorded: Seq[String] = consolidation.state.modules.flatMap(_.runs).flatMap(_.suites).map(_.name)
+    def suitesRecorded: Seq[String] =
+      for {
+        moduleState <- consolidation.state.modules
+        run <- moduleState.runs
+        suite <- run.suites
+      } yield suite.name
 
     readerFailureAfter(eventLog, () => module.addRun(None)) {
       eventLog.write(EventLogs.runStarted)
