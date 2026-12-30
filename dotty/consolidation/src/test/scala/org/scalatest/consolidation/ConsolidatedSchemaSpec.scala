@@ -5,7 +5,7 @@ import org.scalatest.consolidation.testresults.state.ConsolidatedTestResultState
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
-final class ConsolidatedSchemaSpec extends AnyWordSpec with should.Matchers with ConsolidatedRuns with JsonOutputs {
+final class ConsolidatedSchemaSpec extends AnyWordSpec with should.Matchers {
 
   private def jsonOutputWithModule(moduleNode: String): String =
     s"""{"kind":"root","scalaTestVersion":"${ConsolidatedTestResultState.scalaTestVersion}","buildTool":{"name":"Mill","version":"1.3.1"},"moduleSelectors":[],"failed":false,"startedAt":1000,"endedAt":2000,"duration":1000,"contents":[$moduleNode]}"""

@@ -10,7 +10,7 @@ import org.scalatest.events.TestRunPart
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
-final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with UnfinishedLedgerRuns with JsonOutputs {
+final class JsonOutputNodesSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with LedgerRunsThatDidNotComplete with JsonOutputs {
 
   private def rowSuiteRunning(eventLinesBetweenSuiteStartAndCompletion: String*): String =
     completedRunOf("run: RunStarting", eventLogOfSuite("RowSuite", addsTest, eventLinesBetweenSuiteStartAndCompletion*), "run: RunCompleted")

@@ -210,6 +210,12 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
        |suite "InnerSuite" #1: SuiteCompleted
        |suite "TwinSuites": SuiteCompleted"""
 
+  private val innerSuiteRegisteredAtTheTopLevel: String =
+    """|structure
+       |  suite "InnerSuite", class "samples.InnerSuite"
+       |    scope "A Stack", label "A Stack"
+       |      test "pops", label "- pops""""
+
   private val unevenSuitesRunAtOnePlace: String =
     """|structure
        |  suite "UnevenSuites", class "samples.UnevenSuites"
@@ -923,6 +929,13 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
       }
       "not abort the run that completed" in {
         stateOfEndedRunGiven(twinSuitesRunAtOnePlace, runCompletes).onlyRunOfCoreTest.outcome shouldBe None
+      }
+    }
+
+    "a suite runs nested in another suite, and the run then starts on that suite's own test class but reports no event of it" should {
+      "keep the suite at the top level, without the test" in {
+        stateOfEndedRunGiven(twinSuitesRunAtOnePlace, innerSuiteRegisteredAtTheTopLevel).outline shouldBe
+          Vector("InnerSuite", "TwinSuites", "  InnerSuite", "    A Stack", "      pops")
       }
     }
 

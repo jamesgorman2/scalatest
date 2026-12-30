@@ -20,7 +20,6 @@ private[state] final case class NodeWithoutClosingEvent(
   topLevelSuite: TopLevelSuiteInRun
 ) {
 
-  /** Empty if the node's run is still open, unless the node is an ignored test. */
   def outcome: Option[NodeResultState] =
     if (ignoredWithoutEvent)
       Some(NodeResultState.Ignored)
@@ -58,7 +57,6 @@ private[state] final case class TopLevelSuiteInRun(
   runEnding: Option[RunOutcome]
 ) {
 
-  /** True if the suite had not ended, and its run has not ended or ended without reporting that it completed or stopped. */
   def wasCutShort: Boolean = !ended && (runStatus == RunStatus.NotEnded || !(runCompleted || runStopped))
 
   def runStoppedDuringItsTestClassOrBeforeItEnded: Boolean = runStopped && (isOfLastTestClass || !ended)

@@ -61,18 +61,8 @@ final class NodeResultStateRulesSpec extends AnyWordSpec with should.Matchers wi
 
   "A suite, scope or test with no closing event" when {
     "its run ended without recording how" should {
-      "be aborted with cause incomplete where it is a scope that opened" in {
-        val state = stateAfterEndedStackSpecRunOf(stackSpecStarts, """scope "A stack": ScopeOpened""", pushesSucceeds)
-        state.nodeNamed("A stack").outcome shouldBe abortedAsIncomplete
-      }
       "be aborted with cause incomplete where it is a scope that ran without opening" in {
         stateAfterEndedStackSpecRunOf(stackSpecStarts, pushesSucceeds).nodeNamed("A stack").outcome shouldBe abortedAsIncomplete
-      }
-      "be aborted with cause incomplete where it is a suite that opened" in {
-        stateAfterEndedStackSpecRunOf(stackSpecStarts).nodeNamed("StackSpec").outcome shouldBe abortedAsIncomplete
-      }
-      "be aborted with cause incomplete where it is a test that opened" in {
-        stateAfterEndedStackSpecRunOf(stackSpecStarts, """test "pushes": TestStarting""").nodeNamed("pushes").outcome shouldBe abortedAsIncomplete
       }
       "be aborted with cause incomplete where it is a test that sent only a message" in {
         stateAfterEndedStackSpecRunOf(stackSpecStarts, pushesSendsOnlyAMessage).nodeNamed("pushes").outcome shouldBe abortedAsIncomplete

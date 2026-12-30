@@ -6,13 +6,13 @@ import org.scalatest.events.RunOutcome
 import org.scalatest.events.TestClassName
 
 /**
- * States of the module `samples`, each after its only run ended early. The module's test classes are `LedgerSuite` and
- * `InvoiceSuite`, and the run did not start on `InvoiceSuite`. In `LedgerSuite`:
+ * States of the module `samples`, each with one run of `LedgerSuite`, which did not complete. If the run ended, the
+ * module also has the test class `InvoiceSuite`, which the run did not start on. In `LedgerSuite`:
  *
  *  - the test "exits" ran, and has no closing event;
  *  - the test "closes", the scope "at the end of the year" and the nested suite `AuditSuite` never started.
  */
-private[consolidation] trait UnfinishedLedgerRuns extends ConsolidatedRuns { this: Assertions =>
+private[consolidation] trait LedgerRunsThatDidNotComplete extends ConsolidatedRuns { this: Assertions =>
 
   private val samples: ModuleName = ModuleName("samples")
 

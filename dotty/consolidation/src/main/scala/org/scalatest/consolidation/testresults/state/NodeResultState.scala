@@ -82,7 +82,10 @@ object NodeResultState {
     /** A suite, scope or test ran, but has no closing event. Its run, its module or the consolidation has ended. */
     case Incomplete
 
-    /** A suite, scope or test never ran, although no failure, stop or halt kept it from starting: its own suite skipped it. */
+    /**
+     * A suite, scope or test never ran because its own suite skipped it, not because a failure, a stop or
+     * `--halt-on-failure` kept it from starting.
+     */
     case NotRun
 
     /** The run's event stream does not record how the run ended, such as when the run's process dies. */

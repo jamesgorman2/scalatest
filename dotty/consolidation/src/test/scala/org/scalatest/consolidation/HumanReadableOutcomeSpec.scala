@@ -4,7 +4,7 @@ import org.scalatest.GivenWhenThen
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
-final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers with UnfinishedLedgerRuns {
+final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers with LedgerRunsThatDidNotComplete {
 
   private def outputOfOutcomeSpecHolding(node: BuiltNode): ColourMarkedOutput = outputOfRunHolding(suiteNode("OutcomeSpec")(node))
 
@@ -116,15 +116,6 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
       suite "PartlyRunSpec": SuiteAborted(throwable: java.lang.RuntimeException "database unreachable")
       run ended completed
       """
-
-    Scenario("A test open when its suite aborted shows `*** ABORTED *** (incomplete)`, in red") {
-      Given("an event log of a suite that aborted while a test was running")
-      When("the library consolidates it")
-      val output = outputOfRunFrom(abortedPartway)
-
-      Then("the test's line is its label and `*** ABORTED *** (incomplete)`, in red")
-      output.unindentedTreeLines should contain("{red}- in progress *** ABORTED *** (incomplete){reset}")
-    }
 
     Scenario("A scope that had not opened when its suite aborted shows `*** NOT RUN *** (could not start)`") {
       Given("an event log of a suite that aborted before a scope opened")

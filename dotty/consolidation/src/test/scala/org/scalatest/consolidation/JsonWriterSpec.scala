@@ -505,6 +505,15 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
       }
     }
 
+    "it never started in a suite that completed" should {
+      "have the outcome aborted and the reason notRun, which the schema accepts" in {
+        val json = jsonOutputOfEndedState(builtModule(Vector(runHolding(suiteNode("RowSuite")(testNode("adds", BuiltExecution.notRun))))))
+        json.schemaValidRoot
+        val adds = json.node(NodeKind.Test, "adds")
+        (adds("outcome"), adds("reason")) shouldBe ((text("aborted"), text("notRun")))
+      }
+    }
+
     "its closing event carries no duration" should {
       "have no duration, though it has both times" in {
         val adds = addsOfRowSuite(BuiltExecution.succeeded.openedAt(100L).closedWithoutDurationAt(110L))

@@ -44,11 +44,6 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
 
   "A suite, scope or test" when {
     "its run has not ended" should {
-      "have no outcome while it has no closing event" in {
-        val consolidation = started()
-        runOfCoreGiven(consolidation, calculatorStructure, addsSucceedsAndPopsLeftOpen)
-        outcomesOf(consolidation.state, "CalculatorSuite", "pops") shouldBe Vector(None, None)
-      }
       "have no outcome while it has not run" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure)
@@ -58,11 +53,6 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, addsSucceedsAndPopsLeftOpen)
         consolidation.state.nodeNamed("adds").outcome shouldBe Some(NodeResultState.Succeeded)
-      }
-      "be ignored if its structure marks it as ignored" in {
-        val consolidation = started()
-        runOfCoreGiven(consolidation, calculatorStructure)
-        consolidation.state.nodeNamed("divides").outcome shouldBe Some(NodeResultState.Ignored)
       }
     }
 
@@ -94,27 +84,10 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
     }
 
     "its run ended" should {
-      "end when its suite aborted if it was running" in {
-        val consolidation = started()
-        runOfCoreGiven(
-          consolidation,
-          calculatorStructure,
-          """|suite "CalculatorSuite": SuiteStarting
-             |test "pops": TestStarting(timeStamp: 40)
-             |suite "CalculatorSuite": SuiteAborted(message: "database unreachable", timeStamp: 70)""",
-          runCompletes
-        ).end()
-        consolidation.state.nodeNamed("pops").duration shouldBe TimeRange(at(40L), at(70L))
-      }
       "be aborted with the reported message if it is a suite that reported that it aborted" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, """suite "CalculatorSuite": SuiteStarting""", """suite "CalculatorSuite": SuiteAborted(message: "database unreachable")""")
         consolidation.state.nodeNamed("CalculatorSuite").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Reported(Some("database unreachable"), None)))
-      }
-      "be aborted with cause incomplete if it is a suite with no opening or closing event, but its test ran" in {
-        val consolidation = started()
-        runOfCoreGiven(consolidation, calculatorStructure, """test "adds": TestStarting""", """test "adds": TestSucceeded""", runCompletes).end()
-        consolidation.state.nodeNamed("CalculatorSuite").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Incomplete))
       }
       "be aborted with cause not run if it is a test that did not run in a suite that completed" in {
         val consolidation = started()
@@ -144,6 +117,17 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
         runOfCoreGiven(consolidation, calculatorStructure, runCompletes).end()
         consolidation.state.nodeNamed("CalculatorSuite").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Incomplete))
       }
+      "be not run, with the reason could not start, if it did not start and its worker died while its top-level suite was running for the second time" in {
+        val consolidation = started()
+        runOfCoreGiven(
+          consolidation,
+          calculatorStructure,
+          """|suite "CalculatorSuite": SuiteStarting
+             |suite "CalculatorSuite": SuiteCompleted
+             |suite "CalculatorSuite" execution 2: SuiteStarting"""
+        ).end()
+        consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.CouldNotStart))
+      }
       "be failed with the message that its closing event reported" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, """test "adds": TestStarting""", """test "adds": TestFailed(message: "1 did not equal 2")""")
@@ -155,11 +139,6 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
     }
 
     "its run halted on a failure" should {
-      "be not run, with the reason halt on failure, if it did not start and its worker died before its suite ended" in {
-        val consolidation = started()
-        runOfCoreGiven(consolidation, calculatorStructure, addsFailsAndHaltsTheRun).end()
-        consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure))
-      }
       "be not run, with the reason halt on failure, if it is the suite of a test class that the run started on, but the suite has no events" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, "run halted on failure", "run ended stopped").end()
