@@ -384,7 +384,7 @@ In this list, *it* is the module, test class, suite, scope or test that shows th
   - its run aborted before reaching it;
   - its module failed before it started a test worker.
 
-  Very rarely, a test class has this reason although the output does not show a failure that explains it. This means that the module's test workers ended normally, but none of them ran the test class. `scalatest/test` can then succeed.
+  Very rarely, a test class has this reason although the output does not show a failure that explains it. This means that no test worker took the test class from Mill's test queue (§ How each module runs). `scalatest/test` can then succeed.
 - *Run stopped* means that it never ran, because its run stopped before reaching it, such as after a stop request through ScalaTest's `Stopper` (§ Human-readable output).
 - *Halt on failure* means that it never ran, because of `--halt-on-failure` (§ Halting on failure).
 - `*** NOT RUN ***` with no reason in parentheses means that its own suite skipped it, such as a suite that overrides `runTests` and does not run all its tests.
