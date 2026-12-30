@@ -12,7 +12,7 @@ import org.scalatest.events.TestEventLogDecoder
 import org.scalatest.events.TestEventLogEvent
 import org.scalatest.freespec.AnyFreeSpec
 import org.scalatest.matchers.should
-import org.scalatest.mill.LedgerSuites.*
+import org.scalatest.mill.RunnableTestClasses.*
 import org.scalatest.mill.output.RunnerOutputCapture
 import org.scalatest.mill.workers.ForkGroupLabel
 import org.scalatest.mill.workers.ForkGroupWork
@@ -20,6 +20,7 @@ import org.scalatest.mill.workers.ScalaTestWorker
 import org.scalatest.mill.workers.WorkerExit
 import scala.concurrent.Await
 import scala.concurrent.Future
+import scala.concurrent.Promise
 import scala.concurrent.duration.DurationInt
 
 final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
@@ -60,10 +61,10 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
       val worker = workers.head
       val output = new RunnerOutputCapture(StandardCharsets.UTF_8)
       val reader = worker.eventLog.newReader(() => module.addRun(Some(Worker(ForkGroup.at(0), WorkerIndex(0)))), hasExited = () => worker.hasExited)
-      var exit = Option.empty[Future[WorkerExit]]
+      val exit = Promise[WorkerExit]()
       ScalaTestWorker.start(module, worker.worker, reader, output, () => worker.assignedTestClasses, canStart = () => true) { requestStart =>
         val launched = worker.launch(directory / "event-log.jsonl", output, requestStart)
-        exit = Some(launched)
+        exit.completeWith(launched)
         launched
       }
       try {
@@ -71,7 +72,7 @@ final class InMemoryTestWorkerSpec extends AnyFreeSpec with should.Matchers {
         worker.startNextTestClass()
         steps(worker)
         worker.runToEnd()
-        EndedWorker(worker.eventLog.lines, exit.get)
+        EndedWorker(worker.eventLog.lines, exit.future)
       } finally {
         if (!worker.hasExited) worker.exitNow()
       }

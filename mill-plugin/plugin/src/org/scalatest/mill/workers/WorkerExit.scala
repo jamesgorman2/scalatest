@@ -11,7 +11,6 @@ private[mill] enum WorkerExit {
 
   def startedProcess: Boolean = this != NotStarted
 
-  /** The entries of the worker's result, or `None` if the worker did not write one. */
   def result: Option[Vector[WorkerResultEntry]] =
     this match {
       case WithResult(entries) => Some(entries)

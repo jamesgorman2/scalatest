@@ -13,7 +13,7 @@ import org.scalatest.events.TestName
 import org.scalatest.funspec.AnyFunSpec
 
 /** Test classes that both ScalaTest's `Framework` and an in-memory test worker can run. */
-private[mill] object LedgerSuites {
+private[mill] object RunnableTestClasses {
 
   val opens: TestName = TestName("opens the ledger")
 

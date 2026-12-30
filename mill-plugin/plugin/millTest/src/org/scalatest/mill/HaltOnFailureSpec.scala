@@ -296,7 +296,7 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
       Seq[(String, InMemoryTestWorker => Unit, InMemoryTestWorker => Unit)](
         ("the test worker dies before its run starts on `core.StatementSpec`", _ => (), _.die()),
         (
-          "the run does not start on `core.StatementSpec`, as its test event log is lost during `core.LedgerSpec`",
+          "the run does not start on `core.StatementSpec`, as its test event log ends early during `core.LedgerSpec`",
           _.stopRecording(),
           _.startNextTestClass()
         )
@@ -305,8 +305,8 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
           InMemoryBuild.within(coreTestRunning(testClasses(ledger, statement)*), apiTest, webTest) { build =>
             givenTheBackground(build)
 
-            // A test worker takes a test class only after it has finished the one before, so a log that is lost during
-            // `core.LedgerSpec` is lost before this step.
+            // A test worker takes a test class only after it has finished the one before, so a log that ends early during
+            // `core.LedgerSpec` ends before this step.
             Given("the test worker of `core.test` has taken the test class `core.StatementSpec`")
             val worker = build.startFirstTestClass(coreTest.name)
             duringTheLedger(worker)

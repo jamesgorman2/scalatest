@@ -102,9 +102,9 @@ One run's own state, including how the run ended, and its top-level suites. Besi
 
 A run's *closing event* is its first `RunCompleted`, `RunStopped` or `RunAborted`. A later one changes nothing. The run's event stream records how the run ended by the closing event or, where there is none, by the `runEnded` item of its test event log.
 
-A *test worker's result* is the record of the worker's tests that the worker writes for Mill as it ends normally. It names each test that reported an outcome, with its test class, and the test class of each suite that aborted. A worker whose JVM dies writes none.
+A *test worker's result* is the record of the worker's tests that the worker writes for Mill as it ends normally. It identifies each test that reported an outcome by its test class, its name and, for a test of a nested suite, that suite's `suiteId`. It identifies each suite that aborted by its test class. Where these fit several tests, it names all of them. A worker whose JVM dies writes none.
 
-A run's test event log is *lost* if it ends early although the run's test worker goes on and writes its result. A run *ran* a test class if its test event log reports that it started on the class, or if that log is lost and the test worker's result names the class.
+Nothing is read from a run's test event log after the first error in reading it, as where the log cannot be opened or one of its lines cannot be decoded. To decide what the output shows, an event or other item that is not read counts as one that the run did not report. A run's test event log is *lost* if the run's test worker writes its result, but nothing read from the log says how the run ended. A run *ran* a test class if its test event log reports that it started on the class, or if that log is lost and the test worker's result names the class.
 
 - `kind` — string, always `run`.
 - `number` — integer, at least 1: the run's number, unique within its module and counted from 1. Runs given a worker are numbered by fork group, then by the worker's index within its fork group.

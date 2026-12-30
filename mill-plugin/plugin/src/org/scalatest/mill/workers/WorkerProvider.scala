@@ -174,7 +174,6 @@ private[mill] object WorkerProvider {
     moduleArguments ++ RunnerArgument.forEventLogFile(eventLogFile.toNIO) ++ haltArguments
   }
 
-  /** Converts an entry of a worker's result from the form in which Mill gives it. */
   def entryOf(result: TestResult): WorkerResultEntry = WorkerResultEntry(TestClassName(result.fullyQualifiedName), result.selector)
 
   // Mill 1.3.1 gives a failure only for a process that exited without writing its `out.json`. The consolidation, not

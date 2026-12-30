@@ -7,7 +7,18 @@ import scala.concurrent.ExecutionContext
 import scala.concurrent.Future
 import scala.concurrent.duration.Duration
 
-private[mill] final class RecordingFork(shouldRunBodies: Boolean = false) extends TaskCtx.Fork.Api {
+/** What becomes of a job that is forked in a `RecordingFork`. */
+private[mill] enum ForkedJob {
+  case Fails
+  case RunsItsBody
+  /**
+   * The body does not run. The job ends when `result` does, on a thread of its own, and gives the same value. That value must
+   * have the type of the body's.
+   */
+  case EndsWith(result: Future[Any])
+}
+
+private[mill] final class RecordingFork(job: ForkedJob = ForkedJob.Fails) extends TaskCtx.Fork.Api {
 
   @volatile var forkedDirectories: Vector[os.Path] = Vector.empty
 
@@ -19,9 +30,10 @@ private[mill] final class RecordingFork(shouldRunBodies: Boolean = false) extend
 
   def async[T](dest: os.Path, key: String, message: String, priority: Int)(t: Logger => T)(using ctx: TaskCtx): Future[T] = {
     forkedDirectories :+= dest
-    if (shouldRunBodies)
-      Future(t(ctx.log))(using ExecutionContext.global)
-    else
-      Future.failed(new IllegalStateException(s"the body forked in $dest does not run"))
+    job match {
+      case ForkedJob.Fails => Future.failed(new IllegalStateException(s"the body forked in $dest does not run"))
+      case ForkedJob.RunsItsBody => Future(t(ctx.log))(using ExecutionContext.global)
+      case ForkedJob.EndsWith(result) => result.map(_.asInstanceOf[T])(using ExecutionContext.global)
+    }
   }
 }
