@@ -25,6 +25,7 @@ import org.scalatest.events.IndentedText
 import org.scalatest.tools.AnsiColor
 import org.scalatest.tools.AnsiCyan
 import org.scalatest.tools.AnsiGreen
+import org.scalatest.tools.AnsiOrange
 import org.scalatest.tools.AnsiRed
 import org.scalatest.tools.AnsiYellow
 import org.scalatest.tools.StringReporter
@@ -104,6 +105,8 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
   private def notRunText(text: String, reason: NotRunReason): String = {
     val note = reason match {
       case NotRunReason.HaltOnFailure => "*** NOT RUN *** (halt on failure)"
+      case NotRunReason.CouldNotStart => "*** NOT RUN *** (could not start)"
+      case NotRunReason.RunStopped => "*** NOT RUN *** (run stopped)"
       case NotRunReason.Other => "*** NOT RUN ***"
     }
     Resources.specTextAndNote(text, note)
@@ -112,6 +115,7 @@ private[consolidation] final class HumanReadableOutput(consolidation: Consolidat
   private def notRunColour(reason: NotRunReason): AnsiColor =
     reason match {
       case NotRunReason.HaltOnFailure => AnsiYellow
+      case NotRunReason.CouldNotStart | NotRunReason.RunStopped => AnsiOrange
       case NotRunReason.Other => AnsiRed
     }
 

@@ -27,6 +27,10 @@ private[scalatest] case object AnsiCyan extends AnsiColor {
 private[scalatest] case object AnsiYellow extends AnsiColor {
   val code: String =  "\u001b[33m"
 }
+private[scalatest] case object AnsiOrange extends AnsiColor {
+  // The basic palette, which the other colours use, has no orange, so this is from the 256-colour palette.
+  val code: String =  "\u001b[38;5;208m"
+}
 private[scalatest] case object AnsiRed extends AnsiColor {
   val code: String =  "\u001b[31m"
 }

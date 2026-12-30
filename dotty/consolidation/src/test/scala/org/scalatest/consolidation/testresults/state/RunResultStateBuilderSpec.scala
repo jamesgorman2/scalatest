@@ -4,7 +4,8 @@ import java.lang.ref.{ Reference, WeakReference }
 import java.time.Duration
 import java.time.Instant
 import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
-import org.scalatest.events.{ TestClassName, TestEvent, TestEventLogEvent }
+import org.scalatest.consolidation.RunEvent
+import org.scalatest.events.{ TestClassName, TestEvent, TestEventLogEvent, TestRunBuilder, TestRunPart }
 import org.scalatest.matchers.should
 import org.scalatest.wordspec.AnyWordSpec
 
@@ -299,6 +300,21 @@ final class RunResultStateBuilderSpec extends AnyWordSpec with should.Matchers w
         val consolidation = started()
         val run = runOfCoreGiven(consolidation, calculatorStructure)
         run.addAssigned(Vector(TestClassName("samples.StackSuite"), TestClassName("samples.CalculatorSuite")))
+        consolidation.state.onlyRunOfCoreTest.ranNoneOfItsAssignedTestClasses shouldBe false
+      }
+      "have run some of them if it started on one of them and reported no suite" in {
+        val consolidation = started()
+        val run = runOfCoreGiven(consolidation, """test class "samples.StackSuite" starting""")
+        run.addAssigned(Vector(TestClassName("samples.StackSuite")))
+        consolidation.state.onlyRunOfCoreTest.ranNoneOfItsAssignedTestClasses shouldBe false
+      }
+      "have run some of them if a suite was built from one of them, even without a report that the run started on it" in {
+        val consolidation = started()
+        val run = consolidation.module(core).addRun(None)
+        val wrapperStructure =
+          Vector("structure", """  suite "RetryingSuite", class "samples.RetryingSuite", test class "samples.StackSuite"""").mkString("\n")
+        TestRunBuilder.build(TestRunPart.Events(wrapperStructure)).events.foreach(built => run.add(RunEvent.of(built.event)))
+        run.addAssigned(Vector(TestClassName("samples.StackSuite")))
         consolidation.state.onlyRunOfCoreTest.ranNoneOfItsAssignedTestClasses shouldBe false
       }
     }

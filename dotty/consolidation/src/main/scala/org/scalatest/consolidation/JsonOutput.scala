@@ -206,8 +206,8 @@ object JsonOutput {
         case NodeResultState.Pending                            => "pending"
         case _: NodeResultState.Canceled                        => "canceled"
         case _: NodeResultState.Aborted                         => "aborted"
-        case NodeResultState.NotRun(NotRunReason.HaltOnFailure) => "notRun"
         case NodeResultState.NotRun(NotRunReason.Other)         => "aborted"
+        case _: NodeResultState.NotRun                          => "notRun"
         case NodeResultState.Stopped                            => "stopped"
         case NodeResultState.NoTestsMatched                     => "noTestsMatched"
       }
@@ -216,6 +216,8 @@ object JsonOutput {
   private def reasonOf(outcome: NodeResultState): Option[JsonValue] =
     outcome match {
       case NodeResultState.NotRun(NotRunReason.HaltOnFailure) => Some(JsonValue.Text("haltOnFailure"))
+      case NodeResultState.NotRun(NotRunReason.CouldNotStart) => Some(JsonValue.Text("couldNotStart"))
+      case NodeResultState.NotRun(NotRunReason.RunStopped)    => Some(JsonValue.Text("runStopped"))
       case NodeResultState.NotRun(NotRunReason.Other)         => Some(JsonValue.Text("notRun"))
       case NodeResultState.Aborted(AbortCause.NotEnded)       => Some(JsonValue.Text("notEnded"))
       case _                                                  => None

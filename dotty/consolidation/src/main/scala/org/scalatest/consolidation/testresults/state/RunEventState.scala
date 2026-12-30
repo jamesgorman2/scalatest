@@ -27,6 +27,7 @@ import org.scalatest.events.TestEventLogEvent
  * @param abort                    the run's first `RunAborted` event
  * @param outcome                  the outcome of the run's first `RunEnded` event
  * @param reportedTestResult       true if an event reported a test result
+ * @param testClassesStarted       the test classes that the run started on, in the order of its events
  */
 private[state] final case class RunEventState(
   structure: VectorMap[NodeId, StructureNode],
@@ -43,6 +44,7 @@ private[state] final case class RunEventState(
   outcome: Option[RunOutcome],
   reportedTestResult: Boolean,
   progressWhenHalted: Option[ProgressWhenHalted],
+  testClassesStarted: Vector[TestClassName],
   testClassesNotRun: Set[TestClassName]
 ) {
 
@@ -51,7 +53,9 @@ private[state] final case class RunEventState(
 
   def startedAt: Option[Instant] = starting.map(started => Instant.ofEpochMilli(started.timeStamp))
 
-  def suiteClasses: Set[TestClassName] = structure.values.collect { case suite: StructureNode.Suite => suite.className }.toSet
+  /** The class of each suite, and the test class that each top-level suite was built from, which differs for a wrapper suite. */
+  def testClassesReportedAsSuites: Set[TestClassName] =
+    structure.values.collect { case suite: StructureNode.Suite => suite.testClass.toSet + suite.className }.flatten.toSet
 
   private def withEvent(event: TestEventLogEvent): RunEventState =
     event match {
@@ -68,7 +72,9 @@ private[state] final case class RunEventState(
         copy(progressWhenHalted = progressWhenHalted.orElse(Some(ProgressWhenHalted(endedTopLevelSuites, nextStartOrder))))
       case TestEventLogEvent.TestClassNotRun(className) =>
         copy(testClassesNotRun = testClassesNotRun + className)
-      case _: (TestEventLogEvent.RunStarted | TestEventLogEvent.TestClassStarting) =>
+      case TestEventLogEvent.TestClassStarting(className) =>
+        copy(testClassesStarted = testClassesStarted :+ className)
+      case _: TestEventLogEvent.RunStarted =>
         this
     }
 
@@ -185,6 +191,7 @@ private[state] object RunEventState {
       None,
       reportedTestResult = false,
       progressWhenHalted = None,
+      testClassesStarted = Vector.empty,
       testClassesNotRun = Set.empty
     )
 

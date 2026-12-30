@@ -68,12 +68,12 @@ A build tool's unit of build. It contains the runs of its tests and its [test cl
 - `startedAt` — integer, epoch milliseconds: the time at which the consolidation library's caller last started the module, by the clock the caller gives. Absent where the caller did not start it, as where its tests did not start under `scalatest/test`.
 - `endedAt` — integer, epoch milliseconds: the time at which the caller ended the module, by the same clock. A module that failed to start, or that is not run, has `endedAt` but no `startedAt`. It ended when the caller attached the failure that prevented it from starting, or recorded it as not run. Absent if the caller did not end the module before the consolidation ended.
 - `duration` — integer, milliseconds: `endedAt` less `startedAt`. Present exactly when both `startedAt` and `endedAt` are.
-- `contents` — array of [Run node](#run-node) objects, one for each of the module's runs, followed by [Test class not run](#test-class-not-run) objects, one for each of its test classes that are not run, ordered by class name. The `kind` of each object shows which it is. Empty if the module has neither, such as when its tests did not start.
+- `contents` — array of [Run node](#run-node) objects, one for each of the module's runs, followed by [Test class not run](#test-class-not-run) objects, one for each of its test classes that are not run, ordered by class name. The `kind` of each object shows which it is. Empty if the module has neither, such as when it does not compile.
 - `output` — array of one or more [Captured output](#captured-output) items: the output captured against the module rather than against any of its runs, in the order it was written. Under `scalatest/test`, this includes Mill's test discovery output for the module and what a compile that only this module's tests depend on writes before the module ends ([README.md](README.md) § Captured output). Absent where there is none.
 
 ## Test class not run
 
-A test class that did not start because `scalatest/test` had halted on a failure. It is a suite in the `contents` of its module. The module itself did start.
+A test class that its module was to run, but that no run started on or reported as a suite. It is a suite directly in the `contents` of its module, after the module's runs. It appears once, however many test workers it was assigned to. A module whose `outcome` is `notRun` does not list its test classes.
 
 - `kind` — string, always `suite`.
 - `name` — string: the test class's fully qualified class name.
@@ -81,7 +81,10 @@ A test class that did not start because `scalatest/test` had halted on a failure
 - `location` — [Location](#location) object that has only `className`, the test class's fully qualified class name.
 - `failed` — boolean, always `false`.
 - `outcome` — string, always `notRun`.
-- `reason` — string, always `haltOnFailure`.
+- `reason` — string, `haltOnFailure`, `couldNotStart` or `runStopped`: why the test class is not run.
+  - `haltOnFailure` if `scalatest/test` had halted on a failure before the test class could start ([README.md](README.md) § Halting on failure).
+  - `couldNotStart` if a failure kept the test class from starting. For example, its test worker died or could not start, or its module failed before it started a test worker.
+  - `runStopped` if the run of the test worker that the test class was assigned to stopped before it started on the test class.
 - `contents` — array, always empty.
 
 ## Run node

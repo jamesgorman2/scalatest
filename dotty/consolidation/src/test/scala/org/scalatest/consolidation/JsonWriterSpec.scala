@@ -276,8 +276,9 @@ final class JsonWriterSpec extends AnyWordSpec with should.Matchers with Consoli
         val consolidation = started()
         val halted = consolidation.module(module)
         halted.start()
-        halted.addTestClassesNotRun(Vector(TestClassName("samples.QueueSuite")))
+        halted.addTestClasses(Vector(TestClassName("samples.QueueSuite")))
         consolidation.addRun(module)(_.addAll(runOfSuites("Alpha" -> Vector.empty)*))
+        halted.workersEnded(halted = true)
         halted.end()
         consolidation.end()
         val contents = jsonOutputOf(consolidation.state).schemaValidModule(module)("contents").items

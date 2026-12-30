@@ -407,6 +407,7 @@ private[consolidation] object ConsolidatedRuns {
     "\u001b[31m" -> "{red}",
     "\u001b[32m" -> "{green}",
     "\u001b[33m" -> "{yellow}",
+    "\u001b[38;5;208m" -> "{orange}",
     "\u001b[36m" -> "{cyan}"
   )
 

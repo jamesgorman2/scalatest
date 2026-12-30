@@ -74,7 +74,15 @@ object MillCommandResult {
   private val colourMarkers: Map[String, String] =
     // Mill rewrites each `0` in a line it prefixes as `39`, which resets only the foreground; the human-readable output
     // sets only the foreground, so both are a reset.
-    Map("0" -> "{reset}", "39" -> "{reset}", "31" -> "{red}", "32" -> "{green}", "33" -> "{yellow}", "36" -> "{cyan}")
+    Map(
+      "0" -> "{reset}",
+      "39" -> "{reset}",
+      "31" -> "{red}",
+      "32" -> "{green}",
+      "33" -> "{yellow}",
+      "36" -> "{cyan}",
+      "38;5;208" -> "{orange}"
+    )
 
   def colourMarked(line: String): String =
     colourSequence.replaceAllIn(

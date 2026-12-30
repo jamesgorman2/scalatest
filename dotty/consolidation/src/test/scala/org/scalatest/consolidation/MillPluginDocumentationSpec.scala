@@ -42,12 +42,13 @@ final class MillPluginDocumentationSpec extends AnyFeatureSpec with GivenWhenThe
     consolidation.addFailure("discovery failed")
     clock.setTo(1100L)
     consolidation.module(module).start()
+    consolidation.module(module).addTestClasses(Vector(TestClassName("samples.QueueSuite")))
     consolidation.addRun(module) { feed =>
       runEventsWithEveryKey.foreach(event => feed.add(event))
       feed.add(CapturedIO.Stdout("dividing\n"))
       feed.addFailure("the event log ended early")
     }
-    consolidation.module(module).addTestClassesNotRun(Vector(TestClassName("samples.QueueSuite")))
+    consolidation.module(module).workersEnded(halted = true)
     clock.setTo(1900L)
     consolidation.module(module).end()
     clock.setTo(2000L)

@@ -18,7 +18,8 @@ final case class TestClassNotRun private[consolidation](className: TestClassName
  * @param attachments       the captured output and the failures that belong to the module but not to one of its runs
  * @param runs              the module's runs, ordered by fork group and then by worker index. Runs without a worker come
  *                          first. Runs in the same position keep the order in which they were added.
- * @param testClassesNotRun the module's test classes that did not run, ordered by class name
+ * @param testClassesNotRun the module's test classes that did not run, ordered by class name. A test class that is still
+ *                          waiting for a worker is not in the list.
  * @param endedAsNotRun     true if the module ended without starting, because of a failure elsewhere
  * @param noTestsMatched    true if the filter arguments left the module without a test result
  */

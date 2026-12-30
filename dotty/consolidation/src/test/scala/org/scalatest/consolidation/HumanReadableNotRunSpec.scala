@@ -27,8 +27,9 @@ final class HumanReadableNotRunSpec extends AnyWordSpec with should.Matchers wit
         val consolidation = started()
         val module = consolidation.module(core)
         module.start()
-        module.addTestClassesNotRun(Vector(TestClassName("samples.QueueSuite")))
+        module.addTestClasses(Vector(TestClassName("samples.QueueSuite")))
         runEndedAs(RunOutcome.Stopped)(suiteNode("StackSuite")()).addedTo(module)
+        module.workersEnded(halted = true)
         linesWithEveryOutputFilter(consolidation.state) shouldBe Vector(
           "{red}[core.test]{reset}",
           "  {red}Run 1:{reset}",

@@ -44,7 +44,7 @@ enum NodeResultState {
   def isFailing: Boolean =
     this match {
       case Succeeded | Ignored | Pending | NoTestsMatched => false
-      case NotRun(NotRunReason.HaltOnFailure)             => false
+      case NotRun(reason)                                 => reason == NotRunReason.Other
       case _                                              => true
     }
 }
@@ -53,10 +53,16 @@ object NodeResultState {
 
   enum NotRunReason {
 
-    /** This is not a failing outcome. */
+    /** The build tool or the run had halted on a failure. */
     case HaltOnFailure
 
-    /** Only a suite, scope or test has this reason. */
+    /** A failure, such as a test worker that died, kept the node from starting. A module never has this reason. */
+    case CouldNotStart
+
+    /** The run stopped before the node started. A module never has this reason. */
+    case RunStopped
+
+    /** Only a suite, scope or test has this reason. It is the only reason that makes `NotRun` a failing outcome. */
     case Other
   }
 
