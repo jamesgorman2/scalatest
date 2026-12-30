@@ -32,6 +32,8 @@ Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/cons
 
 Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateSpec.scala, A suite, scope or test / its run ended / be aborted with cause never opened if it is a suite with no opening or closing event
 
+Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateSpec.scala, A suite, scope or test / its run ended / be not run if it is a test that did not run in a suite that ran
+
 Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateSpec.scala, A suite, scope or test / its run halted on a failure / be not run, with the reason halt on failure, if it did not start and its worker died before its suite ended
 
 Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateRulesSpec.scala, A suite, scope or test with no closing event / its run ended without recording how / be aborted with cause no closing event where it is a scope that opened
@@ -39,6 +41,8 @@ Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/cons
 Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateRulesSpec.scala, A suite, scope or test with no closing event / its run ended without recording how / be aborted with cause no closing event where it is a suite that opened
 
 Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateRulesSpec.scala, A suite, scope or test with no closing event / its run ended without recording how / be aborted with cause no closing event where it is a test that opened
+
+Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateRulesSpec.scala, A suite, scope or test with no closing event / its run completed / be aborted with cause no closing event where it is a test that sent only a message
 
 Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/HumanReadableOutcomeSpec.scala, Nodes without an outcome of their own when their suite aborts / A test open when its suite aborted shows `*** ABORTED ***`, in red
 
