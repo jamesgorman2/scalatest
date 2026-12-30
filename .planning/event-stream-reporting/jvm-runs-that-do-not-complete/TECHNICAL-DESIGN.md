@@ -262,11 +262,11 @@ Most scenarios run in process, at the test locations in `SPECIFICATION-SCENARIOS
 - `HumanReadableFilteringSpec`: "Under all output filters, a collapsed scope keeps its count of what did not run".
 - `HumanReadableFormattingSpec`: the scenarios that use `nodesNeverClosed`.
 - `HumanReadableNotRunSpec`: "show the scope in red as aborted, and the count of the tests in it in yellow".
-- `HumanReadableOutcomeSpec`: "A test open when its suite aborted shows `*** ABORTED ***`, in red", "A scope that had not opened when its suite aborted shows `*** NOT RUN ***`", "A scope open when its suite aborted shows `*** ABORTED ***`".
+- `HumanReadableOutcomeSpec`: "A scope that had not opened when its suite aborted shows `*** NOT RUN ***`", "A scope open when its suite aborted shows `*** ABORTED ***`".
 - `HumanReadableOutputSpec`: "carry the outcome's suffix on its last line".
 - `HumanReadableRunSpec`: "A run aborted by a test's fatal error shows its open nodes aborted, and its abort last under the run's line", "A run that stops between two nested suites shows the second as not run, and its stop last under the run's line".
 - `testresults/state/NodeResultStateSpec` and `NodeResultStateRulesSpec`: every test whose title or assertion names the cause no closing event, suite aborted around or never opened. In `NodeResultStateSpec`, also the two under "its run ended" that expect a node to be not run.
-- `testresults/state/RunSuitesSpec`: the three tests that expect the outcome not run.
+- `testresults/state/RunSuitesSpec`: the three tests that expect the outcome not run, and "A test / open when the run aborts, in a run whose module ended before it / have no end time".
 - `testresults/state/ModuleResultStateBuilderSpec`: the tests under "given test classes that did not run", and "throw an exception if test classes that did not run are added" under each of "ended" and "its consolidation has ended", whose operation is replaced.
 
 In `dotty/scalatest-test/src/test/scala/org/scalatest/tools/`, each test that compares the whole log of a `Framework` run gains the report:

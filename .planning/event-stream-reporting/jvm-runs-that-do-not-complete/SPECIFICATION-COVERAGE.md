@@ -4,7 +4,7 @@ Part of [SPECIFICATION.md](SPECIFICATION.md), whose § Journeys holds each `J-nn
 
 ## Existing tests removed
 
-The scenarios in [SPECIFICATION-SCENARIOS.md](SPECIFICATION-SCENARIOS.md) replace what these tests assert.
+The scenarios in [SPECIFICATION-SCENARIOS.md](SPECIFICATION-SCENARIOS.md), or other programmer tests, assert what these tests assert.
 
 Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/ConsolidatedSchemaSpec.scala, JSON output validated against consolidated.schema.json / be valid if the consolidation ended while a test was running
 
@@ -23,6 +23,24 @@ Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/cons
 Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateSpec.scala, A suite, scope or test / its run halted on a failure / be not run for another reason if the failure was that its nested suite aborted
 
 Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateSpec.scala, A suite, scope or test / its run halted on a failure / be not run for another reason if its nested suite aborted after the failure
+
+Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateSpec.scala, A suite, scope or test / its run has not ended / have no outcome while it has no closing event
+
+Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateSpec.scala, A suite, scope or test / its run has not ended / be ignored if its structure marks it as ignored
+
+Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateSpec.scala, A suite, scope or test / its run ended / end when its suite aborted if it is aborted with cause suite aborted around
+
+Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateSpec.scala, A suite, scope or test / its run ended / be aborted with cause never opened if it is a suite with no opening or closing event
+
+Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateSpec.scala, A suite, scope or test / its run halted on a failure / be not run, with the reason halt on failure, if it did not start and its worker died before its suite ended
+
+Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateRulesSpec.scala, A suite, scope or test with no closing event / its run ended without recording how / be aborted with cause no closing event where it is a scope that opened
+
+Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateRulesSpec.scala, A suite, scope or test with no closing event / its run ended without recording how / be aborted with cause no closing event where it is a suite that opened
+
+Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/NodeResultStateRulesSpec.scala, A suite, scope or test with no closing event / its run ended without recording how / be aborted with cause no closing event where it is a test that opened
+
+Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/HumanReadableOutcomeSpec.scala, Nodes without an outcome of their own when their suite aborts / A test open when its suite aborted shows `*** ABORTED ***`, in red
 
 Test location: remove from dotty/consolidation/src/test/scala/org/scalatest/consolidation/testresults/state/ModuleResultStateBuilderSpec.scala, A module / first used / throw an exception if test classes that did not run are added
 
