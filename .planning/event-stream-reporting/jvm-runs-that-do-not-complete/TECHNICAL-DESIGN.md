@@ -85,7 +85,7 @@ The entries never give an outcome, and never add a node below a suite (`TECHNICA
 
 **`NodeWithoutClosingEvent`** (new, `testresults/state/`) owns the rules for a registered suite, scope or test. `RunSuites` gives it the facts of the node and of the suites above it. It has no dependency on the event types, so the order of its rules can be tested without the node tree. It applies these steps in order:
 
-1. A test that its structure marks ignored, and that has no event, is ignored. This step comes before the third because Mill's result also has an entry for a test that ScalaTest ignored.
+1. A test that its structure marks ignored, and that has no event, is ignored. This step comes before the second, so an ignored test is ignored even while its run is open.
 2. A node in a run that is still open has no outcome.
 3. A node that ran is aborted with the reason *incomplete*.
 4. Any other node takes the first outcome that applies in the list in `SPECIFICATION.md` § Scope, "The reasons *could not start* and *run stopped*".

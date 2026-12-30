@@ -147,9 +147,9 @@ Decisions behind `../SPECIFICATION.md`, oldest first, on what counts as a run, w
 - Deciding what ran from the test event log alone reports as *not run* each test class and test that the worker ran after the log ended.
 - Rebuilding the tests' outcomes from the worker's result gives outcomes without the scopes, messages and captured output that only the test event log holds, in a run that is aborted anyway.
 
-**Reasoning** The worker goes on after its run's test event log has ended, so the worker's result is the only record of what ran after that. Anything that the result names, and whose end the test event log does not record, is aborted with reason *incomplete*. Anything that neither the test event log nor the result shows to have run is *not run* with reason *could not start*.
+**Reasoning** The worker goes on after its run's test event log has ended, so the worker's result is the only record of what ran after that. Anything that the result names, other than an ignored test, and whose end the test event log does not record, is aborted with reason *incomplete*. Anything that neither the test event log nor the result shows to have run is *not run* with reason *could not start*.
 
-**Costs** A test that succeeded after the test event log ended is shown as aborted. A test class that ran after the log ended, and in which no test completed and no suite aborted, is shown as *not run*, because the worker's result does not name it.
+**Costs** A test that succeeded after the test event log ended is shown as aborted. A test class that ran after the log ended, and in which no test reported an outcome and no suite aborted, is shown as *not run*, because the worker's result does not name it.
 
 **Settled by** [Plan: JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/491).
 

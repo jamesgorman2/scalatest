@@ -31,7 +31,7 @@ The decisions behind [TECHNICAL-DESIGN.md](TECHNICAL-DESIGN.md).
 
 **Reasoning** Mill's text gives a test's name and, for a nested suite, its `suiteId`, but not its place in the structure, so two tests can share one text. A test that may have run and has no known end is safer shown as aborted, inside a run that is aborted anyway, than as something that a failure kept from starting.
 
-**Costs** A test that never ran is shown as incomplete where another test with the same text completed, even if that test completed before the log ended.
+**Costs** A test that never ran is shown as incomplete where another test with the same text reported an outcome, even if it reported that outcome before the log ended.
 
 **Settled by** [Plan: JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/491).
 
