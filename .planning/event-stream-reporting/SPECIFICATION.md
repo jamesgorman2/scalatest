@@ -51,7 +51,7 @@ A test event log's format, the consolidation library's API, the runner arguments
 - Consolidated output for Scala.js runs in a JS environment other than `NodeJs` and `JsDom`: `ExoegoJsDomNodeJs`, `Phantom`, and the browsers that `Selenium` and `Playwright` drive; browsers are a possible later feature.
 - A `--local` option on `scalatest/test`, running each module as `testLocal` does, in Mill's JVM.
 - A `--cached` option on `scalatest/test`, returning cached test results, each flagged as cached (newer than the last edit) or missing.
-- Any effect of `--halt-on-failure` on a fatal error in Mill's own JVM, such as an `OutOfMemoryError` in a compile, which behaves as it does without `--halt-on-failure`.
+- Any effect of `--halt-on-failure` on a fatal error in Mill's own JVM, such as an `OutOfMemoryError` in a compile, which behaves as it does without `--halt-on-failure`. This does not include a fatal error that stops the reading of a run's test event log.
 - A dry-run option on `scalatest/test`, listing each module selector's test structure without running tests; a possible later feature.
 
 ## Constraints
