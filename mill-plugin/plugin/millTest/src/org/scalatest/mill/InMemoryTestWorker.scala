@@ -35,7 +35,7 @@ private[mill] final class InMemoryTestWorker(
 
   private val exit: Promise[WorkerExit] = Promise()
 
-  private var requestStart: Option[() => Boolean] = None
+  private var startRequest: Option[() => Boolean] = None
 
   private var output: Option[RunnerOutputCapture] = None
 
@@ -60,7 +60,7 @@ private[mill] final class InMemoryTestWorker(
   /** Launches the worker. It does not start until the test calls `start`, like a worker that waits for Mill to run its job. */
   def launch(eventLogFile: os.Path, output: RunnerOutputCapture, requestStart: () => Boolean): Future[WorkerExit] = {
     threads.locked {
-      this.requestStart = Some(requestStart)
+      startRequest = Some(requestStart)
       this.output = Some(output)
     }
     exit.future
@@ -77,7 +77,7 @@ private[mill] final class InMemoryTestWorker(
   def hasExited: Boolean = exit.isCompleted
 
   def start(beforeFirstTestClass: () => Unit = () => ()): Boolean = {
-    isStarted = isAllowedToStart() && {
+    isStarted = requestStart() && {
       beforeFirstTestClass()
       source.assignBeforeStart()
     }
@@ -212,14 +212,15 @@ private[mill] final class InMemoryTestWorker(
     exitWith(Success(WorkerExit.WithoutResult))
   }
 
-  private def isAllowedToStart(): Boolean = {
-    val canStart = threads.locked(requestStart).getOrElse(throw new IllegalStateException(s"$directory has no launched worker"))
+  /** Returns true if the worker is allowed to start. */
+  private def requestStart(): Boolean = {
+    val request = threads.locked(startRequest).getOrElse(throw new IllegalStateException(s"$directory has no launched worker"))
     require(!hasStarted && !hasExited, s"the worker of $directory has already been started")
-    canStart()
+    request()
   }
 
   private def endBeforeRunStarts(end: Try[WorkerExit]): Unit = {
-    val isAssigned = isAllowedToStart() && source.assignBeforeStart()
+    val isAssigned = requestStart() && source.assignBeforeStart()
     require(isAssigned, s"the worker of $directory cannot start")
     exitWith(end)
   }

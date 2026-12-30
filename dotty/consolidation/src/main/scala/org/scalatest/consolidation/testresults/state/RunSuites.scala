@@ -328,14 +328,10 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus, w
     node.isInstanceOf[StructureNode.Suite] && execution.flatMap(_.opening).isEmpty
 
   /**
-   * Returns true if a suite did not start because the run had halted on a failure.
-   *
    * A suite can have an execution even if it did not start. ScalaTest runs the tests of a path trait early, so a run
    * can record the results of a nested path trait after it halts. Each outer suite of the path trait then has an
    * execution. If the test event log is lost before it has those results, the outer suites that did not start have no
    * execution, but the worker's result can still name the tests.
-   *
-   * @param execution the suite's execution. Empty if it has none.
    */
   private def runHaltedBeforeSuiteStarted(execution: Option[RecordedExecution]): Boolean =
     events.progressWhenHalted.exists { halted =>

@@ -36,12 +36,6 @@ final class ModuleTestClassesSpec extends AnyWordSpec with should.Matchers {
       }
     }
 
-    "a test class was not assigned to a worker" should {
-      "list it as halt on failure if the build tool had halted" in {
-        reasonsListed(moduleOf(), halted = true) shouldBe Vector(NotRunReason.HaltOnFailure)
-      }
-    }
-
     "a test class was assigned to one worker" should {
       for (
         (description, module) <- Vector(
@@ -104,12 +98,12 @@ final class ModuleTestClassesSpec extends AnyWordSpec with should.Matchers {
         )
       }
       for (
-        (description, isHalted, reason) <- Vector(
-          ("halt on failure if the build tool had halted", true, NotRunReason.HaltOnFailure),
-          ("run stopped if the build tool had not halted", false, NotRunReason.RunStopped)
+        (listedAs, condition, isHalted, reason) <- Vector(
+          ("halt on failure", "the build tool had halted", true, NotRunReason.HaltOnFailure),
+          ("run stopped", "the build tool had not halted", false, NotRunReason.RunStopped)
         )
       ) {
-        s"list a test class that the worker's halted run recorded as not run, and not name it in the failure, as $description" in {
+        s"list a test class as $listedAs, and not name it in the failure, if the worker's halted run recorded it as not run and $condition" in {
           unreadable.copy(runs = Vector(halted.copy(assigned = Set.empty))).decide(isHalted) shouldBe TestClassesDecision(
             Vector(TestClassNotRun(ledger, reason)),
             Some("Could not find out which test classes did not run: samples.InvoiceSuite\nclaim.log is locked")

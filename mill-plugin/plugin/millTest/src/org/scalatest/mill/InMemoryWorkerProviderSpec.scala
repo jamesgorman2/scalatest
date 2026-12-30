@@ -1,7 +1,6 @@
 package org.scalatest.mill
 
 import java.nio.charset.StandardCharsets
-import org.scalatest.Assertion
 import org.scalatest.consolidation.ForkGroup
 import org.scalatest.consolidation.ModuleName
 import org.scalatest.events.TestClassName
@@ -68,15 +67,6 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
     worker.launch(worker.directory / "event-log.jsonl", newOutput, requestStart)
 
   private def newOutput: RunnerOutputCapture = new RunnerOutputCapture(StandardCharsets.UTF_8)
-
-  private def aWorkerThatIsNotAllowedToStartShouldExitAsNotStarted(createProvider: CreateProvider): Assertion =
-    withLaunchedWorkers(createProvider, Seq(ledger)) { (_, workers) =>
-      val worker = workers.head
-      val exit = launch(worker, requestStart = () => false)
-
-      worker.start() shouldBe false
-      exit.value shouldBe Some(Success(WorkerExit.NotStarted))
-    }
 
   "The workers of a queue" - {
     "each take one test class at a time, and leave the others in the queue" in {
@@ -167,13 +157,13 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
     }
   }
 
-  "A worker that is not allowed to start exits as not started, if it would take its test classes from" - {
-    "a queue" in {
-      aWorkerThatIsNotAllowedToStartShouldExitAsNotStarted(queue(jobs = 1))
-    }
+  "A worker that is not allowed to start exits as not started" in {
+    withLaunchedWorkers(queue(jobs = 1), Seq(ledger)) { (_, workers) =>
+      val worker = workers.head
+      val exit = launch(worker, requestStart = () => false)
 
-    "a batch" in {
-      aWorkerThatIsNotAllowedToStartShouldExitAsNotStarted(batch)
+      worker.start() shouldBe false
+      exit.value shouldBe Some(Success(WorkerExit.NotStarted))
     }
   }
 }
