@@ -179,13 +179,6 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
         consolidation.module(core).end()
         consolidation.state.nodeNamed("AuditSuites").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure))
       }
-      "be not run, with the reason halt on failure, if it is a suite that did not start, its run's log is lost, and the worker's result names a test of its nested suites but none of its own" in {
-        outcomesOf(stateOfHaltedRunWithLostLogWhoseResultNamesAudits(), "BranchSuites", "AuditSuites") shouldBe
-          Vector(Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure)), Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure)))
-      }
-      "be aborted with cause incomplete if it is a suite that did not start, its run's log is lost, and the worker's result names one of its own tests" in {
-        stateOfHaltedRunWithLostLogWhoseResultNamesAudits().nodeNamed("AuditPathSpec").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Incomplete))
-      }
       "be aborted with cause incomplete if it is a suite whose nested suite started before the failure" in {
         val consolidation = started()
         runOfCoreGiven(
@@ -231,6 +224,16 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, addsFailsAndHaltsTheRun, """suite "CalculatorSuite": SuiteCompleted""", "run ended stopped").end()
         consolidation.state.nodeNamed("divides").outcome shouldBe Some(NodeResultState.Ignored)
+      }
+    }
+
+    "its run halted on a failure and the run's test event log is lost" should {
+      "be not run, with the reason halt on failure, if it is a suite that did not start and the worker's result names a test of its nested suites but none of its own" in {
+        outcomesOf(stateOfHaltedRunWithLostLogWhoseResultNamesAudits(), "BranchSuites", "AuditSuites") shouldBe
+          Vector(Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure)), Some(NodeResultState.NotRun(NotRunReason.HaltOnFailure)))
+      }
+      "be aborted with cause incomplete if it is a suite that did not start and the worker's result names one of its own tests" in {
+        stateOfHaltedRunWithLostLogWhoseResultNamesAudits().nodeNamed("AuditPathSpec").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.Incomplete))
       }
     }
 

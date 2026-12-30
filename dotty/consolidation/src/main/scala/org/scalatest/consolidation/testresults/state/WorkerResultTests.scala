@@ -8,7 +8,7 @@ import org.scalatest.events.StructureNode
 import org.scalatest.events.TestClassName
 
 /**
- * What the worker's result adds to what a lost test event log says ran.
+ * What ran according to the worker's result, for a run whose test event log is lost.
  *
  * @param testClasses the test classes that the result names
  * @param tests       the registered tests that the result names, other than ignored tests and tests that the log shows

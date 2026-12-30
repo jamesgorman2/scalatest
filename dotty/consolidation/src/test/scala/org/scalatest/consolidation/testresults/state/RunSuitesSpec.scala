@@ -508,8 +508,8 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
     }
   }
 
-  "A test class that the worker's result names, in a run whose test event log is lost and that did not build a top-level suite from the class" should {
-    "come after every other suite of the same name, even one that never started, if the run did not report that it started on it" in {
+  "A test class that the worker's result names, if its run's test event log is lost and does not show a top-level suite built from the class" should {
+    "come after every other suite of the same name, even one that never started, if the log does not show that the run started on it" in {
       stateOfRunWithLostLogGiven(
         ledgerSuiteOfAnotherClass,
         """|structure
@@ -517,7 +517,7 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
       )(namesLedgerSuite).onlyRunOfCoreTest.suites.map(_.className) shouldBe
         Vector("samples.AuditSuite", "samples.OrderSuite", "samples.LedgerSuite").map(TestClassName(_))
     }
-    "be shown once, before a suite of the same name that started later, if the run started on it" in {
+    "be shown once, before a suite of the same name that started later, if the log shows that the run started on it" in {
       stateOfRunWithLostLogGiven(startOnLedgerSuite, ledgerSuiteOfAnotherClass)(namesLedgerSuite).onlyRunOfCoreTest.suites.map(_.className) shouldBe
         Vector("samples.LedgerSuite", "samples.AuditSuite").map(TestClassName(_))
     }
@@ -532,7 +532,7 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
       stateOfRunWithLostLogGiven(twinSuitesRunAtOnePlace)(WorkerResultEntry(TestClassName("samples.TwinSuites"), "samples.InnerSuite.A Stack pops")).outline shouldBe
         Vector("TwinSuites", "  InnerSuite", "    A Stack", "      pops", "  InnerSuite", "    A Stack", "      pops")
     }
-    "leave out a test with the same name and suite ID that is registered at another place, if the result does not name that test and it never ran" in {
+    "leave out a test that never ran and has the same name and suite ID at another place" in {
       stateOfRunWithLostLogGiven(
         """|structure
            |  suite "AuditSuites", class "samples.AuditSuites"

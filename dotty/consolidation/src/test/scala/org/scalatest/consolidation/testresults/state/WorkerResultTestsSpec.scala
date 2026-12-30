@@ -102,7 +102,7 @@ final class WorkerResultTestsSpec extends AnyWordSpec with should.Matchers with 
         )(WorkerResultEntry(ledger, "samples.AuditSuite.audits")) shouldBe
           Set(testIn(ledgerSuite, "samples.AuditSuite.audits"), testIn(auditSuiteIn(ledgerSuite), "audits"))
       }
-      "name only the other if the log shows one of them running" in {
+      "name only the one that the log does not show running" in {
         testsNamedGiven(
           """|structure
              |  suite "LedgerSuite", class "samples.LedgerSuite"

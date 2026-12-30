@@ -330,8 +330,8 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus, w
   /**
    * A suite can have an execution even if it did not start. ScalaTest runs the tests of a path trait early, so a run
    * can record the results of a nested path trait after it halts. Each outer suite of the path trait then has an
-   * execution. If the test event log is then lost, the worker's result can name such a test where the outer suites have
-   * no execution.
+   * execution. If the test event log is lost before it has those results, the outer suites that did not start have no
+   * execution, but the worker's result can still name the tests.
    */
   private def isUnstartedSuiteOfHaltedRun(
     node: StructureNode,
