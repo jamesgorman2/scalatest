@@ -36,7 +36,7 @@ private[state] final case class ModuleTestClasses(
 
   private def isAssigned(testClass: TestClassName): Boolean = assignedWithoutRun.contains(testClass) || runsAssigned(testClass).nonEmpty
 
-  private def runsAssigned(testClass: TestClassName): Vector[RunTestClasses] = runs.filter(_.assigned.contains(testClass))
+  private def runsAssigned(testClass: TestClassName): Vector[RunTestClasses] = runs.filter(_.isKnownToBeAssigned(testClass))
 
   /** Empty if the test class was assigned only to workers whose runs completed. */
   private def notRunReasonOf(testClass: TestClassName, halted: Boolean): Option[NotRunReason] = {

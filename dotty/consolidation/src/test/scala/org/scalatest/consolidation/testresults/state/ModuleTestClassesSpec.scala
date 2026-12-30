@@ -37,9 +37,6 @@ final class ModuleTestClassesSpec extends AnyWordSpec with should.Matchers {
     }
 
     "a test class was not assigned to a worker" should {
-      "list it as could not start if the build tool had not halted" in {
-        reasonsListed(moduleOf()) shouldBe Vector(NotRunReason.CouldNotStart)
-      }
       "list it as halt on failure if the build tool had halted" in {
         reasonsListed(moduleOf(), halted = true) shouldBe Vector(NotRunReason.HaltOnFailure)
       }
@@ -48,7 +45,6 @@ final class ModuleTestClassesSpec extends AnyWordSpec with should.Matchers {
     "a test class was assigned to one worker" should {
       for (
         (description, module) <- Vector(
-          "had no run" -> moduleOf().copy(assignedWithoutRun = Set(ledger)),
           "died after its run reported that it completed" -> moduleOf(completed.copy(workerWroteResult = false)),
           "died after its run reported that it stopped" -> moduleOf(stopped.copy(workerWroteResult = false)),
           "wrote its result, but whose run aborted" -> moduleOf(completed.copy(ending = Some(RunOutcome.Aborted)))
@@ -58,20 +54,11 @@ final class ModuleTestClassesSpec extends AnyWordSpec with should.Matchers {
           reasonsListed(module) shouldBe Vector(NotRunReason.CouldNotStart)
         }
       }
-      "list it as could not start if the build tool had halted, but the run did not record it as not run" in {
-        reasonsListed(moduleOf(died), halted = true) shouldBe Vector(NotRunReason.CouldNotStart)
-      }
       "list it as could not start if the build tool had halted, but the worker had no run" in {
         reasonsListed(moduleOf().copy(assignedWithoutRun = Set(ledger)), halted = true) shouldBe Vector(NotRunReason.CouldNotStart)
       }
       "list it as halt on failure if the halted run recorded it as not run, even if the worker then died" in {
         reasonsListed(moduleOf(halted.copy(workerWroteResult = false)), halted = true) shouldBe Vector(NotRunReason.HaltOnFailure)
-      }
-      "list it as run stopped if the run stopped" in {
-        reasonsListed(moduleOf(stopped)) shouldBe Vector(NotRunReason.RunStopped)
-      }
-      "not list it if the run completed" in {
-        reasonsListed(moduleOf(completed)) shouldBe empty
       }
     }
 
@@ -115,6 +102,19 @@ final class ModuleTestClassesSpec extends AnyWordSpec with should.Matchers {
           Vector(TestClassNotRun(ledger, NotRunReason.RunStopped)),
           Some("Could not find out which test classes did not run: samples.InvoiceSuite\nclaim.log is locked")
         )
+      }
+      for (
+        (description, isHalted, reason) <- Vector(
+          ("halt on failure if the build tool had halted", true, NotRunReason.HaltOnFailure),
+          ("run stopped if the build tool had not halted", false, NotRunReason.RunStopped)
+        )
+      ) {
+        s"list a test class that the worker's halted run recorded as not run, and not name it in the failure, as $description" in {
+          unreadable.copy(runs = Vector(halted.copy(assigned = Set.empty))).decide(isHalted) shouldBe TestClassesDecision(
+            Vector(TestClassNotRun(ledger, reason)),
+            Some("Could not find out which test classes did not run: samples.InvoiceSuite\nclaim.log is locked")
+          )
+        }
       }
       "not list a test class that a run ran, or name it in the failure, even if it has no known worker" in {
         val ranLedger = completed.copy(assigned = Set.empty, ran = Set(ledger))

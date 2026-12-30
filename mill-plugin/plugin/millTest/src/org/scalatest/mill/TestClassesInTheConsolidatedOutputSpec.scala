@@ -433,8 +433,12 @@ final class TestClassesInTheConsolidatedOutputSpec extends AnyFeatureSpec with G
           runsOfLedger.map(run => (run.outcome, run.reason)) shouldBe Seq((Some("aborted"), Some("processFailed")))
 
           But("the consolidated output should show every test of `InvoiceSuite` as succeeded, in the other run")
-          otherRuns.flatMap(_.suiteNodes(invoice.name)).flatMap(_.contents).map(test => (test.name, test.outcome)) shouldBe
-            invoice.tests.map(test => (test.value, Some("succeeded")))
+          val testsShown = for {
+            run <- otherRuns
+            suite <- run.suiteNodes(invoice.name)
+            test <- suite.contents
+          } yield (test.name, test.outcome)
+          testsShown shouldBe invoice.tests.map(test => (test.value, Some("succeeded")))
         }
       }
     }

@@ -5,7 +5,7 @@ import org.scalatest.events.{ RunOutcome, TestClassName }
 /**
  * What one run says of its module's test classes. A run keeps these facts after it drops its events.
  *
- * @param assigned          the test classes assigned to the run's worker
+ * @param assigned          the test classes assigned to the run's worker. Empty if they could not be read.
  * @param ran               the test classes that the run started on and, if its test event log is lost, those that the
  *                          worker's result names
  * @param reportedAsSuites  the test classes that the run reported as a suite, nested suites included, and those that its
@@ -24,6 +24,9 @@ private[state] final case class RunTestClasses(
 ) {
 
   def ranOrReported(testClass: TestClassName): Boolean = ran.contains(testClass) || reportedAsSuites.contains(testClass)
+
+  /** A run records a test class as not run only if the class is assigned to its worker. */
+  def isKnownToBeAssigned(testClass: TestClassName): Boolean = assigned.contains(testClass) || notRun.contains(testClass)
 
   def ranNoneOfAssigned: Boolean = assigned.nonEmpty && !assigned.exists(ranOrReported)
 

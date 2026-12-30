@@ -39,8 +39,6 @@ private[mill] final class InMemoryTestWorker(
 
   private var output: Option[RunnerOutputCapture] = None
 
-  private var wasRefusedStart: Boolean = false
-
   private var isStarted: Boolean = false
 
   private var nextTestClass: Option[TestClassName] = None
@@ -68,7 +66,7 @@ private[mill] final class InMemoryTestWorker(
     exit.future
   }
 
-  def assignedTestClasses: Set[TestClassName] = if (wasRefusedStart) Set.empty else source.assigned
+  def assignedTestClasses: Set[TestClassName] = source.assigned
 
   def testClassesStarted: Seq[TestClassName] = startedTestClasses
 
@@ -79,7 +77,7 @@ private[mill] final class InMemoryTestWorker(
   def hasExited: Boolean = exit.isCompleted
 
   def start(beforeFirstTestClass: () => Unit = () => ()): Boolean = {
-    isStarted = requestStartOrRecordRefusal() && {
+    isStarted = isAllowedToStart() && {
       beforeFirstTestClass()
       source.assignBeforeStart()
     }
@@ -214,15 +212,14 @@ private[mill] final class InMemoryTestWorker(
     exitWith(Success(WorkerExit.WithoutResult))
   }
 
-  private def requestStartOrRecordRefusal(): Boolean = {
+  private def isAllowedToStart(): Boolean = {
     val canStart = threads.locked(requestStart).getOrElse(throw new IllegalStateException(s"$directory has no launched worker"))
     require(!hasStarted && !hasExited, s"the worker of $directory has already been started")
-    wasRefusedStart = !canStart()
-    !wasRefusedStart
+    canStart()
   }
 
   private def endBeforeRunStarts(end: Try[WorkerExit]): Unit = {
-    val isAssigned = requestStartOrRecordRefusal() && source.assignBeforeStart()
+    val isAssigned = isAllowedToStart() && source.assignBeforeStart()
     require(isAssigned, s"the worker of $directory cannot start")
     exitWith(end)
   }

@@ -36,7 +36,13 @@ final class ConsolidatedSchemaSpec extends AnyWordSpec with should.Matchers {
     }
 
     for (
-      (outcome, detail, reason) <- Vector(
+      (outcome, detail, fields) <- Vector(
+        ("aborted", "no reason and no message", ""),
+        ("aborted", "a reason and a message", """"reason":"incomplete","message":"boom","""),
+        ("aborted", "the reason notRun and an end time", """"reason":"notRun","endedAt":1500,"""),
+        ("notRun", "the reason haltOnFailure and an end time", """"reason":"haltOnFailure","endedAt":1500,"""),
+        ("notRun", "the reason couldNotStart and an end time", """"reason":"couldNotStart","endedAt":1500,"""),
+        ("notRun", "the reason runStopped and an end time", """"reason":"runStopped","endedAt":1500,"""),
         ("aborted", "the reason haltOnFailure", """"reason":"haltOnFailure","""),
         ("notRun", "no reason", ""),
         ("notRun", "the reason notRun", """"reason":"notRun","""),
@@ -48,7 +54,7 @@ final class ConsolidatedSchemaSpec extends AnyWordSpec with should.Matchers {
       )
     ) {
       s"be invalid if a test has the outcome $outcome with $detail" in {
-        val testNode = s"""{"kind":"test","name":"adds","label":"- adds","failed":${outcome == "aborted"},"outcome":"$outcome",$reason"contents":[]}"""
+        val testNode = s"""{"kind":"test","name":"adds","label":"- adds","failed":${outcome == "aborted"},"outcome":"$outcome",$fields"contents":[]}"""
         shouldBeInvalid(jsonOutputWithModuleContaining(s"""{"kind":"run","number":1,"failed":false,"contents":[$testNode]}"""))
       }
     }

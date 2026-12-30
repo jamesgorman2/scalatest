@@ -139,7 +139,10 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus, w
 
   private def withSubtreeOf(subtreesBelow: Map[NodeId, Subtree], node: StructureNode): Map[NodeId, Subtree] = {
     val children = childrenOf(node.id)
-    val ran = isReportedOrNamed(node.id) || isSuiteOfTestClassThatRan(node) || children.exists(child => subtreesBelow(child.id).ran)
+    val ran =
+      isReportedOrNamed(node.id) ||
+        (isSuiteOfTestClassThatRan(node) && !runHaltedBeforeSuiteStarted(executions.of(node.id).lastOption)) ||
+        children.exists(child => subtreesBelow(child.id).ran)
     val testsBelow = children.flatMap {
       case test: StructureNode.Test => Vector(test.id)
       case suiteOrScope             => subtreesBelow(suiteOrScope.id).testsBelow
@@ -151,11 +154,8 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus, w
 
   private def isSuiteOfTestClassThatRan(node: StructureNode): Boolean =
     node match {
-      case suite: StructureNode.Suite =>
-        // A suite without an execution, in a run that halted on a failure, did not start because the run had halted.
-        suite.testClass.exists(testClassesThatRan.contains) && (events.progressWhenHalted.isEmpty || executions.contains(suite.id))
-      case _: (StructureNode.Scope | StructureNode.Test) =>
-        false
+      case suite: StructureNode.Suite                    => suite.testClass.exists(testClassesThatRan.contains)
+      case _: (StructureNode.Scope | StructureNode.Test) => false
     }
 
   private def isAttributedTest(id: NodeId): Boolean =
@@ -328,20 +328,28 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus, w
     node.isInstanceOf[StructureNode.Suite] && execution.flatMap(_.opening).isEmpty
 
   /**
+   * Returns true if a suite did not start because the run had halted on a failure.
+   *
    * A suite can have an execution even if it did not start. ScalaTest runs the tests of a path trait early, so a run
    * can record the results of a nested path trait after it halts. Each outer suite of the path trait then has an
    * execution. If the test event log is lost before it has those results, the outer suites that did not start have no
    * execution, but the worker's result can still name the tests.
+   *
+   * @param execution the suite's execution. Empty if it has none.
    */
+  private def runHaltedBeforeSuiteStarted(execution: Option[RecordedExecution]): Boolean =
+    events.progressWhenHalted.exists { halted =>
+      execution.forall(recorded => halted.isBefore(recorded) && recorded.events.isEmpty && recorded.messages.isEmpty)
+    }
+
+  /** Tests that ScalaTest ran early count only for the suite that contains them, and not for its outer suites. */
   private def isUnstartedSuiteOfHaltedRun(
     node: StructureNode,
     execution: Option[RecordedExecution],
     children: Vector[BuiltNode[ExecutionNode]]
   ): Boolean =
     node.isInstanceOf[StructureNode.Suite] &&
-      events.progressWhenHalted.exists { halted =>
-        execution.forall(recorded => halted.isBefore(recorded) && recorded.events.isEmpty && recorded.messages.isEmpty)
-      } &&
+      runHaltedBeforeSuiteStarted(execution) &&
       !children.map(_.node).exists(child => NodeKind.of(child).isScopeOrTest && child.started)
 
   private def abortTime(outerSuites: OuterSuites): Option[Instant] =

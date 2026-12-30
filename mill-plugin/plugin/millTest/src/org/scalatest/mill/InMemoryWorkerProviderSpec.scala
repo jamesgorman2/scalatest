@@ -69,13 +69,13 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
 
   private def newOutput: RunnerOutputCapture = new RunnerOutputCapture(StandardCharsets.UTF_8)
 
-  private def aWorkerThatIsNotAllowedToStartShouldNotBeAssignedATestClass(createProvider: CreateProvider): Assertion =
+  private def aWorkerThatIsNotAllowedToStartShouldExitAsNotStarted(createProvider: CreateProvider): Assertion =
     withLaunchedWorkers(createProvider, Seq(ledger)) { (_, workers) =>
       val worker = workers.head
       val exit = launch(worker, requestStart = () => false)
 
       worker.start() shouldBe false
-      (exit.value, worker.assignedTestClasses) shouldBe ((Some(Success(WorkerExit.NotStarted)), Set.empty))
+      exit.value shouldBe Some(Success(WorkerExit.NotStarted))
     }
 
   "The workers of a queue" - {
@@ -167,13 +167,13 @@ final class InMemoryWorkerProviderSpec extends AnyFreeSpec with should.Matchers 
     }
   }
 
-  "A worker that is not allowed to start exits as not started, and is not assigned a test class from" - {
+  "A worker that is not allowed to start exits as not started, if it would take its test classes from" - {
     "a queue" in {
-      aWorkerThatIsNotAllowedToStartShouldNotBeAssignedATestClass(queue(jobs = 1))
+      aWorkerThatIsNotAllowedToStartShouldExitAsNotStarted(queue(jobs = 1))
     }
 
     "a batch" in {
-      aWorkerThatIsNotAllowedToStartShouldNotBeAssignedATestClass(batch)
+      aWorkerThatIsNotAllowedToStartShouldExitAsNotStarted(batch)
     }
   }
 }

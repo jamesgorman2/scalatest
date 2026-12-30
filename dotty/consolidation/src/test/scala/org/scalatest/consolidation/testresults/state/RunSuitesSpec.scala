@@ -1029,6 +1029,13 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
       }
     }
 
+    "a nested suite runs, the run then starts on the nested suite's own test class but halts on a failure before that class's suite starts" should {
+      "leave out the suite at the top level" in {
+        stateOfEndedRunGiven(twinSuitesRunAtOnePlace, innerSuiteRegisteredAtTheTopLevel, "run halted on failure", "run ended stopped").outline shouldBe
+          Vector("TwinSuites", "  InnerSuite", "    A Stack", "      pops")
+      }
+    }
+
     "a suite registered at two places runs at one, and only the other place registers a further test" should {
       "keep the suite at the other place, holding only the test that never ran" in {
         stateOfEndedRunGiven(unevenSuitesRunAtOnePlace, runCompletes).outline shouldBe

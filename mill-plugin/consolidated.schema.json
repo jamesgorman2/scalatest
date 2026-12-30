@@ -541,7 +541,11 @@
           "else": {
             "if": { "properties": { "outcome": { "const": "aborted" } } },
             "then": {
-              "properties": { "reason": { "enum": ["incomplete", "notRun"] } }
+              "properties": { "reason": { "enum": ["incomplete", "notRun"] } },
+              "oneOf": [
+                { "required": ["reason"] },
+                { "required": ["message"] }
+              ]
             },
             "else": {
               "properties": { "reason": false }
@@ -550,6 +554,15 @@
         }
       },
       "allOf": [
+        {
+          "if": {
+            "properties": { "reason": { "enum": ["haltOnFailure", "couldNotStart", "runStopped", "notRun"] } },
+            "required": ["reason"]
+          },
+          "then": {
+            "not": { "required": ["endedAt"] }
+          }
+        },
         {
           "if": { "properties": { "kind": { "const": "suite" } }, "required": ["kind"] },
           "then": {

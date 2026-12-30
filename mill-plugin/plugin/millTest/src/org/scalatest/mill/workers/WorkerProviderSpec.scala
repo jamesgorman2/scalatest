@@ -310,11 +310,9 @@ final class WorkerProviderSpec extends AnyWordSpec with should.Matchers {
   "A module's batch worker that is not allowed to start" when {
     Seq("it would run on this thread" -> Seq(Seq("samples.A1", "samples.A2")), "it would run in a forked job" -> twoForkGroups).foreach { case (whereItWouldRun, forkGroups) =>
       whereItWouldRun should {
-        "not start, and not be assigned a class" in {
+        "not start" in {
           withWorkers(forkGroups, forkedJob = ForkedJob.RunsItsBody) { (workers, _) =>
-            val launcher = workers.ofBatches.head
-            workers.exitIfNotAllowedToStart(launcher) shouldBe WorkerExit.NotStarted
-            launcher.assignedTestClasses shouldBe empty
+            workers.exitIfNotAllowedToStart(workers.ofBatches.head) shouldBe WorkerExit.NotStarted
           }
         }
       }

@@ -122,6 +122,20 @@ final class NodeResultStateSpec extends AnyWordSpec with should.Matchers with St
         ).end()
         consolidation.state.nodeNamed("pops").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.CouldNotStart))
       }
+      "be not run, with the reason run stopped, if it did not start in a completed wrapper suite of the last test class, and the run stopped" in {
+        val consolidation = started()
+        runOfCoreGiven(
+          consolidation,
+          """|structure
+             |  suite "RetryingSuite", class "samples.RetryingSuite", test class "samples.LedgerSuite"
+             |    test "posts", label "- posts"
+             |suite "RetryingSuite": SuiteStarting
+             |suite "RetryingSuite": SuiteCompleted
+             |run: RunStopped""",
+          "run ended stopped"
+        ).end()
+        consolidation.state.nodeNamed("posts").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.RunStopped))
+      }
       "be failed with the message that its closing event reported" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, calculatorStructure, """test "adds": TestStarting""", """test "adds": TestFailed(message: "1 did not equal 2")""")
