@@ -21,6 +21,8 @@ Where a module has no test class to run, `scalatest/test` does not start any tes
 - records this with `ModuleResultStateBuilder.noTestsMatched` (`ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library, Record), where it was given a filter argument (`.docs/ubiquitous-language.md` **Filter argument**; R-098e);
 - otherwise attaches a failure to the module with `ModuleResultStateBuilder.addFailure` (R-178).
 
+Where a test class of the module is *not run* with the reason *could not start*, and the module has not failed for another reason, `scalatest/test` attaches a failure that names each such class to the module (R-197).
+
 `scalatest/test` then ends the module. It decides this for each module on its own, once it knows that the module has no test class to run or once the module's last test process has ended, so no module waits for another (R-056b).
 
 Once the consolidation has ended, where every selected module has the outcome `NoTestsMatched` and no failure is attached to the root, `scalatest/test` fails, naming the filter arguments. It then does not write human-readable or JSON output, and writes what it has captured, including its runs' output, to Mill's console (R-175 to R-177).
