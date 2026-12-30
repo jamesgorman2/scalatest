@@ -57,46 +57,46 @@ final class NodeResultStateRulesSpec extends AnyWordSpec with should.Matchers wi
     consolidation.state.nodeNamed("pushes").outcome
   }
 
-  private val abortedWithNoClosingEvent: Option[NodeResultState] = Some(NodeResultState.Aborted(AbortCause.NoClosingEvent))
+  private val abortedAsIncomplete: Option[NodeResultState] = Some(NodeResultState.Aborted(AbortCause.Incomplete))
 
   "A suite, scope or test with no closing event" when {
     "its run ended without recording how" should {
-      "be aborted with cause no closing event where it is a scope that opened" in {
+      "be aborted with cause incomplete where it is a scope that opened" in {
         val state = stateAfterEndedStackSpecRunOf(stackSpecStarts, """scope "A stack": ScopeOpened""", pushesSucceeds)
-        state.nodeNamed("A stack").outcome shouldBe abortedWithNoClosingEvent
+        state.nodeNamed("A stack").outcome shouldBe abortedAsIncomplete
       }
-      "be aborted with cause no closing event where it is a scope that ran without opening" in {
-        stateAfterEndedStackSpecRunOf(stackSpecStarts, pushesSucceeds).nodeNamed("A stack").outcome shouldBe abortedWithNoClosingEvent
+      "be aborted with cause incomplete where it is a scope that ran without opening" in {
+        stateAfterEndedStackSpecRunOf(stackSpecStarts, pushesSucceeds).nodeNamed("A stack").outcome shouldBe abortedAsIncomplete
       }
-      "be aborted with cause no closing event where it is a suite that opened" in {
-        stateAfterEndedStackSpecRunOf(stackSpecStarts).nodeNamed("StackSpec").outcome shouldBe abortedWithNoClosingEvent
+      "be aborted with cause incomplete where it is a suite that opened" in {
+        stateAfterEndedStackSpecRunOf(stackSpecStarts).nodeNamed("StackSpec").outcome shouldBe abortedAsIncomplete
       }
-      "be aborted with cause no closing event where it is a test that opened" in {
-        stateAfterEndedStackSpecRunOf(stackSpecStarts, """test "pushes": TestStarting""").nodeNamed("pushes").outcome shouldBe abortedWithNoClosingEvent
+      "be aborted with cause incomplete where it is a test that opened" in {
+        stateAfterEndedStackSpecRunOf(stackSpecStarts, """test "pushes": TestStarting""").nodeNamed("pushes").outcome shouldBe abortedAsIncomplete
       }
-      "be aborted with cause no closing event where it is a test that sent only a message" in {
-        stateAfterEndedStackSpecRunOf(stackSpecStarts, pushesSendsOnlyAMessage).nodeNamed("pushes").outcome shouldBe abortedWithNoClosingEvent
+      "be aborted with cause incomplete where it is a test that sent only a message" in {
+        stateAfterEndedStackSpecRunOf(stackSpecStarts, pushesSendsOnlyAMessage).nodeNamed("pushes").outcome shouldBe abortedAsIncomplete
       }
     }
 
     "its run completed" should {
-      "be aborted with cause no closing event where it is a test that sent only a message" in {
+      "be aborted with cause incomplete where it is a test that sent only a message" in {
         val state = stateAfterEndedStackSpecRunOf(stackSpecStarts, pushesSendsOnlyAMessage, stackSpecCompletes, runCompletes)
-        state.nodeNamed("pushes").outcome shouldBe abortedWithNoClosingEvent
+        state.nodeNamed("pushes").outcome shouldBe abortedAsIncomplete
       }
     }
 
     "its run aborted" should {
-      "be aborted with cause no closing event where it is a test that opened" in {
+      "be aborted with cause incomplete where it is a test that opened" in {
         val state = stateAfterEndedStackSpecRunOf(stackSpecStarts, """test "pushes": TestStarting""", "run: RunAborted", "run ended aborted")
-        state.nodeNamed("pushes").outcome shouldBe abortedWithNoClosingEvent
+        state.nodeNamed("pushes").outcome shouldBe abortedAsIncomplete
       }
     }
 
     "its run stopped" should {
-      "be aborted with cause no closing event where it is a test that sent only a message" in {
+      "be aborted with cause incomplete where it is a test that sent only a message" in {
         val state = stateAfterEndedStackSpecRunOf(stackSpecStarts, pushesSendsOnlyAMessage, stackSpecCompletes, "run: RunStopped", "run ended stopped")
-        state.nodeNamed("pushes").outcome shouldBe abortedWithNoClosingEvent
+        state.nodeNamed("pushes").outcome shouldBe abortedAsIncomplete
       }
     }
   }
@@ -129,9 +129,9 @@ final class NodeResultStateRulesSpec extends AnyWordSpec with should.Matchers wi
          |suite "OuterSuites": SuiteAborted(message: "database unreachable")""",
       runCompletes
     )
-    "both be aborted with cause suite aborted around" in {
+    "both be aborted with cause incomplete" in {
       val state = stateAfterEndedRunOf(outerSuitesAbortAroundInnerSuite*)
-      Vector("InnerSuite", "inner").map(state.nodeNamed(_).outcome) shouldBe Vector.fill(2)(Some(NodeResultState.Aborted(AbortCause.SuiteAbortedAround)))
+      Vector("InnerSuite", "inner").map(state.nodeNamed(_).outcome) shouldBe Vector.fill(2)(Some(NodeResultState.Aborted(AbortCause.Incomplete)))
     }
     "not abort the run that completed" in {
       outcomeOfOnlyRunAfter(outerSuitesAbortAroundInnerSuite*) shouldBe None

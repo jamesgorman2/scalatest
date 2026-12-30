@@ -4,7 +4,7 @@ import org.scalatest.GivenWhenThen
 import org.scalatest.featurespec.AnyFeatureSpec
 import org.scalatest.matchers.should
 
-final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen with should.Matchers with ConsolidatedRuns {
+final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen with GherkinKeywords with should.Matchers with UnfinishedLedgerRuns {
 
   private def outputOfOutcomeSpecHolding(node: BuiltNode): ColourMarkedOutput = outputOfRunHolding(suiteNode("OutcomeSpec")(node))
 
@@ -108,7 +108,6 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
             test "in progress", label "- in progress"
           scope "Never opened", label "Never opened"
             test "never started", label "- never started"
-          test "never reached", label "never reached"
       suite "PartlyRunSpec": SuiteStarting
       test "ran": TestStarting
       test "ran": TestSucceeded
@@ -118,40 +117,98 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
       run ended completed
       """
 
-    Scenario("A test that had not started when its suite aborted shows `*** NOT RUN ***`, in red") {
-      Given("an event log of a suite that aborted before a test whose label has no leading `- ` started")
-      When("the library consolidates it")
-      val output = outputOfRunFrom(abortedPartway)
-
-      Then("the test's line is its label and `*** NOT RUN ***`, in red")
-      output.unindentedTreeLines should contain("{red}never reached *** NOT RUN ***{reset}")
-    }
-
-    Scenario("A test open when its suite aborted shows `*** ABORTED ***`, in red") {
+    Scenario("A test open when its suite aborted shows `*** ABORTED *** (incomplete)`, in red") {
       Given("an event log of a suite that aborted while a test was running")
       When("the library consolidates it")
       val output = outputOfRunFrom(abortedPartway)
 
-      Then("the test's line is its label and `*** ABORTED ***`, in red")
-      output.unindentedTreeLines should contain("{red}- in progress *** ABORTED ***{reset}")
+      Then("the test's line is its label and `*** ABORTED *** (incomplete)`, in red")
+      output.unindentedTreeLines should contain("{red}- in progress *** ABORTED *** (incomplete){reset}")
     }
 
-    Scenario("A scope that had not opened when its suite aborted shows `*** NOT RUN ***`") {
+    Scenario("A scope that had not opened when its suite aborted shows `*** NOT RUN *** (could not start)`") {
       Given("an event log of a suite that aborted before a scope opened")
       When("the library consolidates it")
       val output = outputOfRunFrom(abortedPartway)
 
-      Then("the scope's line is its label and `*** NOT RUN ***`")
-      output.plainTreeLines.map(_.trim) should contain("Never opened *** NOT RUN ***")
+      Then("the scope's line is its label and `*** NOT RUN *** (could not start)`")
+      output.plainTreeLines.map(_.trim) should contain("Never opened *** NOT RUN *** (could not start)")
     }
 
-    Scenario("A scope open when its suite aborted shows `*** ABORTED ***`") {
+    Scenario("A scope open when its suite aborted shows `*** ABORTED *** (incomplete)`") {
       Given("an event log of a suite that aborted while a scope was open")
       When("the library consolidates it")
       val output = outputOfRunFrom(abortedPartway)
 
-      Then("the scope's line is its label and `*** ABORTED ***`")
-      output.plainTreeLines.map(_.trim) should contain("Open *** ABORTED ***")
+      Then("the scope's line is its label and `*** ABORTED *** (incomplete)`")
+      output.plainTreeLines.map(_.trim) should contain("Open *** ABORTED *** (incomplete)")
+    }
+  }
+
+  Feature("What did not complete in the human-readable output") {
+
+    Seq("could not start" -> stateAfterTheProcessDied, "run stopped" -> stateAfterTheRunStopped).foreach { (reason, state) =>
+      Scenario(s"A test that a failure or a stop kept from starting is orange: $reason") {
+        Given("the test \"exits\" of `LedgerSuite` is aborted, with the reason incomplete")
+        And(s"the test \"closes\" of `LedgerSuite` is not run, with the reason $reason")
+
+        When("the consolidation writes the human-readable output in colour")
+        val lines = humanReadableOutputOf(state).unindentedTreeLines
+
+        Then("the line of \"closes\" should be orange")
+        colourMarkerOf(lineHolding(lines, "- closes")) shouldBe Some("{orange}")
+
+        But("the line of \"exits\" should be red")
+        colourMarkerOf(lineHolding(lines, "- exits")) shouldBe Some("{red}")
+      }
+    }
+
+    Seq(
+      "the test class `InvoiceSuite`" -> "InvoiceSuite",
+      "the nested suite `AuditSuite`" -> "AuditSuite",
+      "the scope \"at the end of the year\"" -> "at the end of the year"
+    ).foreach { (node, name) =>
+      Scenario(s"Everything that could not start is orange: $node") {
+        Given(s"$node is not run, with the reason could not start")
+        val state = stateAfterTheProcessDied
+
+        When("the consolidation writes the human-readable output in colour")
+        val lines = humanReadableOutputOf(state).unindentedTreeLines
+
+        Then(s"the line of $node should be orange")
+        // A nested suite has a line for its name and a line for its outcome.
+        lines.filter(_.contains(name)).map(colourMarkerOf).distinct shouldBe Vector(Some("{orange}"))
+      }
+    }
+
+    Scenario("The count of the tests in a scope that could not start is orange") {
+      Given("the scope \"at the end of the year\" is not run, with the reason could not start")
+      val state = stateAfterTheProcessDied
+
+      When("the consolidation writes the human-readable output in colour")
+      val lines = humanReadableOutputOf(state).unindentedTreeLines
+
+      Then("the line that counts the tests in the scope should be orange")
+      colourMarkerOf(lineHolding(lines, "2 tests not run")) shouldBe Some("{orange}")
+    }
+
+    Seq(
+      ("aborted", "incomplete", stateOfRuns(runWhoseProcessDied(suiteNode("LedgerSuite", BuiltExecution.unclosed)(testNode("closes", BuiltExecution.unclosed))))),
+      ("not run", "could not start", stateAfterTheProcessDied),
+      ("not run", "run stopped", stateAfterTheRunStopped)
+    ).foreach { (outcome, reason, state) =>
+      Scenario(s"The human-readable output gives the reason of what did not complete: $outcome, $reason") {
+        Given(s"the test \"closes\" of `LedgerSuite` is $outcome, with the reason $reason")
+
+        When("the consolidation writes the human-readable output")
+        val line = lineHolding(humanReadableOutputOf(state).plainTreeLines, "- closes")
+
+        Then(s"the line of \"closes\" should give the outcome $outcome")
+        line should include(s"*** ${outcome.toUpperCase} ***")
+
+        And(s"the line of \"closes\" should give the reason $reason")
+        line should endWith(s"($reason)")
+      }
     }
   }
 
@@ -237,11 +294,11 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
     }
 
     Scenario("The count line of a suite that did not start leaves its marked test out") {
-      Given("an event log of a suite that does not start, holding a test it marks ignored and one it does not")
-      val stackFunSuite = suiteNode("StackFunSuite")(testNode("is empty", BuiltExecution.succeeded))
+      Given("an event log of a suite that does not start, nested in a suite that completes, holding a test it marks ignored and one it does not")
+      val collectionSuites = suiteNode("CollectionSuites")(heapFunSuiteThatDidNotStart)
 
       When("the library consolidates it")
-      val output = outputOfRunHolding(heapFunSuiteThatDidNotStart, stackFunSuite)
+      val output = outputOfRunHolding(collectionSuites)
 
       Then("the suite is not run, and its count line counts only the unmarked test")
       output.plainSubtreeAt("HeapFunSuite:") shouldBe
@@ -254,9 +311,9 @@ final class HumanReadableOutcomeSpec extends AnyFeatureSpec with GivenWhenThen w
     }
 
     Scenario("A suite that did not start, whose only test is marked ignored, shows no count line") {
-      Given("an event log of a suite that does not start, holding only a test it marks ignored")
-      val suite = suiteNode("HeapFunSuite", BuiltExecution.notRun)(
-        testNode("merges", BuiltExecution.ignored)
+      Given("an event log of a suite that does not start, nested in a suite that completes, holding only a test it marks ignored")
+      val suite = suiteNode("CollectionSuites")(
+        suiteNode("HeapFunSuite", BuiltExecution.notRun)(testNode("merges", BuiltExecution.ignored))
       )
 
       When("the library consolidates it")

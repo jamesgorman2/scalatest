@@ -2,7 +2,7 @@ package org.scalatest.consolidation.testresults.state
 
 import java.time.Duration
 import java.time.Instant
-import org.scalatest.consolidation.testresults.state.NodeResultState.{ AbortCause, NotRunReason }
+import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 import org.scalatest.events.Location
 import org.scalatest.events.NodeId
 import org.scalatest.events.NodePlace
@@ -20,6 +20,10 @@ private[state] enum RunStatus {
   case NotEnded
 }
 
+/**
+ * @param containsUnclosedNode true if a suite, scope or test ran, has no closing event and is not below a suite that
+ *                             reported that it aborted. A suite that was never opened does not count.
+ */
 private[state] final case class RunSuites(suites: Vector[SuiteState], containsUnclosedNode: Boolean)
 
 private[state] object RunSuites {
@@ -29,9 +33,9 @@ private[state] object RunSuites {
 
 private final case class AttributionKey(suiteId: SuiteId, testName: TestName)
 
-private final case class Subtree(started: Boolean, testsBelow: Vector[NodeId]) {
+private final case class Subtree(ran: Boolean, testsBelow: Vector[NodeId]) {
 
-  def isAttributed(isAttributedTest: NodeId => Boolean): Boolean = !started && testsBelow.nonEmpty && testsBelow.forall(isAttributedTest)
+  def isAttributed(isAttributedTest: NodeId => Boolean): Boolean = !ran && testsBelow.nonEmpty && testsBelow.forall(isAttributedTest)
 }
 
 private final case class OrderedChildren(inDeclaredOrder: Vector[StructureNode], unplacedSuites: Vector[StructureNode])
@@ -39,15 +43,13 @@ private final case class OrderedChildren(inDeclaredOrder: Vector[StructureNode],
 private final case class BuiltNode[+A <: ExecutionNode](node: A, index: Option[ExecutionIndex], containsUnclosedNode: Boolean)
 
 /** @param aborted the `SuiteAborted` event of the nearest outer suite that has one */
-private final case class OuterSuites(aborted: Option[TestEvent.SuiteAborted], runHaltedBeforeTopLevelSuiteEnded: Boolean) {
-
-  def notRunReason: NotRunReason = if (runHaltedBeforeTopLevelSuiteEnded && aborted.isEmpty) NotRunReason.HaltOnFailure else NotRunReason.Other
-}
+private final case class OuterSuites(aborted: Option[TestEvent.SuiteAborted], topLevelSuite: TopLevelSuiteInRun)
 
 private final case class ExecutedNode(
   execution: Option[RecordedExecution],
   outcome: Option[NodeResultState],
   abortedAt: Option[Instant],
+  isUnclosed: Boolean,
   children: Vector[BuiltNode[ExecutionNode]]
 ) {
 
@@ -64,12 +66,6 @@ private final case class ExecutedNode(
   def messages: Vector[ExecutionMessage] =
     execution.fold(Vector.empty[ExecutionMessage])(_.messages.map(received => ExecutionMessage(received.message, childrenBefore(received))))
 
-  private def isUnclosed: Boolean =
-    outcome match {
-      case Some(NodeResultState.Aborted(AbortCause.NoClosingEvent)) => true
-      case _                                                        => false
-    }
-
   private def childrenBefore(received: ReceivedMessage): Int =
     children.lastIndexWhere(child => child.index.exists(index => received.childrenStarted.contains(ExecutionOfNode(child.node.path, index)))) + 1
 }
@@ -81,6 +77,7 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
   private val childrenByParent = structure.values.toVector.groupBy(_.parentId)
   private val orderFirstHeld = structure.keysIterator.zipWithIndex.toMap
   private val keysOfTestsThatRan = executions.nodes.flatMap(RunSuitesBuilder.attributionKeyOf).toSet
+  private val testClassesStarted = events.testClassesStarted.toSet
   private val topLevelNodes = childrenByParent.getOrElse(None, Vector.empty)
   private val subtrees = topLevelNodes.flatMap(withDescendantsChildrenFirst).foldLeft(Map.empty[NodeId, Subtree])(withSubtreeOf)
 
@@ -91,7 +88,16 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
   }
 
   private def topLevelSuiteNode(suite: StructureNode.Suite, index: Option[ExecutionIndex]): BuiltNode[SuiteState] =
-    suiteNode(suite, index, OuterSuites(aborted = None, runHaltedBeforeTopLevelSuiteEnded = runHaltedBeforeEndOf(suite.id, index)))
+    suiteNode(suite, index, OuterSuites(aborted = None, topLevelSuiteInRun(suite, index)))
+
+  private def topLevelSuiteInRun(suite: StructureNode.Suite, index: Option[ExecutionIndex]): TopLevelSuiteInRun =
+    TopLevelSuiteInRun(
+      ended = executionOf(suite.id, index).exists(_.closingEvent.nonEmpty),
+      isOfLastTestClass = suite.testClass.exists(events.testClassesStarted.lastOption.contains),
+      runHaltedBeforeItEnded = runHaltedBeforeEndOf(suite.id, index),
+      status,
+      events.ending
+    )
 
   private def runHaltedBeforeEndOf(topLevelSuite: NodeId, index: Option[ExecutionIndex]): Boolean =
     events.progressWhenHalted.exists(progress => index.forall(executionIndex => !progress.endedTopLevelSuites.contains(ExecutionOfNode(topLevelSuite, executionIndex))))
@@ -103,13 +109,22 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
 
   private def withSubtreeOf(subtreesBelow: Map[NodeId, Subtree], node: StructureNode): Map[NodeId, Subtree] = {
     val children = childrenOf(node.id)
-    val started = executions.contains(node.id) || children.exists(child => subtreesBelow(child.id).started)
+    val ran = executions.contains(node.id) || isSuiteOfTestClassThatRan(node) || children.exists(child => subtreesBelow(child.id).ran)
     val testsBelow = children.flatMap {
       case test: StructureNode.Test => Vector(test.id)
       case suiteOrScope             => subtreesBelow(suiteOrScope.id).testsBelow
     }
-    subtreesBelow.updated(node.id, Subtree(started, testsBelow))
+    subtreesBelow.updated(node.id, Subtree(ran, testsBelow))
   }
+
+  private def isSuiteOfTestClassThatRan(node: StructureNode): Boolean =
+    node match {
+      case suite: StructureNode.Suite =>
+        // A suite without an execution, in a run that halted on a failure, did not start because the run had halted.
+        suite.testClass.exists(testClassesStarted.contains) && (events.progressWhenHalted.isEmpty || executions.contains(suite.id))
+      case _: (StructureNode.Scope | StructureNode.Test) =>
+        false
+    }
 
   private def isAttributedTest(id: NodeId): Boolean =
     !executions.contains(id) && RunSuitesBuilder.attributionKeyOf(id).exists(keysOfTestsThatRan)
@@ -257,17 +272,30 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
     def built(children: Vector[StructureNode]): Vector[BuiltNode[ExecutionNode]] =
       children.flatMap(nodesUnder(_, id, index, latest, outerSuitesOfChildren))
     val children = built(shownChildren.inDeclaredOrder) ++ inNameAndStartOrder(built(shownChildren.unplacedSuites))
-    val started = (index.nonEmpty || children.exists(_.node.started)) && !isUnstartedSuiteOfHaltedRun(node, execution, children)
-    val outcome = execution.flatMap(_.closingEvent) match {
+    val ran = (index.nonEmpty || isSuiteOfTestClassThatRan(node) || children.exists(_.node.started)) &&
+      !isUnstartedSuiteOfHaltedRun(node, execution, children)
+    val closingEvent = execution.flatMap(_.closingEvent)
+    val outcome = closingEvent match {
       case Some(closing) => RunSuitesBuilder.outcomeCarriedBy(closing)
-      case None          => outcomeWithoutClosingEvent(node, execution, started, outerSuites)
+      case None          => NodeWithoutClosingEvent(isIgnoredWithoutEvent(node, execution), ran, outerSuites.aborted.nonEmpty, outerSuites.topLevelSuite).outcome
     }
     val abortedAt = outcome match {
-      case Some(NodeResultState.Aborted(cause)) if cause.hasNoClosingEvent => abortTime(outerSuites)
-      case _                                                               => None
+      case Some(NodeResultState.Aborted(AbortCause.Incomplete)) => abortTime(outerSuites)
+      case _                                                    => None
     }
-    ExecutedNode(execution, outcome, abortedAt, children)
+    val isUnclosed = ran && closingEvent.isEmpty && outerSuites.aborted.isEmpty && !isUnopenedSuite(node, execution)
+    ExecutedNode(execution, outcome, abortedAt, isUnclosed, children)
   }
+
+  private def isIgnoredWithoutEvent(node: StructureNode, execution: Option[RecordedExecution]): Boolean =
+    node match {
+      case test: StructureNode.Test => test.ignored && execution.isEmpty
+      case _                        => false
+    }
+
+  /** A suite whose `run` method was called directly does not report that it started or how it ended. */
+  private def isUnopenedSuite(node: StructureNode, execution: Option[RecordedExecution]): Boolean =
+    node.isInstanceOf[StructureNode.Suite] && execution.flatMap(_.opening).isEmpty
 
   /**
    * A suite can have an execution even if it did not start. ScalaTest runs the tests of a path trait early, so a run
@@ -282,48 +310,6 @@ private final class RunSuitesBuilder(events: RunEventState, status: RunStatus) {
     node.isInstanceOf[StructureNode.Suite] &&
       execution.exists(recorded => events.progressWhenHalted.exists(_.isBefore(recorded)) && recorded.events.isEmpty && recorded.messages.isEmpty) &&
       !children.map(_.node).exists(child => NodeKind.of(child).isScopeOrTest && child.started)
-
-  private def outcomeWithoutClosingEvent(
-    node: StructureNode,
-    execution: Option[RecordedExecution],
-    started: Boolean,
-    outerSuites: OuterSuites
-  ): Option[NodeResultState] =
-    node match {
-      case test: StructureNode.Test if test.ignored && execution.isEmpty => Some(NodeResultState.Ignored)
-      case _ =>
-        status match {
-          case RunStatus.Open     => None
-          case RunStatus.NotEnded => Some(if (started) NodeResultState.Aborted(AbortCause.NotEnded) else NodeResultState.NotRun(outerSuites.notRunReason))
-          case RunStatus.Ended    => Some(outcomeInEndedRun(node, execution, started, outerSuites))
-        }
-    }
-
-  private def outcomeInEndedRun(
-    node: StructureNode,
-    execution: Option[RecordedExecution],
-    started: Boolean,
-    outerSuites: OuterSuites
-  ): NodeResultState =
-    (node, execution) match {
-      case (_: StructureNode.Suite, _) if !started => NodeResultState.NotRun(outerSuites.notRunReason)
-      case (_: StructureNode.Suite, _)             => NodeResultState.Aborted(abortCauseWithoutClosingEvent(node, execution, outerSuites))
-      case (_, None)                               => NodeResultState.NotRun(outerSuites.notRunReason)
-      case (_, Some(_))                            => NodeResultState.Aborted(abortCauseWithoutClosingEvent(node, execution, outerSuites))
-    }
-
-  private def abortCauseWithoutClosingEvent(
-    node: StructureNode,
-    execution: Option[RecordedExecution],
-    outerSuites: OuterSuites
-  ): AbortCause =
-    if (outerSuites.aborted.nonEmpty)
-      AbortCause.SuiteAbortedAround
-    // A suite whose `run` was called directly reports neither an opening nor a closing event.
-    else if (node.isInstanceOf[StructureNode.Suite] && execution.flatMap(_.opening).isEmpty)
-      AbortCause.NeverOpened
-    else
-      AbortCause.NoClosingEvent
 
   private def abortTime(outerSuites: OuterSuites): Option[Instant] =
     outerSuites.aborted.map(_.timeStamp).orElse(events.abort.map(_.timeStamp)).map(Instant.ofEpochMilli)

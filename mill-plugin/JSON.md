@@ -160,7 +160,7 @@ A suite, scope or test: one execution of it, so a node that ran more than once i
 
 This section uses these terms:
 
-- *ran* — an event that ScalaTest sends reports the node or a node below it. The rule is different for a suite that did not start because its run had halted on a failure. Such a suite ran only if one of its own tests ran. The tests of its nested suites do not count. A suite can run without starting, because ScalaTest runs the tests of its path traits, `PathAnyFunSpec` and `PathAnyFreeSpec`, before the suite starts.
+- *ran* — an event that ScalaTest sends reports the node or a node below it, or the node is the suite of a test class that its run started on. The rule is different for a suite that did not start because its run had halted on a failure. Such a suite ran only if one of its own tests ran. The tests of its nested suites do not count. A suite can run without starting, because ScalaTest runs the tests of its path traits, `PathAnyFunSpec` and `PathAnyFreeSpec`, before the suite starts.
 - *opening event* — the first `SuiteStarting`, `ScopeOpened` or `TestStarting` that reports the node. A node is *opened* where it has one.
 - *closing event* — the event that reports how the node ended:
   - for a suite, `SuiteCompleted` or `SuiteAborted`;
@@ -178,21 +178,24 @@ No node's outcome is rolled up from its children.
 - `outcome` — string, in ScalaTest's spelling: `succeeded`, `failed`, `canceled`, `ignored`, `pending`, `aborted` or `notRun`. A test can have any of these. A scope can have `pending`, `aborted` or `notRun`. A suite can have `aborted` or `notRun`.
   - This release writes:
     - on a test that is declared ignored and never ran: `ignored`;
-    - on any other node that never ran because its run had halted on a failure: `notRun`, with `reason`;
-    - on any other node that never ran: `aborted`, with `reason`;
+    - on any other node that never ran: `notRun` or `aborted`, with the `reason` that decides which;
     - on a test whose closing event is `TestSucceeded`, `TestFailed`, `TestCanceled`, `TestIgnored`, `TestPending` or `SuiteAborted`: `succeeded`, `failed`, `canceled`, `ignored`, `pending` or `aborted` respectively;
     - on a scope whose closing event is `ScopePending`: `pending`;
     - on a suite whose closing event is `SuiteAborted`: `aborted`;
-    - on a node that ran and has no closing event, opened or not: `aborted` once its run's event stream has ended, whatever its run's outcome, or once its module or the consolidation has ended before its run did.
+    - on a node that ran and has no closing event, opened or not: `aborted`, with `reason`, whatever its run's outcome.
   - It writes no outcome on a suite whose closing event is `SuiteCompleted`, or on a scope whose closing event is `ScopeClosed`.
-- `reason` — string, `haltOnFailure`, `notRun` or `notEnded`: why the node aborted or did not run. Present only if `outcome` is `notRun` or `aborted`.
-  - `haltOnFailure` if the node never ran because its run had halted on a failure. The `outcome` is `notRun`. A suite with this reason can contain a nested suite that ran.
-  - `notRun` if the node never ran for any other reason. The `outcome` is `aborted`.
-  - `notEnded` if the node ran but has no closing event, and its module or the consolidation ended before its run did. The `outcome` is `aborted`.
+- `reason` — string, `incomplete`, `haltOnFailure`, `couldNotStart`, `runStopped` or `notRun`: why the node aborted or did not run, the first of these that applies. Present where `outcome` is `notRun`, and where it is `aborted` on a node that has no closing event. Absent otherwise. The node's *top-level suite* is the suite directly in the run's `contents` that contains the node, or that is the node.
+  - `incomplete` if the node ran and has no closing event. The `outcome` is `aborted`.
+  - `haltOnFailure` if the node never ran, its run had halted on a failure before its top-level suite ended, and no suite above it has the closing event `SuiteAborted`. The `outcome` is `notRun`. A suite with this reason can contain a nested suite that ran.
+  - `couldNotStart` if the node never ran, in either of these cases. The `outcome` is `notRun`.
+    - A suite above it has the closing event `SuiteAborted`.
+    - Its top-level suite has no closing event, and its run did not end before its module and the consolidation did, or ended without its event stream recording that it completed or stopped. An example is a run whose JVM died.
+  - `runStopped` if the node never ran, its run's event stream records that the run stopped, and its top-level suite either has no closing event or is the suite of the last test class that the run started on. The `outcome` is `notRun`.
+  - `notRun` if the node never ran for any other reason, such as a test that its own suite skipped. The `outcome` is `aborted`.
 - `message` — string: the message of the node's closing event, where that is a `TestFailed`, `TestCanceled` or `SuiteAborted`. Absent where the node has no such closing event.
 - `throwable` — [Throwable](#throwable) record: the throwable of the node's closing event, where that is a `TestFailed`, `TestCanceled` or `SuiteAborted`. Absent where the node has no such closing event, or where that event carries none. Present only where `message` is.
 - `startedAt` — integer, epoch milliseconds: the time of the node's opening event. Absent where the node has none.
-- `endedAt` — integer, epoch milliseconds: the time of the node's closing event. For an aborted node that ran and has no closing event, other than one whose `reason` is `notEnded`, it is the time of the `SuiteAborted` of the nearest suite above it that has one, else of the run's `RunAborted`. Absent where there is none of these, on a node that never ran, and on a node whose `reason` is `notEnded`: nothing records when it stopped.
+- `endedAt` — integer, epoch milliseconds: the time of the node's closing event. For a node whose `reason` is `incomplete`, it is the time of the `SuiteAborted` of the nearest suite above it that has one, else of the run's `RunAborted`. Absent where there is none of these, and on a node that never ran.
 - `duration` — integer, milliseconds: for a suite or test, the duration its closing event carries; for a scope, or a node with no closing event, `endedAt` less `startedAt`. Absent where neither is known.
 - `threadName` — string: the thread of the node's opening event, else of its closing event. Never present on a scope; absent on a suite or test with neither event.
 - `contents` — array of [Test node](#test-node) objects: the node's children (a suite's nested suites, scopes and tests; a scope's scopes and tests; or the suites a test ran). Empty where it has none, or where the filtering characters omit them all.

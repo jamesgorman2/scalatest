@@ -115,7 +115,8 @@ private[consolidation] object BuiltExecution {
 
   def endedBy(event: String): BuiltExecution = BuiltExecution(closingEvent = BuiltClosing.By(event))
 
-  /** An execution whose closing event gives `outcome`. A suite, scope or test that is `Aborted` other than as reported has no closing event. */
+  /** An execution whose closing event gives `outcome`. A suite, scope or test that is `Aborted` other than as reported has no
+    * closing event, and has no event at all where its cause is `NotRun`. */
   def endedAs(outcome: NodeResultState): BuiltExecution =
     outcome match {
       case NodeResultState.Succeeded                                => succeeded
@@ -124,6 +125,7 @@ private[consolidation] object BuiltExecution {
       case NodeResultState.Pending                                  => pending
       case NodeResultState.Canceled(message, _)                     => endedBy(s"TestCanceled(message: ${BuiltNotation.quoted(message)})")
       case NodeResultState.Aborted(AbortCause.Reported(message, _)) => endedBy(s"SuiteAborted(message: ${BuiltNotation.quoted(message.getOrElse(""))})")
+      case NodeResultState.Aborted(AbortCause.NotRun)               => notRun
       case NodeResultState.Aborted(_)                               => unclosed
       case _: NodeResultState.NotRun                                => notRun
       case NodeResultState.Stopped                                  => throw new IllegalArgumentException("only a run can have the outcome stopped")

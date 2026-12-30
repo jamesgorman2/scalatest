@@ -53,6 +53,9 @@ private[state] final case class RunEventState(
 
   def startedAt: Option[Instant] = starting.map(started => Instant.ofEpochMilli(started.timeStamp))
 
+  // A hand-written event stream can contain a `RunEnded` event without the closing event that a run writes before it.
+  def ending: Option[RunOutcome] = closing.map(_.outcome).orElse(outcome)
+
   /** The class of each suite, and the test class that each top-level suite was built from, which differs for a wrapper suite. */
   def testClassesReportedAsSuites: Set[TestClassName] =
     structure.values.collect { case suite: StructureNode.Suite => suite.testClass.toSet + suite.className }.flatten.toSet

@@ -461,9 +461,9 @@ final class HumanReadableFilteringSpec extends AnyFeatureSpec with GivenWhenThen
       When("the library consolidates it into an output with all output filters")
       val tree = treeWith(everyOutputFilter*)(partlyRunSpec())
 
-      Then("the line `(1 test not run)` sits under the line `A repo *** ABORTED ***`")
+      Then("the line `(1 test not run)` sits under the line `A repo *** ABORTED *** (incomplete)`")
       tree should include(
-        """    A repo *** ABORTED ***
+        """    A repo *** ABORTED *** (incomplete)
           |      (1 test not run)""".stripExpectedMargin
       )
     }

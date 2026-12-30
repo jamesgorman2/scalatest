@@ -167,7 +167,7 @@ object RunResultStateBuilder {
         events.testClassesStarted.toSet,
         events.testClassesReportedAsSuites,
         events.testClassesNotRun,
-        if (status == RunStatus.Ended) ending else None,
+        if (status == RunStatus.Ended) events.ending else None,
         workerWroteResult = workerEnd.contains(WorkerEnd.WithResult)
       )
 
@@ -182,11 +182,8 @@ object RunResultStateBuilder {
         case RunStatus.Ended    => reportedAbnormalOutcome.orElse(abortCauseOfEndedRun(suites).map(NodeResultState.Aborted(_)))
       }
 
-    // A hand-written event stream can contain a `RunEnded` event without the closing event that a run writes before it.
-    private def ending: Option[RunOutcome] = events.closing.map(_.outcome).orElse(events.outcome)
-
     private def reportedAbnormalOutcome: Option[NodeResultState] =
-      ending.flatMap {
+      events.ending.flatMap {
         case RunOutcome.Completed => None
         case RunOutcome.Stopped   => Some(NodeResultState.Stopped)
         case RunOutcome.Aborted   => Some(NodeResultState.Aborted(reportedAbort))
@@ -196,7 +193,7 @@ object RunResultStateBuilder {
       events.abort.fold(AbortCause.Reported(None, None))(aborted => AbortCause.Reported(Some(aborted.message), aborted.throwable))
 
     private def abortCauseOfEndedRun(suites: RunSuites): Option[AbortCause] =
-      ending match {
+      events.ending match {
         case None                                                                      => Some(AbortCause.RunNotEnded)
         case Some(RunOutcome.Completed) if workerEnd.contains(WorkerEnd.WithoutResult) => Some(AbortCause.NoWorkerResult)
         case Some(RunOutcome.Completed) if suites.containsUnclosedNode                 => Some(AbortCause.NodeNotClosed)

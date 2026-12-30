@@ -4,6 +4,7 @@ import org.scalatest.consolidation.ExecutionNodeTree.withDescendants
 import org.scalatest.consolidation.testresults.state.ExecutionNode
 import org.scalatest.consolidation.testresults.state.ModuleResultState
 import org.scalatest.consolidation.testresults.state.NodeResultState
+import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 import org.scalatest.consolidation.testresults.state.ScopeState
 import org.scalatest.consolidation.testresults.state.SuiteState
 import org.scalatest.consolidation.testresults.state.TestState
@@ -58,6 +59,7 @@ private[consolidation] object SummaryCounts {
   private def countsOf(node: ExecutionNode): SummaryCounts =
     (node, node.outcome) match {
       case (_: SuiteState, None) => none.copy(suitesExpected = 1, completed = 1)
+      case (_: SuiteState, Some(NodeResultState.Aborted(AbortCause.NotRun))) => none.copy(suitesExpected = 1)
       case (_: SuiteState, Some(_: NodeResultState.Aborted)) => none.copy(suitesExpected = 1, aborted = 1)
       case (_: SuiteState, _) => none.copy(suitesExpected = 1)
       case (_: TestState, Some(NodeResultState.Ignored)) => none.copy(ignored = 1)

@@ -449,7 +449,7 @@
       "additionalProperties": false
     },
     "testNode": {
-      "description": "A suite, scope or test: one execution of it, so a node that ran more than once is one node for each time it ran. A node ran where an event that ScalaTest sends reports it or a node below it. Its opening event is the first `SuiteStarting`, `ScopeOpened` or `TestStarting` that reports it, and it is opened where it has one. Its closing event is the event that reports how the node ended. No node's outcome is rolled up from its children.",
+      "description": "A suite, scope or test: one execution of it, so a node that ran more than once is one node for each time it ran. A node ran where an event that ScalaTest sends reports it or a node below it, or where it is the suite of a test class that its run started on. A suite that did not start because its run had halted on a failure ran only if one of its own tests ran, whatever the tests of its nested suites did. Its opening event is the first `SuiteStarting`, `ScopeOpened` or `TestStarting` that reports it, and it is opened where it has one. Its closing event is the event that reports how the node ended. No node's outcome is rolled up from its children.",
       "type": "object",
       "properties": {
         "kind": {
@@ -477,12 +477,12 @@
           "type": "boolean"
         },
         "outcome": {
-          "description": "How the node ended, in ScalaTest's spelling. A test can have any of these outcomes. A scope can have `pending`, `aborted` or `notRun`. A suite can have `aborted` or `notRun`. If the node never ran, it is `ignored` if it is a test that is declared ignored, `notRun` if its `reason` is `haltOnFailure`, and otherwise `aborted`. If the node ran but has no closing event, opened or not, it is `aborted` after its run's event stream has ended, whatever its run's outcome, or after its module or the consolidation has ended before its run did. Absent if the node has none, such as a suite that completed.",
+          "description": "How the node ended, in ScalaTest's spelling. A test can have any of these outcomes. A scope can have `pending`, `aborted` or `notRun`. A suite can have `aborted` or `notRun`. If the node never ran, it is `ignored` if it is a test that is declared ignored, `notRun` if its `reason` is `haltOnFailure`, `couldNotStart` or `runStopped`, and otherwise `aborted`. If the node ran but has no closing event, opened or not, it is `aborted`, whatever its run's outcome. Absent if the node has none, such as a suite that completed.",
           "enum": ["succeeded", "failed", "canceled", "ignored", "pending", "aborted", "notRun"]
         },
         "reason": {
-          "description": "Why the node aborted or did not run. `haltOnFailure` if the node never ran because its run had halted on a failure. The `outcome` is then `notRun`. `notRun` if the node never ran for any other reason. The `outcome` is then `aborted`. `notEnded` if the node ran but has no closing event, and its module or the consolidation ended before its run did. The `outcome` is then `aborted`. A node never ran if no event reports it or any node below it. A suite that did not start because its run had halted on a failure also never ran if none of its own tests ran, even if the tests of its nested suites did.",
-          "enum": ["haltOnFailure", "notRun", "notEnded"]
+          "description": "Why the node aborted or did not run, the first of these that applies. Its top-level suite is the suite directly in the run's `contents` that contains it, or that it is. `incomplete` if the node ran and has no closing event. The `outcome` is then `aborted`. `haltOnFailure` if the node never ran, its run had halted on a failure before its top-level suite ended, and no suite above it has the closing event `SuiteAborted`. The `outcome` is then `notRun`. `couldNotStart` if the node never ran, and either a suite above it has the closing event `SuiteAborted`, or its top-level suite has no closing event and its run did not end before its module and the consolidation did, or ended without its event stream recording that it completed or stopped. The `outcome` is then `notRun`. `runStopped` if the node never ran, its run's event stream records that the run stopped, and its top-level suite either has no closing event or is the suite of the last test class that the run started on. The `outcome` is then `notRun`. `notRun` if the node never ran for any other reason, such as a test that its own suite skipped. The `outcome` is then `aborted`. Absent if the node has any other outcome, or if it aborted with the closing event `SuiteAborted`.",
+          "enum": ["incomplete", "haltOnFailure", "couldNotStart", "runStopped", "notRun"]
         },
         "message": {
           "description": "The message of the `TestFailed`, `TestCanceled` or `SuiteAborted` that closed the node. Absent where no such event closed it.",
@@ -497,7 +497,7 @@
           "$ref": "#/$defs/epochMillis"
         },
         "endedAt": {
-          "description": "The time of the node's closing event or, for an aborted node with no closing event of its own, of the `SuiteAborted` or `RunAborted` that aborted it. Absent where there is none of these, and where `reason` is `notEnded`.",
+          "description": "The time of the node's closing event. For a node whose `reason` is `incomplete`, it is the time of the `SuiteAborted` of the nearest suite above it that has one, else of the run's `RunAborted`. Absent where there is none of these, and on a node that never ran.",
           "$ref": "#/$defs/epochMillis"
         },
         "duration": {
@@ -535,13 +535,13 @@
         "outcome": {
           "if": { "properties": { "outcome": { "const": "notRun" } } },
           "then": {
-            "properties": { "reason": { "const": "haltOnFailure" } },
+            "properties": { "reason": { "enum": ["haltOnFailure", "couldNotStart", "runStopped"] } },
             "required": ["reason"]
           },
           "else": {
             "if": { "properties": { "outcome": { "const": "aborted" } } },
             "then": {
-              "properties": { "reason": { "enum": ["notRun", "notEnded"] } }
+              "properties": { "reason": { "enum": ["incomplete", "notRun"] } }
             },
             "else": {
               "properties": { "reason": false }
@@ -568,12 +568,6 @@
           "if": { "properties": { "kind": { "const": "scope" } }, "required": ["kind"] },
           "then": {
             "not": { "required": ["threadName"] }
-          }
-        },
-        {
-          "if": { "properties": { "reason": { "const": "notEnded" } }, "required": ["reason"] },
-          "then": {
-            "not": { "required": ["endedAt"] }
           }
         }
       ]

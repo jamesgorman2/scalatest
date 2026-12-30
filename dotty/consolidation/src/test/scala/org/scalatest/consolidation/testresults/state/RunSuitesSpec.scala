@@ -1,7 +1,7 @@
 package org.scalatest.consolidation.testresults.state
 
 import java.time.Duration
-import org.scalatest.consolidation.testresults.state.NodeResultState.{ AbortCause, NotRunReason }
+import org.scalatest.consolidation.testresults.state.NodeResultState.AbortCause
 import org.scalatest.events.LineInFile
 import org.scalatest.events.TestClassName
 import org.scalatest.events.TopOfClass
@@ -269,11 +269,11 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
     }
 
     "open when the run aborts, in a run whose module ended before it" should {
-      "have no end time" in {
+      "end at the RunAborted's time" in {
         val consolidation = started()
         runOfCoreGiven(consolidation, rowSuiteStarted, """test "adds": TestStarting(timeStamp: 120)""", runAbortedAt175)
         consolidation.module(core).end()
-        consolidation.state.nodeNamed("adds").duration shouldBe TimeRange(at(120L), None)
+        consolidation.state.nodeNamed("adds").duration shouldBe TimeRange(at(120L), at(175L))
       }
     }
 
@@ -863,8 +863,8 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
         stateOfEndedRunGiven(laterRegistrationDropsATestThatRanAndAddsOne, runCompletes).nodeNamed("A Stack").children.map(_.name) shouldBe
           Vector("is empty", "pops", "peeks")
       }
-      "give the added test the outcome not run" in {
-        stateOfEndedRunGiven(laterRegistrationDropsATestThatRanAndAddsOne, runCompletes).nodeNamed("peeks").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.Other))
+      "give the added test the outcome aborted, with cause not run" in {
+        stateOfEndedRunGiven(laterRegistrationDropsATestThatRanAndAddsOne, runCompletes).nodeNamed("peeks").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NotRun))
       }
     }
 
@@ -902,8 +902,8 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
         stateOfEndedRunGiven(laterRegistrationReplacesATestThatNeverStarted, runCompletes).nodeNamed("A config").children.map(_.name) shouldBe
           Vector("remote", "local")
       }
-      "give the replaced test the outcome not run" in {
-        stateOfEndedRunGiven(laterRegistrationReplacesATestThatNeverStarted, runCompletes).nodeNamed("local").outcome shouldBe Some(NodeResultState.NotRun(NotRunReason.Other))
+      "give the replaced test the outcome aborted, with cause not run" in {
+        stateOfEndedRunGiven(laterRegistrationReplacesATestThatNeverStarted, runCompletes).nodeNamed("local").outcome shouldBe Some(NodeResultState.Aborted(AbortCause.NotRun))
       }
     }
   }
@@ -931,8 +931,8 @@ final class RunSuitesSpec extends AnyWordSpec with should.Matchers with RunTrees
         stateOfEndedRunGiven(unevenSuitesRunAtOnePlace, runCompletes).outline shouldBe
           Vector("UnevenSuites", "  InnerSuite", "    pops", "  InnerSuite", "    peeks")
       }
-      "give the suite at the other place the outcome not run" in {
-        stateOfEndedRunGiven(unevenSuitesRunAtOnePlace, runCompletes).nodesNamed("InnerSuite").map(_.outcome) shouldBe Vector(None, Some(NodeResultState.NotRun(NotRunReason.Other)))
+      "give the suite at the other place the outcome aborted, with cause not run" in {
+        stateOfEndedRunGiven(unevenSuitesRunAtOnePlace, runCompletes).nodesNamed("InnerSuite").map(_.outcome) shouldBe Vector(None, Some(NodeResultState.Aborted(AbortCause.NotRun)))
       }
     }
   }

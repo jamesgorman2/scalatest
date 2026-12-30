@@ -43,9 +43,8 @@ enum NodeResultState {
 
   def isFailing: Boolean =
     this match {
-      case Succeeded | Ignored | Pending | NoTestsMatched => false
-      case NotRun(reason)                                 => reason == NotRunReason.Other
-      case _                                              => true
+      case Succeeded | Ignored | Pending | NoTestsMatched | _: NotRun => false
+      case _                                                          => true
     }
 }
 
@@ -56,14 +55,14 @@ object NodeResultState {
     /** The build tool or the run had halted on a failure. */
     case HaltOnFailure
 
-    /** A failure, such as a test worker that died, kept the node from starting. A module never has this reason. */
+    /**
+     * A failure, such as a test worker that died or a suite that aborted, kept the node from starting. A module never has
+     * this reason.
+     */
     case CouldNotStart
 
     /** The run stopped before the node started. A module never has this reason. */
     case RunStopped
-
-    /** Only a suite, scope or test has this reason. It is the only reason that makes `NotRun` a failing outcome. */
-    case Other
   }
 
   enum AbortCause {
@@ -80,40 +79,24 @@ object NodeResultState {
      */
     case Reported(message: Option[String], throwable: Option[DecodedThrowable])
 
-    /**
-     * The run ended, but a suite, scope or test that started has no closing event. None of its outer suites reported
-     * that it aborted.
-     */
-    case NoClosingEvent
+    /** A suite, scope or test ran, but has no closing event. Its run, its module or the consolidation has ended. */
+    case Incomplete
 
-    /**
-     * The run ended, but a nested suite, scope or test has no closing event. One of its outer suites reported that it
-     * aborted.
-     */
-    case SuiteAbortedAround
-
-    /** The run ended, but a suite has no opening or closing event, because its `run` method was called directly. */
-    case NeverOpened
+    /** A suite, scope or test never ran, although no failure, stop or halt kept it from starting: its own suite skipped it. */
+    case NotRun
 
     /** The run's event stream does not record how the run ended, such as when the run's process dies. */
     case RunNotEnded
 
-    /**
-     * The node's parent ended before the node did. The node is one of:
-     *
-     *  - a run whose module or consolidation ended first;
-     *  - a module whose consolidation ended first;
-     *  - a suite, scope or test that started but has no closing event, in a run that did not end. If it did not start,
-     *    its outcome is `NotRun` instead.
-     */
+    /** A run whose module or consolidation ended first, or a module whose consolidation ended first. */
     case NotEnded
 
     /** The run reported that it completed, but its test worker ended without writing its result. */
     case NoWorkerResult
 
     /**
-     * The run reported that it completed, but one of its suites, scopes or tests is aborted with the cause
-     * `NoClosingEvent`.
+     * The run reported that it completed, but one of its suites, scopes or tests is aborted with the cause `Incomplete`.
+     * A suite that was never opened does not count, nor does a node below a suite that reported that it aborted.
      */
     case NodeNotClosed
 
@@ -121,12 +104,6 @@ object NodeResultState {
      * A failure is attached to the root, to the module, or to a run that has no other reason to be aborted or stopped.
      */
     case FailureAttached
-
-    def hasNoClosingEvent: Boolean =
-      this match {
-        case NoClosingEvent | SuiteAbortedAround | NeverOpened => true
-        case _                                                 => false
-      }
   }
 
 }

@@ -59,6 +59,16 @@ final class RunReadSideSpec extends AnyWordSpec with should.Matchers with StateB
     runCompletes
   )
 
+  private val runWithNestedAdderSuiteNotRun: Vector[String] = Vector(
+    """|structure
+       |  suite "MathsSuites", class "samples.MathsSuites"
+       |    suite "AdderSuite", class "samples.AdderSuite"
+       |      test "adds", label "- adds"
+       |suite "MathsSuites": SuiteStarting
+       |suite "MathsSuites": SuiteCompleted""",
+    runCompletes
+  )
+
   "A run whose suites have not failed" should {
     "have failed where it reported that it aborted" in {
       stateAfterEndedRunOf(adderStructure, addsSucceeds, "run: RunAborted", "run ended aborted").onlyRunOfCoreTest.failed shouldBe true
@@ -131,7 +141,7 @@ final class RunReadSideSpec extends AnyWordSpec with should.Matchers with StateB
       coreHasTestResultAfterRunsOf(runWithOnlyAScope) shouldBe false
     }
     "have no test result where its run's suite did not run" in {
-      coreHasTestResultAfterRunsOf(Vector(adderStructure, runCompletes)) shouldBe false
+      coreHasTestResultAfterRunsOf(runWithNestedAdderSuiteNotRun) shouldBe false
     }
     "have no test result where its run reported no suite" in {
       coreHasTestResultAfterRunsOf(runReportingNoSuite) shouldBe false

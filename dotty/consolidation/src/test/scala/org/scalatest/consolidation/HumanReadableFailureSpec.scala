@@ -267,12 +267,12 @@ final class HumanReadableFailureSpec extends AnyFeatureSpec with GivenWhenThen w
       When("the library consolidates it")
       val output = outputOfRunHolding(suite)
 
-      Then("the nested suite shows `*** NOT RUN ***` under its name line, and the outer suite's abort follows its children")
+      Then("the nested suite shows `*** NOT RUN *** (could not start)` under its name line, and the outer suite's abort follows its children")
       output should showLines(
         """PartlyRunSpec:
           |  - ran
           |  InnerSpec:
-          |    samples.InnerSpec *** NOT RUN ***
+          |    samples.InnerSpec *** NOT RUN *** (could not start)
           |  samples.PartlyRunSpec *** ABORTED ***""".stripExpectedMargin
       )
     }

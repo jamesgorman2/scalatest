@@ -420,18 +420,28 @@ final class HaltOnFailureSpec extends AnyFeatureSpec with GivenWhenThen with Ghe
         }
       }
 
-      Scenario("In a test class that aborted, a test that did not run is shown as aborted") {
-        InMemoryBuild.within(coreTestRunning(ledgerClass), apiTest, webTest) { build =>
-          givenTheBackground(build)
+      Seq[(String, InMemoryTestWorker => Unit)](
+        "before any of its tests has failed" -> (_ => ()),
+        "after one of its tests has failed" -> (worker => worker.fail(worker.startNextTest()))
+      ).foreach { (moment, untilThen) =>
+        Scenario(s"In a test class that aborted, a test that did not run is shown with the reason could not start: $moment") {
+          InMemoryBuild.within(coreTestRunning(ledgerClass), apiTest, webTest) { build =>
+            givenTheBackground(build)
 
-          givenTheLedgerIsRunning(build)
+            givenTheLedgerIsRunning(build)
 
-          And("the test `closes the ledger` of `core.LedgerSpec` has not started")
+            And("the test `closes the ledger` of `core.LedgerSpec` has not started")
 
-          When("`core.LedgerSpec` aborts")
-          build.selectedModule(coreTest.name).workerRunning(ledger).abortTestClass()
+            When(s"`core.LedgerSpec` aborts $moment")
+            val worker = build.selectedModule(coreTest.name).workerRunning(ledger)
+            untilThen(worker)
+            worker.abortTestClass()
 
-          theTestShouldBeShownAsAborted(build, "closes the ledger")
+            Then("the consolidated output should show `closes the ledger` as not run, with the reason could not start")
+            build.finish()
+            val shownNode = build.jsonRoot(jsonReport).testNode("closes the ledger")
+            (shownNode.outcome, shownNode.reason) shouldBe ((Some("notRun"), Some("couldNotStart")))
+          }
         }
       }
 
