@@ -313,7 +313,7 @@ For example, fork group 0 of `core.test` runs `samples.Zeta`, whose test writes 
     [stdout] hello
 ```
 
-§ What did not finish or did not run lists the texts, such as `*** NOT RUN *** (could not start)`, that mark what did not finish or did not run. The text is at the end of the line of a module, test class, scope or test. For a suite in a run, it is on a separate line below the suite's name and contents.
+§ What did not finish or did not run lists the texts, such as `*** NOT RUN *** (could not start)`, that mark what did not finish or did not run. The text is at the end of the line of a module, scope or test, or of a test class that is not run. For a suite in a run, it is on a separate line below the suite's name and contents.
 
 If a suite or scope aborted or did not run, and nothing in it ran, the output does not list its contents. Instead, a line below it counts any suites, scopes and tests in it that did not run, other than ignored tests, such as `(1 scope, 2 tests not run)`. A suite that is not run can contain a nested suite whose tests ran, because of ScalaTest's path traits (§ Halting on failure). The output then lists the contents of the outer suite and does not show the count.
 
@@ -373,7 +373,7 @@ The human-readable output shows each outcome and reason as the text in this tabl
 
 - *Incomplete* means that it ran, but nothing reports how it ended. Examples are:
   - a test that was running when its JVM ended or its suite aborted, and each scope around it. If the JVM ended, each suite around it is also incomplete;
-  - a test class whose JVM ended while its suite was being built;
+  - the suite of a test class whose JVM ended while the suite was being built;
   - a suite whose `run` method a test calls directly, because such a suite does not report how it ends.
 - *Could not start* means that it never ran, because of a failure that the output shows elsewhere. Examples are:
   - a suite that contains it aborted, such as in `beforeAll`;
@@ -386,11 +386,14 @@ The human-readable output shows each outcome and reason as the text in this tabl
 
 More than one of these can seem to apply. For example, if a suite aborts after `scalatest/test` has halted on a failure, the suite's remaining tests have the reason *could not start*, not *halt on failure*. [JSON.md](JSON.md) § Test node and § Test class not run give the exact rules. An ignored test that never ran is shown as ignored, not as one of these.
 
-A test worker records its run in a file, its *test event log*. If that log is *lost* ([JSON.md](JSON.md) § Run node), as can happen when `scalatest/test` cannot read one of its lines, the run is aborted. The output then does not show how the tests that the log does not report ended, so a test that succeeded can be shown as *incomplete*.
+A test worker records its run in a file, its *test event log*. If that log is *lost* ([JSON.md](JSON.md) § Run node), as can happen when `scalatest/test` cannot read one of its lines, the run is aborted. The output can then be wrong about what the log does not report:
 
-**Test classes.** The test classes *assigned* to a test worker are those that it took from Mill's test queue or, if the module sets `testBatchFrameworkTasks`, all those in the list that it was given (§ How each module runs). A run *ran* a test class if its test event log reports that it started to build the class's suite. If the run's test event log is lost, it also ran each test class that the test worker's result names ([JSON.md](JSON.md) § Run node). Where the output shows a test class depends on this:
+- A test that succeeded can be shown as *incomplete*, because the output does not show how the test ended.
+- A test class that ran can be shown as *could not start*. This happens if none of its tests reported a result and no suite in it aborted, such as when `-n` excluded all its tests.
 
-- A test class that a run ran is among that run's suites. If the class has the annotation `@WrapWith`, its wrapper suite is shown instead. If the run did not report a suite for it, such as when the JVM ended while the suite was being built, it is shown by its fully qualified class name, as *incomplete*.
+**Test classes.** The test classes *assigned* to a test worker are those that it took from Mill's test queue or, if the module sets `testBatchFrameworkTasks`, all those in the list that it was given (§ How each module runs). A run *ran* a test class if it started to build the class's suite. [JSON.md](JSON.md) § Run node gives the exact rule, which differs if the run's test event log is lost. Where the output shows a test class depends on this:
+
+- A test class that a run ran is among that run's suites. If the class has the annotation `@WrapWith`, its wrapper suite is shown instead. If the run did not report a suite for the class, such as when the JVM ended while the suite was being built, the output still shows a suite for it. That suite is named by the class's fully qualified class name and is *incomplete*.
 - A test class that no run ran is directly under its module, after the module's runs. It is shown once, by its fully qualified class name, as *not run*.
 
 The human-readable output does not show the line of every run (§ Human-readable output). The suites of a run without a line are also directly under the module, but have the names that their runs reported.
