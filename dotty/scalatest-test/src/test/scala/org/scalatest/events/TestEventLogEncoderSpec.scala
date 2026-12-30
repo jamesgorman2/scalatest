@@ -105,7 +105,7 @@ final class TestEventLogEncoderSpec extends AnyWordSpec with Matchers {
           s"""{"id":$popText,"kind":"test","parent":$aStackText,"position":0,"name":"pop","label":"- should pop","ignored":true}""" +
           """]}""" + "\n"
       }
-      "write the test class of a suite that has another class" in {
+      "write the test class of a suite where it differs from the suite's own class" in {
         val className = TestClassName("example.RetryingSpec")
         TestEventLogEncoder.structure(
           Vector(StructureNode.Suite(stackSpec, None, None, "StackSpec", SuiteId("example.StackSpec"), className, Some(TestClassName("example.StackSpec"))))

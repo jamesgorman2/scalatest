@@ -11,7 +11,7 @@ final class RunWithStartReportsSpec extends AnyWordSpec with Matchers {
 
   private val stackStructure = "structure\n  suite \"StackSuite\", class \"samples.StackSuite\""
 
-  "A run built from notation with start reports" should {
+  "A run built with a report of each test class that it starts on" should {
 
     "have the report of a test class before the first structure of its suite, and not before a further one" in {
       notationsOf(

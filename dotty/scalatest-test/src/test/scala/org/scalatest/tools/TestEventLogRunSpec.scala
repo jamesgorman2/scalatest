@@ -83,7 +83,8 @@ final class TestEventLogRunSpec extends AnyFeatureSpec with GivenWhenThen with G
     }
   }
 
-  // As a Mill worker runs a task: Framework throws a StackOverflowError again after it has reported that the suite aborted.
+  // Catches what a task throws, as a Mill worker does. `Framework` rethrows a `StackOverflowError` after it reports that the
+  // suite aborted.
   private def runCatchingWhatItThrows(task: => Unit): Unit =
     try task catch { case _: Throwable => () }
 

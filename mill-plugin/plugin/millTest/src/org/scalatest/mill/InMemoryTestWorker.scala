@@ -90,7 +90,10 @@ private[mill] final class InMemoryTestWorker(
     testClass.nonEmpty
   }
 
-  /** Reports that the run starts on the next test class, but not a suite, as when the process ends while it builds the suite. */
+  /**
+   * Reports that the run starts on the next test class without then reporting its suite, as when the process ends while it
+   * builds the suite.
+   */
   def reportStartOnNextTestClass(): Unit = {
     require(canStartTestClass, s"the worker of $directory cannot start another test class")
     reportStartOn(removeNextTestClass().getOrElse(throw new IllegalStateException(s"no test class is left in $directory")))

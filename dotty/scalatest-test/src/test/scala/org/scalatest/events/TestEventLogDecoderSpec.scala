@@ -131,7 +131,7 @@ final class TestEventLogDecoderSpec extends AnyWordSpec with Matchers {
           )
         )
       }
-      "yield the test class of a suite that has another class" in {
+      "yield the test class of a suite where it differs from the suite's own class" in {
         val line =
           s"""{"item":"structure","nodes":[{"id":$stackSpecText,"kind":"suite","name":"StackSpec","suiteId":"example.StackSpec","className":"example.RetryingSpec",""" +
             """"testClass":"example.StackSpec"}]}"""

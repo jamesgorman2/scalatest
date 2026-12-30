@@ -12,8 +12,8 @@ import org.scalatest.events.WrittenParts
 
 private[consolidation] object RunWithStartReports {
 
-  /** Adds the start reports that `Framework` writes and `TestRunBuilder` leaves out. Core's tests also use `TestRunBuilder`
-    * for runs that `Framework` does not start, which have no report. */
+  /** Adds the `testClassStarting` event that `Framework` writes before a top-level suite's first structure.
+    * `TestRunBuilder` does not add it, because core's tests also build runs that `Framework` does not start. */
   def build(parts: TestRunPart*): org.scalatest.events.BuiltRun = {
     val written = TestRunBuilder.build(parts*)
     val reportedInNotation = written.events.map(_.event).collect { case TestEventLogEvent.TestClassStarting(className) => className }.toSet
