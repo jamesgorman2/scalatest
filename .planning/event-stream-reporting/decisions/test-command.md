@@ -348,14 +348,14 @@ Decisions behind `../SPECIFICATION.md` on which modules, JS environments and Mil
 
 ---
 
-## Under `--halt-on-failure`, a test class that a run passes over after its test event log has ended is *not run* with reason *could not start*, not *halt on failure*.
+## Under `--halt-on-failure`, a test class that a run passes over because of a failure is *not run* with reason *could not start*, not *halt on failure*, where no event read from the run's test event log says that the run passed over it.
 
 **Alternatives**
 
-- Giving such a class the reason *halt on failure* needs a record that the run passed over it, and once the test event log has ended the run cannot record one.
+- Giving such a class the reason *halt on failure* needs a record that the run passed over it, and the library does not have one. The run cannot write one after its test event log has ended, and the library does not read one that follows a line that it cannot decode.
 - Leaving such a class out of the output leaves only the aborted run to tell the reader that test classes are missing, and the test worker can pass over many such classes before `scalatest/test` halts.
 
-**Reasoning** The loss of the test event log aborts the run (`../SPECIFICATION.md` R-102), so such a class is shown in the same way as any other test class that the lost log does not record and that the worker's result for Mill does not name (`run-that-does-not-finish.md` "Where a run's test event log is lost…").
+**Reasoning** A run records how it ended only after it has passed over every such class, so no event read from the log says how the run ended, and the run is aborted (`../SPECIFICATION.md` R-102). Such a class is therefore shown in the same way as any other test class that no event read from the log reports and that the worker's result for Mill does not name (`run-that-does-not-finish.md` "Where a run's test event log is lost…").
 
 **Costs** The reason does not tell the reader that the run passed over the class because of `--halt-on-failure`.
 

@@ -68,7 +68,7 @@ Core paths are under `jvm/core/src/main/scala/org/scalatest/tools/` for `Framewo
 1. The entry's class name selects the run's top-level suites that were built from that test class.
 2. Each test below those suites has an expected text: its test name if its suite has the top-level suite's `suiteId`, and otherwise its suite's `suiteId`, a full stop and its test name. The entry names the tests whose expected text equals the entry's whole text. The text is never split.
 3. A test counts as one that ran where an entry names it, it is not ignored, and the log does not show it running. The number of entries with one text does not matter.
-4. An entry that names no test marks only its test class as run. Such an entry comes from a suite that aborted, or from a test that was registered after the log ended.
+4. An entry that names no test marks only its test class as run. Such an entry comes from a suite that aborted, or from a test that no `structure` event read from the log contains.
 
 The entries never give an outcome, and never add a node below a suite (`TECHNICAL-DESIGN-DECISIONS.md` "Where several tests share one text in a worker's result…").
 

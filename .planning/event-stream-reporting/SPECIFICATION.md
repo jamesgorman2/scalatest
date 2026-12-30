@@ -118,7 +118,8 @@ A throwable is compared on its class, its message and its chain of causes, and, 
 The requirements below use these terms:
 
 - A run *starts on* a test class where its test event log reports that the run is about to build the class's suite.
-- A run's test event log is *lost* where the log ends early, or cannot be read to its end, although the run's worker goes on and gives Mill its result.
+- A run's test event log is *lost* where the run's worker gives Mill its result, but no event read from the log says how the run ended.
+- Nothing is read from a run's test event log after the first error in reading it, as where the log cannot be opened or one of its lines cannot be decoded. To decide what the consolidated output shows, an event that is not read counts as one that the run did not send.
 - A run *ran* a test class where the run started on the class, or where the run's test event log is lost and the worker's result for Mill names the class.
 - A suite, scope or test *ran* where any of these hold, except that only the next item applies to a suite that did not start because its run had halted on a failure:
   - an event that ScalaTest sends to its reporters, the emitter included, reports it;
@@ -133,7 +134,7 @@ The requirements below use these terms:
 - A run *passes over* a test class where the class's turn to start in the run comes and the run does not start on it.
 - A module is *not run*, with reason *halt on failure*, where it did not start because of `--halt-on-failure`.
 - A test class that a module was to run, where the module is not itself *not run*, and that no run ran or reported as a suite, is *not run* where one of these reasons applies. Its reason is the first that applies:
-  - *halt on failure*, where the class did not start because of `--halt-on-failure`, other than where a run passed over it after the run's test event log had ended;
+  - *halt on failure*, where the class did not start because of `--halt-on-failure`, other than where a run passed over it and no event read from the run's test event log says so;
   - *could not start*, where the class was not assigned to any process, or was assigned to a process that died, that did not have a run, or whose run either has not ended or ended without reporting that it completed or stopped;
   - *run stopped*, where the class was assigned to a process whose run stopped.
 - The suite of a test class that is *not run* is *not run* too, with the same reason.

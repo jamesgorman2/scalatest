@@ -264,9 +264,9 @@ Feature: Halting on failure
       Then the consolidated output should show `core.StatementSpec` directly under `core.test` as not run, with the reason could not start
 
       Examples: Failures of the test worker that took the test class
-        | failure                                                                                                |
-        | the test worker dies before its run starts on `core.StatementSpec`                                     |
-        | the run does not start on `core.StatementSpec`, as its test event log is lost during `core.LedgerSpec` |
+        | failure                                                                                                   |
+        | the test worker dies before its run starts on `core.StatementSpec`                                        |
+        | the run does not start on `core.StatementSpec`, as its test event log ends early during `core.LedgerSpec` |
 ```
 
 ```gherkin

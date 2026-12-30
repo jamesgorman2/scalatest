@@ -83,7 +83,7 @@ How a node ended. Succeeded, failed, canceled and ignored belong to tests alone;
 _Avoid_: Result, status, verdict
 
 **Not run**:
-The outcome of a module, test class, suite, scope or test that never ran because of a failure or a stop that the consolidated output shows elsewhere. The reason is the first of these that applies: *halt on failure* if `--halt-on-failure` kept it from starting, and neither the abort of a suite above it nor the end of its run's test event log came first; *could not start* if a failure of its module, worker or run, or the abort of a suite above it, kept it from starting; *run stopped* if a stop of its run kept it from starting. A module can have only the reason *halt on failure*. This outcome is never a failure.
+The outcome of a module, test class, suite, scope or test that never ran because of a failure or a stop that the consolidated output shows elsewhere. The reason is the first of these that applies: *halt on failure* if `--halt-on-failure` kept it from starting, and neither the abort of a suite above it nor the end of the event stream read from its run's test event log came first; *could not start* if a failure of its module, worker or run, or the abort of a suite above it, kept it from starting; *run stopped* if a stop of its run kept it from starting. A module can have only the reason *halt on failure*. This outcome is never a failure.
 _Avoid_: Skipped, withheld, ignored
 _Context_: A module, test class, suite, scope or test of the consolidated output. If none of these reasons applies to a suite, scope or test that never ran, as where its suite ended without running it, its outcome is aborted, with the reason *not run*. An ignored test stays ignored even if the run did not reach it.
 
@@ -177,7 +177,7 @@ A failure that `scalatest/test` attaches to the root. It is one of:
 _Avoid_: Global failure, unowned failure, failure that belongs to no module
 
 **Event stream**:
-One run's events, test structure and the output it captures, in the order the run produced them, independent of how they are carried.
+One run's events, test structure and the output it captures, in the order the run produced them, independent of how they are carried. The event stream read from a test event log ends at the first error in reading the log, as where one of its lines cannot be decoded. To decide what the consolidated output shows, an event that is not in that stream counts as one that the run did not send.
 _Avoid_: Event log, event feed
 
 **Test event log**:
@@ -188,9 +188,9 @@ _Avoid_: Channel, event stream, event file
 Said of a run whose event stream ends without recording how the run ended, completed, aborted or stopped, as when its process dies. The run's first `RunCompleted`, `RunAborted` or `RunStopped` records it or, where the run has none of them, its `runEnded` event.
 
 **Lost**:
-Said of a run's test event log that ends early, or cannot be read to its end, although the run's worker goes on and gives Mill the worker's result.
+Said of a run's test event log where the run's worker gives Mill the worker's result, but no event read from the log says how the run ended.
 _Avoid_: Truncated, missing
-_Context_: A test event log; where the worker dies instead, the log is not lost
+_Context_: A test event log. If the worker dies, the log is not lost.
 
 **Test manifest**:
 The test classes one evaluation of `scalatest/test` is to run for one module, each either claimed (picked up to run) by one or more of the module's test processes or not yet claimed by any. It names classes only, not their nested suites, scopes or tests. Shortened to "manifest" where nothing else could be meant.

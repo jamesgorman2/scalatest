@@ -25,7 +25,8 @@ These terms are used throughout:
 - The *worker's result* is what a test worker gives Mill as it ends normally. It identifies each test that reported an outcome by its test class, its name and, for a test of a nested suite, that suite's `suiteId`. It identifies each suite that aborted by its test class. Where the worker's result does not tell several tests apart, it *names* all of them.
 - The test classes *assigned* to a test worker are those that its Mill claim files name or, where the module sets `testBatchFrameworkTasks`, every test class in the list that the worker was given.
 - A run *starts on* a test class where its test event log reports that the run is about to build the class's suite.
-- A run's test event log is *lost* where the log ends early, or cannot be read to its end, although the run's test worker goes on and gives Mill its result.
+- A run's test event log is *lost* where the run's test worker gives Mill its result, but no event read from the log says how the run ended.
+- Nothing is read from a run's test event log after the first error in reading it, as where the log cannot be opened or one of its lines cannot be decoded. To decide what the consolidated output shows, an event that is not read counts as one that the run did not send.
 - A run *ran* a test class where the run started on the class, or where the run's test event log is lost and the worker's result names the class.
 - A suite, scope or test *ran* where any of these hold, except that only the next item applies to a suite that did not start because its run had halted on a failure:
   - an event of its run reports it;
@@ -36,7 +37,7 @@ These terms are used throughout:
 - A registered test that never ran is *attributed* where the run ran a test with the same ScalaTest test name, in a suite with the same `suiteId`, at another place in the test structure.
 - A registered suite or scope that never ran is *attributed* where it has registered tests below it and all of them are attributed.
 - Where a suite asked its run to stop, the run *stopped* during that suite's test class, even where the suite then reported that it completed.
-- *Halt on failure* is the existing reason for the outcome not run. It applies to what `--halt-on-failure` kept from starting. This feature does not change what it applies to.
+- *Halt on failure* is the existing reason for the outcome not run. It applies to what `--halt-on-failure` kept from starting. It applies to a test class that was assigned to test workers only where the run of each of them reported that it did not start the class because it had halted. It applies to a registered suite, scope or test only where its run reported that it had halted. This feature does not change what it applies to.
 
 This feature creates or changes:
 
