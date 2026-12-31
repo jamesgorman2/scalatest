@@ -168,14 +168,14 @@ flowchart LR
   CMD -- "consolidated test result state, once the consolidation has ended" --> WR
   WR -- "human-readable" --> LOG --> CON[Console]
   WR -- "human-readable and JSON" --> OUT["Files the arguments of scalatest/test name"]
-  CMD -. "feature 9: consolidated test result state, while the runs execute" .-> PR["The plugin's progress writers"]
+  CMD -. "not built yet: consolidated test result state, while the runs execute" .-> PR["The plugin's progress writers"]
   PR -. "progress summary, redrawn in place" .-> LOG
   PR -. "progress" .-> OUT
 ```
 
-*A run never writes to the console: what it reports reaches the console only through the consolidation library. A dotted line labelled with a feature number is a part that `ROADMAP.md` still plans. A line labelled "halt on failure" applies only where `--halt-on-failure` is given.*
+*A run never writes to the console: what it reports reaches the console only through the consolidation library. A dotted line labelled "not built yet" is a part that is still to be built. A line labelled "halt on failure" applies only where `--halt-on-failure` is given.*
 
-- Human-readable output reaches the console through the Mill logging of `scalatest/test`, which shares the console with Mill's prompt. Progress output is to do so too (`ROADMAP.md` feature 9; `decisions/capture-and-console.md` "Progress output is a summary of the number of suites and tests expected to run…").
+- Human-readable output reaches the console through the Mill logging of `scalatest/test`, which shares the console with Mill's prompt. Progress output is to do so too ([Progress output on Mill's console](https://github.com/jamesgorman2/scalatest/issues/513); `decisions/capture-and-console.md` "Progress output is a summary of the number of suites and tests expected to run…").
 - Failure path: a process that dies.
   - The run's test event log contains everything the emitter had handed to the operating system, and event log reading decodes every whole line of it into the run's event stream (`SPECIFICATION.md` R-073).
   - Where the run's event stream ends with neither a closing run event nor a `runEnded` event, the run does not finish. Where it ends after one that says the run completed, the run is aborted because its worker wrote no result for Mill (`ARCHITECTURE-APIS.md` § The emitter and the Mill plugin, "What the library takes"; `SPECIFICATION.md` § An aborted run).

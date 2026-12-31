@@ -2,39 +2,6 @@
 
 No feature is released before the epic is complete. Behaviour a feature leaves to a later one is undefined until that later feature, and a feature specifies it only where its own acceptance criteria need it.
 
-## 9. Progress output on Mill's console
-
-Progress output is written while the runs execute, as new data reaches it. It reports a summary of the number of suites and tests expected to run and how many of each have ended so far, by outcome, always with the most recent values. Progress output is written:
-
-- on stdout, with no `-o` or with `P` on `-o`: through the Mill logging of `scalatest/test`, redrawn in place where it can be;
-- in the file `-fP <path>` names.
-
-The plugin has `P` in its arguments and in the `Scalatest` builder, but its parser and writers are stubs until this feature is built. The plugin's `ProgressWriters`, which `scalatest/test` gives the consolidated test result state after each module's tests, is the seam for this feature's writers.
-
-Builds on features 5 and 16, and on [JVM runs that do not complete](https://github.com/jamesgorman2/scalatest/issues/490).
-
-Enables:
-
-- `SPECIFICATION.md` R-048 (`P`), R-049a (`-fP`), R-090a–R-090e, R-089, R-091, R-153 (progress with JSON; progress on stdout and in a file), R-077, R-163, R-164, R-165, R-166 and R-147 (a progress file), R-050a (the nested tasks' prefix)
-- `ARCHITECTURE-MODULES.md` § Consolidation library (Writers: progress), `ARCHITECTURE-MODULES.md` § Mill plugin (`ProgressWriters` and its lock), `ARCHITECTURE-APIS.md` § The Mill plugin and the consolidation library (Write: progress writers on stdout and in a file), `ARCHITECTURE-DATA-FLOW.md` (progress output on stdout through the Mill logging of `scalatest/test`; each output a `-f` names: progress)
-
-Settles:
-
-- The form of the progress summary (R-090a fixes what it reports, not its form), and whether it is debounced (R-090d). This feature may redefine the format of the summary line that feature 1 prints, and that summary line then follows this feature's (R-141). Feature 1's summary line, the unindented last line of the human-readable output, is:
-  - text: `Suites: <completed> of <suites expected> completed, <aborted> aborted. Tests: <run> of <tests expected> run: succeeded <succeeded>, failed <failed>, canceled <canceled>, ignored <ignored>, pending <pending>`;
-  - counts: each suite and test of the node tree, once per execution and once where it has none, leaving out attributed nodes. A suite not run counts only in `<suites expected>`; an ignored test only in `<ignored>`; an aborted or not-run test only in `<tests expected>`;
-  - counting a test class that is *not run*, whatever the reason: its module holds it, and no run's tree does, so progress output must count it from the module, as the summary line does;
-  - colours: each part, a word and its count, has the colour of a line of its kind whatever the count, 0 included: `<aborted> aborted` and `failed <failed>` red, `succeeded <succeeded>` green, `canceled <canceled>`, `ignored <ignored>` and `pending <pending>` yellow. Every other character is cyan.
-- How progress output counts before a run's event stream ends, where attribution and the suites its end aborts are not yet decided. One function produces the summary line's counts, text and colours by counting over the assembled tree, so it needs every run's event stream to have ended. So that its last output equals the summary line (R-141), progress output counts events as they arrive, and keeps those counts separate from the changes that a run's end makes. A run's end removes the run's attributed suites and tests from the counts, and aborts each of the run's suites that is still open. Where a run's test event log is lost, its end can also add an aborted suite for a test class that only the worker's result names. The test classes that are *not run* are known only once the module's last test worker, or the module, has ended. This feature must show that, once every stream has ended, progress output's counts equal that function's.
-- What a progress file contains, where nothing can be redrawn in place (R-089).
-- Whether Mill's progress summary still shows under `--ticker true` while `scalatest/test` runs. [Root output - Nested evaluations' logger](https://github.com/jamesgorman2/scalatest/issues/376), a task of [Root output](https://github.com/jamesgorman2/scalatest/issues/368), made the nested evaluations' logger (`CapturingLogger`) stop forwarding nested tasks' `logPrefixedLine` writes to Mill's prompt; the summary was not checked, since that needs a real terminal. This feature must confirm it and keep the summary showing.
-
-Risks:
-
-- `decisions/capture-and-console.md` "Progress output is a summary of the number of suites and tests expected to run…" (summary cut to width and gone when the evaluation returns; lost `Task.log` lines under Windows pseudo-consoles; `mill.internal` prompt ordering; `1-<n>]` prefix)
-- `research/nested-prompt-console.md` § 2.2, § 3.3 (at most rows/3 − 1 task lines), § 4, § 6 (`execute(tasks, logger = Task.log)`)
-- `research/mill-command-lifetime.md` § 4.2 (no prompt under `--ticker false`; plain lines where the width is unknown)
-
 ## 10. Test output captured against nodes on the JVM
 
 Inside each JVM run, output that capture can tie to a suite, scope or test is captured against the narrowest such node, written to the test event log in its place among that node's events, and withheld from the process's stdout and stderr, so it appears once. Everything else still reaches the run through process capture. Builds on features 1 and 2.
